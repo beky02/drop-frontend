@@ -20,7 +20,7 @@ export function LegalLine({ api }: { api: ApiClient }) {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex min-h-tap-min min-w-tap-min items-center justify-center font-bold text-link focus-ring"
+        className="-mx-s-3 inline-flex min-h-tap-min items-center px-s-3 align-middle font-bold text-link focus-ring"
       >
         {text}
       </a>

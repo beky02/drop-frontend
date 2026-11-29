@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
 import { LoginScreen } from "./login-screen";
-import { loginState } from "./login-state";
+import { instantOf, loginState, signupTokenHolder } from "./login-state";
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -36,6 +36,8 @@ const open = (options: Parameters<typeof openScreen>[1] = {}) =>
 const field = () => screen.getByRole("textbox", { name: "Phone number" });
 const send = () => screen.getByRole("button", { name: /Send code/ });
 const requests = () => mock.log.filter((entry) => entry.op === "POST /auth/otp/request");
+/** The number's line (its example's no-break spaces read as spaces by Testing Library's normaliser). */
+const BAD = "Enter 9 digits starting with 9 or 7, for example 911 234 142.";
 
 describe("A2 (F33 AC 2)", () => {
   it("sends the number in the body only — never the URL — keeps the code's times in the tab, and goes to A3", async () => {
@@ -53,12 +55,61 @@ describe("A2 (F33 AC 2)", () => {
     expect(navigation.push.mock.calls.flat().join(" ")).not.toMatch(/911|234|142/);
   });
 
-  it("a number that can't be one: the red line, Send code locked; 422 VALIDATION says the same", async () => {
-    const { sent } = await open({
+  it("a short number shows the red line once the field is left (the board's 91234), and not while typing", async () => {
+    await open();
+    fireEvent.change(field(), { target: { value: "91234" } });
+    expect(screen.queryByText(BAD)).toBeNull();
+    fireEvent.focusOut(field());
+    expect(screen.getByText(BAD)).toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+    // The board's example number never breaks across lines (no-break spaces in it).
+    expect(screen.getByText(BAD).textContent).toContain("911\u00a0234\u00a0142");
+    fireEvent.change(field(), { target: { value: "912345" } });
+    expect(screen.queryByText(BAD)).toBeNull(); // typing again: no error mid-number
+  });
+
+  it("422 VALIDATION without PHONE_INVALID (a body that isn't exact) is the generic error, not the number's line", async () => {
+    await open({
       answer: (path) =>
         path === "/auth/otp/request"
           ? Response.json(
               { type: "about:blank", title: "VALIDATION", status: 422, code: "VALIDATION" },
+              { status: 422, headers: { "Content-Type": "application/problem+json" } },
+            )
+          : undefined,
+    });
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.queryByText(BAD)).toBeNull();
+  });
+
+  it("back from A3 (Change): the number is kept; a new code drops an older sign-up's token", async () => {
+    loginState.write({
+      phone: "+251911234142",
+      expires: instantOf(new Date().toISOString(), 0),
+      resend: instantOf(new Date().toISOString(), 0),
+    });
+    signupTokenHolder.set("mock-signup-old");
+    await open();
+    expect(field()).toHaveValue("911 234 142");
+    fireEvent.click(send());
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/login/code"));
+    expect(signupTokenHolder.get()).toBeNull();
+  });
+
+  it("a number that can't be one: the red line, Send code locked; 422 PHONE_INVALID says the same", async () => {
+    const { sent } = await open({
+      answer: (path) =>
+        path === "/auth/otp/request"
+          ? Response.json(
+              {
+                type: "about:blank",
+                title: "VALIDATION",
+                status: 422,
+                code: "VALIDATION",
+                reason: "PHONE_INVALID",
+              },
               { status: 422, headers: { "Content-Type": "application/problem+json" } },
             )
           : undefined,
@@ -92,7 +143,7 @@ describe("A2 (F33 AC 2)", () => {
     fireEvent.change(field(), { target: { value: "911234142" } });
     fireEvent.click(send());
     expect(
-      await screen.findByText("Too many codes for now. Try again in 0:30."),
+      await screen.findByText(/^Too many codes for now\. Try again in (0:30|0:29)\.$/),
     ).toBeInTheDocument();
     expect(send()).toHaveAttribute("aria-disabled", "true");
     await act(() => vi.advanceTimersByTimeAsync(30_000));
@@ -116,8 +167,8 @@ describe("A2 (F33 AC 2)", () => {
                 status: 429,
                 headers: {
                   "Content-Type": "application/problem+json",
-                  "Retry-After": "600",
-                  "X-Server-Time": new Date(serverNow).toISOString(),
+                  "Retry-After": "300", // disagrees on purpose: lockedUntil on the server's clock decides,
+                  "X-Server-Time": String(serverNow), // epoch ms (the contract)
                 },
               },
             )
@@ -126,7 +177,7 @@ describe("A2 (F33 AC 2)", () => {
     fireEvent.change(field(), { target: { value: "911234142" } });
     fireEvent.click(send());
     expect(
-      await screen.findByText("Too many wrong codes. Try again in 10:00."),
+      await screen.findByText(/^Too many wrong codes\. Try again in (10:00|9:59)\.$/),
     ).toBeInTheDocument();
   });
 });

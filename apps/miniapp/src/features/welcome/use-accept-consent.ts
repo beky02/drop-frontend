@@ -1,13 +1,11 @@
 "use client";
 
 import {
-  ApiError,
-  RATE_LIMIT_MAX_WAIT_S,
+  busyDelayMs,
   idempotencyHeader,
   isOutcomeUnknown,
   newIdempotencyKey,
   queryKeys,
-  toProblem,
   unwrap,
   type ApiClient,
   type IdempotencyKey,
@@ -18,18 +16,6 @@ import { useActingAs, type Acting } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { CONSENT_VERSION } from "./consent-version";
-
-/**
- * The busy answer's wait (contract 0.13.22: a same-key repeat while the first still runs answers 503 `INTERNAL` with
- * `Retry-After`; nothing was changed), when short enough to wait through. Read from the status and code — toProblem's
- * `retryAfterS` is only ever on that answer — never from the `detail` text.
- */
-function busyDelayMs(error: unknown): number | null {
-  const problem = toProblem(error);
-  const seconds =
-    error instanceof ApiError && problem.code === "UNKNOWN" ? problem.retryAfterS : undefined;
-  return seconds !== undefined && seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
-}
 
 /** How many busy answers in a row are waited through before the screen says it couldn't save. */
 const BUSY_RESENDS = 3;

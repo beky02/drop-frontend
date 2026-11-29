@@ -1339,7 +1339,7 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
     await session.start();
     expireSessions();
     const me = api.GET("/me");
-    await vi.waitFor(() => expect(count("GET /me")).toBe(1));
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
     await session.signOut(); // with the token the refresh carries (its family ends)
     release();
     expect((await me).response.status).toBe(401);
@@ -1358,13 +1358,13 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
   it("a phone sign-in while a refresh runs keeps the new session", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    const { api, session, storage } = boot({
+    const { api, session, storage, sent } = boot({
       delay: (path) => (path === "/auth/refresh" ? held : undefined),
     });
     await session.start();
     expireSessions();
     const me = api.GET("/me");
-    await vi.waitFor(() => expect(count("GET /me")).toBe(1));
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
     session.signIn(phoneSession);
     release();
     expect((await me).response.status).toBe(401); // the previous identity's request
@@ -1373,18 +1373,38 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
     expect(await session.getToken()).toBe("phone-access");
   });
 
-  it("retry() while a refresh runs is that refresh: no telebirr code, no new identity", async () => {
+  it("A1's telebirr button after a logout, while that session's refresh still runs: a sign-in of its own", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     const bridge = createMockTelebirr();
-    const { api, session } = boot({
+    const { api, session, sent } = boot({
       bridge,
       delay: (path) => (path === "/auth/refresh" ? held : undefined),
     });
     await session.start();
     expireSessions();
     const me = api.GET("/me");
-    await vi.waitFor(() => expect(count("GET /me")).toBe(1));
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    await session.signOut();
+    await session.signInWithTelebirr(); // not the logged-out session's refresh
+    expect(bridge.calls.getAuthCode).toBe(2);
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in" });
+    release();
+    await me;
+  });
+
+  it("retry() while a refresh runs is that refresh: no telebirr code, no new identity", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const bridge = createMockTelebirr();
+    const { api, session, sent } = boot({
+      bridge,
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    expireSessions();
+    const me = api.GET("/me");
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
     const retried = session.retry();
     release();
     await retried;

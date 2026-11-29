@@ -65,10 +65,15 @@ export function useLoginState(): LoginState | null | undefined {
   return useMemo(() => (raw === undefined ? undefined : parse(raw)), [raw]);
 }
 
-/** The server's clock minus this device's, from an answer's `X-Server-Time` (0 without one). */
-export function serverOffsetMs(response: Response, clientNowMs = Date.now()): number {
-  const server = Date.parse(response.headers.get("X-Server-Time") ?? "");
-  return Number.isNaN(server) ? 0 : Math.round(server - clientNowMs);
+/**
+ * The server's clock minus this device's, from an answer's `X-Server-Time`: the server's clock in epoch ms (the
+ * contract), taken at the round trip's middle, `serverTime − (sentAt + rtt/2)`, as the live socket's time sync does.
+ * 0 without one, or with anything but whole epoch ms.
+ */
+export function serverOffsetMs(response: Response, sentAtMs: number, receivedAtMs: number): number {
+  const header = response.headers.get("X-Server-Time")?.trim() ?? "";
+  if (!/^\d{1,16}$/.test(header)) return 0;
+  return Math.round(Number(header) - (sentAtMs + (receivedAtMs - sentAtMs) / 2));
 }
 
 /** `iso` (a time the server gave) as an instant on its clock, with the offset of the answer that gave it. */

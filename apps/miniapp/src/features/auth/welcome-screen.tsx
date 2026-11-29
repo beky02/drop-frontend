@@ -68,7 +68,7 @@ export function WelcomeScreen(deps: LocaleDeps) {
       {/* The actions stay at the bottom; on a short screen they follow the facts. */}
       <div className="mt-auto flex flex-col gap-s-4 px-page-x-auth pt-s-8 pb-[18px]">
         {/* Always mounted, so a failure that appears is read out once (the Banner itself isn't a live region). */}
-        <div role="status">
+        <div role="status" className="overflow-hidden rounded-box empty:hidden">
           {status === "error" ? (
             <Banner
               tone={error === "offline" ? "offline" : "error"}

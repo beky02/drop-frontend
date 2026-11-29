@@ -58,6 +58,18 @@ export function rateLimitDelayMs(error: unknown): number | null {
 }
 
 /**
+ * The busy answer's wait in ms (the contract: any operation may answer a problem+json 503 `INTERNAL` with
+ * `Retry-After` when briefly busy, and nothing was changed — toProblem's `retryAfterS` is only ever on that answer),
+ * read from the status and code, never the `detail`; `null` for any other error, or a wait above
+ * {@link RATE_LIMIT_MAX_WAIT_S}.
+ */
+export function busyDelayMs(error: unknown): number | null {
+  if (!(error instanceof ApiError) || error.problem.code !== "UNKNOWN") return null;
+  const seconds = error.problem.retryAfterS;
+  return seconds !== undefined && seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
+}
+
+/**
  * For a write's `retry`: one resend after a short `RATE_LIMITED`, with the same variables (the same key); pair it
  * with `retryDelay: (_, error) => rateLimitDelayMs(error) ?? 0`. Compose with `shouldRetryMutation` where that applies.
  */

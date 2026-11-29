@@ -73,7 +73,11 @@ export const OtpInput = forwardRef(function OtpInput(
 
   return (
     <div role="group" aria-label={label} className="relative">
-      <div aria-hidden="true" className="grid grid-cols-6 gap-s-3">
+      <div
+        aria-hidden="true"
+        className="grid gap-s-3"
+        style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 1fr))` }}
+      >
         {Array.from({ length }, (_, index) => {
           const digit = value[index] ?? "";
           const current = index === Math.min(value.length, length - 1) && !disabled;
@@ -83,11 +87,9 @@ export const OtpInput = forwardRef(function OtpInput(
               className={`flex h-14 items-center justify-center rounded-box text-h2 tabular-nums ${
                 invalid
                   ? "bg-red-tint text-red-text inset-shadow-ring-error"
-                  : current
+                  : current || digit
                     ? "bg-white inset-shadow-ring-focus"
-                    : digit
-                      ? "bg-white inset-shadow-ring-field"
-                      : "bg-paper inset-shadow-ring-field"
+                    : "bg-paper inset-shadow-ring-field"
               }`}
             >
               {digit}

@@ -1,15 +1,15 @@
 "use client";
 
 // A3 Enter the code (the boards V2AuthCode, V2AuthCodeError, V2AuthCodeResend; F33): the number from A2 (the tab
-// store; none → back to A2), the OtpInput, Verify. `POST /auth/otp/verify` with one Idempotency-Key per code (v4), the
-// same key when the same code is sent again after a lost answer, and resent by itself after a busy 503's wait.
-// SIGNED_IN → `signIn`, and the session gate takes the user to `next` or Home; PROFILE_REQUIRED → the sign-up token
-// in memory → A4. A wrong code empties the boxes and keeps focus; an expired one offers a new code; OTP_LOCKED counts
-// down to `lockedUntil` on the server's clock, then goes back to A2. Resend only after `resendAvailableAt`; Call me only
-// with `config.otp.voice`.
+// store; none → back to A2), the OtpInput, Verify. `POST /auth/otp/verify` with one Idempotency-Key per code (v4): the
+// same key when the same code goes again after a lost answer (or a 429's wait), a new one after a definitive answer or
+// a new code, and resent by itself after a busy 503's wait. SIGNED_IN → `signIn`, and the session gate takes the user
+// to `next` or Home; PROFILE_REQUIRED → the sign-up token in memory → A4. A wrong code empties the boxes and keeps
+// focus; an expired one (the answer, or its `expiresAt` passing on screen) empties them and offers a new code;
+// OTP_LOCKED counts down to `lockedUntil` on the server's clock, then goes back to A2; a 429 or the resend's 503 waits
+// out `Retry-After`. Resend only after `resendAvailableAt`; Call me only with `config.otp.voice`.
 import {
-  ApiError,
-  RATE_LIMIT_MAX_WAIT_S,
+  busyDelayMs,
   idempotencyHeader,
   newIdempotencyKey,
   toProblem,
@@ -26,6 +26,7 @@ import { api as appApi, session as appSession } from "../../lib/api";
 import { withNext } from "../../lib/session-gate";
 import { useChangeLocale, type LocaleDeps } from "../locale/use-change-locale";
 import { AuthTopBar } from "./components/auth-top-bar";
+import { CallIcon, LockIcon, MailIcon } from "./components/auth-icons";
 import { OtpInput } from "./components/otp-input";
 import {
   afterSeconds,
@@ -43,18 +44,12 @@ import { useWithNext } from "./use-with-next";
 const spaced = (phone: string) =>
   `${phone.slice(0, 4)} ${phone.slice(4, 7)} ${phone.slice(7, 10)} ${phone.slice(10)}`;
 
-/** The busy 503's wait (nothing was checked), when short enough to wait through. */
-function busyDelayMs(error: unknown): number | null {
-  const problem = toProblem(error);
-  const seconds =
-    error instanceof ApiError && problem.code === "UNKNOWN" ? problem.retryAfterS : undefined;
-  return seconds !== undefined && seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
-}
-
 type Outcome =
   | { kind: "wrong"; triesLeft: number }
   | { kind: "expired" }
   | { kind: "locked"; until: ServerInstant }
+  /** A 429 RATE_LIMITED, or the resend's busy 503: nothing was done; the same request may go after the wait. */
+  | { kind: "limited"; until: ServerInstant }
   | { kind: "offline" }
   | { kind: "error" };
 
@@ -72,12 +67,22 @@ function outcomeOf(error: unknown): Outcome {
           ? instantOf(problem.lockedUntil, offsetOf(error))
           : afterSeconds(problem.retryAfterS ?? 1, 0),
       };
+    case "RATE_LIMITED":
+      return { kind: "limited", until: afterSeconds(problem.retryAfterS ?? 1, 0) };
     case "NETWORK":
       return { kind: "offline" };
+    case "UNKNOWN":
+      return problem.retryAfterS !== undefined
+        ? { kind: "limited", until: afterSeconds(problem.retryAfterS, 0) }
+        : { kind: "error" };
     default:
       return { kind: "error" };
   }
 }
+
+/** A definitive answer about this code: the next send of it is a new action, with a new key. */
+const definitive = (outcome: Outcome) =>
+  outcome.kind === "wrong" || outcome.kind === "expired" || outcome.kind === "locked";
 
 export function CodeScreen(deps: LocaleDeps) {
   const api = deps.api ?? appApi;
@@ -101,11 +106,16 @@ export function CodeScreen(deps: LocaleDeps) {
   const [code, setCode] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  /** One key per code: the same code sent again (a lost answer) reuses it. */
+  /** One key per code: the same code sent again (a lost answer, a 429's wait) reuses it. */
   const keyFor = useRef<{ code: string; key: IdempotencyKey } | null>(null);
   const resend = useCountdown(state?.resend ?? null);
+  const expiry = useCountdown(state?.expires ?? null);
   const lock = useCountdown(outcome?.kind === "locked" ? outcome.until : null);
+  const wait = useCountdown(outcome?.kind === "limited" ? outcome.until : null);
   const locked = outcome?.kind === "locked" && lock.ms !== null && lock.ms > 0;
+  const limited = outcome?.kind === "limited" && wait.ms !== null && wait.ms > 0;
+  // Expired: the server said so, or the code's lifetime ran out on screen (its `expiresAt`, on the server's clock).
+  const expired = outcome?.kind === "expired" || (!!state && expiry.ms === 0 && !locked);
 
   // The lock ran out: back to A2 for a new code.
   useEffect(() => {
@@ -123,19 +133,23 @@ export function CodeScreen(deps: LocaleDeps) {
     retry: (failures, error) => failures < 3 && busyDelayMs(error) !== null,
     retryDelay: (_failures, error) => busyDelayMs(error) ?? 0,
     onSuccess: ({ data }) => {
-      leaving.current = true;
-      loginState.clear();
       if (data.result === "SIGNED_IN") {
-        session.signIn(data.session); // the gate takes the user on
-        return;
+        session.signIn(data.session); // throws on an answer without a session: the error line, nothing cleared
+        leaving.current = true;
+        loginState.clear();
+        signupTokenHolder.set(null); // an older sign-up's token is nobody's now
+        return; // the gate takes the user on
       }
       signupTokenHolder.set(data.signupToken);
+      leaving.current = true;
+      loginState.clear();
       router.replace(withNext("/signup"));
     },
     onError: (error) => {
       const next = outcomeOf(error);
       setOutcome(next);
-      if (next.kind === "wrong") {
+      if (definitive(next)) keyFor.current = null;
+      if (next.kind === "wrong" || next.kind === "expired") {
         setCode("");
         input.current?.focus();
       }
@@ -146,12 +160,12 @@ export function CodeScreen(deps: LocaleDeps) {
     mutationFn: ({ phone, channel }: { phone: string; channel: "sms" | "voice" }) =>
       timed(api.POST("/auth/otp/request", { body: { phone, channel, locale } })),
     onSuccess: ({ data, offsetMs }, { phone }) => {
-      const next = {
+      loginState.write({
         phone,
         expires: instantOf(data.expiresAt, offsetMs),
         resend: instantOf(data.resendAvailableAt, offsetMs),
-      };
-      loginState.write(next);
+      });
+      keyFor.current = null; // a new code voids the last one
       setOutcome(null);
       setCode("");
       input.current?.focus();
@@ -160,7 +174,15 @@ export function CodeScreen(deps: LocaleDeps) {
   });
 
   const submit = (value: string) => {
-    if (!state || value.length !== otp.codeLength || verify.isPending || locked) return;
+    if (
+      !state ||
+      value.length !== otp.codeLength ||
+      verify.isPending ||
+      locked ||
+      limited ||
+      expired
+    )
+      return;
     if (keyFor.current?.code !== value) keyFor.current = { code: value, key: newIdempotencyKey() };
     setOutcome(null);
     verify.mutate({ phone: state.phone, code: value, key: keyFor.current.key });
@@ -169,24 +191,32 @@ export function CodeScreen(deps: LocaleDeps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
 
+  const red =
+    outcome?.kind === "wrong" ||
+    locked ||
+    limited ||
+    outcome?.kind === "offline" ||
+    outcome?.kind === "error";
   const line =
     outcome?.kind === "wrong"
       ? t("cdHelpBad", { triesLeft: outcome.triesLeft })
-      : outcome?.kind === "expired"
-        ? t("cdHelpResend")
-        : locked
-          ? t("otpLocked", { time: lock.text })
-          : outcome?.kind === "offline"
-            ? tt("states.offTitle")
-            : outcome?.kind === "error"
-              ? tt("common.errorTitle")
-              : code.length === otp.codeLength
-                ? t("cdHelpType")
-                : "";
-  const bad = outcome !== null && outcome.kind !== "offline";
-  const canResend = resend.ms === 0 || outcome?.kind === "expired";
+      : locked
+        ? t("otpLocked", { time: lock.text })
+        : limited
+          ? t("phRateLimited", { time: wait.text })
+          : expired
+            ? t("cdHelpResend")
+            : outcome?.kind === "offline"
+              ? tt("states.offTitle")
+              : outcome?.kind === "error"
+                ? tt("common.errorTitle")
+                : code.length === otp.codeLength && !verify.isPending
+                  ? t("cdHelpType")
+                  : "";
+  const canResend = (resend.ms === 0 || expired) && !locked && !limited;
+  const shownCode = expired ? "" : code;
 
-  if (state === null) return null; // on the way back to A2
+  if (state === null) return null; // on the way on, or back to A2
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-white">
@@ -206,7 +236,7 @@ export function CodeScreen(deps: LocaleDeps) {
               ·{" "}
               <Link
                 href={back}
-                className="inline-flex min-h-tap-min min-w-tap-min items-center justify-center align-middle font-bold text-link focus-ring"
+                className="-mx-s-3 inline-flex min-h-tap-min items-center px-s-3 align-middle font-bold text-link focus-ring"
               >
                 {t("change")}
               </Link>
@@ -217,7 +247,7 @@ export function CodeScreen(deps: LocaleDeps) {
           <OtpInput
             ref={input}
             length={otp.codeLength}
-            value={code}
+            value={shownCode}
             onChange={(value) => {
               setCode(value);
               if (outcome?.kind === "wrong") setOutcome(null);
@@ -225,25 +255,26 @@ export function CodeScreen(deps: LocaleDeps) {
             onComplete={submit}
             label={t("cdLabel")}
             describedBy={helpId}
-            invalid={bad && outcome?.kind === "wrong"}
-            disabled={locked || !state}
+            invalid={outcome?.kind === "wrong"}
+            disabled={locked || limited || expired || !state}
             readOnly={verify.isPending}
           />
         </div>
         <p
           id={helpId}
           role="status"
-          className={`mt-s-3 text-caption ${bad || outcome?.kind === "offline" ? "text-red-text" : "text-text-3"}`}
+          className={`mt-s-3 text-caption ${red ? "font-bold text-red-text" : "text-text-3"}`}
         >
           {line}
         </p>
         <div className="mt-[18px] flex flex-col gap-s-3">
-          {canResend && !locked ? (
+          {canResend ? (
             <>
               <p className="text-body-s font-bold">{t("noCode")}</p>
               <div className={otp.voice ? "grid grid-cols-2 gap-s-3" : "flex"}>
                 <Button
                   variant="secondary"
+                  icon={<MailIcon />}
                   onClick={() => state && request.mutate({ phone: state.phone, channel: "sms" })}
                   loading={request.isPending}
                 >
@@ -252,6 +283,7 @@ export function CodeScreen(deps: LocaleDeps) {
                 {otp.voice ? (
                   <Button
                     variant="quiet"
+                    icon={<CallIcon />}
                     onClick={() =>
                       state && request.mutate({ phone: state.phone, channel: "voice" })
                     }
@@ -269,7 +301,7 @@ export function CodeScreen(deps: LocaleDeps) {
                 })}
               </p>
             </>
-          ) : !locked && resend.ms !== null ? (
+          ) : !locked && !limited && resend.ms !== null ? (
             <p className="text-body-s text-text-3 tabular-nums">
               {t("resendIn", { time: resend.text })}
             </p>
@@ -279,12 +311,15 @@ export function CodeScreen(deps: LocaleDeps) {
       <div className="mt-auto flex flex-col gap-s-4 px-page-x-auth pt-s-8 pb-[18px]">
         <Button
           onClick={() => submit(code)}
-          disabled={code.length !== otp.codeLength || locked || !state}
+          disabled={code.length !== otp.codeLength || locked || limited || expired || !state}
           loading={verify.isPending}
         >
           {t("verify")}
         </Button>
-        <p className="text-center text-micro text-text-3">{t("safe")}</p>
+        <p className="flex items-center justify-center gap-s-2 text-center text-micro text-text-3">
+          <LockIcon />
+          {t("safe")}
+        </p>
       </div>
     </main>
   );

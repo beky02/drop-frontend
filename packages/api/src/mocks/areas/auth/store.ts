@@ -16,7 +16,14 @@ export const createStore = () => ({
      * The phone login (F33): the live code's number, when it expires (ms), wrong tries left, and whether it was used;
      * the right code is always MOCK_OTP_CODE. Null before any `POST /auth/otp/request`.
      */
-    otp: null as { phone: string; expiresAtMs: number; triesLeft: number; used: boolean } | null,
+    otp: null as {
+      phone: string;
+      expiresAtMs: number;
+      /** Before this, a repeat request answers the same 202 and keeps this code. */
+      resendAtMs: number;
+      triesLeft: number;
+      used: boolean;
+    } | null,
     /** A number locked by its last wrong try, until then (ms). */
     lockedUntilMs: {} as Record<string, number>,
     /** Sign-up tokens handed out by PROFILE_REQUIRED and not used yet (`mock-signup-<n>`). */

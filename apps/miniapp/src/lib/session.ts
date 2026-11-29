@@ -546,7 +546,14 @@ export function createSession(options: SessionOptions): Session {
     },
 
     signInWithTelebirr() {
-      return this.retry();
+      // A1's button: the sign-in already running, else a new one. Never a refresh in flight: after a logout it was the
+      // previous session's (F33 review Q15).
+      const attempt =
+        inFlight && snapshot.status === "signing-in" ? inFlight : track(signInWithBridge());
+      return attempt.then(
+        () => undefined,
+        () => undefined,
+      );
     },
 
     markConsented() {

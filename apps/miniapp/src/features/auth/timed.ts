@@ -11,13 +11,15 @@ export type TimedError = ApiError & { offsetMs?: number };
 export async function timed<T>(
   request: Promise<Result<T>>,
 ): Promise<{ data: T; offsetMs: number }> {
+  // The request is already on its way when this runs (`timed(api.POST(…))`): its round trip starts here.
+  const sentAtMs = Date.now();
   let result: Result<T>;
   try {
     result = await request;
   } catch (error) {
     throw error instanceof ApiError ? error : new ApiError({ code: "UNKNOWN" }, { cause: error });
   }
-  const offsetMs = serverOffsetMs(result.response);
+  const offsetMs = serverOffsetMs(result.response, sentAtMs, Date.now());
   if (result.response.ok) return { data: result.data as T, offsetMs };
   throw Object.assign(new ApiError(toProblem(result.error, result.response)), { offsetMs });
 }

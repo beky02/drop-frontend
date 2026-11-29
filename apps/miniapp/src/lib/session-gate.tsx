@@ -56,9 +56,12 @@ export function safeNext(value: string | null): string | null {
 const here = (pathname: string | null) =>
   `${pathname ?? HOME}${typeof window === "undefined" ? "" : window.location.search}`;
 
-/** A1 with the way back: `next` only when there is somewhere to come back to. */
+/**
+ * A1 with the way back: `next` only when there is somewhere to come back to. From a sign-in page (signed in on A3 or
+ * A4, then asked to consent) that is the page's own `next`, never the sign-in page.
+ */
 const welcomeFor = (pathname: string | null) => {
-  const next = safeNext(here(pathname));
+  const next = SIGN_IN_PAGES.has(normalise(pathname)) ? currentNext() : safeNext(here(pathname));
   return next ? `${WELCOME}?next=${encodeURIComponent(next)}` : WELCOME;
 };
 

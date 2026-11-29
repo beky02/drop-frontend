@@ -206,6 +206,18 @@ describe("protected routes and next= (F33a AC 2)", () => {
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
   });
 
+  it("signed in on A3 but must consent: /welcome keeps A3's own next, not A3 (a terms change after a protected link)", async () => {
+    mock.db.me.consentVersion = null;
+    navigation.pathname = "/login/code/";
+    opened(`?next=${encodeURIComponent("/drop/live/?id=d1")}`);
+    renderGate();
+    await waitFor(() =>
+      expect(navigation.replace).toHaveBeenCalledWith(
+        `/welcome?next=${encodeURIComponent("/drop/live/?id=d1")}`,
+      ),
+    );
+  });
+
   it("a user who must consent goes to /welcome with the way back, and returns there after consenting", async () => {
     mock.db.me.consentVersion = null;
     navigation.pathname = "/me/drops/";

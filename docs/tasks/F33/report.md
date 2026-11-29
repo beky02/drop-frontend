@@ -17,8 +17,8 @@ logout): `docs/tasks/F33a/report.md`. This file covers parts 2–3 (A2, A3, A4) 
   `toProblem` keeps `triesLeft`/`lockedUntil`.
 - **Risk**: the phone in sessionStorage (spec'd) and on A2/A3 only; the sign-up token never stored; one v4 key per code
   and per sign-up; `next` as an open redirect; countdowns on the server's clock; the gate on every protected route.
-- **Owner decisions**: D1 copy (approved), D2 sign-out on a refused refresh, F33 one task again. **Pending**: the PM's
-  copy answers (six am lines are `TODO(am)`, so six am screenshots fail `checkScreen()` until then).
+- **Owner decisions**: D1 copy (approved), D2 sign-out on a refused refresh, F33 one task again, the A2–A4 copy
+  (approved; six new Amharic lines are lane drafts marked TODO(am-review) in § Copy).
 - **Not done**: telebirr login and linking (phase 2), voice codes (off), log out of every device.
 
 ## Automated gate (lean, before review; parts 1–3)
@@ -66,3 +66,65 @@ Each test went red with the break named, then green with it undone.
 | signup-screen › SIGNUP_TOKEN_INVALID: back to A2 … | no navigation on the refusal |
 | signup-screen › an older consent version (422 VALIDATION): unticked … | the box left ticked |
 | code-screen › a new number gets a sign-up token … and goes to A4 | the "leaving" guard removed: clearing the tab sent the user to /login after /signup |
+
+## Tests proven (review fixes)
+| test | what was broken |
+|---|---|
+| login-state › reads epoch ms and takes the offset at the round trip's middle | the header parsed as a date |
+| code-screen › locked: counts down to lockedUntil on the server's clock … | the same (Retry-After now disagrees) |
+| login-screen › a short number shows the red line once the field is left … | the short-number error removed |
+| login-screen › 422 VALIDATION without PHONE_INVALID … is the generic error | every VALIDATION read as the number |
+| login-screen › back from A3 (Change): … a new code drops an older sign-up's token | the token not dropped |
+| login-screen › a short number … (the example on one line) | `noBreak` removed |
+| session-gate › signed in on A3 but must consent: /welcome keeps A3's own next | `next` built from the sign-in page |
+| session › A1's telebirr button after a logout … a sign-in of its own | the button joining any work in flight |
+| code-screen › wrong codes in en: … two distinct v4 keys | one key per screen, never reset |
+| code-screen › the code's lifetime running out on screen … | the on-screen expiry removed |
+| code-screen › an expired code: … Verify locked until a new code | the boxes kept the dead code, Verify unlocked |
+| code-screen › 429 RATE_LIMITED on verify … | RATE_LIMITED fell to the generic error |
+| signup-screen › the token refused on the check (401) … back to A2 at once | the 401 read as an unanswered check |
+| signup-screen › a 422 VALIDATION while the consent version is still current … | every VALIDATION read as a new version |
+| signup-screen › Create refused with 409 HANDLE_TAKEN … under the field | HANDLE_TAKEN not mapped |
+| retry › busyDelayMs: the busy 503's Retry-After only | any problem's `retryAfterS` read |
+| problem › VALIDATION carries PHONE_INVALID only | any reason kept |
+
+## Review findings (one panel over the whole of F33: spec, quality, design-match, security, contract)
+Fixed in the commit after a6c9532 unless said otherwise; each fix's test went red with the fix undone (§ Tests proven,
+review fixes). Not re-reviewed (the owner's rule for fixes).
+
+| id | reviewer | sev | summary | decision |
+|---|---|---|---|---|
+| C1 | contract | BLOCKER | `X-Server-Time` read as a date; it is epoch ms, so every countdown ran on the phone's clock | fixed: epoch ms, offset `serverTime − (sentAt + rtt/2)`; tests send epoch ms |
+| S1 | spec | MAJOR | `91234` never showed the red line (AC 1, the board's error state) | fixed: shown once the field is left, not while typing |
+| C2 / Q5 | contract, quality | MAJOR | A3: 429 RATE_LIMITED (verify, resend) and the resend's 503 fell to the generic error | fixed: the wait from `Retry-After`, the code and buttons locked; the approved A2 line "Too many codes for now. Try again in {time}." reused (no new copy) |
+| C3 | contract | MAJOR | A4: the token's 401 on the check or Suggest left Create stuck; an unanswered check blocked Create | fixed: back to A2 with its line; an unknown check no longer blocks (signup decides) |
+| Q1 | quality | MAJOR | signed in on A3/A4 but must consent: `next` lost (Home instead of the drop) | fixed: the sign-in page's own `next` carried to `/welcome` |
+| Q2 | quality | MAJOR | no test that two codes get two keys | fixed: the wrong-codes test asserts two distinct v4 keys |
+| D1 | design | MAJOR | expired: the dead code stayed, Verify enabled, a red line | fixed: empty boxes, Verify locked until a new code, the grey line |
+| S2 | spec | MINOR | `expiresAt` passing on screen didn't expire | fixed: the code's countdown on the server's clock expires it |
+| S3 / Q14 | spec, quality | MINOR | no test of signup's own 409/422 under the field; dead `void client` | fixed: test added, dead code gone |
+| S4 | spec | MINOR | "a new code takes a new key" unasserted | fixed with Q2 |
+| SEC1 | security | MINOR | the sign-up token outlived leaving A4 | fixed: dropped on a new code (A2) and on SIGNED_IN (A3) |
+| Q3 | quality | MINOR | the tab/token cleared before `signIn`, a throw left a blank screen | fixed: `signIn` first |
+| Q4 | quality | MINOR | the key kept after a definitive answer or a new code | fixed: a new key after wrong/expired/locked and a new code |
+| Q6 | quality, security note | MINOR | A2 read sessionStorage in a `useState` initialiser (hydration) | fixed: `useLoginState()` (server-safe) until the user types |
+| Q8 | quality | MINOR | the busy-503 helper copied three times | fixed: `busyDelayMs` in `@drop/api` beside `rateLimitDelayMs` |
+| Q9 | quality | MINOR | `grid-cols-6` against `config.otp.codeLength` | fixed: columns from `length` |
+| Q10 | quality | MINOR | the lock tests' `Retry-After` agreed with `lockedUntil` | fixed: they disagree on purpose |
+| Q11 / Q12 | quality | MINOR | timing-dependent waits in two tests | fixed: wait for each answer / for the refresh in flight |
+| Q13 | quality | MINOR | `shouldAdvanceTime` with exact countdown text | fixed: the assertions allow the second real time can take under load |
+| Q15 | quality | MINOR | A1's telebirr button joined a logged-out session's refresh | fixed: it joins only a sign-in |
+| C4 / C6 | contract | MINOR | every 422 read as "wrong number"; the mock left out PHONE_INVALID | fixed: `toProblem` keeps VALIDATION's PHONE_INVALID; the mock sends it |
+| C5 | contract | MINOR | every signup 422 read as "terms updated" | fixed: only when `/config`'s version moved on |
+| C7 / C8 / C10 / C11 / C12 | contract | MINOR | mock: no Signup-Token 401; sign-up session `consentRequired`; the resend window; suggestions' shape; no `X-Server-Time` | fixed in the mock |
+| D2 / D3 / D4 / D5 / D7 / D8 / D9 / D10 | design | MINOR | filled-box ring; the filled line while sending; bold red line; the board's icons; the example number wrapping; the legal line and Change spacing; the banner's corners; Suggest's icon | fixed |
+| D6 | design | MINOR | a double ring on errored fields (the kit's PhoneField/TextField) | follow-up: the kit (packages/ui), not this task's files |
+| D11 | design | MINOR | "This nickname is free" replaces the privacy line | follow-up: NicknameField is shared with the rename sheet (F30c) |
+| Q7 | quality | MINOR | Suggest is a GET run as a mutation | partly: its errors now show (offline/generic, a 401 starts again); a query of its own is a follow-up |
+| C9 | contract | MINOR | the mock's generic replay vs the contract's verify/signup replay rules | follow-up: a known mock limitation (the app's keys are right; the real backend's replay is the smoke's) |
+| C13 | contract | MINOR | contracts/ at 0.13.21, drop-backend 0.13.22 | expected: lane B syncs (F34b); no contract request needed |
+| C14 | contract | MINOR | `/me/consent` sends the constant `CONSENT_VERSION` | rejected here: request 009's follow-up, before F33 |
+
+Notes: the security reviewer passed the branch (one MINOR, fixed). The consent view's V1 lines ("right inside
+telebirr", "Cancelled = every birr back") were raised again by design-match: the owner's question, already sent to the
+PM. Me's Log out row has no screenshot of its own (below the fold on `me-*`); its e2e (`auth.spec` Log out) runs it.

@@ -103,7 +103,7 @@ describe("A3 (F33 AC 4)", () => {
   ] as const)(
     "wrong codes in %s: the boxes empty, focus stays, triesLeft reads right",
     async (locale, two, one) => {
-      await open(OWN_PHONE, { locale });
+      const { sent } = await open(OWN_PHONE, { locale });
       input().focus();
       type("000000");
       expect(await screen.findByText(two)).toBeInTheDocument();
@@ -111,6 +111,11 @@ describe("A3 (F33 AC 4)", () => {
       expect(document.activeElement).toBe(input());
       type("000001");
       expect(await screen.findByText(one)).toBeInTheDocument();
+      // One key per code (AC 4): a second code is a new action with its own v4 key.
+      const [first, second] = keysSent(sent);
+      expect(first).toMatch(/^[0-9a-f-]{36}$/);
+      expect(second).toMatch(/^[0-9a-f-]{36}$/);
+      expect(second).not.toBe(first);
     },
   );
 
@@ -148,15 +153,17 @@ describe("A3 (F33 AC 4)", () => {
                 status: 429,
                 headers: {
                   "Content-Type": "application/problem+json",
-                  "Retry-After": "120",
-                  "X-Server-Time": new Date(serverNow).toISOString(),
+                  "Retry-After": "300", // disagrees on purpose: lockedUntil on the server's clock decides,
+                  "X-Server-Time": String(serverNow), // epoch ms (the contract)
                 },
               },
             )
           : undefined,
     });
     type("000000");
-    expect(await screen.findByText("Too many wrong codes. Try again in 2:00.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^Too many wrong codes\. Try again in (2:00|1:59)\.$/),
+    ).toBeInTheDocument();
     expect(input()).toBeDisabled();
     await act(() => vi.advanceTimersByTimeAsync(120_000));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
@@ -164,18 +171,19 @@ describe("A3 (F33 AC 4)", () => {
 
   it("the mock's own lock after the last wrong try", async () => {
     await open();
-    for (const code of ["000000", "000001", "000002"]) {
-      type(code);
-      await act(() => vi.advanceTimersByTimeAsync(50));
-    }
+    type("000000");
+    await screen.findByText(/2 tries left/);
+    type("000001");
+    await screen.findByText(/1 try left/);
+    type("000002");
     expect(
-      await screen.findByText("Too many wrong codes. Try again in 10:00."),
+      await screen.findByText(/^Too many wrong codes\. Try again in (10:00|9:59)\.$/),
     ).toBeInTheDocument();
   });
 
   it("resend only after resendAvailableAt; then Send SMS again asks for a new code; no Call me while voice is off", async () => {
     await open();
-    expect(screen.getByText("You can ask for a new code in 1:00")).toBeInTheDocument();
+    expect(screen.getByText(/^You can ask for a new code in (1:00|0:59)$/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Send SMS again/ })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     const again = await screen.findByRole("button", { name: /Send SMS again/ });
@@ -197,7 +205,54 @@ describe("A3 (F33 AC 4)", () => {
     type(MOCK_OTP_CODE);
     expect(await screen.findByText("The code expired.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Send SMS again/ })).toBeInTheDocument();
+    // The dead code isn't offered again: empty boxes, Verify locked until a new code (the board's codeResend).
+    expect(input()).toHaveValue("");
+    expect(screen.getByRole("button", { name: /Verify/ })).toHaveAttribute("aria-disabled", "true");
   });
+
+  it("the code's lifetime running out on screen (its expiresAt): the expired state without an answer", async () => {
+    await open();
+    type("123");
+    await act(() => vi.advanceTimersByTimeAsync(300_000));
+    expect(await screen.findByText("The code expired.")).toBeInTheDocument();
+    expect(input()).toHaveValue("");
+    expect(input()).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Send SMS again/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["verify", "/auth/otp/verify"],
+    ["the resend", "/auth/otp/request"],
+  ])(
+    "429 RATE_LIMITED on %s: its Retry-After counts down, the code locked meanwhile",
+    async (_, limitedPath) => {
+      let armed = false;
+      await open(OWN_PHONE, {
+        answer: (path) =>
+          armed && path === limitedPath
+            ? Response.json(
+                { type: "about:blank", title: "RATE_LIMITED", status: 429, code: "RATE_LIMITED" },
+                {
+                  status: 429,
+                  headers: { "Content-Type": "application/problem+json", "Retry-After": "30" },
+                },
+              )
+            : undefined,
+      });
+      armed = true;
+      if (limitedPath === "/auth/otp/verify") type("000000");
+      else {
+        await act(() => vi.advanceTimersByTimeAsync(60_000));
+        fireEvent.click(await screen.findByRole("button", { name: /Send SMS again/ }));
+      }
+      expect(
+        await screen.findByText(/^Too many codes for now\. Try again in (0:30|0:29)\.$/),
+      ).toBeInTheDocument();
+      expect(input()).toBeDisabled();
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      await waitFor(() => expect(input()).not.toBeDisabled());
+    },
+  );
 
   it("voice codes on (/config): Call me offered beside Send SMS again", async () => {
     mock.db.config.otp.voice = true;

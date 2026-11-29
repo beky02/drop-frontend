@@ -11,6 +11,15 @@ import type { OPERATIONS } from "./operations";
 type S = components["schemas"];
 
 export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
+  /** 422 VALIDATION with `reason` PHONE_INVALID: a `phone` that isn't an Ethiopian mobile (the contract). */
+  const phoneInvalid = () =>
+    Response.json(problemBody(422, "VALIDATION", { reason: "PHONE_INVALID" }), {
+      status: 422,
+      headers: PROBLEM_INIT.headers,
+    });
+  /** A sign-up token this mock handed out and that isn't used yet, in the `Signup-Token` header (F33). */
+  const signupTokenOk = (request: Request) =>
+    db().auth.signupTokens.includes(request.headers.get("Signup-Token") ?? "");
   /** OTP_LOCKED with `lockedUntil` and `Retry-After` while `phone` is locked, else null. */
   const locked_ = (phone: string): Response | null => {
     const until = db().auth.lockedUntilMs[phone];
@@ -79,13 +88,23 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
       serve(ctx, "POST /auth/otp/request", info, async () => {
         const body = await info.request.json();
         const phone = mockPhone(body.phone);
-        if (!phone) return problemResponse(422, "VALIDATION");
+        if (!phone) return phoneInvalid();
         const { auth, config } = db();
         const locked = locked_(phone);
         if (locked) return locked;
+        // A repeat inside the resend wait: the same 202, nothing sent, the live code kept (the contract).
+        const live = auth.otp;
+        if (live && live.phone === phone && !live.used && now().getTime() < live.resendAtMs) {
+          return info.response(202).json({
+            expiresAt: new Date(live.expiresAtMs).toISOString(),
+            resendAvailableAt: new Date(live.resendAtMs).toISOString(),
+            channel: "sms",
+          });
+        }
         auth.otp = {
           phone,
           expiresAtMs: now().getTime() + config.otp.ttlS * 1000,
+          resendAtMs: now().getTime() + config.otp.resendAfterS * 1000,
           triesLeft: config.otp.maxTries,
           used: false,
         };
@@ -104,7 +123,7 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
       serve(ctx, "POST /auth/otp/verify", info, async () => {
         const body = await info.request.json();
         const phone = mockPhone(body.phone);
-        if (!phone) return problemResponse(422, "VALIDATION");
+        if (!phone) return phoneInvalid();
         const { auth, config, counters } = db();
         const locked = locked_(phone);
         if (locked) return locked;
@@ -155,7 +174,8 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
           return problemResponse(422, "VALIDATION");
         }
         state.auth.signupTokens = state.auth.signupTokens.filter((t) => t !== body.signupToken);
-        return info.response(201).json(session());
+        // The consent is recorded with the account (the contract): this session needs none.
+        return info.response(201).json({ ...session(), consentRequired: false });
       }),
     ),
 
@@ -167,6 +187,9 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
     // handle isn't held. F33 adds the Signup-Token's 401s.
     "GET /handles/check": http.get("/handles/check", (info) =>
       serve(ctx, "GET /handles/check", info, () => {
+        if (!isSignedIn(info.request) && !signupTokenOk(info.request)) {
+          return problemResponse(401, "UNAUTHENTICATED");
+        }
         const handle = new URL(info.request.url).searchParams.get("handle") ?? "";
         if (handle.length < 1 || handle.length > 64) return problemResponse(422, "VALIDATION");
         const state = db();
@@ -190,7 +213,10 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
 
     "GET /handles/suggest": http.get("/handles/suggest", (info) =>
       serve(ctx, "GET /handles/suggest", info, () =>
-        info.response(200).json({ handles: ["Selam_43", "Selam_7", "SelamDrops"] }),
+        !isSignedIn(info.request) && !signupTokenOk(info.request)
+          ? problemResponse(401, "UNAUTHENTICATED")
+          : // The contract's shape: a Latin word, `_` and 2–4 digits.
+            info.response(200).json({ handles: ["Selam_43", "Falcon_42", "Abeba_207"] }),
       ),
     ),
   } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;

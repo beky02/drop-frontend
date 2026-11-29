@@ -4,7 +4,13 @@
 // what `config.handle` and the contract already rule out is said without a request (D5: a typed phone number never
 // reaches a query string), and anything else is `GET /handles/check`'s answer. Your own nickname exactly is never sent:
 // the server would call it TAKEN (D6).
-import { checkHandleQuery, type ApiClient, type HandleRuleReason, type Schemas } from "@drop/api";
+import {
+  checkHandleQuery,
+  toProblem,
+  type ApiClient,
+  type HandleRuleReason,
+  type Schemas,
+} from "@drop/api";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -27,7 +33,9 @@ export type HandleCheck =
   | { kind: "taken" }
   | { kind: "invalid"; reason: HandleRuleReason }
   /** The check didn't answer (offline, busy): no line; the rename decides. */
-  | { kind: "unknown" };
+  | { kind: "unknown" }
+  /** During sign-up (F33): the Signup-Token was refused (401: past its 15 minutes, used or voided). Start again. */
+  | { kind: "signupExpired" };
 
 /** Only letters, the digits 0–9 and `_` can be in a handle, and a letter first (the contract's BAD_CHARACTERS). */
 const NOT_A_LETTER_FIRST = /^[^\p{L}]/u;
@@ -87,7 +95,11 @@ export function useHandleCheck(
   if (settled !== value) return { kind: "typing" };
   if (early !== null) return { kind: "invalid", reason: early };
   if (check.isPending) return { kind: "checking" };
-  if (check.isError) return { kind: "unknown" };
+  if (check.isError) {
+    return signupToken && toProblem(check.error).code === "UNAUTHENTICATED"
+      ? { kind: "signupExpired" }
+      : { kind: "unknown" };
+  }
   const { available, reason } = check.data;
   if (available) return { kind: "free" };
   return reason === "TAKEN" || reason === null ? { kind: "taken" } : { kind: "invalid", reason };

@@ -29,6 +29,12 @@ afterEach(() => {
 afterAll(() => mock.close());
 
 const NEW_NUMBER = "+251911234567";
+/** A problem+json answer the mock's own state wouldn't give here. */
+const problemAnswer = (status: number, code: string, extras: Record<string, unknown> = {}) =>
+  Response.json(
+    { type: "about:blank", title: code, status, code, ...extras },
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  );
 
 /** A3 verified a new number: its sign-up token is in memory; then A4 opens. */
 async function open(options: Parameters<typeof openScreen>[1] = {}) {
@@ -71,7 +77,7 @@ describe("A4 (F33 AC 5)", () => {
     }
     // The next Suggest takes the next of the three, without asking again.
     fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
-    expect(nickname()).toHaveValue("Selam_7");
+    expect(nickname()).toHaveValue("Falcon_42");
     expect(sent.filter((r) => r.path === "/handles/suggest")).toHaveLength(1);
   });
 
@@ -88,7 +94,7 @@ describe("A4 (F33 AC 5)", () => {
   });
 
   it("Create account waits for the tick and a free name; the body has smsReminders and the consent version, never newDropAlerts", async () => {
-    const { sent, session, client } = await open();
+    const { sent, session } = await open();
     await typeName("Abebe_7");
     await screen.findAllByText("This nickname is free");
     expect(create()).toHaveAttribute("aria-disabled", "true");
@@ -110,7 +116,6 @@ describe("A4 (F33 AC 5)", () => {
     });
     expect(request!.headers).toMatch(/^idempotency-key: [0-9a-f-]{36}$/im);
     expect(signupTokenHolder.get()).toBeNull();
-    void client;
   });
 
   it("SMS reminders are on unless switched off", async () => {
@@ -123,15 +128,66 @@ describe("A4 (F33 AC 5)", () => {
     expect(JSON.parse(sent.find((r) => r.path === "/auth/signup")!.body).smsReminders).toBe(true);
   });
 
-  it("SIGNUP_TOKEN_INVALID: back to A2, with its line waiting there", async () => {
-    await open();
-    mock.db.auth.signupTokens = []; // used or expired meanwhile
+  it("Create answered SIGNUP_TOKEN_INVALID: back to A2, with its line waiting there", async () => {
+    await open({
+      answer: (path) =>
+        path === "/auth/signup" ? problemAnswer(400, "SIGNUP_TOKEN_INVALID") : undefined,
+    });
     await typeName("Abebe_7");
     await screen.findAllByText("This nickname is free");
     tick();
     fireEvent.click(create());
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
     expect(loginNotice.take()).toBe("signupExpired");
+    expect(signupTokenHolder.get()).toBeNull();
+  });
+
+  it("the token refused on the check (401: past its 15 minutes, used): back to A2 at once, not a stuck Create", async () => {
+    await open();
+    mock.db.auth.signupTokens = []; // used or expired meanwhile
+    await typeName("Abebe_7");
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+    expect(loginNotice.take()).toBe("signupExpired");
+  });
+
+  it.each([
+    [
+      "409 HANDLE_TAKEN",
+      () => problemAnswer(409, "HANDLE_TAKEN"),
+      "This nickname is taken. Try another.",
+    ],
+    [
+      "422 HANDLE_INVALID NOT_ALLOWED",
+      () => problemAnswer(422, "HANDLE_INVALID", { reason: "NOT_ALLOWED" }),
+      "This nickname isn't allowed. Try another.",
+    ],
+  ])(
+    "Create refused with %s: its line under the field, the token kept",
+    async (_, refusal, line) => {
+      await open({ answer: (path) => (path === "/auth/signup" ? refusal() : undefined) });
+      await typeName("Abebe_7");
+      await screen.findAllByText("This nickname is free");
+      tick();
+      fireEvent.click(create());
+      expect(await screen.findByText(line)).toBeInTheDocument();
+      expect(nickname()).toHaveAttribute("aria-invalid", "true");
+      expect(signupTokenHolder.get()).toMatch(/^mock-signup-/);
+    },
+  );
+
+  it("a 422 VALIDATION while the consent version is still current: the generic error, the tick kept", async () => {
+    await open({
+      answer: (path) => (path === "/auth/signup" ? problemAnswer(422, "VALIDATION") : undefined),
+    });
+    await typeName("Abebe_7");
+    await screen.findAllByText("This nickname is free");
+    tick();
+    fireEvent.click(create());
+    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+    expect(
+      screen.queryByText("The terms were updated. Tick the box again to accept them."),
+    ).toBeNull();
+    expect(screen.getByRole("checkbox", { name: /I'm 18 or older/ })).toBeChecked();
   });
 
   it("an older consent version (422 VALIDATION): unticked, /config read again, its line", async () => {

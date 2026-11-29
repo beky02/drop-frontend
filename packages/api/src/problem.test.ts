@@ -162,6 +162,21 @@ describe("toProblem", () => {
     ).not.toHaveProperty("reason");
   });
 
+  it("VALIDATION carries PHONE_INVALID only (F33's A2); any other reason is dropped", () => {
+    expect(
+      toProblem(problemBody("VALIDATION", { reason: "PHONE_INVALID" }), responseWith(422)),
+    ).toMatchObject({
+      code: "VALIDATION",
+      reason: "PHONE_INVALID",
+    });
+    for (const reason of ["TOO_SHORT", "phone", 3]) {
+      expect(
+        toProblem(problemBody("VALIDATION", { reason }), responseWith(422)),
+        String(reason),
+      ).not.toHaveProperty("reason");
+    }
+  });
+
   it("INVALID_CODE carries triesLeft (0 included); OTP_LOCKED its lockedUntil and Retry-After (F33)", () => {
     for (const triesLeft of [2, 1, 0]) {
       expect(

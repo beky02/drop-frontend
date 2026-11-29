@@ -6,11 +6,10 @@
 // this sign-up (v4), the same key after no answer (a refused sign-up stores nothing, so the next body is judged
 // afresh). 201 → `signIn`, and the session gate takes the user on. The token is in memory only: none → back to A2.
 import {
-  ApiError,
-  RATE_LIMIT_MAX_WAIT_S,
+  busyDelayMs,
   idempotencyHeader,
   newIdempotencyKey,
-  queryKeys,
+  configQuery,
   rateLimitDelayMs,
   toProblem,
   unwrap,
@@ -20,7 +19,7 @@ import { useLocale, useT, type Locale } from "@drop/i18n";
 import { Button } from "@drop/ui/kit";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { withNext } from "../../lib/session-gate";
@@ -29,6 +28,7 @@ import { NicknameField } from "../handle/nickname-field";
 import { useHandleCheck } from "../handle/use-handle-check";
 import { useChangeLocale, type LocaleDeps } from "../locale/use-change-locale";
 import { AuthTopBar } from "./components/auth-top-bar";
+import { SwapIcon } from "./components/auth-icons";
 import { CheckCard } from "./components/check-card";
 import { LanguageToggle } from "./components/language-toggle";
 import { Switch } from "./components/switch";
@@ -36,13 +36,7 @@ import { loginNotice, signupTokenHolder, useSignupToken } from "./login-state";
 import { timed } from "./timed";
 
 /** A 429's or the busy 503's wait (nothing was stored), when short enough to wait through. */
-function resendDelayMs(error: unknown): number | null {
-  const problem = toProblem(error);
-  const busy =
-    error instanceof ApiError && problem.code === "UNKNOWN" ? problem.retryAfterS : undefined;
-  if (busy !== undefined) return busy <= RATE_LIMIT_MAX_WAIT_S ? busy * 1000 : null;
-  return rateLimitDelayMs(error);
-}
+const resendDelayMs = (error: unknown) => rateLimitDelayMs(error) ?? busyDelayMs(error);
 
 type Refusal =
   | { kind: "taken" }
@@ -83,6 +77,18 @@ export function SignupScreen(deps: LocaleDeps) {
   /** One key for this sign-up: the same after no answer, and for a corrected body after a refusal (the contract). */
   const key = useRef(newIdempotencyKey());
 
+  /** The token was refused (401 on a check or Suggest, SIGNUP_TOKEN_INVALID on Create): back to A2 with its line. */
+  const startAgain = useCallback(() => {
+    leaving.current = true;
+    signupTokenHolder.set(null);
+    loginNotice.set("signupExpired");
+    router.replace(withNext("/login"));
+  }, [router]);
+  const expiredOnCheck = check.kind === "signupExpired";
+  useEffect(() => {
+    if (expiredOnCheck) startAgain();
+  }, [expiredOnCheck, startAgain]);
+
   const suggest = useMutation({
     mutationFn: () =>
       unwrap(api.GET("/handles/suggest", { headers: { "Signup-Token": token ?? "" } })),
@@ -91,6 +97,11 @@ export function SignupScreen(deps: LocaleDeps) {
       if (first) setHandle(first);
       setSuggestions(rest);
       setRefusal(null);
+    },
+    onError: (error) => {
+      const code = toProblem(error).code;
+      if (code === "UNAUTHENTICATED") startAgain();
+      else setRefusal({ kind: code === "NETWORK" ? "offline" : "error" });
     },
   });
 
@@ -111,24 +122,28 @@ export function SignupScreen(deps: LocaleDeps) {
     retry: (failures, error) => failures < 3 && resendDelayMs(error) !== null,
     retryDelay: (_failures, error) => resendDelayMs(error) ?? 0,
     onSuccess: ({ data }) => {
+      session.signIn(data); // throws on an answer without a session: the error line, the token kept
       leaving.current = true;
-      signupTokenHolder.set(null);
-      session.signIn(data); // the gate takes the user on
+      signupTokenHolder.set(null); // the gate takes the user on
     },
-    onError: (error) => {
+    onError: (error, variables) => {
       const problem = toProblem(error);
       if (problem.code === "SIGNUP_TOKEN_INVALID") {
-        leaving.current = true;
-        signupTokenHolder.set(null);
-        loginNotice.set("signupExpired");
-        router.replace(withNext("/login"));
+        startAgain();
         return;
       }
       if (problem.code === "VALIDATION") {
-        // An older consent version (the only field the user can't correct): read /config again, ask for the tick again.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.config });
-        setAdult(false);
-        setRefusal({ kind: "consent" });
+        // An older consent version is the only field the user can't correct: read /config again, and ask for the tick
+        // again only if its version moved on. Any other VALIDATION (a body that isn't exact) is the generic error.
+        void queryClient.fetchQuery({ ...configQuery(api), staleTime: 0 }).then(
+          (fresh) => {
+            if (fresh.consent.currentVersion !== variables.consentVersion) {
+              setAdult(false);
+              setRefusal({ kind: "consent" });
+            } else setRefusal({ kind: "error" });
+          },
+          () => setRefusal({ kind: "error" }),
+        );
         return;
       }
       setRefusal(
@@ -164,7 +179,9 @@ export function SignupScreen(deps: LocaleDeps) {
         : refusal?.kind === "error"
           ? tt("common.errorTitle")
           : "";
-  const ready = adult && check.kind === "free" && !fieldError && !!token;
+  // A check that didn't answer (offline, busy) doesn't block: `POST /auth/signup` decides.
+  const ready =
+    adult && (check.kind === "free" || check.kind === "unknown") && !fieldError && !!token;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-white">
@@ -198,8 +215,9 @@ export function SignupScreen(deps: LocaleDeps) {
                   } else if (token) suggest.mutate();
                 }}
                 aria-busy={suggest.isPending || undefined}
-                className="mr-s-3 flex min-h-tap-min items-center rounded-md bg-paper px-s-4 text-caption font-bold text-text focus-ring"
+                className="mr-s-3 flex min-h-tap-min items-center gap-s-2 rounded-md bg-paper px-s-4 text-caption font-bold text-text focus-ring"
               >
+                <SwapIcon />
                 {t("suggest")}
               </button>
             }
