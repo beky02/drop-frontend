@@ -25,8 +25,8 @@ export const waitsOnWinner = (status: ClaimStatus) =>
   status === "UNCLAIMED" || status === "UNREACHABLE";
 
 export type SmartButton =
-  | { kind: "claim"; dropId: string; productName: string; status: ClaimStatus }
-  | { kind: "outbid"; dropId: string; productName: string }
+  | { kind: "claim"; dropId: string; code: string; productName: string; status: ClaimStatus }
+  | { kind: "outbid"; dropId: string; code: string; productName: string }
   | { kind: "demoLow" }
   | { kind: "find"; balanceSantim: number };
 
@@ -76,13 +76,21 @@ export function smartButton({
     return {
       kind: "claim",
       dropId: pendingClaim.dropId,
+      code: pendingClaim.code, // linked by its code (F41)
       productName: pendingClaim.productName,
       status: pendingClaim.status,
     };
   }
   if (activeRows === undefined) return null;
   const outbid = activeRows.find(isOutbidLive);
-  if (outbid) return { kind: "outbid", dropId: outbid.dropId, productName: outbid.product.name };
+  if (outbid) {
+    return {
+      kind: "outbid",
+      dropId: outbid.dropId,
+      code: outbid.code, // linked by its code (F41)
+      productName: outbid.product.name,
+    };
+  }
   // Top-ups on or real money: phase 2's lines aren't approved, and the demo lines would be wrong, so nothing.
   if (topup || !demo) return null;
   if (balanceSantim === undefined || cheapestFeeSantim === undefined) return null;

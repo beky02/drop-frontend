@@ -14,6 +14,8 @@ import { useToasts } from "../../state/toasts";
 import { holdRequests } from "../../test/screen";
 import { renderLiveRoom } from "../../test/live-room";
 import { MeScreen } from "./me-screen";
+/** A fixture drop's code, as the mock gives it: links are by code (F41). */
+const codeOf = (id: string) => createMockApi().db.drops[id]!.code;
 
 let search = new URLSearchParams();
 vi.mock("next/navigation", () => ({
@@ -133,6 +135,21 @@ describe("Me (F30a)", () => {
     expect(isIdempotencyKey(sent[0]?.idempotencyKey)).toBe(true);
   });
 
+  // F41: a preference is a keyed write too; the busy answer (503 INTERNAL + Retry-After) goes again once with its key.
+  it("a busy 503 on a switch goes again once after its Retry-After, with the same key, and lands (F41)", async () => {
+    const { mock } = await openMe({
+      prepare: (m) =>
+        m.handlers.unshift(m.scenario("preferences:INTERNAL", { once: true, retryAfterS: 1 })),
+    });
+    act(() => toggle("Drop alerts").click());
+    await waitFor(() => expect(toggle("Drop alerts")).toHaveAttribute("aria-checked", "true"), {
+      timeout: 3000,
+    });
+    const keys = patches(mock).map((entry) => entry.idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
   it("a failed save toasts and the switch stays on the server's value (AC4)", async () => {
     await openMe({ prepare: (m) => m.handlers.unshift(m.scenario("preferences:NETWORK")) });
     act(() => toggle("Show my phone to others").click());
@@ -161,7 +178,7 @@ describe("Me (F30a)", () => {
     const { mock } = await openMe();
     const claim = { dropId: WON, productName: mock.db.drops[WON]!.product.name };
     const button = await screen.findByRole("link", { name: /Claim your prize/ });
-    expect(button).toHaveAttribute("href", `/claim/?id=${claim.dropId}`);
+    expect(button).toHaveAttribute("href", `/claim/?code=${codeOf(claim.dropId)}`);
     expect(button).toHaveTextContent(claim.productName);
   });
 
@@ -191,7 +208,7 @@ describe("Me (F30a)", () => {
           prepare: (m) => void (m.db.claims[WON]!.status = status),
         });
         const button = await screen.findByRole("link", { name: line });
-        expect(button, status).toHaveAttribute("href", `/claim/?id=${WON}`);
+        expect(button, status).toHaveAttribute("href", `/claim/?code=${codeOf(WON)}`);
         expect(button, status).toHaveTextContent(mock.db.drops[WON]!.product.name);
         expect(screen.queryAllByText("1 prize to claim"), status).toHaveLength(badge ? 1 : 0);
         view.unmount();
@@ -204,7 +221,7 @@ describe("Me (F30a)", () => {
       prepare: (m) => void (m.db.claims[WON]!.status = "ON_HOLD" as unknown as "CALLING"),
     });
     const button = await screen.findByRole("link", { name: /^Claim your prize/ });
-    expect(button).toHaveAttribute("href", `/claim/?id=${WON}`);
+    expect(button).toHaveAttribute("href", `/claim/?code=${codeOf(WON)}`);
   });
 
   it("phase 1, no claim, nothing live: the balance covers the cheapest open drop → Find a drop", async () => {

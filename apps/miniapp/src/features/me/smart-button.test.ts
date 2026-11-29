@@ -71,6 +71,7 @@ describe("smartButton (F30a AC1)", () => {
     ).toEqual({
       kind: "claim",
       dropId: claim.dropId,
+      code: claim.code, // linked by its code (F41)
       productName: "Air fryer, 3.5 L",
       status: "UNCLAIMED",
     });
@@ -81,6 +82,7 @@ describe("smartButton (F30a AC1)", () => {
     expect(smartButton({ ...base, activeRows: [outbid], balanceSantim: 0 })).toEqual({
       kind: "outbid",
       dropId: outbid.dropId,
+      code: outbid.code, // linked by its code (F41)
       productName: outbid.product.name,
     });
   });

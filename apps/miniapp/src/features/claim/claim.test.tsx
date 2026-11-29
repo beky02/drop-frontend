@@ -251,7 +251,6 @@ describe("H4: one key per tap (rule 5; F32b AC 1)", () => {
   // F41: the claim's keyed write resends the busy answer (503 INTERNAL + Retry-After, 0.13.22's KeyBusy) like the others.
   it("a busy 503 goes again once after its Retry-After, with the same key, and lands (F41)", async () => {
     const page = await open("/claim", (mock) => {
-      phoneAccount(mock);
       mock.handlers.unshift(mock.scenario("claim:INTERNAL", { once: true, retryAfterS: 2 }));
     });
     fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });

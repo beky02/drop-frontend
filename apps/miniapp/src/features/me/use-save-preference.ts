@@ -4,12 +4,12 @@ import {
   idempotencyHeader,
   newIdempotencyKey,
   queryKeys,
-  rateLimitDelayMs,
-  shouldRetryRateLimited,
   unwrap,
   type ApiClient,
   type IdempotencyKey,
   type Schemas,
+  resendAfterWait,
+  keyedWriteResendDelayMs,
 } from "@drop/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -46,8 +46,9 @@ export function useSavePreference(
           middleware: as.middleware,
         }),
       ),
-    retry: shouldRetryRateLimited,
-    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
+    // F41's rule, the "come back" part: once, with the same key, after a short 429 or the busy 503.
+    retry: resendAfterWait,
+    retryDelay: keyedWriteResendDelayMs,
     onError: (_error, { as }) => {
       if (as.current()) onError?.();
     },
