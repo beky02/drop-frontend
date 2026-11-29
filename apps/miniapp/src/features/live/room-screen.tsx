@@ -184,6 +184,9 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   if (stopped === "replaced") return <RoomReplaced />;
   // The lobby, whatever REST says or until it has: never the room (rule 11).
   if (!hold && gaveUp) return <RoomStuck onRetry={() => setAsked(0)} />;
+  // The lobby waits for REST's word: a drop read that failed for good offers Try again, never a spinner (F12a L2).
+  if (!hold && lobby && drop.isError && drop.data === undefined)
+    return <RoomStuck onRetry={() => void drop.refetch()} />;
   if (!hold && lobby) return <RoomLoading />;
   if (!shown) {
     if (live.connection === "offline") return <RoomOffline />;
@@ -412,13 +415,16 @@ const Room = memo(function Room({
       onPointerUpCapture={sound ? unlockSound : undefined}
     >
       <EndWatch live={live} onChange={setEnded} />
-      <RoomBar
-        registeredCount={snapshot.registeredCount}
-        balanceSantim={balance}
-        low={low}
-        topup={flags.topup}
-        focusTitle={backFromBreak}
-      />
+      {/* The bar and the prize go through the kit, which throws on input it refuses: that part alone (F12c Q1). */}
+      <RoomBoundary fallback={null}>
+        <RoomBar
+          registeredCount={snapshot.registeredCount}
+          balanceSantim={balance}
+          low={low}
+          topup={flags.topup}
+          focusTitle={backFromBreak}
+        />
+      </RoomBoundary>
       <RoomNotices dropId={dropId} live={live} over={over} dropPhases={product?.phases ?? null} />
       {/* Becoming outbid, read at once (A3): an always-mounted region, so it is read whatever came first. */}
       <p className="sr-only" aria-live="assertive">
@@ -441,14 +447,16 @@ const Room = memo(function Room({
       >
         {product ? (
           prize !== null ? (
-            <PrizeCard
-              name={product.product.name}
-              imageUrl={product.product.imageMedium ?? product.product.image}
-              prizeSantim={prize}
-              code={product.code ?? undefined}
-              detailsHref={detailsHref ?? undefined}
-              Link={ShellLink}
-            />
+            <RoomBoundary fallback={null}>
+              <PrizeCard
+                name={product.product.name}
+                imageUrl={product.product.imageMedium ?? product.product.image}
+                prizeSantim={prize}
+                code={product.code ?? undefined}
+                detailsHref={detailsHref ?? undefined}
+                Link={ShellLink}
+              />
+            </RoomBoundary>
           ) : (
             <p className="rounded-lg bg-white p-s-5 text-body-l font-bold text-text">
               {product.product.name}
@@ -666,7 +674,7 @@ function RoomLoading() {
   );
 }
 
-/** The socket kept answering with the lobby while REST says joined (F12a L1): Try again asks it again. */
+/** The lobby with no way to settle it (F12a): the socket kept answering it while REST says joined, or REST's read failed. */
 function RoomStuck({ onRetry }: { onRetry: () => void }) {
   return (
     <RoomShell>
