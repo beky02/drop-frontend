@@ -26,6 +26,9 @@ touches_security: true # true → security-reviewer (tokens, sign-up token, phon
 ---
 # F33 — Login: welcome, phone, code, new account, logout
 
+**Split at its plan gate (29 Nov 2026, the lead's scope):** F33a (the session, the gate, A1, the consent view, logout),
+then F33b (A2, A3), then F33c (A4), all lane A. This spec stays the source for each part's bullets and ACs.
+
 **Design frames:** V2Auth (A1); V2AuthPhone, V2AuthPhoneError (A2); V2AuthCode, V2AuthCodeError, V2AuthCodeResend
 (A3); V2AuthProfile (A4)  
 **Depends on:** F30 (Me's Log out row), F31 (lane order)  
