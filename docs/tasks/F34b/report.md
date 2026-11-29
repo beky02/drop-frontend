@@ -30,6 +30,8 @@
 | static build (live) | PASS | `pnpm build` |
 | size | PASS: `/how-it-works` 263.69 kB, `/fairness` 260.64 kB, `/me/limits` 265.64 kB, `/me/wallet` 265.66 kB, `/me/transactions` 266.13 kB; the largest route 282.25 kB | `pnpm size` |
 | e2e | PASS 254 (info, settings at `/me/limits`, routes, messages, wallet, me × en, am) | `pnpm build:mock && playwright test --project=static e2e/{info,settings,routes,messages,wallet,me}.spec.ts` |
+| after the review fixes | `pnpm check` PASS (miniapp 1,518, api 1,646, ui 785, live 237, i18n 36); e2e PASS 201 (info, settings, wallet, routes, messages) | the same |
+| real-backend smoke | 16 passed, 1 failed. F34b's new test passes: I1's entry, every bid and the max from drop-backend's `/config` (entry 1000, 10 bids, max 16800 santim), I2's 28 Nov root as the server publishes it. F34a's steps pass (they now find the "Demo money" row). The failure is F32b's claim test: 429 RATE_LIMITED on the seed winner's SMS code (known, not F34b's) | `make seed-drop`, then `DROP_PORT_BASE=4173 pnpm run build && npx playwright test -c playwright.smoke.config.ts` |
 
 ## Self-review
 - **Server is right:** nothing optimistic; I1's figures and I2's code are the server's; I3 waits for `/config`.
