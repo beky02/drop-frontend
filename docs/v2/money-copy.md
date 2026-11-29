@@ -62,6 +62,8 @@ luck, jackpot, win big.
   (`dropDetail.costLine`), the join sheet's "Entry fee · Free" and its button "Join · Free" (not "Join drop · Free"), the
   toast "Joining is free. Tap Bid when you are ready.", the waiting room's and You're in's "Entry · Free"; the balance row
   and "Paid from your DROP balance" hidden when nothing is charged.
+  Later: the result screen's free entry too: `resultStates.lostSummary` and `result.cardFoot` without their entry part
+  (en and am cut by script), the winner's "Entry fee · Free".
 - **29 Nov 2026, the owner (F36):** "You were outbid while away" (06-acceptance §9's new copy; en approved, am to the
   native review); Detail's signed-out button reuses `auth.phTitle` "Log in or sign up". No money line.
 - **29 Nov 2026, the owner (F35, practice):** the handoff's practice lines as written, en and am (checked by machine
