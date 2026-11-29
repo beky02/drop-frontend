@@ -12,7 +12,7 @@ import {
   userFor,
 } from "./routes";
 
-// Every row of ROUTES (F20e), opened by its URL as a user would (`?code=DR-ZZZZZ` where the route reads one), in en and
+// Every row of ROUTES (F20e), opened by its URL as a user would (`?code=no-such-drop` where the route reads one), in en and
 // am: a placeholder is `<slug>-placeholder`, a built screen's first view `route-<slug>`. A new row (F21c's placeholders)
 // joins with no edit here. `route-<slug>` is checked as soon as its h1 shows, before its data settles (a skeleton or
 // half-loaded photos may be on it): not a reviewed state. Each area's own spec reaches and settles its states.
