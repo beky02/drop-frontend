@@ -223,6 +223,10 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
+- [ ] **→ F30d: sync 0.13.24** (drop-backend main 6f05447, B22b part 1): `GET /me/drops` served (session, not consent);
+  `MyDropRow.product.image` required (request 021 answered); 422 on another tab's, malformed or >200-char cursor;
+  B22b's other rows now read B22d; a new B25 pending row `MyDropRow.postponedFromStartAt`. A 0.13.23 API answers 404,
+  so the synced mini-app ships with this API or after it.
 - [x] **→ F34c: sync 0.13.23** (done, merged b3bb51a) (drop-backend main 36af30a, B20c part 1, safer play off; descriptions only, no field,
   `ErrorCode` or golden change). While `flags.saferPlay` is false: `PUT /me/limits` and `POST /me/break` answer 409
   `FLAG_OFF` (the mocks must too); joins and bids never answer `ON_BREAK` or `LIMIT_REACHED_*` (`EXCLUDED` still does);
