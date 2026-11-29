@@ -5,6 +5,7 @@ import {
   busyDelayMs,
   isOutcomeUnknown,
   keyedWriteResendDelayMs,
+  resendAfterWait,
   resendKeyedWrite,
   rateLimitDelayMs,
   shouldRetryMutation,
@@ -185,5 +186,13 @@ describe("resendKeyedWrite / keyedWriteResendDelayMs (F41)", () => {
     ]) {
       expect(resendKeyedWrite(0, answer)).toBe(false);
     }
+  });
+
+  it("resendAfterWait: the 429 and busy 503 part only — a lost answer is the user's to resend", () => {
+    expect(resendAfterWait(0, busy(2))).toBe(true);
+    expect(resendAfterWait(0, limited(3))).toBe(true);
+    expect(resendAfterWait(1, busy(2))).toBe(false);
+    expect(resendAfterWait(0, network)).toBe(false);
+    expect(resendKeyedWrite(0, network)).toBe(true);
   });
 });

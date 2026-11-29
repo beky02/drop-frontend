@@ -86,11 +86,15 @@ export function shouldRetryRateLimited(failureCount: number, error: unknown): bo
  */
 export function resendKeyedWrite(failureCount: number, error: unknown): boolean {
   if (failureCount >= 1) return false;
-  return (
-    isGlitch(error, { serverErrors: false }) ||
-    rateLimitDelayMs(error) !== null ||
-    busyDelayMs(error) !== null
-  );
+  return isGlitch(error, { serverErrors: false }) || resendAfterWait(failureCount, error);
+}
+
+/**
+ * The part of {@link resendKeyedWrite} for a write whose lost answer is the user's to resend (limits and breaks keep the
+ * key for the next confirm; preferences): once, after a short 429 or the busy 503 only, with the same key (F41).
+ */
+export function resendAfterWait(failureCount: number, error: unknown): boolean {
+  return failureCount < 1 && (rateLimitDelayMs(error) !== null || busyDelayMs(error) !== null);
 }
 
 /** The wait before {@link resendKeyedWrite}'s resend: the 429's or the busy 503's `Retry-After`, else at once. */

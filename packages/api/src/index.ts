@@ -30,6 +30,7 @@ export {
   isOutcomeUnknown,
   busyDelayMs,
   keyedWriteResendDelayMs,
+  resendAfterWait,
   resendKeyedWrite,
   rateLimitDelayMs,
   shouldRetryMutation,

@@ -2,19 +2,17 @@
 
 import {
   ApiError,
-  RATE_LIMIT_MAX_WAIT_S,
   idempotencyHeader,
   isOutcomeUnknown,
   newIdempotencyKey,
   queryKeys,
-  rateLimitDelayMs,
-  shouldRetryMutation,
-  shouldRetryRateLimited,
   toProblem,
   unwrap,
   type ApiClient,
   type IdempotencyKey,
   type Schemas,
+  keyedWriteResendDelayMs,
+  resendKeyedWrite,
 } from "@drop/api";
 import { useMutation, useQueryClient, type MutateOptions } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -35,12 +33,6 @@ const OWNER_MAX_WAIT_MS = 60_000;
 function busyFor(error: unknown): number | undefined {
   const problem = toProblem(error);
   return error instanceof ApiError && problem.code === "UNKNOWN" ? problem.retryAfterS : undefined;
-}
-
-/** The wait before resending a short busy answer on its own (like a short 429), or null. */
-function busyDelayMs(error: unknown): number | null {
-  const seconds = busyFor(error);
-  return seconds !== undefined && seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
 }
 
 /** How long a final answer asks "Try again" to wait (a 429 or the busy 503's `Retry-After`), in seconds. */
@@ -248,12 +240,8 @@ export function useJoin(
       }
     },
     // One resend after a lost answer, a short 429 or a short busy 503, with the same variables (the same key).
-    retry: (failures, error) =>
-      !(error instanceof NotSent) &&
-      (shouldRetryMutation(failures, error) ||
-        shouldRetryRateLimited(failures, error) ||
-        (failures < 1 && busyDelayMs(error) !== null)),
-    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? busyDelayMs(error) ?? 0,
+    retry: (failures, error) => !(error instanceof NotSent) && resendKeyedWrite(failures, error),
+    retryDelay: (failures, error) => keyedWriteResendDelayMs(failures, error),
     onError: (error, { action, as, attempts }) => {
       const seconds = error instanceof NotSent ? undefined : holdFor(error);
       setHeldUntil(seconds === undefined ? null : deadlineIn(seconds * 1000));
