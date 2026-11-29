@@ -66,6 +66,9 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **PM, 29 Nov 2026 (F25b):** merged into local main 5100ac4 (not pushed; `packages/api` now depends on `@drop/core-ts`),
+  `pnpm check` green; its final verify passed with F35 in (static 874 with no retries, live 31); smoke 17/18 (F32b's
+  known 429). F25a superseded. Lane B starts F36: the acceptance pass first, V1's removal in `packages/ui` after F38.
 - **PM, 29 Nov 2026 (F35):** merged into local main bc74f25 (not pushed), `pnpm check` green; its final verify passed
   with main 692e86a in (static 874, live 31; `live-demo` and `live-socket` flake under load 10–13). Every V2 screen is
   now on main. Lane A rolls on to F38 (Storybook out); F36 follows F38 and F25b.
@@ -225,8 +228,8 @@ Owner's notes:
 | [F24a](F24a/spec.md) | V2 kit (@drop/ui/kit), its tokens, copy and dates | — | F21 | done |
 | [F24b](F24b/spec.md) | V2 app shell, zustand stores, e2e/shell.spec.ts | — | F24a | done |
 | [F25](F25/spec.md) | Fake server for the core loop, /config, the real-backend smoke (`pnpm smoke`) | — | F23 | done |
-| [F25a](F25a/spec.md) | Safer play hidden by /config (mostly on main via F27a, F31b, F34b, F34c; F25b takes the rest) | — | F25 | todo |
-| [F25b](F25b/spec.md) | Drops paging, the bid log's order, the sim's five phases and postpone (lane B, with F25a's rest) | — | F25 | in_progress |
+| [F25a](F25a/spec.md) | Safer play hidden by /config (on main via F27a, F31b, F34b, F34c; evidence in F25b's report) | — | F25 | superseded |
+| [F25b](F25b/spec.md) | Drops paging, the sim's five phases and Postpone, the owner's two Help points (the bid log's order was on main) | — | F25 | done |
 | [F26](F26/spec.md) | Home and the Drops tab (F26a, F26b done) | V2Home, V2HomeFirst, V2Drops | F24, F25 | done |
 | [F26a](F26a/spec.md) | Home (V2Home, V2HomeFirst) | — | F24, F25 | done |
 | [F26b](F26b/spec.md) | The Drops tab (V2Drops) | — | F26a | done |
@@ -259,7 +262,7 @@ Owner's notes:
 | [F34b](F34b/spec.md) | How it works, Fairness and limits, `/settings/*` deleted, F34a's copy answers, contract 0.13.22 (lane B) | — | F34a, F31a | done |
 | [F34c](F34c/spec.md) | Help (I5) and Report a problem, contract 0.13.23 (split from F34b; F10d closes with it) | F6Help | F34b | done |
 | [F35](F35/spec.md) | Practice and stories (the "how" story; prices and claim wait for copy) | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | done |
-| [F36](F36/spec.md) | V2 acceptance pass and V1 removal | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | todo |
+| [F36](F36/spec.md) | V2 acceptance pass and V1 removal (lane B) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | in_progress |
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
 | [F38](F38/spec.md) | Storybook out, its checks as component tests (lane A) | — | F35 | in_progress |
 

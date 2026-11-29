@@ -62,6 +62,7 @@ touch. Proposed for F12. Not decided yet.
 | F33 | the five-reviewer panel | contract **BLOCKER C1** (`X-Server-Time` read as a date, not epoch ms: every countdown ran on the phone's clock); MAJORs S1, C2/Q5, C3, Q1, Q2, D1 | the commits after the panel on `task/F33-login` (to 6f4f609), each shown failing first; **a BLOCKER fix not re-reviewed** (the owner's rule). Re-review: contract and live-clock on the server-time offset, security on `lib/session*` and the gate's `next` |
 | F34c | the six-reviewer panel | contract **BLOCKER** (a test fixture with fields the contract doesn't allow); MAJORs (Help decided before sign-in finished; a failed drop read quietly dropped the drop) | the commits after the panel on `task/F34c-help` (to fe28d2e), each proven red then green; also not reviewed: the 0.13.23 sync and its mock change, the dev phone placeholder fix, the smoke step, the visitor's return path. Re-review: contract on `mocks/areas/support/**`, quality on `features/help/**` |
 | F35 | the six-reviewer panel | 5 MAJORs (the clock flashing 0:31 / Hot after a tap; rounds with no bot bid; the Watch step's tones; the money test's exact amounts; one more) | the commits after the panel on `task/F35-practice` (to 430abbe), each proven red then green; not re-reviewed. Re-review: live-clock on `packages/practice/**` and the room's practice props, design on `features/practice/**` |
+| F25b | the six-reviewer panel | MAJOR (Help showed the default drop's figures when the drop's read failed; three reviewers) | `50d8509`, `c7355df`, each proven red then green; not re-reviewed. Re-review: quality on `features/help/**`, live-clock on `lib/live-demo/sim.ts` and `packages/live` samples |
 
 ## 2. Waiting on someone outside this repo
 
@@ -570,6 +571,9 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F25b's follow-ups (29 Nov 2026, `docs/tasks/F25b/report.md`):** the bids mock answers TOO_LATE after the
+  deadline, as the server does (L1, pre-existing); optionally, Me's and the wallet's cheapest fee say nothing when a
+  drop list was cut at 10 pages.
 - [ ] **F35's follow-ups (29 Nov 2026, `docs/tasks/F35/report.md`):** → **F36/F38:** `packages/ui`'s V1 practice
   variants (`Banner variant="practice"`, `StatusLine status="practice"`, `BidButton state="practice"`) and
   `live.practiceBanner`/`practiceStatus` go with V1's removal. The waiting room's "Practise once more · 1 min"
