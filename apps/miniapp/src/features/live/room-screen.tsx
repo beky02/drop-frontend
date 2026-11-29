@@ -41,6 +41,7 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useDevicePrefs } from "../../state/device-prefs";
 import { useToasts } from "../../state/toasts";
+import { useOutbidWhileAway } from "./use-outbid-away";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
 import { lateSeconds } from "./bid-answer";
 import { BidBar } from "./components/bid-bar";
@@ -320,6 +321,7 @@ const Room = memo(function Room({
     saferPlay: flags.saferPlay,
   });
   useBidToasts(bidding.toast);
+  useOutbidWhileAway(state.kind === "player" ? state.tone : null, live, resync);
 
   /** The clock on a fresh `Date.now()`, not the last tick (F03b note, Q7): at 0:00 nothing is sent (B9). */
   const { remainingMs: leftAt } = live;

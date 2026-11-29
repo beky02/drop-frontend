@@ -36,7 +36,7 @@ export function DetailBar({
   /** `states.closedBody`, when the last join was refused after the end and nothing may have charged. */
   closedNote: string | null;
   onJoin: () => void;
-  links: { wait: string; live: string; result: string };
+  links: { wait: string; live: string; result: string; signIn: string };
 }) {
   const t = useT("dropDetail");
   const etb = useFormatEtb();
@@ -137,7 +137,17 @@ export function DetailBar({
         />
       );
     case "signIn":
-      return null; // no session to join with (phone login, F33)
+      // No session to join with: log in or sign up, then back to this drop (the owner, 29 Nov 2026; F36).
+      return (
+        <StickyActionBar
+          left={null}
+          button={
+            <Button href={links.signIn as `/${string}`} Link={Link}>
+              {t("signIn")}
+            </Button>
+          }
+        />
+      );
   }
 }
 

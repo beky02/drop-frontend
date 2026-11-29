@@ -30,5 +30,6 @@
   "paused": "The drop is paused. The clock stands still.",
   "opensAt": "Joining opens {time}",
   "closed": "Joining has closed",
-  "seeResult": "See the result"
+  "seeResult": "See the result",
+  "signIn": "Log in or sign up"
 }

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
 import { configQuery, type AppConfig } from "@drop/api";
+import { readJson, writeJson } from "../../state/storage";
+import { PRACTICE_DONE_KEY } from "./practice-done";
 import { PracticeRoom } from "./practice-room";
 import { FALLBACK_TERMS } from "./practice-terms";
 
@@ -66,6 +68,7 @@ describe("the practice room (F35 B3b)", () => {
   });
 
   it("your bid leads at once (no server to wait for), then the clock runs out and you win (seed 2)", async () => {
+    writeJson(PRACTICE_DONE_KEY, false);
     await open(2);
     await start();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -88,6 +91,8 @@ describe("the practice room (F35 B3b)", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "You won the practice!" }),
     ).toHaveFocus();
+    // A round finished on this phone: Home's Get started ticks its practice step (the owner, 29 Nov 2026; F36).
+    expect(readJson(PRACTICE_DONE_KEY, (value) => value, null)).toBe(true);
     expect(screen.getByRole("link", { name: "See real drops" })).toHaveAttribute("href", "/drops/");
     // No `/config` held here: no real-drop rows (never a bundled amount).
     expect(screen.queryByText("Entry fee in real drops")).toBeNull();

@@ -80,5 +80,6 @@
   "unknownBody": "If it went through, it shows in the latest bids. Tapping again can't charge you twice for it.",
   "flagOffTitle": "Bidding is switched off right now.",
   "failedTitle": "We couldn't place your bid.",
-  "notCharged": "You weren't charged."
+  "notCharged": "You weren't charged.",
+  "outbidAway": "You were outbid while away"
 }
