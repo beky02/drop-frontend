@@ -462,7 +462,7 @@ function DropDetail({
   /** A sheet whose opener is gone hands focus back to the bar's current button or link (review A2, A3). */
   const barFocus = () =>
     document.querySelector<HTMLElement>("[data-action-bar] a, [data-action-bar] button");
-  const toLimits = () => router.push("/settings/limits/");
+  const toLimits = () => router.push("/me/limits/");
   const onShare = signedIn
     ? () =>
         void share().then((outcome) => {

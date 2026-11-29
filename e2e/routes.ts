@@ -56,6 +56,13 @@ export const titleFor = (route: MiniappRoute, locale: Locale) =>
     ? message(locale, route.headingKey)
     : MESSAGES[locale].placeholder[route.titleKey as keyof Messages["placeholder"]];
 
+/**
+ * Where a route sends a user in phase 1 instead of drawing itself: `/me/limits` while `flags.saferPlay` is off (F34b).
+ * The loops over every route check the redirect for these, not a heading.
+ */
+export const redirectFor = (route: MiniappRoute): string | null =>
+  route.path === "/me/limits" ? "/me/" : null;
+
 /** The mock user who hasn't consented yet (F02b's preset): the consent view at `/welcome` is the only screen they get. */
 export const FIRST_TIME_USER = { consentVersion: null } as const;
 

@@ -63,8 +63,25 @@ Owner's notes:
   "Top-ups"; the Wallet shows the low-balance line. F34b builds them.
 - **PM, 29 Nov 2026 (F31b):** merged into local main 75a228f (not pushed; `format.ts` conflict with F34a: both
   formats kept), contract **0.13.21** (0.13.20 too), `pnpm check` green after `next typegen` (F34a's deleted `/wallet`).
-  Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). Main's full verify
-  runs with F31b and F34a together. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+  Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
+  with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
+  a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **Owner's notes (29 Nov 2026, F34c):** Help's questions as the board writes them (amounts from `/config`), plus
+  "Lost your phone?" and, in phase 1, "How do I get more demo money?"; the report form and its lines as drafted
+  (PAYMENT reads "My balance or a payment"); Me's lost-phone note under Log out comes back (lane A, F33).
+- **PM, 29 Nov 2026 (F34b):** merged into local main 770139d (not pushed), contract **0.13.22**, `pnpm check` green
+  (after `next typegen`: `/settings/*` deleted). Its final verify passed with main d5e1934 in (static 806, live 31);
+  smoke 16/17 (F32b's known 429). Lane B rolls on to F34c.
+- **Owner's notes (29 Nov 2026, F33 A2–A4):** the handoff's number lines take the server's values; five new
+  refusal and one-try lines approved in en; A4's switch reads "SMS reminders". Main's live room is green again after
+  the fix (116/116, twice).
+- **Owner's notes (29 Nov 2026, F33's size):** 9–11 h is too long for login; F33 is one task again (F33a's branch
+  builds A2–A4 too) with one review panel and one final verify. The PM's estimate: ~4–5 h in all (code ~3 h). Splits
+  repeat the plan, panel, verify and smoke, so split only when a task can't be one PR.
+- **Owner's notes (29 Nov 2026, F33a):** A1's phone button reads "Log in or sign up"; A1 shows two facts (the fee
+  fact waits for approval); Log out without the lost-phone note until Help; no copy for "no sign-in at all". F33 splits
+  at its plan gate (the lead: ~9–11 h) into F33a (~4 h), F33b (~3.5–4 h), F33c (~2.5 h), all lane A. Lane A's
+  call: a refused token refresh in phase 1 signs the user out.
 - **Owner's notes (29 Nov 2026, F34b):** How it works' bid line takes its count from the API; Fairness shows the latest
   published day's code with its date ("the daily verification code"). F34b splits at its plan gate (the lead: ~6 h):
   Help and Report a problem go to F34c (lane B, after F34b); their copy has no source yet and comes with F34c's plan.
@@ -212,11 +229,14 @@ Owner's notes:
 | [F32](F32/spec.md) | Notifications inbox and claim (F32a, F32b done) | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | done |
 | [F32a](F32a/spec.md) | Notifications inbox and the bell (split from F32) | — | F30 | done |
 | [F32b](F32b/spec.md) | The claim on the kit (split from F32) | — | F32a | done |
-| [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout (lane A) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | in_progress |
-| [F34](F34/spec.md) | Wallet, transactions, How it works, Fairness, Help (F34a done; F34b, F34c open) | V2Wallet, V2Transactions, V2TransactionsEmpty, … | F30 | in_progress |
+| [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout (one task again, the owner; lane A) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | in_progress |
+| [F33a](F33a/spec.md) | The phase-1 session, the gate, A1 welcome, the consent view, logout | V2Auth | F31 | in_progress |
+| [F33b](F33b/spec.md) | A2 phone and A3 code (folded back into F33, the owner) | V2AuthPhone, V2AuthPhoneError, V2AuthCode, V2AuthCodeError, V2AuthCodeResend | F33a | superseded |
+| [F33c](F33c/spec.md) | A4 new account (nickname, 18+) (folded back into F33, the owner) | V2AuthProfile | F33b | superseded |
+| [F34](F34/spec.md) | Wallet, transactions, How it works, Fairness, Help (F34a, F34b done; F34c open) | V2Wallet, V2Transactions, V2TransactionsEmpty, … | F30 | in_progress |
 | [F34a](F34a/spec.md) | Wallet (H1) and Transactions (H2), `/wallet` deleted | — | F30 | done |
-| [F34b](F34b/spec.md) | How it works, Fairness and limits, `/settings/*` deleted, F34a's copy answers (lane B) | — | F34a, F31a | in_progress |
-| [F34c](F34c/spec.md) | Help (I5) and Report a problem (split from F34b; lane B, after F34b; F10d closes with it) | F6Help | F34b | todo |
+| [F34b](F34b/spec.md) | How it works, Fairness and limits, `/settings/*` deleted, F34a's copy answers, contract 0.13.22 (lane B) | — | F34a, F31a | done |
+| [F34c](F34c/spec.md) | Help (I5) and Report a problem (split from F34b; lane B; F10d closes with it) | F6Help | F34b | in_progress |
 | [F35](F35/spec.md) | Practice and stories | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | todo |
 | [F36](F36/spec.md) | V2 acceptance pass and V1 removal | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | todo |
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |

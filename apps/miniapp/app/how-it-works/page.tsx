@@ -1,11 +1,11 @@
 import { WithMessages } from "@drop/i18n";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { HowScreen } from "@/features/how/how-screen";
 import { PAGE_MESSAGES } from "@/lib/page-messages";
 
 export default function Page() {
   return (
-    <WithMessages add={PAGE_MESSAGES.placeholder}>
-      <RoutePlaceholder path="/how-it-works" />
+    <WithMessages add={PAGE_MESSAGES.howItWorks}>
+      <HowScreen />
     </WithMessages>
   );
 }

@@ -10,6 +10,8 @@ export const OPERATIONS = {
       403: ["FORBIDDEN"],
       422: ["VALIDATION"],
       429: ["RATE_LIMITED"],
+      // 0.13.22 (B21e): KeyBusy, a same-key repeat while the first still runs (Retry-After: 1).
+      503: ["INTERNAL"],
     },
   },
   "PATCH /me/preferences": {
@@ -19,6 +21,8 @@ export const OPERATIONS = {
       403: ["CONSENT_REQUIRED", "FORBIDDEN"],
       422: ["VALIDATION"],
       429: ["RATE_LIMITED"],
+      // 0.13.22 (B21e): KeyBusy, a same-key repeat while the first still runs (Retry-After: 1).
+      503: ["INTERNAL"],
     },
   },
   "PUT /me/limits": {
@@ -30,6 +34,8 @@ export const OPERATIONS = {
       409: ["FLAG_OFF"],
       422: ["VALIDATION"],
       429: ["RATE_LIMITED"],
+      // 0.13.22 (B21e): KeyBusy, a same-key repeat while the first still runs (Retry-After: 1).
+      503: ["INTERNAL"],
     },
   },
   "POST /me/break": {
@@ -41,6 +47,8 @@ export const OPERATIONS = {
       409: ["FLAG_OFF"],
       422: ["VALIDATION"],
       429: ["RATE_LIMITED"],
+      // 0.13.22 (B21e): KeyBusy, a same-key repeat while the first still runs (Retry-After: 1).
+      503: ["INTERNAL"],
     },
   },
   // 0.13.0 (B16): the handle, changed from Me once per 30 days.

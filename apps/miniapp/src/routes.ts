@@ -91,35 +91,6 @@ export const ROUTES = [
     task: "F32b",
     needsDrop: true,
   },
-  {
-    path: "/settings/how",
-    titleKey: "how",
-    // The visible h1, the exported HTML's included (F10b).
-    headingKey: "how.title",
-    frames: ["F3"],
-    task: "F10b",
-    needsDrop: false,
-  },
-  {
-    path: "/settings/fairness",
-    titleKey: "fairness",
-    // The visible h1 in every state, the exported HTML's included (F10b). `?id=` is optional (one drop's log, read
-    // inside <Suspense>); e2e opens the general page.
-    headingKey: "fairness.title",
-    frames: ["F4"],
-    task: "F10b",
-    needsDrop: false,
-  },
-  {
-    path: "/settings/limits",
-    titleKey: "limits",
-    // The visible h1 in every state, the exported HTML's included (F10a).
-    headingKey: "limits.title",
-    frames: ["F5", "G6"],
-    task: "F10a",
-    needsDrop: false,
-  },
-  { path: "/settings/help", titleKey: "help", frames: ["F6"], task: "F10", needsDrop: false },
   // V2 (F21c, docs/v2/routes.md): every route as a placeholder until its task builds it. `/fairness` and `/help` share
   // V1's placeholder titles (the handoff's copy is the same word for word). `/story`'s `?id=` is a story, not a drop.
   {
@@ -247,7 +218,14 @@ export const ROUTES = [
     task: "F32a",
     needsDrop: false,
   },
-  { path: "/me/limits", titleKey: "meLimits", frames: ["F5Limits"], task: "F34", needsDrop: false },
+  // Today's limits screen while `flags.saferPlay` is on; off (phase 1) it sends to Me (F34b).
+  {
+    path: "/me/limits",
+    titleKey: "meLimits",
+    frames: ["F5Limits"],
+    task: "F34",
+    needsDrop: false,
+  },
   {
     path: "/claim/called",
     titleKey: "claimCalled",
@@ -269,15 +247,19 @@ export const ROUTES = [
   {
     path: "/how-it-works",
     titleKey: "howItWorks",
+    // The BackBar's h1 in every state, the exported HTML's included (F34b).
+    headingKey: "howItWorks.title",
     frames: ["F3HowItWorks"],
-    task: "F34",
+    task: "F34b",
     needsDrop: false,
   },
   {
     path: "/fairness",
     titleKey: "fairness",
+    // The BackBar's h1 in every state, the exported HTML's included (F34b).
+    headingKey: "fairness.title",
     frames: ["F4Fairness"],
-    task: "F34",
+    task: "F34b",
     needsDrop: false,
   },
   { path: "/help", titleKey: "help", frames: ["F6Help"], task: "F34", needsDrop: false },

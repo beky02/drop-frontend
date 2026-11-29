@@ -5,6 +5,7 @@ import {
   ROUTES,
   presetLocale,
   landsOn,
+  redirectFor,
   titleFor,
   urlFor,
   userFor,
@@ -35,9 +36,14 @@ for (const locale of LOCALES) {
         const missing = missingMessages(page);
         await presetLocale(page, locale, userFor(route));
         await page.goto(urlFor(route));
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-          titleFor(landsOn(route), locale),
-        );
+        const redirect = redirectFor(route);
+        // Phase 1 sends this route elsewhere (F34b): the page it lands on loads its copy. `/signup` without its
+        // in-memory token lands on `/login` (F33).
+        if (redirect) await expect(page).toHaveURL(new RegExp(`${redirect}$`));
+        else
+          await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+            titleFor(landsOn(route), locale),
+          );
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await page.waitForLoadState("networkidle");
         expect(missing).toEqual([]);

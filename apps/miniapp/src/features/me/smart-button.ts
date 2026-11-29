@@ -38,6 +38,21 @@ export interface SmartButtonInputs {
   demo: boolean;
 }
 
+/**
+ * Priority 3's rule, on its own (H1 Wallet shows `money.demoLow` on it too, the owner, 29 Nov 2026): phase 1 (demo money,
+ * no top-ups) and the balance can't cover the cheapest open drop's entry. Not known yet: not low.
+ */
+export function isDemoLow({
+  balanceSantim,
+  cheapestFeeSantim,
+  topup,
+  demo,
+}: Pick<SmartButtonInputs, "balanceSantim" | "cheapestFeeSantim" | "topup" | "demo">): boolean {
+  if (topup || !demo) return false;
+  if (balanceSantim === undefined || cheapestFeeSantim === undefined) return false;
+  return isBalanceLow(balanceSantim, cheapestFeeSantim);
+}
+
 /** Outbid in a live drop: bid at least once, not leading now. A leading or zero-bid row is never urgent. */
 export const isOutbidLive = (row: Row) =>
   row.status === "LIVE" && row.mine.bidsUsed > 0 && !row.mine.isLeader;
@@ -59,7 +74,7 @@ export function smartButton({
   // Top-ups on or real money: phase 2's lines aren't approved, and the demo lines would be wrong, so nothing.
   if (topup || !demo) return null;
   if (balanceSantim === undefined || cheapestFeeSantim === undefined) return null;
-  return isBalanceLow(balanceSantim, cheapestFeeSantim)
+  return isDemoLow({ balanceSantim, cheapestFeeSantim, topup, demo })
     ? { kind: "demoLow" }
     : { kind: "find", balanceSantim };
 }

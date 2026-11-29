@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ApiError,
+  RATE_LIMIT_MAX_WAIT_S,
   idempotencyHeader,
   isOutcomeUnknown,
   newIdempotencyKey,
@@ -26,10 +28,23 @@ interface Deps {
 }
 
 /**
+ * The busy answer's wait (503 `INTERNAL` with `Retry-After`: a request with this key is still running, nothing
+ * changed), when short enough to wait through. Matched on the status and code, never the `detail` text.
+ */
+function busyDelayMs(error: unknown): number | null {
+  if (!(error instanceof ApiError)) return null;
+  const { problem } = error;
+  const seconds = problem.code === "UNKNOWN" ? problem.retryAfterS : undefined;
+  return seconds !== undefined && seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
+}
+
+/**
  * One write of My limits with one Idempotency-Key per action (F10a plan, Design): the key is made at the confirm tap.
  * After an unknown outcome (no answer, a 5xx without one) the server may have done it, so the key is kept and the next
  * confirm of the same action sends it again; any definitive answer ends the action, and the next confirm is new. A
- * short 429 is sent again with the same key. `/me` is read again after every outcome and the write stays pending
+ * short 429 is sent again with the same key, and so is the busy 503 (contract 0.13.22, B21e: a repeat while the key's
+ * first request still runs answers 503 `INTERNAL` + `Retry-After` at once; nothing changed, so the same key goes again
+ * after it). `/me` is read again after every outcome and the write stays pending
  * until that read lands, so the page only ever shows the server's state (rule 2).
  */
 function useKeyedWrite<A, R>(
@@ -44,8 +59,9 @@ function useKeyedWrite<A, R>(
   const mutation = useMutation({
     mutationFn: ({ action, key, as }: { action: A; key: IdempotencyKey; as: Acting }) =>
       send(action, key, as),
-    retry: shouldRetryRateLimited,
-    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
+    retry: (failures, error) =>
+      shouldRetryRateLimited(failures, error) || (failures < 1 && busyDelayMs(error) !== null),
+    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? busyDelayMs(error) ?? 0,
     onSettled: (_data, error, { key }) => {
       if (open.current?.key === key && !(error && isOutcomeUnknown(error))) open.current = null;
       return queryClient.invalidateQueries({ queryKey: queryKeys.me });

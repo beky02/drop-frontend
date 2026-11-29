@@ -2,7 +2,7 @@
 // money-copy §7); a leading or zero-bid live row never shows; nothing after 1 and 2 while top-ups are on (phase 2's
 // lines aren't approved); it waits for what it doesn't know yet.
 import { describe, expect, it } from "vitest";
-import { smartButton, type SmartButtonInputs } from "./smart-button";
+import { isDemoLow, smartButton, type SmartButtonInputs } from "./smart-button";
 
 type Row = NonNullable<SmartButtonInputs["activeRows"]>[number];
 let n = 0;
@@ -42,6 +42,21 @@ const base: SmartButtonInputs = {
   topup: false,
   demo: true,
 };
+
+describe("isDemoLow: priority 3's rule on its own (H1 Wallet reads it too, F34b)", () => {
+  const low = { balanceSantim: 500, cheapestFeeSantim: 1_000, topup: false, demo: true };
+  it("low in phase 1 when the balance can't cover the cheapest open entry; an equal balance covers it", () => {
+    expect(isDemoLow(low)).toBe(true);
+    expect(isDemoLow({ ...low, balanceSantim: 1_000 })).toBe(false);
+  });
+  it("never with real money, with top-ups on, or while either figure is unknown", () => {
+    expect(isDemoLow({ ...low, demo: false })).toBe(false);
+    expect(isDemoLow({ ...low, topup: true })).toBe(false);
+    expect(isDemoLow({ ...low, balanceSantim: undefined })).toBe(false);
+    expect(isDemoLow({ ...low, cheapestFeeSantim: undefined })).toBe(false);
+    expect(isDemoLow({ ...low, cheapestFeeSantim: null })).toBe(false);
+  });
+});
 
 describe("smartButton (F30a AC1)", () => {
   it("1. a prize to claim comes first, even with an outbid live drop and a low balance", () => {

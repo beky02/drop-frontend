@@ -1,28 +1,22 @@
-// F4 Fairness (F10b) on the app's real wiring against the shared mock API: the general page with the recent drops
-// (D1–D4), and one drop's bid log, final hash, day hash, files and verifier commands. Public reads, never a token.
-import { queryKeys } from "@drop/api";
-import { FIXTURE_IDS } from "@drop/api/mocks";
-import { setupMockServer } from "@drop/api/mocks/node";
-import { screen, within } from "@testing-library/react";
+// I2 Fairness (F34b): the pledge, how the winner is decided, every bid on record (→ Winners), and the daily
+// verification code: the latest day that can be published (yesterday in Addis, the owner, 29 Nov 2026), read only once
+// "For experts" opens, then found (the root, named by its day), not out yet, or failed with Try again. Fake timers
+// throughout (BACKLOG's latch-sleep row); the mock hashes a day's root with WebCrypto, which runs on real time, so a
+// found root is awaited with `vi.waitFor`.
+import { createMockApi } from "@drop/api/mocks";
+import type { Locale } from "@drop/i18n";
+import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
-import { openScreen } from "../../test/screen";
-import { FairnessRoute } from "./fairness-screen";
+import { renderLiveRoom } from "../../test/live-room";
+import { FairnessScreen } from "./fairness-screen";
 
-const navigation = vi.hoisted(() => {
-  let search = new URLSearchParams();
-  return {
-    search: () => search,
-    setUrl(href: string) {
-      search = new URL(href, "https://app.test").searchParams;
-    },
-  };
-});
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/settings/fairness/",
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  useSearchParams: () => navigation.search(),
+  usePathname: () => "/fairness/",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
@@ -36,82 +30,108 @@ vi.mock("next/link", () => ({
   },
 }));
 
-const mock = setupMockServer();
-beforeAll(() => mock.listen());
-afterEach(() => mock.reset());
-afterAll(() => mock.close());
+type Mock = ReturnType<typeof createMockApi>;
+let fake: FakeLive;
+const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-const { won: WON, lost: LOST, cancelled: CANCELLED, noWinner: NO_WINNER } = FIXTURE_IDS;
-
-function open(href: string, options: Parameters<typeof openScreen>[1] = {}) {
-  navigation.setUrl(href);
-  return openScreen((deps) => <FairnessRoute api={deps.api} />, {
-    copy: PAGE_MESSAGES.fairness,
-    ...options,
-  });
-}
-/** Every read the page sent, as `op`, `authenticated`. */
-const reads = () =>
-  mock.log
-    .filter((entry) => !entry.op.startsWith("POST /auth") && entry.op !== "GET /me")
-    .map((entry) => [entry.op, entry.authenticated] as const);
-
-describe("F4 Fairness, the general page", () => {
-  it("says the pledge, how the winner is decided and how the log is kept, under one h1", async () => {
-    await open("/settings/fairness/");
-    expect(screen.getByRole("heading", { level: 1, name: "Fairness" })).toBeInTheDocument();
-    for (const name of [
-      "Our pledge",
-      "How the winner is decided",
-      "The public bid log",
-      "Recent drops",
-    ]) {
-      expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
-    }
-    expect(screen.getByText(/^No house bidding\./)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/me/");
-  });
-
-  it("lists the recent drops with their winner or outcome, each opening its bid log by code (G5, F31a), read without a token", async () => {
-    await open("/settings/fairness/");
-    const recent = await screen.findByRole("region", { name: "Recent drops" });
-    const rows = await within(recent).findAllByRole("link");
-    const byHref = Object.fromEntries(
-      rows.map((row) => [row.getAttribute("href"), row.textContent]),
-    );
-    const bids = (id: string) => `/drop/bids/?code=${mock.db.drops[id]!.code}`;
-    expect(byHref[bids(WON)]).toBe("Galaxy A17Winner: Selam_42");
-    expect(byHref[bids(LOST)]).toBe('LG 55" TVWinner: Abel_77');
-    expect(byHref[bids(CANCELLED)]).toBe("Galaxy A17Cancelled");
-    expect(byHref[bids(NO_WINNER)]).toBe('LG 55" TVNo winner');
-    expect(reads()).toEqual([["GET /drops", false]]);
-  });
-
-  it("the list offline shows G3 with Try again; the rest of the page stays", async () => {
-    mock.use("drops:NETWORK");
-    await open("/settings/fairness/", {
-      prepare: (client) => client.setQueryDefaults(queryKeys.allDrops, { retryDelay: 0 }),
-    });
-    expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Our pledge" })).toBeInTheDocument();
-  });
+beforeEach(() => {
+  window.sessionStorage.clear();
+  vi.useFakeTimers();
+  // 28 Nov, 12:00 in Addis: the latest day that can be published is 27 Nov.
+  vi.setSystemTime(Date.UTC(2026, 10, 28, 9, 0, 0));
+  fake = createFakeLive();
 });
+afterEach(() => vi.useRealTimers());
 
-describe("no per-drop log here any more (F31a AC6: G5 /drop/bids took it)", () => {
-  it("`?id=` shows the general page and reads no bid log", async () => {
-    await open(`/settings/fairness/?id=${LOST}`);
-    expect(await screen.findByRole("region", { name: "Recent drops" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /^Bid log/ })).toBeNull();
-    expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/bids")).toBe(false);
-    expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/result")).toBe(false);
+async function open(prepare: (mock: Mock) => void = () => {}, locale: Locale = "en") {
+  const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+  prepare(mock);
+  const room = await renderLiveRoom(fake, {
+    locale,
+    mock,
+    mocked: true,
+    copy: PAGE_MESSAGES.fairness,
+    route: (deps) => <FairnessScreen api={deps.api} />,
+  });
+  await run(300);
+  return { ...room, mock };
+}
+
+const dailyReads = (mock: Mock) =>
+  mock.log.filter((entry) => entry.op === "GET /public/hash/daily/{date}");
+const experts = () =>
+  screen.getByRole("button", { name: "For experts: the daily verification code" });
+
+describe("I2 Fairness", () => {
+  it("the pledge, the three steps, every bid on record linking to Winners", async () => {
+    await open();
+    expect(screen.getByRole("heading", { level: 1, name: "Fairness" })).toBeInTheDocument();
+    expect(screen.getByText("No house bidding")).toBeInTheDocument();
+    expect(
+      screen.getByText("DROP and its staff never bid in our own drops. No bots in real drops."),
+    ).toBeInTheDocument();
+    const steps = screen.getByRole("region", { name: "How the winner is decided" });
+    expect(steps).toHaveTextContent("Our server keeps the clock, not your phone.");
+    expect(steps).toHaveTextContent("A bid that arrives late is never charged.");
+    expect(screen.getByRole("link", { name: /See recent drops/ })).toHaveAttribute(
+      "href",
+      "/winners/",
+    );
   });
 
-  it("is in Amharic when the locale is am", async () => {
-    navigation.setUrl("/settings/fairness/");
-    await openScreen((deps) => <FairnessRoute api={deps.api} />, {
-      locale: "am",
-      copy: PAGE_MESSAGES.fairness,
+  it("the code is read only once opened: yesterday's (Addis), named, with its note", async () => {
+    const page = await open();
+    expect(dailyReads(page.mock)).toHaveLength(0);
+    expect(experts()).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(experts());
+    await run(300);
+    expect(experts()).toHaveAttribute("aria-expanded", "true");
+    expect(dailyReads(page.mock).map((entry) => entry.path)).toEqual([
+      "/public/hash/daily/2026-11-27",
+    ]);
+    await vi.waitFor(() => expect(screen.getByText("The hash of Nov 27")).toBeInTheDocument());
+    expect(screen.getByText(/^([0-9a-f]{8} ){7}[0-9a-f]{8}$/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "A SHA-256 fingerprint of that day's bid logs. If a log is changed later, the code won't match.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("in am the day is the Ethiopian month and day (27 Nov is Hidar 18)", async () => {
+    await open(() => {}, "am");
+    const am = PAGE_MESSAGES.fairness.fairness.am;
+    fireEvent.click(screen.getByRole("button", { name: am.experts }));
+    // The day's line alone (the root's hex could hold any digits): the month, then 18.
+    const line = await vi.waitFor(() => screen.getByText(/ሃሽ$/));
+    expect(line.textContent).toMatch(/^የ\S+ 18 ሃሽ$/);
+    expect(line.textContent).not.toMatch(/Nov|27/);
+  });
+
+  it("not out yet (404): that day's hash comes after midnight; failed: its line and Try again", async () => {
+    const pending = await open((mock) => {
+      mock.handlers.unshift(mock.scenario("dailyHash:NOT_FOUND"));
     });
-    expect(screen.getByRole("heading", { level: 1, name: "ፍትሃዊነት" })).toBeInTheDocument();
+    fireEvent.click(experts());
+    await run(300);
+    expect(
+      screen.getByText("That day's hash is published after midnight, Addis time."),
+    ).toBeInTheDocument();
+    // Every state names its day (design-match D3).
+    expect(screen.getByText("The hash of Nov 27")).toBeInTheDocument();
+    pending.view.unmount();
+    const failed = await open((mock) => {
+      mock.handlers.unshift(mock.scenario("dailyHash:NETWORK"));
+    });
+    fireEvent.click(experts());
+    await run(10_000);
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load that day's hash.");
+    failed.mock.handlers.shift();
+    expect(screen.getByText("The hash of Nov 27")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await vi.waitFor(() =>
+      expect(screen.getByText(/^([0-9a-f]{8} ){7}[0-9a-f]{8}$/)).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

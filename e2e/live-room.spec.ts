@@ -54,7 +54,10 @@ test("the lobby (not paid): never the room — the live join sheet (AC2, rule 11
   page,
   request,
 }, testInfo) => {
-  await openRoom(page, request, testInfo, "en", { messages: (s) => [s.lobby(3412, 2200)] });
+  await openRoom(page, request, testInfo, "en", {
+    messages: (s) => [s.lobby(3412, 2200)],
+    notJoined: true,
+  });
   await expect(page).toHaveURL(/\/drop\/\?(code|id)=[^&]+&sheet=join/);
   await expect(page.locator("button[data-state]")).toHaveCount(0);
 });

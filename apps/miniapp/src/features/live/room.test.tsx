@@ -271,7 +271,10 @@ describe("the live room from the server's state (F06a)", () => {
   it("the lobby (not paid): never the room — sent to the live join sheet (rule 11; F28a AC2)", async () => {
     world();
     serve(fake, DROP, [story.lobby(3412, AT, { registeredCount: 1290 })]);
-    await open();
+    // REST agrees: the user isn't in this drop (the mock's sample user is; a lobby alone no longer decides).
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    delete mock.db.myDrops[DROP];
+    await open({ mock });
     expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
     expect(screen.queryByText(/Meron_19|Selam_42/)).toBeNull();
     expect(navigation.replace).toHaveBeenCalledWith(
@@ -284,10 +287,30 @@ describe("the live room from the server's state (F06a)", () => {
     serve(fake, DROP, [story.lobby(3412, AT)]);
     const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
     mock.db.drops[DROP]!.joinOpen = false;
+    delete mock.db.myDrops[DROP];
     await open({ mock });
     expect(navigation.replace).toHaveBeenCalledWith(
       expect.stringMatching(/^\/drop\/\?(code|id)=[^&]+$/),
     );
+  });
+
+  it("a live join just landed: the socket still answers with the lobby while REST says joined — no bounce to the sheet; the room asks again and opens (F28a L3; main's live-joined-toast, 29 Nov)", async () => {
+    world();
+    // The sub made before paying gets the lobby; the room's second sub, the joined user's room.
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.lobby(3412, AT)] },
+        { messages: [story.snapshot(3412, AT), story.you(3412, AT)] },
+      ],
+      steps: [],
+    });
+    await open(); // REST: the mock's sample user is in this drop
+    await run(500);
+    expect(navigation.replace).not.toHaveBeenCalledWith(expect.stringContaining("sheet=join"));
+    expect(fake.subs(DROP)).toBe(2);
+    expect(document.querySelector("button[data-state]")).not.toBeNull();
   });
 
   it("no session (outside telebirr): no ticket, never a room — the room is a protected route, the gate sends the user to A1 (F23 Q2, F33a)", async () => {
@@ -310,7 +333,9 @@ describe("the live room from the server's state (F06a)", () => {
       story.snapshot(3412, AT, { isRegistered: false }),
       story.you(3412, AT, { isRegistered: false }),
     ]);
-    await open();
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    delete mock.db.myDrops[DROP]; // REST agrees
+    await open({ mock });
     expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
     expect(screen.queryByText(/Meron_19|Selam_42/)).toBeNull();
     expect(navigation.replace).toHaveBeenCalledWith(expect.stringMatching(/&sheet=join$/));
@@ -549,7 +574,7 @@ describe("the live room from the server's state (F06a)", () => {
     expect(text(bar())).toBe("Daily limit reached");
     expect(screen.getByRole("link", { name: "See my limits" })).toHaveAttribute(
       "href",
-      "/settings/limits/",
+      "/me/limits/",
     );
   });
 

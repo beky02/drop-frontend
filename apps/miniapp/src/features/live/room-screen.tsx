@@ -124,7 +124,21 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   const { hold, onBreak } = useBidRoom(dropId, deps);
   const [breakOver, setBreakOver] = useState<number | null>(null);
   const status = live.status ?? (lifecycleOnly ? "SCHEDULED" : null);
-  const notJoined = notJoinedOf(live);
+  // The socket answers as to someone who hasn't paid (the lobby). That decides only once REST, read fresh, agrees: a
+  // live join that just landed leaves the socket on the lobby Detail followed and REST mid-refetch (main's
+  // live-joined-toast, 29 Nov; F28a L3). While REST says joined, ask the socket again for the room (as the waiting
+  // room's D5), once; meanwhile the room loads, never shown (rule 11).
+  const lobby = notJoinedOf(live);
+  const restSaysJoined = drop.data?.isRegistered === true;
+  const notJoined = lobby && !restSaysJoined && drop.data !== undefined && !drop.isFetching;
+  const askAgain = lobby && restSaysJoined;
+  const resync = useLiveResync(dropId);
+  const resynced = useRef(false);
+  useEffect(() => {
+    if (!askAgain || resynced.current) return;
+    resynced.current = true;
+    resync();
+  }, [askAgain, resync]);
   const exit = hold
     ? null
     : roomExit({
@@ -146,8 +160,8 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   const stopped = hold && shown ? null : live.stopped;
   if (stopped === "notFound") return <RoomNotFound focusTitle />;
   if (stopped === "replaced") return <RoomReplaced />;
-  // Not joined, and where to go isn't known yet (REST's joinOpen): never the room (rule 11).
-  if (!hold && notJoined) return <RoomLoading />;
+  // The lobby, whatever REST says or until it has: never the room (rule 11).
+  if (!hold && lobby) return <RoomLoading />;
   if (!shown) {
     if (live.connection === "offline") return <RoomOffline />;
     return <RoomLoading />;
@@ -582,7 +596,7 @@ function RoomBreak({
         breakUntil={breakUntil}
         excluded={answer.kind !== "onBreak"}
         serverOffsetMs={serverOffsetMs}
-        onLimits={() => router.push("/settings/limits/")}
+        onLimits={() => router.push("/me/limits/")}
         onEnded={onEnded}
         focusTitle
       />

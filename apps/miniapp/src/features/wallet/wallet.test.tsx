@@ -169,6 +169,38 @@ describe("H1 Wallet (F34a AC 1)", () => {
     );
   });
 
+  it("demo balance used up (money.demoLow) when it can't cover the cheapest open drop: Me's rule (F34b)", async () => {
+    // The owner, 29 Nov 2026: the same condition as Me's smart button (smart-button.ts isDemoLow).
+    await open((mock) => {
+      mock.db.wallet.balanceSantim = 500;
+    });
+    await run(500);
+    expect(
+      screen.getByText("Your demo balance is used up. Ask the DROP team for more."),
+    ).toBeInTheDocument();
+  });
+
+  it("no demo-low line when the balance covers the cheapest open drop, with top-ups on, or with a list unknown", async () => {
+    const covered = await open();
+    await run(500);
+    expect(screen.queryByText(/demo balance is used up/)).toBeNull();
+    covered.view.unmount();
+    const topup = await open((mock) => {
+      mock.db.wallet.balanceSantim = 500;
+      mock.db.config.flags.topup = true;
+    });
+    await run(500);
+    expect(screen.queryByText(/demo balance is used up/)).toBeNull();
+    topup.view.unmount();
+    const failed = await open((mock) => {
+      mock.db.wallet.balanceSantim = 500;
+      mock.handlers.unshift(mock.scenario("drops:NETWORK"));
+    });
+    await run(15_000);
+    expect(failed.mock.log.some((entry) => entry.op === "GET /drops")).toBe(true);
+    expect(screen.queryByText(/demo balance is used up/)).toBeNull();
+  });
+
   it("offline: its state with Try again", async () => {
     await open((mock) => {
       mock.handlers.unshift(mock.scenario("wallet:NETWORK"));

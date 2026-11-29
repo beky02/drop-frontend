@@ -367,7 +367,7 @@ describe("A4: pay the entry fee", () => {
     expect(opened.keys.get(lgTv)).toBeNull(); // a definitive no: the next tap is a new join
     await pastLatch(); // the sheet's one button: the Pay tap's latch still holds it
     fireEvent.click(within(a4).getByRole("button", { name: "See my limits" }));
-    expect(navigation.push).toHaveBeenCalledWith("/settings/limits/");
+    expect(navigation.push).toHaveBeenCalledWith("/me/limits/");
 
     mock.use("join:LIMIT_REACHED_MONTHLY", { once: true });
     fireEvent.click(within(a4).getByRole("button", { name: "Not now" }));

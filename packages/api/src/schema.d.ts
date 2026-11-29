@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.21) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.22) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -828,7 +828,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         trace?: never;
@@ -885,6 +885,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -946,6 +947,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         trace?: never;
@@ -1010,6 +1012,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         post?: never;
@@ -1083,6 +1086,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -1258,6 +1262,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -2181,7 +2186,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description INTERNAL (briefly busy, or the database couldn't be reached for a moment, or a request with this Idempotency-Key is still in progress: B21e, D1). This answer moved no money and holds no payload. An order may already be recorded for the key, and then holds its room as Cap says. Retry after `Retry-After` with the same Idempotency-Key: that order is continued. */
+                /** @description INTERNAL (briefly busy, or the database couldn't be reached for a moment, or a request with this Idempotency-Key is still in progress: B21h, D1). This answer moved no money and holds no payload. An order may already be recorded for the key, and then holds its room as Cap says. Retry after `Retry-After` with the same Idempotency-Key: that order is continued. */
                 503: {
                     headers: {
                         "Retry-After": components["headers"]["RetryAfter"];
@@ -2396,7 +2401,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -2471,7 +2476,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -2542,6 +2547,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         post?: never;
@@ -2777,7 +2783,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -3196,6 +3202,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -3300,7 +3307,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -3408,7 +3415,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -3549,7 +3556,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -3664,7 +3671,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         trace?: never;
@@ -4117,7 +4124,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -4196,7 +4203,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                503: components["responses"]["Busy"];
+                503: components["responses"]["KeyBusy"];
             };
         };
         delete?: never;
@@ -5283,6 +5290,16 @@ export interface components {
         };
         /** @description INTERNAL: the server is briefly busy (e.g. a lock wait timed out, or the database couldn't be reached for a moment). Nothing was changed; retry after `Retry-After` (with the same Idempotency-Key where the route takes one). */
         Busy: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description INTERNAL: the server is briefly busy (e.g. a lock wait timed out, or the database couldn't be reached for a moment), or a request with this Idempotency-Key is still in progress (answered at once, without waiting for it; 0.13.22). Nothing was changed or stored by this request, and it doesn't mean the one in progress failed: keep the key, and retry after `Retry-After` with it. You get the stored response of the request that held the key, or a fresh evaluation (if it failed, or the server was only busy). */
+        KeyBusy: {
             headers: {
                 "Retry-After": components["headers"]["RetryAfter"];
                 [name: string]: unknown;

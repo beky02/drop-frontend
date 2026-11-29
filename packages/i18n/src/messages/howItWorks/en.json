@@ -1,1 +1,16 @@
-{}
+{
+  "title": "How it works",
+  "s1": "Pay {entry} to join",
+  "s1b": "Join before a drop starts or while it is live. Watching needs a paid entry too, and the fee is non-refundable.",
+  "s2": "Tap Bid to restart the clock",
+  "s2b": "Each bid costs a little more than your last. Max {maxBids} bids (ETB):",
+  "s3": "The clock gets shorter",
+  "s3b": "Each bid resets the clock. As the drop goes on, it resets to less time:",
+  "s4": "Last bid takes it home",
+  "s4b": "When the clock hits zero, the last bidder wins the product. Our team calls you to deliver it.",
+  "costEntry": "Entry fee",
+  "costBids": "All {maxBids} bids",
+  "costMax": "Most a drop can cost you",
+  "refund": "Fees aren't refunded, but if a drop is cancelled you get every birr back.",
+  "practice": "Try a practice drop"
+}

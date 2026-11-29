@@ -4,10 +4,18 @@
 // "Demo money" while `/config` says the money is demo, an eye toggle that hides it (F24's device-prefs store, kept
 // across a reload), History, the own masked number with "Verified by SMS" when `Me.verification` says SMS (as Me's
 // card), and the last 3 rows of the history (folded as on H2). No balance is drawn until the server sends one: signed
-// out, there is none to show (review M1). Top-ups (the presets, Other amount, the button, the PIN line) render only with `flags.topup`, the limit note
+// out, there is none to show (review M1). In phase 1 a balance that can't cover the cheapest open drop reads
+// `money.demoLow`, on Me's own rule (`isDemoLow`, the owner, 29 Nov 2026). Top-ups (the presets, Other amount, the button, the PIN line) render only with `flags.topup`, the limit note
 // only with `flags.saferPlay`: both off in phase 1, so neither is drawn here yet. A waiting top-up is never added to the
 // balance, and has no line in phase 1 (plan D10).
-import { ledgerPagesQuery, meQuery, toProblem, walletQuery, type ApiClient } from "@drop/api";
+import {
+  dropsQuery,
+  ledgerPagesQuery,
+  meQuery,
+  toProblem,
+  walletQuery,
+  type ApiClient,
+} from "@drop/api";
 import { useT } from "@drop/i18n";
 import { States } from "@drop/ui";
 import { BackBar, Skeleton } from "@drop/ui/kit";
@@ -20,6 +28,9 @@ import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useDevicePrefs } from "../../state/device-prefs";
+import { cheapestOpenFeeSantim } from "../drops/cheapest-fee";
+import { merged } from "../drops/drops-filter";
+import { isDemoLow } from "../me/smart-button";
 import { LedgerRowView } from "../transactions/components/ledger-row";
 import { ReceiptIcon } from "../transactions/components/receipt-icon";
 import { groupLedger } from "../transactions/ledger-groups";
@@ -39,7 +50,19 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
   const ledger = useInfiniteQuery({ ...ledgerPagesQuery(api), enabled: signedIn });
-  const { money } = useConfig(api);
+  // The open drops, as Me reads them, for the cheapest entry: known only when both lists have loaded (Me's review M3).
+  const live = useQuery({ ...dropsQuery(api, "live", signedIn), enabled: settled });
+  const upcoming = useQuery({ ...dropsQuery(api, "upcoming", signedIn), enabled: settled });
+  const { money, flags } = useConfig(api);
+  const low = isDemoLow({
+    balanceSantim: wallet.data?.balanceSantim,
+    cheapestFeeSantim:
+      live.isSuccess && upcoming.isSuccess
+        ? cheapestOpenFeeSantim(merged(live.data.items, upcoming.data.items))
+        : undefined,
+    topup: flags.topup,
+    demo: money.demo,
+  });
 
   let body: ReactNode;
   if (!settled || (signedIn && wallet.isPending)) body = <Loading />;
@@ -61,7 +84,7 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
     body = (
       <>
         {wallet.data ? (
-          <BalanceCard balanceSantim={wallet.data.balanceSantim} demo={money.demo} />
+          <BalanceCard balanceSantim={wallet.data.balanceSantim} demo={money.demo} low={low} />
         ) : null}
         {mask ? (
           <section className="flex min-h-12 items-center gap-s-5 rounded-v2-card bg-white px-s-6 py-s-4">
@@ -114,7 +137,15 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
  * The balance (the API's santim, formatted once) with its label, the demo line, the eye toggle and History. Hidden, it
  * reads "ETB •••" (the WalletChip's mask: the formatter's own output with its digits masked).
  */
-function BalanceCard({ balanceSantim, demo }: { balanceSantim: number; demo: boolean }) {
+function BalanceCard({
+  balanceSantim,
+  demo,
+  low,
+}: {
+  balanceSantim: number;
+  demo: boolean;
+  low: boolean;
+}) {
   const t = useT("wallet");
   const balanceText = useBalanceText();
   // The shell hydrates the store from storage (AppShell, every route).
@@ -153,6 +184,7 @@ function BalanceCard({ balanceSantim, demo }: { balanceSantim: number; demo: boo
         </ShellLink>
       </div>
       {demo ? <p className="text-caption text-text-3">{t("demoNote")}</p> : null}
+      {low ? <p className="text-caption font-bold text-amber-text">{t("demoLow")}</p> : null}
     </section>
   );
 }

@@ -4,8 +4,9 @@ import {
   LOCALES,
   ROUTES,
   presetLocale,
-  slugFor,
   landsOn,
+  redirectFor,
+  slugFor,
   titleFor,
   urlFor,
   userFor,
@@ -24,6 +25,13 @@ for (const locale of LOCALES) {
       test(`${name}-${locale}`, async ({ page }, testInfo) => {
         await presetLocale(page, locale, userFor(route));
         await page.goto(urlFor(route));
+        const redirect = redirectFor(route);
+        if (redirect) {
+          // Phase 1 sends this route elsewhere (F34b): the redirect is its first view.
+          await expect(page).toHaveURL(new RegExp(`${redirect}$`));
+          return;
+        }
+        // `/signup` without its in-memory token lands on `/login` (F33).
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(
           titleFor(landsOn(route), locale),
         );
