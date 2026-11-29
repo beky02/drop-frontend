@@ -1,7 +1,7 @@
 ---
 id: F34c
 title: "Help & support with Report a problem (split from F34b)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F34b]
 lane: B # split from F34b at its plan gate (29 Nov 2026, the lead: F34b ~6 h)
 backend: [B23b] # POST /support/cases served; GET /drops/{id}/me `bids` (receipts) x-implemented false
