@@ -94,11 +94,15 @@ export function hideChecklist(db: MockDb, hidden: boolean) {
 
 const RUNNING: readonly S["DropStatus"][] = ["LIVE", "PAUSED"];
 const ACTIVE: readonly S["DropStatus"][] = ["SCHEDULED", ...RUNNING];
+/** No leader to name (0.13.24): nobody won, or the drop never ran to a winner. */
+const NO_LEADER: readonly S["DropStatus"][] = ["NO_WINNER", "CANCELLED", "POSTPONED"];
 
 /**
- * `GET /me/drops` (B22; F26a): the user's drops as rows, from what they joined (`myDrops`) and the drops themselves.
- * `active` = scheduled, live and paused, live first, then the soonest start; `finished` = the rest, the latest close
- * first, with the outcome. The user's numbers come from the same state the room reads (`myDropState`).
+ * `GET /me/drops` (B22b, 0.13.24; F26a, F30d): the user's drops as rows, from what they joined (`myDrops`) and the
+ * drops themselves. `active` = scheduled, live and paused, live first, then the soonest start, then `dropId`;
+ * `finished` = the rest, the latest close first, then `dropId` descending, with the outcome. The user's numbers come
+ * from the same state the room reads (`myDropState`: no next fee once the drop is over, never the leader on
+ * CANCELLED); no leader's handle on NO_WINNER, CANCELLED or POSTPONED (0.13.24); the photo is the drop's (request 021).
  */
 export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow"][] {
   const rows = Object.keys(db.myDrops).flatMap((dropId) => {
@@ -116,6 +120,7 @@ export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow
       deadlineAt: drop.deadlineAt ?? null,
       product: {
         name: drop.product.name,
+        image: drop.product.image,
         imageSmall: drop.product.imageSmall ?? null,
         category: drop.product.category ?? "OTHER",
         referencePriceSantim: drop.product.referencePriceSantim ?? null,
@@ -128,7 +133,7 @@ export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow
         isLeader: state.isLeader,
         nextFeeSantim: state.nextFeeSantim,
       },
-      leaderHandle: db.leaders[dropId] ?? null,
+      leaderHandle: NO_LEADER.includes(drop.status) ? null : (db.leaders[dropId] ?? null),
       outcome:
         tab === "active"
           ? null
@@ -149,10 +154,15 @@ export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow
         .sort(
           (a, b) =>
             Number(RUNNING.includes(b.status)) - Number(RUNNING.includes(a.status)) ||
-            Date.parse(a.startAt) - Date.parse(b.startAt),
+            Date.parse(a.startAt) - Date.parse(b.startAt) ||
+            a.dropId.localeCompare(b.dropId),
         )
     : rows
-        .sort((a, b) => Date.parse(b.closedAt ?? "0") - Date.parse(a.closedAt ?? "0"))
+        .sort(
+          (a, b) =>
+            Date.parse(b.closedAt ?? "0") - Date.parse(a.closedAt ?? "0") ||
+            b.row.dropId.localeCompare(a.row.dropId),
+        )
         .map(({ row }) => row);
 }
 

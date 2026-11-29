@@ -286,6 +286,68 @@ describe("GET /me/drops' pages and outcomes (F30b)", () => {
   });
 });
 
+describe("GET /me/drops by 0.13.24's rules (F30d)", () => {
+  const page = (query: Record<string, string>) =>
+    api.GET("/me/drops", { params: { query: query as { tab: "active" } } });
+  /** A joined copy of the LG TV with its own id, status and start (and a close for the finished tab). */
+  const join = (n: number, over: Partial<(typeof mock.db.drops)[string]>, closedAt?: string) => {
+    const tv = mock.db.drops[lgTv]!;
+    const id = `d0000000-0000-4000-8000-${String(700 + n).padStart(12, "0")}`;
+    mock.db.drops[id] = { ...structuredClone(tv), id, code: dropCode(id), ...over };
+    mock.db.myDrops[id] = {
+      registeredAt: "2026-11-20T10:00:00.000Z",
+      entryPaidSantim: tv.entryFeeSantim,
+      bidsUsed: 2,
+      spentSantim: tv.entryFeeSantim + LADDER[0]! + LADDER[1]!,
+    };
+    if (closedAt) mock.db.results[id] = { ...structuredClone(mock.db.results[lost]!), dropId: id, closedAt };
+    return id;
+  };
+
+  it("every row carries its drop's main photo as product.image (request 021), in both tabs", async () => {
+    for (const tab of ["active", "finished"]) {
+      const { items } = await unwrap(page({ tab }));
+      expect(items.length).toBeGreaterThan(0);
+      for (const row of items) expect(row.product.image).toBe(mock.db.drops[row.dropId]!.product.image);
+    }
+  });
+
+  it("finished: no next fee; CANCELLED never the leader and names none; NO_WINNER and POSTPONED name none", async () => {
+    const cancelled = join(1, { status: "CANCELLED" }, "2026-11-20T09:00:00.000Z");
+    const noWinner = join(2, { status: "NO_WINNER" }, "2026-11-20T08:00:00.000Z");
+    const postponed = join(3, { status: "POSTPONED" }, "2026-11-20T07:00:00.000Z");
+    for (const id of [cancelled, noWinner, postponed]) mock.db.leaders[id] = mock.db.me.handle;
+    const { items } = await unwrap(page({ tab: "finished" }));
+    for (const row of items) expect(row.mine.nextFeeSantim).toBeNull();
+    const byId = (id: string) => items.find((row) => row.dropId === id)!;
+    expect(byId(cancelled).mine.isLeader).toBe(false);
+    for (const id of [cancelled, noWinner, postponed]) expect(byId(id).leaderHandle).toBeNull();
+  });
+
+  it("ties: the same start → dropId ascending in active; the same close → dropId descending in finished", async () => {
+    const startAt = "2026-11-25T18:00:00.000Z";
+    const b = join(12, { status: "SCHEDULED", startAt });
+    const a = join(11, { status: "SCHEDULED", startAt });
+    const active = (await unwrap(page({ tab: "active" }))).items.map((row) => row.dropId);
+    expect(active.indexOf(a)).toBe(active.indexOf(b) - 1);
+    const closedAt = "2026-11-20T06:00:00.000Z";
+    const x = join(21, { status: "NO_WINNER" }, closedAt);
+    const y = join(22, { status: "NO_WINNER" }, closedAt);
+    const finished = (await unwrap(page({ tab: "finished" }))).items.map((row) => row.dropId);
+    expect(finished.indexOf(y)).toBe(finished.indexOf(x) - 1);
+  });
+
+  it.each([
+    ["a cursor over 200 characters", { tab: "active", cursor: `active:${"0".repeat(200)}` }],
+    ["a missing tab", {}],
+    ["an unknown tab", { tab: "all" }],
+  ])("%s is 422 VALIDATION", async (_, query) => {
+    const answer = await page(query as Record<string, string>);
+    expect(answer.response.status).toBe(422);
+    expect(answer.error).toMatchObject({ code: "VALIDATION" });
+  });
+});
+
 describe("safer play off (0.13.23, B20c): PUT /me/limits and POST /me/break (mock)", () => {
   it("answer 409 FLAG_OFF and change nothing while /config's flags.saferPlay is false", async () => {
     mock.db.config.flags.saferPlay = false;
