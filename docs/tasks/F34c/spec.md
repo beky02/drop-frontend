@@ -59,6 +59,9 @@ Out: the support team's side (admin); a live chat.
 2. `e2e/info.spec.ts` `checkScreen()` en + am at 360×800: I5 default, report filled, sent, error.
 3. Copy: every new line approved by the owner (the FAQ, the form, the categories, the error lines) before the merge.
 4. Gate output (plan §4), with a grep showing no fee literal in `features/help/`. F10d closes with this task.
+5. Contract 0.13.23 synced (the PM, 29 Nov 2026): the mock's `PUT /me/limits` and `POST /me/break` answer 409
+   `FLAG_OFF` while `flags.saferPlay` is false and change nothing (a stored answer replays), with a test; nothing shows
+   spend against a limit while it is off, and an old `breakUntil` never holds a join or a bid on the client.
 
 ## Notes
 - **Split (29 Nov 2026, the lead's scope of F34b):** I5's copy has no source in the handoff (only the title, search,

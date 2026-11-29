@@ -1,7 +1,8 @@
 # F34c plan: I5 Help & support with Report a problem
 
 > **auto-approved** (chain and lane mode, lane B, the PM, 29 Nov 2026). One task, no split (the owner: lean tasks).
-> The copy waits for the owner: sent to the PM in one message (29 Nov 2026, four questions); built on drafts meanwhile.
+> The copy waited for the owner (four questions through the PM); **all approved, 29 Nov 2026** (money-copy.md, main
+> e5cfeab), with a 7th question for phase 1 only. **Added by the PM:** contract 0.13.23 (D12).
 
 ## Understanding
 I5 (`/help`, F6Help) replaces today's placeholder. A player searches the common questions, opens an answer, reaches
@@ -45,6 +46,15 @@ answer has its own line; nothing is shown as sent before the 201.
   Ethiopian month and day). F34b's `useAddisDate` moves from `fairness-screen.tsx` to `lib/addis-date.ts` so both read
   one hook.
 - **D11 `/help`'s routes.ts row** keeps task `F34` (routes.md's), as F34b's D13.
+- **D12 Contract 0.13.23** (the PM, 29 Nov 2026; B20c part 1, safer play off; descriptions only): synced here. The mock's
+  `PUT /me/limits` and `POST /me/break` answer 409 `FLAG_OFF` and change nothing while `flags.saferPlay` is false (a
+  stored answer replays first). Checked, nothing else to build: the limits screen, Me's limits row, the join sheet's
+  spend line and the live room's today line and limit check are all behind `saferPlay`; the client shows the break
+  screen only after a server `ON_BREAK`/`EXCLUDED`, never from `Me.breakUntil` or the live `you`, so an old break never
+  holds a join or a bid. Tests that write limits or breaks turn the mock's flag on.
+- **D13 The owner's answers (29 Nov 2026):** every line as drafted (the board's five word for word); a 7th, "How do I
+  get more demo money?", only with `/config`'s demo money (from the server, never the fallback); CONSENT_REQUIRED → A1
+  with no line; Me's lost-phone note comes back in F33 (lane A's row).
 - **Assumptions:** search matches the question and the answer text of the current language, case-insensitive, on
   trimmed input; a search hides questions, never the report or contact rows. The message trims nothing on send (the
   server checks "not only spaces"); Send is disabled while it is only spaces.
@@ -72,7 +82,7 @@ answer has its own line; nothing is shown as sent before the 201.
 - **ETB amounts:** FAQ 1's `{entry}` (`defaultDrop.entryFeeSantim`) and `{max}` (`defaultDrop.maxSpendSantim`), both
   `formatEtb`. No other amount.
 - **i18n:** `help` (en, am): `title search report reportSub reportSubBids reportNone reportVisitor chat call faqTitle
-  noMatch q.0–5 a.0–5 lostLink today formTitle formDrop formBids about cat.{BID,PAYMENT,PRIZE,ACCOUNT,OTHER}
+  noMatch q.0–6 a.0–6 lostLink today formTitle formDrop formBids about cat.{BID,PAYMENT,PRIZE,ACCOUNT,OTHER}
   message messageHelp note send sentTitle sentBody sentRef sentDone eForbidden eInvalid eRate eBusy eNoAnswer`.
 - **Route:** `app/help/page.tsx` → `<WithMessages add={PAGE_MESSAGES.help}>` + Suspense; `routes.ts` `/help` gets its
   `headingKey`.
@@ -95,11 +105,16 @@ answer has its own line; nothing is shown as sent before the 201.
 - `apps/miniapp/src/routes.ts` (`/help` row), `apps/miniapp/src/lib/page-messages.ts` (its entry).
 - `docs/tasks/F34c/{plan,report,copy}.md`, the spec (the lead's fixes).
 - **Outside `owns`** (listed for the PM):
-  - `apps/miniapp/src/features/drop/drop-detail.tsx`, `apps/miniapp/src/features/result/result-screen.tsx`: `helpHref`
-    with `?code=` (D9), and their tests' expected href if any;
-  - `apps/miniapp/src/lib/addis-date.ts` (new) and `apps/miniapp/src/features/fairness/fairness-screen.tsx`: one
-    Addis date hook (D10);
-  - `packages/ui/src/v1-files.txt` only if a V1 file goes; `e2e/routes.ts` only if `/help` needs a note.
+  - `apps/miniapp/src/features/drop/drop-detail.tsx`, `apps/miniapp/src/features/result/result-screen.tsx` and
+    `result.test.tsx`: Help's link with `?code=` through `lib/links.ts`'s new `helpHref` (D9, review Q8; `links.test.ts`);
+  - `apps/miniapp/src/lib/addis-date.ts` (new): `useAddisDate` and `addisDay` from `fairness-screen.tsx` and
+    `fairness-view.ts` (D10, review Q6; `fairness-view` still exports `addisDay`);
+  - `apps/miniapp/src/config/use-default-drop.ts`: moved from `features/how/` (review Q6), `how-screen.tsx`'s import;
+  - the 0.13.23 sync (D12): `contracts/**`, `packages/api/src/{schema.d.ts,implemented.gen.ts}`,
+    `packages/live/src/ws-types.ts`; the mock's `areas/me/handlers.ts` and its `handlers.test.ts`, `contract.test.ts`,
+    `store.test.ts`; `features/limits/limits.test.tsx`, `features/live/room-state.test.ts`, `e2e/settings.ts`;
+  - **`apps/miniapp/src/lib/session.test.ts` (lane A's `lib/session*`)**: one line turning the mock's safer play on
+    in the parallel-401 test, whose sample write is `PUT /me/limits` (D12).
 
 ## Acceptance criteria → tests
 | AC | test | how it proves it |
