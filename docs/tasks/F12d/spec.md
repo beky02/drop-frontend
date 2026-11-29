@@ -1,7 +1,7 @@
 ---
 id: F12d
 title: "F12a's and F12c's MINOR follow-ups: the real bugs and test gaps fixed, the rest closed"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F12c, F40]
 frames: []

@@ -89,3 +89,28 @@ The join sheet's padding fix seen in `join-pay-am`: the last row clears the card
 
 Notes: after lane B's 0.13.26 sync, the C7 check validates the new account's `Me`, which 0.13.26 changes (re-run then).
 
+## Final verify (under the lock, 29 Nov 23:06, HEAD d3a2013 with main 320d419 merged)
+`pnpm verify`: **PASS** (exit 0): miniapp 1,819 tests, `packages/api` 1,680, core-ts 179 (golden); e2e live 31,
+static 910, dev 2, no flaky; largest route 284.12 kB (limit 290). The commits after d3a2013 change only this report and
+the spec.
+
+## What changed
+- Real bugs fixed: the room and My drops judge a silent socket's held deadline correctly (and keep a deadline a live
+  socket saw pass); the room's parts fail alone (the wallet chip, the prize card); a failed drop read and an offline
+  `?code=` lookup each offer the right state with Try again on all seven lookup pages; Amharic lines keep their parts
+  together; the join sheet's rows have room; three mock answers follow the contract; the live-build check catches two
+  more loopback forms.
+- Test gaps filled, each proven by a break; one (Home's first visit) found that its e2e setup never removed the joined
+  drops.
+- Everything else from F12a's and F12c's MINORs closed with its reason.
+
+## Contract requests
+None.
+
+## Follow-ups (backlog rows for the PM)
+- F12a Q3: `useV1DropId` with the unrouted V1 Detail, when it goes (add to F04g's scope or its own row).
+- F12a S3: a `checkScreen()` state for RoomStuck (needs a fake-server script answering the lobby to a joined user).
+- Quality Q5: the time's no-break in the shared `useDateLine` (winners, the waiting room), with the tests it moves.
+- F12a L4 (F27b L6): Detail's offset from the drop read's `X-Server-Time` before the first pong.
+- After lane B's 0.13.26 sync: re-run the C7 contract check (it validates the new account's `Me`).
+
