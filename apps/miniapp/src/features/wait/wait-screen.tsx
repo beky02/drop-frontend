@@ -50,6 +50,7 @@ import { StartBoxes, useToStart } from "./components/start-boxes";
 import { waitLeaveFor } from "./leave-for";
 import { readiness } from "./readiness";
 import { BackLink } from "../../lib/back";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 /** Phase 2's top-up from Get ready (`flags.topup`): never in the first load, never rendered in phase 1 (F07b P1). */
 const TopupSheet = lazy(() =>
@@ -104,7 +105,7 @@ function WaitFromUrl({ api = appApi, session = appSession, topup }: WaitDeps) {
     return (
       <Shell>
         <Gutter>
-          <GenericError onRetry={drop.retry} busy={false} />
+          <DropLookupError drop={drop} />
         </Gutter>
       </Shell>
     );

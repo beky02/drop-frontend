@@ -57,6 +57,7 @@ import { isFinalPhase, isLeading, roomState, type RoomButton } from "./room-stat
 import { useBid, useBidRoom, type LastBid } from "./use-bid";
 import { useRoomUser } from "./use-room-user";
 import { BackLink } from "../../lib/back";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 /** Phase 2's room top-up (`flags.topup`, F04g): never in the first load, never rendered in phase 1. */
 const TopupSheet = lazy(() =>
@@ -91,7 +92,7 @@ function LiveFromUrl({ api = appApi, session = appSession, topup }: LiveRoomDeps
   if (drop.kind === "error") {
     return (
       <RoomShell>
-        <GenericError onRetry={drop.retry} busy={false} />
+        <DropLookupError drop={drop} />
       </RoomShell>
     );
   }

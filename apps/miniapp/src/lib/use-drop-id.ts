@@ -15,8 +15,11 @@ export type DropFromUrl =
   | { kind: "id"; id: string }
   /** A `?code=` being looked up: the page shows its loading state. */
   | { kind: "resolving" }
-  /** A `?code=` lookup that failed (offline, a 5xx): the page's offline or error state, with Try again. */
-  | { kind: "error"; retry: () => void }
+  /**
+   * A `?code=` lookup that failed: the page's offline state when no answer came (`offline`), else its error state; both
+   * with Try again (F12a Q2).
+   */
+  | { kind: "error"; offline: boolean; retry: () => void }
   /**
    * An `?id=` that isn't a drop id, a `?code=` that can't be one or that no drop has (404), or a build whose backend
    * doesn't serve codes yet (live mode before B19: the contract's gate refuses the lookup): "not available".
@@ -65,10 +68,11 @@ function useResolved(api: ApiClient) {
   else if (lookup.data) drop = { kind: "id", id: lookup.data.id };
   else if (lookup.data === null) drop = { kind: "unavailable" };
   else if (lookup.isError) {
+    const problem = toProblem(lookup.error).code;
     drop =
-      toProblem(lookup.error).code === "NOT_AVAILABLE_YET"
+      problem === "NOT_AVAILABLE_YET"
         ? { kind: "unavailable" }
-        : { kind: "error", retry: () => void lookup.refetch() };
+        : { kind: "error", offline: problem === "NETWORK", retry: () => void lookup.refetch() };
   } else drop = { kind: "resolving" };
   return { drop, code };
 }

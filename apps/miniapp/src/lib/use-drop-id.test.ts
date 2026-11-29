@@ -114,10 +114,21 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     at(`code=${galaxyCode()}`);
     const { result } = renderHook(() => useDropId(app.api), { wrapper });
     await waitFor(() => expect(result.current.kind).toBe("error"));
+    // Offline, so the page shows G3, not the generic error (F12a Q2).
+    expect(result.current).toMatchObject({ kind: "error", offline: true });
     // Back online: Try again looks it up once more and opens the drop.
     act(() => (result.current as { retry: () => void }).retry());
     await waitFor(() => expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy }));
     expect(byCode()).toHaveLength(2);
+  });
+
+  it("a lookup the server refused is an error that isn't offline: the generic error (F12a Q2)", async () => {
+    const { app, wrapper } = setup();
+    mock.use("dropByCode:FORBIDDEN", { once: true });
+    at(`code=${galaxyCode()}`);
+    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    await waitFor(() => expect(result.current.kind).toBe("error"));
+    expect(result.current).toMatchObject({ kind: "error", offline: false });
   });
 
   // 0.13.7 (B19a) built by-code, so a live build sends it now. Paths are logged: only text that reads as a code leaves,
