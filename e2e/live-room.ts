@@ -68,12 +68,15 @@ export async function openRoom(
     messages,
     before,
     wallet,
+    notJoined = false,
   }: {
     at?: number;
     messages?: (story: LiveStory) => (DropMessage | ChannelError)[];
     before?: (live: ReturnType<typeof fakeLive>) => Promise<void>;
     /** The browser mock's wallet before the room first reads `/wallet` (one server in production: as the `you`). */
     wallet?: { balanceSantim: number; waitingTopupSantim: number };
+    /** REST agrees the user isn't in the drop (the lobby alone no longer sends the room away: main's fix, 29 Nov). */
+    notJoined?: boolean;
   } = {},
 ): Promise<LiveRoom> {
   await presetLocale(page, locale);
@@ -86,8 +89,20 @@ export async function openRoom(
   const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - at * 1000 });
   if (messages) await live.reply(LIVE_DROP, messages(story));
   await before?.(live);
-  const held = wallet ? await holdRequests(page, "/wallet") : null;
+  const held = wallet
+    ? await holdRequests(page, "/wallet")
+    : notJoined
+      ? await holdRequests(page, `/drops/${LIVE_DROP}`)
+      : null;
   await page.goto(`/drop/live/?id=${LIVE_DROP}`);
+  if (held && notJoined) {
+    await held.held();
+    await page.waitForFunction(() => window.__dropMocks?.ready === true);
+    await page.evaluate((drop) => {
+      delete window.__dropMocks!.db.myDrops[drop];
+    }, LIVE_DROP);
+    await held.release();
+  }
   if (held && wallet) {
     await held.held();
     await page.waitForFunction(() => window.__dropMocks?.ready === true);
