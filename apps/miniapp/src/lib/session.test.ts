@@ -288,6 +288,8 @@ describe("expired tokens (AC 3)", () => {
 
   it("one refresh for any number of parallel 401s, and each request is retried once with its own key", async () => {
     const { api, session, storage } = boot();
+    // `PUT /me/limits` is one of the writes: the mock writes it only with safer play on (0.13.23, B20c).
+    mock.db.config.flags.saferPlay = true;
     await session.start();
     expireSessions();
 
