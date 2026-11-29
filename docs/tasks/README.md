@@ -66,6 +66,9 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **Owner's notes (29 Nov 2026, F33's size):** 9–11 h is too long for login; F33 is one task again (F33a's branch
+  builds A2–A4 too) with one review panel and one final verify. The PM's estimate: ~4–5 h in all (code ~3 h). Splits
+  repeat the plan, panel, verify and smoke, so split only when a task can't be one PR.
 - **Owner's notes (29 Nov 2026, F33a):** A1's phone button reads "Log in or sign up"; A1 shows two facts (the fee
   fact waits for approval); Log out without the lost-phone note until Help; no copy for "no sign-in at all". F33 splits
   at its plan gate (the lead: ~9–11 h) into F33a (~4 h), F33b (~3.5–4 h), F33c (~2.5 h), all lane A. Lane A's
@@ -217,10 +220,10 @@ Owner's notes:
 | [F32](F32/spec.md) | Notifications inbox and claim (F32a, F32b done) | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | done |
 | [F32a](F32a/spec.md) | Notifications inbox and the bell (split from F32) | — | F30 | done |
 | [F32b](F32b/spec.md) | The claim on the kit (split from F32) | — | F32a | done |
-| [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout (split: F33a, F33b, F33c; lane A) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | in_progress |
+| [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout (one task again, the owner; lane A) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | in_progress |
 | [F33a](F33a/spec.md) | The phase-1 session, the gate, A1 welcome, the consent view, logout | V2Auth | F31 | in_progress |
-| [F33b](F33b/spec.md) | A2 phone and A3 code | V2AuthPhone, V2AuthPhoneError, V2AuthCode, V2AuthCodeError, V2AuthCodeResend | F33a | todo |
-| [F33c](F33c/spec.md) | A4 new account (nickname, 18+) | V2AuthProfile | F33b | todo |
+| [F33b](F33b/spec.md) | A2 phone and A3 code (folded back into F33, the owner) | V2AuthPhone, V2AuthPhoneError, V2AuthCode, V2AuthCodeError, V2AuthCodeResend | F33a | superseded |
+| [F33c](F33c/spec.md) | A4 new account (nickname, 18+) (folded back into F33, the owner) | V2AuthProfile | F33b | superseded |
 | [F34](F34/spec.md) | Wallet, transactions, How it works, Fairness, Help (F34a done; F34b, F34c open) | V2Wallet, V2Transactions, V2TransactionsEmpty, … | F30 | in_progress |
 | [F34a](F34a/spec.md) | Wallet (H1) and Transactions (H2), `/wallet` deleted | — | F30 | done |
 | [F34b](F34b/spec.md) | How it works, Fairness and limits, `/settings/*` deleted, F34a's copy answers (lane B) | — | F34a, F31a | in_progress |
