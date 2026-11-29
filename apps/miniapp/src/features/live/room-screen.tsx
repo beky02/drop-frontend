@@ -107,6 +107,9 @@ function shownConnection(live: LiveDrop): Connection {
   return live.stopped === null ? live.connection : "stale";
 }
 
+/** After the first ask again at once, the waits before each next one while the socket still answers the lobby. */
+const RESYNC_WAITS_MS = [1_000, 2_000, 4_000] as const;
+
 /** The server answered as to someone who hasn't paid: the lobby (B21), or before B21 a snapshot not registered. */
 const notJoinedOf = (live: LiveDrop) =>
   live.serverOffsetMs !== null && (live.mode === "lobby" || live.snapshot?.isRegistered === false);
@@ -128,18 +131,28 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   // The socket answers as to someone who hasn't paid (the lobby). That decides only once REST, read fresh, agrees: a
   // live join that just landed leaves the socket on the lobby Detail followed and REST mid-refetch (main's
   // live-joined-toast, 29 Nov; F28a L3). While REST says joined, ask the socket again for the room (as the waiting
-  // room's D5), once; meanwhile the room loads, never shown (rule 11).
+  // room's D5): at once, then after each of RESYNC_WAITS_MS with REST read again (a lagging replica can answer the
+  // lobby again, F12a L1); then the error with Try again, never an endless spinner. Meanwhile the room loads, never
+  // shown (rule 11).
   const lobby = notJoinedOf(live);
   const restSaysJoined = drop.data?.isRegistered === true;
   const notJoined = lobby && !restSaysJoined && drop.data !== undefined && !drop.isFetching;
   const askAgain = lobby && restSaysJoined;
   const resync = useLiveResync(dropId);
-  const resynced = useRef(false);
+  const refetchDrop = drop.refetch;
+  const [asked, setAsked] = useState(0);
+  const gaveUp = askAgain && asked > RESYNC_WAITS_MS.length;
   useEffect(() => {
-    if (!askAgain || resynced.current) return;
-    resynced.current = true;
-    resync();
-  }, [askAgain, resync]);
+    if (!askAgain || asked > RESYNC_WAITS_MS.length) return;
+    const ask = () => {
+      if (asked > 0) void refetchDrop();
+      resync();
+      setAsked((n) => n + 1);
+    };
+    if (asked === 0) return ask();
+    const timer = setTimeout(ask, RESYNC_WAITS_MS[asked - 1]);
+    return () => clearTimeout(timer);
+  }, [askAgain, asked, resync, refetchDrop]);
   const exit = hold
     ? null
     : roomExit({
@@ -162,6 +175,7 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   if (stopped === "notFound") return <RoomNotFound focusTitle />;
   if (stopped === "replaced") return <RoomReplaced />;
   // The lobby, whatever REST says or until it has: never the room (rule 11).
+  if (!hold && gaveUp) return <RoomStuck onRetry={() => setAsked(0)} />;
   if (!hold && lobby) return <RoomLoading />;
   if (!shown) {
     if (live.connection === "offline") return <RoomOffline />;
@@ -640,6 +654,15 @@ function RoomLoading() {
   return (
     <RoomShell>
       <States state="loading" count={1} />
+    </RoomShell>
+  );
+}
+
+/** The socket kept answering with the lobby while REST says joined (F12a L1): Try again asks it again. */
+function RoomStuck({ onRetry }: { onRetry: () => void }) {
+  return (
+    <RoomShell>
+      <GenericError busy={false} focusTitle onRetry={onRetry} />
     </RoomShell>
   );
 }
