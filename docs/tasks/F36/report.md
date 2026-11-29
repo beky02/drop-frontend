@@ -47,6 +47,8 @@
 | `pnpm check` | PASS (typecheck, lint with boundaries, unit and golden tests, i18n keys, contract types, prettier, static export) |
 | `pnpm build` | PASS (31 exported routes) |
 | `pnpm size` | PASS at 290 KB per route: the largest `/drop/live` 284.64 kB; since F35 `/` 282.7 (+0.2), `/drop` 283.88 (+0.13), `/drop/live` 284.64 (+0.3), `/practice/live` 275.7 (+0.24), the rest within 0.1 |
+| **final `pnpm verify`** (part 2, main 2d286e7 merged, under the lock) | **PASS first try** at 61a09fe (code as at the report's commit): check, build, size (largest `/drop/live` 282.98 kB), live 31, static 878, dev 2 |
+| real-backend smoke (`make seed-drop`, then `DROP_PORT_BASE=4173 pnpm smoke --grep-invert F32b`, drop-backend at 0.13.24) | PASS 17 (each run's own fresh number; F32b left out: the seed winner +251900000005's daily code cap, the PM's word). F30d's My drops step comes with F30d's branch |
 | e2e | PASS `e2e/acceptance.spec.ts`, all 6 (signup, drop, visitor × en, am) on the static mock build of the final code (after the panel's fixes; 2.6 min); the earlier lean gate's static and live projects (878) before the owner's three. The full `pnpm verify` runs after part 2 |
 | unit after the panel | PASS `packages/api` 1,665; `room.test.tsx` 49; `get-started`, `wallet` 20; `pnpm check-changed` |
 
@@ -196,41 +198,42 @@ My drops against the real backend (contract 0.13.24, `features/my-drops/**`, Hom
 | 13 | V2Detail, signed out (no board state; the owner's copy) | `acceptance-visitor-detail-en.png` | `acceptance-visitor-detail-am.png` |
 
 ## Size (`pnpm size`, 290 KB per route, gzipped first load)
-Every exported route, with its change since the start of F36 (F35's main): the largest is `/drop/live`.
+Every exported route in the final verify (part 2 in), with its change since F35's main (the start of F36) and since
+part 1. Every route shrank with V1's removal; the largest is `/drop/live`.
 
-| route | kB | change |
-|---|---|---|
-| `/` | 282.70 | +0.20 |
-| `/claim` | 271.90 | +0.03 |
-| `/claim/called` | 268.84 | +0.03 |
-| `/claim/status` | 271.14 | +0.03 |
-| `/drop` | 283.88 | +0.13 |
-| `/drop/bids` | 272.47 | +0.07 |
-| `/drop/joined` | 274.06 | +0.03 |
-| `/drop/joining` | 260.02 | +0.02 |
-| `/drop/live` | 284.64 | +0.30 |
-| `/drop/result` | 277.70 | +0.06 |
-| `/drop/wait` | 278.97 | +0.06 |
-| `/drops` | 273.09 | +0.03 |
-| `/fairness` | 263.72 | +0.03 |
-| `/help` | 269.44 | +0.03 |
-| `/how-it-works` | 265.84 | +0.03 |
-| `/login` | 267.27 | +0.02 |
-| `/login/code` | 267.75 | +0.03 |
-| `/me` | 279.45 | +0.03 |
-| `/me/drops` | 273.41 | +0.03 |
-| `/me/limits` | 268.73 | +0.03 |
-| `/me/notifications` | 269.44 | +0.03 |
-| `/me/transactions` | 269.13 | +0.03 |
-| `/me/wallet` | 268.65 | +0.02 |
-| `/practice` | 266.23 | +0.03 |
-| `/practice/done` | 265.90 | +0.03 |
-| `/practice/live` | 275.70 | +0.24 |
-| `/practice/quiz` | 266.21 | +0.03 |
-| `/signup` | 268.06 | +0.02 |
-| `/story` | 265.10 | +0.04 |
-| `/welcome` | 267.22 | +0.03 |
-| `/winners` | 270.70 | +0.03 |
+| route | kB | since F35 | since part 1 |
+|---|---|---|---|
+| `/` | 281.28 | -1.22 | -1.42 |
+| `/claim` | 270.53 | -1.34 | -1.37 |
+| `/claim/called` | 267.46 | -1.35 | -1.38 |
+| `/claim/status` | 269.75 | -1.36 | -1.39 |
+| `/drop` | 282.84 | -0.91 | -1.04 |
+| `/drop/bids` | 271.25 | -1.15 | -1.22 |
+| `/drop/joined` | 273.11 | -0.92 | -0.95 |
+| `/drop/joining` | 259.06 | -0.94 | -0.96 |
+| `/drop/live` | 282.98 | -1.36 | -1.66 |
+| `/drop/result` | 274.92 | -2.72 | -2.78 |
+| `/drop/wait` | 276.65 | -2.26 | -2.32 |
+| `/drops` | 271.67 | -1.39 | -1.42 |
+| `/fairness` | 262.82 | -0.87 | -0.90 |
+| `/help` | 268.55 | -0.86 | -0.89 |
+| `/how-it-works` | 264.92 | -0.89 | -0.92 |
+| `/login` | 266.38 | -0.87 | -0.89 |
+| `/login/code` | 266.85 | -0.87 | -0.90 |
+| `/me` | 278.46 | -0.96 | -0.99 |
+| `/me/drops` | 272.47 | -0.91 | -0.94 |
+| `/me/limits` | 267.18 | -1.52 | -1.55 |
+| `/me/notifications` | 268.50 | -0.91 | -0.94 |
+| `/me/transactions` | 268.19 | -0.91 | -0.94 |
+| `/me/wallet` | 267.63 | -1.00 | -1.02 |
+| `/practice` | 265.33 | -0.87 | -0.90 |
+| `/practice/done` | 265.01 | -0.86 | -0.89 |
+| `/practice/live` | 274.14 | -1.32 | -1.56 |
+| `/practice/quiz` | 265.31 | -0.87 | -0.90 |
+| `/signup` | 267.17 | -0.87 | -0.89 |
+| `/story` | 264.20 | -0.86 | -0.90 |
+| `/welcome` | 266.30 | -0.89 | -0.92 |
+| `/winners` | 269.76 | -0.91 | -0.94 |
 
 ## Part 2: V1's removal (AC 3)
 What went, what stays and why (plan D10):
