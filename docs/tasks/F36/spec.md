@@ -15,6 +15,11 @@ owns:
   - .size-limit.js
   - deploy/nginx/miniapp.conf # new
   - e2e/acceptance.spec.ts
+  # plan D9 (the lead's spec fixes): the fixes and proofs the acceptance pass needs, and part 2's guards
+  - scripts/check-i18n.mjs
+  - apps/miniapp/src/** # class renames (part 2), the acceptance fixes and the owner's three (D5, D6a)
+  - packages/api/src/{queries,mocks}/** # the mock's new account (D4)
+  - e2e/{v1-exempt,check-screen}.ts
 frames: ["V2Auth", "V2AuthPhone", "V2AuthPhoneError", "V2AuthCode", "V2AuthCodeError", "V2AuthCodeResend",
   "V2AuthProfile", "V2Home", "V2HomeFirst", "V2Story", "V2Practice", "V2PracticeQuiz", "V2PracticeDone", "A5Intro",
   "A5Practice", "A5Result", "V2Detail", "V2DetailLow", "V2DetailJoined", "A3cLive", "A3bPrices", "V2Join",
@@ -79,10 +84,11 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 3. `grep` for each deleted V1 component name and alias across `apps/` and `packages/` is empty; the unused-key script
    prints nothing; `RoutePlaceholder` is gone.
 4. `pnpm size`: every route under 290 KB first load, printed in the report with the change since F35.
-5. axe: zero violations over every `checkScreen()` state; `grep -r "TODO(am)" packages/i18n` is empty; the banned
+5. axe: zero violations over every `checkScreen()` state; `grep -rn "TODO(am" packages/i18n/src/messages` (admin out) is empty; the banned
    words grep (en and am) is empty; no `pending` money-copy key is referenced.
 6. `pnpm verify` green on `main` merged in; every reviewer (spec-verifier, quality, money, live-clock, security,
-   design-match, a11y-i18n, perf-budget, contract-keeper) reports no BLOCKER or MAJOR.
+   design-match, contract-keeper; a11y-i18n and perf-budget are tests now, the owner 26 Nov: `checkScreen()` and
+   size-limit) reports no BLOCKER or MAJOR, or each is fixed.
 
 ## Notes
 - The amended CLAUDE.md rules (7 for O38, 8 for O8, 9's mask copy, 11) are the owner's edit; list any still

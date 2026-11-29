@@ -70,6 +70,10 @@ for (const locale of LOCALES) {
       await page.goto("/");
       await expect(h1(page)).toHaveText(copy.common.navHome);
       await demo(page, "Fast drop (~2 min)"); // the dev panel is English only
+      // Phase 1 signs in by phone: no telebirr KYC name, so the claim asks the winner to type theirs (design-spec §2.15).
+      await page.evaluate(() => {
+        window.__dropMocks!.db.me.displayName = null;
+      });
 
       // Home: the drop under Starting soon.
       const card = page
@@ -79,19 +83,28 @@ for (const locale of LOCALES) {
       await checkScreen(page, testInfo, { name: "acceptance-home", locale });
 
       // Detail with the join sheet (its price on the button).
-      await card.getByRole("link").filter({ hasText: "ETB 10" }).click();
+      const etb = (whole: number) => new RegExp(`ETB\\s${whole.toLocaleString("en")}(?![\\d,])`);
+      await card
+        .getByRole("link")
+        .filter({ hasText: etb(10) })
+        .click();
       const sheet = page.getByRole("dialog");
       await expect(sheet).toBeVisible();
+      await expect(sheet).toContainText(etb(168)); // the most it can cost, before paying (rule 7)
       await checkScreen(page, testInfo, { name: "acceptance-join", locale });
 
       // Pay → You're in.
-      await sheet.getByRole("button").filter({ hasText: "ETB 10" }).click();
+      await sheet
+        .getByRole("button")
+        .filter({ hasText: etb(10) })
+        .click();
       await expect(h1(page)).toHaveText(copy.join.joined.title);
       await checkScreen(page, testInfo, { name: "acceptance-joined", locale });
 
       // The waiting room counts down, then moves into the room by itself.
       await page.getByRole("link", { name: copy.join.joined.toWaiting }).click();
       await expect(h1(page)).toHaveText(copy.waitingRoom.title);
+      await expect(page.locator("main")).toContainText(etb(168)); // and again before the first bid
       await checkScreen(page, testInfo, { name: "acceptance-waiting", locale });
       await page.waitForURL(/\/drop\/live\/\?code=DR-[0-9A-Z]{5}$/, { timeout: 60_000 });
 
@@ -100,12 +113,19 @@ for (const locale of LOCALES) {
       const bid = page.locator("button[data-state]");
       await expect(page.locator('[data-tone="joined"]')).toBeVisible();
       await checkScreen(page, testInfo, { name: "acceptance-live", locale });
+      // Each tap waits for the server's answer (the button leaves sending/checking) before the next look.
+      const settled = () =>
+        expect(bid).not.toHaveAttribute("data-state", /^(sending|checking)$/, { timeout: 15_000 });
       await bid.click();
-      await expect(page.locator('[data-tone="leading"]')).toBeVisible();
+      await settled();
       await expect(page.locator('[data-phase="LAST"]')).toBeVisible({ timeout: 150_000 });
-      for (let i = 0; i < 6; i += 1) {
-        if (page.url().includes("/drop/result/")) break;
-        if (await page.locator('[data-tone="outbid"]').isVisible()) await bid.click();
+      // Bid back while outbid until no bot answers (the bots give up at their first answer here): the result comes at 0:00.
+      for (let i = 0; i < 12 && !page.url().includes("/drop/result/"); i += 1) {
+        const back = page.locator('button[data-state="back"]');
+        if (await back.isVisible()) {
+          await back.click();
+          await settled().catch(() => undefined); // the drop may end and leave the room meanwhile
+        }
         await page.waitForTimeout(3_000); // longer than a bot's answer in LAST (27 % of 10 s)
       }
 

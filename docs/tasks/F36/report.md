@@ -14,15 +14,20 @@
   status change; the bid log's server times), §6 (no withdraw).
 - **The owner's three (29 Nov 2026):** Get started's practice step ticks once a round is finished on this phone, and at
   2 of 2 the card goes (`features/practice/practice-done.ts`, a flag through `state/storage.ts`; `home/get-started.tsx`);
-  "You were outbid while away" once after the resync, only if leading when the page hid and outbid by the server's
-  state now (`features/live/use-outbid-away.ts`); a signed-out visitor's Detail bar "Log in or sign up" →
+  "You were outbid while away" once, on the server's next `you` after the return (the resync's, or the new socket's
+  after a long hide), only if leading when the page hid and that answer says not leading (`features/live/
+  use-outbid-away.ts`); a signed-out visitor's Detail bar "Log in or sign up" →
   `/welcome/?next=<the drop>` (`features/drop/detail-bar.tsx`). Copy: `copy.md`.
 - **Budget and deploy:** `.size-limit.js` at 290 KB per route (every exported route); `deploy/nginx/miniapp.conf`.
 - **Left, with the owner's decisions:** the two-line check (BACKLOG), the share preview and `/d/<code>` (drop-backend
   B23), the 1-minute reminder (out); My drops against the real backend (F30d, contract 0.13.24).
 - **Part 2, V1's removal:** waits for lane A's F38 (Storybook out) to merge (the PM).
+- **The panel's fixes:** the mock's new account from `createDemoAccount` (its own money, inbox, claim, results); the
+  journey's claim as a phone user's typed name; "while away" on the server's `you` (any not-leading tone, paused
+  included); the polite leading line held through a stale spell; the journey's bid loop waits for each answer; nginx
+  cache and security headers. Findings table below.
 - **Risk:** the journey's live half (~2.6 min a locale); the leading announcement's timing (both server answers); the
-  outbid-while-away line waits for the resync's snapshot on a live connection (never the snapshot it came back to).
+  race between a rival's bid and the resync's `sub` is the server's to order (its answer decides).
 
 ## Automated gate (lean, before the panel)
 | check | result |
@@ -30,7 +35,8 @@
 | `pnpm check` | PASS (typecheck, lint with boundaries, unit and golden tests, i18n keys, contract types, prettier, static export) |
 | `pnpm build` | PASS (31 exported routes) |
 | `pnpm size` | PASS at 290 KB per route: the largest `/drop/live` 284.64 kB; since F35 `/` 282.7 (+0.2), `/drop` 283.88 (+0.13), `/drop/live` 284.64 (+0.3), `/practice/live` 275.7 (+0.24), the rest within 0.1 |
-| e2e | PASS `acceptance-signup`, `acceptance-drop`, `acceptance-visitor` (en, am) on the static mock build; the earlier lean gate's static and live projects (878) before the owner's three |
+| e2e | PASS `e2e/acceptance.spec.ts`, all 6 (signup, drop, visitor × en, am) on the static mock build of the final code (after the panel's fixes; 2.6 min); the earlier lean gate's static and live projects (878) before the owner's three. The full `pnpm verify` runs after part 2 |
+| unit after the panel | PASS `packages/api` 1,665; `room.test.tsx` 49; `get-started`, `wallet` 20; `pnpm check-changed` |
 
 ## Acceptance (06-acceptance §1–§6, §8, §9)
 Proofs: unit tests by file and title; e2e by test, `→` its `checkScreen()` name (shots `e2e/screenshots/<name>-<en|am>.png`).
@@ -74,7 +80,7 @@ Proofs: unit tests by file and title; e2e by test, `→` its `checkScreen()` nam
 | Bid prices: 10 prices, totals ending at ETB 168 | met | `bid-prices-sheet.test.tsx` "one row per bid of the drop's ladder, …ending at maxSpendSantim"; → `detail-prices` |
 | the tick on the first join only | met | `drop-detail.test.tsx` "the tick gates Pay; …", "acknowledged once: no tick, Pay at once"; → `join-tick` |
 | limit meter; blocked at the limit | out, O20/P5 | `drop-detail.test.tsx` "no limit meter while safer play is off; the meter with it on (F27 AC 8)" |
-| "Pay ETB 10 & join" once (double tap, flaky network) | met | `use-join.test.tsx` "a double tap sends one request; …", "a lost answer is sent once more with the same key"; `acceptance-drop` (the charges) |
+| "Pay ETB 10 & join" once (double tap, flaky network) | met | `use-join.test.tsx` "a double tap sends one request; …", "a lost answer is sent once more with the same key"; `acceptance-drop` (ETB 10 on the button, the max ETB 168 before paying and in the waiting room) |
 | low balance → telebirr → joined; telebirr fails; top-up kept | out, phase 2 (`flags.topup`) | — |
 | can't join the same drop twice | met | `cta.test.ts` "joined: the waiting room, with the start"; → `detail-joined`; `join.test.tsx` "200 ALREADY_JOINED (another device joined) is joined too: …" (the shared `useJoin`) |
 | live join → the room with the toast, no sheet | met | `drop-detail.test.tsx` "a live join lands in the room with the 201's amount in the toast, and no sheet (F27 AC 7)"; → `live-joined-toast` |
@@ -160,6 +166,60 @@ None not met.
 My drops against the real backend (contract 0.13.24, `features/my-drops/**`, Home's `your-drops.tsx` and
 `home-data.ts`): **F30d** (lane A, after F38), not failed here.
 
+## Screens (`e2e/acceptance.spec.ts`, `e2e/screenshots/`, 360×800, each through `checkScreen()`)
+| step | frame | en | am |
+|---|---|---|---|
+| 1 | V2Auth | `acceptance-welcome-en.png` | `acceptance-welcome-am.png` |
+| 2 | V2AuthPhone | `acceptance-phone-en.png` | `acceptance-phone-am.png` |
+| 3 | V2AuthCode | `acceptance-code-en.png` | `acceptance-code-am.png` |
+| 4 | V2AuthProfile | `acceptance-profile-en.png` | `acceptance-profile-am.png` |
+| 5 | V2HomeFirst | `acceptance-home-first-en.png` | `acceptance-home-first-am.png` |
+| 6 | V2Home | `acceptance-home-en.png` | `acceptance-home-am.png` |
+| 7 | V2Join | `acceptance-join-en.png` | `acceptance-join-am.png` |
+| 8 | V2Joined | `acceptance-joined-en.png` | `acceptance-joined-am.png` |
+| 9 | V2Waiting | `acceptance-waiting-en.png` | `acceptance-waiting-am.png` |
+| 10 | V2LiveJoined | `acceptance-live-en.png` | `acceptance-live-am.png` |
+| 11 | the result (won) | `acceptance-result-en.png` | `acceptance-result-am.png` |
+| 12 | E1 claim (a typed name, §2.15) | `acceptance-claim-en.png` | `acceptance-claim-am.png` |
+| 13 | V2Detail, signed out (no board state; the owner's copy) | `acceptance-visitor-detail-en.png` | `acceptance-visitor-detail-am.png` |
+
+## Size (`pnpm size`, 290 KB per route, gzipped first load)
+Every exported route, with its change since the start of F36 (F35's main): the largest is `/drop/live`.
+
+| route | kB | change |
+|---|---|---|
+| `/` | 282.70 | +0.20 |
+| `/claim` | 271.90 | +0.03 |
+| `/claim/called` | 268.84 | +0.03 |
+| `/claim/status` | 271.14 | +0.03 |
+| `/drop` | 283.88 | +0.13 |
+| `/drop/bids` | 272.47 | +0.07 |
+| `/drop/joined` | 274.06 | +0.03 |
+| `/drop/joining` | 260.02 | +0.02 |
+| `/drop/live` | 284.64 | +0.30 |
+| `/drop/result` | 277.70 | +0.06 |
+| `/drop/wait` | 278.97 | +0.06 |
+| `/drops` | 273.09 | +0.03 |
+| `/fairness` | 263.72 | +0.03 |
+| `/help` | 269.44 | +0.03 |
+| `/how-it-works` | 265.84 | +0.03 |
+| `/login` | 267.27 | +0.02 |
+| `/login/code` | 267.75 | +0.03 |
+| `/me` | 279.45 | +0.03 |
+| `/me/drops` | 273.41 | +0.03 |
+| `/me/limits` | 268.73 | +0.03 |
+| `/me/notifications` | 269.44 | +0.03 |
+| `/me/transactions` | 269.13 | +0.03 |
+| `/me/wallet` | 268.65 | +0.02 |
+| `/practice` | 266.23 | +0.03 |
+| `/practice/done` | 265.90 | +0.03 |
+| `/practice/live` | 275.70 | +0.24 |
+| `/practice/quiz` | 266.21 | +0.03 |
+| `/signup` | 268.06 | +0.02 |
+| `/story` | 265.10 | +0.04 |
+| `/welcome` | 267.22 | +0.03 |
+| `/winners` | 270.70 | +0.03 |
+
 ## F12's non-device parts
 | check | result |
 |---|---|
@@ -190,7 +250,53 @@ Each behaviour broken once, its test red, then restored (`proofs-f36-{auth,home,
 | drop-detail "a signed-out visitor: the bar's one button is Log in or sign up, …" | the `signIn` bar returning nothing |
 | room "leading when the page hid, outbid by the resync's state: said once" | the toast never pushed; the line said on the snapshot the page came back to (no resync wait) |
 | room "not leading when the page hid: an outbid on return isn't 'while away'" | the leading-when-hidden check dropped |
+| get-started (each test) | the flag now reset in `afterEach` (review Q6) |
+| room "the decision is the resync's answer: a rival's bid folded in while it is awaited says nothing (review Q1)" | deciding before the server's next `you` (on the folded bid) |
+| room "out of bids when outbid while away: still said, whatever the tone (review L1)" | an outbid user with no bid left not told |
+| room "paused on return: an outbid before the pause is still said (review L3)" | a paused drop counted as over |
+| room "hidden past the socket's sleep: the new socket's own answer decides, once (review L4)" | the toast never pushed |
+| room "a spell with no answer while leading keeps the line: not read again on recovery (review L2)" | the polite line following the tone (emptied while stale) |
+| room "becoming the leader is read politely, …; outbid empties it" | the line never emptied on outbid (after L2) |
+| mocks auth "the new account's money is the demo credit alone; no notice, prize or result of the sample user's" | the sample's wallet kept; its inbox kept; its claim kept (three breaks, each red) |
+| mocks auth "a 7… number's masks start with 7 …" | the mask's first digit fixed at 9 |
 | mocks auth "makes the new account: …" | (new mock behaviour; its absence was the journey's failure: Home after sign-up showed the sample user's drops) |
+
+## Review findings
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| M1 / C1 / C2 / Q5 | money, contract-keeper, quality | MAJOR | the mock's sign-up kept the sample user's wallet (ETB 85), ledger, inbox (bell 2), claim and result "for the caller" | fixed: `newAccount` from `createDemoAccount` (ETB 1,000 `TEST_CREDIT` alone), inbox emptied, claims cleared, every result's `mine`/`refundedSantim` null; tested and proven |
+| C3 / C4 / SEC note | contract-keeper, security | MINOR | the new account's `displayName`, `phoneMasked`, locale, SMS choice, consent version, checklist preference; the mask fixed at 9 | fixed: null KYC name, masks from the number (9 or 7), the body's locale, SMS and consent, `homeChecklistHidden` false; the user id stays the mock's one user's (nothing reads it across accounts) |
+| D1 | design-match | MAJOR | the journey's claim showed the telebirr KYC name (read-only), never a phone user's typed name | fixed: the journey's drop half runs with no KYC name (phase 1 is phone login), so E1 asks for the name; shots retaken |
+| Q1 | quality | MAJOR | "while away" could be said on a rival's bid folded in before the resync answered | fixed: the decision is the server's next `you` after the return (a resubscribe clears the one held) |
+| L1 | live-clock | MAJOR | an outbid user out of bids (or short of the next fee) got another tone, so nothing was said | fixed: the decision reads the server's `you.isLeader`, not the tone's kind |
+| L3 / Q2 | live-clock, quality | MINOR | a paused drop on return cleared the wait; the effect ran on every render (`tone` in deps); a stale wait could outlive the return | fixed: PAUSED counts as running; deps are `you` and status; the next hide clears the wait (defensive, untested) |
+| L4 / Q3 | live-clock, quality | MINOR | the return tests covered only the short hide answered at once | fixed: the folded bid, out of bids, paused, and the long hide (socket asleep, its own `sub`) |
+| L2 | live-clock | MINOR | the polite "You're leading" was read again after every stale spell while leading | fixed: the line holds through a spell with no answer (tone null), set during render |
+| Q4 / L5 | quality, live-clock | MINOR | the journey's bid loop clicked without waiting for the answer and asserted the brief leading tone | fixed: each tap waits for the button to leave sending/checking; only `data-state="back"` is clicked; the loop runs to the result |
+| M2 | money | MINOR | `hasText: "ETB 10"` also matched ETB 100; no max asserted; the §3 row overstated the journey | fixed: an exact amount pattern, ETB 168 asserted in the sheet and the waiting room; the row reworded |
+| M3 | money | MINOR | the no-withdraw check missed "return balance" / "refund to telebirr" | fixed: the pattern widened |
+| Q6 | quality | MINOR | a failed Get started test could leak the practice flag | fixed: `afterEach` resets it |
+| SEC2 | security | MINOR | unhashed route payloads (`*.txt`) and the 404 page had no `Cache-Control` | fixed: `no-cache` (with `always`) on everything outside `/_next/static/`; text/plain gzipped; the duplicate `expires` dropped |
+| SEC1 | security | MINOR | no security headers in the nginx file | partly fixed: `nosniff`, `Referrer-Policy`, `server_tokens off` in every location; TLS and HSTS noted as the load balancer's. The CSP is a follow-up: it needs the API and socket origins and the telebirr container's framing rules |
+| S1 | spec | MINOR | the journey's shots predated the owner's three | fixed: the journey re-run on the final code (gate row) |
+| S2 / S3 | spec | MINOR | no screens table; 4 of 31 routes printed | fixed: the Screens and Size sections |
+| S4 | spec | MINOR | D9 not applied to the spec; the unamended-rules line missing | fixed: spec's `owns`, AC 5's grep, AC 6's panel; "CLAUDE.md rules still unamended: none" below. The README row's status is the PM's |
+| S5 | spec | MINOR | the BACKLOG row (two-line check) and F30d don't exist yet | for the PM at close-out (lane mode: I don't edit BACKLOG or README) |
+| Q7 | quality | MINOR | the sign-in-and-back link is spelled by hand in Detail (and Help, F34c) beside session-gate's own | follow-up: one exported helper for the three (touches F33's `session-gate.tsx` and Help) |
+| C5 | contract-keeper | MINOR | the mock's join never sets `onboarding.dropJoined` / `stats.dropsJoined` (older code) | follow-up (mock, `join/handlers.ts`) |
+| D2 | design-match | MINOR | the join sheet's cost card: the last row sits on the card's bottom edge (older, not this diff) | follow-up (V2Join) |
+| D3 | design-match | MINOR | the dev "DEMO" tab shows in the journey's live shots | rejected: the journey starts the fast drop from that panel; the screens' own shots hide it |
+| D4 | design-match | MINOR | no shot of Home at 2 of 2 itself | rejected: it is Home without the card (`home-returning`, `acceptance-home`), proven by `get-started.test.tsx` |
+
+Notes: the practice flag is per phone, not per account (the owner's words: "on this phone"); the "outbid while away"
+check runs only for a user leading at the hide, the room's other resyncs being the socket's (react.test D5/P1b).
+
+## For the PM (close-out)
+- BACKLOG rows: the `checkScreen()` cut-off / two-line check (§8, the owner's decision 4); the nginx CSP (SEC1); one
+  sign-in-and-back link helper (Q7); the mock's join setting `onboarding.dropJoined` (C5); the join sheet's cost card
+  padding (D2).
+- F30d: My drops against the real backend (contract 0.13.24) — the box this report lists as "F30d".
+- CLAUDE.md rules still unamended: none (7, 8, 9 and 11 read amended).
 
 ## Contract requests
 None (the 1-minute reminder and the share page are questions for the owner and drop-backend, item 5–6).
