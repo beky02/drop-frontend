@@ -187,7 +187,7 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   if (!hold && gaveUp) return <RoomStuck onRetry={() => setAsked(0)} />;
   // The lobby waits for REST's word: a drop read that failed for good offers Try again, never a spinner (F12a L2).
   if (!hold && lobby && drop.isError && drop.data === undefined)
-    return <RoomStuck onRetry={() => void drop.refetch()} />;
+    return <RoomStuck onRetry={() => void drop.refetch()} busy={drop.isFetching} />;
   if (!hold && lobby) return <RoomLoading />;
   if (!shown) {
     if (live.connection === "offline") return <RoomOffline />;
@@ -416,16 +416,15 @@ const Room = memo(function Room({
       onPointerUpCapture={sound ? unlockSound : undefined}
     >
       <EndWatch live={live} onChange={setEnded} />
-      {/* The bar and the prize go through the kit, which throws on input it refuses: that part alone (F12c Q1). */}
-      <RoomBoundary fallback={null}>
-        <RoomBar
-          registeredCount={snapshot.registeredCount}
-          balanceSantim={balance}
-          low={low}
-          topup={flags.topup}
-          focusTitle={backFromBreak}
-        />
-      </RoomBoundary>
+      {/* The bar's wallet chip and the prize go through the kit, which throws on input it refuses: that part alone, the
+          bar's Back kept (F12c Q1). */}
+      <RoomBar
+        registeredCount={snapshot.registeredCount}
+        balanceSantim={balance}
+        low={low}
+        topup={flags.topup}
+        focusTitle={backFromBreak}
+      />
       <RoomNotices dropId={dropId} live={live} over={over} dropPhases={product?.phases ?? null} />
       {/* Becoming outbid, read at once (A3): an always-mounted region, so it is read whatever came first. */}
       <p className="sr-only" aria-live="assertive">
@@ -676,10 +675,10 @@ function RoomLoading() {
 }
 
 /** The lobby with no way to settle it (F12a): the socket kept answering it while REST says joined, or REST's read failed. */
-function RoomStuck({ onRetry }: { onRetry: () => void }) {
+function RoomStuck({ onRetry, busy = false }: { onRetry: () => void; busy?: boolean }) {
   return (
     <RoomShell>
-      <GenericError busy={false} focusTitle onRetry={onRetry} />
+      <GenericError busy={busy} focusTitle onRetry={onRetry} />
     </RoomShell>
   );
 }

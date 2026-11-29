@@ -7,7 +7,7 @@ import { serverNowMs } from "@drop/core-ts";
 import type { LiveDrop } from "@drop/live";
 import { useNow } from "@drop/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useServerOffset } from "../drops/live-slots";
 
 type Row = Schemas["MyDropRow"];
@@ -40,6 +40,13 @@ export function useOverdue(
   // The socket's clock only while it speaks: a silent one's held deadline isn't the drop's (F12c L1).
   const left =
     followed && now !== null && live.connection === "live" ? live.remainingMs(now) : null;
+  // A deadline a live socket saw pass can't move (later bids are refused): kept through a silence after it, never a
+  // priced Bid back again (F12d's live-clock review L1). Keyed by that deadline, so a fresh snapshot's new one decides.
+  const held = live.snapshot?.deadlineAt ?? null;
+  const passedLive = left !== null && left <= 0 ? held : null;
+  const [seenPassed, setSeenPassed] = useState<string | null>(null);
+  // State adjusted while rendering (React's pattern for state that follows a value): no effect, no extra pass.
+  if (passedLive !== null && passedLive !== seenPassed) setSeenPassed(passedLive);
   const deadline =
     row.status === "LIVE" && row.deadlineAt !== null ? Date.parse(row.deadlineAt) : null;
   const atRead =
@@ -59,5 +66,6 @@ export function useOverdue(
     if (passedSince) void client.invalidateQueries({ queryKey: queryKeys.myDrops("active") });
   }, [passedSince, client]);
   if (left !== null) return left <= 0;
+  if (followed && held !== null && seenPassed === held) return true;
   return atRead;
 }

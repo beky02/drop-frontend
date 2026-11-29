@@ -498,14 +498,17 @@ describe("the live room from the server's state (F06a)", () => {
     const failing = mock.scenario("drop:FORBIDDEN");
     mock.handlers.unshift(failing);
     await open({ mock });
-    await run(8_000); // past the read's retries
+    await run(500); // a refused read (a coded answer) isn't retried
     const reads = () => mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
     const before = reads();
     const retry = screen.getByRole("button", { name: /try again/i });
     expect(document.querySelector("button[data-state]")).toBeNull();
     fireEvent.click(retry);
     await run(300);
-    expect(reads()).toBeGreaterThan(before);
+    expect(reads()).toBe(before + 1); // read once more
+    // Refused again: back to Try again, never a spinner.
+    expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+    expect(document.querySelector("button[data-state]")).toBeNull();
   });
 
   // F12c Q1: the prize card and the bar render through the kit, which throws on input it refuses (a price that isn't
@@ -520,6 +523,20 @@ describe("the live room from the server's state (F06a)", () => {
     await run(300);
     expect(document.querySelector("button[data-state]")).not.toBeNull();
     expect(screen.getByRole("timer")).toBeInTheDocument();
+    error.mockRestore();
+  });
+
+  it("a balance the kit refuses takes down the wallet chip, never the bar's Back or the room (F12d's quality Q1)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT, { balanceSantim: 1.5 })]);
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    mock.db.wallet.balanceSantim = 1.5; // whichever the room reads, the kit refuses it
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await open({ mock });
+    await run(300);
+    expect(screen.getByRole("link", { name: "Back" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Live drop" })).toBeInTheDocument();
+    // The bottom bar reads the same balance for its price line: its own boundary offers Try again there.
     error.mockRestore();
   });
 
