@@ -38,6 +38,7 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { winningResetSeconds } from "./end-note";
 import { BackLink } from "../../lib/back";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 export interface BidLogDeps {
   api?: ApiClient;
@@ -72,7 +73,7 @@ function BidLogFromUrl({ api = appApi, session = appSession }: BidLogDeps) {
   if (drop.kind === "error") {
     return (
       <Shell back="/drops/">
-        <GenericError onRetry={drop.retry} busy={false} />
+        <DropLookupError drop={drop} />
       </Shell>
     );
   }

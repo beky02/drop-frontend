@@ -381,6 +381,20 @@ describe("review fixes (F27b)", () => {
     expect(meter.textContent).not.toMatch(/Plenty left/);
   });
 
+  it("the limit meter says 'plenty left', with the max spend, when the day's limit covers it (F12a M2)", async () => {
+    const { mock } = await open(`id=${lgTv}&sheet=join`, (mock) => {
+      mock.db.config.flags.saferPlay = true;
+      mock.db.me.limits.dailyLimitSantim = 50_000;
+      mock.db.me.limits.todaySpentSantim = 0; // ETB 500 left, the drop can cost ETB 168
+    });
+    expect(mock.db.drops[lgTv]!.maxSpendSantim).toBe(16_800);
+    const meter = screen.getByTestId("limit-meter");
+    // The join sheet's line word for word, read from the messages: the whole element, not a part of it.
+    expect(
+      within(meter).getByText(joinCopy.en.sheet.limitOk.replace("{maxSpend}", "ETB 168")),
+    ).toBeInTheDocument();
+  });
+
   it("JOIN_CLOSED and the drop read again as ended: the bar says nothing was charged (review S2/M3)", async () => {
     const room = await open(`id=${lgTv}&sheet=join`);
     room.mock.db.drops[lgTv]!.status = "AWARDED"; // it ended before the tap reached the server
@@ -433,6 +447,21 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 58 sec"); // the phone's: 2 hrs 5 min 28 sec
   });
 
+  it("the start countdown turns on the 250 ms ticker, not a 1 s one, between whole seconds too (F12a L3)", async () => {
+    // A start on a whole second turns the shown second (rounded up) on whole seconds, which a 1 s ticker also hits. Half
+    // a second off, it turns at …500 ms: the 250 ms ticker shows it then, a 1 s one only at the next whole second.
+    fake = createFakeLive({ serverOffsetMs: 90_000 });
+    const startMs = Date.now() + 7_530_500;
+    await open(`id=${lgTv}`, (mock) => {
+      mock.db.drops[lgTv]!.startAt = new Date(startMs).toISOString();
+    });
+    await run(1700); // 2 s in all since the page opened: 7,438.5 s left on the server's clock
+    expect(Date.now() - (startMs - 7_530_500)).toBe(2000);
+    expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 59 sec");
+    await run(750); // 2.75 s: 7,437.75 s left; a 1 s ticker still holds 2 s's 7,438.5
+    expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 58 sec");
+  });
+
   it("the drop starts while the page is open: the socket's start reads it again, the stage shows it live (review L2)", async () => {
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);
@@ -481,7 +510,11 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     await run(1000);
     expect(screen.getByRole("heading", { name: "This drop isn't available" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "See upcoming drops" })).toBeInTheDocument();
+    // To the drops list (F27b D4, F12a's weak guard): not only there, but where it goes.
+    expect(screen.getByRole("link", { name: "See upcoming drops" })).toHaveAttribute(
+      "href",
+      "/drops/",
+    );
   });
 });
 
@@ -580,6 +613,32 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
       expect(useToasts.getState().toasts).toEqual([expect.objectContaining({ body: j.toastFree })]);
     },
   );
+
+  // F12c's design note: "max" / "ቢበዛ" ended a line apart from its amount; a no-break space keeps them together.
+  it.each(["en", "am"] as const)(
+    "the worst case never splits from its word (%s): Detail's cost line and the sheet's",
+    async (locale) => {
+      const word = dropDetailCopy[locale].costLine
+        .split(/[\s\u00a0]\{maxSpend\}/)[0]!
+        .split(" ")
+        .pop()!;
+      await open(`id=${lgTv}&sheet=join`, () => {}, locale);
+      const raw = document.body.textContent!;
+      expect(raw.split(`${word}\u00a0ETB`).length - 1).toBe(2); // the cost card and the sheet's row
+      expect(raw).not.toContain(`${word} ETB`);
+    },
+  );
+
+  // F12d's quality Q3: Detail is where shared `?code=` links land; a refused lookup isn't "offline".
+  it("opened by a code the server refuses: the generic error with Try again, not G3 offline", async () => {
+    const code = createMockApi({ liveUrl: FAKE_LIVE_URL }).db.drops[lgTv]!.code!;
+    await open(`code=${code}`, (mock) => {
+      mock.handlers.unshift(mock.scenario("dropByCode:FORBIDDEN"));
+    });
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.queryByText("You're offline")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
 
   it("a paid entry keeps its lines (ETB 10 on Join, the sheet's Pay and its foot)", async () => {
     await open(`id=${lgTv}&sheet=join`);

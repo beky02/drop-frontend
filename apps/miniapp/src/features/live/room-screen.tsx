@@ -57,6 +57,7 @@ import { isFinalPhase, isLeading, roomState, type RoomButton } from "./room-stat
 import { useBid, useBidRoom, type LastBid } from "./use-bid";
 import { useRoomUser } from "./use-room-user";
 import { BackLink } from "../../lib/back";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 /** Phase 2's room top-up (`flags.topup`, F04g): never in the first load, never rendered in phase 1. */
 const TopupSheet = lazy(() =>
@@ -91,7 +92,7 @@ function LiveFromUrl({ api = appApi, session = appSession, topup }: LiveRoomDeps
   if (drop.kind === "error") {
     return (
       <RoomShell>
-        <GenericError onRetry={drop.retry} busy={false} />
+        <DropLookupError drop={drop} />
       </RoomShell>
     );
   }
@@ -184,6 +185,9 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   if (stopped === "replaced") return <RoomReplaced />;
   // The lobby, whatever REST says or until it has: never the room (rule 11).
   if (!hold && gaveUp) return <RoomStuck onRetry={() => setAsked(0)} />;
+  // The lobby waits for REST's word: a drop read that failed for good offers Try again, never a spinner (F12a L2).
+  if (!hold && lobby && drop.isError && drop.data === undefined)
+    return <RoomStuck onRetry={() => void drop.refetch()} busy={drop.isFetching} />;
   if (!hold && lobby) return <RoomLoading />;
   if (!shown) {
     if (live.connection === "offline") return <RoomOffline />;
@@ -412,6 +416,8 @@ const Room = memo(function Room({
       onPointerUpCapture={sound ? unlockSound : undefined}
     >
       <EndWatch live={live} onChange={setEnded} />
+      {/* The bar's wallet chip and the prize go through the kit, which throws on input it refuses: that part alone, the
+          bar's Back kept (F12c Q1). */}
       <RoomBar
         registeredCount={snapshot.registeredCount}
         balanceSantim={balance}
@@ -441,14 +447,16 @@ const Room = memo(function Room({
       >
         {product ? (
           prize !== null ? (
-            <PrizeCard
-              name={product.product.name}
-              imageUrl={product.product.imageMedium ?? product.product.image}
-              prizeSantim={prize}
-              code={product.code ?? undefined}
-              detailsHref={detailsHref ?? undefined}
-              Link={ShellLink}
-            />
+            <RoomBoundary fallback={null}>
+              <PrizeCard
+                name={product.product.name}
+                imageUrl={product.product.imageMedium ?? product.product.image}
+                prizeSantim={prize}
+                code={product.code ?? undefined}
+                detailsHref={detailsHref ?? undefined}
+                Link={ShellLink}
+              />
+            </RoomBoundary>
           ) : (
             <p className="rounded-lg bg-white p-s-5 text-body-l font-bold text-text">
               {product.product.name}
@@ -666,11 +674,11 @@ function RoomLoading() {
   );
 }
 
-/** The socket kept answering with the lobby while REST says joined (F12a L1): Try again asks it again. */
-function RoomStuck({ onRetry }: { onRetry: () => void }) {
+/** The lobby with no way to settle it (F12a): the socket kept answering it while REST says joined, or REST's read failed. */
+function RoomStuck({ onRetry, busy = false }: { onRetry: () => void; busy?: boolean }) {
   return (
     <RoomShell>
-      <GenericError busy={false} focusTitle onRetry={onRetry} />
+      <GenericError busy={busy} focusTitle onRetry={onRetry} />
     </RoomShell>
   );
 }

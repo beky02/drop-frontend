@@ -9,6 +9,7 @@ import { StatusPill, WalletChip } from "@drop/ui/kit";
 import { useLayoutEffect, useRef } from "react";
 import { ShellLink } from "../../../shell/shell-link";
 import { BackLink } from "../../../lib/back";
+import { RoomBoundary } from "../room-boundary";
 
 export function RoomBar({
   registeredCount,
@@ -59,13 +60,16 @@ export function RoomBar({
         {sub ?? t("inDrop", { count: num(registeredCount) })}
       </span>
       {balanceSantim !== null ? (
-        <WalletChip
-          balanceSantim={balanceSantim}
-          low={low}
-          topup={topup}
-          href="/me/wallet/"
-          Link={ShellLink}
-        />
+        // The chip goes through the kit, which throws on a balance it refuses: the chip alone, never Back (F12d).
+        <RoomBoundary fallback={null}>
+          <WalletChip
+            balanceSantim={balanceSantim}
+            low={low}
+            topup={topup}
+            href="/me/wallet/"
+            Link={ShellLink}
+          />
+        </RoomBoundary>
       ) : null}
     </header>
   );

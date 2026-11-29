@@ -489,6 +489,57 @@ describe("the live room from the server's state (F06a)", () => {
     expect(document.querySelector("button[data-state]")).not.toBeNull();
   });
 
+  // F12a L2: with the lobby on the socket, the room waits for REST's word; a drop read that fails for good was a
+  // spinner for good.
+  it("the lobby, and the drop's read fails for good: Try again, which reads it again — no endless spinner (F12a L2)", async () => {
+    world();
+    serve(fake, DROP, [story.lobby(3412, AT)]);
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    const failing = mock.scenario("drop:FORBIDDEN");
+    mock.handlers.unshift(failing);
+    await open({ mock });
+    await run(500); // a refused read (a coded answer) isn't retried
+    const reads = () => mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    const before = reads();
+    const retry = screen.getByRole("button", { name: /try again/i });
+    expect(document.querySelector("button[data-state]")).toBeNull();
+    fireEvent.click(retry);
+    await run(300);
+    expect(reads()).toBe(before + 1); // read once more
+    // Refused again: back to Try again, never a spinner.
+    expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+    expect(document.querySelector("button[data-state]")).toBeNull();
+  });
+
+  // F12c Q1: the prize card and the bar render through the kit, which throws on input it refuses (a price that isn't
+  // whole santim): that part goes, never the room's clock and its button.
+  it("a prize price the kit refuses takes down the prize card only: the clock and the bid button stay (F12c Q1)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    mock.db.drops[DROP]!.product.referencePriceSantim = 1.5;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await open({ mock });
+    await run(300);
+    expect(document.querySelector("button[data-state]")).not.toBeNull();
+    expect(screen.getByRole("timer")).toBeInTheDocument();
+    error.mockRestore();
+  });
+
+  it("a balance the kit refuses takes down the wallet chip, never the bar's Back or the room (F12d's quality Q1)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT, { balanceSantim: 1.5 })]);
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    mock.db.wallet.balanceSantim = 1.5; // whichever the room reads, the kit refuses it
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await open({ mock });
+    await run(300);
+    expect(screen.getByRole("link", { name: "Back" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Live drop" })).toBeInTheDocument();
+    // The bottom bar reads the same balance for its price line: its own boundary offers Try again there.
+    error.mockRestore();
+  });
+
   // F12a L1: the socket can answer the room's second sub with the lobby again (a lagging replica, a hand-over); one ask
   // left the room on loading for good.
   it("the socket keeps answering with the lobby while REST says joined: the room asks again (1, 2, 4 s) and opens (F12a L1)", async () => {

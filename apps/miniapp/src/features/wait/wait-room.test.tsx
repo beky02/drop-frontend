@@ -194,6 +194,16 @@ async function open({
 }
 
 describe("C5 — the waiting room from the server's state", () => {
+  // F12c D2: "2,140 / ተሳታፊ" split a count from its noun; a no-break space keeps them together.
+  it("the people line keeps the count with its noun (am; a no-break space, F12c D2)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    await open({ locale: "am" });
+    const noun = waitCopy.am.when.split("{#}} ")[1] ?? waitCopy.am.when.split("{#}}\u00a0")[1]!;
+    const raw = document.querySelector("[data-when]")!.textContent!;
+    expect(raw).toMatch(new RegExp(`\\d\u00a0${noun}$`));
+  });
+
   // The owner (29 Nov 2026; F12c AC 3): a free entry says Free, never "ETB 0" (the line read from the messages).
   it.each(["en", "am"] as const)(
     "a free entry (%s): Get ready's entry row is Entry · Free, never ETB 0",
@@ -693,6 +703,9 @@ describe("postponed (F29b AC4)", () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     const app = await open();
+    const dropReads = () =>
+      app.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    const readsBefore = dropReads();
     expect(digits()).toBe("5:14:30");
     expect(document.querySelector("[data-moved]")).toBeNull();
     fake.push(story.postponed(0, nowS(), 2 * 3600)); // two hours later
@@ -702,7 +715,9 @@ describe("postponed (F29b AC4)", () => {
     // The approved line word for word: no promise of a refund anywhere (it says the entry isn't refunded).
     expect(text(document.querySelector("[data-moved]"))).toMatch(MOVED);
     expect(document.body.textContent).not.toMatch(/back in your balance|will be refunded/);
-    // The cached drop still has the first start: marked stale, so Detail reads it fresh after Back (review C2).
+    // The cached drop still has the first start: not read here (F29b Q2's move half, F12a Q7: no GET /drops/{dropId}
+    // goes out for the move), but marked stale, so Detail reads it fresh after Back (review C2).
+    expect(dropReads()).toBe(readsBefore);
     expect(app.client.getQueryState(queryKeys.drop(TV, true))?.isInvalidated).toBe(true);
     // REST still has the first start: reading the drop again must not pull the countdown back.
     await act(() => app.client.invalidateQueries());

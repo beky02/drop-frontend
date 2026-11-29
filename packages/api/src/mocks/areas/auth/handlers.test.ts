@@ -258,6 +258,17 @@ describe("POST /auth/signup (mock)", () => {
     expect(result!.mine).toBeNull();
   });
 
+  it("with money.demo off (production) the new account starts at 0: no credit, an empty history (F12d C5)", async () => {
+    mock.db.config.money.demo = false;
+    const anonymous = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
+    await REQUESTS["POST /auth/signup"](anonymous);
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" });
+    const { data: wallet } = await api.GET("/wallet");
+    expect(wallet!.balanceSantim).toBe(0);
+    const { data: ledger } = await api.GET("/wallet/ledger");
+    expect(ledger!.items).toEqual([]);
+  });
+
   it("a 7… number's masks start with 7 (the contract's pattern, any first digit)", async () => {
     const anonymous = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
     const phone = "712345678";

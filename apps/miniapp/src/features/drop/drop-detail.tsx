@@ -51,6 +51,7 @@ import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
 import { BackLink, dropSheetFromUrl } from "../../lib/back";
 import { isFreeEntry } from "../join/entry-label";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 export interface DropDetailDeps {
   api?: ApiClient;
@@ -79,7 +80,7 @@ function DetailFromUrl({ api = appApi, session = appSession }: DropDetailDeps) {
     case "error":
       return (
         <Page>
-          <States state="offline" onRetry={drop.retry} retryBusy={false} />
+          <DropLookupError drop={drop} />
         </Page>
       );
     case "none":

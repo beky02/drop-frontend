@@ -201,6 +201,21 @@ describe("G4 the result V2 (F29a)", () => {
     expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/share")).toBe(false);
   });
 
+  it("opened by its code while offline: G3 with Try again, not the generic error (F12a Q2)", async () => {
+    const code = createMockApi({ liveUrl: FAKE_LIVE_URL }).db.drops[LOST]!.code!;
+    await open(
+      LOST,
+      (mock) => {
+        mock.handlers.unshift(mock.scenario("dropByCode:NETWORK"));
+      },
+      { search: `?code=${code}` },
+    );
+    await run(8000); // past the lookup's retries
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
   it("opened by its code (`?code=`, useDropId): the same result", async () => {
     const code = createMockApi({ liveUrl: FAKE_LIVE_URL }).db.drops[LOST]!.code!;
     await open(LOST, () => {}, { search: `?code=${code}` });

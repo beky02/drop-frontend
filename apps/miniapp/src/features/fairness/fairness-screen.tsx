@@ -10,10 +10,9 @@ import { useNow } from "@drop/ui";
 import { BackBar, Button, Skeleton } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { useAddisDate } from "../../lib/addis-date";
+import { addisDay, useAddisDate } from "../../lib/addis-date";
 import { api as appApi } from "../../lib/api";
 import { ShellLink } from "../../shell/shell-link";
-import { addisDay } from "./fairness-view";
 import { BackLink } from "../../lib/back";
 
 export interface FairnessDeps {

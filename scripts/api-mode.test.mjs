@@ -215,6 +215,8 @@ describe("checkApiMode", () => {
       "strictRequired",
       "live.fake.test",
       "ws://127.0.0.1:",
+      "ws://localhost",
+      "ws://[::1]",
       "127.0.0.1:4175",
       "mock-ticket",
     ]);
@@ -224,6 +226,8 @@ describe("checkApiMode", () => {
       "strictRequired",
       "live.fake.test",
       "ws://127.0.0.1:",
+      "ws://localhost",
+      "ws://[::1]",
       `127.0.0.1:${LANE.fakeLive}`,
       "127.0.0.1:4175",
       "mock-ticket",
@@ -252,6 +256,20 @@ describe("checkApiMode", () => {
     expect(checkApiMode(app({ ...CLEAN, ...ticketsChunk(MAIN_PORTS) }), "live", LANE)).toHaveLength(
       1,
     );
+  });
+
+  it("a loopback ws: URL by name or IPv6 fails a live build too: ws://localhost, ws://[::1] (F12d SEC2)", () => {
+    for (const url of [
+      "ws://localhost:4175/v1/live",
+      "ws://localhost/v1/live",
+      "ws://[::1]:4175/v1/live",
+    ]) {
+      const chunk = { "out/_next/static/chunks/s.js": `var u="${url}";` };
+      expect([url, checkApiMode(app({ ...CLEAN, ...chunk }), "live", MAIN_PORTS)]).toEqual([
+        url,
+        [expect.stringMatching(/chunks\/s\.js: the live client's dev tools/)],
+      ]);
+    }
   });
 
   it("--expect mock fails unless the tickets point at this checkout's fake live server (F20a)", () => {

@@ -43,6 +43,7 @@ import { ShareCard } from "./components/share-card";
 import { bidSpendSantim, resultView, type ResultView } from "./result-view";
 import { BackLink } from "../../lib/back";
 import { isFreeEntry } from "../join/entry-label";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 export interface ResultDeps {
   api?: ApiClient;
@@ -82,7 +83,7 @@ function ResultFromUrl({ api = appApi, session = appSession }: ResultDeps) {
   if (drop.kind === "error") {
     return (
       <ResultShell>
-        <GenericError onRetry={drop.retry} busy={false} />
+        <DropLookupError drop={drop} />
       </ResultShell>
     );
   }

@@ -168,12 +168,13 @@ function stateOf(input: RoomInput): RoomState {
     limitsLink = false,
   ): RoomState => ({ kind: "player", button, tone, hint, spend, today, limitsLink });
 
-  const ended =
-    !RUNNING.has(input.status) ||
-    (input.status === "LIVE" && input.remainingMs !== null && input.remainingMs <= 0);
-  if (ended) return play({ state: "ended" }, null);
+  // The server's status ends a drop whatever the socket; its clock only while the socket speaks: a silent socket's held
+  // deadline isn't the drop's (a bid in the silence moved it), so that is off, not ended (F12c L1).
+  if (!RUNNING.has(input.status)) return play({ state: "ended" }, null);
   if (input.connection === "stale" || input.connection === "offline")
     return play({ state: "off" }, null);
+  if (input.status === "LIVE" && input.remainingMs !== null && input.remainingMs <= 0)
+    return play({ state: "ended" }, null);
   if (input.status === "PAUSED") return play({ state: "paused" }, null);
   // Without the user's handle (GET /me) the leader can't be told from someone else: wait for it, never "outbid by"
   // the user's own handle (L1).

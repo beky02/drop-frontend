@@ -48,7 +48,7 @@
     "footPay": "ከDROP ቀሪ ሂሳብዎ ይከፈላል",
     "moved": "ከ{from} ተላልፏል። እንደገና ቢተላለፍ መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም።",
     "fromValue": "{balance} → {after}",
-    "duringValue": "{minBid}–{maxBid} · ቢበዛ {maxSpend}",
+    "duringValue": "{minBid}–{maxBid} · ቢበዛ {maxSpend}",
     "maxL": "ይህ ጨረታ ቢበዛ የሚያስወጣዎት",
     "demoLow": "የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ።",
     "flagOff": "መጫረት አሁን ጠፍቷል።",

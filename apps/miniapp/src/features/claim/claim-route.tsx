@@ -21,6 +21,7 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { belongsOn, claimPollMs, pathFor, type ClaimPath } from "./claim-view";
 import { BackLink } from "../../lib/back";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 export interface ClaimDeps {
   api?: ApiClient;
@@ -131,7 +132,7 @@ function FromUrl({
       {drop.kind === "resolving" ? (
         <Loading />
       ) : drop.kind === "error" ? (
-        <GenericError onRetry={drop.retry} busy={false} />
+        <DropLookupError drop={drop} />
       ) : (
         <NotYours />
       )}

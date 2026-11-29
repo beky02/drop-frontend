@@ -157,7 +157,8 @@ export function JoinSheet({
         {rows.map(([label, value, big], i) => (
           <div
             key={label}
-            className={`flex min-h-11 items-center justify-between gap-s-4 ${i ? "border-t border-line" : ""}`}
+            // Its own vertical padding: a row that wraps to two lines never touches the card's edge (F12c's design note).
+            className={`flex min-h-11 items-center justify-between gap-s-4 py-s-3 ${i ? "border-t border-line" : ""}`}
           >
             <dt className="text-text-3">{label}</dt>
             <dd className={big ? "text-v2-title font-bold" : "font-bold"}>{value}</dd>

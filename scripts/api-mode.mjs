@@ -79,8 +79,8 @@ export function resolveFakeLivePort(value, ports = portsFor()) {
 /**
  * The live client's dev tools (F05b): the contract validator, which development and mock builds load lazily, and the
  * fake live servers. A live build may contain none of them (AC 3). The local fake live server: a loopback `ws:` URL on
- * any port (the mock's tickets), and the checkout's address and the main checkout's 4175 (the demo panel's control
- * address, F20a).
+ * any port (the mock's tickets), by address, by name or in IPv6 (F12d SEC2: the live client treats all three as
+ * loopback), and the checkout's address and the main checkout's 4175 (the demo panel's control address, F20a).
  */
 export function liveDevMarkers(ports = portsFor()) {
   return [
@@ -91,6 +91,8 @@ export function liveDevMarkers(ports = portsFor()) {
       // F05a's in-memory fake's URL, the local fake live server's address, the mock's tickets.
       "live.fake.test",
       "ws://127.0.0.1:",
+      "ws://localhost",
+      "ws://[::1]",
       fakeLiveAddress(ports),
       fakeLiveAddress(MAIN_PORTS),
       "mock-ticket",

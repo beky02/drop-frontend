@@ -186,6 +186,14 @@ describe("roomState (F28a AC3)", () => {
     expect(player(room({ status: "AWARDED", connection: "offline" })).button).toEqual({
       state: "ended",
     });
+    // F12c L1: a silent socket's held deadline is no clock (a bid in the silence moved it): off, not ended. Only the
+    // server's own status ends a drop while the socket is quiet.
+    expect(player(room({ remainingMs: -5000, connection: "stale" })).button).toEqual({
+      state: "off",
+    });
+    expect(player(room({ remainingMs: 0, connection: "offline" })).button).toEqual({
+      state: "off",
+    });
     expect(player(room({ status: "PAUSED" })).button).toEqual({ state: "paused" });
     const syncing = player(room({ user: null }));
     expect(syncing.button).toEqual({ state: "syncing" });

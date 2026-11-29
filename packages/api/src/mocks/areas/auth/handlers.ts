@@ -30,9 +30,10 @@ type SignupBody = paths["/auth/signup"]["post"]["requestBody"]["content"]["appli
 /**
  * The mock has one user: a sign-up makes it the new account (F36, the acceptance journey), as the server's new phone
  * account reads (contract `POST /auth/signup`): the chosen nickname, the language and SMS choice it sent, no KYC name,
- * its own number's masks; the demo money (`money.demo`: one ETB 1,000 `TEST_CREDIT`, `createDemoAccount`) and nothing
- * else — nothing joined, won or claimed, no notices, no result of anyone else's drop "for the caller". The user's id
- * stays the sample's (the mock's one user; nothing reads it across accounts).
+ * its own number's masks; the demo money where `GET /config` `money.demo` allows it (one ETB 1,000 `TEST_CREDIT`,
+ * `createDemoAccount`), else a balance of 0 and an empty history ("in production a new account starts at 0", F12d C5);
+ * and nothing else — nothing joined, won or claimed, no notices, no result of anyone else's drop "for the caller". The
+ * user's id stays the sample's (the mock's one user; nothing reads it across accounts).
  */
 function newAccount(state: ReturnType<HandlerKit["db"]>, body: SignupBody, at: HandlerKit["at"]) {
   const phone = state.auth.otp?.phone;
@@ -42,8 +43,9 @@ function newAccount(state: ReturnType<HandlerKit["db"]>, body: SignupBody, at: H
   for (const result of Object.values(state.results))
     Object.assign(result, { mine: null, refundedSantim: null });
   state.notifications.length = 0;
-  state.wallet = demo.wallet;
-  state.ledger = demo.ledger;
+  const credited = state.config.money.demo;
+  state.wallet = credited ? demo.wallet : { ...demo.wallet, balanceSantim: 0 };
+  state.ledger = credited ? demo.ledger : [];
   const sample = demo.me(state.me);
   state.me = {
     ...sample,

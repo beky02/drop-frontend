@@ -83,6 +83,14 @@ describe("GET /winners (mock)", () => {
     }
   });
 
+  it("q: a code typed without its dash or with O for 0 is normalised as by-code does (F12d C1)", async () => {
+    const code = mock.db.drops[FIXTURE_IDS.won]!.code; // DR-0006H
+    for (const q of [code.replace("-", ""), code.replaceAll("0", "O").toLowerCase()]) {
+      const { items } = await unwrap(anonymous.GET("/winners", { params: { query: { q } } }));
+      expect([q, items.map((row) => row.dropId)]).toEqual([q, [FIXTURE_IDS.won]]);
+    }
+  });
+
   it("q empty once trimmed, or with a control character: 422 (review C5)", async () => {
     for (const q of [" ", "LG\tTV"]) {
       const { response } = await anonymous.GET("/winners", { params: { query: { q } } });
