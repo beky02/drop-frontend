@@ -35,7 +35,8 @@ import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
 import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
 import { LiveSlotsProvider, useServerOffset } from "../drops/live-slots";
-import { rowState, useOverdue } from "../home/your-drops";
+import { rowState } from "../home/your-drops";
+import { useOverdue, type ReadAt } from "./use-overdue";
 import { MyDropsTabs } from "./components/my-drops-tabs";
 
 type Row = Schemas["MyDropRow"];
@@ -129,12 +130,25 @@ function MyDropsScreen({
       );
   } else {
     const rows = pages.data?.pages.flatMap((page) => page.items) ?? [];
+    // Each row with the server's time of the read that brought it (its page's `X-Server-Time`).
+    const readAt = new Map<string, ReadAt>(
+      (pages.data?.pages ?? []).flatMap((page) =>
+        page.items.map((row) => [
+          row.dropId,
+          { serverMs: page.readAtServerMs, clientMs: pages.dataUpdatedAt },
+        ]),
+      ),
+    );
     body =
       rows.length === 0 ? (
         <Empty live={live.data?.items ?? []} />
       ) : (
         <>
-          {tab === "active" ? <ActiveList rows={rows} /> : <FinishedList rows={rows} />}
+          {tab === "active" ? (
+            <ActiveList rows={rows} readAt={readAt} />
+          ) : (
+            <FinishedList rows={rows} />
+          )}
           {pages.hasNextPage ? (
             <div className="mt-s-6 flex flex-col gap-s-3">
               {pages.isFetchNextPageError && !pages.isFetchingNextPage ? (
@@ -170,7 +184,7 @@ function Loading() {
   );
 }
 
-function ActiveList({ rows }: { rows: Row[] }) {
+function ActiveList({ rows, readAt }: { rows: Row[]; readAt: ReadonlyMap<string, ReadAt> }) {
   const t = useT("myDrops");
   const running = rows.filter((row) => RUNNING.has(row.status));
   const upcoming = rows.filter((row) => !RUNNING.has(row.status));
@@ -182,7 +196,7 @@ function ActiveList({ rows }: { rows: Row[] }) {
           <ul className="flex flex-col gap-s-4">
             {running.map((row) => (
               <li key={row.dropId}>
-                <LiveCard row={row} />
+                <LiveCard row={row} readAt={readAt.get(row.dropId) ?? null} />
               </li>
             ))}
           </ul>
@@ -224,14 +238,14 @@ function Thumb({ url, size }: { url: string | null; size: "md" | "lg" }) {
 }
 
 /** A live card: follows its drop for the clock and the user's fresh numbers (`you`), never a stale "leading". */
-function LiveCard({ row }: { row: Row }) {
+function LiveCard({ row, readAt }: { row: Row; readAt: ReadAt | null }) {
   const t = useT("myDrops");
   const common = useT("common");
   const etb = useFormatEtb();
   const { ref, live, followed } = useFollowedDrop(row.dropId);
   const you = followed ? live.you : null;
   // Its clock ran out, the result not in yet (0.13.24): "result coming", never Bid back.
-  const overdue = useOverdue(row, live, followed);
+  const overdue = useOverdue(row, live, followed, readAt);
   const state = rowState(row, you, overdue);
   // The drop closed, was cancelled or moved while the page is open (review L1): no outbid line, no Bid back, the
   // result instead; and the list is read again, so the row moves to Finished (the server decides).
@@ -410,11 +424,12 @@ function FinishedCard({ row }: { row: Row }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-s-2">
             <span
-              className={`inline-flex h-6 items-center rounded-pill px-s-3 text-micro font-bold ${chip.tone}`}
+              className={`inline-flex h-6 shrink-0 items-center rounded-pill px-s-3 text-micro font-bold whitespace-nowrap ${chip.tone}`}
             >
               {chip.text}
             </span>
-            <span className="text-micro whitespace-nowrap text-text-3">{dateLine(at, now)}</span>
+            {/* The chip stays one line (its Amharic is long: review D1); the date gives way. */}
+            <span className="min-w-0 truncate text-micro text-text-3">{dateLine(at, now)}</span>
           </div>
           <p className="mt-s-1 truncate text-v2-body font-bold text-text">{row.product.name}</p>
           {line ? <p className="mt-0.5 text-caption text-text-3 tabular-nums">{line}</p> : null}

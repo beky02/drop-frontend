@@ -47,12 +47,34 @@ export function meQuery(api: ApiClient) {
  * The user's drops (`GET /me/drops`, B22): `active` = scheduled, live and paused, live first then soonest start;
  * the first page (20), which is what Home's strip shows (F30's My drops pages on).
  */
+/**
+ * A page of `GET /me/drops` with the server's clock when it answered (`X-Server-Time`, every REST answer since 0.13.1;
+ * null without one). A LIVE row whose `deadlineAt` had passed by then is past it for good — later bids are refused —
+ * whatever the phone's clock says (F30d: "result coming").
+ */
+export interface MyDropsPage {
+  items: components["schemas"]["MyDropRow"][];
+  nextCursor: string | null;
+  readAtServerMs: number | null;
+}
+
+async function readMyDrops(
+  api: ApiClient,
+  query: { tab: MyDropsTab; cursor?: string },
+  signal: AbortSignal,
+): Promise<MyDropsPage> {
+  const answer = api.GET("/me/drops", { params: { query }, signal });
+  const page = await unwrap(answer);
+  const header = (await answer).response.headers.get("X-Server-Time")?.trim() ?? "";
+  return { ...page, readAtServerMs: /^\d{1,16}$/.test(header) ? Number(header) : null };
+}
+
 export function myDropsQuery(api: ApiClient, tab: MyDropsTab) {
   return queryOptions({
     queryKey: keys.myDrops(tab),
     // 0.13.24: a drop that starts or ends between reads may be missed or doubled; read again on focus.
     refetchOnWindowFocus: "always",
-    queryFn: ({ signal }) => unwrap(api.GET("/me/drops", { params: { query: { tab } }, signal })),
+    queryFn: ({ signal }) => readMyDrops(api, { tab }, signal),
   });
 }
 
@@ -67,12 +89,7 @@ export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
     refetchOnWindowFocus: "always",
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
-      unwrap(
-        api.GET("/me/drops", {
-          params: { query: { tab, ...(pageParam === null ? {} : { cursor: pageParam }) } },
-          signal,
-        }),
-      ),
+      readMyDrops(api, { tab, ...(pageParam === null ? {} : { cursor: pageParam }) }, signal),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }

@@ -6,7 +6,6 @@
 // row's clock follows the drop through the cards' slots (one channel per drop, shared with its DropCard). Hidden while
 // loading, when empty, or when the read failed (only this section).
 import type { Schemas } from "@drop/api";
-import { serverNowMs } from "@drop/core-ts";
 import type { LiveDrop, You } from "@drop/live";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
@@ -15,7 +14,7 @@ import { useId, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
 import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
-import { useServerOffset } from "../drops/live-slots";
+import { useOverdue, type ReadAt } from "../my-drops/use-overdue";
 import { useMyDrops, type HomeDeps } from "./home-data";
 import { SectionHeader } from "./section-header";
 
@@ -49,25 +48,6 @@ export function rowState(row: Row, fresh: Fresh = null, overdue = false): RowSta
       : { key: "mOut", tone: "amber", feeSantim: mine.nextFeeSantim };
   }
   return { key: "mIn", tone: "green" };
-}
-
-/**
- * A LIVE row whose clock has run out, its result not in yet (0.13.24: it stays in Active). The followed drop's own clock
- * decides while it has one (a reset moves the deadline, F37); else the row's `deadlineAt` against the server's time
- * (core-ts, with the cards' pong offset; rule 4). A paused clock stands still: never overdue.
- */
-export function useOverdue(row: Row, live: LiveDrop, followed: boolean): boolean {
-  const now = useNow(1000);
-  const offset = useServerOffset();
-  if (row.status !== "LIVE" || now === null) return false;
-  const left = followed ? live.remainingMs(now) : null;
-  if (left !== null) return left <= 0;
-  if (row.deadlineAt === null) return false;
-  const serverNow = serverNowMs({
-    clientNowMs: now,
-    serverOffsetMs: Math.round(live.serverOffsetMs ?? offset ?? 0),
-  });
-  return serverNow >= Date.parse(row.deadlineAt);
 }
 
 function LiveBadge({ row, live, followed }: { row: Row; live: LiveDrop; followed: boolean }) {
@@ -121,9 +101,9 @@ function RowCard({
 }
 
 /** A live row: follows its drop (sharing its DropCard's slot) for the clock and the user's fresh numbers (`you`). */
-function LiveRow({ row }: { row: Row }) {
+function LiveRow({ row, readAt }: { row: Row; readAt: ReadAt | null }) {
   const { ref, live, followed } = useFollowedDrop(row.dropId);
-  const overdue = useOverdue(row, live, followed);
+  const overdue = useOverdue(row, live, followed, readAt);
   return (
     <div ref={ref} className="flex">
       <RowCard
@@ -152,6 +132,9 @@ export function YourDrops(deps: HomeDeps) {
   const mine = useMyDrops(deps);
   const rows = mine.data?.items ?? [];
   if (rows.length === 0) return null;
+  const readAt: ReadAt | null = mine.data
+    ? { serverMs: mine.data.readAtServerMs, clientMs: mine.dataUpdatedAt }
+    : null;
   return (
     <section aria-labelledby={id} className="mt-s-7">
       <SectionHeader id={id} title={t("yours")} seeAllHref="/me/drops/" small />
@@ -159,7 +142,7 @@ export function YourDrops(deps: HomeDeps) {
         {rows.map((row) => (
           <li key={row.dropId} className="flex">
             {isRunning(row) ? (
-              <LiveRow row={row} />
+              <LiveRow row={row} readAt={readAt} />
             ) : (
               <RowCard row={row} badge={<StartBadge row={row} />} />
             )}

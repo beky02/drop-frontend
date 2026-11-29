@@ -81,7 +81,13 @@ const row = (
 const answering =
   (items: Schemas["MyDropRow"][]) =>
   (path: string): Response | undefined =>
-    path === "/me/drops" ? Response.json({ items, nextCursor: null }) : undefined;
+    path === "/me/drops"
+      ? // As every REST answer (0.13.1): the server's clock, here the phone's.
+        Response.json(
+          { items, nextCursor: null },
+          { headers: { "X-Server-Time": String(Date.now()) } },
+        )
+      : undefined;
 
 describe("Your drops' state line (F26a): the server's numbers only", () => {
   it("live and leading → You're leading; live, bid and someone else leads → Outbid; else You're in", () => {

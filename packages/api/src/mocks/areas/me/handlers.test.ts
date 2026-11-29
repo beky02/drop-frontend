@@ -323,6 +323,13 @@ describe("GET /me/drops by 0.13.24's rules (F30d)", () => {
     for (const row of items) expect(row.mine.nextFeeSantim).toBeNull();
     const byId = (id: string) => items.find((row) => row.dropId === id)!;
     expect(byId(cancelled).mine.isLeader).toBe(false);
+    // Both refund the entry and the bids paid (0.13.24), when the result doesn't say otherwise.
+    for (const id of [cancelled, postponed]) mock.db.results[id]!.refundedSantim = null;
+    const again = (await unwrap(page({ tab: "finished" }))).items;
+    for (const id of [cancelled, postponed])
+      expect(again.find((row) => row.dropId === id)!.outcome!.refundedSantim).toBe(
+        mock.db.myDrops[id]!.spentSantim,
+      );
     for (const id of [cancelled, noWinner, postponed]) expect(byId(id).leaderHandle).toBeNull();
   });
 
@@ -343,6 +350,7 @@ describe("GET /me/drops by 0.13.24's rules (F30d)", () => {
     ["a cursor over 200 characters", { tab: "active", cursor: `active:${"0".repeat(200)}` }],
     ["a missing tab", {}],
     ["an unknown tab", { tab: "all" }],
+    ["a cursor past the end (out of range)", { tab: "active", cursor: "active:999999" }],
   ])("%s is 422 VALIDATION", async (_, query) => {
     const answer = await page(query as Record<string, string>);
     expect(answer.response.status).toBe(422);
