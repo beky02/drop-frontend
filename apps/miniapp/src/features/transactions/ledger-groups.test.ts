@@ -105,12 +105,20 @@ describe("the history's folds (F34a AC 2)", () => {
     expect(day!.rows).toEqual([
       expect.objectContaining({
         kind: "refund",
-        entry: true,
         bids: 2,
         totalSantim: 1500,
         product: "Galaxy A17",
       }),
     ]);
+  });
+
+  it("bid refunds without their entry refund (a search by bid, a page cut, a free drop) stay single rows", () => {
+    // The fold's line says "entry + N bids": it is drawn only when the entry came back in the same run (review S2/M2).
+    const [day] = groupLedger([
+      row("DROP_CANCEL_REFUND", 300, at("17:40"), A, 2),
+      row("DROP_CANCEL_REFUND", 200, at("17:40"), A, 1),
+    ]);
+    expect(day!.rows.map((r) => r.kind)).toEqual(["single", "single"]);
   });
 
   it("a dispute refund stays its own row; so do top-ups and adjustments", () => {

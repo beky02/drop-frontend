@@ -30,14 +30,19 @@ const LABELS = {
     topup: () => "Top-up · telebirr",
     entry: (product: string) => `Entry fee · ${product}`,
     bid: (n: number, product: string) => `Bid #${n} · ${product}`,
-    refund: (product: string) => `Refund · ${product}`,
+    // drop-backend app/core/ledger_labels.py: an entry refund, a bid's refund (with its number), an adjustment.
+    refund: (product: string, n?: number) =>
+      n === undefined ? `Entry fee back · ${product}` : `Refund for bid #${n} · ${product}`,
+    adjustment: () => "Balance correction",
     demo: () => "Demo money", // drop-backend app/core/ledger_labels.py (0.13.5)
   },
   am: {
     topup: () => "ሙሌት · telebirr",
     entry: (product: string) => `የመግቢያ ክፍያ · ${product}`,
     bid: (n: number, product: string) => `ቢድ #${n} · ${product}`,
-    refund: (product: string) => `ተመላሽ · ${product}`,
+    refund: (product: string, n?: number) =>
+      n === undefined ? `የተመለሰ የመግቢያ ክፍያ · ${product}` : `የተመለሰ የጨረታ ክፍያ #${n} · ${product}`,
+    adjustment: () => "የሂሳብ ማስተካከያ",
     demo: () => "የሙከራ ገንዘብ",
   },
 };
@@ -60,7 +65,13 @@ const GROUP: Record<S["LedgerEntry"]["type"], NonNullable<S["LedgerEntry"]["grou
  */
 function dropFields(row: LedgerRow): Partial<S["LedgerEntry"]> {
   const { labelOf, dropId } = row;
-  if (!dropId || labelOf.kind === "topup" || labelOf.kind === "demo") return {};
+  if (
+    !dropId ||
+    labelOf.kind === "topup" ||
+    labelOf.kind === "demo" ||
+    labelOf.kind === "adjustment"
+  )
+    return {};
   const code = dropCode(dropId);
   const short = code.slice(3);
   if (labelOf.kind === "refund") {
@@ -95,8 +106,10 @@ export function ledgerEntry(row: LedgerRow, locale: S["Preferences"]["locale"]):
         : labelOf.kind === "entry"
           ? labels.entry(labelOf.product)
           : labelOf.kind === "refund"
-            ? labels.refund(labelOf.product)
-            : labels.bid(labelOf.n, labelOf.product);
+            ? labels.refund(labelOf.product, labelOf.n)
+            : labelOf.kind === "adjustment"
+              ? labels.adjustment()
+              : labels.bid(labelOf.n, labelOf.product);
   // 0.13.12 (B24): every field is sent. A row with no drop has none of its fields, and its reference is a
   // `TB-`/`DEMO-`/`ADJ-` and the last 6 hex characters of what it refers to (here, the row's own id).
   const tail = row.id.replace(/-/g, "").slice(-6).toUpperCase();

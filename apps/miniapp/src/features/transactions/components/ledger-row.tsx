@@ -2,8 +2,9 @@
 
 // One line of the history (V2Wallet, V2Transactions; F34a): its icon by group, the app's own title (the approved row
 // lines; the server's `label` for an adjustment or a top-up), the time and the reference, and the amount: spend
-// "−ETB 8" in text colour, a credit "+ETB 100" in green, from the API's santim formatted once (rule 3). A fold (a drop's
-// bids, or a cancelled drop's refunds) is a button that opens into its single rows (plan D6).
+// "−ETB 8" in text colour, a credit "+ETB 100" in green, from the API's santim formatted once (rule 3); zero has no sign.
+// A fold (a drop's bids, or a cancelled drop's refunds) is a button that opens into its single rows (plan D6). The
+// reference never breaks inside itself, so it reads (and can be typed into the search) whole.
 import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { useId, useState, type ReactNode } from "react";
 import type { LedgerItem, LedgerRow } from "../ledger-groups";
@@ -22,9 +23,16 @@ const PATHS: Record<Icon, ReactNode> = {
   entry: (
     <>
       <path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" />
+      <path d="M14 7v10" strokeDasharray="2 2.5" />
     </>
   ),
-  bid: <path d="M12 19V5M6 11l6-6 6 6" />,
+  // The board's coins.
+  bid: (
+    <>
+      <circle cx="9" cy="9" r="5" />
+      <path d="M15.5 9.5a5 5 0 1 1-6 6" />
+    </>
+  ),
   refund: (
     <>
       <path d="M4 12a8 8 0 1 0 2.3-5.7" />
@@ -81,9 +89,9 @@ export function useEntryTitle() {
         return product && entry.bidNumber
           ? t("rowBid", { n: String(entry.bidNumber), product })
           : entry.label;
+      // `rowRefund` is approved for a cancelled drop's refunds only (money-copy.md); a dispute refund reads the server's.
       case "ENTRY_FEE_REFUND":
       case "DROP_CANCEL_REFUND":
-      case "DISPUTE_REFUND":
         return product ? t("rowRefund", { product }) : entry.label;
       default:
         return entry.label;
@@ -91,12 +99,32 @@ export function useEntryTitle() {
   };
 }
 
-/** "+ETB 100" (a credit) or "−ETB 8" (spend), from signed santim. */
+/** "+ETB 100" (a credit), "−ETB 8" (spend) or "ETB 0", from signed santim. */
 export function useSignedEtb() {
   const t = useT("transactions");
   const etb = useFormatEtb();
   return (santim: number) =>
-    santim > 0 ? t("credit", { amount: etb(santim) }) : t("debit", { amount: etb(-santim) });
+    santim > 0
+      ? t("credit", { amount: etb(santim) })
+      : santim < 0
+        ? t("debit", { amount: etb(-santim) })
+        : etb(0);
+}
+
+/** A marker the sub-line's message carries in place of the reference, so the reference can be drawn unbroken. */
+const REF = "\uE000";
+
+/** "11:06 PM · DRP-0M5R0-B01…B04": the message's order, with the reference in one unbreakable piece. */
+function SubLine({ time, reference }: { time: string; reference: string }) {
+  const t = useT("transactions");
+  const [before = "", after = ""] = t("withRef", { time, ref: REF }).split(REF);
+  return (
+    <>
+      {before}
+      <span className="whitespace-nowrap">{reference}</span>
+      {after}
+    </>
+  );
 }
 
 function Line({
@@ -107,7 +135,7 @@ function Line({
 }: {
   icon: Icon;
   title: string;
-  sub: string;
+  sub: ReactNode;
   santim: number;
 }) {
   const signed = useSignedEtb();
@@ -127,18 +155,19 @@ function Line({
   );
 }
 
-const ROW = "flex min-h-18 w-full items-center gap-s-5 px-s-6 py-s-4";
+// The board's 60 px row (design-match D4).
+const ROW = "flex min-h-15 w-full items-center gap-s-5 px-s-6 py-s-4";
 
 function SingleRow({ entry, nested = false }: { entry: LedgerItem; nested?: boolean }) {
-  const t = useT("transactions");
   const formatDate = useFormatDate();
   const title = useEntryTitle();
   return (
-    <div className={`${ROW} ${nested ? "bg-paper pl-s-10" : ""}`}>
+    // Opened, a fold's rows stay inside the day's white card, indented under a divider (design-match D1).
+    <div className={`${ROW} ${nested ? "border-t border-line-soft pl-s-10" : ""}`}>
       <Line
         icon={iconOf(entry)}
         title={title(entry)}
-        sub={t("withRef", { time: formatDate(entry.createdAt, "clock"), ref: entry.reference })}
+        sub={<SubLine time={formatDate(entry.createdAt, "clock")} reference={entry.reference} />}
         santim={entry.amountSantim}
       />
     </div>
@@ -158,9 +187,11 @@ export function LedgerRowView({ row }: { row: LedgerRow }) {
       ? t("rowBids", { range: `#${row.from}–${row.to}`, product: row.product })
       : t("rowRefund", { product: row.product });
   const sub =
-    row.kind === "bids"
-      ? t("withRef", { time, ref: row.references })
-      : t("withRef", { time, ref: t("refundSub", { bids: row.bids }) });
+    row.kind === "bids" ? (
+      <SubLine time={time} reference={row.references} />
+    ) : (
+      t("withRef", { time, ref: t("refundSub", { bids: row.bids }) })
+    );
   return (
     <>
       <button

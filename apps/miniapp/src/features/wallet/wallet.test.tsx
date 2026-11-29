@@ -1,9 +1,10 @@
 // F34a AC 1: H1 Wallet on the app's wiring and the mock. The balance is the API's santim formatted once; "Hide balance"
 // masks it and survives a reload (the device-prefs store's storage); with `flags.topup` off there is no preset, top-up
-// button or PIN line; a waiting top-up is never added to the balance. The own mask with "Verified by SMS"; Recent shows
-// the newest 3 rows, folded as on H2.
+// button or PIN line; a waiting top-up is never added to the balance. The own mask, with "Verified by SMS" only when
+// `Me.verification` says SMS; Recent shows the newest 3 rows, folded as on H2. Signed out, no balance is drawn.
 import { createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import { createMockTelebirr } from "@drop/telebirr/mock";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,14 +45,20 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function open(prepare: (mock: Mock) => void = () => {}) {
+async function open(prepare: (mock: Mock) => void = () => {}, { signedOut = false } = {}) {
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
   prepare(mock);
+  // The shell reads the saved preferences on every route (AppShell); the screen is rendered without it here.
+  useDevicePrefs.getState().hydrate();
   const room = await renderLiveRoom(fake, {
     mock,
     mocked: true,
     copy: PAGE_MESSAGES.wallet,
     route: (deps) => <WalletScreen api={deps.api} session={deps.session} />,
+    // Outside telebirr the session settles anonymous (F23a).
+    ...(signedOut
+      ? { bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }) }
+      : {}),
   });
   await run(300);
   return { ...room, mock };
@@ -123,6 +130,30 @@ describe("H1 Wallet (F34a AC 1)", () => {
     expect(screen.getByText("Verified by SMS")).toBeInTheDocument();
     expect(document.body.textContent).toMatch(/\+251\s9••\s•••\s142/);
     expect(document.body.textContent).not.toMatch(/912\s?345\s?142/);
+  });
+
+  it("Verified by SMS only when Me.verification says SMS (as Me's card): telebirr KYC or none, no line", async () => {
+    // Review S1/C1: drop-backend doesn't send `verification` yet (B22), and a telebirr account isn't SMS-proved.
+    const page = await open((mock) => {
+      mock.db.me.verification = "TELEBIRR_KYC";
+    });
+    expect(document.body.textContent).toMatch(/\+251\s9••\s•••\s142/);
+    expect(screen.queryByText("Verified by SMS")).toBeNull();
+    page.view.unmount();
+    await open((mock) => {
+      delete mock.db.me.verification;
+    });
+    expect(document.body.textContent).toMatch(/\+251\s9••\s•••\s142/);
+    expect(screen.queryByText("Verified by SMS")).toBeNull();
+  });
+
+  it("signed out: no balance at all, never an ETB 0 the server didn't send", async () => {
+    // Review M1/Q1: the wallet read is off without a session, so there is no figure to draw.
+    const page = await open(() => {}, { signedOut: true });
+    await run(1000);
+    expect(screen.queryByText(/ETB/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hide balance" })).toBeNull();
+    expect(page.mock.log.some((entry) => entry.op === "GET /wallet")).toBe(false);
   });
 
   it("Recent: the newest 3 rows, folded as on H2, and See all opens the history", async () => {

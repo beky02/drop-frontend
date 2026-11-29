@@ -3,8 +3,10 @@
 // - Consecutive BID_DEBIT rows of one drop on one day (two or more) fold into "Bids #lo–hi": their total, the newest
 //   one's time, and their references ("DRP-XXXXX-B01, B02"; "DRP-XXXXX-B01…B03" for more). A row of another drop
 //   between them breaks the fold.
-// - Consecutive DROP_CANCEL_REFUND and ENTRY_FEE_REFUND rows of one drop on one day (two or more) fold into one refund:
-//   their total, whether the entry came back, and how many bids did. A DISPUTE_REFUND stays a single row.
+// - Consecutive DROP_CANCEL_REFUND and ENTRY_FEE_REFUND rows of one drop on one day fold into one refund, "entry + N
+//   bids", only when the entry refund is in the run: their total and how many bids came back. Bid refunds without it (a
+//   search by bid reference, a page cut, a free drop) stay single rows, so the line never claims an entry (review S2).
+//   A DISPUTE_REFUND stays a single row.
 // Every total is the rows' santim summed (rule 3); the screen formats it once.
 import type { Schemas } from "@drop/api";
 
@@ -28,11 +30,10 @@ export type LedgerRow =
     }
   | {
       kind: "refund";
+      /** The entry refund and the bid refunds, newest first, as listed. */
       entries: LedgerItem[];
       product: string;
-      /** The entry fee came back too. */
-      entry: boolean;
-      /** How many bids came back. */
+      /** How many bids came back (with the entry). */
       bids: number;
       totalSantim: number;
       createdAt: string;
@@ -68,9 +69,10 @@ function runOf(entry: LedgerItem): string | null {
 
 const suffix = (reference: string) => reference.slice(reference.lastIndexOf("-") + 1);
 
-function fold(run: LedgerItem[]): LedgerRow {
+function fold(run: LedgerItem[]): LedgerRow[] {
   const first = run[0]!;
-  if (run.length < 2) return { kind: "single", entry: first };
+  const singles = () => run.map((entry): LedgerRow => ({ kind: "single", entry }));
+  if (run.length < 2) return singles();
   const totalSantim = run.reduce((sum, entry) => sum + entry.amountSantim, 0);
   const product = first.productName ?? "";
   if (first.type === "BID_DEBIT") {
@@ -81,26 +83,30 @@ function fold(run: LedgerItem[]): LedgerRow {
       byNumber.length === 2
         ? `${low.reference}, ${suffix(high.reference)}`
         : `${low.reference}…${suffix(high.reference)}`;
-    return {
-      kind: "bids",
+    return [
+      {
+        kind: "bids",
+        entries: run,
+        product,
+        from: low.bidNumber ?? 0,
+        to: high.bidNumber ?? 0,
+        totalSantim,
+        createdAt: first.createdAt,
+        references,
+      },
+    ];
+  }
+  if (!run.some((entry) => entry.type === "ENTRY_FEE_REFUND")) return singles();
+  return [
+    {
+      kind: "refund",
       entries: run,
       product,
-      from: low.bidNumber ?? 0,
-      to: high.bidNumber ?? 0,
+      bids: run.filter((entry) => entry.type === "DROP_CANCEL_REFUND").length,
       totalSantim,
       createdAt: first.createdAt,
-      references,
-    };
-  }
-  return {
-    kind: "refund",
-    entries: run,
-    product,
-    entry: run.some((entry) => entry.type === "ENTRY_FEE_REFUND"),
-    bids: run.filter((entry) => entry.type === "DROP_CANCEL_REFUND").length,
-    totalSantim,
-    createdAt: first.createdAt,
-  };
+    },
+  ];
 }
 
 /** The ledger's rows (newest first) as Addis days of folded rows (plan D6). */
@@ -110,7 +116,7 @@ export function groupLedger(items: readonly LedgerItem[]): LedgerDay[] {
   let runKey: string | null = null;
   let day: LedgerDay | null = null;
   const close = () => {
-    if (run.length > 0 && day) day.rows.push(fold(run));
+    if (run.length > 0 && day) day.rows.push(...fold(run));
     run = [];
     runKey = null;
   };

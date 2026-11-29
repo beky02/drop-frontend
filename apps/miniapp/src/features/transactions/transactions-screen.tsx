@@ -4,8 +4,8 @@
 // money movement newest first (`GET /wallet/ledger`, 50 a page), in Addis days, with each drop's runs folded
 // (ledger-groups.ts). The chips and the search live in the URL (`router.replace`), so Back keeps them; the search sends
 // the trimmed text after 400 ms, and only text the contract takes (letters, digits, `-`): anything else, or a 422, reads
-// "no results" (plan D5). Top-ups and their footer stay hidden while `flags.topup` is off (phase 1). Every amount is the
-// API's santim (rule 3).
+// "no results" (plan D5). Top-ups and their footer stay hidden while `flags.topup` is off (phase 1), a `?group=TOPUP`
+// link included. Every amount is the API's santim (rule 3), and the balance stays masked while "Hide balance" is on.
 import {
   LEDGER_Q,
   ledgerPagesQuery,
@@ -15,19 +15,21 @@ import {
   type LedgerGroup,
 } from "@drop/api";
 import { toEthiopian } from "@drop/core-ts";
-import { useFormatDate, useFormatEtb, useLocale, useT } from "@drop/i18n";
+import { useFormatDate, useLocale, useT } from "@drop/i18n";
 import { States, useNow } from "@drop/ui";
 import { BackBar, Button, EmptyState, FilterChips, SearchField, Skeleton } from "@drop/ui/kit";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
+import { useBalanceText } from "../wallet/balance-text";
 import { LedgerRowView } from "./components/ledger-row";
+import { ReceiptIcon } from "./components/receipt-icon";
 import { addisDayKey, groupLedger, type LedgerDay } from "./ledger-groups";
 
 export interface TransactionsDeps {
@@ -81,7 +83,7 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 function TransactionsScreen({
-  group,
+  group: asked,
   q,
   api,
   session,
@@ -93,21 +95,12 @@ function TransactionsScreen({
 }) {
   const t = useT("transactions");
   const common = useT("common");
-  const etb = useFormatEtb();
+  const balanceText = useBalanceText();
   const router = useRouter();
   const { flags } = useConfig(api);
   const { settled, signedIn } = useSettledSession(session);
-  // The field as typed; the URL (and the request) follow it 400 ms after the last key.
-  const [typed, setTyped] = useState(q);
-  useEffect(() => {
-    const trimmed = typed.trim();
-    if (trimmed === q) return;
-    const timer = setTimeout(
-      () => router.replace(hrefOf(group, trimmed), { scroll: false }),
-      SEARCH_DEBOUNCE_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [typed, q, group, router]);
+  // No Top-ups chip in phase 1, so no Top-ups view from a link either (review S5).
+  const group = asked === "TOPUP" && !flags.topup ? null : asked;
   // Text the contract can't take is never sent: it can only find nothing (plan D5).
   const sendable = q === "" || LEDGER_Q.test(q);
   const pages = useInfiniteQuery({
@@ -124,10 +117,19 @@ function TransactionsScreen({
     { value: "REFUND", label: t("chipRefund") },
   ];
   const filtered = group !== null || q !== "";
-  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const days = useMemo(
+    () => groupLedger(pages.data?.pages.flatMap((page) => page.items) ?? []),
+    [pages.data],
+  );
 
   let body: ReactNode;
-  if (!sendable || (pages.isError && toProblem(pages.error).code === "VALIDATION")) {
+  // A 422 on the first page of a search or a chip finds nothing; one on "Show more" keeps the rows (its own alert below).
+  const refused =
+    pages.isError &&
+    pages.data === undefined &&
+    filtered &&
+    toProblem(pages.error).code === "VALIDATION";
+  if (!sendable || refused) {
     body = <NoResults />;
   } else if (!settled || (signedIn && pages.isPending)) {
     body = <Loading />;
@@ -139,7 +141,7 @@ function TransactionsScreen({
       ) : (
         <GenericError onRetry={retry} busy={pages.isFetching} />
       );
-  } else if (items.length === 0) {
+  } else if (days.length === 0) {
     body = filtered ? (
       <NoResults />
     ) : (
@@ -150,7 +152,7 @@ function TransactionsScreen({
   } else {
     body = (
       <>
-        <Days days={groupLedger(items)} />
+        <Days days={days} />
         {pages.hasNextPage ? (
           <div className="flex flex-col gap-s-3">
             {pages.isFetchNextPageError && !pages.isFetchingNextPage ? (
@@ -174,19 +176,15 @@ function TransactionsScreen({
   return (
     <Frame>
       <section className="flex items-center gap-s-5 rounded-v2-card bg-white p-s-6">
+        <WalletIcon />
         <span className="min-w-0 flex-1">
           <span className="block text-caption text-text-3">{t("balance")}</span>
-          <b className="text-h3 text-text tabular-nums">
-            {wallet.data ? etb(wallet.data.balanceSantim) : "—"}
+          <b className="text-v2-title text-text tabular-nums">
+            {wallet.data ? balanceText(wallet.data.balanceSantim) : "—"}
           </b>
         </span>
       </section>
-      <SearchField
-        value={typed}
-        onChange={setTyped}
-        placeholder={t("search")}
-        label={t("search")}
-      />
+      <SearchBox group={group} q={q} />
       <FilterChips
         options={chips}
         value={group ?? "ALL"}
@@ -199,14 +197,35 @@ function TransactionsScreen({
   );
 }
 
+/**
+ * The search field as typed; the URL (and the request) follow it 400 ms after the last key, trimmed. Its own component,
+ * so a key re-renders the field, not the list (review Q4).
+ */
+function SearchBox({ group, q }: { group: LedgerGroup | null; q: string }) {
+  const t = useT("transactions");
+  const router = useRouter();
+  const [typed, setTyped] = useState(q);
+  useEffect(() => {
+    const trimmed = typed.trim();
+    if (trimmed === q) return;
+    const timer = setTimeout(
+      () => router.replace(hrefOf(group, trimmed), { scroll: false }),
+      SEARCH_DEBOUNCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [typed, q, group, router]);
+  return (
+    <SearchField value={typed} onChange={setTyped} placeholder={t("search")} label={t("search")} />
+  );
+}
+
 /** The days, newest first: "Today", "Yesterday", then the weekday and date in Addis time (plan D7). */
 function Days({ days }: { days: LedgerDay[] }) {
-  const heading = useDayHeading();
   return (
     <div className="flex flex-col gap-s-5">
       {days.map((day) => (
         <section key={day.key}>
-          <h2 className="mx-s-1 mb-s-3 text-caption font-bold text-text-3">{heading(day.key)}</h2>
+          <DayHeading dayKey={day.key} />
           <ul className="overflow-hidden rounded-v2-card bg-white inset-shadow-ring-1">
             {day.rows.map((row, index) => (
               <li
@@ -221,6 +240,12 @@ function Days({ days }: { days: LedgerDay[] }) {
       ))}
     </div>
   );
+}
+
+/** One day's heading: the minute ticker re-renders the heading, not the day's rows (review Q4). */
+function DayHeading({ dayKey }: { dayKey: string }) {
+  const heading = useDayHeading();
+  return <h2 className="mx-s-1 mb-s-3 text-caption font-bold text-text-3">{heading(dayKey)}</h2>;
 }
 
 /**
@@ -275,21 +300,24 @@ function Loading() {
   );
 }
 
-function ReceiptIcon() {
+/** The board's wallet, before H2's balance. */
+function WalletIcon() {
   return (
     <svg
       aria-hidden="true"
-      width={28}
-      height={28}
+      width={20}
+      height={20}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
+      className="shrink-0 text-text"
     >
-      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
-      <path d="M9 8h6M9 12h6" />
+      <path d="M3 7a2 2 0 0 1 2-2h13v4" />
+      <path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z" />
+      <circle cx="16" cy="14.5" r="1.2" />
     </svg>
   );
 }

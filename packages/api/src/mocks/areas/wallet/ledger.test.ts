@@ -8,8 +8,9 @@ import { MOCK_BASE_URL } from "../../index";
 import { setupMockServer } from "../../node";
 import { dropCode } from "../drops/fixtures";
 import { FIXTURE_IDS, createSample } from "../sample";
-import { cancelledDropLedger } from "./fixtures";
+import { cancelledDropLedger, type LedgerRow } from "./fixtures";
 import { LEDGER_PAGE } from "./handlers";
+import { ledgerEntry } from "./store";
 
 const NOW = new Date("2026-11-28T09:00:00.000Z");
 const mock = setupMockServer({ now: () => NOW });
@@ -72,10 +73,13 @@ describe("GET /wallet/ledger's filters (mock, B24)", () => {
         ...structuredClone(base),
         id: `e0000000-0000-4000-8000-9${String(i).padStart(11, "0")}`,
       });
+    const topups = mock.db.ledger.filter(
+      (row) => row.type === "TOPUP_CREDIT" || row.type === "TEST_CREDIT",
+    ).length;
     const first = await ledger({ group: "TOPUP" });
     expect(first.items).toHaveLength(LEDGER_PAGE);
     const second = await ledger({ group: "TOPUP", cursor: first.nextCursor! });
-    expect(second.items.length).toBeGreaterThan(0);
+    expect(second.items).toHaveLength(topups - LEDGER_PAGE);
     expect(second.nextCursor).toBeNull();
     expect([...first.items, ...second.items].every((item) => item.group === "TOPUP")).toBe(true);
   });
@@ -85,11 +89,63 @@ describe("GET /wallet/ledger's filters (mock, B24)", () => {
     mock.db.ledger.unshift(...rows);
     const refunds = (await ledger({ group: "REFUND" })).items;
     const short = dropCode(FIXTURE_IDS.cancelled).slice(3);
-    expect(refunds.map((item) => [item.type, item.reference, item.bidNumber])).toEqual([
-      ["DROP_CANCEL_REFUND", `DRP-${short}-B02`, 2],
-      ["DROP_CANCEL_REFUND", `DRP-${short}-B01`, 1],
-      ["ENTRY_FEE_REFUND", `DRP-${short}-E`, null],
+    // The labels are drop-backend's (app/core/ledger_labels.py; contract-keeper C3).
+    expect(refunds.map((item) => [item.type, item.reference, item.bidNumber, item.label])).toEqual([
+      ["DROP_CANCEL_REFUND", `DRP-${short}-B02`, 2, "Refund for bid #2 · Galaxy A17"],
+      ["DROP_CANCEL_REFUND", `DRP-${short}-B01`, 1, "Refund for bid #1 · Galaxy A17"],
+      ["ENTRY_FEE_REFUND", `DRP-${short}-E`, null, "Entry fee back · Galaxy A17"],
     ]);
     expect(rows.reduce((sum, row) => sum + row.amountSantim, 0)).toBe(0);
+  });
+});
+
+// 0.13.12 (B24): a ledger row with no drop has none of the drop's fields, and its reference is `TB-`, `DEMO-` or `ADJ-`
+// and 6 upper-case hex characters. ajv only checks the pattern (and the three nullable fields), so the exact values are
+// pinned here (main's review M4, kept beside F34a's filters: contract-keeper C5).
+const noDropRow = (over: Partial<LedgerRow>): LedgerRow => ({
+  id: "e0000000-0000-4000-8000-00000000a1b2",
+  type: "TOPUP_CREDIT",
+  amountSantim: 5000,
+  balanceAfterSantim: 5000,
+  createdAt: "2026-11-28T09:00:00.000Z",
+  dropId: null,
+  labelOf: { kind: "topup" },
+  ...over,
+});
+const noDrop = { dropId: null, dropCode: null, productName: null, bidNumber: null };
+
+describe("ledger rows with no drop (0.13.12)", () => {
+  it("a top-up: TB- and its last 6 hex characters, upper case; no drop fields", () => {
+    expect(ledgerEntry(noDropRow({}), "en")).toMatchObject({
+      group: "TOPUP",
+      reference: "TB-00A1B2",
+      ...noDrop,
+    });
+  });
+
+  it("an adjustment: ADJ- and the same tail, in the OTHER group", () => {
+    expect(
+      ledgerEntry(noDropRow({ type: "ADMIN_ADJUSTMENT", amountSantim: -100 }), "en"),
+    ).toMatchObject({
+      group: "OTHER",
+      reference: "ADJ-00A1B2",
+      ...noDrop,
+    });
+    // drop-backend's label for one (app/core/ledger_labels.py).
+    expect(
+      ledgerEntry(
+        noDropRow({ type: "ADMIN_ADJUSTMENT", amountSantim: 500, labelOf: { kind: "adjustment" } }),
+        "en",
+      ).label,
+    ).toBe("Balance correction");
+  });
+
+  it("demo money keeps its own reference (the sign-up credit's)", () => {
+    expect(
+      ledgerEntry(
+        noDropRow({ type: "TEST_CREDIT", reference: "DEMO-7F2A9C", labelOf: { kind: "demo" } }),
+        "en",
+      ),
+    ).toMatchObject({ group: "TOPUP", reference: "DEMO-7F2A9C", ...noDrop });
   });
 });

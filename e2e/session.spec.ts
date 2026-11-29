@@ -28,6 +28,20 @@ async function logAfterMe(page: Page) {
   return log.filter((entry) => entry.op.startsWith("POST /auth/") || entry.op === "GET /me");
 }
 
+/**
+ * Everything else the page read (the wallet, its history, the shell's): the user's own, so every one carries the token
+ * and none is refused. `logAfterMe` leaves them out, so this keeps a read sent before sign-in from passing (review SEC1).
+ */
+async function userReads(page: Page) {
+  return page.evaluate(() =>
+    window
+      .__dropMocks!.log.filter(
+        (entry) => entry.op !== "GET /config" && !entry.op.startsWith("POST /auth/"),
+      )
+      .map(({ op, status, authenticated }) => ({ op, status, authenticated })),
+  );
+}
+
 /** ConfigGate's `GET /config` reads so far: public, so never with a token (F25). */
 async function configReads(page: Page) {
   return page.evaluate(() =>
@@ -48,6 +62,13 @@ test.describe("session", () => {
     ]);
     expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode)).toBe(1);
     await expect.poll(() => configReads(page)).toEqual([{ status: 200, authenticated: false }]);
+    await expect
+      .poll(async () => (await userReads(page)).map((read) => read.op))
+      .toEqual(expect.arrayContaining(["GET /wallet", "GET /wallet/ledger"]));
+    for (const read of await userReads(page)) {
+      expect(read, read.op).toMatchObject({ authenticated: true });
+      expect(read.status, read.op).not.toBe(401);
+    }
 
     await page.reload();
     expect(await logAfterMe(page)).toEqual([{ op: "GET /me", status: 200, authenticated: true }]);

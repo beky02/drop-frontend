@@ -2,16 +2,17 @@
 
 // H1 Wallet (`/me/wallet`; V2Wallet, phase 1's demo variant; F34a): the balance (`GET /wallet`, formatted once, rule 3),
 // "Demo money" while `/config` says the money is demo, an eye toggle that hides it (F24's device-prefs store, kept
-// across a reload), History, the own masked number with "Verified by SMS", and the last 3 rows of the history (folded as
-// on H2). Top-ups (the presets, Other amount, the button, the PIN line) render only with `flags.topup`, the limit note
+// across a reload), History, the own masked number with "Verified by SMS" when `Me.verification` says SMS (as Me's
+// card), and the last 3 rows of the history (folded as on H2). No balance is drawn until the server sends one: signed
+// out, there is none to show (review M1). Top-ups (the presets, Other amount, the button, the PIN line) render only with `flags.topup`, the limit note
 // only with `flags.saferPlay`: both off in phase 1, so neither is drawn here yet. A waiting top-up is never added to the
 // balance, and has no line in phase 1 (plan D10).
 import { ledgerPagesQuery, meQuery, toProblem, walletQuery, type ApiClient } from "@drop/api";
-import { useFormatEtb, useT } from "@drop/i18n";
+import { useT } from "@drop/i18n";
 import { States } from "@drop/ui";
 import { BackBar, Skeleton } from "@drop/ui/kit";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
@@ -20,7 +21,9 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useDevicePrefs } from "../../state/device-prefs";
 import { LedgerRowView } from "../transactions/components/ledger-row";
+import { ReceiptIcon } from "../transactions/components/receipt-icon";
 import { groupLedger } from "../transactions/ledger-groups";
+import { useBalanceText } from "./balance-text";
 
 export interface WalletDeps {
   api?: ApiClient;
@@ -50,21 +53,27 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
       );
   } else {
     const mask = me.data ? (me.data.phoneMaskedOwn ?? me.data.phoneMasked) : null;
+    // Only what the server says proved the account (Me's card, F30 review S3): no line without it.
+    const bySms = me.data?.verification === "SMS";
     const rows = groupLedger(ledger.data?.pages[0]?.items ?? [])
       .flatMap((day) => day.rows)
       .slice(0, RECENT_ROWS);
     body = (
       <>
-        <BalanceCard balanceSantim={wallet.data?.balanceSantim ?? 0} demo={money.demo} />
+        {wallet.data ? (
+          <BalanceCard balanceSantim={wallet.data.balanceSantim} demo={money.demo} />
+        ) : null}
         {mask ? (
           <section className="flex min-h-12 items-center gap-s-5 rounded-v2-card bg-white px-s-6 py-s-4">
             <span className="min-w-0 flex-1 text-body-s font-bold text-text tabular-nums">
               {mask.replaceAll(" ", " ")}
             </span>
-            <span className="inline-flex shrink-0 items-center gap-s-1 text-caption font-bold text-green-text">
-              <TickIcon />
-              {t("verification")}
-            </span>
+            {bySms ? (
+              <span className="inline-flex shrink-0 items-center gap-s-1 text-caption font-bold text-green-text">
+                <TickIcon />
+                {t("verification")}
+              </span>
+            ) : null}
           </section>
         ) : null}
         {rows.length > 0 ? (
@@ -107,11 +116,11 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
  */
 function BalanceCard({ balanceSantim, demo }: { balanceSantim: number; demo: boolean }) {
   const t = useT("wallet");
-  const etb = useFormatEtb();
+  const balanceText = useBalanceText();
+  // The shell hydrates the store from storage (AppShell, every route).
   const hidden = useDevicePrefs((state) => state.hideBalance);
   const setHidden = useDevicePrefs((state) => state.setHideBalance);
-  useEffect(() => useDevicePrefs.getState().hydrate(), []);
-  const amount = hidden ? etb(0).replace(/[\d.,]+/, "•••") : etb(balanceSantim);
+  const amount = balanceText(balanceSantim);
   return (
     <section className="flex flex-col gap-s-3 rounded-v2-card bg-white p-s-6">
       <div className="flex items-center gap-s-5">
@@ -138,6 +147,7 @@ function BalanceCard({ balanceSantim, demo }: { balanceSantim: number; demo: boo
           className="flex min-h-tap-min shrink-0 items-center rounded-pill focus-ring"
         >
           <span className="flex min-h-10 items-center gap-s-2 rounded-pill bg-paper px-s-6 text-body-s font-bold text-text inset-shadow-ring-1">
+            <ReceiptIcon size={16} />
             {t("history")}
           </span>
         </ShellLink>

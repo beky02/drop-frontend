@@ -1,12 +1,17 @@
 // F34a AC 3: H2 Transactions on the app's wiring and the mock. A chip sets `?group=`, the search sets `?q=` after the
 // debounce; both reach the request and live in the URL, so Back keeps them. An adjustment reads its `label`. Text the
-// contract can't take, or a 422, reads "no results". The folds open into their rows; days read Today and Yesterday.
-import { createMockApi } from "@drop/api/mocks";
+// contract can't take, or a 422 on a search, reads "no results"; a 422 on "Show more" keeps the rows. The folds open
+// into their rows; days read Today, Yesterday, then the date (the Ethiopian one in am). The balance follows "Hide
+// balance"; a Top-ups link shows everything while top-ups are hidden (phase 1).
+import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
+import type { Locale } from "@drop/i18n";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
+import { DEVICE_PREFS_KEY, useDevicePrefs } from "../../state/device-prefs";
+import { writeJson } from "../../state/storage";
 import { renderLiveRoom } from "../../test/live-room";
 import { TransactionsRoute } from "./transactions-screen";
 
@@ -35,6 +40,8 @@ const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  writeJson(DEVICE_PREFS_KEY, { sound: true, hideBalance: false });
+  useDevicePrefs.setState(useDevicePrefs.getInitialState(), true);
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 28, 9, 0, 0));
   fake = createFakeLive();
@@ -42,11 +49,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function open(query = "", prepare: (mock: Mock) => void = () => {}) {
+async function open(query = "", prepare: (mock: Mock) => void = () => {}, locale: Locale = "en") {
   search = new URLSearchParams(query);
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
   prepare(mock);
+  // The shell reads the saved preferences on every route (AppShell); the screen is rendered without it here.
+  useDevicePrefs.getState().hydrate();
   const room = await renderLiveRoom(fake, {
+    locale,
     mock,
     mocked: true,
     copy: PAGE_MESSAGES.transactions,
@@ -59,6 +69,44 @@ async function open(query = "", prepare: (mock: Mock) => void = () => {}) {
 const ledgerReads = (mock: Mock) => mock.log.filter((entry) => entry.op === "GET /wallet/ledger");
 const chip = (name: string) => screen.getByRole("button", { name });
 
+type Row = Mock["db"]["ledger"][number];
+/** The ledger as the API pages it, newest first, with these rows in their place by time. */
+function addRows(mock: Mock, rows: Row[]) {
+  mock.db.ledger.push(...rows);
+  mock.db.ledger.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+/** The sample's cancelled drop (ETB 10 entry, bids of ETB 2 and 3) refunded yesterday, after its cancel. */
+const cancelRefunds = (): Row[] =>
+  (
+    [
+      ["ENTRY_FEE_REFUND", 1000, undefined],
+      ["DROP_CANCEL_REFUND", 200, 1],
+      ["DROP_CANCEL_REFUND", 300, 2],
+    ] as const
+  ).map(([type, amountSantim, n], i) => ({
+    id: `e0000000-0000-4000-8000-0000000d000${i + 1}`,
+    type,
+    amountSantim,
+    balanceAfterSantim: 8500,
+    createdAt: "2026-11-27T09:30:00.000Z",
+    dropId: FIXTURE_IDS.cancelled,
+    labelOf:
+      n === undefined
+        ? { kind: "refund", product: "Galaxy A17" }
+        : { kind: "refund", product: "Galaxy A17", n },
+  }));
+/** Old top-ups, enough for a second page of 50. */
+const oldTopups = (count: number): Row[] =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `e0000000-0000-4000-8000-0000000f${String(i).padStart(4, "0")}`,
+    type: "TOPUP_CREDIT",
+    amountSantim: 100,
+    balanceAfterSantim: 8500,
+    createdAt: new Date(Date.UTC(2026, 9, 1) - i * 60_000).toISOString(),
+    dropId: null,
+    labelOf: { kind: "topup" },
+  }));
+
 describe("H2 filters and search (F34a AC 3)", () => {
   it("a chip sets ?group= (Back keeps it, it lives in the URL); with it the request carries the group", async () => {
     await open();
@@ -67,13 +115,19 @@ describe("H2 filters and search (F34a AC 3)", () => {
     expect(screen.queryByRole("button", { name: "Top-ups" })).toBeNull();
     fireEvent.click(chip("Bids"));
     expect(replace).toHaveBeenCalledWith("/me/transactions/?group=BID", { scroll: false });
+  });
 
+  it("with ?group= (Back keeps it: it lives in the URL) the chip is on and the request carries the group", async () => {
     const page = await open("group=BID");
-    expect(screen.getAllByRole("button", { name: "Bids" }).at(-1)).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(chip("Bids")).toHaveAttribute("aria-pressed", "true");
     expect(ledgerReads(page.mock).at(-1)!.query).toEqual({ group: "BID" });
+  });
+
+  it("a ?group=TOPUP link while top-ups are hidden (phase 1) shows everything, under All", async () => {
+    // Review S5: no Top-ups chip, so no Top-ups view either.
+    const page = await open("group=TOPUP");
+    expect(chip("All")).toHaveAttribute("aria-pressed", "true");
+    expect(ledgerReads(page.mock).at(-1)!.query ?? {}).toEqual({});
   });
 
   it("the search reaches the URL 400 ms after the last key, trimmed, and the request carries it", async () => {
@@ -91,9 +145,7 @@ describe("H2 filters and search (F34a AC 3)", () => {
 
   it("a search in the URL (Back) fills the field and reaches the request; a drop code finds its entries", async () => {
     const page = await open("q=DRP");
-    expect(screen.getAllByRole("searchbox", { name: "Search by reference" }).at(-1)).toHaveValue(
-      "DRP",
-    );
+    expect(screen.getByRole("searchbox", { name: "Search by reference" })).toHaveValue("DRP");
     expect(ledgerReads(page.mock).at(-1)!.query).toEqual({ q: "DRP" });
   });
 
@@ -109,7 +161,7 @@ describe("H2 filters and search (F34a AC 3)", () => {
     });
     expect(screen.getByRole("heading", { name: "No transactions match." })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(ledgerReads(refused.mock).length).toBeGreaterThan(0);
+    expect(ledgerReads(refused.mock)).toHaveLength(1);
   });
 
   it("a chip with nothing in it says no results, never the first-time empty state", async () => {
@@ -119,11 +171,37 @@ describe("H2 filters and search (F34a AC 3)", () => {
   });
 });
 
+describe("H2 pages (F34a AC 3)", () => {
+  it("Show more reads the next page from its cursor, with the filters, and adds its rows", async () => {
+    const page = await open("", (mock) => addRows(mock, oldTopups(60)));
+    const before = screen.getAllByRole("listitem").length;
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await run(300);
+    const reads = ledgerReads(page.mock);
+    expect(reads).toHaveLength(2);
+    expect(reads[1]!.query).toEqual({ cursor: expect.any(String) });
+    expect(screen.getAllByRole("listitem").length).toBeGreaterThan(before);
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("a 422 on Show more keeps the rows and says so; never no results", async () => {
+    // Review C2/Q2: the contract's 422 also covers a bad cursor.
+    const page = await open("", (mock) => addRows(mock, oldTopups(60)));
+    const before = screen.getAllByRole("listitem").length;
+    page.mock.handlers.unshift(page.mock.scenario("ledger:VALIDATION"));
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await run(300);
+    expect(screen.getAllByRole("listitem")).toHaveLength(before);
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.queryByRole("heading", { name: "No transactions match." })).toBeNull();
+  });
+});
+
 describe("H2 rows (F34a AC 2, 3)", () => {
   it("days read Today and Yesterday, newest first; a drop's bids fold and open into their rows", async () => {
-    await open();
+    await open("", (mock) => addRows(mock, cancelRefunds()));
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings[0]).toBe("Today");
+    expect(headings).toEqual(["Today", "Yesterday", "Thu, 26 Nov", "Wed, 25 Nov", "Tue, 24 Nov"]);
     const fold = screen.getByRole("button", { name: /Bids #1–4 · Galaxy A17/ });
     expect(fold).toHaveAttribute("aria-expanded", "false");
     expect(fold).toHaveTextContent("−ETB 18");
@@ -143,7 +221,30 @@ describe("H2 rows (F34a AC 2, 3)", () => {
     expect(row).toHaveTextContent(/TB-[0-9A-F]{6}/);
   });
 
-  it("an adjustment (OTHER) reads the server's label", async () => {
+  it("in am, a day past Yesterday reads the Ethiopian month and day (26 Nov is Hidar 17)", async () => {
+    await open("", (mock) => addRows(mock, cancelRefunds()), "am");
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+    expect(headings).toHaveLength(5);
+    expect(headings[2]).toMatch(/ 17$/);
+    expect(headings.join(" ")).not.toMatch(/26|Nov|Today|Yesterday/);
+  });
+
+  it("a cancelled drop's refunds read as one: Refund · product, its total, entry + 2 bids; it opens into the three", async () => {
+    // Review M3: the fold's own strings, from the API's santim (ETB 10 + 2 + 3).
+    await open("", (mock) => addRows(mock, cancelRefunds()));
+    const fold = screen.getByRole("button", { name: /Refund · Galaxy A17/ });
+    expect(fold).toHaveTextContent("+ETB 15");
+    expect(fold).toHaveTextContent("cancelled · entry + 2 bids");
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(fold);
+    const rows = document.getElementById(fold.getAttribute("aria-controls")!)!;
+    const amounts = Array.from(rows.children).map(
+      (row) => row.textContent?.match(/[+−]ETB \d+/)?.[0],
+    );
+    expect(amounts).toEqual(["+ETB 10", "+ETB 2", "+ETB 3"]);
+  });
+
+  it("an adjustment (OTHER) reads the server's label, its amount signed", async () => {
     await open("", (mock) => {
       const base = mock.db.ledger[0]!;
       mock.db.ledger.unshift({
@@ -152,11 +253,39 @@ describe("H2 rows (F34a AC 2, 3)", () => {
         type: "ADMIN_ADJUSTMENT",
         amountSantim: 500,
         dropId: null,
-        labelOf: { kind: "topup" },
+        labelOf: { kind: "adjustment" },
       });
     });
     const list = screen.getAllByRole("list")[0]!;
-    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Top-up · telebirr");
+    const first = within(list).getAllByRole("listitem")[0]!;
+    expect(first).toHaveTextContent("Balance correction");
+    expect(first).toHaveTextContent("+ETB 5");
+  });
+
+  it("a zero amount reads ETB 0, with no sign", async () => {
+    // Review M7: neither spend nor a credit.
+    await open("", (mock) => {
+      const base = mock.db.ledger[0]!;
+      mock.db.ledger.unshift({
+        ...structuredClone(base),
+        id: "e0000000-0000-4000-8000-0000000a0002",
+        type: "ADMIN_ADJUSTMENT",
+        amountSantim: 0,
+        dropId: null,
+        labelOf: { kind: "adjustment" },
+      });
+    });
+    const first = within(screen.getAllByRole("list")[0]!).getAllByRole("listitem")[0]!;
+    expect(first).toHaveTextContent(/ETB 0$/);
+    expect(first).not.toHaveTextContent(/[+−]ETB 0/);
+  });
+
+  it("the balance follows Hide balance: masked here too", async () => {
+    // Review SEC2: hidden on H1, it stays hidden on H2.
+    writeJson(DEVICE_PREFS_KEY, { sound: true, hideBalance: true });
+    await open();
+    expect(screen.getByText("ETB •••")).toBeInTheDocument();
+    expect(screen.queryByText("ETB 85")).toBeNull();
   });
 
   it("empty: No transactions yet", async () => {
