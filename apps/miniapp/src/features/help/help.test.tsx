@@ -182,12 +182,11 @@ describe("I5 Help & support (F34c AC 1)", () => {
       screen.getByRole("button", { name: "What if a drop is cancelled?" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Lost your phone?" })).toBeNull();
+    // Each word is in another question ("fee" in the first, "prize" in the fifth): a question needs every word.
     fireEvent.change(screen.getByRole("searchbox", { name: "Search your question" }), {
-      target: { value: "refund telebirr pin" },
+      target: { value: "fee prize" },
     });
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "No questions match “refund telebirr pin”.",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("No questions match “fee prize”.");
     // The report and the contacts stay.
     expect(reportRow()).toBeInTheDocument();
   });
