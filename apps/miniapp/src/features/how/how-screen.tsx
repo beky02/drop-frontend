@@ -15,6 +15,7 @@ import { api as appApi } from "../../lib/api";
 import { ROUTES } from "../../routes";
 import { ShellLink } from "../../shell/shell-link";
 import { useDefaultDrop, type DefaultDrop } from "../../config/use-default-drop";
+import { BackLink } from "../../lib/back";
 
 /** The phases the board draws in red: the clock's last stretch. */
 const RED_PHASES: ReadonlySet<string> = new Set(["FINAL", "LAST"]);
@@ -46,7 +47,7 @@ export function HowScreen({ api = appApi, practiceReady = PRACTICE_READY }: HowD
   }
   return (
     <div className="flex min-h-dvh flex-col bg-white">
-      <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
+      <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-1 flex-col px-page-x pt-s-2 pb-s-7">{body}</main>
     </div>
   );

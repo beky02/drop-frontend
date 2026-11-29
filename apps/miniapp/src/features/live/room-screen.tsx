@@ -56,6 +56,7 @@ import { unlockSound } from "./room-sound";
 import { isFinalPhase, isLeading, roomState, type RoomButton } from "./room-state";
 import { useBid, useBidRoom, type LastBid } from "./use-bid";
 import { useRoomUser } from "./use-room-user";
+import { BackLink } from "../../lib/back";
 
 /** Phase 2's room top-up (`flags.topup`, F04g): never in the first load, never rendered in phase 1. */
 const TopupSheet = lazy(() =>
@@ -737,13 +738,13 @@ function RoomShell({ children }: { children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-page-x pb-s-7">
       <header className="flex min-h-14 items-center">
-        <ShellLink
+        <BackLink
           href="/me/drops/"
           aria-label={t("common.back")}
           className="-ml-s-3 flex size-12 items-center justify-center rounded-pill text-text focus-ring"
         >
           <ChevronLeftIcon className="size-6" />
-        </ShellLink>
+        </BackLink>
       </header>
       <h1 className="sr-only">{t("live.roomTitle")}</h1>
       {children}

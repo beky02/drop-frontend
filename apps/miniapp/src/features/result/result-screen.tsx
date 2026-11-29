@@ -41,6 +41,7 @@ import { copyDropLink, dropShareUrl } from "../share/share-link";
 import { HowItWasWon } from "./components/how-it-was-won";
 import { ShareCard } from "./components/share-card";
 import { bidSpendSantim, resultView, type ResultView } from "./result-view";
+import { BackLink } from "../../lib/back";
 import { isFreeEntry } from "../join/entry-label";
 
 export interface ResultDeps {
@@ -102,7 +103,7 @@ function ResultShell({
   const t = useT("result");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
-      <BackBar title={t("title")} backTo="/me/drops/" right={right} Link={ShellLink} />
+      <BackBar title={t("title")} backTo="/me/drops/" right={right} Link={BackLink} />
       <p data-outcome aria-live="polite" className="sr-only">
         {announce ?? ""}
       </p>

@@ -20,6 +20,7 @@ import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { belongsOn, claimPollMs, pathFor, type ClaimPath } from "./claim-view";
+import { BackLink } from "../../lib/back";
 
 export interface ClaimDeps {
   api?: ApiClient;
@@ -69,7 +70,7 @@ export function ClaimFrame({
         <BackBar
           title={path === "/claim" ? confirm("title") : status("title")}
           backTo={BACK}
-          Link={ShellLink}
+          Link={BackLink}
         />
       )}
       <main className="flex flex-1 flex-col">{children}</main>

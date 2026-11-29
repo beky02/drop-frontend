@@ -49,6 +49,7 @@ import { GetReady, type CoverState } from "./components/get-ready";
 import { StartBoxes, useToStart } from "./components/start-boxes";
 import { waitLeaveFor } from "./leave-for";
 import { readiness } from "./readiness";
+import { BackLink } from "../../lib/back";
 
 /** Phase 2's top-up from Get ready (`flags.topup`): never in the first load, never rendered in phase 1 (F07b P1). */
 const TopupSheet = lazy(() =>
@@ -294,13 +295,13 @@ function Shell({ children, right }: { children: ReactNode; right?: ReactNode }) 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
       <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-s-1 bg-paper pr-s-5 pl-s-1">
-        <ShellLink
+        <BackLink
           href={BACK}
           aria-label={common("back")}
           className="flex size-12 shrink-0 items-center justify-center rounded-pill text-text focus-ring"
         >
           <ChevronLeftIcon className="size-6" />
-        </ShellLink>
+        </BackLink>
         <h1 className="min-w-0 flex-1 text-h3 text-text">{t("title")}</h1>
         {right}
       </header>
