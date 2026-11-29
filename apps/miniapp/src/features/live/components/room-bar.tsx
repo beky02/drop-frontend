@@ -15,6 +15,9 @@ export function RoomBar({
   low,
   topup,
   focusTitle = false,
+  backHref = "/me/drops/",
+  sub,
+  heading,
 }: {
   registeredCount: number;
   /** The user's balance (their `you`, else `GET /wallet`); null until either answers. */
@@ -23,6 +26,12 @@ export function RoomBar({
   topup: boolean;
   /** Back from G6 (the break's screen replaced the room and the button that had focus): the title takes it (A5). */
   focusTitle?: boolean;
+  /** Where back goes (practice: its Done step). */
+  backHref?: string;
+  /** The line beside the pill in place of the count (practice: "Practice · bots are bidding"). */
+  sub?: string;
+  /** The page's (hidden) heading in place of "Live drop" (practice: "Practice drop"). */
+  heading?: string;
 }) {
   const common = useT("common");
   const live = useT("live");
@@ -35,10 +44,10 @@ export function RoomBar({
   return (
     <header className="relative z-10 flex h-14 shrink-0 items-center gap-s-2 bg-white pr-s-5 pl-s-1">
       <h1 ref={title} tabIndex={focusTitle ? -1 : undefined} className="sr-only">
-        {live("roomTitle")}
+        {heading ?? live("roomTitle")}
       </h1>
       <ShellLink
-        href="/me/drops/"
+        href={backHref}
         aria-label={common("back")}
         className="flex size-12 shrink-0 items-center justify-center rounded-pill text-text focus-ring"
       >
@@ -46,7 +55,7 @@ export function RoomBar({
       </ShellLink>
       <StatusPill kind="live" />
       <span data-count className="min-w-0 flex-1 truncate text-caption text-text-3">
-        {t("inDrop", { count: num(registeredCount) })}
+        {sub ?? t("inDrop", { count: num(registeredCount) })}
       </span>
       {balanceSantim !== null ? (
         <WalletChip

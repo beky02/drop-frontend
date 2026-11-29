@@ -1,0 +1,184 @@
+"use client";
+
+// B3b `/practice/live` (F35; A5Intro, A5Practice, A5Result): the live room's own pieces (RoomBar, LeaderBlock, BidFeed,
+// BidBar) fed by the practice engine instead of the live socket. No money state at all: no balance, wallet chip, fee,
+// spend line, top-up or limit; the banner says so on every screen of the round. Nothing is sent anywhere (rule 6).
+import { remainingMs } from "@drop/core-ts";
+import { useT } from "@drop/i18n";
+import { YOU, type PracticeState } from "@drop/practice";
+import { CheckIcon } from "@drop/ui";
+import { Banner, Button, Sheet } from "@drop/ui/kit";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { ShellLink } from "../../shell/shell-link";
+import { BidBar } from "../live/components/bid-bar";
+import { BidFeed, type FeedRow } from "../live/components/bid-feed";
+import { LeaderBlock, type Leader } from "../live/components/leader-block";
+import { RoomBar } from "../live/components/room-bar";
+import type { RoomButton, RoomTone } from "../live/room-state";
+import { usePracticeRound, type PracticeView } from "./use-practice-round";
+
+/** Where "Not now" and the intro's × go (the board's A2Home). */
+const LEAVE_HREF = "/";
+
+export function PracticeRoom({ seed }: { seed?: () => number }) {
+  const view = usePracticeRound(seed);
+  return view.state.status === "ended" ? (
+    <PracticeResult won={view.state.won === true} onAgain={view.again} />
+  ) : (
+    <PracticeLive view={view} />
+  );
+}
+
+/** What the user's own state makes of the button and the leader block's line (the real room's rules, no fee). */
+function playerOf(state: PracticeState, maxBids: number): { button: RoomButton; tone: RoomTone | null } {
+  if (state.status === "intro") return { button: { state: "ready", feeSantim: 0, bidNumber: 1 }, tone: null };
+  const leading = state.leader?.by === YOU;
+  const bidSoFar = state.bids.some((bid) => bid.by === YOU);
+  if (leading) return { button: { state: "leading" }, tone: { kind: "leading" } };
+  if (state.myBidsLeft <= 0) return { button: { state: "allused", maxBids }, tone: { kind: "allUsed", maxBids } };
+  const bidNumber = maxBids - state.myBidsLeft + 1;
+  return bidSoFar
+    ? { button: { state: "back", feeSantim: 0, bidNumber }, tone: { kind: "outbid" } }
+    : { button: { state: "ready", feeSantim: 0, bidNumber }, tone: null };
+}
+
+function PracticeLive({ view }: { view: PracticeView }) {
+  const t = useT("practice");
+  const live = useT("live");
+  const router = useRouter();
+  const { state, now, maxBids } = view;
+  const intro = state.status === "intro";
+  const { button, tone } = playerOf(state, maxBids);
+  const you = t("you");
+  const bot = t("bot");
+
+  const leader: Leader | null = state.leader
+    ? state.leader.bot
+      ? { handle: state.leader.by, phoneMask: null, you: false, note: bot }
+      : { handle: YOU, phoneMask: null, you: true, name: you, note: null }
+    : null;
+  const rows: FeedRow[] = state.bids.map((bid, i) => ({
+    seq: state.bids.length - i,
+    handle: bid.by,
+    at: new Date(bid.atMs).toISOString(),
+    ...(bid.bot ? { note: bot } : { name: you, note: null }),
+  }));
+  const left =
+    state.deadlineMs === null
+      ? state.resetS * 1000
+      : now === null
+        ? null
+        : remainingMs({ deadlineMs: state.deadlineMs, clientNowMs: now, serverOffsetMs: 0 });
+
+  return (
+    <main className="mx-auto flex h-dvh max-w-md flex-col bg-paper">
+      <RoomBar
+        registeredCount={view.botCount + 1}
+        balanceSantim={null}
+        low={false}
+        topup={false}
+        backHref="/practice/done/"
+        sub={t("roomSub")}
+        heading={t("introTitle")}
+      />
+      <div className="shrink-0 px-page-x pt-s-4">
+        <Banner tone="info" text={t("banner")} />
+      </div>
+      {/* Being outbid by a bot, read at once (the room's A3): an always-mounted region. */}
+      <p className="sr-only" aria-live="assertive">
+        {tone?.kind === "outbid" && state.leader ? live("outbid", { handle: state.leader.by }) : ""}
+      </p>
+      <div
+        role="region"
+        aria-label={live("feedTitle")}
+        tabIndex={0}
+        className="flex min-h-0 flex-1 flex-col gap-s-4 overflow-y-auto px-page-x pt-s-4 pb-s-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo"
+      >
+        <LeaderBlock leader={leader} bidCount={state.bids.length} tone={tone} />
+        {rows.length > 0 ? (
+          <BidFeed rows={rows} myHandle={YOU} serverOffsetMs={0} logHref={null} />
+        ) : null}
+      </div>
+      <BidBar
+        remainingMs={left}
+        stale={false}
+        phaseKind={state.phaseKind ?? null}
+        resetS={state.resetS}
+        button={button}
+        hint={null}
+        spend={null}
+        onBid={view.bid}
+        bidLabel={t("bid")}
+        note={t("status")}
+      />
+      <Sheet
+        open={intro}
+        onClose={() => router.push(LEAVE_HREF)}
+        title={t("introTitle")}
+        footer={
+          <div className="flex flex-col gap-s-2">
+            <Button onClick={view.start}>{t("introGo")}</Button>
+            <Button variant="quiet" href={LEAVE_HREF} Link={ShellLink}>
+              {t("introNo")}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-body-l text-text">{t("introBody")}</p>
+        <ul className="mt-s-5 flex flex-col gap-s-3">
+          {(["introFact1", "introFact2", "introFact3"] as const).map((key) => (
+            <li key={key} className="flex items-center gap-s-3 text-body-s font-semibold text-text">
+              <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-green-text" />
+              {t(key)}
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+    </main>
+  );
+}
+
+/** A5Result: the practice's end, with the way to real drops and another round. */
+function PracticeResult({ won, onAgain }: { won: boolean; onAgain: () => void }) {
+  const t = useT("practice");
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-s-6 bg-white px-page-x pt-s-6 pb-[calc(var(--spacing-s-7)+env(safe-area-inset-bottom))]">
+      {won ? (
+        <>
+          <span className="inline-flex h-7 items-center self-center rounded-pill bg-indigo-tint px-s-5 text-micro font-bold text-indigo-2">
+            {t("resultTag")}
+          </span>
+          <span className="flex size-20 items-center justify-center self-center rounded-pill bg-green-tint">
+            <CheckIcon aria-hidden="true" className="size-9.5 text-green-text" />
+          </span>
+          <div className="flex flex-col gap-s-3 text-center">
+            <h1 ref={heading} tabIndex={-1} className="text-h1 text-text focus:outline-none">
+              {t("wonTitle")}
+            </h1>
+            <p className="text-body-l text-text-2">{t("wonBody")}</p>
+          </div>
+        </>
+      ) : (
+        // The round a bot won has no approved lines yet (asked of the PM, 29 Nov): the tag is its heading.
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="inline-flex h-7 items-center self-center rounded-pill bg-indigo-tint px-s-5 text-micro font-bold text-indigo-2 focus:outline-none"
+        >
+          {t("resultTag")}
+        </h1>
+      )}
+      <div className="flex-1" />
+      <Button href="/drops/" Link={ShellLink}>
+        {t("seeDrops")}
+      </Button>
+      <Button variant="link" onClick={onAgain} className="self-center">
+        {t("again")}
+      </Button>
+    </main>
+  );
+}
+

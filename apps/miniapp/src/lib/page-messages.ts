@@ -91,6 +91,8 @@ export const PAGE_MESSAGES = {
   placeholder: { placeholder },
   /** `/practice`, `/practice/quiz`, `/practice/done`: B3 (F35). */
   practice: { practice },
+  /** `/practice/live`: B3b (F35), on the room's own pieces (`live`, `liveRoom`). */
+  practiceLive: { practice, live, liveRoom },
   /** `/story`: B2 (F35). */
   story: { story },
 } as const satisfies Record<string, Namespaces>;

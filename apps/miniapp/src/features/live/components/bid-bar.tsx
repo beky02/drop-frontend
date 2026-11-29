@@ -104,6 +104,8 @@ export function BidBar({
   onTopup,
   limitsLink = false,
   failed = null,
+  bidLabel,
+  note,
 }: {
   /** Time left on the server's clock at the shared tick (core-ts through the live view); null before any. */
   remainingMs: number | null;
@@ -124,6 +126,10 @@ export function BidBar({
   limitsLink?: boolean;
   /** The user's own state couldn't be read (no `you`): Try again in place of the button; the clock stays (Q1). */
   failed?: { retry: () => void; busy: boolean } | null;
+  /** Practice (F35): the bid button's label in place of the fee's. */
+  bidLabel?: string;
+  /** Practice (F35): the line under the button when there is no hint. */
+  note?: string;
 }) {
   const live = useT("live");
   // Not while the clock isn't live: reconnecting (stale) or the drop paused (the clock stopped, review L2).
@@ -154,8 +160,17 @@ export function BidBar({
           <>
             {spend ? <SpendLine spend={spend} /> : null}
             {today ? <TodayLine today={today} /> : null}
-            <BidButton button={button} onBid={onBid} {...(onTopup ? { onTopup } : {})} />
-            {hint ? <Hint hint={hint} /> : null}
+            <BidButton
+              button={button}
+              onBid={onBid}
+              {...(onTopup ? { onTopup } : {})}
+              {...(bidLabel ? { bidLabel } : {})}
+            />
+            {hint ? (
+              <Hint hint={hint} />
+            ) : note ? (
+              <p className="text-center text-micro text-text-3">{note}</p>
+            ) : null}
             {limitsLink ? (
               <ShellLink
                 href="/me/limits/"

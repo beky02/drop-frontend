@@ -145,6 +145,7 @@ export const ROUTES = [
   {
     path: "/practice/live",
     titleKey: "practiceLive",
+    headingKey: "practice.introTitle",
     frames: ["A5Intro", "A5Practice", "A5Result"],
     task: "F35",
     needsDrop: false,

@@ -14,6 +14,10 @@ export interface Leader {
   phoneMask: string | null;
   /** The user's own handle leads (both answers agree). */
   you: boolean;
+  /** Practice (F35): the name shown as it is, in place of the handle or "You · handle". */
+  name?: string;
+  /** Practice (F35): the line under the name in place of the phone mask ("Practice bot"); null for none. */
+  note?: string | null;
 }
 
 type Look = "info" | "amber" | "green";
@@ -101,14 +105,19 @@ export function LeaderBlock({
     >
       {leader ? (
         <div className="flex items-center gap-s-5">
-          <Avatar nickname={leader.handle} size="lg" decorative />
+          <Avatar nickname={leader.name ?? leader.handle} size="lg" decorative />
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-micro text-text-3">{live("leaderLabel")}</span>
             <span className="truncate text-body-l font-bold text-text">
               {/* The user's own lead: "You · Selam_42" (the board's `meName`); the rows keep "(you)". */}
-              {leader.you ? room("meName", { handle: leader.handle }) : leader.handle}
+              {leader.name ??
+                (leader.you ? room("meName", { handle: leader.handle }) : leader.handle)}
             </span>
-            <MaskedPhone phoneMask={leader.phoneMask} className="text-micro text-text-3" />
+            {leader.note === undefined ? (
+              <MaskedPhone phoneMask={leader.phoneMask} className="text-micro text-text-3" />
+            ) : leader.note ? (
+              <span className="text-micro text-text-3">{leader.note}</span>
+            ) : null}
           </div>
           <div className="flex shrink-0 flex-col items-end">
             <span className="text-body-l font-bold text-text tabular-nums">{num(bidCount)}</span>
