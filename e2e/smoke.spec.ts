@@ -1,4 +1,4 @@
-import { FIXTURE_IDS } from "@drop/api/mocks";
+import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { codeOf } from "./codes";
 import { expect, test } from "@playwright/test";
 import {

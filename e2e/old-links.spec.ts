@@ -1,6 +1,6 @@
 // F41 AC 1: links are by code only, but links already shared with `?id=` still land on the drop: the page reads the drop
 // by its id, then replaces the URL with the same page by its `?code=` (other params kept); no such drop is not found.
-import { FIXTURE_IDS } from "@drop/api/mocks";
+import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { expect, test } from "@playwright/test";
 import { codeOf } from "./codes";
 import { MESSAGES, presetLocale } from "./routes";

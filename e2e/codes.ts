@@ -1,6 +1,6 @@
 // A fixture drop's public code, as the mock build gives it (F41: every e2e URL names a drop by its `?code=`, never its
 // id). Read from the mock's own sample, so a fixture's code is never retyped here.
-import { createMockApi } from "@drop/api/mocks";
+import { createMockApi } from "../packages/api/src/mocks/index";
 
 let drops: ReturnType<typeof createMockApi>["db"]["drops"] | null = null;
 
