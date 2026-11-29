@@ -32,6 +32,8 @@ import { messages as limits } from "@drop/i18n/messages/limits";
 import { messages as live } from "@drop/i18n/messages/live";
 import { messages as liveRoom } from "@drop/i18n/messages/liveRoom";
 import { messages as placeholder } from "@drop/i18n/messages/placeholder";
+import { messages as practice } from "@drop/i18n/messages/practice";
+import { messages as story } from "@drop/i18n/messages/story";
 import { messages as result } from "@drop/i18n/messages/result";
 import { messages as resultStates } from "@drop/i18n/messages/resultStates";
 import { messages as bidLog } from "@drop/i18n/messages/bidLog";
@@ -87,4 +89,8 @@ export const PAGE_MESSAGES = {
   fairness: { fairness },
   /** Every placeholder page (`RoutePlaceholder`, `IdRoute`) until its screen is built: V1's three and F21c's 23. */
   placeholder: { placeholder },
+  /** `/practice`, `/practice/quiz`, `/practice/done`: B3 (F35). */
+  practice: { practice },
+  /** `/story`: B2 (F35). */
+  story: { story },
 } as const satisfies Record<string, Namespaces>;
