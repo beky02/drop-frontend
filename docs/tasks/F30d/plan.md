@@ -25,8 +25,10 @@ same rules, so tests, screens and the real backend agree.
   deadline), the refetch, and "Coming soon" replaced; AC 3 flips the F26a smoke step's wording and adds the My drops
   step after the join; the mock follows 0.13.24 explicitly; "no rows built from other routes" reworded (the client
   never had a fallback; the mock builds rows from its own store).
-- **Outside `owns`:** `apps/miniapp/src/features/me/smart-button.test.ts` — its `MyDropRow` fixture needs the now
-  required `image` (one line, the sync's consequence).
+- **Outside `owns`** (both the sync's consequences): `apps/miniapp/src/features/me/smart-button.test.ts` — its
+  `MyDropRow` fixture needs the now required `image`; `packages/api/src/implemented.test.ts` — its examples of a marked
+  operation (`GET /me/drops`, built now → `PUT /awards/{dropId}/photo-consent`, B23c) and of a marked field
+  (`PreferencesPatch.homeChecklistHidden`, B22b → B22d).
 - **Left:** F30b's L6 (a Paused chip: no approved label), C3 (403 without Try again) unless trivial, M3/M4/C2/D7–D9
   (other files or waiting on others); `postponedFromStartAt` (null until B25).
 
