@@ -364,11 +364,10 @@ describe("F5 — breaks and the self-exclusion (F10a AC 3, AC 4)", () => {
     expect(screen.getByText("The pause ends Jan 15, 8:00 PM")).toBeInTheDocument();
   });
 
-  it("outside telebirr: a note, nothing read for a user", async () => {
-    await open({ bridge: createTelebirrBridge(undefined) });
-    expect(
-      await screen.findByText("Open DROP in telebirr to see and change your limits."),
-    ).toBeInTheDocument();
+  it("outside telebirr (no session): never shown — /me/limits is protected (F33), the gate sends the user to A1 — and nothing read for a user", async () => {
+    const { session } = await open({ bridge: createTelebirrBridge(undefined) });
+    await waitFor(() => expect(session.getSnapshot().status).toBe("anonymous"));
+    expect(screen.queryByText("Open DROP in telebirr to see and change your limits.")).toBeNull();
     expect(mock.log.filter((entry) => entry.op === "GET /me")).toHaveLength(0);
   });
 });

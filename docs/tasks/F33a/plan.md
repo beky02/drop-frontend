@@ -70,7 +70,8 @@ telebirr button only behind its flag); a user who must consent sees the consent 
 `test/{app.ts,live-room.tsx,screen.tsx}`, `lib/query-client.test.ts` (SEC3, new), and outside `owns` for D3's one-line
 `insideTelebirr: true` only: `lib/token-wait.test.tsx`, `app/providers.test.tsx`, `app/providers-slots.test.tsx`; and
 for the gate's protected routes, one signed-out test each (now "to A1 with next", not the screen's own way out):
-`features/live/room.test.tsx`, `features/join/joined-screen.test.tsx`, `features/wait/wait-room.test.tsx`; `features/auth/**`, `features/welcome/**` (the V1 screen goes),
+`features/live/room.test.tsx`, `features/join/joined-screen.test.tsx`, `features/wait/wait-room.test.tsx`, and after
+the merge of main `features/limits/limits.test.tsx` (F34b's `/me/limits`); `features/auth/**`, `features/welcome/**` (the V1 screen goes),
 `features/me/**` (the row; `safe-https.ts` shared with A1), `app/welcome/page.tsx`, `lib/page-messages.ts`, `routes.ts` (the /welcome row),
 `i18n/messages/{auth,welcome,me}/*`, `mocks/areas/auth/**`, `e2e/{auth.spec.ts,auth.ts,welcome.spec.ts,welcome.ts,
 session.spec.ts,routes.ts,check-screen.ts}`; any e2e or test that leaned on the automatic sign-in (listed in the report).
