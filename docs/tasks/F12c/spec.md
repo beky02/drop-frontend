@@ -1,7 +1,7 @@
 ---
 id: F12c
 title: "The re-review's later pass (BACKLOG §1's other live rows) and free entry"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F12a]
 frames: ["V2Detail", "V2Join", "V2JoinLive", "V2Joined", "V2Waiting"]

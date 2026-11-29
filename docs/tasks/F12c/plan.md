@@ -57,7 +57,10 @@ strings and checked once by the owner before they ship.
   `join-sheet.tsx`, `joined-screen.tsx`, `get-ready.tsx`, and their tests.
 - `packages/i18n/src/messages/{dropDetail,join,waitingRoom}/{en,am}.json` (the Free lines, by script).
 - `e2e/{detail,wait-room}.ts` and their specs (the free states); the mock's free drop if the sample has none.
-- `docs/v2/money-copy.md` (after the owner's check); `docs/tasks/F12c/**`, `docs/tasks/F12d/spec.md`.
+- `docs/tasks/F12c/**`, `docs/tasks/F12d/spec.md` (`docs/v2/money-copy.md`: the PM recorded the approved lines on main).
+- **Outside `owns`** (the free-entry money review's M1; the PM's OK, 29 Nov): `features/result/result-screen.tsx` and
+  `features/result/components/share-card.tsx`, their entry lines only (lane B's F40 changes only their BackBar line);
+  `packages/i18n/src/messages/{result,resultStates}/{en,am}.json` (lines 10–12).
 - Fixes: only the files the panel's findings name, inside `owns`.
 
 ## Acceptance criteria → tests

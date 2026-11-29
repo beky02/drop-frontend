@@ -2,7 +2,7 @@
 
 **Lines 1–9 approved by the owner (29 Nov 2026, through the PM)**, with one change: line 6 is the cards' "Join · Free"
 / "ይቀላቀሉ · ነፃ" (`home.joinFree`), one wording everywhere. Recorded by the PM in `docs/v2/money-copy.md` on main.
-Lines 10–12 (the addendum) wait for their answer.
+Lines 10–12 (the addendum) approved as drafted too (the PM, 29 Nov; recorded at 508cf82).
 
 Each line is built from approved strings only (no Amharic typed): the word "Free" / "ነፃ" from the cards' `home.joinFree`
 ("Join · Free" / "ይቀላቀሉ · ነፃ"); "Entry" / "መግቢያ" from `dropDetail.costLine`; the V1 lines `detail.ctaFree` and

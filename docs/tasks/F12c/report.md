@@ -131,8 +131,9 @@ there too. M2 (How it works if `/config`'s default drop were free) and M3 (the w
 on `isRegistered`, practically unreachable; `wait-screen.tsx` is F40's) → F12d. The money logic itself: PASS (free
 only by the server's exact 0; the price on every button; one key per tap; the max spend the server's).
 
-AC 4: the list (12 lines) went to the PM on 29 Nov for the owner's one check; **waiting for the answer** before this
-ships.
+AC 4: **met.** The owner approved lines 1–9 with one change (the sheet's button is the cards' "Join · Free" /
+"ይቀላቀሉ · ነፃ", b44f4fd) and lines 10–12 as drafted (29 Nov 2026, through the PM; recorded in `money-copy.md` on main,
+508cf82), before the final verify.
 
 ## Tests proven
 | test | what was broken |
