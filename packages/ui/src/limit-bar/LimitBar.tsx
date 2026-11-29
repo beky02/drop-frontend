@@ -47,9 +47,7 @@ export function LimitBar({
           <h2 id={titleId} className="text-caption font-bold text-text-3">
             {title}
           </h2>
-          <p className="text-h1 whitespace-nowrap text-indigo tabular-nums">
-            {etb(limitSantim)}
-          </p>
+          <p className="text-h1 whitespace-nowrap text-indigo tabular-nums">{etb(limitSantim)}</p>
         </div>
         {/* Its own width, not the row's: the limit beside it stays on one line at 360 px. */}
         {action ? <div className="shrink-0">{action}</div> : null}

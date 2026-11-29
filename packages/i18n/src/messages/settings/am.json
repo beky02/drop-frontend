@@ -1,24 +1,4 @@
 {
-  "title": "ቅንብሮች",
-  "viaTelebirr": "በtelebirr ገብተዋል",
-  "groupPlay": "ጨዋታ",
-  "groupApp": "መተግበሪያ",
-  "how": "እንዴት ይሰራል",
-  "howSub": "መግቢያ፣ ቢዶች እና ሰዓቱ",
-  "fair": "ፍትሃዊነት",
-  "fairSub": "ቤቱ አይጫረትም · የቢድ መዝገቦች",
   "limits": "ገደቦቼ",
-  "limitsSub": "በቀን {daily} · በወር {monthly}",
-  "lang": "ቋንቋ",
-  "alerts": "የጨረታ ማስታወሻ",
-  "alertsSub": "የተቀላቀሉት ጨረታ ከመጀመሩ በፊት",
-  "showPhone": "ቁጥሬ ለተጫራቾች ይታይ",
-  "showPhoneSub": "የሚያዩት {mask}",
-  "help": "እገዛ",
-  "helpSub": "ጥያቄዎች፣ ቻት፣ ችግር ሪፖርት",
-  "terms": "ደንቦች",
-  "privacy": "ግላዊነት",
-  "showPhoneSubOff": "የሚያዩት «ቁጥር ተደብቋል»",
-  "saveFailed": "ይህን ማስቀመጥ አልቻልንም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።",
-  "signedOut": "መገለጫዎን ለማየትና ቅንብሮችዎን ለመቀየር DROPን በtelebirr ይክፈቱ።"
+  "saveFailed": "ይህን ማስቀመጥ አልቻልንም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።"
 }

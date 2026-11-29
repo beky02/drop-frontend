@@ -49,7 +49,7 @@ function Screen({ app, store }: { app: App; store: LocaleStore }) {
   const [failed, setFailed] = useState(0);
   return (
     <>
-      <h1>{t("placeholder.wallet")}</h1>
+      <h1>{t("placeholder.meWallet")}</h1>
       {(["en", "am"] as Locale[]).map((locale) => (
         <button
           key={locale}

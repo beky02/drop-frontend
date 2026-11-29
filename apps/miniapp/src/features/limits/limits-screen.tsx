@@ -42,9 +42,7 @@ export function LimitsScreen({ api = appApi, session = appSession }: LimitsDeps)
     body = <States state="loading" count={1} />;
   } else if (!signedIn) {
     body = (
-      <p className="rounded-lg bg-white p-4 text-v2-para text-text-3">
-        {t("limits.signedOut")}
-      </p>
+      <p className="rounded-lg bg-white p-4 text-v2-para text-text-3">{t("limits.signedOut")}</p>
     );
   } else if (me.data) {
     // The data first: a failed re-read (after a write, on focus) keeps the page, its open sheet and the key a lost

@@ -47,9 +47,7 @@ export function GenericError({
       >
         {t("common.errorTitle")}
       </h2>
-      <p className="mt-2 text-v2-para text-balance text-text-3">
-        {body ?? t("common.errorBody")}
-      </p>
+      <p className="mt-2 text-v2-para text-balance text-text-3">{body ?? t("common.errorBody")}</p>
       <Button className="mt-6" onClick={onRetry} busy={busy} busyLabel={t("common.busy")}>
         {retryAmountSantim === undefined || retryAmountSantim === 0
           ? t("common.tryAgain")

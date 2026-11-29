@@ -29,7 +29,7 @@ function mount(children: React.ReactNode, locale: Locale = "en") {
 
 function Wallet() {
   const t = useTranslations("placeholder");
-  return <h1>{t("wallet")}</h1>;
+  return <h1>{t("meWallet")}</h1>;
 }
 
 describe("WithMessages", () => {
@@ -39,8 +39,8 @@ describe("WithMessages", () => {
         <Wallet />
       </WithMessages>,
     );
-    expect(screen.getByRole("heading")).toHaveTextContent(placeholder.en.wallet);
-    expect(placeholder.en.wallet).toBe("Wallet");
+    expect(screen.getByRole("heading")).toHaveTextContent(placeholder.en.meWallet);
+    expect(placeholder.en.meWallet).toBe("Wallet");
 
     mount(
       <WithMessages add={{ placeholder }}>
@@ -58,7 +58,7 @@ describe("WithMessages", () => {
       </WithMessages>,
     );
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "MISSING_MESSAGE" }));
-    expect(screen.getByRole("heading")).toHaveTextContent("placeholder.wallet");
+    expect(screen.getByRole("heading")).toHaveTextContent("placeholder.meWallet");
   });
 
   it("switching the locale re-renders the added namespaces in the new language", () => {
@@ -165,7 +165,7 @@ describe("WithMessages", () => {
   it("a parent that keeps one messages object across locales still gets the new language's added namespaces", () => {
     const cache = createMergeCache();
     const parent = inLocale({ common }, "en"); // e.g. a plain IntlProvider whose `messages` never changes
-    expect(cache.merge(parent, { placeholder }, "en").placeholder.wallet).toBe("Wallet");
-    expect(cache.merge(parent, { placeholder }, "am").placeholder.wallet).toBe("ዋሌት");
+    expect(cache.merge(parent, { placeholder }, "en").placeholder.meWallet).toBe("Wallet");
+    expect(cache.merge(parent, { placeholder }, "am").placeholder.meWallet).toBe("ዋሌት");
   });
 });

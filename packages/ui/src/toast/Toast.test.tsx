@@ -51,7 +51,7 @@ function SuccessToast() {
       <Toast
         tone="success"
         title={t("placedTitle", { n: 5 })}
-        body={t("placedBody", { fee: etb(1000) })}
+        body={t("next", { fee: etb(1000), then: etb(1200) })}
       />
     </ToastSlot>
   );

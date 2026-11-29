@@ -509,7 +509,10 @@ test.describe("am (reduced motion)", () => {
       ["text-display", 26, 34, "ማሳያ"],
     ] as const) {
       await page.setContent(
-        html(`<h2 class="${cls}" style="font-size:${size}px;line-height:${line}px">${text}</h2>`, "am"),
+        html(
+          `<h2 class="${cls}" style="font-size:${size}px;line-height:${line}px">${text}</h2>`,
+          "am",
+        ),
       );
       expect(await failures(page, testInfo, { locale: "am" })).toEqual(
         only("amharicLineHeight", `"${text}" is ${size}px/${line}px`),
@@ -546,9 +549,12 @@ test.describe("am (reduced motion)", () => {
   });
 });
 
-plain("the one control the target rule skips is the mock build's demo tab (dev tooling, never live)", () => {
-  expect(DEMO_TAB).toBe('[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]');
-});
+plain(
+  "the one control the target rule skips is the mock build's demo tab (dev tooling, never live)",
+  () => {
+    expect(DEMO_TAB).toBe('[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]');
+  },
+);
 
 plain("a page not from e2e/fixtures.ts is refused", async ({ page }, testInfo) => {
   await page.setContent(html(`<p>Hello</p>`));

@@ -243,9 +243,7 @@ export function TopupSheet({
                 </div>
               </>
             ) : null}
-            <p className="text-caption text-text-3">
-              {full ? t("topup.full") : t("topup.note")}
-            </p>
+            <p className="text-caption text-text-3">{full ? t("topup.full") : t("topup.note")}</p>
             {/* Always in the tree: the answer after the tap is read out. */}
             <p
               role="status"

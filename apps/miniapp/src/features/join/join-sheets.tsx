@@ -269,9 +269,7 @@ export function JoinSheet(props: JoinSheetProps) {
             </>
           )}
           {props.joinsAfter && !full ? (
-            <p className="mt-3 text-caption text-text-3">
-              {t("join.lowNote", { fee: etb(fee) })}
-            </p>
+            <p className="mt-3 text-caption text-text-3">{t("join.lowNote", { fee: etb(fee) })}</p>
           ) : null}
           <SheetNote
             key="status"

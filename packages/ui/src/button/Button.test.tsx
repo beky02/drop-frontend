@@ -161,10 +161,10 @@ function DarkButton() {
 }
 
 function SecondaryButton() {
-  const t = useT("home");
+  const t = useT("detail");
   return (
     <Button variant="secondary" size="md" icon={<CheckIcon />}>
-      {t("joinedBtn")}
+      {t("joinedLabel")}
     </Button>
   );
 }

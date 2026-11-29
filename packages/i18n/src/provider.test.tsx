@@ -15,7 +15,7 @@ const ROOT = { placeholder };
 
 function Title() {
   const t = useTranslations("placeholder");
-  return <h1>{t("wallet")}</h1>;
+  return <h1>{t("meWallet")}</h1>;
 }
 
 const browserStorage = () => window.localStorage;

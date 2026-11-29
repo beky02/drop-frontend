@@ -99,17 +99,47 @@ const ADDITIONS: Record<string, string> = {
  * name (any prefix: `bg-`, `text-`, `border-`…), the rest as written.
  */
 const V1_COLOURS = [
-  "surface", "tag", "leading", "leading-bg", "outbid", "outbid-bg", "offline", "danger-bg", "practice-bg",
-  "mint-busy", "phase-1", "phase-2", "phase-3", "phase-4", "final-bg", "toast", "scrim", "v1-secondary", "v1-body",
+  "surface",
+  "tag",
+  "leading",
+  "leading-bg",
+  "outbid",
+  "outbid-bg",
+  "offline",
+  "danger-bg",
+  "practice-bg",
+  "mint-busy",
+  "phase-1",
+  "phase-2",
+  "phase-3",
+  "phase-4",
+  "final-bg",
+  "toast",
+  "scrim",
+  "v1-secondary",
+  "v1-body",
 ];
 const V1_UTILITIES = [
-  "text-display", "text-title", "text-body", "text-small", "text-clock",
-  "rounded-chip", "rounded-btn", "rounded-card", "shadow-toast", "shadow-v1-sheet", "animate-confetti",
+  "text-display",
+  "text-title",
+  "text-body",
+  "text-small",
+  "text-clock",
+  "rounded-chip",
+  "rounded-btn",
+  "rounded-card",
+  "shadow-toast",
+  "shadow-v1-sheet",
+  "animate-confetti",
 ];
 const V1_VARIABLES = [
   ...V1_COLOURS.flatMap((name) => [`--c-${name}`, `--color-${name}`]),
-  "--e-toast", "--e-v1-sheet", "--lh-small",
-  ...V1_UTILITIES.map((name) => `--${name.replace(/^rounded-/, "radius-").replace(/^animate-/, "animate-")}`),
+  "--e-toast",
+  "--e-v1-sheet",
+  "--lh-small",
+  ...V1_UTILITIES.map(
+    (name) => `--${name.replace(/^rounded-/, "radius-").replace(/^animate-/, "animate-")}`,
+  ),
 ];
 
 describe("tokens.css is the handoff's (docs/handoff/tokens/tokens.css)", () => {
@@ -395,11 +425,9 @@ describe("V1's names are gone (F36)", () => {
       "text-v1-body",
       "border-outbid-bg",
     ]);
-    expect(find(V1_NAME, 'lineHeight: "var(--lh-small, 1.5)" color: var(--c-tag) text-(--c-toast)')).toEqual([
-      "var(--lh-small",
-      "var(--c-tag",
-      "text-(--c-toast",
-    ]);
+    expect(
+      find(V1_NAME, 'lineHeight: "var(--lh-small, 1.5)" color: var(--c-tag) text-(--c-toast)'),
+    ).toEqual(["var(--lh-small", "var(--c-tag", "text-(--c-toast"]);
     // V2's names and look-alikes are no one's.
     const neutral =
       '"text-body-s text-body-l text-v2-body text-v2-title rounded-v2-card rounded-lg text-caption bg-stage text-text-3 shadow-sheet leading-none text-titlex var(--lh-caption)"';
@@ -415,7 +443,9 @@ describe("V1's names are gone (F36)", () => {
       }
       const files = sourceFiles();
       expect(files.length).toBeGreaterThan(250);
-      const hits = files.flatMap((path) => find(V1_NAME, code(path)).map((name) => `${path}: ${name}`));
+      const hits = files.flatMap((path) =>
+        find(V1_NAME, code(path)).map((name) => `${path}: ${name}`),
+      );
       expect(hits, "use the handoff's names (text-caption, not text-small)").toEqual([]);
     },
     SCAN_TIMEOUT_MS,

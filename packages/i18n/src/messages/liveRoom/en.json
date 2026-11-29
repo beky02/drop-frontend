@@ -5,8 +5,6 @@
   "lLead": "If nobody bids before 0:00, you win.",
   "hLead": "We'll buzz you if someone bids",
   "lJoined": "You're in. Your first bid is {fee}.",
-  "toastT": "You're in.",
-  "toastB": "Entry {entry} paid. Tap Bid when you are ready.",
   "hLoad": "Locked until we confirm, so you can't pay twice",
   "hBid": "Then {nextFee} · {maxBids} bids at most",
   "hBack": "Then {nextFee}",

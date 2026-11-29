@@ -11,7 +11,11 @@ const CHIP = "inline-flex items-center gap-1.5 rounded-md font-bold";
 /** The one yellow tag, "Winner takes it home" (design-spec §2: `--c-tag` is for this tag only). */
 export function TagChip() {
   const t = useT("detail");
-  return <span className={cx(CHIP, "bg-yellow-strong px-2.5 py-1 text-caption text-indigo")}>{t("tag")}</span>;
+  return (
+    <span className={cx(CHIP, "bg-yellow-strong px-2.5 py-1 text-caption text-indigo")}>
+      {t("tag")}
+    </span>
+  );
 }
 
 type AmountChipsProps = {

@@ -68,7 +68,14 @@ export const ROUTES = [
     titleKey: "live",
     // The room's h1 is "Live drop" in every state (the app bar's title; F06a).
     headingKey: "live.roomTitle",
-    frames: ["V2LiveJoined", "V2Live", "V2LiveLeading", "V2LiveLoading", "V2LiveFinal", "V2LiveLowBal"],
+    frames: [
+      "V2LiveJoined",
+      "V2Live",
+      "V2LiveLeading",
+      "V2LiveLoading",
+      "V2LiveFinal",
+      "V2LiveLowBal",
+    ],
     task: "F28a",
     needsDrop: true,
   },
