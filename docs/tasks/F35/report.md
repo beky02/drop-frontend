@@ -91,6 +91,13 @@ Each test went red with the break named, then green with it undone.
   `BidButton state="practice"`) and `live.practiceBanner`/`practiceStatus` go with V1's removal (F36/F38).
 - The waiting room's "Practise once more · 1 min" (never built; `waitingRoom.practice`).
 - The prices story (money-copy.md) and the claim story (copy), once approved.
+- From the panel (MINOR): the room's 4 Hz re-render (stable state objects, the tick inside the bar only, Q3); drop
+  `PRACTICE_READY` across Welcome, Get started, Me, My drops and How it works now that `/practice` is built (Q7); one
+  `defaultDrop` hook in `config/use-default-drop.ts` with a no-fetch option for the practice result, and its doc to
+  name B3/B3b as readers (Q8); the story's close by an in-app `?from=` rather than `history.length` (Q9); a practice
+  "too late" notice once there's a line for it (L4); Done's mini-phone art (D5); the am title's wrap on A1 and the
+  consent view (D10).
+- The three drafted Amharic lines to the native review (TODO(am-review), above).
 
 ## Tests proven (after the owner's answers)
 | test | what was broken |
