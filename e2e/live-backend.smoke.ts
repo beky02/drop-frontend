@@ -707,7 +707,7 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
   );
 });
 
-// F31b (0.13.19, B22a): the inbox on drop-backend — the seed's winner outbids the new account in the live drop it bid in,
+// F31b (0.13.19, B22a): the inbox on drop-backend — a second new account outbids the first in the live drop it bid in,
 // the server writes an OUTBID notice within ~5 s, and the app's H3 shows it, written from its params.
 test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID notice in GET /me/notifications and on H3", async ({
   page,
@@ -739,21 +739,23 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
   expect((await listed).status()).toBe(200);
   // The page's title (the BackBar's and the list's headings share the name).
   await expect(page.getByRole("heading", { name: copy.notifications.title }).first()).toBeVisible();
-  // The seed's winner, signed in by phone, with consent.
-  const verified = await verifyByPhone(request, WINNER.phone);
-  expect(verified.result).toBe("SIGNED_IN");
-  const headers = { Authorization: `Bearer ${verified.session.accessToken}` };
-  const me = (await (await request.get(`${API}/me`, { headers })).json()) as {
-    consentRequired: boolean;
-    currentConsentVersion: string;
-  };
-  if (me.consentRequired) {
-    const consent = await request.post(`${API}/me/consent`, {
-      headers: { ...headers, "Idempotency-Key": randomUUID() },
-      data: { version: me.currentConsentVersion, isAdult: true },
-    });
-    expect(consent.status(), await consent.text()).toBe(204);
-  }
+  // A second new account, the rival (a fresh number: no seed account's code limit to meet), with its demo money.
+  const rivalPhone = `+2519${String(randomInt(0, 100_000_000)).padStart(8, "0")}`;
+  const asked = await verifyByPhone(request, rivalPhone);
+  expect(asked.result).toBe("PROFILE_REQUIRED");
+  const signedUp = await request.post(`${API}/auth/signup`, {
+    headers: { "Idempotency-Key": randomUUID() },
+    data: {
+      signupToken: asked.signupToken,
+      handle: `Rival${String(randomInt(0, 100_000)).padStart(5, "0")}`,
+      locale: "en",
+      smsReminders: false,
+      isAdult: true,
+      consentVersion: run.consentVersion,
+    },
+  });
+  expect(signedUp.status(), await signedUp.text()).toBe(201);
+  const headers = { Authorization: `Bearer ${(await signedUp.json()).accessToken}` };
   // It joins (the tick's body: the server records it once) and bids after the new account.
   const joined = await request.post(`${API}/drops/${dropId}/registrations`, {
     headers: { ...headers, "Idempotency-Key": randomUUID() },
@@ -763,7 +765,7 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
     joined.status() === 409 ? ((await joined.json()) as { code: string }).code : null;
   test.skip(
     joinCode === "JOIN_CLOSED",
-    "the live drop closed before the winner could join: seed again",
+    "the live drop closed before the rival could join: seed again",
   );
   expect([200, 201], await joined.text()).toContain(joined.status());
   const state = await (await request.get(`${API}/drops/${dropId}/me`, { headers })).json();
@@ -774,7 +776,7 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
   const bidCode = bid.status() === 409 ? ((await bid.json()) as { code: string }).code : null;
   test.skip(
     bidCode === "TOO_LATE" || bidCode === "NOT_LIVE",
-    "the live drop ended before the winner's bid: seed again",
+    "the live drop ended before the rival's bid: seed again",
   );
   expect(bid.status(), await bid.text()).toBe(201);
   // The worker writes the notice after the commit, within ~5 s (0.13.19).
