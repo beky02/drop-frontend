@@ -70,4 +70,67 @@ describe("GET /winners (mock)", () => {
     const byPhone = await unwrap(anonymous.GET("/winners", { params: { query: { q: "77" } } }));
     expect(byPhone.items).toEqual([]);
   });
+
+  it("q: the code exactly, as by-code reads it (any case, with or without DR-); a part of a code finds nothing (review C5)", async () => {
+    const code = mock.db.drops[FIXTURE_IDS.won]!.code; // DR-0006H
+    for (const q of [code, code.toLowerCase(), code.slice(3)]) {
+      const { items } = await unwrap(anonymous.GET("/winners", { params: { query: { q } } }));
+      expect([q, items.map((row) => row.dropId)]).toEqual([q, [FIXTURE_IDS.won]]);
+    }
+    for (const q of ["DR-", code.slice(0, 6)]) {
+      const { items } = await unwrap(anonymous.GET("/winners", { params: { query: { q } } }));
+      expect([q, items]).toEqual([q, []]);
+    }
+  });
+
+  it("q empty once trimmed, or with a control character: 422 (review C5)", async () => {
+    for (const q of [" ", "LG\tTV"]) {
+      const { response } = await anonymous.GET("/winners", { params: { query: { q } } });
+      expect([q, response.status]).toEqual([q, 422]);
+    }
+  });
+
+  it("ties on closedAt by dropId descending (review C5)", async () => {
+    mock.db.results[FIXTURE_IDS.won]!.closedAt = mock.db.results[FIXTURE_IDS.lost]!.closedAt;
+    const { items } = await unwrap(anonymous.GET("/winners", { params: { query: {} } }));
+    const ids = [FIXTURE_IDS.lost, FIXTURE_IDS.won].sort().reverse();
+    expect(items.map((row) => row.dropId)).toEqual(ids);
+  });
+
+  it("the delivery photo only while consented, never for a forfeited win (review S1)", async () => {
+    const url = "https://cdn.drop.example/delivery/d2.webp";
+    mock.db.deliveryPhotos[FIXTURE_IDS.lost] = url;
+    const shown = await unwrap(anonymous.GET("/winners", { params: { query: {} } }));
+    expect(shown.items.find((row) => row.dropId === FIXTURE_IDS.lost)!.deliveryPhotoUrl).toBe(url);
+    expect(shown.items.find((row) => row.dropId === FIXTURE_IDS.won)!.deliveryPhotoUrl).toBeNull();
+    mock.db.results[FIXTURE_IDS.lost]!.status = "FORFEITED";
+    const forfeited = await unwrap(anonymous.GET("/winners", { params: { query: {} } }));
+    expect(
+      forfeited.items.find((row) => row.dropId === FIXTURE_IDS.lost)!.deliveryPhotoUrl,
+    ).toBeNull();
+  });
+
+  it("pages of 20 by nextCursor, the same q each time; the last page's cursor is null (F31a)", async () => {
+    // 45 awarded drops: the sample's two and 43 copies of the lost one, a minute apart.
+    const lost = mock.db.results[FIXTURE_IDS.lost]!;
+    for (let i = 0; i < 43; i += 1) {
+      const id = `d0000000-0000-4000-8000-${String(900000000000 + i)}`;
+      mock.db.drops[id] = { ...mock.db.drops[FIXTURE_IDS.lost]!, id };
+      mock.db.results[id] = {
+        ...lost,
+        dropId: id,
+        closedAt: new Date(Date.parse(lost.closedAt!) - (i + 1) * 60_000).toISOString(),
+      };
+    }
+    const pages: number[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await unwrap(
+        anonymous.GET("/winners", { params: { query: cursor ? { cursor } : {} } }),
+      );
+      pages.push(page.items.length);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    expect(pages).toEqual([20, 20, 5]);
+  });
 });

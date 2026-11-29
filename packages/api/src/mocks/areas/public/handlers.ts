@@ -18,7 +18,13 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
     "GET /public/drops/{dropId}/log.csv": http.get("/public/drops/{dropId}/log.csv", (info) =>
       serve(ctx, "GET /public/drops/{dropId}/log.csv", info, () => {
         const { dropId } = info.params;
-        if (!db().drops[dropId]) return unknownDrop();
+        const drop = db().drops[dropId];
+        if (!drop) return unknownDrop();
+        // 0.13.17: no log until the drop ends (a running drop's log is its players'); POSTPONED or cancelled before its
+        // start keeps the header-only answer.
+        if (drop.status === "SCHEDULED" || drop.status === "LIVE" || drop.status === "PAUSED") {
+          return problemResponse(409, "INVALID_STATE");
+        }
         // 0.12.0's columns; the genesis row stands for the bids before the mock's feed.
         const bids = db().bids[dropId] ?? [];
         const rows = bids.map(

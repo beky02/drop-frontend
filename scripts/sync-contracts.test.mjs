@@ -641,12 +641,12 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(tables.operations).toMatchObject({ "GET /me/drops": "B22" });
     expect(tables.operations).not.toHaveProperty("PATCH /me/handle");
     expect(tables.operations).not.toHaveProperty("GET /winners");
-    // 0.13.15 served the lobby (B21a): no WS message is marked; the pause's fields wait for B21b.
+    // 0.13.15 served the lobby (B21a): no WS message is marked. 0.13.17 served the pause's fields (B21b) and 0.13.18
+    // the entry-fee tick (B20b): their marks are gone; B25's postpone is still marked.
     expect(tables.wsMessages).toEqual({});
-    expect(tables.wsProperties).toMatchObject({
-      "ws:paused.remainingMs": "B21b",
-      "ws:postponed.startAt": "B25",
-    });
+    expect(tables.wsProperties).toMatchObject({ "ws:postponed.startAt": "B25" });
+    expect(tables.wsProperties).not.toHaveProperty("ws:paused.remainingMs");
+    expect(tables.requestBodies).not.toHaveProperty("POST /drops/{dropId}/registrations body");
     expect(pending.length).toBeGreaterThan(0);
     const committed = readFileSync(join(REPO, GENERATED.marks), "utf8");
     expect(committed).toBe(await generateMarks(openapi, ws, CURRENT));

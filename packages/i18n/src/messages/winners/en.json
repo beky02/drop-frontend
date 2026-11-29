@@ -1,1 +1,14 @@
-{}
+{
+  "title": "Winners",
+  "sub": "Real people, real prizes. Every bid behind every win is public.",
+  "latest": "Latest winner",
+  "earlier": "Earlier winners",
+  "wonWith": "Won with",
+  "winner": "Winner",
+  "cta": "See every bid",
+  "fairTitle": "How we keep it fair",
+  "fairSub": "No house bidding, no bots in real drops, every bid on record.",
+  "search": "Search by prize or code",
+  "noResults": "No winners match \"{q}\".",
+  "empty": "No winners yet. The first one will show here."
+}

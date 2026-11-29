@@ -1,3 +1,5 @@
+// Kept for F34 (per-drop verification: the CSV, terms and day links), unused since F31a removed V1's per-drop log
+// (review Q9).
 import { isDropId } from "./drop-id";
 
 /** An Africa/Addis_Ababa calendar day as the contract's `date` path parameter. */

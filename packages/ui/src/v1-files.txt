@@ -32,7 +32,6 @@ apps/miniapp/src/features/drop/detail-content.tsx
 apps/miniapp/src/features/drop/detail-screen.tsx
 apps/miniapp/src/features/drop/detail.test.tsx
 apps/miniapp/src/features/drop/use-share.ts
-apps/miniapp/src/features/fairness/drop-log.tsx
 apps/miniapp/src/features/fairness/fairness-screen.tsx
 apps/miniapp/src/features/fairness/fairness-view.test.ts
 apps/miniapp/src/features/fairness/fairness-view.ts

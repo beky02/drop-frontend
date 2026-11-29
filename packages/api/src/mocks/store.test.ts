@@ -794,7 +794,7 @@ describe("fairness reads (0.12.0)", () => {
     expect(result.finalHash).toBe(log.at(-1)?.hash);
   });
 
-  it("log.csv: the genesis row, then every bid; a started drop with no bids has the genesis alone", async () => {
+  it("log.csv: the genesis row, then every bid; a drop that ended with no bids has the genesis alone; none before the end (0.13.17)", async () => {
     const csv = async (dropId: string) =>
       (await fetch(`${MOCK_BASE_URL}/public/drops/${dropId}/log.csv`)).text();
     const d2 = (await csv(lost)).trimEnd().split("\r\n");
@@ -806,10 +806,14 @@ describe("fairness reads (0.12.0)", () => {
       "seq,handle,bid_number,accepted_at,prev_hash,hash",
       `0,,,,,${(await resultOf(noWinner)).finalHash}`,
     ]);
-    // Before the start: the header alone.
-    expect((await csv(lgTv)).trimEnd().split("\r\n")).toEqual([
-      "seq,handle,bid_number,accepted_at,prev_hash,hash",
-    ]);
+    // Scheduled, live or paused: no log until the end (0.13.17: 409 INVALID_STATE).
+    for (const running of [lgTv, galaxy]) {
+      const answer = await fetch(`${MOCK_BASE_URL}/public/drops/${running}/log.csv`);
+      expect([answer.status, ((await answer.json()) as { code: string }).code]).toEqual([
+        409,
+        "INVALID_STATE",
+      ]);
+    }
   });
 });
 

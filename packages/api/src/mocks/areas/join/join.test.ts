@@ -152,11 +152,11 @@ describe("the one-time tick (F27a)", () => {
     expect((await me()).entryFeeAcknowledged).toBe(false);
   });
 
-  it("an account that acknowledged joins without the body (absent counts as not acknowledged)", async () => {
+  it("an account that acknowledged joins without the body; one that hasn't is asked for the tick", async () => {
     mock.db.me.entryFeeAcknowledged = true;
     expect((await join(lgTv)).status).toBe(201);
-    // The same account without the field (a server before B20 sends none): not acknowledged.
-    delete mock.db.me.entryFeeAcknowledged;
+    // Not acknowledged (0.13.18 makes the field required: no absent case left): the 409.
+    mock.db.me.entryFeeAcknowledged = false;
     delete mock.db.myDrops[lgTv];
     expect((await join(lgTv)).code).toBe("ENTRY_FEE_ACK_REQUIRED");
   });

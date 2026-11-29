@@ -1,1 +1,12 @@
-{}
+{
+  "title": "ሁሉም ቢዶች",
+  "ended": "{code} · {date} ተጠናቋል",
+  "listTitle": "ከ{total, plural, other {#}} ቢዶች የመጨረሻዎቹ {shown, number}",
+  "endNote": "ከዚህ ቢድ በኋላ ለ{seconds, plural, other {#}} ሰከንድ ማንም አልተጫረተም፤ ስለዚህ አሸናፊው {handle} ነው።",
+  "listSub": "አዲሱ መጀመሪያ · የሰርቨር ሰዓት",
+  "winner": "አሸናፊ",
+  "you": "(እርስዎ)",
+  "more": "የቀደሙ ቢዶችን አሳይ",
+  "fair": "ፍትሃዊነቱን እንዴት እንጠብቃለን",
+  "liveGate": "ጨረታው በቀጥታ እያለ ቢዶቹን ማየት የሚችሉት ተሳታፊዎች ብቻ ናቸው።"
+}

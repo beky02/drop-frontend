@@ -1,1 +1,12 @@
-{}
+{
+  "title": "Every bid",
+  "ended": "{code} · Ended {date}",
+  "listTitle": "Last {shown, number} of {total, plural, one {# bid} other {# bids}}",
+  "endNote": "No one bid in the {seconds, plural, one {# second} other {# seconds}} after this, so {handle} won.",
+  "listSub": "Newest first · server time",
+  "winner": "Winner",
+  "you": "(you)",
+  "more": "Load earlier bids",
+  "fair": "How we keep it fair",
+  "liveGate": "Only players can see the bids while a drop is live."
+}
