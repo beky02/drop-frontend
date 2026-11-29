@@ -1,9 +1,9 @@
 ---
 id: F33
 title: "Login: welcome, phone, code, new account, logout"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30, F31]
-lane: B
+lane: A # lane A takes it (the PM, 29 Nov 2026): lane B has F34b, then F34c
 backend: [B16, B16a, B18]
 owns:
   - apps/miniapp/app/welcome/page.tsx
