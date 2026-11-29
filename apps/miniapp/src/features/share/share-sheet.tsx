@@ -80,11 +80,12 @@ function ShareBody({ drop, link, sharer, nowMs }: ShareSheetProps) {
   const formatEtb = useFormatEtb();
   const formatDate = useFormatDate();
   const seeId = useId();
-  // The message names an absolute start ("Nov 28, 7:30 PM"): it is read later, when "tomorrow" may be wrong (plan D4).
+  // The message names an absolute start with its weekday ("Fri, Nov 28, 7:30 PM"; the owner, 29 Nov 2026): it is read
+  // later, when "tomorrow" may be wrong (plan D4).
   const [message, setMessage] = useState(() =>
     t("msg", {
       product: drop.product.name,
-      when: formatDate(drop.startAt, "startsAt"),
+      when: formatDate(drop.startAt, "shareDay"),
       entry: formatEtb(drop.entryFeeSantim),
     }),
   );

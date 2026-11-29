@@ -37,6 +37,17 @@ const DATE_FORMATS = {
   time: { hour: "numeric", minute: "2-digit", second: "2-digit" },
   /** "8:00 PM": a time of day alone, 12-hour (02-rules §15; F32a's "starts at {time}"). */
   clock: { hour: "numeric", minute: "2-digit", hour12: true },
+  /**
+   * "Fri, Nov 28, 7:30 PM": an absolute day with its weekday, for a message read later (G6's shared message; the owner,
+   * 29 Nov 2026: "Fri 28 Nov, 7:30 PM"), in each locale's own order.
+   */
+  shareDay: {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 /** `formatDate(drop.startAt, "startsAt")` → `Nov 21, 8:00 PM` in the current locale, in Addis time. */

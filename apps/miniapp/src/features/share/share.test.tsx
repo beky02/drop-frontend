@@ -71,9 +71,10 @@ const sheet = () => screen.getByRole("dialog", { name: "Share this drop" });
 const shareButton = () => screen.queryByRole("button", { name: "Share" });
 const linkOf = (mock: Mock) => `https://drop.test/d/${mock.db.drops[lgTv]!.code}`;
 const text = (node: Element | null) => node?.textContent?.replaceAll(" ", " ") ?? null;
-/** `formatDate(iso, "startsAt")`, as the message names the start: "Nov 27, 2:14 PM" in Addis time. */
+/** `formatDate(iso, "shareDay")`, as the message names the start: "Fri, Nov 27, 2:14 PM" in Addis time. */
 const startsAt = (iso: string) =>
   new Intl.DateTimeFormat("en", {
+    weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
