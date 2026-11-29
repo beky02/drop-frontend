@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { MESSAGES, ROUTES, presetLocale, titleFor, urlFor, userFor } from "./routes";
+import { MESSAGES, ROUTES, presetLocale, redirectFor, titleFor, urlFor, userFor } from "./routes";
 
 /** A drop id's shape (a placeholder fetches nothing, so no drop needs to exist). */
 const A_DROP_ID = "0b7a1c2e-4d5f-4a6b-8c9d-0e1f2a3b4c5d";
@@ -23,7 +23,11 @@ test.describe("static export", () => {
       const response = await page.goto(urlFor(route));
       expect(response?.status()).toBe(200);
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, "en"));
+      // Phase 1's `/config` (saferPlay off) sends `/me/limits` to Me (F34b): Me's heading, at Me's URL.
+      const redirect = redirectFor(route);
+      const lands = redirect ? ROUTES.find((other) => `${other.path}/` === redirect)! : route;
+      if (redirect) await expect(page).toHaveURL(new RegExp(`${redirect}$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
       // "demo-drop" isn't a drop id: a built screen shows "not available" itself, and a drop placeholder shows no id
       // (F21c: useDropId() refuses it; its `{ id }` path is use-drop-id.test.ts's). The route meta is still there.
       if (route.needsDrop && !("headingKey" in route)) {
@@ -43,7 +47,10 @@ test.describe("static export", () => {
       const html = await (await request.get(urlFor(route))).text();
       expect(html).toMatch(/<html lang="en"/);
       const headings = [...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map((match) => match[1]);
-      expect(headings).toContain(asHtml(titleFor(route, "en")));
+      // A route `/config` may send elsewhere (F34b) exports its loading shape: it never claims the screen before
+      // the flags say it draws.
+      if (redirectFor(route)) expect(headings).not.toContain(asHtml(titleFor(route, "en")));
+      else expect(headings).toContain(asHtml(titleFor(route, "en")));
     });
   }
 

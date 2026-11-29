@@ -111,7 +111,7 @@ Me's rule.
   - `apps/miniapp/src/features/join/join.test.tsx`: the same, after F31b (D10);
   - `apps/miniapp/src/features/drops/cheapest-fee.ts`: its header comment (I1 now reads `defaultDrop`);
   - `packages/i18n/src/messages.test.tsx`: the ETB rule (an amount next to the currency; the approved "(ETB):");
-  - `e2e/{routes.ts,routes.spec.ts,messages.spec.ts}`: the phase-1 `/me/limits` redirect; `e2e/settings.ts`: the limits
+  - `e2e/{routes.ts,routes.spec.ts,messages.spec.ts,smoke.spec.ts,live-build.spec.ts}`: the phase-1 `/me/limits` redirect; `e2e/settings.ts`: the limits
     states at `/me/limits/` with safer play on;
   - the 0.13.22 sync: `contracts/**`, `packages/api/src/{schema.d.ts,implemented.gen.ts}`,
     `packages/live/src/ws-types.ts`, the mock's `areas/{me,notifications,awards}/operations.ts` and `contract.test.ts`;
