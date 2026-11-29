@@ -165,7 +165,9 @@ describe("WithMessages", () => {
   it("a parent that keeps one messages object across locales still gets the new language's added namespaces", () => {
     const cache = createMergeCache();
     const parent = inLocale({ common }, "en"); // e.g. a plain IntlProvider whose `messages` never changes
-    expect(cache.merge(parent, { placeholder }, "en").placeholder.dropJoining).toBe("Almost there…");
+    expect(cache.merge(parent, { placeholder }, "en").placeholder.dropJoining).toBe(
+      "Almost there…",
+    );
     expect(cache.merge(parent, { placeholder }, "am").placeholder.dropJoining).toBe("ሊጠናቀቅ ነው…");
   });
 });
