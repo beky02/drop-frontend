@@ -31,9 +31,9 @@
 |---|---|---|
 | 1 | MET | e3e6627 is drop-backend's 0.13.24 only; `pnpm check` green |
 | 2 | MET | `handlers.test.ts` "GET /me/drops by 0.13.24's rules (F30d)"; `my-drops.test.tsx` "My drops on 0.13.24 (F30d)", "live mode…", "back on the page (focus)…"; `your-drops.test.tsx` result coming, photo, `rowState` overdue |
-| 3 | MET | the smoke's "F30d: My drops on drop-backend — the joined drop in Active…, and on Home's Your drops" ✓ |
+| 3 | MET at 7557be8 (before the review fixes); rerun pending | the smoke's "F30d: My drops on drop-backend — the joined drop in Active…, and on Home's Your drops" ✓ at 7557be8; drop-backend's stack is down after the machine's restart (29 Nov ~18:27): rerun when its PM says it's back |
 | 4 | MET | `e2e/my-drops.spec.ts` every state + `result-coming`, en + am, `checkScreen()` |
-| 5 | MET (lean gate); the final verify below | |
+| 5 | MET | the final `pnpm verify` below |
 
 ## Tests proven
 | test | what was broken |
@@ -84,3 +84,26 @@
 
 Notes: contract PASS (the sync is drop-backend's exactly); the 1 s Bid back overlap the money note raised goes with the
 shared ticker; the drift note about F30b's missing BACKLOG rows is the PM's.
+
+## Final verify (under the lock, 29 Nov 19:17, HEAD 9daca48 with main 7dd5927 merged)
+`pnpm verify`: PASS (exit 0) — live e2e 31, static e2e 876, dev e2e 2, no flaky test; sizes `/` 282.93 kB,
+`/me/drops` 273.93, `/drop/live` 284.41. Turbo served `check` and the builds from its cache (it stores passing runs
+only; the last merge changed no package input). Before it: a run at load ~22 timed out in four unit files (join,
+kept-order, topup-sheet, handle-sheet; each passed alone, 47 and 234 tests), and one was cut by the machine's restart.
+
+## What changed
+- Contract 0.13.24 synced; `GET /me/drops` served in live mode, "Coming soon" gone.
+- Rows by 0.13.24: the photo `imageSmall ?? image`; a LIVE drop past its deadline "Drop ended · result coming", never
+  Bid back — judged by the followed socket's clock, else the server's time at the read, with a re-read when it may
+  have passed since; refetch from the first page on focus.
+- The mock's `GET /me/drops` by 0.13.24 (image, leader rules, ties, 422s, refunds).
+
+## Contract requests
+021 → synced (this task). None new.
+
+## Follow-ups
+- Home's strip: a `result coming` e2e state (after F36's Home changes) and `live.end` handling (L6).
+- A selector on the shared ticker so a card re-renders only when its overdue verdict flips (Q3).
+- The LIVE pill and 0:00 capsule beside "result coming" (D2): a design call.
+- F30b's L6 (Paused chip, needs a label), C3, M3/M4/C2/D7–D9.
+- The smoke's F30d step: rerun after the review fixes once drop-backend is back.

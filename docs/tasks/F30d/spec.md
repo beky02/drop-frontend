@@ -1,7 +1,7 @@
 ---
 id: F30d
 title: "My drops on the real backend (sync contract 0.13.24)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F30b, F25b]
 lane: A # after F38 (the PM, 29 Nov 2026); lane B's F36 doesn't sync
 backend: [B22b] # part 1 merged in drop-backend's main 6f05447 (29 Nov 2026)
