@@ -18,6 +18,14 @@
   rows from `config.defaultDrop`; only the "how" story. Not done: the prices and claim stories (copy), the waiting
   room's "Practise once more" (never built) — follow-ups.
 
+## Automated gate (lean, before review; 29 Nov)
+| check | result |
+|---|---|
+| `pnpm check` | PASS (after Prettier on the bid bar, 2cb494f; tests, lint, golden and i18n green in the same run) |
+| `pnpm build` | PASS |
+| `pnpm size` | PASS:   miniapp /	  Size:       282.26 kB;   miniapp /drop/live	  Size:       284.07 kB;   miniapp /practice	  Size:       265.55 kB;   miniapp /practice/done	  Size:       265.38 kB;   miniapp /practice/live	  Size:       275.09 kB;   miniapp /practice/quiz	  Size:       265.59 kB;   miniapp /story	  Size:       263.72 kB;   miniapp /welcome	  Size:       266.95 kB |
+| area e2e (`build:mock`, practice, routes, home, welcome, auth, session, me, my-drops, info, live-room, messages) | PASS, 387 |
+
 ## Self-review
 - Server is right: practice has no server; the real room's paths keep their defaults (every new prop is optional).
 - Money: no amount renders in the practice round (the button's fee is replaced by "Bid · practice"; RoomBar gets no
