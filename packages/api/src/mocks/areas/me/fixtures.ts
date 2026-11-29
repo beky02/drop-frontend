@@ -55,7 +55,8 @@ export function createFixtures(sample: Sample) {
     verification: "SMS",
     stats: { dropsJoined: Object.keys(myDrops).length, wins: 1, monthWins: 1 },
     onboarding: { dropJoined: true, checklistHidden: false },
-    // D1's prize, not yet claimed (awards' sample claim).
+    // D1's prize, not yet claimed (awards' sample claim). As served, GET /me derives it from the claims (handlers.ts
+    // `pendingClaimOf`, 0.13.26); this is its starting value.
     pendingClaim: {
       dropId: claim.dropId,
       code: dropCode(claim.dropId),
@@ -65,6 +66,8 @@ export function createFixtures(sample: Sample) {
     },
     entryFeeAcknowledged: true,
     unreadNotifications: 0,
+    // 0.13.26 (B22d): never renamed, so the 30 days don't run: allowed now (GET /me serves the later of this and now).
+    handleChangeableAt: sample.at(0),
   };
   return { me };
 }

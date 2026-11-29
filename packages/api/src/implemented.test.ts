@@ -58,7 +58,7 @@ const MARKED = {
       params: { path: { dropId: DROP }, header: { "Idempotency-Key": crypto.randomUUID() } },
       body: { status: "DELIVERED", publicPhotoUrl: "https://cdn.drop.example/p.webp" },
     }),
-  // A marked field of a `$ref`'d body schema (F22c C1: PreferencesPatch.homeChecklistHidden, B22d since 0.13.24).
+  // A marked field of a `$ref`'d body schema (F22c C1: PreferencesPatch.homeChecklistHidden, B22e since 0.13.26).
   refField: (api: ReturnType<typeof clientFor>["api"]) =>
     api.PATCH("/me/preferences", {
       params: { header: { "Idempotency-Key": crypto.randomUUID() } },
@@ -73,7 +73,7 @@ describe("the live-mode gate (F23 AC 2)", () => {
   it.each([
     ["operation", "PUT /awards/{dropId}/photo-consent", "B23c"],
     ["body", "PATCH /admin/claims/{dropId} body.publicPhotoUrl", "B23c"],
-    ["refField", "PreferencesPatch.homeChecklistHidden", "B22d"],
+    ["refField", "PreferencesPatch.homeChecklistHidden", "B22e"],
     ["query", "GET /wallet/ledger?group", "SYNTHETIC"],
   ] as const)(
     "live: a marked %s is refused with NOT_AVAILABLE_YET and never reaches fetch",

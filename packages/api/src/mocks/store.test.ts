@@ -1062,15 +1062,15 @@ describe("privacy", () => {
     expect(mock.db.claims[won]?.status).toBe("UNCLAIMED");
   });
 
-  it("PATCH /me/preferences keeps only the contract's fields", async () => {
+  it("PATCH /me/preferences takes only the contract's fields: an unknown one is a 422 and nothing changes (bodies are exact)", async () => {
+    const before = mock.db.me.preferences.smsReminders;
     const result = await raw("PATCH", "/me/preferences", {
       key: key(),
-      body: JSON.stringify({ smsReminders: true, bogus: 1 }),
+      body: JSON.stringify({ smsReminders: !before, bogus: 1 }),
     });
-    expect(result.status).toBe(200);
-    expect(result.body).not.toHaveProperty("bogus");
+    expect(result.status).toBe(422);
     expect(mock.db.me.preferences).not.toHaveProperty("bogus");
-    expect(mock.db.me.preferences.smsReminders).toBe(true);
+    expect(mock.db.me.preferences.smsReminders).toBe(before);
   });
 });
 

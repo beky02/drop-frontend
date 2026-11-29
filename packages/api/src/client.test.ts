@@ -42,6 +42,11 @@ const me = {
   excludedUntil: null,
   freeTokens: 0,
   unreadNotifications: 0, // required since 0.13.19 (B22a)
+  // Required since 0.13.26 (B22d).
+  phoneMaskedOwn: "+251 9•• ••• 142",
+  verification: "SMS",
+  pendingClaim: null,
+  handleChangeableAt: "2026-11-20T09:00:00.000Z",
 } satisfies Schemas["Me"];
 const wallet = {
   balanceSantim: 8500,

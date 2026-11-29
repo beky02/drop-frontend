@@ -215,3 +215,30 @@ export function renameLocked(db: MockDb, nowMs: number): boolean {
     return drop.status === "SCHEDULED" && Date.parse(drop.startAt) - nowMs <= 60_000;
   });
 }
+
+/** A claim waiting on the winner (confirm the details, ask for a call back): ranked first (0.13.26). */
+const WAITING_ON_YOU: readonly S["Claim"]["status"][] = ["UNCLAIMED", "UNREACHABLE"];
+const ENDED: readonly S["Claim"]["status"][] = ["DELIVERED", "FORFEITED"];
+
+/**
+ * `Me.pendingClaim` as the server serves it (B22d, 0.13.26): of the user's prizes whose claim hasn't ended, the oldest
+ * (by when it was won) waiting on the winner (UNCLAIMED, UNREACHABLE), else the oldest waiting on DROP; null with
+ * none. Read from the claims, so it moves with them (a confirm, the call desk, a forfeit).
+ */
+export function pendingClaimOf(db: MockDb): S["Me"]["pendingClaim"] {
+  const wonAt = (dropId: string) =>
+    Date.parse(db.results[dropId]?.closedAt ?? db.claims[dropId]!.claimDeadline);
+  const open = Object.values(db.claims)
+    .filter((claim) => !ENDED.includes(claim.status))
+    .sort((a, b) => wonAt(a.dropId) - wonAt(b.dropId) || a.dropId.localeCompare(b.dropId));
+  const claim = open.find((c) => WAITING_ON_YOU.includes(c.status)) ?? open[0];
+  if (!claim) return null;
+  const drop = db.drops[claim.dropId];
+  return {
+    dropId: claim.dropId,
+    code: drop?.code ?? dropCode(claim.dropId),
+    productName: drop?.product.name ?? "",
+    status: claim.status as NonNullable<S["Me"]["pendingClaim"]>["status"],
+    claimDeadline: claim.claimDeadline,
+  };
+}

@@ -1254,6 +1254,8 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
     mock.db.wallet = { ...mock.db.wallet, ...account.wallet };
     mock.db.ledger = account.ledger;
     mock.db.me = account.me(mock.db.me);
+    // A new account has won nothing: no claim behind `Me.pendingClaim` (derived from the claims since 0.13.26).
+    for (const dropId of Object.keys(mock.db.claims)) delete mock.db.claims[dropId];
     const ledgerResponse = await send("GET /wallet/ledger");
     await checkAnswer("GET /wallet/ledger", ledgerResponse.clone());
     const walletResponse = await send("GET /wallet");
