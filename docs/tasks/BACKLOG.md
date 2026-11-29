@@ -344,7 +344,7 @@ is under "After F07b" above. From F04e's report and older rows, for each gate:
   monotonic clock (`F04e SEC1`, `lib/session.ts`; no test covers the throttled case).
 - [x] **F04f — SEC2:** (closed by F33, merged 7db96c5) resend with the original signal (`new Request(again, { signal: request.signal })`): `clone()` may
   not carry it, so an abort during the resend can't cancel it. Not provable red in Node (`F04e SEC2`).
-- [ ] **F04f — SEC3** (older than F04e's diff): `forgetPreviousUser` sets the identity before its reset batch, so a
+- [x] **F04f — SEC3** (closed by F33, merged 7db96c5; older than F04e's diff): `forgetPreviousUser` sets the identity before its reset batch, so a
   throw leaves the previous user's cache; set it after (`lib/query-client.ts`, `F04e SEC3`). Else F12.
 - [ ] **F04f —** `retry()` during a refresh (`F05e Q5`), in the same `lib/session.ts`.
 - [ ] **F04f → F27, F33, F34 —** the rest of A11's fake timers. [F20d](F20d/spec.md) did `kept-order.test.tsx` and
