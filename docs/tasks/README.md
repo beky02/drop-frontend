@@ -68,6 +68,8 @@ Owner's notes:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
 - **PM, 29 Nov 2026 (contract 0.13.25):** `fix/auth-retry-0.13.25` merged into local main dda8f10 (not pushed), `pnpm check`
   green; A3/A4 already followed 0.13.25's retry rule (six pin tests), the auth mocks now do. Lane A starts F12.
+- **Owner's notes (29 Nov 2026, F30e):** the terms screen stays before Me even though drop-backend now allows the
+  opt-outs without consent (no gate change). PM: the mock's sample user is a phone account (`SMS`, no KYC name).
 - **PM, 29 Nov 2026 (F12c):** merged into local main 2099150 (not pushed), `pnpm check` green; its final verify passed with
   F40 in (static 910, live 31, no flaky; largest route 284 kB). §1 is re-reviewed through F40 (note at its top). A free
   entry says "Free" everywhere (12 owner-approved lines). Lane A goes on to F12d (the MINORs), then F12b (the owner's
