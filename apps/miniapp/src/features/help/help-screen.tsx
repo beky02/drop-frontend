@@ -16,6 +16,7 @@ import { useDefaultDrop } from "../../config/use-default-drop";
 import { addisDay, useAddisDate } from "../../lib/addis-date";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
+import { helpHref } from "../../lib/links";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { DEMO_MONEY, FAQ, FEES_ANSWER, LOST_PHONE, matchesQuery, type FaqIndex } from "./faq";
@@ -96,6 +97,8 @@ export function HelpScreen({
         <ReportRow
           settled={settled}
           signedIn={signedIn}
+          // A1 brings a visitor back here, with the drop (F33's `next`).
+          login={`/welcome/?next=${encodeURIComponent(helpHref(code))}`}
           drop={report.drop}
           pending={report.pending}
           failed={report.failed}
@@ -156,9 +159,12 @@ function ReportRow({
   pending,
   failed,
   onOpen,
+  login,
 }: {
   settled: boolean;
   signedIn: boolean;
+  /** A1 with the way back to Help (a visitor's link). */
+  login: `/${string}`;
   drop: ReportDrop | null;
   pending: boolean;
   failed: boolean;
@@ -214,7 +220,7 @@ function ReportRow({
       {inner}
     </button>
   ) : (
-    <ShellLink href="/welcome/" className={className}>
+    <ShellLink href={login} className={className}>
       {inner}
     </ShellLink>
   );

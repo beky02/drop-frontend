@@ -261,9 +261,18 @@ describe("I5 Help & support (F34c AC 1)", () => {
   it("signed out: the row asks to log in and goes to A1; no form", async () => {
     await open(null, { bridge: createTelebirrBridge(undefined) });
     await waitFor(() => expect(reportRow().tagName).toBe("A"));
-    expect(reportRow()).toHaveAttribute("href", "/welcome/");
+    // A1 brings the visitor back to Help (F33's `next`).
+    expect(reportRow()).toHaveAttribute("href", "/welcome/?next=%2Fhelp%2F");
     expect(text(reportRow())).toContain("Log in to report a problem.");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("signed out from a drop: A1 brings the visitor back to Help with that drop", async () => {
+    await open(galaxy().code!, { bridge: createTelebirrBridge(undefined) });
+    await waitFor(() => expect(reportRow().tagName).toBe("A"));
+    expect(reportRow()).toHaveAttribute(
+      "href",
+      `/welcome/?next=${encodeURIComponent(`/help/?code=${galaxy().code}`)}`,
+    );
   });
 });
 
