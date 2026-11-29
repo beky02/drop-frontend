@@ -18,8 +18,8 @@ Top-ups stay hidden in phase 1. `/wallet` goes.
   - Used as written: the handoff's `wallet` and `transactions` lines; the approved `transactions.rowBid`, `rowRefund`,
     `filters` and `rowDemo`, `money.demo`, `money.demoNote` and `me.verification`; V1's `wallet.balance` and
     `entryRow`.
-  - Drafts, waiting for the owner: the bid fold `rowBids` (the board's), the refund line `refundSub` (the board's, with
-    the count), and `noResults`. The merge waits for the answer.
+  - Drafted, then approved by the owner (29 Nov 2026; Amharic to the native review): the bid fold `rowBids` (the
+    board's), the refund line `refundSub` (the board's, with the count), and `noResults`.
 - **D3: no contract sync** (the PM). Main is on 0.13.16, where B24's ledger fields are served.
 - **D4: `group` is served and required**, so `label` is the row text only for OTHER (ADMIN_ADJUSTMENT). TEST_CREDIT
   reads `rowDemo`.
@@ -32,7 +32,9 @@ Top-ups stay hidden in phase 1. `/wallet` goes.
     - references "DRP-XXXXX-B01, B02" for two, "DRP-XXXXX-B01…B03" for more;
     - a tap opens them into the single rows (a button, `aria-expanded`);
   - consecutive DROP_CANCEL_REFUND and ENTRY_FEE_REFUND rows of one drop on one day fold into "Refund · product" with
-    "cancelled · entry + N bids" and their total. A DISPUTE_REFUND stays a single refund row.
+    "cancelled · entry + N bids" and their total, only when the entry refund is in the run (else single rows: the line
+    never claims an entry; review S2). A DISPUTE_REFUND stays a single row, with the server's label (`rowRefund` is
+    approved for cancelled drops only).
   - A row of another drop between two breaks the fold.
 - **D7: days:** "Today", "Yesterday" (common's), else the weekday and date in Addis time: "Mon, 23 Nov" in en, the
   weekday and the Ethiopian month and day in am (the board's "ሰኞ፣ ኅዳር 14"). A `dayHeading` helper goes in
@@ -44,7 +46,8 @@ Top-ups stay hidden in phase 1. `/wallet` goes.
 - **D9: the eye toggle:** a button "Hide balance" with `aria-pressed`. While pressed, the balance reads "ETB •••" (the
   WalletChip's mask), from F24's `hideBalance` (the store's storage wrapper keeps it across a reload).
 - **D10: the waiting top-up:** no line while `flags.topup` is off (copy.md question 2); it is never added to the balance.
-- **D11: the own number:** `Me.phoneMaskedOwn ?? Me.phoneMasked` (as Me's card) with "Verified by SMS". No telebirr line
+- **D11: the own number:** `Me.phoneMaskedOwn ?? Me.phoneMasked` (as Me's card), with "Verified by SMS" only when
+  `Me.verification` is SMS (as Me's card; drop-backend doesn't send it yet, B22: then no line; review S1). No telebirr line
   in phase 1.
 - **D12: chips:** All · Entry fees · Bids · Refunds ("Top-ups" hidden while `flags.topup` is off: the owner).
   - OTHER rows show under All only.
@@ -80,7 +83,8 @@ Top-ups stay hidden in phase 1. `/wallet` goes.
 
 ## Files
 - `apps/miniapp/app/me/{wallet,transactions}/page.tsx`; `apps/miniapp/app/wallet/page.tsx` deleted.
-- `apps/miniapp/src/features/wallet/**`, `apps/miniapp/src/features/transactions/**` (with their tests).
+- `apps/miniapp/src/features/wallet/**`, `apps/miniapp/src/features/transactions/**` (with their tests;
+  `wallet/balance-text.ts`, H1 and H2's masked balance, and `transactions/components/receipt-icon.tsx` after review).
 - `packages/i18n/src/messages/{wallet,transactions}/{en,am}.json`.
 - `packages/api/src/queries/wallet.ts` (+ its test row), `packages/api/src/mocks/areas/wallet/**`.
 - `e2e/wallet.spec.ts`; `e2e/session.spec.ts` (`/wallet/` → `/me/wallet/`).

@@ -4,15 +4,21 @@ Generated from the sources named in each row (`f34-copy.mjs`): no Amharic is ret
 owner's approval (each Amharic draft keeps TODO(am-review)). `{range}` is "#1–2"; `{product}` the ledger's
 `productName`; amounts take `formatEtb()`. F34b's copy (How it works, Fairness, Help) comes with F34b.
 
-## Questions for the owner
-1. **The drafts below:**
-   - `transactions.rowBids`: the board's folded bids, "Bids #1–2 · Samsung Galaxy A17";
-   - `transactions.refundSub`: the board's refund line, "cancelled · entry + 2 bids", with the count;
-   - `transactions.noResults`: new copy.
+## The owner's answers (29 Nov 2026; money-copy.md and the board's owner's notes)
+1. `transactions.rowBids`, `transactions.refundSub` and `transactions.noResults` are **approved** as drafted; the Amharic
+   goes to the native review (TODO(am-review) kept).
+2. **A waiting top-up** shows nothing while `flags.topup` is off, and is never added to the balance (tested).
 
-   The first two are money rows, so they need your approval even though they're the board's own text.
-2. **A waiting top-up** (`waitingTopupSantim` above 0) has no phase-1 line. Recommended: show nothing while
-   `flags.topup` is off (no top-ups in phase 1), and never add it to the balance (tested).
+## Questions after review (MINOR; nothing ships on a guess)
+3. **Later demo money.** Every `TEST_CREDIT` reads `rowDemo` "Demo money · added at sign-up", but drop-backend also
+   writes one when the team adds demo money (`POST /admin/users/{id}/test-credit`; `money.demoLow` tells users to ask for
+   it), and the row can't tell the two apart. Options: keep `rowDemo` for every one (today), or show the server's label
+   ("Demo money") for every `TEST_CREDIT`. (money-reviewer M4)
+4. **The empty history in phase 1** says "Top-ups, entry fees, bids and refunds will show up here." (the handoff's), but
+   top-ups are hidden. Keep it, or a phase-1 line such as "Entry fees, bids and refunds will show up here."? The en is
+   yours to approve; the Amharic would be drafted for the native review. (design-match D9)
+5. **The low-balance line** (`money.demoLow`) lists the wallet among its places, but neither F34's spec nor this plan
+   draws it on H1. Add it to H1 (a follow-up), or keep it to the places that draw it now? (spec-verifier S8)
 
 | key | en | am | source |
 |---|---|---|---|
@@ -39,7 +45,11 @@ owner's approval (each Amharic draft keeps TODO(am-review)). `{range}` is "#1–
 | `transactions.rowRefund` | Refund · {product} | ተመላሽ · {product} | money-copy.md, approved |
 | `transactions.rowDemo` | Demo money · added at sign-up | የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ | money-copy.md, approved |
 | `transactions.rowEntry` | Entry fee · {product} | የመግቢያ ክፍያ · {product} | existing approved line, copied (`wallet.entryRow`) |
-| `transactions.rowBids` | Bids {range} · {product} | ቢዶች {range} · {product} | **draft: needs approval**, **money**: the V2Wallet board (as written, templated): two or more bids of one drop on one day, folded |
-| `transactions.refundSub` | {bids, plural, =0 {cancelled · entry} one {cancelled · entry + # bid} other {cancelled · entry + # bids}} | {bids, plural, =0 {ተሰርዟል · መግቢያ} other {ተሰርዟል · መግቢያ + # ቢድ}} | **draft: needs approval**, **money**: the V2Wallet board (as written, templated) ("cancelled · entry + 2 bids"), with the count |
-| `transactions.noResults` | No transactions match. | የሚዛመድ ግብይት የለም። | **draft: needs approval** (a search or a chip with nothing; a 422 on the search) |
+| `transactions.rowBids` | Bids {range} · {product} | ቢዶች {range} · {product} | **money**, approved 29 Nov 2026 (Amharic to the native review): the V2Wallet board (as written, templated): two or more bids of one drop on one day, folded |
+| `transactions.refundSub` | {bids, plural, =0 {cancelled · entry} one {cancelled · entry + # bid} other {cancelled · entry + # bids}} | {bids, plural, =0 {ተሰርዟል · መግቢያ} other {ተሰርዟል · መግቢያ + # ቢድ}} | **money**, approved 29 Nov 2026 (Amharic to the native review): the V2Wallet board (as written, templated) ("cancelled · entry + 2 bids"), with the count; drawn only when the entry refund is in the fold (review S2) |
+| `transactions.noResults` | No transactions match. | የሚዛመድ ግብይት የለም። | approved 29 Nov 2026 (Amharic to the native review): a search or a chip with nothing; a 422 on the search |
 | `transactions.more` | Show more | ተጨማሪ አሳይ | existing approved line, copied (`myDrops.more`) |
+| `transactions.balance` | Balance | ቀሪ ሂሳብ | existing approved line, copied (`wallet.balance`): H2's balance card |
+
+The other `transactions` keys hold no words: `withRef` "{time} · {ref}", `credit` "+{amount}", `debit` "−{amount}",
+`dayHeading` "{weekday}, {day} {month}" (am "{weekday}፣ {month} {day}", the board's).
