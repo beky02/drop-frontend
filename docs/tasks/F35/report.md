@@ -23,3 +23,5 @@ Each test went red with the break named, then green with it undone.
 | story › Next on the last story, Skip and × close it | close always going Home; Next on the last story doing nothing |
 | story › opened straight from a link … close goes Home | (the same "always Home" break, from the other side: back used) |
 | story › the right half moves on … | the halves swapped |
+| welcome › signed out: Try a free practice first › (AC 6) · get-started › … step 2 the practice link, 1 of 2 done · how › Try a practice drop links to /practice · me › … the Practice row links to /practice · my-drops › empty … (the practice link) | `/practice`'s `headingKey` removed from routes.ts (all five red) |
+| home › returning: … the stories (prices and claim absent) | the stories row's filter removed |

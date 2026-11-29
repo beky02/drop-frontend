@@ -12,15 +12,10 @@ import { Avatar, Button, CloseIcon } from "@drop/ui/kit";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, type MouseEvent } from "react";
-import { practiceTerms } from "../practice/use-practice-round";
+import { practiceTerms } from "../practice/practice-terms";
+import { STORIES, storyOf, type StoryId } from "./stories";
 
-/** The stories that have approved lines, in the row's order. */
-export const STORIES = ["how"] as const;
-export type StoryId = (typeof STORIES)[number];
-
-export function storyOf(id: string | null): StoryId {
-  return (STORIES as readonly string[]).includes(id ?? "") ? (id as StoryId) : "how";
-}
+export { STORIES, storyOf, type StoryId };
 
 const HOME = "/";
 

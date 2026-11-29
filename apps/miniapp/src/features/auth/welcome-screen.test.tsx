@@ -77,6 +77,13 @@ describe("A1 (F33a)", () => {
     expect(app.sent.some((request) => request.authorization !== null)).toBe(false);
   });
 
+  it("signed out: Try a free practice first › links to /practice (F35 AC 6)", async () => {
+    const { app } = await openA1();
+    expect(app.session.getSnapshot().status).toBe("anonymous");
+    const practice = screen.getByRole("link", { name: /Try a free practice first/ });
+    expect(practice.getAttribute("href")).toMatch(/^\/practice\/?$/); // next/link drops the slash in a test
+  });
+
   it("flag on: the telebirr button and its note come first; the phone login is the outlined one", async () => {
     mock.db.config.flags.telebirrLogin = true;
     await openA1();

@@ -1,0 +1,36 @@
+// The practice round's terms (F35): `/config`'s default drop if the app already holds the answer (read from the cache:
+// never a request), else the contract's default drop bundled here (offline, or before `/config` answers).
+import { configQuery, type AppConfig } from "@drop/api";
+import type { Phase } from "@drop/core-ts";
+import type { QueryClient } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+
+export interface PracticeTerms {
+  phases: readonly Phase[];
+  /** Bids each player may make: the ladder's length. */
+  maxBids: number;
+}
+
+/** The contract's default drop (`GET /config` `defaultDrop`: five phases, a ladder of 10), for when the app has none. */
+export const FALLBACK_TERMS: PracticeTerms = {
+  phases: [
+    { fromS: 0, resetS: 300, kind: "WARMUP" },
+    { fromS: 1200, resetS: 180, kind: "HEATING" },
+    { fromS: 2100, resetS: 60, kind: "HOT" },
+    { fromS: 2700, resetS: 30, kind: "FINAL" },
+    { fromS: 3600, resetS: 10, kind: "LAST" },
+  ],
+  maxBids: 10,
+};
+
+/** `/config`'s default drop if the app already has it (read from the cache: never a request), else the bundled one. */
+export function practiceTerms(client: QueryClient): PracticeTerms {
+  const drop = client.getQueryData<AppConfig>(configQuery(api).queryKey)?.defaultDrop;
+  if (!drop || drop.phases.length === 0 || drop.ladderSantim.length === 0) return FALLBACK_TERMS;
+  return { phases: drop.phases, maxBids: drop.ladderSantim.length };
+}
+
+/** Where the round starts in the drop's schedule: the Final phase (0:30 resets), so it lasts about a minute. */
+export function startOf(phases: readonly Phase[]): number {
+  return (phases.find((phase) => phase.kind === "FINAL") ?? phases.at(-1))?.fromS ?? 0;
+}
