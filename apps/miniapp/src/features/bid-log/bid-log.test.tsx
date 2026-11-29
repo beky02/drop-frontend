@@ -94,6 +94,22 @@ describe("G5 the bid log (F31a AC1)", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Last 100 of 412 bids");
   });
 
+  it("each row's time is the server's acceptedAt in Addis time, to the second (06-acceptance §5; F36)", async () => {
+    await open(LOST);
+    await screen.findByRole("heading", { level: 2, name: "Last 50 of 412 bids" });
+    const feed = mock.db.bids[LOST]!;
+    const addis = new Intl.DateTimeFormat("en", {
+      timeZone: "Africa/Addis_Ababa",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    for (const row of rows().slice(0, 3)) {
+      const bid = feed.find((b) => b.seq === Number(row.getAttribute("data-seq")))!;
+      expect(text(row)).toContain(addis.format(new Date(bid.acceptedAt)).replaceAll(" ", " "));
+    }
+  });
+
   it("the end note names the winner and the reset of the winning bid's phase (core-ts over the drop's phases)", async () => {
     // D2's winning bid 70:30 after its start: the Final phase (from 45:00), reset 30 s; it closed 30 s later.
     await open(LOST);

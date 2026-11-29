@@ -117,6 +117,13 @@ describe("H1 Wallet (F34a AC 1)", () => {
     expect(screen.queryByText(/PIN/)).toBeNull();
   });
 
+  it("no withdraw: nothing ever sends money back out (06-acceptance §6; O1)", async () => {
+    await open();
+    expect(screen.getByText("ETB 85")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /withdraw|cash out|send .*telebirr/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /withdraw|cash out|send .*telebirr/i })).toBeNull();
+  });
+
   it("a waiting top-up is never added to the balance", async () => {
     await open((mock) => {
       mock.db.wallet.waitingTopupSantim = 5_000;

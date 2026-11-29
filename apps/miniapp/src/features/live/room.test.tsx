@@ -228,6 +228,30 @@ describe("the live room from the server's state (F06a)", () => {
     expect(assertive?.textContent).toBe("You've been outbid by Meron_19");
   });
 
+  it("becoming the leader is read politely, once both answers agree; outbid empties it (06-acceptance §8; F36)", async () => {
+    world();
+    serve(fake, DROP, [
+      story.snapshot(3411, AT),
+      story.you(3411, AT, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
+    ]);
+    await open();
+    const polite = () => document.querySelector("[data-leading-announcement]");
+    expect(polite()?.getAttribute("aria-live")).toBe("polite");
+    expect(polite()?.textContent).toBe("");
+    const leading = { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    act(() => fake.push(story.you(3412, AT + 4, leading)));
+    await run(150);
+    expect(polite()?.textContent).toBe(""); // the public bid hasn't said so yet (both answers must agree)
+    act(() => fake.push(story.bid(3412, AT + 4))); // Selam_42's (an even seq)
+    await run(0);
+    expect(polite()?.textContent).toBe("You're leading");
+    const outbid = { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    act(() => fake.push(story.you(3413, AT + 6, outbid)));
+    act(() => fake.push(story.bid(3413, AT + 6)));
+    await run(0);
+    expect(polite()?.textContent).toBe("");
+  });
+
   it("the user's leading `you` before their own public bid: locked, no outbid line, then leading (review L1)", async () => {
     world();
     serve(fake, DROP, [
