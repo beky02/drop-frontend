@@ -30,7 +30,11 @@ function useLabel(
   const fee = (santim: number) => noBreak(etb(santim));
   switch (button.state) {
     case "ready":
-      return { label: bidLabel ?? t("bid", { fee: fee(button.feeSantim) }), look: "go", icon: null };
+      return {
+        label: bidLabel ?? t("bid", { fee: fee(button.feeSantim) }),
+        look: "go",
+        icon: null,
+      };
     case "back":
       return {
         label: bidLabel ?? t("bidBack", { fee: fee(button.feeSantim) }),

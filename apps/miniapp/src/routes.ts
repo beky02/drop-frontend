@@ -30,7 +30,7 @@ export const ROUTES = [
     path: "/welcome",
     titleKey: "welcome",
     // A1's h1, in the exported HTML too: the route loops open /welcome signed out (e2e/routes.ts `userFor`). The
-    // consent view's (`welcome.title`, a signed-in user who must consent) is checked by e2e/welcome.spec.ts.
+    // consent view (a signed-in user who must consent) has the same h1 since F35, checked by e2e/welcome.spec.ts.
     headingKey: "auth.title",
     frames: ["V2Auth"],
     task: "F33a",

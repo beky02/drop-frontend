@@ -91,7 +91,10 @@ export function BidFeed({
                   ) : null}
                 </span>
                 {row.note === undefined ? (
-                  <MaskedPhone phoneMask={row.phoneMask ?? null} className="text-micro text-text-3" />
+                  <MaskedPhone
+                    phoneMask={row.phoneMask ?? null}
+                    className="text-micro text-text-3"
+                  />
                 ) : row.note ? (
                   <span className="text-micro text-text-3">{row.note}</span>
                 ) : null}

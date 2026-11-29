@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 // Types only: `window.__dropMocks` (MockControls) and `window.__dropTelebirr` (the mock bridge).
 import type {} from "../packages/api/src/mocks/browser";
 import type {} from "../apps/miniapp/src/lib/mocks";
-import { CONSENT_VERSION } from "../apps/miniapp/src/features/welcome/consent-version";
+// The version `/config` names in the mock world (the app sends `config.consent.currentVersion`, F35).
+import { CONSENT_VERSION } from "../packages/api/src/mocks/areas/me/fixtures";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { FIRST_TIME_USER, LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
@@ -50,9 +51,7 @@ test.describe("the consent view", () => {
       await page.waitForFunction(() =>
         window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
       );
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-        MESSAGES[shows].welcome.title,
-      );
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES[shows].auth.title);
 
       await accept(page, shows);
       await expect(page).toHaveURL(HOME_URL);
@@ -73,7 +72,7 @@ test.describe("the consent view", () => {
     await presetLocale(page, "am", FIRST_TIME_USER);
     await page.goto("/me/wallet/");
     await expect(page).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.am.welcome.title);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.am.auth.title);
 
     await accept(page, "am");
     await expect(page).toHaveURL(/\/me\/wallet\/$/);
@@ -106,7 +105,7 @@ test.describe("the consent view", () => {
       window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
     );
     await page.getByRole("radio", { name: "EN" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.welcome.title);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.title);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     // Before consent the server refuses writes: the choice is local (the mock log lives for one page load, so this
     // is read before the reload).
@@ -115,7 +114,7 @@ test.describe("the consent view", () => {
     // A reload keeps it: the cache wins over /me while consent is pending (F02b C3).
     await page.reload();
     await expect(page).toHaveURL(WELCOME_URL);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.welcome.title);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.title);
 
     await accept(page, "en");
     await expect(page).toHaveURL(HOME_URL);

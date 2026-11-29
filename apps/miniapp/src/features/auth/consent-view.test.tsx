@@ -5,6 +5,7 @@
 import { isIdempotencyKey } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
+import { messages as authCopy } from "@drop/i18n/messages/auth";
 import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -14,7 +15,6 @@ import { createAppQueryClient } from "../../lib/query-client";
 import { SessionGate } from "../../lib/session-gate";
 import { bootApp, memoryStorage, problem } from "../../test/app";
 import { LocaleSync } from "../locale/locale-sync";
-import { CONSENT_VERSION } from "../welcome/consent-version";
 import { useAcceptConsent } from "../welcome/use-accept-consent";
 import { WelcomeRoute } from "./welcome-route";
 
@@ -63,7 +63,11 @@ async function openWelcome(options: Parameters<typeof bootApp>[0] = {}, locale: 
 const consents = () => mock.log.filter((entry) => entry.op === "POST /me/consent");
 const patches = () => mock.log.filter((entry) => entry.op === "PATCH /me/preferences");
 const startButton = () => screen.getByRole("button", { name: /Get started/ });
-const adultBox = () => screen.getByRole("checkbox", { name: "I'm 18 or older" });
+const adultBox = () => screen.getByRole("checkbox", { name: /^I'm 18 or older/ });
+/** A1's title in Amharic, from the messages (never retyped). */
+const AM_TITLE = authCopy.am.title;
+/** The version the server names (the mock's `/config` `consent.currentVersion`). */
+const version = () => mock.db.config.consent.currentVersion;
 /** The Idempotency-Key of every consent request that left the app (incl. those the test answered itself). */
 const sentKeys = (app: App) =>
   app.sent
@@ -99,28 +103,30 @@ function holdConsent() {
 }
 
 describe("the consent view — accepting", () => {
-  it("shows the six rules, the privacy note and the 18+ box; Get started is locked until the box is ticked", async () => {
+  it("V2's lines only (F35): A1's title and two facts, A4's 18+ tick; Get started is locked until it's ticked", async () => {
     const { app } = await openWelcome();
-    const heading = screen.getByRole("heading", { level: 1, name: "Welcome to DROP" });
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "Win real prizes in live drops",
+    });
     expect(document.activeElement).toBe(heading); // read first by a screen reader (review A3)
-    expect(screen.getByRole("list")).toHaveAttribute("role", "list"); // kept by Safari/VoiceOver (review A1)
-    const rules = screen.getAllByRole("listitem").map((item) => item.textContent);
-    expect(rules).toEqual([
-      "1Join before the drop starts · each drop shows its entry fee",
-      "2Each bid restarts the clock",
-      "3Each bid costs a bit more",
-      "4Last bidder takes it home",
-      "5Clock shrinks 5:00 → 0:30",
-      "6Cancelled = every birr back",
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "The last bid before 0:00 wins the prize",
+      "Every bid is on public record",
     ]);
-    expect(
-      screen.getByText("Your number stays private: other bidders never see it in full."),
-    ).toBeInTheDocument();
-    // What the tap means comes before the button in reading order (review A2).
-    const note = screen.getByText("By tapping Get started you accept these rules.");
-    expect(
-      note.compareDocumentPosition(startButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(adultBox()).toHaveAccessibleName(
+      "I'm 18 or older, and I accept DROP's Terms and Privacy.",
+    );
+    // V1's rules (two had become false), subtitle, privacy note and "you accept these rules" are gone.
+    for (const gone of [
+      /Join before the drop starts/,
+      /Clock shrinks/,
+      /How drops work/,
+      /right inside telebirr/,
+      /stays private/,
+      /accept these rules/,
+    ])
+      expect(screen.queryByText(gone)).toBeNull();
     expect(adultBox()).not.toBeChecked();
     expect(startButton()).toHaveAttribute("aria-disabled", "true");
 
@@ -158,7 +164,7 @@ describe("the consent view — accepting", () => {
     expect(consents()).toHaveLength(1);
     const [consent] = consents();
     expect(consent!.status).toBe(204);
-    expect(consent!.body).toEqual({ version: CONSENT_VERSION, isAdult: true });
+    expect(consent!.body).toEqual({ version: version(), isAdult: true });
     expect(isIdempotencyKey(consent!.idempotencyKey)).toBe(true);
     // Then on (Home without a next=), and /me is fetched again (invalidated, never patched).
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
@@ -166,6 +172,18 @@ describe("the consent view — accepting", () => {
       expect(mock.log.filter((entry) => entry.op === "GET /me").length).toBeGreaterThan(meBefore),
     );
     expect(patches()).toEqual([]);
+  });
+
+  it("sends the version /config names (request 009), not a bundled one: a new rules version is accepted", async () => {
+    mock.db.config.consent.currentVersion = "2026-12-01";
+    mock.db.me.currentConsentVersion = "2026-12-01";
+    const { app } = await openWelcome();
+    fireEvent.click(adultBox());
+    fireEvent.click(startButton());
+    await waitFor(() => expect(app.session.getSnapshot().consentRequired).toBe(false));
+    expect(consents().map((entry) => [entry.status, entry.body])).toEqual([
+      [204, { version: "2026-12-01", isAdult: true }],
+    ]);
   });
 
   it("a double tap is one request", async () => {
@@ -205,7 +223,7 @@ describe("the consent view — accepting", () => {
     fireEvent.click(startButton());
 
     expect(await screen.findByRole("alert")).toHaveTextContent("You're offline");
-    expect(mock.db.me.consentVersion).toBe(CONSENT_VERSION); // done on the server, unknown here
+    expect(mock.db.me.consentVersion).toBe(version()); // done on the server, unknown here
     expect(app.session.getSnapshot().consentRequired).toBe(true);
 
     await pastTapLatch();
@@ -313,9 +331,7 @@ describe("useAcceptConsent (review SEC1)", () => {
     act(() => result.current.accept(true));
     await waitFor(() => expect(app.session.getSnapshot().consentRequired).toBe(false));
     // One request in all: accept(false) sent nothing.
-    expect(consents().map((entry) => entry.body)).toEqual([
-      { version: CONSENT_VERSION, isAdult: true },
-    ]);
+    expect(consents().map((entry) => entry.body)).toEqual([{ version: version(), isAdult: true }]);
   });
 });
 
@@ -323,12 +339,14 @@ describe("the consent view — the language switch", () => {
   it("changes the screen at once before consent, and is sent with PATCH /me/preferences right after the 204", async () => {
     mock.db.me.preferences.locale = "am";
     const { app } = await openWelcome({}, "am");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("እንኳን ወደ DROP በደህና መጡ");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(AM_TITLE);
     const group = screen.getByRole("radiogroup", { name: "ቋንቋ" });
     expect(group).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "EN" }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Welcome to DROP");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Win real prizes in live drops",
+    );
     expect(screen.getByRole("radio", { name: "EN" })).toHaveAttribute("aria-checked", "true");
 
     fireEvent.click(adultBox());
