@@ -145,3 +145,13 @@ they exist. TODO(am-review):
 | Q9 | quality (+ security note) | MINOR | the story's close by `history.length` can leave the app | follow-up: `?from=` from in-app links |
 
 Notes: security PASS (the consent version's tie to the text is the owner's call, request 009); money: Done's "All 10 bids" and the result's "Each bid ETB 2–40" are both approved lines; spec-verifier: waiting on the user's tool approval when the fixes went in.
+
+## Final verify (under the lock, 29 Nov, HEAD 8c37c601 with main 692e86a merged)
+`pnpm verify`: PASS (exit 0) — check, build, size, live e2e 31, `build:mock`, static e2e 873 + 1 flaky
+(`live-demo › every next-bid answer…`, passed on its retry), dev e2e 2. Sizes (gzipped first load): `/` 282.37 kB,
+`/drop/live` 284.18, `/practice` 266.07, `/practice/quiz` 266.05, `/practice/done` 265.74, `/practice/live` 275.33,
+`/story` 264.93, `/welcome` 267.06.
+Before it went green: main's F34c had moved `useDefaultDrop` to `config/` (fixed, ca84beb); the smoke check wanted
+`/story`'s heading in the exported HTML (fixed: the fallback renders "how", 8c37c601); and two runs at load ~10–13
+(another checkout's `pnpm dev` and other work on the machine) timed out in `live-demo` and `live-socket` (the room's
+socket never reached the fake live server). Those specs passed alone (54/54) and in the green run.
