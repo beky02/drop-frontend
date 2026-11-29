@@ -63,9 +63,9 @@ export function bidAnswerOf(outcome: BidOutcome): BidAnswer {
     case "FLAG_OFF":
       return unanswered ? { kind: "unknown" } : { kind: "flagOff" };
     case "UNKNOWN":
-      // A server's 5xx never says "not charged": without Retry-After it may have committed the bid, and with it (the
-      // busy 503, 0.13.20: not decided within the ceiling) it is a timeout, which O26 keeps `liveRoom.refused` from
-      // (F31b, the PM). Only a refusal inside the client (no status: nothing was sent) is "not placed".
+      // A server's answer without a contract code (any status: a 5xx without Retry-After may have committed the bid; the
+      // busy 503, 0.13.20: not decided within the ceiling, is a timeout, which O26 keeps `liveRoom.refused` from; F31b,
+      // the PM) never says "not charged". Only a refusal inside the client (no status: nothing was sent) is "not placed".
       if (problem.status !== undefined) return { kind: "unknown" };
       return unanswered ? { kind: "unknown" } : { kind: "failed" };
     case "CONSENT_REQUIRED":

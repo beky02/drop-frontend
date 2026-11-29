@@ -325,6 +325,19 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(bids(room)).toHaveLength(2); // no third send
     });
 
+    it("a busy 503, then the resend refused without a 409 (a long 429): still 'couldn't confirm', never 'not charged' (review L1)", async () => {
+      const room = await open();
+      room.use("bid:RATE_LIMITED", { retryAfterS: 60, once: true }); // the resend's answer
+      room.use("bid:INTERNAL", { status: 503, retryAfterS: 1, once: true }); // the first's
+      await tap();
+      await run(1_000);
+      const sent = bids(room);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]!.idempotencyKey).toBe(sent[0]!.idempotencyKey);
+      expect(spoken(toast())).toContain("We couldn't confirm your bid.");
+      expect(spoken(toast())).not.toContain("weren't charged");
+    });
+
     it("bid:LOST: the resend gets the stored 201 back, one bid placed and charged once", async () => {
       const room = await open();
       room.use("bid:LOST", { once: true });

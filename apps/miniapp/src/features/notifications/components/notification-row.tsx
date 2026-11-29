@@ -7,6 +7,7 @@
 // nothing (plan D3). Every amount is the API's santim through `formatEtb()` (rule 3).
 import type { Schemas } from "@drop/api";
 import { useDateLine, useFormatDate, useFormatEtb, useT } from "@drop/i18n";
+import { noBreak } from "@drop/ui";
 import Link from "next/link";
 import { useCallback } from "react";
 import { dropHref, type DropPath } from "../../../lib/links";
@@ -107,7 +108,7 @@ export function useNoticeView(): (notice: Notice, nowMs: number) => NoticeView {
             icon: "refund",
             title:
               params.amountSantim !== undefined && params.amountSantim > 0
-                ? t("refund", { product, refund: etb(params.amountSantim) })
+                ? t("refund", { product, refund: noBreak(etb(params.amountSantim)) })
                 : t("cancelled", { product }),
             sub: null,
             href: "/me/transactions/?group=REFUND",

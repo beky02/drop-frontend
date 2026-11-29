@@ -46,7 +46,7 @@ function show(notice: Notice, locale: "en" | "am" = "en", onOpen = vi.fn()) {
   );
   return { ...view, onOpen };
 }
-const text = () => document.querySelector("li")!.textContent!.replaceAll(" ", " ");
+const text = () => document.querySelector("li")!.textContent!.replaceAll("\u00a0", " ");
 
 describe("NotificationRow (F32a AC 1)", () => {
   const EN: Record<Notice["type"], [title: string, sub: string | null]> = {
@@ -80,6 +80,11 @@ describe("NotificationRow (F32a AC 1)", () => {
       else expect(lines.replace(title, "")).not.toContain(" · ");
       unmount();
     }
+  });
+
+  it("the refund's amount never splits from its ETB (a no-break space, design D1)", () => {
+    show(of("DROP_CANCELLED"));
+    expect(document.querySelector("li")!.textContent).toContain("ETB\u00a015");
   });
 
   it("a cancelled drop with nothing to refund (amountSantim 0, a free entry with no bids) names no amount (request 023)", () => {
@@ -123,7 +128,9 @@ describe("NotificationRow (F32a AC 1)", () => {
       const link = screen.getByRole("link");
       expect(link).toHaveAttribute("href", href);
       // Named by all its text (WCAG 2.5.3): the title is in the link's name.
-      expect(link).toHaveAccessibleName(expect.stringContaining(EN[type][0]));
+      // A space in the title may be the amount's no-break one (the refund's "ETB 15").
+      const title = EN[type][0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll(" ", "[ \u00a0]");
+      expect(link).toHaveAccessibleName(new RegExp(title));
       const click = new MouseEvent("click", { bubbles: true, cancelable: true });
       fireEvent(link, click);
       expect(onOpen).toHaveBeenCalledWith(notice);
