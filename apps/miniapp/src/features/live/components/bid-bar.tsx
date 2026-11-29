@@ -166,7 +166,9 @@ export function BidBar({
                     <span>{practice.status}</span>
                   </p>
                 ) : null}
-                <p className="text-center text-caption text-text-2 tabular-nums">{practice.spend}</p>
+                <p className="text-center text-caption text-text-2 tabular-nums">
+                  {practice.spend}
+                </p>
               </>
             ) : null}
             {spend ? <SpendLine spend={spend} /> : null}
