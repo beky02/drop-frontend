@@ -63,6 +63,7 @@ touch. Proposed for F12. Not decided yet.
 | F34c | the six-reviewer panel | contract **BLOCKER** (a test fixture with fields the contract doesn't allow); MAJORs (Help decided before sign-in finished; a failed drop read quietly dropped the drop) | the commits after the panel on `task/F34c-help` (to fe28d2e), each proven red then green; also not reviewed: the 0.13.23 sync and its mock change, the dev phone placeholder fix, the smoke step, the visitor's return path. Re-review: contract on `mocks/areas/support/**`, quality on `features/help/**` |
 | F35 | the six-reviewer panel | 5 MAJORs (the clock flashing 0:31 / Hot after a tap; rounds with no bot bid; the Watch step's tones; the money test's exact amounts; one more) | the commits after the panel on `task/F35-practice` (to 430abbe), each proven red then green; not re-reviewed. Re-review: live-clock on `packages/practice/**` and the room's practice props, design on `features/practice/**` |
 | F25b | the six-reviewer panel | MAJOR (Help showed the default drop's figures when the drop's read failed; three reviewers) | `50d8509`, `c7355df`, each proven red then green; not re-reviewed. Re-review: quality on `features/help/**`, live-clock on `lib/live-demo/sim.ts` and `packages/live` samples |
+| F30d | the six-reviewer panel | MAJORs L1 (an old deadline called a running drop "ended"), M1 (a PAUSED row resumed on the socket kept Bid back at 0:00), Q1 (overdue tests ran with a zero clock offset), D1 (the am cancelled chip wrapped) | `06dd9f1` and after, each proven red then green; not re-reviewed. Re-review: live-clock and money on `features/my-drops/use-overdue.ts` |
 
 ## 2. Waiting on someone outside this repo
 
@@ -232,7 +233,7 @@ touch. Proposed for F12. Not decided yet.
   the 200/201. A sign-up that failed 409/422 leaves the token usable; a token another key used answers 400. A 503'd
   verify counts as a check (429), never a wrong try. Check F33's A3/A4 retry logic and the auth mocks' 503 against it.
   Request 020 stays `accepted` until B21j (the leave, the top-up).
-- [ ] **→ F30d: sync 0.13.24** (drop-backend main 6f05447, B22b part 1): `GET /me/drops` served (session, not consent);
+- [x] **→ F30d: sync 0.13.24** (done, merged cb62143) (drop-backend main 6f05447, B22b part 1): `GET /me/drops` served (session, not consent);
   `MyDropRow.product.image` required (request 021 answered); 422 on another tab's, malformed or >200-char cursor;
   B22b's other rows now read B22d; a new B25 pending row `MyDropRow.postponedFromStartAt`. A 0.13.23 API answers 404,
   so the synced mini-app ships with this API or after it.

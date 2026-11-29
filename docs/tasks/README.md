@@ -66,6 +66,11 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **PM, 29 Nov 2026 (F30d):** merged into local main cb62143 (not pushed), contract **0.13.24**, `pnpm check` green;
+  its final verify passed (static 876, live 31, no flaky) and the real-backend smoke 18/18 with F32b left out (the seed
+  winner's daily code cap). After the 18:27 reboot the shell's PATH put an old Node 20.9 (`/usr/local/bin`) before
+  Homebrew's Node 26: the root vitest step needs Node ≥ 22.18 (`styleText`), so run with `/opt/homebrew/bin` first.
+  Lane A next: the 0.13.25 auth-retry fix.
 - **PM, 29 Nov 2026 (F38):** merged into local main 254e302 (not pushed), `pnpm check` green once the main checkout's
   untracked `packages/ui/storybook-static/` (a 25 Nov Storybook build, no longer ignored) was moved aside; a checkout
   with that folder must delete it. Its final verify passed first try. Lane B starts F36 part 2 (V1's removal); lane A
@@ -259,7 +264,7 @@ Owner's notes:
 | [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
 | [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |
 | [F30c](F30c/spec.md) | The handle change (split from F30b) | — | F30b | done |
-| [F30d](F30d/spec.md) | My drops on the real backend (sync contract 0.13.24, request 021) | V2MyDrops, V2MyDropsFinished, V2MyDropsEmpty | F30b, F25b | todo |
+| [F30d](F30d/spec.md) | My drops and Home's Your drops on the real backend (contract 0.13.24, request 021 synced) | V2MyDrops, V2MyDropsFinished, V2MyDropsEmpty | F30b, F25b | done |
 | [F31](F31/spec.md) | Bid log, share sheet, Winners (F31a, F31b done) | A8BidLog, V2Share, V2Winners | F27, F29 | done |
 | [F31a](F31a/spec.md) | Bid log (G5) and Winners (G3) | — | F27, F29 | done |
 | [F31b](F31b/spec.md) | Share sheet (G6) and the join tick by entryFeeAcknowledged (contract 0.13.21) | — | F31a | done |
