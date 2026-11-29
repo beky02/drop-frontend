@@ -1,7 +1,7 @@
 ---
 id: F31b
 title: "Share sheet (G6) and the join tick by entryFeeAcknowledged"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F31a]
 lane: A # split from F31 at its plan gate (28 Nov 2026)
 backend: [B19, B23]

@@ -24,13 +24,15 @@
 | `pnpm build` (in the smoke) + `pnpm size` | PASS: `/drop` **281.18 kB** (+2.4 on F31a's), `/drop/joined` **271.22 kB** (+4.0), `/drop/result` 274.87 (+0.8), `/me/notifications` 266.64 (+0.7), `/drop/live` 282.46 (+0.6) |
 | mock build + `playwright --project=static` share, notifications, detail, live-socket | PASS 77/77; share + notifications again after the weekday 24/24 |
 | `pnpm smoke` (drop-backend :8000, `make seed-drop`, `DROP_PORT_BASE=4173`) | PASS **15/15**: the new inbox step (H3's live read; the seed's winner outbids the new account; the OUTBID notice in `GET /me/notifications` within ~1 s and on H3) after drop-backend restarted its worker (it ran pre-B22a code) |
+| **final `pnpm verify`** (main merged at 827beda, under the lock) | attempt 1: 800 passed, `live-room.spec.ts › live-joined-toast-am` failed on its run and its retry (the known timing flake: alone it passes most runs, fails under parallel load; nothing of F31b on the live join's path); **attempt 2: PASS** — live **36**, static **801**, dev **2**, no flaky; sizes `/drop` 281.26 kB, `/drop/joined` 271.31, `/drop/result` 274.89, `/me/notifications` 266.7, `/drop/live` 282.5 |
+| `pnpm smoke` after the review fixes | 14/15: every F31b step green (the inbox step now outbids with a second new account); **F32b's step** (unchanged) refused at sign-in — drop-backend's per-number daily code cap for the seed winner's number (+251900000005), used up by this task's probes and repeated runs; it clears within 24 h |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | F31 4 | PASS | `share-link.test.ts` (5), `share.test.tsx` (5): encoded links, no link/button without a code or a bare host or off-status, signed out without the sharer line, no share read, Copy link's status, the handle in neither |
 | F31 5 | PASS | `e2e/share.spec.ts`: 4 states × en, am; Share opens `?sheet=share`, Escape closes it with the focus on Share. The result's sheet dropped (Q1) |
-| F31 9 | PASS (lean) | the gate above; the final `pnpm verify` after the review fixes |
+| F31 9 | PASS | the final `pnpm verify` above (attempt 2) |
 | 1 | PASS | `drop-detail.test.tsx` › the tick gates Pay (body reaches the server; "Asked only on your first join"), acknowledged → no tick, ENTRY_FEE_ACK_REQUIRED → the tick; `use-join.test.tsx` (the body always sent when ticked) |
 | D8 | PASS | `join.test.ts` › the replay with or without the body; 422 before 404 |
 | D9 | PASS | `notification-row.test.tsx` › the refund line, 0 → no amount; the smoke's inbox step |
@@ -134,6 +136,10 @@ By script from the handoff (`docs/handoff/i18n/am.json` `share.*`, samples → p
 ተመልሷል" (the amount formatted at render).
 
 ## Gaps
+- `live-room.spec.ts › live-joined-toast-*`: the known timing flake failed the first final verify (its run and retry);
+  green on attempt 2. Its first error: the room's URL not reached within 5 s after Pay, under load.
+- The smoke's F32b step waits for drop-backend's per-number daily code cap on the seed winner's number to clear (this
+  task's probes used it up); F32b's code is unchanged.
 - **The inbox on drop-backend:** the first smoke run found no notices at all: drop-backend's worker (`arq … --watch
   app`) had run since before B22a's merge, and arq's watch mode never re-imports the code (told drop-backend's PM; its
   stack was restarted at 01:51). After the restart: 15/15.
