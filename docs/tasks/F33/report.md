@@ -21,6 +21,15 @@ logout): `docs/tasks/F33a/report.md`. This file covers parts 2–3 (A2, A3, A4) 
   copy answers (six am lines are `TODO(am)`, so six am screenshots fail `checkScreen()` until then).
 - **Not done**: telebirr login and linking (phase 2), voice codes (off), log out of every device.
 
+## Automated gate (lean, before review; parts 1–3)
+| check | result | command |
+|---|---|---|
+| typecheck, lint, i18n, format, contract types, static source | PASS | `pnpm check` steps (its unit step: two load timeouts in untouched files, both green alone and in full: `handle-sheet.test.tsx` + `money-actions.test.tsx` 80/80) |
+| unit, touched areas | PASS | `vitest run src/features/auth src/features/handle src/features/me src/lib` (496), `packages/api` (1641) |
+| live build, size | PASS: largest `/drop/live` 284.20 kB, `/drop` 282.97, `/` 281.60, `/me` 278.37; `/welcome` 266.79, `/signup` 266.65, `/login/code` 266.27, `/login` 266.25 (limit 300, stop 290) | `pnpm build && pnpm size` |
+| e2e, auth area | PASS 38/38 (A1, A2, A3, A4 in en + am, the flows) | `playwright test e2e/auth.spec.ts --project=static` |
+| e2e, the loops and welcome | PASS (smoke 72, routes/messages/welcome 246 before parts 2–3; smoke, routes, messages 213 + 72 after) | `playwright test e2e/{smoke,routes,messages,welcome}.spec.ts` |
+
 ## Copy (the owner, 29 Nov 2026; money-copy.md on main d5e1934)
 The handoff's lines are copied by key, by script; the four number swaps (`resendIn`, `expiry`, `cdHelpBad`,
 `nickHelp`) were made by script on the handoff's text in both languages. The new lines' Amharic was drafted by the lane
