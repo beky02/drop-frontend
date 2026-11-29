@@ -35,6 +35,7 @@ import { LedgerRowView } from "../transactions/components/ledger-row";
 import { ReceiptIcon } from "../transactions/components/receipt-icon";
 import { groupLedger } from "../transactions/ledger-groups";
 import { useBalanceText } from "./balance-text";
+import { BackLink } from "../../lib/back";
 
 export interface WalletDeps {
   api?: ApiClient;
@@ -127,7 +128,7 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
   }
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
+      <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-col gap-s-5 px-page-x pt-s-2 pb-s-10">{body}</main>
     </div>
   );

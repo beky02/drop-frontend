@@ -27,6 +27,7 @@ import { ShellLink } from "../../shell/shell-link";
 import { NotificationRow, type Notice } from "./components/notification-row";
 import { NotificationsTabs } from "./components/notifications-tabs";
 import { useMarkRead } from "./use-mark-read";
+import { BackLink } from "../../lib/back";
 
 export interface NotificationsDeps {
   api?: ApiClient;
@@ -69,7 +70,7 @@ function Frame({
   const router = useRouter();
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      <BackBar title={t("title")} backTo="/me/" right={right} Link={ShellLink} />
+      <BackBar title={t("title")} backTo="/me/" right={right} Link={BackLink} />
       <main className="flex flex-col gap-s-5 px-page-x pt-s-2 pb-s-10">
         <NotificationsTabs
           tab={tab}
