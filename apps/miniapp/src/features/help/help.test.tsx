@@ -80,7 +80,8 @@ const RECEIPTS = ["3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601", "3f1c2b4a-5d6e-4f70-8a
 const myState = (bids: string[] | null) => (path: string) =>
   /^\/drops\/[^/]+\/me$/.test(path)
     ? Response.json({
-        // Typed (contract review C1): `MyBidReceipt` holds exactly these fields.
+        // Typed (contract review C1): `MyBidReceipt` holds exactly these fields. The receipt's own type is on the map's
+        // callback: `satisfies` on the outer object doesn't check a literal built inside `.map()` (F12a C1).
         isRegistered: true,
         entryPaidSantim: 1000,
         bidsUsed: 2,
@@ -92,7 +93,7 @@ const myState = (bids: string[] | null) => (path: string) =>
         ...(bids === null
           ? {}
           : {
-              bids: bids.map((bidId, i) => ({
+              bids: bids.map((bidId, i): Schemas["MyBidReceipt"] => ({
                 bidId,
                 seq: 10 + i,
                 bidNumber: i + 1,

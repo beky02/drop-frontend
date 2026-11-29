@@ -36,8 +36,8 @@ const BASE = "https://drop.invalid";
 
 /**
  * `next` from the URL, only when it is one of the app's own routes (F33a D6): its path and query, else null. Never
- * another origin (`//host`, `/\host`, a scheme, a control character the URL parser drops), never a sign-in page (no
- * loop), never anything outside routes.ts.
+ * another origin (`//host`, `/\host`, a scheme, a control character the URL parser drops), never a path that resolves
+ * to `//`, never a sign-in page (no loop), never anything outside routes.ts.
  */
 export function safeNext(value: string | null): string | null {
   if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
@@ -49,6 +49,8 @@ export function safeNext(value: string | null): string | null {
   }
   const path = normalise(url.pathname);
   if (url.origin !== BASE || !ROUTE_PATHS.has(path) || SIGN_IN_PAGES.has(path)) return null;
+  // Its dots resolved, `/.//` is `//`: Home by its normalised path, but no route the router can take (F12a SEC1).
+  if (url.pathname.startsWith("//")) return null;
   return `${url.pathname}${url.search}`;
 }
 

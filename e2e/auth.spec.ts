@@ -120,6 +120,8 @@ test.describe("the phone login, end to end", () => {
     await page.goto("/login/");
     await page.getByRole("textbox", { name: MESSAGES.en.auth.phLabel }).fill(NEW_NUMBER);
     await page.getByRole("button", { name: MESSAGES.en.auth.send }).click();
+    // A3 first: until it opens, the only textbox is A2's number (F12a: flaky under load, the code typed there).
+    await expect(page).toHaveURL(/\/login\/code\//);
     await page.getByRole("textbox").fill("123456");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.pfTitle);
     await page.getByRole("textbox", { name: MESSAGES.en.auth.nickL }).fill("Abebe_7");

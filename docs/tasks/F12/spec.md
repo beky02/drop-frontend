@@ -10,6 +10,11 @@ touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper
 touches_security: true # true → security-reviewer
 ---
+> **29 Nov 2026, split at the plan (the PM):** F12 is the parent of [F12a](../F12a/spec.md) (the combined re-review of
+> BACKLOG §1, now, lane A), [F12b](../F12b/spec.md) (devices, telebirr UAT, the real-backend journeys; after F11) and
+> [F12c](../F12c/spec.md) (the re-review's MAJOR-only rows, after F12a). F36 covered axe, TODO(am), reduced motion,
+> the size-limit and the nginx `try_files` config.
+>
 > **25 Nov 2026 (V2 plan):** after F36: its non-device parts are in F36, the device and real-backend runs stay here.
 
 # F12 — Hardening

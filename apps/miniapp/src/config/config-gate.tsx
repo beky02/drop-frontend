@@ -52,7 +52,7 @@ export function ConfigGate({
     if (answered <= APP_BUILD || inLiveRoom()) return;
     const needed = answered;
     // A tab that can't remember what it reloaded for never reloads: the next load would reload again, forever (a
-    // WebView with storage off or blocked, or a write that fails).
+    // WebView with storage off or blocked, or a write that fails or is dropped silently: read back, F12a Q1).
     const store = storage();
     if (!store) return;
     let last: string | null;
@@ -60,6 +60,7 @@ export function ConfigGate({
       last = store.getItem(RELOADED_FOR_KEY);
       if (last === String(needed)) return;
       store.setItem(RELOADED_FOR_KEY, String(needed));
+      if (store.getItem(RELOADED_FOR_KEY) !== String(needed)) return;
     } catch {
       return;
     }
