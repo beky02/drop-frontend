@@ -61,3 +61,10 @@ touches_security: true # the share url (bare host, https only); the sharer line 
 F31's 4, 5 and 9, plus:
 1. `join.test.tsx` (or `use-join.test.tsx`): live mode — the body sent; an acknowledged account sees no tick; a 409
    ENTRY_FEE_ACK_REQUIRED shows it.
+
+## Notes
+- **The owner's answers (29 Nov 2026, via the PM):** Share only on a SCHEDULED drop (Detail, You're in's "Invite a
+  friend"); hidden while LIVE or PAUSED, once ended or cancelled, and on the result, which keeps its Copy link. So
+  **F31 AC 5's `/drop/result?sheet=share` drops out**: the share e2e runs over Detail (signed in and out) and You're in.
+  The shared message's `{when}` is an absolute day, en and am from the same date formatter (`shareDay`); the preview
+  card keeps the app's date line. A free scheduled drop has no Share either (both approved lines name the entry).
