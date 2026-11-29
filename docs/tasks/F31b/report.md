@@ -70,6 +70,62 @@ with the refund line.
 | share-link, share › Share only where it may | Share on a live drop → 2 failed |
 | share › Copy link copies the link alone | the message copied too → 1 failed |
 | share › the worth from the API | the entry in its place → 1 failed |
+| notification-row › the refund's amount never splits (D1) | written first: failed (a plain space); green with `noBreak` |
+| room-bid › a busy 503, then a 429 on the resend (L1) | written first: failed ("You weren't charged."); green with the fix |
+| share › no Share until /config answers (C1) | the gate removed → 1 failed |
+| share › the drop's own entry in en and am; no worth without a price (M1, M2) | a constant entry → 1 failed; the worth shown when null → 1 failed |
+| share › the absolute day with its weekday (Q2 of the owner) | the old `startsAt` format → 1 failed |
+| e2e (manual) › a stale fake server holds the port (the PM's fail fast) | Playwright stops in 2 s: "restart pnpm dev" (was a 60 s timeout) |
+
+## Review findings
+Panel: spec-verifier, quality-reviewer, design-match, money-reviewer, contract-keeper, security-reviewer,
+live-clock-reviewer (spec, quality, money, contract, security: PASS; design-match: FAIL on D1; live-clock: FAIL on L1).
+Fixes: `9cc10f6` (the MAJORs), `3da1650` (the MINORs), each proven by a break (Tests proven).
+
+| id | reviewer | sev | summary | decision |
+|---|---|---|---|---|
+| D1 | design | MAJOR | the inbox's refund amount split across lines ("ETB" / "15") | fixed: `noBreak`; a test asserts the no-break space (red first); the row test's NBSP normaliser had been a no-op (F32a's) |
+| L1 | live-clock | MAJOR | after a busy 503, a resend never sent (a hidden WebView, offline) or refused without a 409 still said "You weren't charged." | fixed: any server 5xx marks the tap (`use-bid.ts`), so only a 409 stays definite; a 503-then-429 room test (red first) |
+| C1, Q1 | contract, quality | MINOR | before `/config` answered, the share link used the fallback's example host | fixed: no link (no Share) until `fromServer`; V1 too; a held-`/config` test |
+| Q3 | quality | MINOR | You're in re-rendered every minute for the preview; a hook inside an argument | fixed: the preview owns its minute clock (`serverOffsetMs` prop); `useConfig` hoisted |
+| L2 | live-clock | MINOR | the reminder's promise read the phone's clock before the pong | fixed: no promise until the offset is known (Detail and You're in) |
+| M1, M2, Q2 | money, quality | MINOR | no test for a null worth, the whole when-line, Amharic, another fee; absences checked without Detail rendered | fixed: one test (ETB 25, en and am, no worth); the no-Share cases check Detail's title first |
+| D2, D3 | design | MINOR | the badge tile a circle; the sub-line far from the title, the label 6 px from the card | fixed: `rounded-sm`; `-mt-s-3`; `mt-s-5` |
+| D6, S3 | design, spec | MINOR | no copy-failed screen; the plan's screen names | fixed: `share-copy-failed` en + am; the plan's table |
+| Q8, L4 | quality, live-clock | MINOR | the fingerprint missed core-ts and the ports script | fixed (and a sync now marks `pnpm dev` stale, by design: restart it after one) |
+| PM | the PM | — | a stale reused server should fail fast with "restart pnpm dev" | done: Playwright's own fake server (`FAKE_LIVE_STRICT=1`) exits at once on a stale holder (2 s, not the 60 s timeout) |
+| Q6, S1, Q7, C2, C3, S4 | quality, spec, contract | MINOR | stale "Q1 pending"; `fingerprint`'s doc under the wrong function; the fixture's refund comment; the 422-before-404 source; a file outside the Files list | fixed |
+| S5 | spec | MINOR | a free scheduled drop gets no Share | kept (the PM, 29 Nov): no approved free wording; **owner follow-up** |
+| S6 | spec | MINOR | "Fri, Nov 28, 7:30 PM" vs the owner's example "Fri 28 Nov" | kept (the PM, 29 Nov): the app's own date order in each language |
+| S7 | spec | MINOR | "Link copied" a status line in the sheet, not a toast | kept (the PM, 29 Nov): announced, and a toast would sit under the modal |
+| S2 | spec | MINOR | one mock DROP_CANCELLED, not two | the plan reworded: the 0 case is the row test's |
+| Q4 | quality | MINOR | `setSharing` repeats Detail's addressed-sheet code | follow-up: one `useAddressedSheet` in `lib/` (outside owns) when the waiting room's sheet comes |
+| Q5 | quality | MINOR | `shareQuery` has no caller left | rejected here: F31's spec leaves its removal to F36 |
+| Q9 | quality | MINOR | a third copy of the DROP mark | follow-up: a kit `DropMarkIcon` (`packages/ui`, outside owns) |
+| D4 | design | MINOR | the am message runs the date into the time ("29 12:59") | native review (the am date formatter's own output) |
+| D5 | design | MINOR | en footer: "telebirr ·" / "DROP" and a lone "you" wrap | follow-up (the board predicted the two-line wrap) |
+| L3 | live-clock | MINOR | no test of the reminder flipping while the screen stays open | follow-up |
+
+Notes: the bid's 503 copy is O26's product rule, stricter than the contract ("nothing stored"); the security review
+found nothing; the message field has no length cap (a follow-up, UX).
+
+## Deviations from the design
+- "Link copied" is a status line inside the sheet, not a toast (S7, the PM).
+- The kit Sheet's title size, overlay and header row over the board's (05 and tokens rank above the frames).
+- The three app names render as names, not i18n keys (the i18n check wants Ethiopic in every am line).
+- The result has no share sheet (the owner's Q1); its Copy link stays.
+
+## Contract requests
+None. Optional for drop-backend: write the join's 422-before-404 order into the operation's 422 description (C3).
+
+## Follow-ups
+- A free scheduled drop's Share needs approved free wording (owner, S5).
+- `useAddressedSheet` in `lib/` (Q4); a kit `DropMarkIcon` (Q9); the en footer's wrap (D5); a reminder-flip test (L3);
+  the message field's length cap; the waiting room's reminder line (contract-keeper C4: `features/wait`).
+- From the sync's review: the inbox's 60 s refetch (C8), the mock cursor's tab (C9), the shell's `?? 0` for the unread
+  count (C6); the mock's `refundedSantim` null for a non-player on a cancelled drop (contract-keeper C2, pre-existing).
+- **After F31b merges:** the main checkout's `pnpm dev` fake server runs pre-F31b code, so Playwright will refuse it
+  and say "restart pnpm dev": restart it before main's verify.
 
 ## Amharic lines derived (for the native review, TODO(am-review))
 By script from the handoff (`docs/handoff/i18n/am.json` `share.*`, samples → placeholders): `share.title`, `sub`, `seeL`,

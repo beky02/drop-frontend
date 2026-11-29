@@ -62,7 +62,7 @@ row gets its approved refund amount (request 023, 0.13.19), and the 0.13.21 remi
 - **D9 The inbox** (request 023, contract-keeper C1, C2): `notifications.refund` becomes money-copy's full approved line
   ("{product} drop was cancelled · {refund} is back in your balance", the amount formatted at render; Amharic copied
   from money-copy by script); 0 or no amount → the first half (the existing line, under a new key `cancelled`). The mock's
-  DROP_CANCELLED carries `amountSantim` (one refund, one 0). The "Coming soon" branch (C7) can't happen any more: it
+  DROP_CANCELLED carries `amountSantim` (the 0 case in the row's test). The "Coming soon" branch (C7) can't happen any more: it
   goes with its string and tests. The smoke reads the inbox on drop-backend: the new account outbid by the seed's winner
   gets an OUTBID row in the app.
 - **D10 Reminders** (C4, C5): "We'll text you 15 minutes before" (You're in) and Detail's "· we'll remind you" only
@@ -70,7 +70,8 @@ row gets its approved refund amount (request 023, 0.13.19), and the 0.13.21 remi
   waiting room's line (`features/wait`) is lane-free follow-up.
 
 ## Design
-- `features/share/{share-link.ts, share-sheet.tsx, components/share-preview.tsx, use-share-sheet.ts}` + tests.
+- `features/share/{share-link.ts, share-sheet.tsx, components/share-preview.tsx}` + tests (the `?sheet=` state lives in
+  each screen, as Detail's other sheets).
 - Mounts: `drop/drop-detail.tsx` (`Sheet` gains "share"; the Share button for everyone with a link),
   `join/joined-screen.tsx` ("Invite a friend" opens it); the result keeps its Copy link (its link from `share-link.ts`).
 - The targets' app names (Telegram, WhatsApp, SMS) are names, not i18n keys: the same in both languages (the handoff's
@@ -84,9 +85,10 @@ row gets its approved refund amount (request 023, 0.13.19), and the 0.13.21 remi
 ## Screens and states
 | frame | route | state | how | screenshot |
 |---|---|---|---|---|
-| V2Share | `/drop?code=&sheet=share` | signed in (the sharer line) | the sample's Galaxy | share-detail-signed-in |
-| V2Share | same | signed out (no sharer line) | `signedOut()` bridge | share-detail-signed-out |
-| V2Share | same | copied | tap Copy link | share-copied |
+| V2Share | `/drop?code=&sheet=share` | signed in (the sharer line) | the sample's LG 55" TV | share-detail |
+| V2Share | same | signed out (no sharer line) | the mock bridge outside telebirr | share-signed-out |
+| V2Share | same | copied | tap Copy link (a clipboard that answers) | share-copied |
+| V2Share | same | copy failed | tap Copy link (a clipboard that refuses) | share-copy-failed |
 | V2Share | `/drop/joined?code=&sheet=share` | from You're in | the joined sample | share-joined |
 | H3 | `/me/notifications` | the cancelled row with its refund | the mock's notices | notifications-* (existing spec) |
 
@@ -99,7 +101,8 @@ outside F31b's first owns (the PM's additions): `features/notifications/**`, `i1
 (the PM's 503 check), `e2e/{fake-live-code.ts, fake-live-server.ts, fake-live-server.test.ts}` and `playwright.config.ts`
 (main's regression), the sync's test fallout (`packages/api/src/{client,implemented}.test.ts`,
 `scripts/sync-contracts.test.mjs`), `docs/contract-requests/023-*.md`, `e2e/live-backend.smoke.ts` (the inbox),
-`drop/detail-bar.tsx` (D10), `packages/i18n/src/format.ts` (D4's `shareDay` format).
+`drop/detail-bar.tsx` (D10), `packages/i18n/src/format.ts` (D4's `shareDay` format), `e2e/notifications.spec.ts`
+(a comment: "Coming soon" went).
 
 ## Acceptance criteria → tests
 | AC | test | how |
