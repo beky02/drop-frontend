@@ -222,6 +222,8 @@ Owner's notes:
 | [F24a](F24a/spec.md) | V2 kit (@drop/ui/kit), its tokens, copy and dates | — | F21 | done |
 | [F24b](F24b/spec.md) | V2 app shell, zustand stores, e2e/shell.spec.ts | — | F24a | done |
 | [F25](F25/spec.md) | Fake server for the core loop, /config, the real-backend smoke (`pnpm smoke`) | — | F23 | done |
+| [F25a](F25a/spec.md) | Safer play hidden by /config (mostly on main via F27a, F31b, F34b, F34c; F25b takes the rest) | — | F25 | todo |
+| [F25b](F25b/spec.md) | Drops paging, the bid log's order, the sim's five phases and postpone (lane B, with F25a's rest) | — | F25 | in_progress |
 | [F26](F26/spec.md) | Home and the Drops tab (F26a, F26b done) | V2Home, V2HomeFirst, V2Drops | F24, F25 | done |
 | [F26a](F26a/spec.md) | Home (V2Home, V2HomeFirst) | — | F24, F25 | done |
 | [F26b](F26b/spec.md) | The Drops tab (V2Drops) | — | F26a | done |
