@@ -1,7 +1,7 @@
 ---
 id: F34c
 title: "Help & support with Report a problem (split from F34b)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F34b]
 lane: B # split from F34b at its plan gate (29 Nov 2026, the lead: F34b ~6 h)
 backend: [B23b] # POST /support/cases served; GET /drops/{id}/me `bids` (receipts) x-implemented false
@@ -40,18 +40,25 @@ F34's scope for **I5 `/help`** as written there, with:
 - Report a problem prefilled from `?code=`: the drop, the date, and `bidIds` from `GET /drops/{id}/me` receipts only when
   served (B23b); category (BID, PAYMENT, PRIZE, ACCOUNT, OTHER) and message per the contract; one Idempotency-Key per
   send, the same on Try again after no answer; 201 → "Sent" with `caseId`;
-- 403 is CONSENT_REQUIRED (its own line), 422, 429 (`Retry-After`) and 503 each with their own line (F10d);
+- 403 FORBIDDEN (suspended or closed), 422, 429 (`Retry-After`) and 503 each with their own line (F10d); 403
+  CONSENT_REQUIRED goes to A1 by the app-wide rule (design-spec §6; plan D3);
+- the busy key (contract 0.13.22): a 503 `INTERNAL` with `Retry-After` is sent again once with the same key after the
+  wait (matched on the status and the code, never `detail`); a changed report gets a new key (plan D4);
+- the FAQ's amounts from `/config`'s `defaultDrop` through `formatEtb`, never a literal (plan D2);
+- `?code=` read through `normalizeDropCode` and `dropByCodeQuery`; an unknown code is a report without a drop (D5);
 - Chat with us only for an `https:` `config.support.chatUrl` (hidden when null or another scheme); Call us as `tel:` +
-  `config.support.phone`.
+  `config.support.phone`, only once `/config` answers (the fallback has no number; D6).
 
 Out: the support team's side (admin); a live chat.
 
 ## Acceptance criteria
 1. `help.test.tsx`: the report prefills the drop and its bids from `?code=` (receipts served, and absent); one key per
-   send, the same on Try again; each error code shows its line; only an `https:` chat link renders; `tel:` from config.
+   send, the same on Try again, a new one for a changed report; the busy 503 sent again once with the same key; each
+   error code shows its line; only an `https:` chat link renders; `tel:` from config once it answers; FAQ amounts from
+   `defaultDrop`.
 2. `e2e/info.spec.ts` `checkScreen()` en + am at 360×800: I5 default, report filled, sent, error.
 3. Copy: every new line approved by the owner (the FAQ, the form, the categories, the error lines) before the merge.
-4. Gate output (plan §4). F10d closes with this task.
+4. Gate output (plan §4), with a grep showing no fee literal in `features/help/`. F10d closes with this task.
 
 ## Notes
 - **Split (29 Nov 2026, the lead's scope of F34b):** I5's copy has no source in the handoff (only the title, search,
