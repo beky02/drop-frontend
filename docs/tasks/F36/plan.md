@@ -71,12 +71,14 @@ where every route has its heading.
   - **Guards:** `tokens.test.ts`' V1 pins and `v1-files.txt` give way to one scan: no source file uses a V1 name.
     `checkScreen()` loses `v1-exempt.ts`: best practice on every page; the mock build's demo tab, the one exemption that
     wasn't V1 type, is a named dev-tooling skip (`DEMO_TAB`).
-  - **Keys:** `scripts/check-i18n.mjs`' `unusedKeys` in `pnpm check` (its rules in the script). 137 keys and the `how`
-    namespace go; tests that borrowed V1 copy take live keys. The empty handoff namespaces (`starter`, `realityCheck`,
+  - **Keys:** `scripts/check-i18n.mjs`' `unusedKeys` in `pnpm check` (its rules in the script). 117 keys and the `how`
+    namespace (27) go; tests that borrowed V1 copy take live keys. The empty handoff namespaces (`starter`, `realityCheck`,
     `telebirrHandover`, `liveRoomEdgeCases`) stay: V2's, not filled yet.
   - **Placeholders:** `/drops` and `/me` get their headings (the AppHeader's). `RoutePlaceholder`, `IdPlaceholder` and
-    `IdRoute` stay: `/drop/joining` (V2Joining) is still a placeholder (phase 2), and the `?id=` fallback waits for
-    `code` to be required (B19). `/me/limits` keeps its `titleKey` (it sends to Me in phase 1).
+    `IdRoute` (its Suspense wrapper) stay: `/drop/joining` (V2Joining) is still a placeholder (phase 2). `code` is
+    required since 0.13.23, but removing the `?id=` fallback (`lib/links.ts`, `lib/use-drop-id.ts`) is over the hour
+    (the rooms' links, ~40 e2e opens, links already shared): a BACKLOG row. `/me/limits` keeps its `titleKey` (it
+    sends to Me in phase 1). The `/drop/live` and `/drop/result` rows name V2's frames and builders.
 
 ## Design
 - `e2e/acceptance.spec.ts`: the two halves, `checkScreen()` at each step (names `acceptance-*`), selectors from

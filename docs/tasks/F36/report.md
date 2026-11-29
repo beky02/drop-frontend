@@ -28,9 +28,12 @@
   best practice on every page, the demo tab a named skip); `scripts/check-i18n.mjs`' `unusedKeys` and 137 keys and
   the `how` namespace removed; `/drops` and `/me` headings. **Kept:** V1 Detail, unrouted, as the host of its 158
   money tests until F04g (the PM, 7dd5927), so the components only it uses; safer play's and the top-up sheet's behind
-  their flags; `RoutePlaceholder` for `/drop/joining` (phase 2) and `IdRoute` (B19). Risk: best practice now runs on
-  the room and result pages too (the e2e gate); the renamed V1 code is only flag-hidden or unrouted, but for
-  `States`, `generic-error`, `session-gate` and `not-found`, whose names kept their values (aliases, same-value names).
+  their flags; `RoutePlaceholder` and `IdRoute` for `/drop/joining` (phase 2). Best practice on every page caught the
+  room's two "Latest bids" landmarks: its scroll area is named as the room now. The renamed V1 code is flag-hidden or
+  unrouted but for `States`, `generic-error`, `session-gate` and `not-found`: their colours keep their values, their
+  type and radius take the nearest (`text-body` 15/24 → `text-v2-para` 15/22, `text-display` 26/34 → `text-h1` 26/33,
+  `rounded-btn` 16 → `rounded-v2-btn` 18; Amharic gains 1.5). Part 2 had its own panel (spec, quality, design-match:
+  all PASS, MINORs; fixes not re-reviewed).
 - **The panel's fixes:** the mock's new account from `createDemoAccount` (its own money, inbox, claim, results); the
   journey's claim as a phone user's typed name; "while away" on the server's `you` (any not-leading tone, paused
   included); the polite leading line held through a stale spell; the journey's bid loop waits for each answer; nginx
@@ -237,16 +240,17 @@ What went, what stays and why (plan D10):
 | `@drop/ui` components | `Banner`, `BidButton`, `BottomNav`, `ClockCapsule`, `Confetti`, `DropCard`, `FeedRow`/`LeaderRow`/`Avatar`, `LedgerRow`, `PhaseBar`, `ProductRow`, `SettingsRow`, `SpendBar`, `StartCountdown`, `StatusLine`, `Stepper`, `Tabs`, `ToggleGroup`, `WinnerRow`, `BalanceChip`, `TagChip`'s export; icons `RefreshIcon`, `SettingsIcon` (and five off the barrel); F35's practice variants went with their components | `ActionBar`, `FeeTable`, `PhaseBadge`, `ProductPhoto`, `Toast`, `Switch`, `buttonClass` (only V1 Detail, the money tests' host until F04g); `Button`, `Sheet`, `LimitBar`, `Checkbox`, `AmountChips` (safer play, the top-up sheet, the join sheet's tick); `States`, the hooks, icons, `haptic`, `noBreak` (V2 screens) |
 | tokens and theme | 19 V1 colours, `--e-toast`, `--e-v1-sheet`, `--lh-small`; `text-display/-title/-body/-small/-clock`, `rounded-chip/-btn/-card`, `shadow-toast/-v1-sheet`, `animate-confetti` | the four `v2-` names (D10) |
 | guards | `v1-files.txt` and the V1/V2 file guard, the V1 value pins; `e2e/v1-exempt.ts` | one scan (`tokens.test.ts` "V1's names are gone"); `DEMO_TAB` (mock-only dev tooling) |
-| copy | 137 keys in en and am (V1's claim, settings, waiting room and room lines, F35's `live.practiceBanner`/`practiceStatus`, V1 Home's, the old placeholders), the `how` namespace | the empty handoff namespaces (V2's, unfilled) |
-| app files | `components/back-header.tsx`, `features/home/card-action.ts` (V1, unused) | V1 Detail and its helpers; `lib/public-links.ts` and `fairness-view.ts`' helpers (kept for per-drop verification, not V1: a follow-up) |
-| routes | — | `RoutePlaceholder`, `IdPlaceholder`: `/drop/joining` (V2Joining, phase 2) is still a placeholder; `IdRoute`: `code` isn't required yet (B19); `/me/limits`' `titleKey` (it sends to Me in phase 1). `/drops` and `/me` now name their headings |
+| copy | 117 keys in en and am outside `how` (V1's claim, settings, waiting room and room lines, F35's `live.practiceBanner`/`practiceStatus`, V1 Home's, the old placeholders; 6 of them after the review tightened the check), and the `how` namespace (27, V1's F3) | the empty handoff namespaces (V2's, unfilled) |
+| app files | `components/back-header.tsx`, `features/home/card-action.ts` (V1, unused); `packages/api`'s V1 `shareQuery` (BACKLOG's F36 row; the deprecated mock stays while the contract lists it); `fairness-view.ts`' pre-0.13.9 `closedAt` fallback (`endedAt` is required) | V1 Detail and its helpers; `lib/public-links.ts` and `fairness-view.ts`' helpers (kept for per-drop verification, not V1: a follow-up) |
+| routes | `/drop/live` and `/drop/result` rows: V2's frames and builders (F28a, F29a), not V1's (F06, F08a) | `RoutePlaceholder`, `IdPlaceholder`, `IdRoute` (its Suspense wrapper): `/drop/joining` (V2Joining, phase 2) is still a placeholder; `/me/limits`' `titleKey` (it sends to Me in phase 1). `/drops` and `/me` now name their headings. The `?id=` fallback (`lib/links.ts`, `lib/use-drop-id.ts`): `code` is required in 0.13.23, so the spec says remove it, but the rooms' links, ~40 e2e opens and links already shared read `?id=`: over the hour, a BACKLOG row (for the PM) |
 
 The greps (`git grep -lw <name> -- apps packages e2e scripts`) for every deleted component, `V1_EXEMPT`, `v1-files`,
 `practiceBanner` and `practiceStatus`: no use left. What still matches is V2's own code with the same name (the room's
 `BidButton` in `features/live/components`, Drops' local `StartCountdown`, the bid feed's `FeedRow` type, the ledger's
 `LedgerRow` type, Winners' local `WinnerRow`) or a kit comment naming what it replaced ("V2 of V1's ClockCapsule").
 The V1 names: `tokens.test.ts` scans every source file (proven below). The unused keys: `node scripts/check-i18n.mjs`
-prints none (in `pnpm check`).
+prints none (in `pnpm check`), on this branch and on it with `task/F30d-my-drops-live` merged (`git merge-tree`,
+checked by `unusedKeys` on the merged tree).
 
 ## F12's non-device parts
 | check | result |
@@ -291,6 +295,8 @@ Each behaviour broken once, its test red, then restored (`proofs-f36-{auth,home,
 | check-i18n "lists the keys nothing reads, and every key of a namespace nothing loads" (part 2) | four breaks, each red: no one-hop import, no template prefix, no full name, no top-level read |
 | `node scripts/check-i18n.mjs` on the real messages (part 2) | `live.practiceBanner` put back in en and am: exit 1, named |
 | tokens "V1's names are gone (F36): no token, theme entry or source file uses one" (part 2) | `text-small` put back in `generic-error.tsx`: red, the file and name listed |
+| check-i18n "lists the keys nothing reads, and every key of a namespace nothing reads" (review Q1) | a namespace's name anywhere counted as reading it again (the old rule): red |
+| check-i18n "a root `t` reads by full name, a template's included; …" (review Q2c) | full-name templates ignored: red |
 
 ## Review findings
 | id | reviewer | severity | summary | decision |
@@ -322,12 +328,41 @@ Each behaviour broken once, its test red, then restored (`proofs-f36-{auth,home,
 Notes: the practice flag is per phone, not per account (the owner's words: "on this phone"); the "outbid while away"
 check runs only for a user leading at the hide, the room's other resyncs being the socket's (react.test D5/P1b).
 
+### Part 2's panel (spec-verifier, quality, design-match: all PASS, no BLOCKER or MAJOR)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MINOR | `unusedKeys` took any file naming a namespace (`"live"` as a status, the page lists) as a reader, so common keys (`title`, `error`) could pile up unseen | fixed: only `useT`/`useTranslations("ns")` reads a namespace; loading isn't reading; 6 more V1 keys found and removed; proven |
+| Q2 | quality | MINOR | false "unused" for a key read two imports away, through a parent's `labelKey="…"`, or by a root `t`'s template; no way to mark one | fixed: a template starting a full name counts; a comment naming `"ns.key"` marks any other read (the error says so); tested. Transitive imports: not done (none today) |
+| Q3 | quality | MINOR | the rewritten i18n and locale tests borrowed `placeholder.meWallet`, which no screen renders | fixed: `placeholder.dropJoining`, the one the app renders |
+| Q4 | quality | MINOR | the CLI's unused-key branch has no test of its own; one test misnamed | renamed; the branch is proven by hand above (exit 1 on a re-added key); a fixture CLI run would need a sources-root argument: follow-up |
+| Q5 | quality | MINOR | `contrast.test.ts` kept a dead V1 colour list, so the V1 scan skipped it | fixed: the list gone, the file scanned |
+| Q6 / S6 | quality, spec | MINOR | stale V1 comments: `page-messages.ts`, the features README's `home/`/`wait/` rows; `my-drops-tabs.tsx` names the deleted V1 `Tabs` | fixed but `my-drops-tabs.tsx` (F30d's `features/my-drops/**`): for the PM |
+| Q7 | quality | MINOR | the `DEMO_TAB` test only compared the constant with itself | dropped (the demo-tab test proves it) |
+| Q8 / S5 | quality, spec | MINOR | the room's region rename uncommitted and unreported | committed (783e901); in the brief |
+| D1 | design-match | MINOR | a busy V1 primary `Button` (G-states' Try again) took `mint-pressed`, darker than its resting mint; the kit keeps mint | fixed: busy keeps `bg-mint` |
+| D2 | design-match | MINOR | the G-states (older): a 64 px white icon circle, an 18 px title and body in `text-3` where `States.dc.html` has 88 px on stage, 22/30 and `text-2` | follow-up (not this diff) |
+| S1 | spec | MINOR | the report said `code` isn't required yet; 0.13.23 requires it, so the spec says remove the `?id=` fallback | corrected; the removal is over the hour (the rooms' links, ~40 e2e opens, shared links): a BACKLOG row for the PM |
+| S2 | spec | MINOR | the size figures were part 1's | reprinted from the final verify |
+| S3 | spec | MINOR | "kept their values" was wrong for type and radius | corrected (brief) |
+| S4 | spec | MINOR | BACKLOG's "F36: remove the V1 `shareQuery`" undone | fixed: removed with its tests and key; the deprecated mock stays |
+| S7 | spec | MINOR | the routes rows, the `closedAt` fallback and the key count weren't recorded | recorded; 117 + `how`'s 27 |
+
+Notes: design-match found no visible regression on the V2 screens (the colours keep their values; paragraphs now at
+05-design-system's 15/22). `phases.ts`' V1 colours took the nearest V2 ones (V1 Detail only, unrouted). The session
+gate's error copy names telebirr sign-in (older; phase 1 signs in by phone): for the PM.
+
 ## For the PM (close-out)
 - BACKLOG rows: the `checkScreen()` cut-off / two-line check (§8, the owner's decision 4); the nginx CSP (SEC1); one
   sign-in-and-back link helper (Q7); the mock's join setting `onboarding.dropJoined` (C5); the join sheet's cost card
   padding (D2).
 - F30d: My drops against the real backend (contract 0.13.24) — the box this report lists as "F30d".
 - CLAUDE.md rules still unamended: none (7, 8, 9 and 11 read amended).
+- Part 2's follow-ups: the `?id=` fallback's removal (S1, `code` required since 0.13.23); `my-drops-tabs.tsx`'s comment
+  on the deleted V1 `Tabs` (F30d, S6); the G-states against `States.dc.html` (D2); the session gate's telebirr
+  sign-in copy in phase 1; `generic-error`, safer play and the top-up sheet onto the kit, then one `@drop/ui` entry
+  (V1 Detail's components go with it in F04g); `lib/public-links.ts` and `fairness-view.ts`' helpers (kept for
+  per-drop verification since F31a: use or remove); `unusedKeys` through transitive imports and a CLI fixture run
+  (Q2, Q4).
 
 ## Contract requests
 None (the 1-minute reminder and the share page are questions for the owner and drop-backend, item 5–6).
