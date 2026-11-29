@@ -50,8 +50,10 @@ export const PAGE_MESSAGES = {
   home: { home, dropCard, drops },
   /** `/drops`: the Drops tab (F26b): its own lines, the cards' (`dropCard`), `home.joinFree` on a free card. */
   drops: { drops, dropCard, home },
-  /** `/welcome` (A1). */
-  welcome: { welcome },
+  /** `/welcome`: A1 (`auth`, F33a) and the consent view (`welcome`). */
+  welcome: { auth, welcome },
+  /** `/login`, `/login/code`, `/signup`: A2–A4 (F33). */
+  auth: { auth },
   /** `/drop`: V2 Detail (F27b), C1b (`bidPricesSheet`), C2 (`join`), the sr-only title and not-found (`detail`). */
   drop: { dropDetail, bidPricesSheet, join, detail, share },
   /** `/drop/joined`: C4 You're in (F27c, `join.joined`), the sr-only title, not-found and the share toasts (`detail`). */

@@ -66,6 +66,12 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **Owner's notes (29 Nov 2026, the consent view):** it drops V1's rules list (two lines now false: "Join before the
+  drop starts", "Clock shrinks 5:00 → 0:30") for V2's approved lines: A1's title and two facts, then A4's `auth.ageText`
+  tick. No new copy. F35 does it (it touches Welcome for the practice link).
+- **PM, 29 Nov 2026 (F33):** merged into local main 7db96c5 (not pushed), `pnpm check` green; its final verify passed
+  with main c934c1f in (live 31, static 844); smoke 16/17 (F33's sign-up, login, logout pass with a fresh number;
+  F32b's known 429). F04f's SEC1–SEC3 close with it. Lane A rolls on to F35 (the spec said lane B), one task.
 - **Owner's notes (29 Nov 2026, F34c):** Help's questions as the board writes them (amounts from `/config`), plus
   "Lost your phone?" and, in phase 1, "How do I get more demo money?"; the report form and its lines as drafted
   (PAYMENT reads "My balance or a payment"); Me's lost-phone note under Log out comes back (lane A, F33).
@@ -229,15 +235,15 @@ Owner's notes:
 | [F32](F32/spec.md) | Notifications inbox and claim (F32a, F32b done) | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | done |
 | [F32a](F32a/spec.md) | Notifications inbox and the bell (split from F32) | — | F30 | done |
 | [F32b](F32b/spec.md) | The claim on the kit (split from F32) | — | F32a | done |
-| [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout (one task again, the owner; lane A) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | in_progress |
-| [F33a](F33a/spec.md) | The phase-1 session, the gate, A1 welcome, the consent view, logout | V2Auth | F31 | in_progress |
+| [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout (one task again, the owner) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | done |
+| [F33a](F33a/spec.md) | The phase-1 session, the gate, A1 welcome, the consent view, logout (built as part of F33) | V2Auth | F31 | done |
 | [F33b](F33b/spec.md) | A2 phone and A3 code (folded back into F33, the owner) | V2AuthPhone, V2AuthPhoneError, V2AuthCode, V2AuthCodeError, V2AuthCodeResend | F33a | superseded |
 | [F33c](F33c/spec.md) | A4 new account (nickname, 18+) (folded back into F33, the owner) | V2AuthProfile | F33b | superseded |
 | [F34](F34/spec.md) | Wallet, transactions, How it works, Fairness, Help (F34a, F34b done; F34c open) | V2Wallet, V2Transactions, V2TransactionsEmpty, … | F30 | in_progress |
 | [F34a](F34a/spec.md) | Wallet (H1) and Transactions (H2), `/wallet` deleted | — | F30 | done |
 | [F34b](F34b/spec.md) | How it works, Fairness and limits, `/settings/*` deleted, F34a's copy answers, contract 0.13.22 (lane B) | — | F34a, F31a | done |
 | [F34c](F34c/spec.md) | Help (I5) and Report a problem (split from F34b; lane B; F10d closes with it) | F6Help | F34b | in_progress |
-| [F35](F35/spec.md) | Practice and stories | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | todo |
+| [F35](F35/spec.md) | Practice and stories (lane A) | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | in_progress |
 | [F36](F36/spec.md) | V2 acceptance pass and V1 removal | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | todo |
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
 | [F38](F38/spec.md) | Storybook out, its checks as component tests | — | F35 | todo |

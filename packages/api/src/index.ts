@@ -28,6 +28,7 @@ export { queryClientConfig } from "./query-client";
 export {
   RATE_LIMIT_MAX_WAIT_S,
   isOutcomeUnknown,
+  busyDelayMs,
   rateLimitDelayMs,
   shouldRetryMutation,
   shouldRetryQuery,

@@ -10,9 +10,9 @@ import { MESSAGES } from "./routes";
 // drop-backend's SMS sink and gets its ETB 1,000 of demo money (B16a), logs in again, and joins a drop with it in the
 // app's own screens: Detail, the join sheet, Pay, then You're in with the server's entry and balance (F27c), and renames
 // itself in Me's sheet (F30c: the check, the 200, a replay, too soon, and the lock while in a live drop). The seed's
-// winner claims their prize in the app (F32b: H4 with a KYC name, the claim's 200, H5, H6 with the mask). Phone
-// login's screens are F33, so sign-up and login go through the API and the app is handed that session the way it
-// keeps one (sessionStorage `drop.session`); each later screen task moves its own step into the app. The bid is skipped
+// winner claims their prize in the app (F32b: H4 with a KYC name, the claim's 200, H5, H6 with the mask). Sign-up,
+// login and logout go through the app's own screens since F33 (a fresh number per run); later steps hand the app that
+// session the way it keeps one (sessionStorage `drop.session`). The bid is skipped
 // (see the last test): no fake balance, drop or bid.
 
 const API = (process.env.SMOKE_API_BASE_URL ?? "http://localhost:8000/v1").replace(/\/+$/, "");
@@ -298,22 +298,50 @@ test("F31a: G5 the bid log and G3 Winners on drop-backend, public — the log ne
   await expect(page.locator("[data-winner-row]")).toHaveCount(0);
 });
 
-test("a new phone account signs up with the SMS code", async ({ request }) => {
-  const verified = await verifyByPhone(request);
-  expect(verified.result).toBe("PROFILE_REQUIRED");
-  const signup = await request.post(`${API}/auth/signup`, {
-    headers: { "Idempotency-Key": randomUUID() },
-    data: {
-      signupToken: verified.signupToken,
-      handle: HANDLE,
-      locale: "en",
-      smsReminders: false,
-      isAdult: true,
-      consentVersion: run.consentVersion,
-    },
-  });
-  expect(signup.status(), await signup.text()).toBe(201);
-  const session = await signup.json();
+/** A2 for `phone`, Send code, then A3 with the code drop-backend's SMS sink got: the app's own phone login (F33). */
+async function logInInTheApp(
+  page: import("@playwright/test").Page,
+  request: APIRequestContext,
+  phone = PHONE,
+) {
+  const copy = MESSAGES.en.auth;
+  const since = await sinkCount(request);
+  await page.goto("/login/");
+  await page.getByRole("textbox", { name: copy.phLabel }).fill(phone.slice(4));
+  await page.getByRole("button", { name: copy.send }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.cdTitle);
+  // Only the user's own number, on A3 (rule 9): never in the URL.
+  expect(page.url()).not.toContain(phone.slice(4));
+  await page.getByRole("textbox").fill(await codeFor(request, phone, since));
+}
+
+/** The session the app keeps (sessionStorage `drop.session`, F02b), once signed in. */
+async function appSession(page: import("@playwright/test").Page) {
+  await expect
+    .poll(() => page.evaluate(() => window.sessionStorage.getItem("drop.session")))
+    .not.toBeNull();
+  return JSON.parse(
+    (await page.evaluate(() => window.sessionStorage.getItem("drop.session")))!,
+  ) as {
+    accessToken: string;
+    refreshToken: string;
+  };
+}
+
+test("F33: a new phone account signs up in the app — A2, the SMS code on A3, A4's nickname and tick — with ETB 1,000 of demo money", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en.auth;
+  await logInInTheApp(page, request);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.pfTitle);
+  await page.getByRole("textbox", { name: copy.nickL }).fill(HANDLE);
+  // drop-backend's own check, with the sign-up token (F33 AC 5).
+  await expect(page.getByText(copy.nickFree).first()).toBeVisible();
+  await page.getByText(copy.ageText).click();
+  await page.getByRole("button", { name: copy.create }).click();
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  const session = await appSession(page);
   const me = await request.get(`${API}/me`, {
     headers: { Authorization: `Bearer ${session.accessToken}` },
   });
@@ -338,18 +366,37 @@ test("a new phone account signs up with the SMS code", async ({ request }) => {
     { type: "TEST_CREDIT", amountSantim: 100_000 },
   ]);
   console.log(
-    `signed up ${HANDLE} (${profile.phoneMasked}): ETB 1,000 of demo money, one TEST_CREDIT entry`,
+    `signed up ${HANDLE} (${profile.phoneMasked}) in the app: ETB 1,000 of demo money, one TEST_CREDIT entry`,
   );
 });
 
-test("the same number logs in again with a new code", async ({ request }) => {
-  const verified = await verifyByPhone(request);
-  expect(verified.result).toBe("SIGNED_IN");
-  run.accessToken = verified.session.accessToken;
-  run.refreshToken = verified.session.refreshToken;
+test("F33: the same number logs in again in the app, then logs out from Me", async ({
+  page,
+  request,
+}) => {
+  await logInInTheApp(page, request);
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  const session = await appSession(page);
+  run.accessToken = session.accessToken;
+  run.refreshToken = session.refreshToken;
   const me = await request.get(`${API}/me`, { headers: auth() });
   expect(me.status()).toBe(200);
   expect((await me.json()).handle).toBe(HANDLE);
+
+  // Log out in a second login's tab, so the session the later steps use stays live.
+  const other = await page.context().browser()!.newPage();
+  await logInInTheApp(other, request);
+  const second = await appSession(other);
+  await other.goto("/me/");
+  await other.getByRole("button", { name: MESSAGES.en.me.logout }).click();
+  await expect(other).toHaveURL(/\/welcome\//);
+  expect(await other.evaluate(() => window.sessionStorage.getItem("drop.session"))).toBeNull();
+  // drop-backend ended that session: its refresh token no longer works.
+  const refreshed = await request.post(`${API}/auth/refresh`, {
+    data: { refreshToken: second.refreshToken },
+  });
+  expect(refreshed.status()).toBe(401);
+  await other.close();
 });
 
 test("F30c: the new account renames itself in the app's sheet — the check, Save, the server's nickname on the card; a replay is the stored 200, and the next rename is too soon", async ({

@@ -42,14 +42,27 @@ export async function answerBy<T>(
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      reject(noAnswer());
-      controller.abort();
-    }, left);
+    // At the deadline's timer, or earlier by `abortOverdue()` when that timer was throttled (a hidden page).
+    controller.signal.addEventListener("abort", () => reject(noAnswer()), { once: true });
+    timer = setTimeout(() => controller.abort(), left);
   });
+  open.set(controller, deadline);
   try {
     return await Promise.race([run(controller.signal), late]);
   } finally {
     clearTimeout(timer);
+    open.delete(controller);
   }
+}
+
+/** Every `answerBy` still waiting, by its deadline (F04f SEC1). */
+const open = new Map<AbortController, Deadline>();
+
+/**
+ * Aborts every `answerBy` whose deadline has passed on either clock, though its timer hasn't fired (timers are throttled
+ * on a hidden page). The session calls it right before a request is sent again after a refresh, so a request whose
+ * deadline passed meanwhile reads aborted and is never sent late (F04f SEC1).
+ */
+export function abortOverdue(): void {
+  for (const [controller, deadline] of open) if (passed(deadline)) controller.abort();
 }

@@ -4,6 +4,7 @@ import {
   LOCALES,
   ROUTES,
   presetLocale,
+  landsOn,
   redirectFor,
   slugFor,
   titleFor,
@@ -30,7 +31,10 @@ for (const locale of LOCALES) {
           await expect(page).toHaveURL(new RegExp(`${redirect}$`));
           return;
         }
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, locale));
+        // `/signup` without its in-memory token lands on `/login` (F33).
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+          titleFor(landsOn(route), locale),
+        );
         await checkScreen(page, testInfo, { name, locale });
       });
     }

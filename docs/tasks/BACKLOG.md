@@ -59,6 +59,7 @@ touch. Proposed for F12. Not decided yet.
 | F31b | the seven-reviewer panel | MAJOR D1 (the inbox refund split across lines), L1 (a busy 503 still said "You weren't charged." when its resend never went or got 429) | `9cc10f6` (MAJORs), `3da1650` (MINORs), each proven by a break; not re-reviewed. Re-review: live-clock on `features/live/use-bid.ts`, design on `features/notifications/**` |
 | main fix (live join) | none (found by main's verify after F31b + F34a) | a live join stayed on Detail: the room sent the lobby back to the join sheet while REST, mid-refetch, already said joined | `8335a9b` (merged 7921d52): the lobby leaves only once a fresh REST read agrees the user isn't in; while REST says joined the room asks the socket again once and loads. **Never reviewed.** Re-review: live-clock on `features/live/room-screen.tsx` (does a socket still on the lobby after the one resync load for good?) |
 | F34b | the five-reviewer panel | design MAJORs (I1's phase bars, I2's layout); 17 MINORs fixed, Q7 rejected | `85b508e` (review fixes), `1faa2e1` (the busy-key resend on limits and break), `9bb465c` (the 0.13.22 sync), `680ddf0` (e2e: `/me/limits` redirects in phase 1); not re-reviewed. Re-review: design on `features/{how,fairness}/**`, contract on `features/limits/**` |
+| F33 | the five-reviewer panel | contract **BLOCKER C1** (`X-Server-Time` read as a date, not epoch ms: every countdown ran on the phone's clock); MAJORs S1, C2/Q5, C3, Q1, Q2, D1 | the commits after the panel on `task/F33-login` (to 6f4f609), each shown failing first; **a BLOCKER fix not re-reviewed** (the owner's rule). Re-review: contract and live-clock on the server-time offset, security on `lib/session*` and the gate's `next` |
 
 ## 2. Waiting on someone outside this repo
 
@@ -338,12 +339,12 @@ Specs hold their scope. Rows here are the ones they should check at their plan g
 ### F04f, F04g — F04e's splits (25 Nov 2026)
 Already in their specs: F04f's A4, A5, A11, A13, A14 and M4 (`F01b M4`); F04g's B1–B5 and A3. A6 was done by F07b; A12
 is under "After F07b" above. From F04e's report and older rows, for each gate:
-- [ ] **F04f — SEC1:** the 401 resend checks only the abort: with timers throttled (a hidden page) the deadline's timer
+- [x] **F04f — SEC1:** (closed by F33, merged 7db96c5) the 401 resend checks only the abort: with timers throttled (a hidden page) the deadline's timer
   can fire after the refresh, and a bid or create leaves late. Check the deadline itself at the resend, on A4's
   monotonic clock (`F04e SEC1`, `lib/session.ts`; no test covers the throttled case).
-- [ ] **F04f — SEC2:** resend with the original signal (`new Request(again, { signal: request.signal })`): `clone()` may
+- [x] **F04f — SEC2:** (closed by F33, merged 7db96c5) resend with the original signal (`new Request(again, { signal: request.signal })`): `clone()` may
   not carry it, so an abort during the resend can't cancel it. Not provable red in Node (`F04e SEC2`).
-- [ ] **F04f — SEC3** (older than F04e's diff): `forgetPreviousUser` sets the identity before its reset batch, so a
+- [x] **F04f — SEC3** (closed by F33, merged 7db96c5; older than F04e's diff): `forgetPreviousUser` sets the identity before its reset batch, so a
   throw leaves the previous user's cache; set it after (`lib/query-client.ts`, `F04e SEC3`). Else F12.
 - [ ] **F04f —** `retry()` during a refresh (`F05e Q5`), in the same `lib/session.ts`.
 - [ ] **F04f → F27, F33, F34 —** the rest of A11's fake timers. [F20d](F20d/spec.md) did `kept-order.test.tsx` and
@@ -567,6 +568,10 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F33's follow-ups (29 Nov 2026, `docs/tasks/F33/report.md`):** the kit's PhoneField/TextField focus ring outside
+  the error ring (D6, `packages/ui`); A4 keeps `nickHelp` under a free nickname (D11, NicknameField shared with F30c);
+  Suggest as its own query (Q7); the mock's verify/sign-up replays per the contract (C9); `/me/consent` sends
+  `CONSENT_VERSION`, not `Me.currentConsentVersion` (C14, request 009); the A2–A4 Amharic drafts to the native review.
 - [ ] **F34b's follow-ups (29 Nov 2026, `docs/tasks/F34b/report.md`):** an amount formatter without the currency for
   I1's chips; one shared "cheapest open fee" hook for Me and H1; a free default drop's step-1 line (needs the owner's
   copy); the filter chips' end padding in Amharic at 360 px.

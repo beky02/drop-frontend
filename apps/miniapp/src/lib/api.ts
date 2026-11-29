@@ -32,6 +32,11 @@ export interface AppApiOptions {
   storage?: () => Storage | undefined;
   /** The network. Default: the global fetch, looked up per request (MSW's interceptor sees it). */
   send?: (request: Request) => Promise<Response>;
+  /**
+   * The mock world's (F33a D3): a user inside the mock telebirr, whom the session signs in through it by itself
+   * (createSession's `insideTelebirr`). Only the mock build and the tests set it; a live build never does (phase 1).
+   */
+  insideTelebirr?: boolean;
 }
 
 /**
@@ -45,6 +50,7 @@ export function createAppApi({
   loadBridge,
   storage = () => (typeof window === "undefined" ? undefined : window.sessionStorage),
   send = (request) => globalThis.fetch(request),
+  insideTelebirr = false,
 }: AppApiOptions): AppApi {
   let starting: Promise<void> | undefined;
   const ready = (): Promise<void> => {
@@ -65,7 +71,7 @@ export function createAppApi({
     fetch: send,
     gateUnimplemented,
   });
-  const session = createSession({ authApi, baseUrl, loadBridge, storage, send });
+  const session = createSession({ authApi, baseUrl, loadBridge, storage, send, insideTelebirr });
   const api = createApiClient({
     baseUrl,
     getToken: () => session.getToken(),
@@ -129,6 +135,7 @@ const app = createAppApi(
         baseUrl: API_BASE_URL,
         startMocks: () => import("./mocks").then((m) => m.startMocks()),
         loadBridge: loadTelebirr,
+        insideTelebirr: true,
       }
     : { baseUrl: API_BASE_URL, loadBridge: loadTelebirr },
 );

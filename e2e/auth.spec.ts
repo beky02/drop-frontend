@@ -1,0 +1,131 @@
+import type {} from "../packages/api/src/mocks/browser";
+import {
+  AUTH_STATES,
+  CODE_STATES,
+  LOGIN_STATES,
+  NEW_NUMBER,
+  SIGNUP_STATES,
+  bridgeIs,
+  reachAuthState,
+  reachCodeState,
+  reachLoginState,
+  reachSignupState,
+} from "./auth";
+import { checkScreen } from "./check-screen";
+import { expect, screenUse, test } from "./fixtures";
+import { LOCALES, MESSAGES, presetLocale } from "./routes";
+
+// F33a in a mock build (the static project serves one): A1 for someone signed out, the protected routes' way to it,
+// and Log out.
+
+test.describe("A1 and the protected routes", () => {
+  test("signed out, a protected route goes to A1 with the way back; a public one opens", async ({
+    page,
+  }) => {
+    await presetLocale(page, "en");
+    await bridgeIs(page, "outside");
+    await page.goto("/me/wallet/");
+    await expect(page).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.title);
+    await page.goto("/drops/");
+    await expect(page).toHaveURL(/\/drops\/$/);
+  });
+
+  test("Log out: POST /auth/logout, the stored session gone, then A1 signed out", async ({
+    page,
+  }) => {
+    await presetLocale(page, "en");
+    await page.goto("/me/");
+    const logOut = page.getByRole("button", { name: MESSAGES.en.me.logout });
+    await expect(logOut).toBeVisible();
+    await logOut.click();
+    await expect(page).toHaveURL(/\/welcome\//);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.title);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          window
+            .__dropMocks!.log.filter((entry) => entry.op === "POST /auth/logout")
+            .map((entry) => entry.status),
+        ),
+      )
+      .toEqual([204]);
+    // The session's one storage key (lib/session.ts SESSION_STORAGE_KEY).
+    expect(await page.evaluate(() => window.sessionStorage.getItem("drop.session"))).toBeNull();
+  });
+});
+
+// A1 in every state the plan lists, in en and am.
+for (const locale of LOCALES) {
+  test.describe(`A1 in ${locale}`, () => {
+    test.use(screenUse(locale));
+    for (const state of AUTH_STATES) {
+      test(`auth-${state}-${locale}`, async ({ page }, testInfo) => {
+        await reachAuthState(page, locale, state);
+        await checkScreen(page, testInfo, { name: `auth-${state}`, locale });
+      });
+    }
+  });
+}
+
+// A2, A3 and A4 in every state the plan lists, in en and am (F33). A2/A3 show the user's own number: checkScreen()
+// allows it there, from the app's login state.
+for (const locale of LOCALES) {
+  test.describe(`the phone login in ${locale}`, () => {
+    test.use(screenUse(locale));
+    for (const state of LOGIN_STATES) {
+      test(`login-${state}-${locale}`, async ({ page }, testInfo) => {
+        await reachLoginState(page, locale, state);
+        await checkScreen(page, testInfo, {
+          name: `login-${state}`,
+          locale,
+          ownPhone: `+251${NEW_NUMBER}`,
+        });
+      });
+    }
+    for (const state of CODE_STATES) {
+      test(`code-${state}-${locale}`, async ({ page }, testInfo) => {
+        await reachCodeState(page, locale, state);
+        await checkScreen(page, testInfo, { name: `code-${state}`, locale });
+      });
+    }
+    for (const state of SIGNUP_STATES) {
+      test(`signup-${state}-${locale}`, async ({ page }, testInfo) => {
+        await reachSignupState(page, locale, state);
+        await checkScreen(page, testInfo, { name: `signup-${state}`, locale });
+      });
+    }
+  });
+}
+
+test.describe("the phone login, end to end", () => {
+  test("the sample user's number: A2, A3, signed in, and on to next", async ({ page }) => {
+    await presetLocale(page, "en");
+    await bridgeIs(page, "outside");
+    await page.goto("/me/wallet/");
+    await expect(page).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
+    await page.getByRole("link", { name: MESSAGES.en.auth.phone }).click();
+    await expect(page).toHaveURL(/\/login\/\?next=%2Fme%2Fwallet%2F$/);
+    await page.getByRole("textbox", { name: MESSAGES.en.auth.phLabel }).fill("912345142");
+    await page.getByRole("button", { name: MESSAGES.en.auth.send }).click();
+    await expect(page).toHaveURL(/\/login\/code\/\?next=%2Fme%2Fwallet%2F$/);
+    await page.getByRole("textbox").fill("123456");
+    await expect(page).toHaveURL(/\/me\/wallet\/$/);
+    expect(await page.evaluate(() => window.sessionStorage.getItem("drop.login"))).toBeNull();
+  });
+
+  test("a new number: A2, A3, A4, signed up and Home", async ({ page }) => {
+    await presetLocale(page, "en");
+    await bridgeIs(page, "outside");
+    await page.goto("/login/");
+    await page.getByRole("textbox", { name: MESSAGES.en.auth.phLabel }).fill(NEW_NUMBER);
+    await page.getByRole("button", { name: MESSAGES.en.auth.send }).click();
+    await page.getByRole("textbox").fill("123456");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.pfTitle);
+    await page.getByRole("textbox", { name: MESSAGES.en.auth.nickL }).fill("Abebe_7");
+    await expect(page.getByText(MESSAGES.en.auth.nickFree).first()).toBeVisible();
+    await page.getByText(MESSAGES.en.auth.ageText).click();
+    await page.getByRole("button", { name: MESSAGES.en.auth.create }).click();
+    await expect(page).toHaveURL(/:\d+\/$/);
+  });
+});

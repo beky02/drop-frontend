@@ -305,10 +305,10 @@ test.describe("en (motion on)", () => {
 
     await page.setContent(
       html(
-        `<img alt="Call 0911234142" style="width:10px;height:10px" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+        `<img alt="Call 0911555142" style="width:10px;height:10px" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
       ),
     );
-    expect(await failures(page, testInfo)).toEqual(only("phone", "0911234142"));
+    expect(await failures(page, testInfo)).toEqual(only("phone", "0911555142"));
 
     await page.setContent(html(`<p title="common.nav.drops">Drops</p>`));
     expect(await failures(page, testInfo)).toEqual(only("rawKey", "common.nav.drops"));
@@ -349,22 +349,22 @@ test.describe("en (motion on)", () => {
   });
 
   const FULL = [
-    "+251911234142",
-    "251911234142", // telebirr's own form (SMS, receipts)
-    "251 911 234 142",
-    "+251 911 234 142",
-    "+251-911-234-142",
-    "0911 234 142",
-    "0911234142",
-    "911234142",
+    "+251911555142",
+    "251911555142", // telebirr's own form (SMS, receipts)
+    "251 911 555 142",
+    "+251 911 555 142",
+    "+251-911-555-142",
+    "0911 555 142",
+    "0911555142",
+    "911555142",
   ];
   const NOT_A_NUMBER = [
     "+251 9•• ••• 142", // the mask
     "a3f9c2e1b0d4f6a8c7e5b3d1f0a2c4e6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a7", // a 64-character hex hash
-    "c0ffee0911234142beef", // a 10-digit run inside a longer alphanumeric string
-    "seed 09112341428", // eleven digits
+    "c0ffee0911555142beef", // a 10-digit run inside a longer alphanumeric string
+    "seed 09115551428", // eleven digits
     "DR-4P7ZK", // a drop code
-    "DR-0911234142", // a drop code with digits
+    "DR-0911555142", // a drop code with digits
     "0912 345 678", // the example in claim.phoneInvalid's copy
   ];
 
@@ -380,12 +380,12 @@ test.describe("en (motion on)", () => {
   }, testInfo) => {
     for (const number of FULL) {
       await page.setContent(html(`<p>We'll call ${number}</p>`));
-      expect(await failures(page, testInfo, { ownPhone: "0911234142" }), number).toEqual([]);
+      expect(await failures(page, testInfo, { ownPhone: "0911555142" }), number).toEqual([]);
     }
-    await page.setContent(html(`<p>We'll call +251 911 234 142</p>`));
-    expect(await failures(page, testInfo, { ownPhone: "+251911234142" })).toEqual([]);
+    await page.setContent(html(`<p>We'll call +251 911 555 142</p>`));
+    expect(await failures(page, testInfo, { ownPhone: "+251911555142" })).toEqual([]);
     expect(await failures(page, testInfo, { ownPhone: "+251911000000" })).toEqual(
-      only("phone", "+251 911 234 142"),
+      only("phone", "+251 911 555 142"),
     );
   });
 

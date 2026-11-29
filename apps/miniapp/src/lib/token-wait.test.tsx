@@ -91,6 +91,7 @@ async function open(world: World, { follow = true } = {}) {
     baseUrl: "http://api.test/v1",
     storage: () => storage,
     send,
+    insideTelebirr: true, // inside a telebirr that signs in by itself (F33a D3)
     loadBridge: async () => ({
       isInTelebirr: () => true,
       getAuthCode: () => (world.code ?? (async () => "test-code"))(++codes),

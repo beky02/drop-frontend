@@ -115,6 +115,8 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
 }
 
 export { FIXTURE_IDS, OWN_PHONE, PLACEHOLDER_IMAGE_BASE, placeholderImageSvg } from "./fixtures";
+/** The mock's one right login code (F33). */
+export { MOCK_OTP_CODE } from "./areas/auth/store";
 export { OPERATIONS, USER_OPERATIONS, type UserOperation } from "./operations";
 export {
   SCENARIOS,

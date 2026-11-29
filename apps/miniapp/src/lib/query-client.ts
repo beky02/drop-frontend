@@ -46,11 +46,12 @@ export function forgetPreviousUser(
   return session.subscribe(() => {
     const next = session.getSnapshot().identity;
     if (next === identity) return;
-    identity = next;
     const predicate = (query: { queryKey: readonly unknown[] }) => isUserScopedKey(query.queryKey);
     notifyManager.batch(() => {
       for (const query of queryClient.getQueryCache().findAll({ predicate })) query.reset();
       queryClient.removeQueries({ predicate });
     });
+    // Only once the previous identity's data is gone: a throw above leaves it to the next change to try again (SEC3).
+    identity = next;
   });
 }

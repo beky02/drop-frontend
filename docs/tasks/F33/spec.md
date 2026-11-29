@@ -1,9 +1,9 @@
 ---
 id: F33
 title: "Login: welcome, phone, code, new account, logout"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30, F31]
-lane: B
+lane: A # lane A takes it (the PM, 29 Nov 2026): lane B has F34b, then F34c
 backend: [B16, B16a, B18]
 owns:
   - apps/miniapp/app/welcome/page.tsx
@@ -25,6 +25,9 @@ touches_api: true # true → contract-keeper (otp/request, otp/verify, signup, h
 touches_security: true # true → security-reviewer (tokens, sign-up token, phone in storage, resend, logout)
 ---
 # F33 — Login: welcome, phone, code, new account, logout
+
+**Split at its plan gate (29 Nov 2026, the lead's scope):** F33a (the session, the gate, A1, the consent view, logout),
+then F33b (A2, A3), then F33c (A4), all lane A. This spec stays the source for each part's bullets and ACs.
 
 **Design frames:** V2Auth (A1); V2AuthPhone, V2AuthPhoneError (A2); V2AuthCode, V2AuthCodeError, V2AuthCodeResend
 (A3); V2AuthProfile (A4)  

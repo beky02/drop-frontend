@@ -93,12 +93,12 @@ describe("/welcome is only for a user who hasn't consented (F02c AC 1)", () => {
     expect(screen.queryByRole("heading", { name: "Route content" })).toBeNull();
   });
 
-  it("without a session (outside telebirr) /welcome sends you to /: there is nothing to consent with", async () => {
+  it("without a session /welcome stays: A1 is where phase 1's login starts (F33a)", async () => {
     navigation.pathname = "/welcome/";
-    const app = renderGate(bootApp({ bridge: createTelebirrBridge(undefined) }));
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
-    expect(app.session.getSnapshot().status).toBe("anonymous");
-    expect(navigation.replace).toHaveBeenCalledTimes(1);
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("anonymous"));
+    expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+    expect(navigation.replace).not.toHaveBeenCalled();
   });
 
   it("after consent the user is sent from /welcome to /, and not back", async () => {
@@ -125,6 +125,126 @@ describe("/welcome is only for a user who hasn't consented (F02c AC 1)", () => {
     expect(app.session.getSnapshot().status).not.toBe("signed-in");
     expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
   });
+});
+
+describe("protected routes and next= (F33a AC 2)", () => {
+  const anonymous = () => bootApp({ insideTelebirr: false });
+  /** The query the page was opened with: the gate reads it from the URL (jsdom's), as a static export must. */
+  const opened = (search: string) => window.history.replaceState(null, "", `/${search}`);
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it.each([
+    ["/me/", ""],
+    ["/me/wallet/", ""],
+    ["/me/notifications/", ""],
+    ["/claim/", "?id=d1"],
+    ["/claim/status/", "?id=d1"],
+    ["/drop/wait/", "?id=d1"],
+    ["/drop/joining/", "?id=d1"],
+    ["/drop/joined/", "?id=d1"],
+    ["/drop/live/", "?id=d1"],
+  ])(
+    "signed out on %s%s: to A1 with the way back, and the route never shows",
+    async (pathname, search) => {
+      navigation.pathname = pathname;
+      opened(search);
+      renderGate(anonymous());
+      await waitFor(() =>
+        expect(navigation.replace).toHaveBeenCalledWith(
+          `/welcome?next=${encodeURIComponent(`${pathname}${search}`)}`,
+        ),
+      );
+      expect(screen.queryByRole("heading", { name: "Route content" })).toBeNull();
+    },
+  );
+
+  it.each([
+    "/",
+    "/drops/",
+    "/drop/",
+    "/winners/",
+    "/practice/",
+    "/login/",
+    "/signup/",
+    "/help/",
+    "/meet/",
+  ])("signed out on %s: the route shows (screens before login)", async (pathname) => {
+    navigation.pathname = pathname;
+    const app = renderGate(anonymous());
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("anonymous"));
+    expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["/welcome/", "?next=%2Fme%2Fwallet%2F", "/me/wallet/"],
+    ["/welcome/", "?next=%2Fdrop%2Flive%2F%3Fid%3Dd1", "/drop/live/?id=d1"],
+    ["/login/", "?next=%2Fdrops", "/drops"],
+    ["/signup/", "", "/"],
+    ["/login/code/", "", "/"],
+  ])("signed in on %s%s: to %s", async (pathname, search, target) => {
+    navigation.pathname = pathname;
+    opened(search);
+    renderGate();
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith(target));
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["another site", "https://evil.example/me"],
+    ["a protocol-relative URL", "//evil.example/me"],
+    ["a backslash", "/\\evil.example/me"],
+    ["a tab the parser drops", "/\t/evil.example/me"],
+    ["a script", "javascript:alert(1)"],
+    ["a path outside routes.ts", "/admin"],
+    ["a sign-in page (a loop)", "/login"],
+    ["no leading slash", "me/wallet"],
+  ])("a next= that is %s is ignored: Home", async (_, next) => {
+    navigation.pathname = "/welcome/";
+    opened(`?next=${encodeURIComponent(next)}`);
+    renderGate();
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
+  });
+
+  it("signed in on A3 but must consent: /welcome keeps A3's own next, not A3 (a terms change after a protected link)", async () => {
+    mock.db.me.consentVersion = null;
+    navigation.pathname = "/login/code/";
+    opened(`?next=${encodeURIComponent("/drop/live/?id=d1")}`);
+    renderGate();
+    await waitFor(() =>
+      expect(navigation.replace).toHaveBeenCalledWith(
+        `/welcome?next=${encodeURIComponent("/drop/live/?id=d1")}`,
+      ),
+    );
+  });
+
+  it("a user who must consent goes to /welcome with the way back, and returns there after consenting", async () => {
+    mock.db.me.consentVersion = null;
+    navigation.pathname = "/me/drops/";
+    const app = renderGate();
+    await waitFor(() =>
+      expect(navigation.replace).toHaveBeenCalledWith(
+        `/welcome?next=${encodeURIComponent("/me/drops/")}`,
+      ),
+    );
+    navigation.pathname = "/welcome/";
+    opened(`?next=${encodeURIComponent("/me/drops/")}`);
+    act(() => app.session.markConsented());
+    await waitFor(() => expect(navigation.replace).toHaveBeenLastCalledWith("/me/drops/"));
+  });
+
+  it.each(["/welcome/", "/login/", "/login/code/", "/signup/"])(
+    "a sign-in error on %s stays there: the sign-in pages are where it's recovered (A1 shows it itself)",
+    async (pathname) => {
+      const bridge = createMockTelebirr();
+      bridge.authOutcome = "failed";
+      navigation.pathname = pathname;
+      const app = renderGate(bootApp({ bridge }));
+      await waitFor(() => expect(app.session.getSnapshot().status).toBe("error"));
+      expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    },
+  );
 });
 
 describe("CONSENT_REQUIRED from any request sends the user to A1 (design-spec §6, F02c)", () => {

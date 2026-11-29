@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
 import { defaultConfig } from "../packages/api/src/mocks/areas/config/fixtures";
-import { ROUTES, redirectFor, titleFor, urlFor } from "./routes";
+import { ROUTES, isProtectedPath, titleFor, urlFor } from "./routes";
 
 // The build that ships gets a browser run too: `pnpm verify` serves the live build to this project before it
 // builds mock for the rest of the e2e. Every route boots with no console error, no service worker, no mock
 // controls, no mock bridge, no session and no request to the mock API or to /auth and /me.
-const home = ROUTES.find((route) => route.path === "/")!;
+const welcome = ROUTES.find((route) => route.path === "/welcome")!;
+const login = ROUTES.find((route) => route.path === "/login")!;
 
 test.describe("live build", () => {
   for (const route of ROUTES) {
@@ -48,17 +49,17 @@ test.describe("live build", () => {
         api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
       );
       await page.goto(urlFor(route));
-      // No session outside telebirr, so nobody can consent: /welcome sends the visitor Home (F02c). Phase 1's
-      // `/config` (saferPlay off) sends `/me/limits` to Me (F34b).
-      const redirect = redirectFor(route);
-      const lands =
-        route.path === "/welcome"
-          ? home
-          : redirect
-            ? ROUTES.find((other) => `${other.path}/` === redirect)!
-            : route;
-      if (redirect) await expect(page).toHaveURL(new RegExp(`${redirect}$`));
+      // A live build starts signed out (phase 1, F33): a protected route sends the visitor to A1 with the way back;
+      // A3 and A4 without their login state land on A2; A1 and every public route draw themselves.
+      const protectedRoute = isProtectedPath(route.path);
+      const lands = protectedRoute
+        ? welcome
+        : route.path === "/login/code" || route.path === "/signup"
+          ? login
+          : route;
+      if (protectedRoute) await expect(page).toHaveURL(/\/welcome\/\?next=/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
+      // (Phase 1's `/me/limits` → Me redirect, F34b, sits behind the gate: a signed-out visitor meets A1 first.)
       await page.waitForLoadState("networkidle");
 
       expect(await page.evaluate(() => "__dropMocks" in window)).toBe(false);

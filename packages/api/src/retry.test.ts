@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ANSWER_CODES, ApiError, toProblem, type ApiProblem } from "./problem";
 import {
   RATE_LIMIT_MAX_WAIT_S,
+  busyDelayMs,
   isOutcomeUnknown,
   rateLimitDelayMs,
   shouldRetryMutation,
@@ -106,6 +107,26 @@ describe("RATE_LIMITED (contract 0.4.0: nothing was stored, resend after Retry-A
       expect(answer(bad)).toEqual({ code: "RATE_LIMITED", status: 429 });
     }
     expect(answer("3", "VALIDATION")).toEqual({ code: "VALIDATION", status: 429 });
+  });
+
+  it("busyDelayMs: the busy 503's Retry-After only (F33), nothing for a 503 without one or any other error", () => {
+    const busy = (retryAfterS?: number) =>
+      error({
+        code: "UNKNOWN",
+        status: 503,
+        rawCode: "INTERNAL",
+        ...(retryAfterS ? { retryAfterS } : {}),
+      });
+    expect(busyDelayMs(busy(2))).toBe(2000);
+    expect(busyDelayMs(busy(RATE_LIMIT_MAX_WAIT_S + 1))).toBeNull();
+    expect(busyDelayMs(busy())).toBeNull();
+    for (const other of [
+      network,
+      error({ code: "RATE_LIMITED", status: 429, retryAfterS: 2 }),
+      new Error("bug"),
+    ]) {
+      expect(busyDelayMs(other)).toBeNull();
+    }
   });
 
   it("resends once, after Retry-After (1 s when it isn't given), only when the wait is short", () => {
