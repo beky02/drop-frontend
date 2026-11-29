@@ -24,6 +24,14 @@
 - **Risk:** the journey's live half (~2.6 min a locale); the leading announcement's timing (both server answers); the
   outbid-while-away line waits for the resync's snapshot on a live connection (never the snapshot it came back to).
 
+## Automated gate (lean, before the panel)
+| check | result |
+|---|---|
+| `pnpm check` | PASS (typecheck, lint with boundaries, unit and golden tests, i18n keys, contract types, prettier, static export) |
+| `pnpm build` | PASS (31 exported routes) |
+| `pnpm size` | PASS at 290 KB per route: the largest `/drop/live` 284.64 kB; since F35 `/` 282.7 (+0.2), `/drop` 283.88 (+0.13), `/drop/live` 284.64 (+0.3), `/practice/live` 275.7 (+0.24), the rest within 0.1 |
+| e2e | PASS `acceptance-signup`, `acceptance-drop`, `acceptance-visitor` (en, am) on the static mock build; the earlier lean gate's static and live projects (878) before the owner's three |
+
 ## Acceptance (06-acceptance §1–§6, §8, §9)
 Proofs: unit tests by file and title; e2e by test, `→` its `checkScreen()` name (shots `e2e/screenshots/<name>-<en|am>.png`).
 "drop-backend" marks what only the server can prove (the client's half is proven here).
