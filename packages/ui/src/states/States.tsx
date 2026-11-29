@@ -122,11 +122,10 @@ export function States(props: StatesProps) {
 
 type Props<S extends StatesProps["state"]> = Omit<Extract<StatesProps, { state: S }>, "state">;
 
-/** The icon's circle: its fill and the icon's colour (an icon is never text, so `offline` may colour it). */
+/** The icon's circle: its fill and the icon's colour, as the States board draws them (F39). */
 const TONES = {
-  neutral: "bg-stage text-indigo",
-  // `offline` reads 3.3:1 on white (2.9:1 on surface), enough for a graphic.
-  offline: "bg-white text-muted",
+  neutral: "bg-line-soft text-text-3",
+  offline: "bg-line-soft text-text-3",
   danger: "bg-red-tint text-red",
   pause: "bg-indigo-tint text-indigo-2",
   warning: "bg-amber-tint text-amber-text",
@@ -136,14 +135,18 @@ function StateIcon({ tone, children }: { tone: keyof typeof TONES; children: Rea
   return (
     <span
       aria-hidden="true"
-      className={cx("flex size-16 shrink-0 items-center justify-center rounded-full", TONES[tone])}
+      className={cx("flex size-22 shrink-0 items-center justify-center rounded-full", TONES[tone])}
     >
       {children}
     </span>
   );
 }
 
-/** A full-screen state: icon, title, body, anything else, then its buttons (one primary, one text). */
+/**
+ * A full-screen state: icon, title, body, anything else, then its buttons (one primary, one text). The States board
+ * (F39): an 88 px icon circle, a 22 px title, the body in `text-2`, 12 px between them, 28 px from the screen's edges
+ * (the screen's 16 and these 12). The body keeps 05-design-system's paragraph line (15/22), over the board's 24.
+ */
 function StateLayout({
   icon,
   tone,
@@ -168,20 +171,20 @@ function StateLayout({
     if (focusTitle) heading.current?.focus({ preventScroll: true });
   }, [focusTitle]);
   return (
-    <section aria-labelledby={titleId} className="flex flex-col items-center py-8 text-center">
+    <section aria-labelledby={titleId} className="flex flex-col items-center px-3 py-8 text-center">
       <StateIcon tone={tone}>{icon}</StateIcon>
       <h2
         id={titleId}
         ref={heading}
         tabIndex={focusTitle ? -1 : undefined}
-        className="mt-4 text-v2-title text-indigo outline-none"
+        className="mt-3 text-h2 text-text outline-none"
       >
         {title}
       </h2>
-      <p className="mt-2 text-v2-para text-balance text-text-3">{body}</p>
+      <p className="mt-3 text-v2-para text-balance text-text-2">{body}</p>
       {children}
       {actions ? (
-        <div className={cx("flex w-full flex-col gap-1", children ? "mt-3" : "mt-6")}>
+        <div className={cx("flex w-full flex-col gap-1", children ? "mt-3" : "mt-5")}>
           {actions}
         </div>
       ) : null}
@@ -189,7 +192,7 @@ function StateLayout({
   );
 }
 
-const BIG_ICON = "size-8";
+const BIG_ICON = "size-10";
 
 /**
  * G1 — no shimmer under reduced motion: the pulse is `motion-safe:` only. The skeletons are the busy part; the
@@ -197,16 +200,23 @@ const BIG_ICON = "size-8";
  */
 function Loading({ count = 2, slow = false }: Props<"loading">) {
   const t = useT("states");
-  const block = "rounded-md bg-stage motion-safe:animate-pulse";
+  // The States board's card (F39): a 112 px photo well, then two bars, on a white card with 18 px corners.
+  const pulse = "motion-safe:animate-pulse";
   return (
     <div className="flex flex-col gap-3">
       <div aria-busy="true" className="flex flex-col gap-3">
         {Array.from({ length: count }, (_, i) => (
-          <div key={i} data-skeleton aria-hidden="true" className="rounded-lg bg-white p-3">
-            <div className={cx(block, "h-40 rounded-v2-btn")} />
-            <div className={cx(block, "mt-3 h-6 w-2/3")} />
-            <div className={cx(block, "mt-2 h-4 w-1/3")} />
-            <div className={cx(block, "mt-3 h-13 rounded-v2-btn")} />
+          <div
+            key={i}
+            data-skeleton
+            aria-hidden="true"
+            className="overflow-hidden rounded-v2-btn bg-white"
+          >
+            <div className={cx(pulse, "h-28 bg-line")} />
+            <div className="flex flex-col gap-2 p-3">
+              <div className={cx(pulse, "h-3.5 w-3/5 rounded-full bg-line")} />
+              <div className={cx(pulse, "h-3 w-4/5 rounded-full bg-line-soft")} />
+            </div>
           </div>
         ))}
       </div>
@@ -273,7 +283,7 @@ function Offline({ onRetry, retryBusy = false, retryAmountSantim }: Props<"offli
       title={t("states.offTitle")}
       body={t("states.offBody")}
       actions={
-        <Button onClick={onRetry} busy={retryBusy} busyLabel={t("common.busy")}>
+        <Button variant="dark" onClick={onRetry} busy={retryBusy} busyLabel={t("common.busy")}>
           {retryAmountSantim === undefined
             ? t("common.tryAgain")
             : t("states.pfRetry", { amount: etb(retryAmountSantim) })}
