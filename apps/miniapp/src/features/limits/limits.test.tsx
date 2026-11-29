@@ -251,6 +251,31 @@ describe("F5 — limits (F10a AC 1)", () => {
   });
 });
 
+describe("a busy key (contract 0.13.22, B21e: a same-key repeat while the first still runs)", () => {
+  it("PUT /me/limits answered 503 INTERNAL + Retry-After goes again after it, with the same key, and lands", async () => {
+    await open();
+    mock.use("limits:INTERNAL", { once: true });
+    await change("Daily limit", "200");
+    fireEvent.click(primary());
+    await waitFor(() => expect(text(status())).toBe("Your daily limit is now ETB 200."), {
+      timeout: 4000,
+    });
+    const [busy, again] = puts();
+    expect(again!.idempotencyKey).toBe(busy!.idempotencyKey);
+    expect(puts()).toHaveLength(2);
+  });
+
+  it("POST /me/break answered 503 INTERNAL + Retry-After goes again after it, with the same key", async () => {
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "7 days" }));
+    mock.use("break:INTERNAL", { once: true });
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Start my break" }));
+    await screen.findByRole("heading", { name: "You're on a break" }, { timeout: 4000 });
+    expect(breaks()).toHaveLength(2);
+    expect(breaks()[1]!.idempotencyKey).toBe(breaks()[0]!.idempotencyKey);
+  });
+});
+
 describe("F5 — breaks and the self-exclusion (F10a AC 3, AC 4)", () => {
   it("a break is taken only from its sheet, with one key (the same on Try again); then G6 with the server's end", async () => {
     // A browser queues a dialog's close event (the test shim fires it at once): so does this test, so the sheet's focus
