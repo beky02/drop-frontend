@@ -15,10 +15,13 @@ import { STORIES, storyOf, type StoryId } from "./stories";
 
 const HOME = "/";
 
-/** `/story?id=` (static export: read with `useSearchParams` inside `<Suspense>`). */
+/**
+ * `/story?id=` (static export: read with `useSearchParams` inside `<Suspense>`). The exported HTML shows "how" (the
+ * first story, and what an unknown id opens), so its heading is there before any JavaScript runs.
+ */
 export function StoryRoute() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<StoryScreen id={STORIES[0]} />}>
       <StoryFromUrl />
     </Suspense>
   );
