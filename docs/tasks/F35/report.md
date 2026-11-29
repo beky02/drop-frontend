@@ -18,3 +18,8 @@ Each test went red with the break named, then green with it undone.
 | practice room › outbid by a bot … the bot labelled | the bot's leader line left to MaskedPhone ("Verified · number hidden") |
 | practice room › your bid leads at once … | the leading state dropped from the player's state |
 | practice room › … you win (seed 3) | the result always "not won" |
+| story › how: … the other language under it, the real Hot reset | the subtitle in the screen's own language; Final's reset in place of Hot's |
+| story › ?id=%s opens how | an unknown id kept as it is; "prices" added to the row |
+| story › Next on the last story, Skip and × close it | close always going Home; Next on the last story doing nothing |
+| story › opened straight from a link … close goes Home | (the same "always Home" break, from the other side: back used) |
+| story › the right half moves on … | the halves swapped |

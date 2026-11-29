@@ -64,14 +64,19 @@ describe("the practice room (F35 B3b)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Try a bid. Nothing is charged.")).toBeInTheDocument();
     fireEvent.click(bidButton());
-    expect(screen.getByRole("button", { name: "You're leading" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "You're leading" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.getByText("If nobody bids before 0:00, you win.")).toBeInTheDocument();
     const [feed] = screen.getAllByRole("region", { name: "Latest bids" });
     expect(within(feed!).getAllByText("You").length).toBeGreaterThan(0);
     expect(within(feed!).queryByText("(you)")).toBeNull();
     expectNoMoney();
     await wait(31_000);
-    expect(await screen.findByRole("heading", { level: 1, name: "You won the practice!" })).toHaveFocus();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "You won the practice!" }),
+    ).toHaveFocus();
     expect(screen.getByRole("link", { name: "See real drops" })).toHaveAttribute("href", "/drops/");
     fireEvent.click(screen.getByRole("button", { name: "Practice again" }));
     expect(bidButton()).toBeInTheDocument();

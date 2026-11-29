@@ -125,7 +125,14 @@ export const ROUTES = [
     task: "F33",
     needsDrop: false,
   },
-  { path: "/story", titleKey: "story", frames: ["V2Story"], task: "F35", needsDrop: false },
+  {
+    path: "/story",
+    titleKey: "story",
+    headingKey: "story.main",
+    frames: ["V2Story"],
+    task: "F35",
+    needsDrop: false,
+  },
   {
     path: "/practice/quiz",
     titleKey: "practiceQuiz",

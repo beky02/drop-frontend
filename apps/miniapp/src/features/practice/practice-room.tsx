@@ -31,12 +31,17 @@ export function PracticeRoom({ seed }: { seed?: () => number }) {
 }
 
 /** What the user's own state makes of the button and the leader block's line (the real room's rules, no fee). */
-function playerOf(state: PracticeState, maxBids: number): { button: RoomButton; tone: RoomTone | null } {
-  if (state.status === "intro") return { button: { state: "ready", feeSantim: 0, bidNumber: 1 }, tone: null };
+function playerOf(
+  state: PracticeState,
+  maxBids: number,
+): { button: RoomButton; tone: RoomTone | null } {
+  if (state.status === "intro")
+    return { button: { state: "ready", feeSantim: 0, bidNumber: 1 }, tone: null };
   const leading = state.leader?.by === YOU;
   const bidSoFar = state.bids.some((bid) => bid.by === YOU);
   if (leading) return { button: { state: "leading" }, tone: { kind: "leading" } };
-  if (state.myBidsLeft <= 0) return { button: { state: "allused", maxBids }, tone: { kind: "allUsed", maxBids } };
+  if (state.myBidsLeft <= 0)
+    return { button: { state: "allused", maxBids }, tone: { kind: "allUsed", maxBids } };
   const bidNumber = maxBids - state.myBidsLeft + 1;
   return bidSoFar
     ? { button: { state: "back", feeSantim: 0, bidNumber }, tone: { kind: "outbid" } }
@@ -181,4 +186,3 @@ function PracticeResult({ won, onAgain }: { won: boolean; onAgain: () => void })
     </main>
   );
 }
-
