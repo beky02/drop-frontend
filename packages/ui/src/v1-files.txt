@@ -15,7 +15,6 @@ apps/miniapp/app/page.tsx
 apps/miniapp/app/practice/page.tsx
 apps/miniapp/app/providers.test.tsx
 apps/miniapp/app/providers.tsx
-apps/miniapp/app/settings/limits/page.tsx
 apps/miniapp/app/welcome/page.tsx
 apps/miniapp/src/components/IdPlaceholder.tsx
 apps/miniapp/src/components/IdRoute.tsx

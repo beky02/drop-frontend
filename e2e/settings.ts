@@ -85,13 +85,32 @@ const TYPED: Partial<Record<LimitsState, string>> = {
   "sheet-failed": "200",
 };
 
+/** Safer play on for the page's life (`flags.saferPlay`): every `/config` answer says so (as e2e/live-demo.spec.ts). */
+const saferPlayOn = (page: Page) =>
+  page.addInitScript(() => {
+    const send = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const response = await send(request);
+      if (!new URL(request.url).pathname.endsWith("/config") || !response.ok) return response;
+      const config = (await response.json()) as { flags: Record<string, boolean> };
+      config.flags.saferPlay = true;
+      return new Response(JSON.stringify(config), {
+        status: response.status,
+        headers: response.headers,
+      });
+    };
+  });
+
 export async function reachLimitsState(page: Page, locale: Locale, state: LimitsState) {
   const copy: Copy = MESSAGES[locale];
   await presetLocale(page, locale);
   if (state === "sheet-failed") await scenarios(page, ["limits:NETWORK"]);
   const setup = SETUPS[state];
   const apply = setup ? await withMe(page, setup) : null;
-  await page.goto("/settings/limits/");
+  // `/me/limits` draws only with safer play on (F34b; off in phase 1): every `/config` answer says so here.
+  await saferPlayOn(page);
+  await page.goto("/me/limits/");
   await apply?.();
   await expect(page.getByRole("heading", { level: 1, name: copy.limits.title })).toBeVisible();
   const daily = page.getByRole("heading", { name: copy.limits.dailyTitle });

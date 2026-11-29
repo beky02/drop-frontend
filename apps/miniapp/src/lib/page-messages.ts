@@ -77,7 +77,7 @@ export const PAGE_MESSAGES = {
   transactions: { transactions },
   /** `/me/notifications`: the inbox (F32a; its reused lines are copied into `notifications`). */
   notifications: { notifications },
-  /** `/me/limits` (F34b, while `flags.saferPlay` is on) and `/settings/limits` until its links move: the screen, its sheets (`settings`), `LimitBar`. */
+  /** `/me/limits` (F34b, while `flags.saferPlay` is on): today's screen, its sheets (`settings`), `LimitBar`. */
   limits: { limits, settings },
   /** `/how-it-works`: I1 (F34b), its numbers from `/config`'s `defaultDrop`. */
   howItWorks: { howItWorks },

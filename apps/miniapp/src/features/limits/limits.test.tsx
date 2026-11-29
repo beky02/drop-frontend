@@ -13,7 +13,7 @@ import { holdRequests, openScreen } from "../../test/screen";
 import { LimitsScreen } from "./limits-screen";
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/settings/limits/",
+  usePathname: () => "/me/limits/",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));

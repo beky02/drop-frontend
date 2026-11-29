@@ -85,7 +85,12 @@ for (const locale of LOCALES) {
 
 test.describe("/settings is gone", () => {
   test.use(screenUse("en"));
-  for (const path of ["/settings/how/", "/settings/fairness/", "/settings/help/"]) {
+  for (const path of [
+    "/settings/how/",
+    "/settings/fairness/",
+    "/settings/help/",
+    "/settings/limits/",
+  ]) {
     test(`${path} is the not-found page (F34b AC 3)`, async ({ page }) => {
       await presetLocale(page, "en");
       await page.goto(path);

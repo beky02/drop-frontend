@@ -582,7 +582,7 @@ function RoomBreak({
         breakUntil={breakUntil}
         excluded={answer.kind !== "onBreak"}
         serverOffsetMs={serverOffsetMs}
-        onLimits={() => router.push("/settings/limits/")}
+        onLimits={() => router.push("/me/limits/")}
         onEnded={onEnded}
         focusTitle
       />

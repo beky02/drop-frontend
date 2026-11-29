@@ -158,7 +158,7 @@ export function BidBar({
             {hint ? <Hint hint={hint} /> : null}
             {limitsLink ? (
               <ShellLink
-                href="/settings/limits/"
+                href="/me/limits/"
                 className="flex min-h-12 items-center justify-center text-body-l font-bold text-link underline focus-ring"
               >
                 {live("dailyLink")}

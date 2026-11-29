@@ -89,15 +89,6 @@ export const ROUTES = [
     task: "F32b",
     needsDrop: true,
   },
-  {
-    path: "/settings/limits",
-    titleKey: "limits",
-    // The visible h1 in every state, the exported HTML's included (F10a).
-    headingKey: "limits.title",
-    frames: ["F5", "G6"],
-    task: "F10a",
-    needsDrop: false,
-  },
   // V2 (F21c, docs/v2/routes.md): every route as a placeholder until its task builds it. `/fairness` and `/help` share
   // V1's placeholder titles (the handoff's copy is the same word for word). `/story`'s `?id=` is a story, not a drop.
   {
