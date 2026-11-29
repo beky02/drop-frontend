@@ -32,6 +32,9 @@
 | e2e | PASS 254 (info, settings at `/me/limits`, routes, messages, wallet, me × en, am) | `pnpm build:mock && playwright test --project=static e2e/{info,settings,routes,messages,wallet,me}.spec.ts` |
 | after the review fixes | `pnpm check` PASS (miniapp 1,518, api 1,646, ui 785, live 237, i18n 36); e2e PASS 201 (info, settings, wallet, routes, messages) | the same |
 | real-backend smoke | 16 passed, 1 failed. F34b's new test passes: I1's entry, every bid and the max from drop-backend's `/config` (entry 1000, 10 bids, max 16800 santim), I2's 28 Nov root as the server publishes it. F34a's steps pass (they now find the "Demo money" row). The failure is F32b's claim test: 429 RATE_LIMITED on the seed winner's SMS code (known, not F34b's) | `make seed-drop`, then `DROP_PORT_BASE=4173 pnpm run build && npx playwright test -c playwright.smoke.config.ts` |
+| **final `pnpm verify`** (main d5e1934 merged: the live-join fix 7921d52) | PASS at 680ddf0: miniapp 1,519, api 1,646, ui 785, live 237, core-ts 179, config 59, i18n 36, telebirr 15, root 183; live build 31; static e2e 806 (15.9 min); dev 2. The first run (e5847db) failed `live-build.spec.ts › /me/limits boots without the mocks`: the live and static-export loops over every route still expected "My limits", but phase 1 sends it to Me. Fixed in 680ddf0 (both loops follow `redirectFor`; the exported HTML never claims the screen) | `pnpm verify` under the lock |
+| final size | PASS: `/how-it-works` 264.37 kB, `/fairness` 261.39 kB, `/me/limits` 266.42 kB, `/me/wallet` 266.35 kB, `/me/transactions` 266.81 kB; the largest `/drop/live` 282.99 kB | `pnpm size` (in verify) |
+| final smoke | 16 passed, 1 failed: F34b's and F34a's steps pass; the failure is F32b's claim, 429 RATE_LIMITED on the seed winner's SMS code (known). A first try ran Playwright without `DROP_PORT_BASE` (CORS refused its origin) | `make seed-drop`, then `DROP_PORT_BASE=4173 pnpm smoke` |
 
 ## Self-review
 - **Server is right:** nothing optimistic; I1's figures and I2's code are the server's; I3 waits for `/config`.
@@ -139,7 +142,7 @@ out of the gate, F38 removes it).
 - **I2's "For experts"** is 48 px tall (the board's 40): the touch target (rule 10).
 
 ## Gaps
-- **Not re-reviewed:** the fixes in 85b508e and 1faa2e1, and the 0.13.22 sync (9bb465c).
+- **Not re-reviewed:** the fixes in 85b508e and 1faa2e1, the 0.13.22 sync (9bb465c), and the e2e loops' redirect (680ddf0).
 - **Q2** (terms kept through a failed refetch) has no test.
 - **"Try a practice drop"** is tested with a stubbed `practiceReady`; the real link waits for F35.
 

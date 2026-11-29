@@ -1,7 +1,7 @@
 ---
 id: F34b
 title: "How it works, Fairness and limits (split from F34; Help → F34c)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F34a, F31a] # F31a rewrites features/fairness/** and mocks/areas/public/**
 lane: B # split from F34 at its plan gate (29 Nov 2026, the lead: F34 ~7–9 h); lane B takes it, the F34 context being there (the PM, 29 Nov 2026)
 backend: [B24]
