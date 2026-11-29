@@ -80,7 +80,7 @@ test.describe("Back goes where you came from (F40)", () => {
     await go(page, "/help/", "/help/");
     await back(page);
     await at(page, "/drop/");
-    expect(new URL(page.url()).search).toContain(LIVE);
+    expect(new URL(page.url()).search).toContain(codeOf(LIVE)); // by its code (F41)
   });
 
   test("Home → story → Close → Home", async ({ page }) => {
