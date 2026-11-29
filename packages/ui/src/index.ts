@@ -1,5 +1,6 @@
-// @drop/ui — the design system (design-spec §2–§3): tokens (tokens.css via styles.css) and presentational
-// components. Props in, no data: amounts arrive in santim and are formatted at render. See README.md.
+// @drop/ui — what is left beside the V2 kit (`@drop/ui/kit`) after F36 removed V1: the shared hooks, icons and
+// helpers, the G1–G7 `States`, and the components only code behind a flag (safer play, top-ups) or the unrouted V1
+// Detail (the join and top-up money tests' host until F04g) still uses. Props in, no data. See README.md.
 export { ACTION_BAR_SPACE, ActionBar } from "./action-bar/ActionBar";
 export { Button, TAP_LATCH_MS, buttonClass, type ButtonProps } from "./button/Button";
 export { Checkbox } from "./checkbox/Checkbox";
