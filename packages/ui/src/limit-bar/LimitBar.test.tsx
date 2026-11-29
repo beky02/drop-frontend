@@ -15,7 +15,7 @@ describe("LimitBar", () => {
     );
     expect(screen.getByRole("heading", { name: "Daily limit" })).toBeInTheDocument();
     expect(screen.getByText("ETB 300")).toBeInTheDocument();
-    expect(screen.getByText("ETB 150 of ETB 300 today")).toHaveClass("text-v1-secondary");
+    expect(screen.getByText("ETB 150 of ETB 300 today")).toHaveClass("text-text-3");
     expect(bar(container)?.style.width).toBe("50%");
     expect(bar(container)?.parentElement).toHaveAttribute("aria-hidden", "true");
     expect(bar(container)).toHaveClass("bg-indigo");
@@ -25,16 +25,16 @@ describe("LimitBar", () => {
     const { container, rerender } = renderIntl(
       <LimitBar title="Daily limit" period="day" spentSantim={24000} limitSantim={30000} />,
     );
-    expect(screen.getByText("ETB 240 of ETB 300 today")).toHaveClass("text-outbid");
-    expect(bar(container)).toHaveClass("bg-outbid");
+    expect(screen.getByText("ETB 240 of ETB 300 today")).toHaveClass("text-amber-text");
+    expect(bar(container)).toHaveClass("bg-amber-text");
     rerender(<LimitBar title="Daily limit" period="day" spentSantim={23900} limitSantim={30000} />);
-    expect(screen.getByText("ETB 239 of ETB 300 today")).toHaveClass("text-v1-secondary");
+    expect(screen.getByText("ETB 239 of ETB 300 today")).toHaveClass("text-text-3");
     rerender(<LimitBar title="Daily limit" period="day" spentSantim={30000} limitSantim={30000} />);
-    expect(screen.getByText("ETB 300 of ETB 300 today")).toHaveClass("text-phase-4");
-    expect(bar(container)).toHaveClass("bg-phase-4");
+    expect(screen.getByText("ETB 300 of ETB 300 today")).toHaveClass("text-red");
+    expect(bar(container)).toHaveClass("bg-red");
     expect(bar(container)?.style.width).toBe("100%");
     rerender(<LimitBar title="Daily limit" period="day" spentSantim={0} limitSantim={0} />);
-    expect(screen.getByText("ETB 0 of ETB 0 today")).toHaveClass("text-phase-4");
+    expect(screen.getByText("ETB 0 of ETB 0 today")).toHaveClass("text-red");
     expect(bar(container)?.style.width).toBe("100%");
   });
 

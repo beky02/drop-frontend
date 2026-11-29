@@ -68,8 +68,8 @@ export const ROUTES = [
     titleKey: "live",
     // The room's h1 is "Live drop" in every state (the app bar's title; F06a).
     headingKey: "live.roomTitle",
-    frames: ["C1–C11", "F7"],
-    task: "F06",
+    frames: ["V2LiveJoined", "V2Live", "V2LiveLeading", "V2LiveLoading", "V2LiveFinal", "V2LiveLowBal"],
+    task: "F28a",
     needsDrop: true,
   },
   {
@@ -77,8 +77,8 @@ export const ROUTES = [
     titleKey: "result",
     // The visible h1 in every state, the exported HTML's included (F08a).
     headingKey: "result.title",
-    frames: ["D1–D4"],
-    task: "F08a",
+    frames: ["V2Result", "D1Won", "D3Cancelled", "D4NoWinner"],
+    task: "F29a",
     needsDrop: true,
   },
   {
@@ -183,7 +183,15 @@ export const ROUTES = [
     task: "F31a",
     needsDrop: true,
   },
-  { path: "/drops", titleKey: "drops", frames: ["V2Drops"], task: "F26", needsDrop: false },
+  {
+    path: "/drops",
+    titleKey: "drops",
+    // The shell's AppHeader title (a tab screen), the exported HTML's included (F26b; F36).
+    headingKey: "common.navDrops",
+    frames: ["V2Drops"],
+    task: "F26",
+    needsDrop: false,
+  },
   {
     path: "/winners",
     titleKey: "winners",
@@ -196,6 +204,8 @@ export const ROUTES = [
   {
     path: "/me",
     titleKey: "me",
+    // The shell's AppHeader title (a tab screen), the exported HTML's included (F30a; F36).
+    headingKey: "common.navMe",
     frames: ["V2Me", "V2MeStates", "V2MeLanguage"],
     task: "F30",
     needsDrop: false,

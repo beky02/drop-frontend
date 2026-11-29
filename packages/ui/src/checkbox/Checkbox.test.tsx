@@ -47,7 +47,7 @@ function Adult({ initial, disabled = false }: { initial: boolean; disabled?: boo
   const t = useT("welcome");
   const [checked, setChecked] = useState(initial);
   return (
-    <div className="rounded-card bg-white px-4">
+    <div className="rounded-lg bg-white px-4">
       <Checkbox label={t("adult")} checked={checked} onChange={setChecked} disabled={disabled} />
     </div>
   );

@@ -29,8 +29,8 @@ describe("Toast", () => {
       </>,
     );
     const [info, success] = [...container.querySelectorAll("svg")];
-    expect(info).toHaveClass("text-phase-2");
-    expect(success).toHaveClass("text-phase-1");
+    expect(info).toHaveClass("text-yellow-strong");
+    expect(success).toHaveClass("text-green-text");
   });
 });
 

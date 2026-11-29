@@ -13,7 +13,7 @@ function Section({ title, children }: { title: ReactNode; children: ReactNode })
   const id = useId();
   return (
     <section aria-labelledby={id} className="mt-6">
-      <h2 id={id} className="text-title text-indigo">
+      <h2 id={id} className="text-v2-title text-indigo">
         {title}
       </h2>
       <div className="mt-3">{children}</div>
@@ -31,10 +31,10 @@ function Stat({
   wide?: boolean;
 }) {
   return (
-    <div className={`min-w-0 rounded-card bg-white px-3 py-2 ${wide ? "flex-[1.8]" : "flex-1"}`}>
+    <div className={`min-w-0 rounded-lg bg-white px-3 py-2 ${wide ? "flex-[1.8]" : "flex-1"}`}>
       {/* Two lines' room for the label (Amharic wraps), so the three values start on one line (review D6). */}
-      <dt className="min-h-10 text-small text-v1-secondary">{label}</dt>
-      <dd className="text-body font-bold text-indigo tabular-nums">{value}</dd>
+      <dt className="min-h-10 text-caption text-text-3">{label}</dt>
+      <dd className="text-v2-para font-bold text-indigo tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -66,9 +66,9 @@ export function DetailContent({ drop }: { drop: Schemas["DropDetail"] }) {
   return (
     <>
       <ProductPhoto imageUrl={drop.product.image} tag />
-      <h1 className="mt-4 text-display break-words text-indigo">{drop.product.name}</h1>
+      <h1 className="mt-4 text-h1 break-words text-indigo">{drop.product.name}</h1>
       {store ? (
-        <p className="mt-1 text-small text-v1-secondary">{t("detail.store", { store })}</p>
+        <p className="mt-1 text-caption text-text-3">{t("detail.store", { store })}</p>
       ) : null}
 
       <dl className="mt-4 flex gap-2">
@@ -79,14 +79,14 @@ export function DetailContent({ drop }: { drop: Schemas["DropDetail"] }) {
 
       {specs.length > 0 ? (
         <Section title={t("detail.specsTitle")}>
-          <dl className="rounded-card bg-white px-4 py-1">
+          <dl className="rounded-lg bg-white px-4 py-1">
             {specs.map(([label, value]) => (
               <div
                 key={label}
                 className="flex items-baseline justify-between gap-3 border-b border-line py-2 last:border-0"
               >
-                <dt className="text-body text-v1-secondary">{label}</dt>
-                <dd className="text-right text-body font-bold text-v1-body">{value}</dd>
+                <dt className="text-v2-para text-text-3">{label}</dt>
+                <dd className="text-right text-v2-para font-bold text-text-2">{value}</dd>
               </div>
             ))}
           </dl>
@@ -115,7 +115,7 @@ export function DetailContent({ drop }: { drop: Schemas["DropDetail"] }) {
       ) : null}
 
       <Section title={t("detail.howTitle")}>
-        <ol className="flex list-decimal flex-col gap-2 rounded-card bg-white py-3 pr-4 pl-9 text-body text-v1-body">
+        <ol className="flex list-decimal flex-col gap-2 rounded-lg bg-white py-3 pr-4 pl-9 text-v2-para text-text-2">
           <li>{free ? t("detail.rulesFree") : t("detail.rules.0", { fee: etb(fee) })}</li>
           <li>{t("detail.rules.1")}</li>
           <li>{t("detail.rules.2")}</li>

@@ -2,52 +2,16 @@
 
 import { useFormatEtb, useT } from "@drop/i18n";
 import { cx } from "../cx";
-import { WalletIcon } from "../icons";
 
-// design-spec §3 Chip: balance chip (wallet icon) · tag (yellow) · amount chips (selected = indigo 2 px border);
+// design-spec §3 Chip: tag (yellow) · amount chips (selected = indigo 2 px border);
 // no free-bids chip (paid bids only, §8.7). Amounts arrive in santim and are formatted here, at render (rule 3).
 
-const CHIP = "inline-flex items-center gap-1.5 rounded-chip font-bold";
-
-type BalanceChipProps = {
-  /** The user's balance from the API, in santim. */
-  balanceSantim: number;
-  /** Makes the chip a button (≥ 48 px), e.g. to open the wallet. */
-  onClick?: () => void;
-};
-
-/** `ETB 85` with a wallet icon; read as "Balance ETB 85". */
-export function BalanceChip({ balanceSantim, onClick }: BalanceChipProps) {
-  const t = useT("home");
-  const etb = useFormatEtb();
-  const amount = etb(balanceSantim);
-  const content = (
-    <>
-      <WalletIcon className="text-link" />
-      <span className="sr-only">{t("balanceChip", { amount })}</span>
-      <span aria-hidden="true">{amount}</span>
-    </>
-  );
-  const look = cx(CHIP, "border border-line bg-white px-3 text-body text-indigo");
-  if (!onClick) return <span className={cx(look, "min-h-10")}>{content}</span>;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cx(
-        look,
-        "min-h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
-      )}
-    >
-      {content}
-    </button>
-  );
-}
+const CHIP = "inline-flex items-center gap-1.5 rounded-md font-bold";
 
 /** The one yellow tag, "Winner takes it home" (design-spec §2: `--c-tag` is for this tag only). */
 export function TagChip() {
   const t = useT("detail");
-  return <span className={cx(CHIP, "bg-tag px-2.5 py-1 text-small text-indigo")}>{t("tag")}</span>;
+  return <span className={cx(CHIP, "bg-yellow-strong px-2.5 py-1 text-caption text-indigo")}>{t("tag")}</span>;
 }
 
 type AmountChipsProps = {
@@ -90,10 +54,10 @@ export function AmountChips({
                 if (!disabled) onChange(amount);
               }}
               className={cx(
-                "min-h-12 flex-1 rounded-chip border-2 bg-white px-1 text-body font-bold whitespace-nowrap text-indigo",
+                "min-h-12 flex-1 rounded-md border-2 bg-white px-1 text-v2-para font-bold whitespace-nowrap text-indigo",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
                 chosen ? "border-indigo" : "border-line",
-                disabled && !chosen && "text-v1-secondary",
+                disabled && !chosen && "text-text-3",
               )}
             >
               {etb(amount)}

@@ -407,7 +407,7 @@ function PayEntry({ busy = false }: { busy?: boolean }) {
             { label: t("live.sheetMax"), value: etb(MAX), tone: "strong" },
           ]}
         />
-        <p className="mt-3 text-small text-v1-secondary">
+        <p className="mt-3 text-caption text-text-3">
           {t("join.note", { fee, max: etb(MAX) })}
         </p>
       </Sheet>

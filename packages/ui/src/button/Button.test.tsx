@@ -24,7 +24,7 @@ describe("Button", () => {
       </Button>,
     );
     const button = screen.getByRole("button", { name: "Joined" });
-    expect(button).toHaveClass("bg-surface", "text-indigo");
+    expect(button).toHaveClass("bg-stage", "text-indigo");
     expect(button).not.toHaveAttribute("aria-disabled");
     fireEvent.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);
@@ -196,7 +196,7 @@ describe("Button's states (were stories, F38)", () => {
       name: "Secondary",
       render: () => <SecondaryButton />,
       check: (page) =>
-        expect(page.querySelector("button.bg-surface:not([aria-disabled])")).not.toBeNull(),
+        expect(page.querySelector("button.bg-stage:not([aria-disabled])")).not.toBeNull(),
     },
     { name: "Text", render: () => <TextButton /> },
     {

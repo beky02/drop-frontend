@@ -178,7 +178,7 @@ export function TopupSheet({
         secondary={done ? undefined : { label: t("common.notNow"), onClick: onClose }}
       >
         {done ? (
-          <p className="text-body text-v1-body">
+          <p className="text-v2-para text-text-2">
             {t("topup.added", {
               amount: noBreak(etb(state.amountSantim)),
               balance: noBreak(etb(state.balanceSantim)),
@@ -198,7 +198,7 @@ export function TopupSheet({
                 {chips.length > 0 ? (
                   <div className="flex flex-col gap-2">
                     {/* The chips' visible label; the group is named by the same words (review A2). */}
-                    <p aria-hidden="true" className="text-small font-bold text-indigo">
+                    <p aria-hidden="true" className="text-caption font-bold text-indigo">
                       {t("topup.pick")}
                     </p>
                     <AmountChips
@@ -214,7 +214,7 @@ export function TopupSheet({
                   </div>
                 ) : null}
                 <div className="flex flex-col gap-1">
-                  <label htmlFor={inputId} className="text-small font-bold text-indigo">
+                  <label htmlFor={inputId} className="text-caption font-bold text-indigo">
                     {t("topup.custom")}
                   </label>
                   <input
@@ -227,13 +227,13 @@ export function TopupSheet({
                     onChange={(event) => setTyped(event.target.value)}
                     aria-invalid={typedProblem !== null || undefined}
                     aria-describedby={`${hintId} ${errorId}`}
-                    className="min-h-12 rounded-btn border-2 border-v1-secondary bg-white px-4 text-title text-indigo tabular-nums focus-visible:border-indigo focus-visible:outline-none disabled:border-line disabled:text-v1-secondary aria-invalid:border-outbid"
+                    className="min-h-12 rounded-v2-btn border-2 border-text-3 bg-white px-4 text-v2-title text-indigo tabular-nums focus-visible:border-indigo focus-visible:outline-none disabled:border-line disabled:text-text-3 aria-invalid:border-amber-text"
                   />
-                  <p id={hintId} className="text-small text-v1-secondary">
+                  <p id={hintId} className="text-caption text-text-3">
                     {t("topup.range", range)}
                   </p>
                   {/* Always in the tree, so a refusal is read when its text arrives. */}
-                  <p id={errorId} role="alert" className="text-small text-outbid">
+                  <p id={errorId} role="alert" className="text-caption text-amber-text">
                     {typedProblem === "over" && roomKnown
                       ? capLine(wallet.data!.topupRoomSantim)
                       : typedProblem !== null
@@ -243,13 +243,13 @@ export function TopupSheet({
                 </div>
               </>
             ) : null}
-            <p className="text-small text-v1-secondary">
+            <p className="text-caption text-text-3">
               {full ? t("topup.full") : t("topup.note")}
             </p>
             {/* Always in the tree: the answer after the tap is read out. */}
             <p
               role="status"
-              className={warning ? "text-small text-outbid" : "text-small text-v1-secondary"}
+              className={warning ? "text-caption text-amber-text" : "text-caption text-text-3"}
             >
               {status}
             </p>

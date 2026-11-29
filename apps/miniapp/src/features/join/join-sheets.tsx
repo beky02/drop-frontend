@@ -28,7 +28,7 @@ function SheetNote({
     // A refusal (a limit, a failed save) reads in the warning colour, so it isn't mistaken for small print (review D2).
     <p
       role="status"
-      className={tone === "warning" ? "text-small text-outbid" : "text-small text-v1-secondary"}
+      className={tone === "warning" ? "text-caption text-amber-text" : "text-caption text-text-3"}
     >
       {children ? (
         <span className="mt-3 block">{children}</span>
@@ -176,7 +176,7 @@ export function JoinSheet(props: JoinSheetProps) {
       body: (
         <>
           <SheetRows rows={rows} />
-          <p className="mt-3 text-small text-v1-secondary">
+          <p className="mt-3 text-caption text-text-3">
             {free
               ? t("join.noteFree", { max: etb(drop.maxSpendSantim) })
               : t("join.note", { fee: etb(fee), max: etb(drop.maxSpendSantim) })}
@@ -254,7 +254,7 @@ export function JoinSheet(props: JoinSheetProps) {
           {full ? null : (
             <>
               {/* The chips' visible label (design copy); the group is named by the same words. */}
-              <p aria-hidden="true" className="mt-4 text-small font-bold text-indigo">
+              <p aria-hidden="true" className="mt-4 text-caption font-bold text-indigo">
                 {t("join.lowPick")}
               </p>
               <div className="mt-2">
@@ -269,7 +269,7 @@ export function JoinSheet(props: JoinSheetProps) {
             </>
           )}
           {props.joinsAfter && !full ? (
-            <p className="mt-3 text-small text-v1-secondary">
+            <p className="mt-3 text-caption text-text-3">
               {t("join.lowNote", { fee: etb(fee) })}
             </p>
           ) : null}
@@ -303,7 +303,7 @@ export function JoinSheet(props: JoinSheetProps) {
       },
       body: (
         <>
-          <p className="text-body text-v1-secondary">
+          <p className="text-v2-para text-text-3">
             {reminders ? t("join.inBody", { when }) : t("join.inBodyNoReminders", { when })}
           </p>
           {reminders ? (

@@ -49,7 +49,7 @@ function Reminders({ initial, busy = false }: { initial: boolean; busy?: boolean
   const t = useT("settings");
   const [checked, setChecked] = useState(initial);
   return (
-    <div className="rounded-card bg-white px-4">
+    <div className="rounded-lg bg-white px-4">
       <Switch
         label={t("alerts")}
         description={t("alertsSub")}

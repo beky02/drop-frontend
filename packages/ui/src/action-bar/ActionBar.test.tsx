@@ -16,7 +16,7 @@ describe("ActionBar", () => {
     );
     const bar = document.querySelector("[data-action-bar]");
     expect(bar).toHaveClass("fixed", "bottom-0", "inset-x-0");
-    expect(bar?.firstElementChild).toHaveClass("bg-white", "rounded-t-sheet", "shadow-v1-sheet");
+    expect(bar?.firstElementChild).toHaveClass("bg-white", "rounded-t-sheet", "shadow-sheet");
     expect(screen.getByRole("button", { name: "Join drop · ETB 10" })).toBeInTheDocument();
     expect(screen.getByText("Joining closes at Nov 21, 8:00 PM")).toBeInTheDocument();
   });
@@ -38,7 +38,7 @@ function JoinBar() {
     <div className={`min-h-[480px] bg-paper ${ACTION_BAR_SPACE}`}>
       <ActionBar>
         <Button>{t("cta", { fee: etb(1000) })}</Button>
-        <p className="text-center text-small text-v1-secondary">
+        <p className="text-center text-caption text-text-3">
           {t("closes", { time: "Nov 21, 8:00 PM" })}
         </p>
       </ActionBar>

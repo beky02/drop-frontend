@@ -153,35 +153,6 @@
   --m-fast: 150ms;
   --m-base: 250ms;
   --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  /*
-   * ---------- V1 names (until F36 deletes V1) ----------
-   * A V1 name whose V2 counterpart has the same value is an alias of it; one with no counterpart, or another value,
-   * keeps V1's own value. src/tokens.test.ts pins every one to V1's value, so no V1 screen changes colour.
-   */
-  --c-surface: var(--c-stage); /* V1: image wells, top bars */
-  --c-tag: var(--c-yellow-strong); /* V1: the single "Winner takes it home" tag only */
-  --c-leading: var(--c-green-text); /* V1: status leading */
-  --c-leading-bg: var(--c-green-tint);
-  --c-outbid: var(--c-amber-text); /* V1: status outbid, warnings */
-  --c-outbid-bg: var(--c-amber-tint);
-  --c-offline: var(--c-muted); /* V1: offline clock and icons, not text (that's v1-secondary) */
-  --c-danger-bg: var(--c-red-tint); /* V1: payment failed icon background */
-  --c-practice-bg: var(--c-indigo-tint); /* V1: practice banner, "you" row highlight */
-  --c-mint-busy: #7fe9cf; /* V1: primary while sending */
-  --c-phase-1: #1fb66b; /* V1: Warm-up (5:00) */
-  --c-phase-2: #f2c230; /* V1: Heating (3:00) */
-  --c-phase-3: #f27a1a; /* V1: Hot (1:00) */
-  --c-phase-4: #d62f33; /* V1: Final (0:30) */
-  --c-final-bg: #b4262a; /* V1: clock capsule in the last 10 s */
-  --c-toast: #10112a; /* V1: toasts */
-  --c-scrim: rgba(16, 17, 42, 0.6); /* V1: the sheet's scrim */
-  --e-toast: 0 10px 24px rgba(16, 17, 42, 0.35); /* V1: toasts */
-  /* F20b's three: V2 revalues --c-text-2, --c-text-3 (they swap) and --e-sheet, so V1 uses these. Their own values,
-     never var() of the reused names. */
-  --c-v1-secondary: #55557a; /* V1 --c-text-2: secondary text */
-  --c-v1-body: #3d3d5c; /* V1 --c-text-3: body on light */
-  --e-v1-sheet: 0 -8px 28px rgba(27, 26, 58, 0.12); /* V1 --e-sheet: sheets and the bottom bar */
 }
 
 /* `::backdrop` too, as above: a sheet's scrim fade would otherwise keep its duration under reduced motion. */
@@ -200,7 +171,6 @@
  * Unlayered and after `:root`, so they win on `<html lang>`.
  */
 [lang|="am"] {
-  --lh-small: var(--lh-caption); /* V1 (until F36): the live-demo panel reads it inline */
   --lh-h1: 39px;
   --lh-h2: 33px;
   --lh-h3: 30px;
@@ -214,7 +184,6 @@
   --lh-body-l: 24px;
 }
 [lang|="en"] {
-  --lh-small: var(--lh-caption); /* V1 (until F36) */
   --lh-h1: 33px;
   --lh-h2: 28px;
   --lh-h3: 26px;
