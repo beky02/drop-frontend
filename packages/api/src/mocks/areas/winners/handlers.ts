@@ -1,4 +1,5 @@
 import type { HttpHandler } from "msw";
+import { normalizeDropCode } from "../../../queries/drops";
 import type { components } from "../../../schema";
 import { problemResponse, serve } from "../../respond";
 import type { MockDb } from "../../store";
@@ -28,12 +29,6 @@ function winnerNumbers(db: MockDb, dropId: string, handle: string) {
   return { bidsUsed, spentSantim: drop.entryFeeSantim + ladder };
 }
 
-/** A typed code as `GET /drops/by-code/{code}` reads it: `dr-7k2q9` and `7K2Q9` are `DR-7K2Q9`. */
-const asCode = (text: string) => {
-  const bare = text.toUpperCase().replace(/^DR-/u, "");
-  return /^[0-9A-HJKMNP-TV-Z]{5}$/u.test(bare) ? `DR-${bare}` : null;
-};
-
 /**
  * The winners, newest `closedAt` first, ties by `dropId` descending: every result with a winner, its product from the
  * drop, the winner's numbers and phone mask from the result (`winnerPhoneMask` only if they opted in), the delivery
@@ -42,7 +37,9 @@ const asCode = (text: string) => {
  */
 export function winners(db: MockDb, q?: string): S["Winner"][] {
   const needle = q?.trim().toLowerCase();
-  const code = needle ? asCode(needle) : null;
+  // A typed code as `GET /drops/by-code/{code}` reads it: `dr-7k2q9`, `DR7K2Q9` and `7K2Q9` are `DR-7K2Q9`, with O
+  // read as 0 and I, L as 1 (F12d C1).
+  const code = needle ? normalizeDropCode(needle) : null;
   return Object.values(db.results)
     .filter((result) => WON.includes(result.status) && result.winnerHandle && result.closedAt)
     .sort(

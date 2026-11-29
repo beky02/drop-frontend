@@ -56,7 +56,7 @@ const LIVE_VALIDATE_IMPORT = {
 };
 
 const demoOnlyLazily =
-  "The live room's demo panel (src/lib/live-demo, F06e) ships only in a mock build: src/lib/api.ts loads ./live-demo/panel with import() behind the mode (loadLiveDemo); nothing imports it statically.";
+  "The live room's demo panel (src/lib/live-demo, F06e) ships only in a mock build: only src/lib/api.ts's import() of ./live-demo/panel behind the mode (loadLiveDemo) and the mock-only src/lib/mocks.ts (itself loaded with import() in mock mode) reach it.";
 /** Every shipping mini-app file: import() only of a literal path, so the rules above can see what it loads (F06e). */
 const COMPUTED_IMPORT = {
   selector: 'ImportExpression[source.type!="Literal"]',
@@ -341,8 +341,8 @@ export default defineConfig([
   },
   // src/lib/mocks.ts, and the mini-app's tests and test helpers (they never ship, F02b), may import the mocks; still
   // nothing server-only.
-  // F06e: so may the live room's demo panel (src/lib/live-demo), which only src/lib/api.ts loads, lazily — and it may
-  // import the live dev tools' room states (@drop/live/testing).
+  // F06e: so may the live room's demo panel (src/lib/live-demo), which only src/lib/api.ts loads lazily and the
+  // mock-only src/lib/mocks.ts imports — and it may import the live dev tools' room states (@drop/live/testing).
   {
     files: [
       "apps/miniapp/src/lib/mocks.ts",
