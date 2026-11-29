@@ -17,6 +17,14 @@
 - **Not done**: A2/A3/A4 (F33b/F33c; `/login` stays a placeholder), the "from ETB" fact (pending money copy),
   the practice link (F35), "Lost your phone?" note (D1). Owner copy answers pending (D1 defaults shipped).
 
+## Automated gate (lean, before review)
+| check | result | command |
+|---|---|---|
+| typecheck, lint, unit, golden, i18n, format, static source | PASS | `pnpm check` (after the review-gate fixes in 2d6f7bf) |
+| live build | PASS | `pnpm build` |
+| size | PASS: largest `/drop/live` 284.08 kB, `/drop` 282.82, `/` 281.48, `/me` 276.63, `/welcome` 264.80 (limit 300, stop 290). The gate now imports routes.ts into every page: about 1.1 kB gzipped each | `pnpm size` |
+| e2e (static, mock build) | see below | `pnpm run build:mock && playwright test --project=static` |
+
 ## Self-review
 - Server is right: consent marks the session only on the 204; logout clears locally first by design (the server's
   answer can't keep a session alive here); a late refresh never re-adopts a session after logout.

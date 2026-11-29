@@ -11,7 +11,6 @@ import { LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
 // through its bridge and survives a reload, a first-time user lands on /welcome, and the locale follows /me across
 // reloads. Phase 1's signed-out start and Log out: e2e/auth.spec.ts.
 
-const welcome = ROUTES.find((route) => route.path === "/welcome")!;
 const wallet = ROUTES.find((route) => route.path === "/me/wallet")!;
 
 /**
@@ -109,7 +108,7 @@ test.describe("session", () => {
     await first.goto("/me/wallet/");
     // The consent view, with the way back to the page they opened (F33a).
     await expect(first).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
-    await expect(first.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
+    await expect(first.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.welcome.title);
 
     const consented = await browser.newPage();
     await consented.goto("/me/wallet/");

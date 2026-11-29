@@ -11,24 +11,11 @@ export const AUTH_STATES = ["welcome", "welcome-telebirr", "welcome-error"] as c
 export type AuthState = (typeof AUTH_STATES)[number];
 
 /**
- * The mock bridge as the session first loads it: outside telebirr (signed out, as a live phase-1 build starts), or
- * inside one that refuses to sign in.
+ * The mock bridge as the session first loads it (`lib/mocks.ts` reads `drop.mocks.telebirr`): outside telebirr
+ * (signed out, as a live phase-1 build starts), or inside one that refuses to sign in.
  */
 export async function bridgeIs(page: Page, how: "outside" | "refusing") {
-  await page.addInitScript((how) => {
-    Object.defineProperty(window, "__dropTelebirr", {
-      configurable: true,
-      set(bridge: { isInTelebirr: () => boolean; authOutcome: string | null }) {
-        if (how === "outside") bridge.isInTelebirr = () => false;
-        else bridge.authOutcome = "failed";
-        Object.defineProperty(window, "__dropTelebirr", {
-          value: bridge,
-          writable: true,
-          configurable: true,
-        });
-      },
-    });
-  }, how);
+  await page.addInitScript((how) => window.sessionStorage.setItem("drop.mocks.telebirr", how), how);
 }
 
 /** A1 in `state`, in `locale`; returns once it shows (the flags read from `/config`, not the bundled copy). */

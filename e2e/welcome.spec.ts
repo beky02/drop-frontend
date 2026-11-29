@@ -13,7 +13,6 @@ import { CONSENT_STATES, reachConsentState, tickAdult } from "./welcome";
 // there is saved after consent and survives reloads.
 
 const home = ROUTES.find((route) => route.path === "/")!;
-const welcome = ROUTES.find((route) => route.path === "/welcome")!;
 const wallet = ROUTES.find((route) => route.path === "/me/wallet")!;
 const HOME_URL = /:\d+\/$/;
 const WELCOME_URL = /\/welcome\/$/;
@@ -51,7 +50,9 @@ test.describe("the consent view", () => {
       await page.waitForFunction(() =>
         window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
       );
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, shows));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        MESSAGES[shows].welcome.title,
+      );
 
       await accept(page, shows);
       await expect(page).toHaveURL(HOME_URL);
@@ -72,7 +73,7 @@ test.describe("the consent view", () => {
     await presetLocale(page, "am", FIRST_TIME_USER);
     await page.goto("/me/wallet/");
     await expect(page).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "am"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.am.welcome.title);
 
     await accept(page, "am");
     await expect(page).toHaveURL(/\/me\/wallet\/$/);
@@ -105,7 +106,7 @@ test.describe("the consent view", () => {
       window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
     );
     await page.getByRole("radio", { name: "EN" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.welcome.title);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     // Before consent the server refuses writes: the choice is local (the mock log lives for one page load, so this
     // is read before the reload).
@@ -114,7 +115,7 @@ test.describe("the consent view", () => {
     // A reload keeps it: the cache wins over /me while consent is pending (F02b C3).
     await page.reload();
     await expect(page).toHaveURL(WELCOME_URL);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.welcome.title);
 
     await accept(page, "en");
     await expect(page).toHaveURL(HOME_URL);

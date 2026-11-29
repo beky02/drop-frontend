@@ -11,11 +11,11 @@ telebirr button only behind its flag); a user who must consent sees the consent 
 `retry()` close here.
 
 ## Doc conflicts and decisions
-- **D1 Copy defaults (asked, 29 Nov):** A1's phone button = A2's title "Log in or sign up" / "ይግቡ ወይም ይመዝገቡ"
+- **D1 Copy defaults (asked, 29 Nov; all four approved by the owner the same day, money-copy.md, board ee8d184):** A1's phone button = A2's title "Log in or sign up" / "ይግቡ ወይም ይመዝገቡ"
   (handoff `auth.phTitle`); A1's facts = the handoff's facts 2 and 3 (the "from ETB" one is pending in money-copy);
   Me's row "Log out" / "ውጣ" (handoff `me.logout`), no "Lost your phone?" note; `flags.otpLogin` false → no phone button.
   All by script from `docs/handoff/i18n/{en,am}.json`.
-- **D2 A refused refresh signs out** (the lead's fix 4): clear, anonymous, new identity; a protected route then goes to
+- **D2 A refused refresh signs out** (the lead's fix 4; the PM confirmed, 29 Nov): clear, anonymous, new identity; a protected route then goes to
   `/welcome?next=`. The automatic telebirr sign-in and its limit (AUTO_SIGN_IN) go; `SignInError` stays for A1's
   telebirr button (flag on) only.
 - **D3 The mock world** (changed while building, 29 Nov): `createSession`'s `insideTelebirr`, set only by the mock
@@ -44,8 +44,10 @@ telebirr button only behind its flag); a user who must consent sees the consent 
 - `features/auth/welcome-screen.tsx` (A1, V2Auth board), `features/auth/consent-view.tsx` (the kit; today's logic via
   `features/welcome/{consent-version,use-accept-consent}.ts`), `features/auth/welcome-route.tsx` (which of the two),
   `features/auth/components/{language-toggle,check-card,welcome-art}.tsx` (F33b/c reuse the toggle and the card);
-  `app/welcome/page.tsx`. routes.ts keeps `/welcome`'s heading as the consent view's (the route loops open it as a
-  first-time user); A1's own is checked in `e2e/auth.spec.ts`.
+  `app/welcome/page.tsx`. routes.ts gives `/welcome` A1's heading (`auth.title`): the exported HTML is A1, and the
+  route loops open it signed out (`e2e/routes.ts` `userFor` → `SIGNED_OUT`, which sets the mock-only sessionStorage
+  switch `drop.mocks.telebirr` that `lib/mocks.ts` reads: `outside` or `refusing`). The consent view's title is
+  checked by `e2e/welcome.spec.ts`.
 - After Log out the gate sends the user from `/me` to `/welcome?next=%2Fme%2F` (the protected-route rule as specified):
   whoever logs in next comes back to their own Me.
 - `features/me`: the Log out row → `signOut()` → `/welcome`.
