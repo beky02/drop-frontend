@@ -223,6 +223,8 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
+- [ ] **drop-backend B23 (F36's acceptance §5, §9):** the share card's link-preview image and the `/d/<code>` web page
+  (og: meta on the share page) are drop-backend's, not the app's.
 - [ ] **→ F30d: sync 0.13.24** (drop-backend main 6f05447, B22b part 1): `GET /me/drops` served (session, not consent);
   `MyDropRow.product.image` required (request 021 answered); 422 on another tab's, malformed or >200-char cursor;
   B22b's other rows now read B22d; a new B25 pending row `MyDropRow.postponedFromStartAt`. A 0.13.23 API answers 404,
@@ -575,6 +577,10 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F36's acceptance §8 → `checkScreen()`'s next edit:** no cut-off text and labels ≤ 2 lines; `checkScreen()`
+  checks width only today.
+- [x] **06-acceptance §3's 1-minute reminder:** out (the owner, 29 Nov 2026); the contract has one in-app DROP_STARTING
+  at 15–10 min and one SMS at T−15.
 - [ ] **F25b's follow-ups (29 Nov 2026, `docs/tasks/F25b/report.md`):** the bids mock answers TOO_LATE after the
   deadline, as the server does (L1, pre-existing); optionally, Me's and the wallet's cheapest fee say nothing when a
   drop list was cut at 10 pages.

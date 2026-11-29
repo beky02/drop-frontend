@@ -1,10 +1,10 @@
 # @drop/ui
 
 The design system: `tokens.css` (the V2 handoff's `docs/handoff/tokens/tokens.css`, F21a), `styles.css` (Tailwind v4
-entry: the tokens as the only theme colours, type, radii, shadows, spacing, motion) and the components from design-spec §3, each with a Storybook story per state and a
-behaviour test.
+entry: the tokens as the only theme colours, type, radii, shadows, spacing, motion) and the components from design-spec §3, each with a test per state (in am and en)
+and a behaviour test.
 
-**Built in:** F01a (Tailwind entry, font stacks, Storybook setup); F03a (tokens, harness, primitives); F02c
+**Built in:** F01a (Tailwind entry, font stacks); F03a (tokens, harness, primitives); F02c
 (`Checkbox`, `ToggleGroup`); F03c (navigation, cards, rows and the G1–G7 states); F03b (the live-room kit: clock,
 phases, bid button, status, spend, feed and leader rows, haptics); F04a (`DropCard` links and `result`, `WinnerRow`,
 `buttonClass` for a link that looks like a button); F04b (`FeeTable`, `ActionBar`, `ProductPhoto`, `DropCard`'s
@@ -95,17 +95,10 @@ from `@drop/i18n`; content comes in as props. Money arrives in santim and is for
 render; no amount literals here. Colours, radii and type come from the tokens, never a hex. Touch targets ≥ 48 px;
 Amharic text ≥ 13 px with line-height ≥ 1.5.
 
-## Stories and checks
+## States and checks
 
-Stories live next to their component (`<name>/<Name>.stories.tsx`), titled `DesignSystem/<Component>` and named after
-the state; a new one goes into `COVERAGE` in `src/stories.test.tsx` (and a `STATE` check for what makes it that state). The toolbar switches am / en.
-
-```bash
-pnpm storybook                 # http://localhost:6006
-pnpm storybook:build           # → packages/ui/storybook-static (git-ignored)
-E2E_STORIES=1 pnpm exec playwright test --project=stories   # axe, 48 px, Amharic, 360 px width — every story, am + en
-pnpm screens --grep DesignSystem                            # → e2e/screenshots/DesignSystem-<component>-<state>-<am|en>.png
-```
-
-`pnpm verify` builds Storybook and runs the `stories` project; `pnpm check` runs the Vitest tests (jsdom has no
-`<dialog>` methods or media queries: `src/test/setup.ts` stubs them, and Chromium checks the real thing).
+Each component's test file ends with its states (`describe("<Component>'s states …")`, F38): one case per state, named
+after it, rendered in am and en by `itRendersEachState` (`src/test/states.tsx`) — some text unless it shows none by
+design, no `TODO(am)`, and a check of what makes it that state in the DOM. A new state adds a case there.
+`pnpm check` runs them (jsdom has no `<dialog>` methods or media queries: `src/test/setup.ts` stubs them); the routes'
+e2e checks (`checkScreen()`) cover axe, 48 px and Amharic on the real screens.
