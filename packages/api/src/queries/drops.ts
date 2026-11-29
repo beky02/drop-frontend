@@ -50,24 +50,51 @@ export const dropsPart = {
 /** How long a tab's list counts as fresh: a quick app switch or Back doesn't refetch three tabs on 3G (perf P1). */
 export const DROPS_STALE_MS = 30_000;
 
+/** The most pages one list is read to (200 drops): a server that keeps answering a cursor can't loop the app. */
+const MAX_DROP_PAGES = 10;
+
+/** One page of `GET /drops`. */
+type DropsPage = paths["/drops"]["get"]["responses"]["200"]["content"]["application/json"];
+
 /**
- * The first page (20) of one Home tab. `signedIn` must say whether `api` sends a bearer token now: pass the session's
+ * Every drop of one Home tab, page by page (pages of 20: `nextCursor` passed back as `cursor` with the same `status`,
+ * F25b), so a caller can count and filter over the whole list; a drop that moved between pages while they were read is
+ * kept once, and the reading stops at a cursor already followed or after {@link MAX_DROP_PAGES} pages. The answer keeps
+ * the page's shape (`nextCursor` null). `signedIn` must say whether `api` sends a bearer token now: pass the session's
  * state, and enable the query only once the session has settled. With `signedIn: false` the request never carries a
- * token (`asSpectator`), so the spectator's key never holds one user's answer (F02e). Fresh for {@link DROPS_STALE_MS}; after that a
- * focus or a remount refetches it (a "Live" badge is corrected then). A join invalidates it at once.
+ * token (`asSpectator`), so the spectator's key never holds one user's answer (F02e). Fresh for {@link DROPS_STALE_MS};
+ * after that a focus or a remount refetches it (a "Live" badge is corrected then). A join invalidates it at once.
  */
 export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
   return queryOptions({
     queryKey: keys.drops(tab, signedIn),
     staleTime: DROPS_STALE_MS,
-    queryFn: ({ signal }) =>
-      unwrap(
-        api.GET("/drops", {
-          params: { query: { status: tab } },
-          middleware: signedIn ? [] : [asSpectator],
-          signal,
-        }),
-      ),
+    queryFn: async ({ signal }) => {
+      const items: DropsPage["items"] = [];
+      const seenIds = new Set<string>();
+      const followed = new Set<string>();
+      let cursor: string | null = null;
+      for (let page = 0; page < MAX_DROP_PAGES; page += 1) {
+        const answer: DropsPage = await unwrap(
+          api.GET("/drops", {
+            params: { query: cursor === null ? { status: tab } : { status: tab, cursor } },
+            middleware: signedIn ? [] : [asSpectator],
+            signal,
+          }),
+        );
+        for (const item of answer.items) {
+          if (seenIds.has(item.id)) continue;
+          seenIds.add(item.id);
+          items.push(item);
+        }
+        const next: string | null = answer.nextCursor;
+        if (next === null || followed.has(next)) break;
+        followed.add(next);
+        cursor = next;
+      }
+      const all: DropsPage = { items, nextCursor: null };
+      return all;
+    },
   });
 }
 

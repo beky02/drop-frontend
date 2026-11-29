@@ -103,3 +103,52 @@ describe("dropByCodeQuery (F25)", () => {
     expect(toProblem(refused)).toMatchObject({ status: 503, code: "UNKNOWN" });
   });
 });
+
+describe("dropsQuery reads every page (F25b; contract: pages of 20, the cursor with the same status)", () => {
+  /** A fake server: one answer per cursor (`""` the first page), and every request it got. */
+  const pages = (answers: Record<string, { ids: string[]; next: string | null }>) => {
+    const seen: string[] = [];
+    const fetch = vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      seen.push(url.search);
+      const page = answers[url.searchParams.get("cursor") ?? ""]!;
+      return Response.json({ items: page.ids.map((id) => ({ id })), nextCursor: page.next });
+    });
+    const api = createApiClient({
+      baseUrl: "https://api.drop.test/v1",
+      getToken: () => "t",
+      fetch,
+    });
+    return { api, seen };
+  };
+  const run = (options: ReturnType<typeof drops.dropsQuery>) =>
+    options.queryFn!({ signal: new AbortController().signal } as never);
+
+  it("follows nextCursor with the same status to the last page; a drop seen twice is kept once", async () => {
+    const { api, seen } = pages({
+      "": { ids: ["a", "b"], next: "c1" },
+      c1: { ids: ["b", "c"], next: "c2" },
+      c2: { ids: ["d"], next: null },
+    });
+    const answer = await run(drops.dropsQuery(api, "upcoming", true));
+    expect(answer.items.map((item) => item.id)).toEqual(["a", "b", "c", "d"]);
+    expect(answer.nextCursor).toBeNull();
+    expect(seen).toEqual([
+      "?status=upcoming",
+      "?status=upcoming&cursor=c1",
+      "?status=upcoming&cursor=c2",
+    ]);
+  });
+
+  it("stops at a cursor it has already followed, and after 10 pages: a server can't loop it", async () => {
+    const looping = pages({ "": { ids: ["a"], next: "x" }, x: { ids: ["b"], next: "x" } });
+    expect((await run(drops.dropsQuery(looping.api, "live", true))).items).toHaveLength(2);
+    expect(looping.seen).toHaveLength(2);
+    const endless: Record<string, { ids: string[]; next: string | null }> = {};
+    for (let i = 0; i < 30; i += 1)
+      endless[i === 0 ? "" : `p${i}`] = { ids: [`d${i}`], next: `p${i + 1}` };
+    const long = pages(endless);
+    expect((await run(drops.dropsQuery(long.api, "results", true))).items).toHaveLength(10);
+    expect(long.seen).toHaveLength(10);
+  });
+});
