@@ -1,7 +1,7 @@
 ---
 id: F12a
 title: "The combined re-review of the unreviewed fixes (BACKLOG §1), BLOCKER fixes first"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F36]
 frames: []

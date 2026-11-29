@@ -170,6 +170,24 @@ Notes:
 | `pnpm size` | PASS: largest route 283.2 kB (limit 290) |
 | area e2e (`build:mock`; live-room, live-socket, session, auth, welcome, acceptance, info, wait-room) | PASS, 183; 1 flaky: auth "a new number: A2, A3, A4" (first error: A3's h1 "Enter the 6-digit code" after 5 s). Cause: the test typed the code into the only textbox before A3 opened, i.e. A2's number field under load. Fixed in the test (it waits for A3's URL first, as its sibling does); 5/5 with `--repeat-each=5` |
 
+## Final verify (under the lock, 29 Nov 20:51, HEAD d97534f with main 260fa96 merged)
+`pnpm verify`: PASS (exit 0): unit tests miniapp 1,773, `packages/api` 1,677, core-ts 179 (golden), live, ui, i18n,
+practice, config, telebirr; e2e live 31, static 880, dev 2, no flaky; largest route 283.21 kB (limit 290). The commits
+after d97534f change only report.md. An earlier run (at 2f047f5) was stopped to take the L1′ fix.
+
+## What changed
+- The room's live-join recovery: it asks the socket again until it answers the room, then offers Try again (L1, L1′).
+- ConfigGate never reloads in a loop when a WebView drops its write (Q1).
+- `safeNext` refuses a path that resolves to `//` (SEC1); A3's token drop and F34c's receipt fixture are guarded (SEC2, C1).
+- The auth e2e waits for A3 before typing the code (a flake under load).
+- F12 split into F12a, F12b and F12c; every §1 row triaged.
+
+## Deviations from the design
+None: RoomStuck is the existing generic error state (G-state) in the room's shell; no new copy.
+
+## Contract requests
+None.
+
 ## F12c's rows (from the triage)
 - money, security: F04d (`features/join/{join-key,join-view}.ts`, `features/topup/use-topup.ts`, `lib/owner.ts`); F04e
   (`features/join/{join-key,use-join}.ts`).
