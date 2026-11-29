@@ -95,7 +95,6 @@ export default defineConfig([
     "**/out/**",
     "**/.turbo/**",
     "**/next-env.d.ts",
-    "**/storybook-static/**",
     "playwright-report/**",
     "test-results/**",
     "e2e/screenshots/**",
@@ -435,8 +434,6 @@ export default defineConfig([
     files: [
       "apps/*/app/**/{page,layout,not-found,error,loading,template,default,global-error}.tsx",
       "**/*.config.{ts,mts,js,mjs}",
-      "**/.storybook/*.{ts,tsx}",
-      "**/*.stories.{ts,tsx}",
     ],
     rules: { "import/no-default-export": "off" },
   },

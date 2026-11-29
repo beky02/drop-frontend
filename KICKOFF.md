@@ -18,7 +18,7 @@
 | Live | Native WebSocket in `packages/live` (`useLiveDrop`) | Snapshot + seq-gap recovery + time sync |
 | i18n | `use-intl` (no locale routing), messages in `packages/i18n` | Works with static export; `am` default |
 | Tests | Vitest + Testing Library, MSW, Playwright (360×800), axe-core, size-limit | Same checks Claude Code can run |
-| Components | Storybook for `packages/ui` | Visual check against design frames |
+| Components | `packages/ui`, each state a component test in am and en (F38) | Checked in jsdom; screens against the frames by `checkScreen()` |
 | Admin | Next.js server build, Auth via backend admin JWT, TanStack Table, react-hook-form + zod | Internal tool; server features allowed |
 
 Monorepo: **pnpm workspaces + Turborepo**.
@@ -67,7 +67,7 @@ drop-frontend/
 │  ├─ api/                             # src/schema.d.ts (generated) · client.ts (openapi-fetch + auth + Idempotency-Key) · hooks/ · problem.ts
 │  ├─ core-ts/                         # clock, phases, fees, limits, phone mask, formatEtb — golden CSV tests
 │  ├─ live/                            # useLiveDrop · time sync · ws types generated from ws-events.schema.json
-│  ├─ ui/                              # tokens.css · tailwind preset · components + Storybook
+│  ├─ ui/                              # tokens.css · tailwind preset · components + their tests
 │  ├─ practice/                        # local engine + labelled bots (no api/live imports)
 │  ├─ i18n/                            # messages am/en, IntlProvider, formatters
 │  ├─ telebirr/                        # JS bridge wrapper (auth code, pay, close) + browser mock
@@ -82,7 +82,6 @@ drop-frontend/
 | `pnpm check` | tsc, eslint (boundaries), vitest, golden tests, i18n missing-key check |
 | `pnpm verify` | check + `next build` (static export) + size-limit + Playwright e2e + axe |
 | `pnpm contract:sync` | copy contracts from `../drop-backend/contracts` (or `CONTRACTS_SRC`), regenerate `packages/api` + ws types, fail if VERSION older |
-| `pnpm --filter @drop/ui storybook` | component workbench for `packages/ui` (out of the gate since F20a; goes in F38) |
 | `pnpm check-changed` | lint + typecheck changed files (hook) |
 
 ## 5. How to run this kickoff with Claude Code
@@ -99,7 +98,7 @@ drop-frontend/
 |---|---|---|---|
 | F01 | Monorepo skeleton, Next apps (miniapp static export, admin), tooling, CI, contract sync + API codegen, MSW base | — | — |
 | F02 | `packages/core-ts` (golden CSVs) + `packages/i18n` + `packages/telebirr` mock + session/auth flow | A1 | F01 |
-| F03 | `packages/ui`: tokens + all components and states from the design-system boards, in Storybook | DesignSystem, DesignSystem2 | F01 |
+| F03 | `packages/ui`: tokens + all components and states from the design-system boards, each state tested | DesignSystem, DesignSystem2 | F01 |
 | F04 | Home, Detail, Join sheets, Welcome, edge states G1/G2/G3/G5 | A1–A4b, G1–G3, G5 | F02 F03 |
 | F05 | `packages/live` (socket, snapshot, seq gap, time sync, reconnect) with a fake WS server | — | F02 |
 | F06 | **Live room** — all states C1–C11 + F7, spectator mode | C1–C11, F7 | F03 F05 |

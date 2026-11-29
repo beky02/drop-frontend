@@ -12,7 +12,6 @@ permissions:
 env:
   TURBO_TELEMETRY_DISABLED: 1
   NEXT_TELEMETRY_DISABLED: 1
-  STORYBOOK_DISABLE_TELEMETRY: 1
 
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
