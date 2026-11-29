@@ -76,3 +76,24 @@ export function busyDelayMs(error: unknown): number | null {
 export function shouldRetryRateLimited(failureCount: number, error: unknown): boolean {
   return failureCount < 1 && rateLimitDelayMs(error) !== null;
 }
+
+/**
+ * A keyed write's resend (F41: the join, limits and breaks, support cases, preferences, the rename, the claim): once,
+ * with the same variables (so the same Idempotency-Key, CLAUDE.md rule 5), after no answer (fetch got none), a short
+ * 429 `RATE_LIMITED`, or the busy 503 (`INTERNAL` with `Retry-After`: nothing changed, 0.13.22's `KeyBusy`). A definitive
+ * answer, a gateway's 503 or a long wait never resends: the user's Try again does, with the same key. Pair it with
+ * {@link keyedWriteResendDelayMs}. Not for verify and sign-up: 0.13.25 says never to retry once the first answer arrived.
+ */
+export function resendKeyedWrite(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 1) return false;
+  return (
+    isGlitch(error, { serverErrors: false }) ||
+    rateLimitDelayMs(error) !== null ||
+    busyDelayMs(error) !== null
+  );
+}
+
+/** The wait before {@link resendKeyedWrite}'s resend: the 429's or the busy 503's `Retry-After`, else at once. */
+export function keyedWriteResendDelayMs(_failureCount: number, error: unknown): number {
+  return rateLimitDelayMs(error) ?? busyDelayMs(error) ?? 0;
+}

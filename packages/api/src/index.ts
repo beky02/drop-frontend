@@ -29,6 +29,8 @@ export {
   RATE_LIMIT_MAX_WAIT_S,
   isOutcomeUnknown,
   busyDelayMs,
+  keyedWriteResendDelayMs,
+  resendKeyedWrite,
   rateLimitDelayMs,
   shouldRetryMutation,
   shouldRetryQuery,
