@@ -191,6 +191,24 @@ describe("I5 Help & support (F34c AC 1)", () => {
     expect(reportRow()).toBeInTheDocument();
   });
 
+  it("phase 1's demo money has its own question (the owner, 29 Nov 2026)", async () => {
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "How do I get more demo money?" }));
+    expect(
+      screen.getByText(
+        "Report a problem and choose “My balance”, or call us. The DROP team can add more.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("with real money (`money.demo` false) there is no demo-money question", async () => {
+    mock.db.config.money = { ...mock.db.config.money, demo: false };
+    await open();
+    await screen.findByRole("link", { name: "Call us" });
+    expect(screen.getByRole("button", { name: "Lost your phone?" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "How do I get more demo money?" })).toBeNull();
+  });
+
   it("Lost your phone? opens the report with My account chosen", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Lost your phone?" }));

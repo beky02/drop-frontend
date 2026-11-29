@@ -19,7 +19,7 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { addisDay } from "../fairness/fairness-view";
 import { useDefaultDrop } from "../how/use-default-drop";
-import { FAQ, FEES_ANSWER, LOST_PHONE, matchesQuery, type FaqIndex } from "./faq";
+import { DEMO_MONEY, FAQ, FEES_ANSWER, LOST_PHONE, matchesQuery, type FaqIndex } from "./faq";
 import { ReportSheet, type Category, type ReportForm } from "./report-sheet";
 import { chatHref, telHref } from "./support-links";
 import { useReport } from "./use-report";
@@ -118,6 +118,7 @@ export function HelpScreen({
         <Questions
           api={api}
           query={query}
+          demoMoney={config.money.demo}
           onLostPhone={signedIn ? () => openReport("ACCOUNT") : null}
         />
       </main>
@@ -232,10 +233,13 @@ function Contact({
 function Questions({
   api,
   query,
+  demoMoney,
   onLostPhone,
 }: {
   api: ApiClient;
   query: string;
+  /** Phase 1's demo money (`/config`'s `money.demo`): its own question shows. */
+  demoMoney: boolean;
   onLostPhone: (() => void) | null;
 }) {
   const t = useT("help");
@@ -255,6 +259,7 @@ function Questions({
   // The fees' answer needs `/config`'s amounts: left out when they can't be read (no answer without its numbers).
   const shown = FAQ.filter((index) => {
     if (index === FEES_ANSWER && !terms.data && !terms.isPending) return false;
+    if (index === DEMO_MONEY && !demoMoney) return false;
     return matchesQuery(query, t(`q.${index}`), answerOf(index) ?? "");
   });
   if (shown.length === 0) {

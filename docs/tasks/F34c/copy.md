@@ -2,54 +2,58 @@
 
 Board lines and the five FAQ pairs are copied from `docs/design/frames/F6Help.dc.html` by script; the first
 answer's amounts are `{entry}` and `{max}` from `/config`'s `defaultDrop` (formatted `ETB 10`, `ETB 168`).
-Drafts went to the PM for the owner (29 Nov 2026, four questions); their Amharic is drafted, TODO(am-review).
+The owner approved every line (29 Nov 2026, money-copy.md main e5cfeab): the board's five word for word, the 6th
+and the phase-1 7th, the form, the categories, "Sent", the sub-lines and the error lines; CONSENT_REQUIRED goes to
+A1 with no line. The board's Amharic is pasted by script; new Amharic is drafted, TODO(am-review).
 
 | key | en | am | source |
 |---|---|---|---|
-| `help.title` | Help & support | እገዛ | board (F6Help) |
-| `help.search` | Search your question | ጥያቄዎን ይፈልጉ | board (F6Help) |
-| `help.report` | Report a problem with a drop | በጨረታ ላይ ችግር ሪፖርት ያድርጉ | board (F6Help) |
+| `help.title` | Help & support | እገዛ | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.search` | Search your question | ጥያቄዎን ይፈልጉ | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.report` | Report a problem with a drop | በጨረታ ላይ ችግር ሪፖርት ያድርጉ | board (F6Help); approved (the owner, 29 Nov 2026) |
 | `help.reportSub` | {product} · {date} | {product} · {date} | board's reportSub without the bids clause (Q2) |
 | `help.reportSubBids` | {product} · {date} · your bids attached | {product} · {date} · ቢዶችዎ ተያይዘዋል | board's reportSub with {product} and {date} (Q2) |
 | `help.today` | today | ዛሬ | board (reportSub's day) |
-| `help.reportNone` | Tell us what went wrong. | ምን ችግር እንደተፈጠረ ይንገሩን። | draft, to the owner; am TODO(am-review) |
-| `help.reportVisitor` | Log in to report a problem. | ችግር ሪፖርት ለማድረግ ይግቡ። | draft, to the owner; am TODO(am-review) |
-| `help.chat` | Chat with us | ይጻፉልን | board (F6Help) |
-| `help.call` | Call us | ይደውሉ | board (F6Help) |
-| `help.faqTitle` | Common questions | ተደጋጋሚ ጥያቄዎች | board (F6Help) |
-| `help.noMatch` | No questions match “{query}”. | “{query}” የሚል ጥያቄ አልተገኘም። | draft, to the owner; am TODO(am-review) |
-| `help.q.0` | Why is there an entry fee? | የመግቢያ ክፍያ ለምን አለ? | board (F6Help) |
-| `help.a.0` | The {entry} entry fee and bid fees are what let us give the product to the winner. The most one drop can cost you is {max}. | የ{entry} መግቢያ እና የቢድ ክፍያዎች ዕቃውን ለአሸናፊው እንድንሰጥ ያስችሉናል። አንድ ጨረታ ቢበዛ {max} ያስወጣዎታል። | board (F6Help) with {entry} and {max} from defaultDrop |
-| `help.q.1` | Am I charged if my bid arrives late? | ቢዴ ቢዘገይ ይከፈልበታል? | board (F6Help) |
-| `help.a.1` | No. A bid that arrives after the clock hits zero is never charged. | አይከፈልበትም። ሰዓቱ ዜሮ ከደረሰ በኋላ የደረሰ ቢድ ፈፅሞ አይቆረጥም። | board (F6Help) |
-| `help.q.2` | What if a drop is cancelled? | ጨረታ ቢሰረዝስ? | board (F6Help) |
-| `help.a.2` | Your entry fee and every bid go straight back to your balance. | የመግቢያ ክፍያዎም ሁሉም ቢዶችዎም ወዲያው ወደ ቀሪ ሂሳብዎ ይመለሳሉ። | board (F6Help) |
-| `help.q.3` | Can I tap Bid twice by mistake? | በስህተት ሁለት ጊዜ ብጫን? | board (F6Help) |
-| `help.a.3` | No. The button locks while we place your bid, so you can only pay once per tap. | አይሆንም። ቢድዎን እስክናስገባ ቁልፉ ይቆለፋል፤ በአንድ ንክኪ አንድ ጊዜ ብቻ ይከፈላል። | board (F6Help) |
-| `help.q.4` | How do I get my prize? | ሽልማቴን እንዴት እቀበላለሁ? | board (F6Help) |
-| `help.a.4` | Confirm your name and phone number. Our team calls you to arrange delivery. | ስምዎን እና ስልክ ቁጥርዎን ያረጋግጡ። ለማድረስ ቡድናችን ይደውልልዎታል። | board (F6Help) |
-| `help.q.5` | Lost your phone? | ስልክዎ ጠፍቷል? | draft, to the owner; am TODO(am-review) |
-| `help.a.5` | Report a problem and choose “My account”. Our team will log you out of every device. | ችግር ሪፖርት ያድርጉና “መለያዬ”ን ይምረጡ። ቡድናችን ከሁሉም መሣሪያዎች ያስወጣዎታል። | draft, to the owner; am TODO(am-review) |
-| `help.lostLink` | Report a problem | ችግር ሪፖርት ያድርጉ | draft, to the owner; am TODO(am-review) |
-| `help.formTitle` | Report a problem | ችግር ሪፖርት ያድርጉ | draft, to the owner; am TODO(am-review) |
-| `help.formDrop` | {product} · {code} | {product} · {code} | draft, to the owner; am TODO(am-review) |
-| `help.formBids` | {count, plural, one {# bid attached} other {# bids attached}} | {count, plural, one {# ቢድ ተያይዟል} other {# ቢዶች ተያይዘዋል}} | draft, to the owner; am TODO(am-review) |
-| `help.about` | What is it about? | ስለ ምንድን ነው? | draft, to the owner; am TODO(am-review) |
-| `help.cat.BID` | A bid | ቢድ | draft, to the owner; am TODO(am-review) |
-| `help.cat.PAYMENT` | My balance or a payment | ቀሪ ሂሳቤ ወይም ክፍያ | draft, to the owner; am TODO(am-review) |
-| `help.cat.PRIZE` | A prize | ሽልማት | draft, to the owner; am TODO(am-review) |
-| `help.cat.ACCOUNT` | My account | መለያዬ | draft, to the owner; am TODO(am-review) |
-| `help.cat.OTHER` | Something else | ሌላ ነገር | draft, to the owner; am TODO(am-review) |
-| `help.message` | What happened? | ምን ተፈጠረ? | draft, to the owner; am TODO(am-review) |
-| `help.messageHelp` | Tell us what you saw and when. Up to 2,000 characters. | ያዩትን እና መቼ እንደሆነ ይንገሩን። እስከ 2,000 ቁምፊዎች። | draft, to the owner; am TODO(am-review) |
-| `help.note` | Only the DROP team reads this. Never write your telebirr PIN. | ይህን የሚያነበው የDROP ቡድን ብቻ ነው። የtelebirr ፒንዎን ፈፅሞ አይጻፉ። | draft, to the owner; am TODO(am-review) |
-| `help.send` | Send | ላክ | draft, to the owner; am TODO(am-review) |
-| `help.sentTitle` | Report sent | ሪፖርቱ ተልኳል | draft, to the owner; am TODO(am-review) |
-| `help.sentBody` | Our team will look into it and may call you. | ቡድናችን ይመለከተዋል፤ ሊደውልልዎም ይችላል። | draft, to the owner; am TODO(am-review) |
-| `help.sentRef` | Reference: {caseId} | መለያ ቁጥር፦ {caseId} | draft, to the owner; am TODO(am-review) |
-| `help.sentDone` | Back to Help | ወደ እገዛ ተመለስ | draft, to the owner; am TODO(am-review) |
-| `help.eForbidden` | Your account can't send reports right now. Call us instead. | መለያዎ አሁን ሪፖርት መላክ አይችልም። በምትኩ ይደውሉልን። | draft, to the owner; am TODO(am-review) |
-| `help.eInvalid` | We couldn't send this report. Check your message and try again. | ይህን ሪፖርት መላክ አልቻልንም። መልዕክትዎን አረጋግጠው እንደገና ይሞክሩ። | draft, to the owner; am TODO(am-review) |
-| `help.eRate` | Too many reports for now. Try again in {time}. | ለአሁን ብዙ ሪፖርቶች ተልከዋል። ከ{time} በኋላ እንደገና ይሞክሩ። | draft, to the owner; am TODO(am-review) |
-| `help.eBusy` | We're busy right now. Try again in a moment. | አሁን ተጨናንቀናል። ትንሽ ቆይተው እንደገና ይሞክሩ። | existing (me.nickBusy) |
-| `help.eNoAnswer` | We couldn't confirm your report was sent. Try again: it won't be sent twice. | ሪፖርትዎ መላኩን ማረጋገጥ አልቻልንም። እንደገና ይሞክሩ፤ ሁለት ጊዜ አይላክም። | draft, to the owner; am TODO(am-review) |
+| `help.reportNone` | Tell us what went wrong. | ምን ችግር እንደተፈጠረ ይንገሩን። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.reportVisitor` | Log in to report a problem. | ችግር ሪፖርት ለማድረግ ይግቡ። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.chat` | Chat with us | ይጻፉልን | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.call` | Call us | ይደውሉ | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.faqTitle` | Common questions | ተደጋጋሚ ጥያቄዎች | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.noMatch` | No questions match “{query}”. | “{query}” የሚል ጥያቄ አልተገኘም። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.q.0` | Why is there an entry fee? | የመግቢያ ክፍያ ለምን አለ? | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.a.0` | The {entry} entry fee and bid fees are what let us give the product to the winner. The most one drop can cost you is {max}. | የ{entry} መግቢያ እና የቢድ ክፍያዎች ዕቃውን ለአሸናፊው እንድንሰጥ ያስችሉናል። አንድ ጨረታ ቢበዛ {max} ያስወጣዎታል። | board (F6Help); approved (the owner, 29 Nov 2026) with {entry} and {max} from defaultDrop |
+| `help.q.1` | Am I charged if my bid arrives late? | ቢዴ ቢዘገይ ይከፈልበታል? | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.a.1` | No. A bid that arrives after the clock hits zero is never charged. | አይከፈልበትም። ሰዓቱ ዜሮ ከደረሰ በኋላ የደረሰ ቢድ ፈፅሞ አይቆረጥም። | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.q.2` | What if a drop is cancelled? | ጨረታ ቢሰረዝስ? | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.a.2` | Your entry fee and every bid go straight back to your balance. | የመግቢያ ክፍያዎም ሁሉም ቢዶችዎም ወዲያው ወደ ቀሪ ሂሳብዎ ይመለሳሉ። | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.q.3` | Can I tap Bid twice by mistake? | በስህተት ሁለት ጊዜ ብጫን? | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.a.3` | No. The button locks while we place your bid, so you can only pay once per tap. | አይሆንም። ቢድዎን እስክናስገባ ቁልፉ ይቆለፋል፤ በአንድ ንክኪ አንድ ጊዜ ብቻ ይከፈላል። | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.q.4` | How do I get my prize? | ሽልማቴን እንዴት እቀበላለሁ? | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.a.4` | Confirm your name and phone number. Our team calls you to arrange delivery. | ስምዎን እና ስልክ ቁጥርዎን ያረጋግጡ። ለማድረስ ቡድናችን ይደውልልዎታል። | board (F6Help); approved (the owner, 29 Nov 2026) |
+| `help.q.5` | Lost your phone? | ስልክዎ ጠፍቷል? | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.a.5` | Report a problem and choose “My account”. Our team will log you out of every device. | ችግር ሪፖርት ያድርጉና “መለያዬ”ን ይምረጡ። ቡድናችን ከሁሉም መሣሪያዎች ያስወጣዎታል። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.q.6` | How do I get more demo money? | ተጨማሪ የሙከራ ገንዘብ እንዴት አገኛለሁ? | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review); phase 1 only (demo money) |
+| `help.a.6` | Report a problem and choose “My balance”, or call us. The DROP team can add more. | ችግር ሪፖርት ያድርጉና “ቀሪ ሂሳቤ”ን ይምረጡ፣ ወይም ይደውሉልን። የDROP ቡድን ተጨማሪ ሊጨምርልዎ ይችላል። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review); phase 1 only |
+| `help.lostLink` | Report a problem | ችግር ሪፖርት ያድርጉ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.formTitle` | Report a problem | ችግር ሪፖርት ያድርጉ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.formDrop` | {product} · {code} | {product} · {code} | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.formBids` | {count, plural, one {# bid attached} other {# bids attached}} | {count, plural, one {# ቢድ ተያይዟል} other {# ቢዶች ተያይዘዋል}} | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.about` | What is it about? | ስለ ምንድን ነው? | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.cat.BID` | A bid | ቢድ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.cat.PAYMENT` | My balance or a payment | ቀሪ ሂሳቤ ወይም ክፍያ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.cat.PRIZE` | A prize | ሽልማት | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.cat.ACCOUNT` | My account | መለያዬ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.cat.OTHER` | Something else | ሌላ ነገር | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.message` | What happened? | ምን ተፈጠረ? | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.messageHelp` | Tell us what you saw and when. Up to 2,000 characters. | ያዩትን እና መቼ እንደሆነ ይንገሩን። እስከ 2,000 ቁምፊዎች። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.note` | Only the DROP team reads this. Never write your telebirr PIN. | ይህን የሚያነበው የDROP ቡድን ብቻ ነው። የtelebirr ፒንዎን ፈፅሞ አይጻፉ። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.send` | Send | ላክ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.sentTitle` | Report sent | ሪፖርቱ ተልኳል | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.sentBody` | Our team will look into it and may call you. | ቡድናችን ይመለከተዋል፤ ሊደውልልዎም ይችላል። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.sentRef` | Reference: {caseId} | መለያ ቁጥር፦ {caseId} | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.sentDone` | Back to Help | ወደ እገዛ ተመለስ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.eForbidden` | Your account can't send reports right now. Call us instead. | መለያዎ አሁን ሪፖርት መላክ አይችልም። በምትኩ ይደውሉልን። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.eInvalid` | We couldn't send this report. Check your message and try again. | ይህን ሪፖርት መላክ አልቻልንም። መልዕክትዎን አረጋግጠው እንደገና ይሞክሩ። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.eRate` | Too many reports for now. Try again in {time}. | ለአሁን ብዙ ሪፖርቶች ተልከዋል። ከ{time} በኋላ እንደገና ይሞክሩ። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.eBusy` | We're busy right now. Try again in a moment. | አሁን ተጨናንቀናል። ትንሽ ቆይተው እንደገና ይሞክሩ። | existing (me.nickBusy); approved |
+| `help.eNoAnswer` | We couldn't confirm your report was sent. Try again: it won't be sent twice. | ሪፖርትዎ መላኩን ማረጋገጥ አልቻልንም። እንደገና ይሞክሩ፤ ሁለት ጊዜ አይላክም። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
