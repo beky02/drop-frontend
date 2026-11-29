@@ -63,6 +63,42 @@ Each behaviour broken once, its test red, then restored (`proofs-f25b-{paging,si
 | help "an unknown code quotes the default drop's figures; a free drop has no entry-fee question" | a free drop keeping the question |
 | help "in am the demo answer names the chip in its own words" | the am answer without the chip's words |
 
+After the review (`proofs-f25b-{q1,fix,l34}.json`):
+
+| test | what was broken |
+|---|---|
+| help "the opened drop's read failed: no entry-fee answer at all …" | a failed read falling back to the default drop's figures |
+| help "a failed /me read keeps the opened drop's own figures …" | the figures not from the drop's own answer |
+| drops.test "stops at a cursor … and a cut list says so" | a cut list reported whole (`nextCursor` null) |
+| drops.test "signed out, no page carries the token …" | a signed-out page after the first with the token |
+| sim "a postpone during Run a drop's wait … still wins" | the start timer from the call's start, not the run's |
+| sim "Postpone keeps the drop SCHEDULED …" (its seq) | `postponed` at another seq (a gap to the client) |
+| sim "Postpone does nothing once the drop is live" (its result) | postpone saying it moved a live drop |
+
+## Review findings
+Panel: spec-verifier, quality-reviewer, live-clock-reviewer, contract-keeper, money-reviewer, security-reviewer (verdicts on
+f0d016c: spec PASS, quality FAIL, live-clock PASS, contract PASS, money FAIL, security PASS). Fixes in 50d8509 and
+c7355df, each with a test proven red then green; not re-reviewed.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 / M1 / S1 | quality, money, spec | MAJOR | Help's figures followed the report row's state: a failed by-code read quoted the default drop's, a failed `/me` threw the drop's away, a settling session flickered | fixed: the figures from the opened drop's own by-code answer (same cache); a failed read shows no answer, never another drop's; tested both failures |
+| C1 / Q3 / M2 / S5 | contract, quality, money, spec | MINOR | a list cut at the cap or a repeated cursor said `nextCursor: null` | fixed: it keeps the cursor it didn't follow; tested; the doc names `results` as never to be read this way |
+| Q2 / L2 | quality, live-clock | MINOR | a postpone during `start()`'s wait was undone by the first start's timer | fixed: the timer reads the run's start; tested |
+| L3 | live-clock | MINOR | the postpone test didn't check its seq | fixed: the seq is the room's snapshot's |
+| L4 | live-clock | MINOR | the panel said "postponed" for a drop that had started | fixed: `postpone()` says whether it moved anything; the panel shows it |
+| SEC1 | security | MINOR | no test that a signed-out tab's later pages carry no token | fixed: tested |
+| C3 | contract | MINOR | the loop test's fake items weren't summaries | fixed: typed from the mock's Galaxy |
+| Q4 | quality | MINOR | the mock's `TABS` comment sat above the new constants | fixed |
+| C2 / S4 | contract, spec | MINOR | the plan said "base64url" for the mock's cursor | fixed: plain `status:offset` |
+| S3 | spec | MINOR | F34c's copy record still had the old a.6 | fixed: the new en and am there too |
+| L1 | live-clock | MINOR | the bids mock accepts a bid after the deadline (201, a fresh reset) where the server says TOO_LATE | follow-up: on main before F25b; `reject("TOO_LATE")` with `lateByMs` in the handler, then drop the clamp |
+| S2 | spec | MINOR | README's F25a/F25b rows | the PM's (lane mode) |
+
+Notes: the sim's fast FINAL and LAST both reset to 0:10 (allowed: never increasing). The stories' FINAL rooms now show a
+next phase (LAST at 3,600 s) instead of none; the live-room e2e passed with it. Home's results tab isn't read through
+`dropsQuery` (its doc says why).
+
 ## Files outside the spec's first `owns` (listed for the PM)
 - `apps/miniapp/src/lib/live-demo/demo.ts`: the Last call room keeps its own LAST before the fake drop's (L4).
 - `packages/live/src/{client,drop-state,view}.test.ts`: the fake drop's fifth phase (counts and next-phase times).
@@ -75,3 +111,12 @@ Each behaviour broken once, its test red, then restored (`proofs-f25b-{paging,si
 
 ## Contract requests
 None.
+
+## Gaps
+- **Not re-reviewed:** the review fixes (50d8509, c7355df).
+- **Paging in live mode:** proven against the mock and a fake server; drop-backend serves a single page today (few
+  drops), so its real cursor is exercised only by the smoke's lists.
+
+## Follow-ups
+- The bids mock: TOO_LATE with `lateByMs` for a bid at or after the deadline (L1), then `newDeadline`'s own check.
+- Me's and the wallet's cheapest open fee could say nothing when the list was cut (`nextCursor` non-null; M2's note).
