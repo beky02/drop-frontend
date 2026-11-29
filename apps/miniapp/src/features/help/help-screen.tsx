@@ -125,6 +125,8 @@ export function HelpScreen({
           // The server's answer only (the fallback is phase 1's): the question never shows and then goes (review Q7).
           demoMoney={config.fromServer && config.money.demo}
           onLostPhone={signedIn ? () => openReport("ACCOUNT") : null}
+          dropTerms={report.drop}
+          dropPending={report.pending}
         />
       </main>
       {signedIn ? (
@@ -266,32 +268,41 @@ function Questions({
   query,
   demoMoney,
   onLostPhone,
+  dropTerms,
+  dropPending,
 }: {
   api: ApiClient;
   query: string;
   /** Phase 1's demo money (`/config`'s `money.demo`): its own question shows. */
   demoMoney: boolean;
   onLostPhone: (() => void) | null;
+  /** The drop Help was opened from (`?code=`): its own figures win over the default drop's (the owner, F25b). */
+  dropTerms: { entryFeeSantim: number; maxSpendSantim: number } | null;
+  /** That drop is still being read: the first answer waits for it (never the default first, then a swap). */
+  dropPending: boolean;
 }) {
   const t = useT("help");
   const etb = useFormatEtb();
-  const terms = useDefaultDrop(api);
+  const defaults = useDefaultDrop(api);
+  // The figures the first answer quotes: the drop's, else `/config`'s default drop's.
+  const figures = dropTerms ?? defaults.data ?? null;
+  const waiting = dropPending || (!dropTerms && defaults.isPending);
   const [open, setOpen] = useState<FaqIndex | null>(0);
   const idBase = useId();
   const answerOf = (index: FaqIndex): string | null => {
     if (index !== FEES_ANSWER) return t(`a.${index}`);
-    return terms.data
+    return !waiting && figures
       ? t("a.0", {
-          entry: etb(terms.data.entryFeeSantim),
-          max: etb(terms.data.maxSpendSantim),
+          entry: etb(figures.entryFeeSantim),
+          max: etb(figures.maxSpendSantim),
         })
       : null;
   };
-  // The fees' answer needs `/config`'s amounts: left out when they can't be read (no answer without its numbers).
+  // The fees' answer needs its amounts: left out when they can't be read (no answer without its numbers).
   const shown = FAQ.filter((index) => {
-    if (index === FEES_ANSWER && !terms.data && !terms.isPending) return false;
-    // A free default entry has no entry fee to explain (money review M1; design-spec §8.5).
-    if (index === FEES_ANSWER && terms.data?.entryFeeSantim === 0) return false;
+    if (index === FEES_ANSWER && !figures && !waiting) return false;
+    // A free entry has no entry fee to explain (money review M1; design-spec §8.5).
+    if (index === FEES_ANSWER && !waiting && figures?.entryFeeSantim === 0) return false;
     if (index === DEMO_MONEY && !demoMoney) return false;
     return matchesQuery(query, t(`q.${index}`), answerOf(index) ?? "");
   });

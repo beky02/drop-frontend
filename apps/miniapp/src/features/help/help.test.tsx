@@ -192,6 +192,12 @@ describe("I5 Help & support (F34c AC 1)", () => {
     ).toBeInTheDocument();
   });
 
+  it("in am the demo answer names the chip in its own words (F25b)", async () => {
+    await open(null, { locale: "am" });
+    fireEvent.click(await screen.findByRole("button", { name: "ተጨማሪ የሙከራ ገንዘብ እንዴት አገኛለሁ?" }));
+    expect(screen.getByText(/“ቀሪ ሂሳቤ ወይም ክፍያ”ን ይምረጡ/)).toBeVisible();
+  });
+
   it("in am the first answer reads the board's line with /config's amounts (money review M3)", async () => {
     await open(null, { locale: "am" });
     const first = screen.getByRole("button", { name: "የመግቢያ ክፍያ ለምን አለ?" });
@@ -237,7 +243,8 @@ describe("I5 Help & support (F34c AC 1)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "How do I get more demo money?" }));
     expect(
       screen.getByText(
-        "Report a problem and choose “My balance”, or call us. The DROP team can add more.",
+        // The chip's own words (the owner, 29 Nov 2026; F25b).
+        "Report a problem and choose “My balance or a payment”, or call us. The DROP team can add more.",
       ),
     ).toBeVisible();
   });
@@ -339,6 +346,45 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
     fireEvent.click(primary());
     await within(dialog()).findByRole("heading", { name: "Report sent" });
     expect(posts()[0]!.body).toMatchObject({ dropId: FIXTURE_IDS.galaxy });
+  });
+
+  it("from a drop, the first answer quotes that drop's own entry and max, not the default drop's (the owner, F25b)", async () => {
+    Object.assign(galaxy(), { entryFeeSantim: 2000, maxSpendSantim: 30000 });
+    await open(galaxy().code!);
+    const first = screen.getByRole("button", { name: "Why is there an entry fee?" });
+    await waitFor(() =>
+      expect(text(document.getElementById(first.getAttribute("aria-controls")!))).toBe(
+        "The ETB 20 entry fee and bid fees are what let us give the product to the winner. The most one drop can cost you is ETB 300.",
+      ),
+    );
+  });
+
+  it("while that drop is read the first answer waits: never the default's figures first", async () => {
+    Object.assign(galaxy(), { entryFeeSantim: 2000, maxSpendSantim: 30000 });
+    const gate = holdRequests(`/drops/by-code/${galaxy().code}`);
+    await open(galaxy().code!, { delay: gate.delay });
+    await screen.findByRole("link", { name: "Call us" }); // /config (the default drop) has answered
+    const first = screen.getByRole("button", { name: "Why is there an entry fee?" });
+    const answer = () => text(document.getElementById(first.getAttribute("aria-controls")!));
+    expect(answer()).not.toContain("ETB");
+    gate.release();
+    await waitFor(() => expect(answer()).toContain("ETB 300"));
+    expect(answer()).not.toContain("ETB 168");
+  });
+
+  it("an unknown code quotes the default drop's figures; a free drop has no entry-fee question", async () => {
+    const unknown = await open("DR-ZZZZZ");
+    const first = screen.getByRole("button", { name: "Why is there an entry fee?" });
+    await waitFor(() =>
+      expect(text(document.getElementById(first.getAttribute("aria-controls")!))).toContain(
+        "The ETB 10 entry fee",
+      ),
+    );
+    unknown.view.unmount();
+    galaxy().entryFeeSantim = 0;
+    await open(galaxy().code!);
+    await waitFor(() => expect(text(reportRow())).toContain(galaxy().product.name));
+    expect(screen.queryByRole("button", { name: "Why is there an entry fee?" })).toBeNull();
   });
 
   it("an unknown code is a report without a drop", async () => {
