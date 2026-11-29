@@ -66,6 +66,7 @@ touch. Proposed for F12. Not decided yet.
 | F30d | the six-reviewer panel | MAJORs L1 (an old deadline called a running drop "ended"), M1 (a PAUSED row resumed on the socket kept Bid back at 0:00), Q1 (overdue tests ran with a zero clock offset), D1 (the am cancelled chip wrapped) | `06dd9f1` and after, each proven red then green; not re-reviewed. Re-review: live-clock and money on `features/my-drops/use-overdue.ts` |
 | F36 | spec, quality, design-match (+ part 1's panel) | part 1: 4 MAJORs; part 2: MINORs only | the commits after each panel on `task/F36-acceptance` (to b7fc2ca), each proven red then green; not re-reviewed. Re-review: quality on the V1 removal (`packages/ui`, the unused-key check), design on the renamed live-room landmark and the 22 px state paragraphs |
 | fix auth-retry 0.13.25 | none (a contract follow-up) | the auth mocks' replay per 0.13.25 (a same-key retry after a success mints anew; a 503'd verify counts as a check) | `fix/auth-retry-0.13.25` (merged dda8f10, with F36's fresh sign-up account kept); never reviewed. Re-review: contract on `packages/api/src/mocks/areas/auth/**` |
+| F40 | spec, quality, security | security MINORs (a refused push counted as a page to go back to; the sheet removal's URL) and the panel's others | the commits after the panel on `task/F40-back` (to fa851b4), each proven red then green; not re-reviewed. Re-review: quality and security on `apps/miniapp/src/lib/back*` and the BackBar |
 
 ## 2. Waiting on someone outside this repo
 
