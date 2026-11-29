@@ -1,5 +1,7 @@
-// F02c AC 1 and AC 2: A1 against the shared mock API through the app's real wiring — the session, the gate, the
-// locale sync and the app's QueryClient — as a first-time user opening /welcome.
+// The consent view (F33a AC 3; F02c's AC 1 and AC 2 before it) against the shared mock API through the app's real
+// wiring — the session, the gate, the locale sync and the app's QueryClient — as a signed-in user the server wants
+// consent from, opening /welcome. Fake timers that keep pace with real time: the tap latch and the busy answer's wait
+// are run by the test, never waited out (F02c Q2).
 import { isIdempotencyKey } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
@@ -12,9 +14,9 @@ import { createAppQueryClient } from "../../lib/query-client";
 import { SessionGate } from "../../lib/session-gate";
 import { bootApp, memoryStorage, problem } from "../../test/app";
 import { LocaleSync } from "../locale/locale-sync";
-import { CONSENT_VERSION } from "./consent-version";
-import { useAcceptConsent } from "./use-accept-consent";
-import { WelcomeScreen } from "./welcome-screen";
+import { CONSENT_VERSION } from "../welcome/consent-version";
+import { useAcceptConsent } from "../welcome/use-accept-consent";
+import { WelcomeRoute } from "./welcome-route";
 
 const navigation = vi.hoisted(() => ({ pathname: "/welcome/", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -25,16 +27,20 @@ vi.mock("next/navigation", () => ({
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   navigation.pathname = "/welcome/";
   navigation.replace.mockReset();
   mock.db.me.consentVersion = null; // a first-time user
 });
-afterEach(() => mock.reset());
+afterEach(() => {
+  vi.useRealTimers();
+  mock.reset();
+});
 afterAll(() => mock.close());
 
 type App = ReturnType<typeof bootApp>;
 
-/** One page load of /welcome: the providers as the app mounts them, A1 inside the gate. */
+/** One page load of /welcome: the providers as the app mounts them, the route inside the gate. */
 async function openWelcome(options: Parameters<typeof bootApp>[0] = {}, locale: Locale = "en") {
   const app = bootApp(options);
   const cache = memoryStorage();
@@ -45,7 +51,7 @@ async function openWelcome(options: Parameters<typeof bootApp>[0] = {}, locale: 
       <I18nProvider messages={ALL_NAMESPACES} store={store}>
         <LocaleSync api={app.api} session={app.session} store={store} />
         <SessionGate session={app.session}>
-          <WelcomeScreen api={app.api} session={app.session} store={store} />
+          <WelcomeRoute api={app.api} session={app.session} store={store} />
         </SessionGate>
       </I18nProvider>
     </QueryClientProvider>,
@@ -65,8 +71,22 @@ const sentKeys = (app: App) =>
     .map((request) => /^idempotency-key: (.+)$/im.exec(request.headers)?.[1]);
 
 /** A second tap right after the first is the same tap (the button's latch): a user's retry comes later. */
-const pastTapLatch = () =>
-  act(() => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50)));
+const pastTapLatch = () => act(() => vi.advanceTimersByTimeAsync(TAP_LATCH_MS + 50));
+/** The contract's busy answer (0.13.22): a same-key repeat while the first still runs; nothing was changed. */
+const busy = (retryAfterS: number) =>
+  Response.json(
+    {
+      type: "https://drop.et/problems/internal",
+      title: "INTERNAL",
+      status: 503,
+      code: "INTERNAL",
+      detail: "an earlier request with this key is still running", // never read: status and code decide
+    },
+    {
+      status: 503,
+      headers: { "Content-Type": "application/problem+json", "Retry-After": String(retryAfterS) },
+    },
+  );
 
 /** Holds `POST /me/consent` on its way out until `release()`. */
 function holdConsent() {
@@ -78,7 +98,7 @@ function holdConsent() {
   };
 }
 
-describe("A1 — accepting (AC 1)", () => {
+describe("the consent view — accepting", () => {
   it("shows the six rules, the privacy note and the 18+ box; Get started is locked until the box is ticked", async () => {
     const { app } = await openWelcome();
     const heading = screen.getByRole("heading", { level: 1, name: "Welcome to DROP" });
@@ -128,10 +148,7 @@ describe("A1 — accepting (AC 1)", () => {
     expect(startButton()).toHaveAttribute("aria-busy", "true");
     expect(startButton()).toHaveAccessibleName(/Saving…/);
     expect(adultBox()).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("button", { name: "English" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    expect(screen.getByRole("radio", { name: "EN" })).toHaveAttribute("aria-disabled", "true");
     expect(app.session.getSnapshot().consentRequired).toBe(true);
     expect(mock.db.me.consentVersion).toBeNull();
     expect(navigation.replace).not.toHaveBeenCalled();
@@ -143,7 +160,7 @@ describe("A1 — accepting (AC 1)", () => {
     expect(consent!.status).toBe(204);
     expect(consent!.body).toEqual({ version: CONSENT_VERSION, isAdult: true });
     expect(isIdempotencyKey(consent!.idempotencyKey)).toBe(true);
-    // Then Home, and /me is fetched again (invalidated, never patched).
+    // Then on (Home without a next=), and /me is fetched again (invalidated, never patched).
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
     await waitFor(() =>
       expect(mock.log.filter((entry) => entry.op === "GET /me").length).toBeGreaterThan(meBefore),
@@ -245,6 +262,42 @@ describe("A1 — accepting (AC 1)", () => {
   });
 });
 
+describe("the busy answer (contract 0.13.22, the PM)", () => {
+  it("a 503 INTERNAL with Retry-After is resent by itself after the wait, with the same key, the button busy", async () => {
+    let answers = 0;
+    const { app } = await openWelcome({
+      answer: (path) => (path === "/me/consent" && ++answers === 1 ? busy(2) : undefined),
+    });
+    fireEvent.click(adultBox());
+    fireEvent.click(startButton());
+    await waitFor(() => expect(sentKeys(app)).toHaveLength(1));
+    // Before the wait is over: nothing resent, busy, no failure shown.
+    await act(() => vi.advanceTimersByTimeAsync(1_900));
+    expect(sentKeys(app)).toHaveLength(1);
+    expect(startButton()).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent("");
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    await waitFor(() => expect(app.session.getSnapshot().consentRequired).toBe(false));
+    const [first, resent] = sentKeys(app);
+    expect(isIdempotencyKey(first)).toBe(true);
+    expect(resent).toBe(first);
+    expect(consents().map((entry) => entry.status)).toEqual([204]); // the first answer was the test's own
+  });
+
+  it("a 503 without Retry-After is not the busy answer: the generic line, no resend", async () => {
+    const { app } = await openWelcome({
+      answer: (path) => (path === "/me/consent" ? problem(503, "INTERNAL") : undefined),
+    });
+    fireEvent.click(adultBox());
+    fireEvent.click(startButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't save that. Please try again.",
+    );
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(sentKeys(app)).toHaveLength(1);
+  });
+});
+
 describe("useAcceptConsent (review SEC1)", () => {
   it("sends the 18+ statement only when the user made it: accept(false) sends nothing", async () => {
     const app = bootApp();
@@ -266,17 +319,17 @@ describe("useAcceptConsent (review SEC1)", () => {
   });
 });
 
-describe("A1 — the language switch (AC 2)", () => {
+describe("the consent view — the language switch", () => {
   it("changes the screen at once before consent, and is sent with PATCH /me/preferences right after the 204", async () => {
     mock.db.me.preferences.locale = "am";
     const { app } = await openWelcome({}, "am");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("እንኳን ወደ DROP በደህና መጡ");
-    const group = screen.getByRole("group", { name: "ቋንቋ" });
+    const group = screen.getByRole("radiogroup", { name: "ቋንቋ" });
     expect(group).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    fireEvent.click(screen.getByRole("radio", { name: "EN" }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Welcome to DROP");
-    expect(screen.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "EN" })).toHaveAttribute("aria-checked", "true");
 
     fireEvent.click(adultBox());
     fireEvent.click(startButton());

@@ -1130,7 +1130,11 @@ describe("onWork (F05f)", () => {
 
 describe("phase 1: no telebirr sign-in (F33a)", () => {
   /** A session the phone login hands over (verify's SIGNED_IN, signup's 201): the mock takes any other bearer. */
-  const phoneSession = { accessToken: "phone-access", refreshToken: "phone-refresh", consentRequired: false };
+  const phoneSession = {
+    accessToken: "phone-access",
+    refreshToken: "phone-refresh",
+    consentRequired: false,
+  };
   const logouts = () => mock.log.filter((entry) => entry.op === "POST /auth/logout");
   /** Phase 1 as a live build runs it, signed in: a session the mock issued, stored, then the app reloaded. */
   async function phase1(options: Parameters<typeof boot>[0] = {}) {
@@ -1165,7 +1169,9 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
     const bridge = createMockTelebirr();
     const { api, session, storage, sent } = await phase1({ bridge });
     const seen: string[] = [];
-    session.subscribe(() => seen.push(`${session.getSnapshot().status} ${session.getSnapshot().identity}`));
+    session.subscribe(() =>
+      seen.push(`${session.getSnapshot().status} ${session.getSnapshot().identity}`),
+    );
     expireSessions();
     mock.use("refresh:UNAUTHENTICATED", { once: true });
     expect((await api.GET("/me")).response.status).toBe(401);
@@ -1188,7 +1194,11 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
     expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
     expect((await api.GET("/me")).response.status).toBe(401);
     expect(count("POST /auth/refresh")).toBe(1); // never sent again
-    expect(session.getSnapshot()).toEqual({ status: "anonymous", consentRequired: false, identity: 1 });
+    expect(session.getSnapshot()).toEqual({
+      status: "anonymous",
+      consentRequired: false,
+      identity: 1,
+    });
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
     expect(bridge.calls.getAuthCode).toBe(0);
   });
@@ -1209,7 +1219,9 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
     session.signIn(phoneSession); // someone signs in with their phone meanwhile
     release();
     expect((await join).response.status).toBe(401);
-    expect(mock.log.filter((e) => e.op === "POST /drops/{dropId}/registrations").map((e) => e.status)).toEqual([401]);
+    expect(
+      mock.log.filter((e) => e.op === "POST /drops/{dropId}/registrations").map((e) => e.status),
+    ).toEqual([401]);
     expect(mock.db.myDrops[dropId]).toBeUndefined();
     expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
     expect(await session.getToken()).toBe("phone-access");
@@ -1255,7 +1267,12 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
   });
 
   it.each([
-    ["refused", { answer: (path: string) => (path === "/auth/logout" ? problem(500, "INTERNAL") : undefined) }],
+    [
+      "refused",
+      {
+        answer: (path: string) => (path === "/auth/logout" ? problem(500, "INTERNAL") : undefined),
+      },
+    ],
     [
       "offline",
       {
@@ -1272,7 +1289,9 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
   });
 
   it("a logout that never answers ends at its bound, signed out", async () => {
-    const { session } = boot({ delay: (path) => (path === "/auth/logout" ? new Promise(() => {}) : undefined) });
+    const { session } = boot({
+      delay: (path) => (path === "/auth/logout" ? new Promise(() => {}) : undefined),
+    });
     await session.start();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
@@ -1377,7 +1396,9 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
     release();
     await expect(me).rejects.toMatchObject({ problem: { code: "NETWORK" } });
     await vi.waitFor(() => expect(count("POST /auth/refresh")).toBe(1));
-    expect(mock.log.filter((entry) => entry.op === "GET /me").map((entry) => entry.status)).toEqual([401]);
+    expect(mock.log.filter((entry) => entry.op === "GET /me").map((entry) => entry.status)).toEqual(
+      [401],
+    );
   });
 
   it("the resend carries the request's own signal, even when clone() drops it (F04f SEC2)", async () => {

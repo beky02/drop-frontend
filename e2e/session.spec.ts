@@ -7,8 +7,9 @@ import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
 
-// F02b in a mock build (the static project serves one): the session signs in through the mock telebirr bridge and
-// survives a reload, a first-time user lands on /welcome, and the locale follows /me across reloads.
+// F02b in a mock build (the static project serves one): inside the mock telebirr (F33a D3) the session signs in
+// through its bridge and survives a reload, a first-time user lands on /welcome, and the locale follows /me across
+// reloads. Phase 1's signed-out start and Log out: e2e/auth.spec.ts.
 
 const welcome = ROUTES.find((route) => route.path === "/welcome")!;
 const wallet = ROUTES.find((route) => route.path === "/me/wallet")!;
@@ -98,7 +99,7 @@ test.describe("session", () => {
     }
   });
 
-  test("a first-time user lands on /welcome; a consented one stays where they opened", async ({
+  test("a first-time user lands on /welcome (the consent view); a consented one stays where they opened", async ({
     browser,
   }) => {
     const first = await browser.newPage();
@@ -106,7 +107,8 @@ test.describe("session", () => {
       window.sessionStorage.setItem("drop.mocks.user.v2", JSON.stringify({ consentVersion: null })),
     );
     await first.goto("/me/wallet/");
-    await expect(first).toHaveURL(/\/welcome\/$/);
+    // The consent view, with the way back to the page they opened (F33a).
+    await expect(first).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
     await expect(first.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
 
     const consented = await browser.newPage();

@@ -51,5 +51,6 @@
   "nickLocked": "You can't change your nickname while a drop you joined is live, paused or about to start. Try again after it ends.",
   "nickSave": "Save",
   "nickBusy": "We're busy right now. Try again in a moment.",
-  "nickSaved": "Nickname changed"
+  "nickSaved": "Nickname changed",
+  "logout": "Log out"
 }

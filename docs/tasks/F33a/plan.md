@@ -41,8 +41,13 @@ telebirr button only behind its flag); a user who must consent sees the consent 
 - `lib/answer-by.ts`: the open-deadline registry, `abortOverdue()`.
 - `lib/query-client.ts`: SEC3.
 - `lib/session-gate.tsx`: the protected list, `/welcome?next=`, consent routing, signed-in on `/welcome` → next or `/`.
-- `features/auth/welcome-screen.tsx` (A1, V2Auth board) and `features/auth/consent-view.tsx` (the kit; today's logic via
-  `features/welcome/{consent-version,use-accept-consent}.ts`); `app/welcome/page.tsx`.
+- `features/auth/welcome-screen.tsx` (A1, V2Auth board), `features/auth/consent-view.tsx` (the kit; today's logic via
+  `features/welcome/{consent-version,use-accept-consent}.ts`), `features/auth/welcome-route.tsx` (which of the two),
+  `features/auth/components/{language-toggle,check-card,welcome-art}.tsx` (F33b/c reuse the toggle and the card);
+  `app/welcome/page.tsx`. routes.ts keeps `/welcome`'s heading as the consent view's (the route loops open it as a
+  first-time user); A1's own is checked in `e2e/auth.spec.ts`.
+- After Log out the gate sends the user from `/me` to `/welcome?next=%2Fme%2F` (the protected-route rule as specified):
+  whoever logs in next comes back to their own Me.
 - `features/me`: the Log out row → `signOut()` → `/welcome`.
 - Mocks: `POST /auth/logout` 204; the seeded session.
 - Copy: `auth` (A1's lines) and `me.logout` from the handoff by script; `welcome`'s V1 keys go with the V1 screen.
@@ -50,17 +55,18 @@ telebirr button only behind its flag); a user who must consent sees the consent 
 ## Screens and states
 | frame | route | state | how | screenshot |
 |---|---|---|---|---|
-| V2Auth | `/welcome` | anonymous, `telebirrLogin` off | outside telebirr | auth-welcome |
-| V2Auth | `/welcome` | `telebirrLogin` on | the mock config's flag | auth-welcome-telebirr |
-| V2Auth | `/welcome` | the telebirr sign-in failed | flag on, the bridge refuses | auth-welcome-error |
-| — | `/welcome` | the consent view | a seeded session with `consentRequired` | auth-consent |
-| G3 | `/welcome` | offline (the consent's read) | `consent:NETWORK` | auth-offline |
+| V2Auth | `/welcome` | anonymous, `telebirrLogin` off | outside the mock telebirr | auth-welcome |
+| V2Auth | `/welcome` | `telebirrLogin` on | the mock config's flag, set while `/config` is held | auth-welcome-telebirr |
+| V2Auth | `/welcome` | the telebirr sign-in failed | flag on, the mock bridge refuses | auth-welcome-error |
+| — | `/welcome` | the consent view: unchecked, checked, sending | a first-time user (`consentVersion: null`) | consent-unchecked, -checked, -sending |
+| — | `/welcome` | the consent view: refused | `/me/consent` held, then 500 | consent-error |
+| G3 | `/welcome` | the consent view: offline | `consent:NETWORK` | consent-offline |
 
 ## Files
 `lib/{session.ts,session.test.ts,session-gate.tsx,session-gate.test.tsx,query-client.ts,answer-by.ts,api.ts,mocks.ts}`,
 `test/{app.ts,live-room.tsx,screen.tsx}`, `lib/query-client.test.ts` (SEC3, new), and outside `owns` for D3's one-line
 `insideTelebirr: true` only: `lib/token-wait.test.tsx`, `app/providers.test.tsx`, `app/providers-slots.test.tsx`, `features/auth/**`, `features/welcome/**` (the V1 screen goes),
-`features/me/**` (the row), `app/welcome/page.tsx`, `lib/page-messages.ts`, `routes.ts` (the /welcome row),
+`features/me/**` (the row; `safe-https.ts` shared with A1), `app/welcome/page.tsx`, `lib/page-messages.ts`, `routes.ts` (the /welcome row),
 `i18n/messages/{auth,welcome,me}/*`, `mocks/areas/auth/**`, `e2e/{auth.spec.ts,auth.ts,welcome.spec.ts,welcome.ts,
 session.spec.ts,routes.ts,check-screen.ts}`; any e2e or test that leaned on the automatic sign-in (listed in the report).
 

@@ -5,10 +5,11 @@ import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
 import { isIdempotencyKey } from "@drop/api";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { createMockTelebirr } from "@drop/telebirr/mock";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
+import { SESSION_STORAGE_KEY } from "../../lib/session";
 import { useToasts } from "../../state/toasts";
 import { holdRequests } from "../../test/screen";
 import { renderLiveRoom } from "../../test/live-room";
@@ -193,6 +194,33 @@ const quiet = (m: Mock) => {
   m.db.leaders[GALAXY] = m.db.me.handle; // the user leads the live drop: not outbid
 };
 
+describe("Log out (F33a AC 5)", () => {
+  it("signs out at once — nothing of the user left in this tab — and revokes the session with POST /auth/logout", async () => {
+    const { session, mock, storage } = await openMe();
+    const button = screen.getByRole("button", { name: "Log out" });
+    expect(
+      button.compareDocumentPosition(screen.getByText("Help & support")) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+    fireEvent.click(button);
+    expect(session.getSnapshot()).toMatchObject({ status: "anonymous" });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    await waitFor(() =>
+      expect(
+        mock.log.filter((entry) => entry.op === "POST /auth/logout").map((entry) => entry.status),
+      ).toEqual([204]),
+    );
+    // The profile goes with the user (the route remounts for the new identity).
+    await waitFor(() => expect(screen.queryByText(mock.db.me.handle)).toBeNull());
+    expect(screen.queryByRole("button", { name: "Log out" })).toBeNull();
+  });
+
+  it("in Amharic: ውጣ, copied from the handoff", async () => {
+    await openMe({ locale: "am" });
+    expect(screen.getByRole("button", { name: "ውጣ" })).toBeInTheDocument();
+  });
+});
+
 describe("Me, review fixes (F30a)", () => {
   it("the money lines, exact: the Balance tile, its demo label and note, the Wallet row (review M2)", async () => {
     await openMe();
@@ -322,15 +350,15 @@ describe("Me, review fixes (F30a)", () => {
     expect(await screen.findByText(mock.db.me.handle)).toBeInTheDocument();
   });
 
-  it("outside telebirr (no session): no profile, nothing read for a user; the language and Help stay (review Q3)", async () => {
-    const { mock } = await openMe({
+  it("outside telebirr (no session): Me never shows — /me is protected (F33a), the gate sends the user to A1 — and nothing is read for a user (review Q3)", async () => {
+    const { mock, session } = await openMe({
       bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }),
       ready: false,
     });
-    expect(await screen.findByRole("link", { name: /Language/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Help & support/ })).toBeInTheDocument();
+    await waitFor(() => expect(session.getSnapshot().status).toBe("anonymous"));
+    expect(screen.queryByRole("link", { name: /Language/ })).toBeNull();
     expect(screen.queryByText(mock.db.me.handle)).toBeNull();
-    expect(screen.queryByRole("switch", { name: "Drop alerts" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Log out" })).toBeNull();
     const ops = mock.log.map((entry) => entry.op);
     for (const op of ["GET /me", "GET /wallet", "GET /me/drops"]) expect(ops).not.toContain(op);
   });

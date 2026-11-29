@@ -3,6 +3,7 @@
 import { useT } from "@drop/i18n";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ROUTES } from "../routes";
 import { session as appSession } from "./api";
 import type { Session, SessionSnapshot } from "./session";
 
@@ -17,13 +18,66 @@ const WELCOME = "/welcome";
 const HOME = "/";
 const normalise = (path: string | null) => (path ?? "/").replace(/\/+$/, "") || "/";
 
+/** The routes only a signed-in user may open (F33): `/me` and `/claim` with everything under them, and these. */
+const PROTECTED_TREES = ["/me", "/claim"];
+const PROTECTED = new Set(["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"]);
+export const isProtected = (pathname: string): boolean => {
+  const path = normalise(pathname);
+  return (
+    PROTECTED.has(path) ||
+    PROTECTED_TREES.some((tree) => path === tree || path.startsWith(`${tree}/`))
+  );
+};
+
+/** A1 and the phone login's pages: a signed-in user who has consented leaves them for `next` (or Home). */
+const SIGN_IN_PAGES = new Set([WELCOME, "/login", "/login/code", "/signup"]);
+const ROUTE_PATHS = new Set<string>(ROUTES.map((route) => route.path));
+const BASE = "https://drop.invalid";
+
 /**
- * Starts the session and owns consent routing: a user who hasn't consented is sent to `/welcome` (A1) from any other
- * route; anyone else on `/welcome` — a consented user, the user whose consent was just recorded, or someone without a
- * session (outside telebirr: nothing to consent with) — is sent Home (F02c). The target is fixed, never taken from the
- * URL. Shows the sign-in error with a retry in place of the route. The route is keyed on the session's identity: a
- * hand-over remounts it, so nothing a screen kept for the previous identity (a finished action, a ref, an open sheet)
- * reaches the next one (F02e); a refresh keeps it.
+ * `next` from the URL, only when it is one of the app's own routes (F33a D6): its path and query, else null. Never
+ * another origin (`//host`, `/\host`, a scheme, a control character the URL parser drops), never a sign-in page (no
+ * loop), never anything outside routes.ts.
+ */
+export function safeNext(value: string | null): string | null {
+  if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
+  let url: URL;
+  try {
+    url = new URL(value, BASE);
+  } catch {
+    return null;
+  }
+  const path = normalise(url.pathname);
+  if (url.origin !== BASE || !ROUTE_PATHS.has(path) || SIGN_IN_PAGES.has(path)) return null;
+  return `${url.pathname}${url.search}`;
+}
+
+/** Where the user is now, as `next` for A1: the path and query (never the hash). */
+const here = (pathname: string | null) =>
+  `${pathname ?? HOME}${typeof window === "undefined" ? "" : window.location.search}`;
+
+/** A1 with the way back: `next` only when there is somewhere to come back to. */
+const welcomeFor = (pathname: string | null) => {
+  const next = safeNext(here(pathname));
+  return next ? `${WELCOME}?next=${encodeURIComponent(next)}` : WELCOME;
+};
+
+/** The page a sign-in page sends a signed-in user to: `?next=` when it is safe, else Home. */
+const leaveSignIn = () =>
+  safeNext(
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("next"),
+  ) ?? HOME;
+
+/**
+ * Starts the session and owns the routing around it (F33a; F02c before it):
+ * - an anonymous user on a protected route goes to A1 (`/welcome?next=<that path and query>`);
+ * - a signed-in user who hasn't consented goes to `/welcome`, which shows the consent view, with `next` the same way;
+ * - a signed-in user who has consented leaves A1 and the login pages for `next` when it is one of routes.ts's paths
+ *   (D6), else Home.
+ * Every other route is public: screens before login. The target is read from the URL only through `safeNext`. Shows
+ * the sign-in error with a retry in place of the route, except on A1, which shows it itself (its telebirr button). The
+ * route is keyed on the session's identity: a hand-over remounts it, so nothing a screen kept for the previous identity
+ * (a finished action, a ref, an open sheet) reaches the next one (F02e); a refresh keeps it.
  */
 export function SessionGate({
   children,
@@ -42,16 +96,19 @@ export function SessionGate({
     void session.start();
   }, [session]);
 
-  const onWelcome = normalise(pathname) === WELCOME;
-  const toWelcome = status === "signed-in" && consentRequired && !onWelcome;
-  const toHome =
-    onWelcome && (status === "anonymous" || (status === "signed-in" && !consentRequired));
-  const redirect = toWelcome ? WELCOME : toHome ? HOME : null;
+  const path = normalise(pathname);
+  const onWelcome = path === WELCOME;
+  const toWelcome =
+    !onWelcome &&
+    ((status === "signed-in" && consentRequired) || (status === "anonymous" && isProtected(path)));
+  const toNext = SIGN_IN_PAGES.has(path) && status === "signed-in" && !consentRequired;
+  const redirect = toWelcome ? "welcome" : toNext ? "next" : null;
   useEffect(() => {
-    if (redirect) router.replace(redirect);
-  }, [redirect, router]);
+    if (redirect) router.replace(redirect === "welcome" ? welcomeFor(pathname) : leaveSignIn());
+  }, [redirect, pathname, router]);
 
-  const shown = status === "error" ? error : retrying && status === "signing-in" ? retrying : null;
+  const failed = status === "error" ? error : retrying && status === "signing-in" ? retrying : null;
+  const shown = onWelcome ? null : failed;
   if (shown) {
     return (
       <SignInError

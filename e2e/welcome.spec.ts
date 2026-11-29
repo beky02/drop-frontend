@@ -6,14 +6,15 @@ import { CONSENT_VERSION } from "../apps/miniapp/src/features/welcome/consent-ve
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { FIRST_TIME_USER, LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
-import { A1_STATES, reachA1State } from "./welcome";
+import { CONSENT_STATES, reachConsentState, tickAdult } from "./welcome";
 
-// F02c in a mock build (the static project serves one): a first-time user signs in through the mock telebirr bridge,
-// lands on A1, accepts and lands on Home for good; a language chosen on A1 is saved after consent and survives
-// reloads.
+// The consent view (F33a; F02c before it) in a mock build (the static project serves one): a first-time user signs in
+// through the mock telebirr bridge, lands on /welcome's consent view, accepts and goes on for good; a language chosen
+// there is saved after consent and survives reloads.
 
 const home = ROUTES.find((route) => route.path === "/")!;
 const welcome = ROUTES.find((route) => route.path === "/welcome")!;
+const wallet = ROUTES.find((route) => route.path === "/me/wallet")!;
 const HOME_URL = /:\d+\/$/;
 const WELCOME_URL = /\/welcome\/$/;
 
@@ -30,11 +31,11 @@ const log = (page: Page) =>
 
 async function accept(page: Page, locale: "am" | "en") {
   const copy = MESSAGES[locale].welcome;
-  await page.getByRole("checkbox", { name: copy.adult }).check();
+  await tickAdult(page, locale);
   await page.getByRole("button", { name: copy.cta }).click();
 }
 
-test.describe("A1 welcome and consent", () => {
+test.describe("the consent view", () => {
   for (const { who, consentVersion, shows } of [
     { who: "a first-time user reads English", consentVersion: null, shows: "en" },
     { who: "a returning user keeps their Amharic", consentVersion: "2026-01-01", shows: "am" },
@@ -65,17 +66,17 @@ test.describe("A1 welcome and consent", () => {
     });
   }
 
-  test("a first-time user signs in with the mock bridge, lands on /welcome, accepts and lands on /; a reload and /welcome stay on /", async ({
+  test("a first-time user signs in with the mock bridge, lands on /welcome, accepts and goes back to the page they opened; a reload stays, /welcome goes to /", async ({
     page,
   }) => {
     await presetLocale(page, "am", FIRST_TIME_USER);
     await page.goto("/me/wallet/");
-    await expect(page).toHaveURL(WELCOME_URL);
+    await expect(page).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "am"));
 
     await accept(page, "am");
-    await expect(page).toHaveURL(HOME_URL);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(home, "am"));
+    await expect(page).toHaveURL(/\/me\/wallet\/$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "am"));
 
     const consents = (await log(page)).filter((entry) => entry.op === "POST /me/consent");
     expect(consents).toHaveLength(1);
@@ -88,8 +89,8 @@ test.describe("A1 welcome and consent", () => {
     expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode)).toBe(1);
 
     await page.reload();
-    await expect(page).toHaveURL(HOME_URL);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(home, "am"));
+    await expect(page).toHaveURL(/\/me\/wallet\/$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "am"));
     await page.goto("/welcome/");
     await expect(page).toHaveURL(HOME_URL);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(home, "am"));
@@ -103,7 +104,7 @@ test.describe("A1 welcome and consent", () => {
     await page.waitForFunction(() =>
       window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
     );
-    await page.getByRole("button", { name: "English" }).click();
+    await page.getByRole("radio", { name: "EN" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     // Before consent the server refuses writes: the choice is local (the mock log lives for one page load, so this
@@ -138,14 +139,14 @@ test.describe("A1 welcome and consent", () => {
   });
 });
 
-// A1 in every state the spec lists (unchecked, checked, sending, error) plus offline, in en and am (F20e).
+// The consent view in every state (unchecked, checked, sending, error) plus offline, in en and am (F20e, F33a).
 for (const locale of LOCALES) {
-  test.describe(`A1 in ${locale}`, () => {
+  test.describe(`the consent view in ${locale}`, () => {
     test.use(screenUse(locale));
-    for (const state of A1_STATES) {
-      test(`welcome-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reachA1State(page, locale, state);
-        await checkScreen(page, testInfo, { name: `welcome-${state}`, locale });
+    for (const state of CONSENT_STATES) {
+      test(`consent-${state}-${locale}`, async ({ page }, testInfo) => {
+        await reachConsentState(page, locale, state);
+        await checkScreen(page, testInfo, { name: `consent-${state}`, locale });
       });
     }
   });

@@ -32,6 +32,7 @@ import { useDevicePrefs } from "../../state/device-prefs";
 import { useToasts } from "../../state/toasts";
 import { cheapestOpenFeeSantim } from "../drops/cheapest-fee";
 import { merged } from "../drops/drops-filter";
+import { safeHttps } from "./safe-https";
 import { LiveSlotsProvider } from "../drops/live-slots";
 import { HandleSheet } from "./components/handle-sheet";
 import { LanguageSheet } from "./components/language-sheet";
@@ -41,6 +42,7 @@ import {
   ChatIcon,
   DropIcon,
   GlobeIcon,
+  LogOutIcon,
   PeopleIcon,
   PlayIcon,
   ReceiptIcon,
@@ -67,16 +69,6 @@ type Me = Schemas["Me"];
 
 /** The Practice row waits for the real practice screen (F35 gives `/practice` its `headingKey`). */
 const PRACTICE_READY = ROUTES.some((route) => route.path === "/practice" && "headingKey" in route);
-
-/** A link `/config` gives, only if it is `https:` (backlog F10a SEC1); anything else is shown as plain text. */
-function safeHttps(url: string | undefined): string | null {
-  if (!url) return null;
-  try {
-    return new URL(url).protocol === "https:" ? url : null;
-  } catch {
-    return null;
-  }
-}
 
 /** The language row opens its sheet in place of /me, and closing replaces it back: one /me in history (review Q7). */
 function ReplaceLink({ href, ...props }: KitLinkProps) {
@@ -126,6 +118,24 @@ function Footer({ api }: { api: ApiClient }) {
       <span aria-hidden="true">·</span>
       {link(privacy, t("privacy"))}
     </p>
+  );
+}
+
+/**
+ * Log out (the board's row under Help; F33a): this tab signs out at once (`signOut()`: the stored session, the user's
+ * data, a new identity) and the session gate takes the user from /me to A1. No "Lost your phone?" note (F33a D1).
+ */
+function LogOut({ session }: { session: Session }) {
+  const t = useT("me");
+  return (
+    <button
+      type="button"
+      onClick={() => void session.signOut()}
+      className="mt-[14px] flex min-h-[52px] w-full items-center justify-center gap-s-3 rounded-[16px] bg-white text-body font-bold text-red-text inset-shadow-ring-1 focus-ring active:bg-red-tint"
+    >
+      <LogOutIcon />
+      {t("logout")}
+    </button>
   );
 }
 
@@ -371,6 +381,7 @@ function MeBody({ api, session, store }: Required<Omit<MeDeps, "store">> & Pick<
           />
         ) : null}
         <AccountAndHelp me={me.data} api={api} session={session} />
+        {me.data ? <LogOut session={session} /> : null}
         <Footer api={api} />
       </>
     );
