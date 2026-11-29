@@ -60,6 +60,7 @@ touch. Proposed for F12. Not decided yet.
 | main fix (live join) | none (found by main's verify after F31b + F34a) | a live join stayed on Detail: the room sent the lobby back to the join sheet while REST, mid-refetch, already said joined | `8335a9b` (merged 7921d52): the lobby leaves only once a fresh REST read agrees the user isn't in; while REST says joined the room asks the socket again once and loads. **Never reviewed.** Re-review: live-clock on `features/live/room-screen.tsx` (does a socket still on the lobby after the one resync load for good?) |
 | F34b | the five-reviewer panel | design MAJORs (I1's phase bars, I2's layout); 17 MINORs fixed, Q7 rejected | `85b508e` (review fixes), `1faa2e1` (the busy-key resend on limits and break), `9bb465c` (the 0.13.22 sync), `680ddf0` (e2e: `/me/limits` redirects in phase 1); not re-reviewed. Re-review: design on `features/{how,fairness}/**`, contract on `features/limits/**` |
 | F33 | the five-reviewer panel | contract **BLOCKER C1** (`X-Server-Time` read as a date, not epoch ms: every countdown ran on the phone's clock); MAJORs S1, C2/Q5, C3, Q1, Q2, D1 | the commits after the panel on `task/F33-login` (to 6f4f609), each shown failing first; **a BLOCKER fix not re-reviewed** (the owner's rule). Re-review: contract and live-clock on the server-time offset, security on `lib/session*` and the gate's `next` |
+| F34c | the six-reviewer panel | contract **BLOCKER** (a test fixture with fields the contract doesn't allow); MAJORs (Help decided before sign-in finished; a failed drop read quietly dropped the drop) | the commits after the panel on `task/F34c-help` (to fe28d2e), each proven red then green; also not reviewed: the 0.13.23 sync and its mock change, the dev phone placeholder fix, the smoke step, the visitor's return path. Re-review: contract on `mocks/areas/support/**`, quality on `features/help/**` |
 
 ## 2. Waiting on someone outside this repo
 
@@ -220,7 +221,7 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
-- [ ] **→ F34c: sync 0.13.23** (drop-backend main 36af30a, B20c part 1, safer play off; descriptions only, no field,
+- [x] **→ F34c: sync 0.13.23** (done, merged b3bb51a) (drop-backend main 36af30a, B20c part 1, safer play off; descriptions only, no field,
   `ErrorCode` or golden change). While `flags.saferPlay` is false: `PUT /me/limits` and `POST /me/break` answer 409
   `FLAG_OFF` (the mocks must too); joins and bids never answer `ON_BREAK` or `LIMIT_REACHED_*` (`EXCLUDED` still does);
   spend is still counted, so `Me.limits`/`Wallet`/`you` spend may exceed a limit: never show it while off (or clamp);
@@ -568,6 +569,8 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F34c's follow-ups (29 Nov 2026, `docs/tasks/F34c/report.md`):** one shared busy-503 resend helper (five copies
+  now); fake timers in Help's slow tests (Q4). The owner's two (the drop's own max; the chip's exact name) go to F25b.
 - [ ] **F33's follow-ups (29 Nov 2026, `docs/tasks/F33/report.md`):** the kit's PhoneField/TextField focus ring outside
   the error ring (D6, `packages/ui`); A4 keeps `nickHelp` under a free nickname (D11, NicknameField shared with F30c);
   Suggest as its own query (Q7); the mock's verify/sign-up replays per the contract (C9); `/me/consent` sends
