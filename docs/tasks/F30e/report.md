@@ -6,9 +6,11 @@
   first, then the oldest won) and serves `handleChangeableAt` never in the past; `PATCH /me/preferences` checks the
   body (422) before the consent, and an opt-out only passes without it (plan D3, D4).
 - **App:** the own mask only (`phoneMaskedOwn`: Me's card, the wallet; rule 9); the smart button by the claim's status
-  and Me's badge only while it waits on the winner (D1, approved by the owner as written); the rename sheet's 10-minute
-  judged on the server's clock (GET /me's `X-Server-Time`, D2 after review Q1); the tolerance of a Me without the four
-  fields retired.
+  and Me's badge only while it waits on the winner (D1, approved by the owner as written); the rename sheet's "allowed
+  now" judged on the server's clock (GET /me's `X-Server-Time`, D2 after review Q1); the tolerance of a Me without the
+  four fields retired.
+- **The mock's sample user (D5, the PM's call after review C4):** a phone account (SMS, no KYC name): the sample claim
+  is nameless and typed; the telebirr variant only in the phase-2 cases (claim.test, awards handlers.test, `e2e/claim.ts`).
 - **Risk:** rule 9 (the own mask), the claim's ranking, the rename sheet's clock; the locale tests now give the server
   its consent.
 - **Not done:** B22e/B22f's fields.
@@ -62,8 +64,8 @@ unchanged and pass `checkScreen()`.
 | C3 | contract | MINOR | the sync test didn't pin the pendings | fixed: no B22d pending, `Preferences` B22e |
 | S5 | spec | MINOR | auth handlers and ws-types not listed outside owns | fixed (plan) |
 | C1 | contract | MINOR | the mock replays a reused key before the body and the consent (the server checks it last) | follow-up (shared `respond.ts`, older) |
-| C4 | contract | MINOR | the sample user is SMS with a KYC name (0.13.26: SMS = made by phone) | for the PM (the sample's identity: SMS with no name, or TELEBIRR_KYC) |
-| S3 | spec | MINOR | the opt-outs can't be reached before A1 (the gate) | for the PM: plan D3 kept the gate (opening Me before consent is a product change) |
+| C4 | contract | MINOR | the sample user is SMS with a KYC name (0.13.26: SMS = made by phone) | fixed (the PM's call, plan D5): a phone account, SMS with no KYC name; the tests that leaned on the name type it or confirm under it; the telebirr variant only in the phase-2 cases |
+| S3 | spec | MINOR | the opt-outs can't be reached before A1 (the gate) | settled by the owner via the PM (29 Nov 2026): keep the terms screen first, no gate change (plan D3) |
 | S4 | spec | MINOR | money-copy.md didn't hold the approval | the PM recorded it on main (4f28b3a), merged here |
 | S6 | spec | MINOR | the README row; the report's sections | the README is the PM's (lane mode); sections added here |
 | S7 | spec | MINOR | the 10-minute allowance | gone with Q1's fix |
@@ -76,17 +78,21 @@ pass).
   code before A3 drew (`Received: "/login/code/"`); it passed on retry. Fixed here (it waits for A3; `e2e/back.spec.ts`
   is outside `owns`, F40's), 72/72 on three repeats; the full verify wasn't re-run for a test-only change.
 - The mock has no `/me/*` rate limit: 403 before 429 isn't provable there (the server's order; the scenario forces a 429).
-- Plan D3 (no client gate change for the opt-outs) is the PM's to confirm (S3).
 
 ## What changed
 - Contract 0.13.26 synced (Me's four fields, the opt-outs without consent).
 - Me and the wallet show only the own number's mask; the smart button names a claim by its status (the owner's lines);
   the rename sheet judges the 30-day rule on the server's clock.
 - The mock serves the four fields as the server does (the claim derived from the claims) and the preferences' new order.
+- The mock's sample user is a phone account, as every phase-1 account is: SMS, no telebirr KYC name, so its claim's
+  name is typed (the PM's call).
 
 ## Contract requests
 None.
 
-## Follow-ups
-- The mock's reused-key check after the body and consent for this route (C1).
-- The sample user's identity vs 0.13.26's `verification` (C4, the PM's).
+## Follow-ups (for the backlog)
+- The mock's reused-key check comes before the body and the consent (`respond.ts`'s `serve()`, shared and older); the
+  server checks the key last (C1).
+- The sample identity's leftovers: `e2e/acceptance.spec.ts` still sets `me.displayName = null` before its claim
+  (now the default, harmless; F36's file, left as it is); the KYC name is only reachable by setting it in a test until
+  phase 2's telebirr login lands.

@@ -864,7 +864,11 @@ describe("state-driven answers", () => {
         "POST /me/break": { duration: "24h" },
         "POST /drops/{dropId}/bids": { expectedBidNumber: 1, useFreeToken: false },
         "POST /wallet/topups": { amountSantim: 10000 },
-        "POST /awards/{dropId}/claim": { contactPhone: "+251912345142" },
+        // A phone account types the name it shows at delivery (no KYC name: the sample since F30e).
+        "POST /awards/{dropId}/claim": {
+          contactPhone: "+251912345142",
+          recipientName: "Selam Tesfaye",
+        },
         "POST /support/cases": { category: "OTHER", message: "Hello" },
       })[op as string];
     // The award routes answer an unknown id 403 FORBIDDEN, like any drop that isn't yours (0.11.0, below).

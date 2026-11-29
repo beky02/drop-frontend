@@ -18,12 +18,18 @@ Me without them, and the mock behaves as the server now does.
   judges on the server's clock: it reads `GET /me` with its `X-Server-Time` (under `/me`'s key, so it is read again
   with `/me`) and counts the server's now as that plus the time since (core-ts' offset clock); a phone clock hours wrong
   changes nothing. Until that read lands no block is shown (the server's TOO_SOON on Save answers).
-- **D3 The opt-outs:** the client needs no gate change. A user without the current consent still lands on the consent
+- **D3 The opt-outs (confirmed by the owner via the PM, 29 Nov 2026: keep the terms screen first):** the client needs no
+  gate change. A user without the current consent still lands on the consent
   view before Me (the session gate, as today); an opt-out that the server takes without consent is simply not refused.
   The mock: the body first (422 with or without consent), then the consent (an opt-out only passes, anything else 403
   and nothing changed); its 429 stays the `preferences:RATE_LIMITED` scenario's.
 - **D4 The mock's `pendingClaim`** is derived from the claims on every `GET /me` (the one waiting on the winner first,
   then the oldest won), so it moves with a confirm or the call desk; tests that wanted no prize clear the claims.
+- **D5 The mock's sample user (the PM's call, 29 Nov 2026; review C4):** a phone account, as every phase-1 account is:
+  `verification: SMS` and no telebirr KYC name (`me.displayName: null`), so the sample claim is nameless and its name
+  typed (`recipientName: null`, `nameEditable: true`; 0.13.16). The tests and e2e states that leaned on the KYC name
+  type the name, or confirm under it; the telebirr variant (`displayName`, `TELEBIRR_KYC`, the claim's read-only name)
+  is set only where a phase-2 case needs it (the KYC name read-only and NAME_LOCKED; H4's `confirm-kyc` state).
 
 ## Files
 - Sync: `contracts/**`, `packages/api/src/{schema.d.ts,implemented.gen.ts}`, `packages/live/src/ws-types.ts`.
@@ -36,7 +42,10 @@ Me without them, and the mock behaves as the server now does.
   now, with no prize: review S5); `packages/live/src/ws-types.ts` (the sync's generated header); `apps/miniapp/src/lib/page-messages.ts` (Me's page loads `claimStatus` for D1);
   `apps/miniapp/src/features/locale/locale.test.tsx` (its tests give the server the consent: a locale patch needs it);
   `packages/api/src/{client,implemented}.test.ts`, `mocks/{contract,store}.test.ts`, `scripts/sync-contracts.test.mjs`
-  (0.13.26's required fields, marks and exact bodies).
+  (0.13.26's required fields, marks and exact bodies); `e2e/back.spec.ts` (F40's: it waits for A3, the final verify's
+  flake). For D5: `packages/api/src/mocks/areas/awards/{fixtures,requests}.ts` (the sample claim nameless, a claim's
+  default request types the name), `areas/awards/handlers.test.ts`, `packages/api/src/queries.test.ts`,
+  `apps/miniapp/src/features/claim/claim.test.tsx` and `e2e/claim.ts` (F32b's: the telebirr variant only where needed).
 
 ## Acceptance criteria → tests
 | AC | proof |

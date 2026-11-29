@@ -29,7 +29,9 @@ export function createFixtures(sample: Sample) {
   const me: StoredMe = {
     userId: FIXTURE_IDS.user,
     handle: "Selam_42",
-    displayName: "Selam Tesfaye",
+    // A phone account, as every phase-1 account is (the PM, 29 Nov 2026; 0.13.26: SMS, no KYC name). A phase-2 test
+    // that needs telebirr's KYC name sets it (and `verification: "TELEBIRR_KYC"`).
+    displayName: null,
     phoneMasked: "+251 9•• ••• •42",
     kycLevel: 1,
     consentVersion: CONSENT_VERSION,

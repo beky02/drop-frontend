@@ -1,7 +1,7 @@
 ---
 id: F30e
 title: "Me on the real backend (sync contract 0.13.26)"
-status: done # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F30d, F40]
 lane: B # after F40, before F39 (the PM, 29 Nov 2026)
 backend: [B22d] # part 1 merged in drop-backend's main 1cfb168 (29 Nov 2026)

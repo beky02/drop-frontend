@@ -38,10 +38,12 @@ const poll = (orderId: string) =>
 const codeOf = (result: { error?: unknown; response: Response }) =>
   toProblem(result.error, result.response).code;
 const logOf = (op: string) => mock.log.filter((entry) => entry.op === op);
+/** The sample's user is a phone account (phase 1: no telebirr KYC name), so a claim types the recipient's name. */
+const RECIPIENT = "Selam Tesfaye";
 const claim = (contactPhone: string, dropId: string = won) =>
   api.POST("/awards/{dropId}/claim", {
     params: { path: { dropId }, header: idempotencyHeader(key()) },
-    body: { contactPhone },
+    body: { contactPhone, recipientName: RECIPIENT },
   });
 const callback = (dropId: string = won) =>
   api.POST("/awards/{dropId}/callback", {
@@ -496,14 +498,18 @@ describe("lists and claims", () => {
 
   it("the winner confirms her details and asks for a call back; anyone else gets 403 FORBIDDEN", async () => {
     const claim = await unwrap(api.GET("/awards/{dropId}", { params: { path: { dropId: won } } }));
-    expect(claim).toMatchObject({ status: "UNCLAIMED", recipientName: "Selam Tesfaye" });
+    expect(claim).toMatchObject({ status: "UNCLAIMED", recipientName: null, nameEditable: true });
     const confirmed = await unwrap(
       api.POST("/awards/{dropId}/claim", {
         params: { path: { dropId: won }, header: idempotencyHeader(key()) },
-        body: { contactPhone: "+251911000042" },
+        body: { contactPhone: "+251911000042", recipientName: RECIPIENT },
       }),
     );
-    expect(confirmed).toMatchObject({ status: "DETAILS_CONFIRMED", contactPhone: "+251911000042" });
+    expect(confirmed).toMatchObject({
+      status: "DETAILS_CONFIRMED",
+      contactPhone: "+251911000042",
+      recipientName: RECIPIENT,
+    });
     // 0.11.0: a call is already due, so "call me again" answers 200 with nothing changed.
     expect((await callback()).data?.status).toBe("DETAILS_CONFIRMED");
 
@@ -555,7 +561,8 @@ describe("the close (F06h)", () => {
     expect(claim).toMatchObject({
       dropId: galaxy,
       status: "UNCLAIMED",
-      recipientName: "Selam Tesfaye",
+      recipientName: null, // a phone account types it
+      nameEditable: true,
       attempts: 0,
       claimDeadline: new Date(Date.parse(CLOSED_AT) + 14 * 24 * 3600_000).toISOString(),
     });
@@ -644,7 +651,7 @@ describe("claim (0.11.0)", () => {
         "VALIDATION",
       ]);
     }
-    expect(claimOf()).toMatchObject({ status: "UNCLAIMED", recipientName: "Selam Tesfaye" });
+    expect(claimOf()).toMatchObject({ status: "UNCLAIMED", recipientName: null });
   });
 
   it('from UNREACHABLE a number (new or the same) also asks for a call; so does "call me again" from CALLING', async () => {
