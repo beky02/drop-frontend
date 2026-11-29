@@ -23,12 +23,14 @@ import {
   type SimulatedDrop,
 } from "./sim";
 import { liveStory } from "@drop/live/testing";
-import { demoKindAt } from "./phase-kinds";
+import { demoKindAt, withKinds } from "./phase-kinds";
 
 const DROP = FIXTURE_IDS.galaxy;
 /** The fast drop's start: "Run a drop" is tapped the lead before it. */
 const T0 = Date.UTC(2026, 10, 23, 18, 0, 0);
 const LEAD_MS = SIM_LEAD_S.fast * 1000;
+/** The fast drop's last phase: LAST (F25b). */
+const LAST_INDEX = SIM_PHASES.fast.length - 1;
 const checkServer = createSchemaValidator("ServerMessage");
 
 type Operation = { do: string; messages?: DropMessage[]; dropId?: string };
@@ -361,10 +363,77 @@ describe("the simulated drop (F06g, F06h)", () => {
     expect(sim.state).toMatchObject({ running: false, winner: bids.at(-1)!.bid.handle });
   });
 
+  it("the fast drop: five phases, resets never increasing and at least 10 s, the last a LAST at 0:10; no hard stop (F25b)", () => {
+    const phases = withKinds(SIM_PHASES.fast);
+    expect(phases.map((phase) => phase.kind)).toEqual([
+      "WARMUP",
+      "HEATING",
+      "HOT",
+      "FINAL",
+      "LAST",
+    ]);
+    phases.forEach((phase, i) => {
+      expect(phase.resetS).toBeGreaterThanOrEqual(10);
+      if (i > 0) expect(phase.resetS).toBeLessThanOrEqual(phases[i - 1]!.resetS);
+    });
+    expect(phases.at(-1)!.resetS).toBe(10);
+  });
+
+  it("the fast drop runs through all five phases to LAST, then ends on the clock with no hard stop (F25b)", async () => {
+    await start(); // 0.5: the bots bid twice in the last phase, then give up
+    for (let i = 0; i < 400 && ofType("closed").length === 0; i += 1) await run(1_000);
+    expect(ofType("phase.soon").map((message) => message.nextPhaseIndex)).toEqual([1, 2, 3, 4]);
+    expect(ofType("phase.soon").at(-1)).toMatchObject({ newResetS: 10 });
+    const last = ofType("bid").filter((message) => message.phaseIndex === LAST_INDEX);
+    expect(last.length).toBeGreaterThan(0);
+    expect(last.every((message) => message.resetS === 10)).toBe(true);
+    const [closed] = ofType("closed");
+    // On the clock: the close is the last bid's deadline, nothing earlier.
+    expect(closed!.closedAt).toBe(ofType("bid").at(-1)!.deadlineAt);
+    expect(mock.db.drops[DROP]!.maxDurationS).toBeNull();
+  });
+
+  it("Postpone keeps the drop SCHEDULED, moves its start on, keeps the first as postponedFromStartAt and sends postponed (B25; F25b)", async () => {
+    await schedule();
+    expect(await userJoins()).toBe(201);
+    await run(10_000);
+    sim.postpone();
+    await run(0);
+    const moved = T0 + LEAD_MS; // the first start (T0), moved on by the lead
+    const [postponed] = ofType("postponed");
+    expect(postponed).toMatchObject({
+      type: "postponed",
+      startAt: new Date(moved).toISOString(),
+      postponedFromStartAt: new Date(T0).toISOString(),
+    });
+    expect(checkServer(postponed)).toBeNull();
+    expect(mock.db.drops[DROP]).toMatchObject({
+      status: "SCHEDULED",
+      startAt: new Date(moved).toISOString(),
+      postponedFromStartAt: new Date(T0).toISOString(),
+    });
+    expect(mock.db.myDrops[DROP]).toBeDefined(); // the entry carries over
+    expect(sim.state).toMatchObject({ stage: "scheduled", startAt: new Date(moved).toISOString() });
+    // Nothing starts at the first start; the drop starts at the new one.
+    await run(T0 - Date.now() + 1_000);
+    expect(ofType("started")).toHaveLength(0);
+    await run(moved - Date.now() + 100);
+    expect(ofType("started")[0]).toMatchObject({ startedAt: new Date(moved).toISOString() });
+  });
+
+  it("Postpone does nothing once the drop is live", async () => {
+    await start();
+    await run(LEAD_MS + 1_000);
+    sim.postpone();
+    await run(0);
+    expect(ofType("postponed")).toHaveLength(0);
+    expect(sim.state.stage).toBe("live");
+  });
+
   it("the user who bids last in the final phase wins", async () => {
     // 0.1: bots answer after 27 % of the reset, and skip their first answer in the final phase (its chance is 25 %).
     await start(() => 0.1);
-    await run(82_000); // into the final phase (80 s)
+    await run(97_000); // into the last phase (LAST from 95 s)
     expect(ofType("closed")).toHaveLength(0);
     expect(await userBids()).toBe(201);
     await run(30_000);
@@ -412,8 +481,8 @@ describe("the simulated drop (F06g, F06h)", () => {
   it("closedAt is the last deadline, also when the timer fires late (a hidden tab; review C2)", async () => {
     // 0.1: the first bot bid in the final phase is the last (the next answer is skipped).
     await start(() => 0.1);
-    await run(80_000);
-    const finalBid = () => ofType("bid").find((message) => message.phaseIndex === 3);
+    await run(95_000);
+    const finalBid = () => ofType("bid").find((message) => message.phaseIndex === LAST_INDEX);
     for (let i = 0; i < 100 && !finalBid(); i += 1) await run(100);
     const deadline = Date.parse(finalBid()!.deadlineAt);
     expect(ofType("bid").at(-1)).toBe(finalBid());
@@ -443,8 +512,8 @@ describe("the simulated drop (F06g, F06h)", () => {
   it("a bid in the last 100 ms before 0:00 moves the deadline instead of closing (F06g review L6)", async () => {
     // 0.5: bots bid twice in the final phase, then give up (their skip chance passes 0.5 at the third answer).
     await start();
-    await run(80_000);
-    const finalBids = () => ofType("bid").filter((message) => message.phaseIndex === 3);
+    await run(95_000);
+    const finalBids = () => ofType("bid").filter((message) => message.phaseIndex === LAST_INDEX);
     for (let i = 0; i < 200 && finalBids().length < 2; i += 1) await run(100);
     expect(finalBids()).toHaveLength(2); // bounded: a regression fails here, not on the test's timeout
     const lastDeadline = Date.parse(finalBids().at(-1)!.deadlineAt);
@@ -453,7 +522,7 @@ describe("the simulated drop (F06g, F06h)", () => {
     await run(40); // 0:00 passes: the deadline timer finds the bid
     expect(ofType("closed")).toHaveLength(0);
     expect(ofType("bid").at(-1)).toMatchObject({ bid: { handle: mock.db.me.handle } });
-    await run(6_100); // the final phase's reset, with no bot left
+    await run(10_100); // LAST's reset, with no bot left
     expect(ofType("closed")[0]).toMatchObject({ winnerHandle: mock.db.me.handle });
   });
 
@@ -589,7 +658,7 @@ describe("the sim for a user who hasn't joined (F23a)", () => {
     expect(replyOf(db, DROP, viewAt("AWARDED"), T)[0]).toMatchObject({ type: "snapshot" });
   });
 
-  it("the snapshot's phases carry the contract's kinds, the last FINAL, as the lobby's phase (B26; F28a)", () => {
+  it("the snapshot's phases carry the contract's kinds, the last LAST, as the lobby's phase (B26; F28a; F25b)", () => {
     const db = createMockApi().db; // the user is in the drop: the snapshot
     const [snapshot] = replyOf(db, DROP, viewAt("LIVE"), T);
     expect(snapshot).toMatchObject({ type: "snapshot" });
@@ -599,6 +668,7 @@ describe("the sim for a user who hasn't joined (F23a)", () => {
       "HEATING",
       "HOT",
       "FINAL",
+      "LAST",
     ]);
     expect(checkServer(snapshot)).toBeNull();
     const [lobby] = replyOf(freshDb(), DROP, viewAt("LIVE"), T);
