@@ -36,6 +36,16 @@ offline and loading states match the States board.
 - **D6 The non-breaking hyphen** in `states.offBody` (BACKLOG, F08a D5) is already there (F24a: U+2011 in en and
   am): nothing to change.
 - **D7 HSTS** stays at the load balancer (TDD §8.2; the conf's own comment).
+- **D8 What "the States board" covers (F36 D2):** the shared G-states (`States.tsx`) and the generic error take the
+  board's look: the 88 px icon circle on line-soft (the tones as drawn), the 22/30 title, the body in `text-2`, 12 px
+  between them and 20 px to the buttons, Offline's dark retry, G1's card (a 112 px photo well, two bars). Two blocks
+  keep their own boards: the kit's `EmptyState` is DesignSystem2's list empty (72 px, H3), and Home's loading is the
+  kit's `Skeleton` (DesignSystem2); G1's whole-screen skeleton draws V1's header tiles, which V2 Home doesn't have.
+  No screen shows the shared G2 now (Home has V2's own empty block).
+- **D9 The label rule (found running it):** a full-width row or card that is a button (H2's folded rows, Help's chat
+  card) holds content, not a label; the rule counts tabs, nav links, and controls whose content is centred (the kit's
+  `Button`, chips). An inline box can't clip (`overflow` doesn't apply), so the cut-off rule skips it (the bid log's
+  "Verified · number hidden" fits).
 
 ## Design
 - **checkScreen (`e2e/check-screen.ts`):** `cutoff`: a text node's laid-out boxes past the inner box of an ancestor
@@ -57,14 +67,16 @@ offline and loading states match the States board.
   Offline's dark retry, the loading card; the kit's `EmptyState` checked against the board's G2.
 
 ## Screens and states
+The states are reached by their areas' specs, each through `checkScreen()` in en and am at 360 × 800 (no new spec).
 | frame | route or sheet | state | how a test reaches it | screenshot |
 |---|---|---|---|---|
-| States G1 | Home | loading | `e2e/states.spec.ts` (held `/drops`) | `states-loading-{en,am}` |
-| States G2 | Home | empty | no drops | `states-empty-{en,am}` |
-| States G3 | Home | offline | `drops:NETWORK` | `states-offline-{en,am}` |
-| States G4 | top-up sheet | payment failed | its scenario | `states-payment-failed-{en,am}` |
-| States G5–G7 | their screens | join closed, on a break, unreachable | their scenarios | `states-*-{en,am}` |
-| (generic error) | any read refused | error | `*:FORBIDDEN` | the areas' `*-error-{en,am}` |
+| States G1 (its card) | Detail, the room, My limits | loading | held reads | `detail-loading-*`, `limits-loading-*` |
+| States G3 | Home, every list | offline | `*:NETWORK` | `home-offline-{en,am}`, `wallet-offline-*` |
+| States G4 | top-up sheet | payment failed | `topup.ts` `failed` | `topup-failed-{en,am}` |
+| States G5 | join sheet | joining closed | `detail.ts` `closed` | `join-closed-{en,am}` |
+| States G6 | My limits | on a break, excluded | `settings.ts` | `limits-on-break-{en,am}`, `limits-excluded-{en,am}` |
+| States G7 | H6 | unreachable | `claim.ts` | `claim-unreachable-{en,am}` |
+| (generic error, the G-states' layout) | any read refused | error | `*:FORBIDDEN` | `home-error-{en,am}` and the areas' `*-error-*` |
 Every other `checkScreen()` state runs the two new rules.
 
 ## Files
@@ -73,7 +85,8 @@ Every other `checkScreen()` state runs the two new rules.
 - `scripts/nginx-conf.test.mjs`: the template, the variables, the map (root vitest runs `scripts/**`).
 - `packages/ui/src/states/States.tsx`, `apps/miniapp/src/components/generic-error.tsx`; the kit's empty state if the
   board needs it.
-- The screens the new rules flag: their layout only (listed below as found).
+- The screens the new rules flag, their layout only: `apps/miniapp/src/features/my-drops/my-drops-screen.tsx` (a
+  finished card's date was cut off beside a long chip: it now goes under the chip, whole).
 - **Outside the spec's `owns`:** `e2e/live-build.spec.ts` (D5: the live project only runs that file); the PM's extra
   owns (`packages/ui/src/states/**`, `deploy/nginx/**`, `scripts/nginx-*.test.mjs`).
 
@@ -82,7 +95,7 @@ Every other `checkScreen()` state runs the two new rules.
 |---|---|
 | 1 | `e2e/check-screen.spec.ts`: a cut-off label, an ellipsis and a three-line button fail, fitting ones pass (en, am); every `checkScreen()` state passes in the full static run |
 | 2 | `scripts/nginx-conf.test.mjs` (every header on every location, the CSP's directives, the variables refused when unset or unsafe, nginx's own variables kept, the map's hashes); `e2e/live-build.spec.ts` "every route under the deploy's CSP"; the headers and why each origin is allowed in report.md |
-| 3 | `e2e/states.spec.ts` screenshots en + am at 360 × 800 through `checkScreen()`; design-match |
+| 3 | the areas' state screenshots above, en + am at 360 × 800 through `checkScreen()`; design-match |
 | 4 | the final `pnpm verify`; size-limit figures |
 
 ## Risks

@@ -1,7 +1,7 @@
 ---
 id: F39
 title: "Release gaps: no cut-off text, the web server's security headers, the states against the States board"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F36]
 lane: B # the PM, 29 Nov 2026 (the owner: mini-app first, "yes, start it")
 backend: []
