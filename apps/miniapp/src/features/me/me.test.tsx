@@ -141,10 +141,13 @@ describe("Me (F30a)", () => {
     expect(toggle("Show my phone to others")).toHaveAttribute("aria-checked", "false");
   });
 
-  it("Play safe is hidden while safer play is off, shown with it on; no Practice row before F35 (AC5)", async () => {
+  it("Play safe is hidden while safer play is off, shown with it on; the Practice row links to /practice (F35 AC 6)", async () => {
     const off = await openMe();
     expect(screen.queryByRole("heading", { name: "Play safe" })).toBeNull();
-    expect(screen.queryByText("Practice drop")).toBeNull();
+    expect(screen.getByRole("link", { name: /Practice drop/ })).toHaveAttribute(
+      "href",
+      "/practice/",
+    );
     off.view.unmount();
     await openMe({ prepare: (m) => void (m.db.config.flags.saferPlay = true) });
     expect(await screen.findByRole("heading", { name: "Play safe" })).toBeInTheDocument();

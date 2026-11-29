@@ -38,7 +38,7 @@ export const urlFor = (route: MiniappRoute) =>
 export const slugFor = (route: MiniappRoute) =>
   route.path === "/" ? "home" : route.path.slice(1).replaceAll("/", "-");
 
-/** A message by its dotted key ("welcome.title"). */
+/** A message by its dotted key ("auth.title"). */
 const message = (locale: Locale, key: string) => {
   const text = key
     .split(".")

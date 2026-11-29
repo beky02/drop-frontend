@@ -74,7 +74,7 @@ export async function openConsent(page: Page, locale: Locale, scenarios: string[
     );
   }
   await page.goto("/welcome/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES[locale].welcome.title);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES[locale].auth.title);
   await page.waitForFunction(() =>
     window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
   );
@@ -85,13 +85,13 @@ export type ConsentState = (typeof CONSENT_STATES)[number];
 
 /** Ticks the 18+ card (its checkbox is visually hidden inside the card, which is the hit area). */
 export async function tickAdult(page: Page, locale: Locale) {
-  const copy = MESSAGES[locale].welcome;
-  await page.getByText(copy.adult).click();
-  await expect(page.getByRole("checkbox", { name: copy.adult })).toBeChecked();
+  const tick = MESSAGES[locale].auth.ageText; // A4's 18+ tick (F35: V2's lines only)
+  await page.getByText(tick).click();
+  await expect(page.getByRole("checkbox", { name: tick })).toBeChecked();
 }
 
 /**
- * The action is on screen without scrolling: the 18+ box, what the tap means and "Get started" lie inside the 360 × 800
+ * The action is on screen without scrolling: the 18+ box and "Get started" lie inside the 360 × 800
  * viewport (plan decision 10, review D4) — by fitting, or by the pinned action area when a longer text needs a scroll.
  */
 async function expectActionInView(page: Page, locale: Locale) {
@@ -100,8 +100,7 @@ async function expectActionInView(page: Page, locale: Locale) {
   // As the screen opens: Playwright's check() and click() scroll their target into view first.
   await page.evaluate(() => window.scrollTo(0, 0));
   for (const target of [
-    page.getByRole("checkbox", { name: copy.adult }),
-    page.getByText(copy.accept),
+    page.getByRole("checkbox", { name: MESSAGES[locale].auth.ageText }),
     page.getByRole("button", { name: copy.cta }),
   ]) {
     const box = (await target.boundingBox())!;

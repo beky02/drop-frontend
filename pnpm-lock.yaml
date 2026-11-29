@@ -305,6 +305,9 @@ importers:
       '@drop/live':
         specifier: workspace:*
         version: link:../../packages/live
+      '@drop/practice':
+        specifier: workspace:*
+        version: link:../../packages/practice
       '@drop/telebirr':
         specifier: workspace:*
         version: link:../../packages/telebirr

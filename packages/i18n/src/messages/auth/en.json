@@ -50,5 +50,6 @@
   "signupExpired": "That took too long. Enter your number again for a new code.",
   "consentChanged": "The terms were updated. Tick the box again to accept them.",
   "smsLabel": "SMS reminders",
-  "smsSub": "A text before a drop you joined starts"
+  "smsSub": "A text before a drop you joined starts",
+  "practice": "Try a free practice first"
 }

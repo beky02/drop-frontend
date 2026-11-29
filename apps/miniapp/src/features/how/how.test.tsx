@@ -158,11 +158,11 @@ describe("I1 How it works (F34 AC 4)", () => {
     expect(document.body.textContent).toContain("ETB 168");
   });
 
-  it("Try a practice drop waits for /practice (F35): hidden now, a link once it is built", async () => {
-    const hidden = await open();
+  it("Try a practice drop links to /practice now that it is built (F35 AC 6); hidden without it", async () => {
+    const hidden = await open(() => {}, false);
     expect(screen.queryByRole("link", { name: "Try a practice drop" })).toBeNull();
     hidden.view.unmount();
-    await open(() => {}, true);
+    await open(); // the default: `/practice`'s route row has its heading (F35)
     expect(screen.getByRole("link", { name: "Try a practice drop" })).toHaveAttribute(
       "href",
       "/practice/",

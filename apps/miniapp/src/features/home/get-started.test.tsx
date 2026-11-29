@@ -1,5 +1,5 @@
 // F26a: Get started — shown on a first visit until hidden, folded for this visit only, step 1 with the approved
-// phase-1 lines and "1 of 1 done" while practice waits for F35. (The hide write, AC2: home-checklist.test.tsx.)
+// phase-1 lines, and step 2 (practice, F35 AC 6) a to-do link: "1 of 2 done". (The hide write, AC2: home-checklist.test.tsx.)
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -41,11 +41,16 @@ const open = () => openScreen((deps) => <Slot {...deps} />, { mocked: true });
 const card = () => screen.queryByRole("heading", { name: "Get started" });
 
 describe("Get started (F26a)", () => {
-  it("a first visit: step 1 done with the phase-1 lines, 1 of 1 done", async () => {
+  it("a first visit: step 1 done with the phase-1 lines, step 2 the practice link (F35 AC 6), 1 of 2 done", async () => {
     mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
     await open();
     expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();
-    expect(screen.getByText("1 of 1 done")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 done")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Try a free practice drop/ })).toHaveAttribute(
+      "href",
+      "/practice/",
+    );
+    expect(screen.getByText("1 minute · nothing to pay")).toBeInTheDocument();
     expect(screen.getByText("Signed in with your phone number")).toBeInTheDocument();
     expect(screen.getByText("Your number is verified by SMS")).toBeInTheDocument();
     expect(screen.queryByText(/telebirr/i)).toBeNull();
