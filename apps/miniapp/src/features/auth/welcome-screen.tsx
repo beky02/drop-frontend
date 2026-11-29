@@ -4,13 +4,14 @@
 // aren't pending, then the pinned block — the phone login (→ /login, F33b) and, only with `flags.telebirrLogin`, the
 // telebirr button with its note — and the legal line with `/config`'s Terms and Privacy for the locale (`https:`
 // only). A failed telebirr sign-in shows its banner above the buttons; the session gate never replaces A1 with it.
-// The practice link waits for the real practice screen (F35 gives `/practice` its `headingKey`).
+// "Try a free practice first ›" shows once `/practice` is built (F35 gives its row a `headingKey`), signed out too.
 import { useT } from "@drop/i18n";
 import { CheckIcon } from "@drop/ui";
 import { Banner, Button, type KitLinkProps } from "@drop/ui/kit";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useConfig } from "../../config/use-config";
+import { ROUTES } from "../../routes";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSession } from "../../lib/session-gate";
@@ -22,6 +23,28 @@ import { useWithNext } from "./use-with-next";
 
 /** The facts A1 shows: the board's "Join a drop from ETB 5" waits for its money-copy line (pending, not shipped). */
 const FACTS = ["fact2", "fact3"] as const;
+
+/** The practice link waits for the real practice screen (its route row's heading), as Me's row. */
+const PRACTICE_READY = ROUTES.some((route) => route.path === "/practice" && "headingKey" in route);
+
+/** The board's play mark before the practice link (2 px line, 24 grid). */
+function PlayMark() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className="size-3.25 shrink-0"
+    >
+      <path d="M8 5.5v13l11-6.5z" />
+    </svg>
+  );
+}
 
 function AppLink({ href, ...props }: KitLinkProps) {
   return <Link href={href} {...props} />;
@@ -106,6 +129,16 @@ export function WelcomeScreen(deps: LocaleDeps) {
               {t("phone")}
             </Button>
           )
+        ) : null}
+        {PRACTICE_READY ? (
+          <Link
+            href="/practice/"
+            className="flex min-h-12 items-center justify-center gap-s-2 self-center rounded-sm px-s-3 text-body-s font-bold text-link focus-ring"
+          >
+            <PlayMark />
+            {t("practice")}
+            <span aria-hidden="true">&nbsp;›</span>
+          </Link>
         ) : null}
         <LegalLine api={deps.api ?? appApi} />
       </div>

@@ -1,11 +1,14 @@
 "use client";
 
 // Get started (the boards' V2HomeFirst, F26a; O42): shown on a first visit — `Me.onboarding.dropJoined` false — until
-// the user hides it for good. Step 1 is done (signed in; the phase-1 lines, money-copy §11); step 2, practice, comes
-// with F35, so the count reads "1 of 1 done" (the approved template). Folding is this visit's (home-ui.ts); "Don't
-// show on Home" is the server's (`PATCH /me/preferences`), and the card goes only on its answer.
+// the user hides it for good. Step 1 is done (signed in; the phase-1 lines, money-copy §11); step 2 is practice, once
+// `/practice` is built (F35 gives its row a heading): a to-do link, never ticked (practice is local, so `/me` doesn't
+// know). Folding is this visit's (home-ui.ts); "Don't show on Home" is the server's (`PATCH /me/preferences`), and the
+// card goes only on its answer.
 import { useT } from "@drop/i18n";
-import { Button, ChecklistCard } from "@drop/ui/kit";
+import { Button, ChecklistCard, type ChecklistRow } from "@drop/ui/kit";
+import { ROUTES } from "../../routes";
+import { ShellLink } from "../../shell/shell-link";
 import { useHideChecklist, useMe, type HomeDeps } from "./home-data";
 import { useHomeUi } from "./home-ui";
 
@@ -16,6 +19,9 @@ export function useShowsGetStarted(deps: HomeDeps) {
   return onboarding !== undefined && !onboarding.dropJoined && !onboarding.checklistHidden;
 }
 
+/** Step 2 waits for the real practice screen (F35 gives `/practice` its `headingKey`), as Me's row. */
+const PRACTICE_READY = ROUTES.some((route) => route.path === "/practice" && "headingKey" in route);
+
 export function GetStarted(deps: HomeDeps) {
   const t = useT("home");
   const common = useT("common");
@@ -23,12 +29,22 @@ export function GetStarted(deps: HomeDeps) {
   const setFolded = useHomeUi((state) => state.setChecklistFolded);
   const hide = useHideChecklist(deps);
   if (hide.isSuccess) return null;
+  const rows: ChecklistRow[] = [{ id: "signedIn", title: t("gs1"), sub: t("gs1s"), state: "done" }];
+  if (PRACTICE_READY)
+    rows.push({
+      id: "practice",
+      title: t("gs2"),
+      sub: t("gs2s"),
+      state: "todo",
+      href: "/practice/",
+    });
   return (
     <div className="mt-s-7">
       <ChecklistCard
         title={t("gsTitle")}
-        sub={t("gsDone", { done: 1, total: 1 })}
-        rows={[{ id: "signedIn", title: t("gs1"), sub: t("gs1s"), state: "done" }]}
+        sub={t("gsDone", { done: 1, total: rows.length })}
+        rows={rows}
+        Link={ShellLink}
         folded={folded}
         onToggleFold={() => setFolded(!folded)}
         foldLabel={t("gsFold")}

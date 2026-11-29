@@ -68,6 +68,11 @@ describe("V2 Home (F26a)", () => {
       "href",
       "/story/?id=how",
     );
+    // Only stories with approved lines (F35 AC 5): prices waits on money-copy.md, claim on its copy.
+    expect(screen.queryByRole("link", { name: "Bid prices" })).toBeNull();
+    expect(
+      document.querySelector('a[href^="/story/?id=prices"], a[href^="/story/?id=claim"]'),
+    ).toBeNull();
     const live = screen.getByRole("region", { name: /Live now/ });
     expect(within(live).getAllByRole("article")).toHaveLength(1);
     const soon = screen.getByRole("region", { name: /Starting soon/ });

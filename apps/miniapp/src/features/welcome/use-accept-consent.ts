@@ -15,7 +15,7 @@ import { useCallback, useRef } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
-import { CONSENT_VERSION } from "./consent-version";
+import { useConfig } from "../../config/use-config";
 
 /** How many busy answers in a row are waited through before the screen says it couldn't save. */
 const BUSY_RESENDS = 3;
@@ -26,7 +26,8 @@ export interface ConsentDeps {
 }
 
 /**
- * "Get started" on the consent view: `POST /me/consent` with `CONSENT_VERSION` and the user's own 18+ statement —
+ * "Get started" on the consent view: `POST /me/consent` with the version the server names (`/config`'s
+ * `consent.currentVersion`, request 009; the bundled copy's until `/config` answers) and the user's own 18+ statement —
  * `accept(isAdult)` sends nothing unless it is `true` (the contract's `const`), so no caller can claim it for the user.
  * One acceptance is one action with one Idempotency-Key, created at the first tap and re-sent on every tap until a
  * definitive answer: after `NETWORK` or `UNKNOWN` the server may have recorded it, so the retry must get the replay;
@@ -40,13 +41,15 @@ export interface ConsentDeps {
 export function useAcceptConsent({ api = appApi, session = appSession }: ConsentDeps = {}) {
   const queryClient = useQueryClient();
   const acting = useActingAs(session);
-  const pendingKey = useRef<IdempotencyKey | null>(null);
+  const version = useConfig(api).consent.currentVersion;
+  // The key and the version it was first sent with: a resend repeats both (the same key with another body is a 422).
+  const pending = useRef<{ key: IdempotencyKey; version: string } | null>(null);
   const mutation = useMutation({
-    mutationFn: ({ key, as }: { key: IdempotencyKey; as: Acting }) =>
+    mutationFn: ({ key, as, version }: { key: IdempotencyKey; as: Acting; version: string }) =>
       unwrap(
         api.POST("/me/consent", {
           params: { header: idempotencyHeader(key) },
-          body: { version: CONSENT_VERSION, isAdult: true },
+          body: { version, isAdult: true },
           middleware: as.middleware,
         }),
       ),
@@ -59,7 +62,7 @@ export function useAcceptConsent({ api = appApi, session = appSession }: Consent
       void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     },
     onSettled: (_data, error) => {
-      if (!error || !isOutcomeUnknown(error)) pendingKey.current = null;
+      if (!error || !isOutcomeUnknown(error)) pending.current = null;
     },
   });
   const { mutate } = mutation;
@@ -67,10 +70,10 @@ export function useAcceptConsent({ api = appApi, session = appSession }: Consent
   const accept = useCallback(
     (isAdult: boolean) => {
       if (isAdult !== true) return;
-      pendingKey.current ??= newIdempotencyKey();
-      mutate({ key: pendingKey.current, as: acting });
+      pending.current ??= { key: newIdempotencyKey(), version };
+      mutate({ ...pending.current, as: acting });
     },
-    [acting, mutate],
+    [acting, mutate, version],
   );
 
   return { accept, isPending: mutation.isPending, error: mutation.error };

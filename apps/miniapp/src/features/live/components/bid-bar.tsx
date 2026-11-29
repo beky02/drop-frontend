@@ -4,7 +4,7 @@
 // kind, the spend line "N of M bids left · spent ETB X of Y", the bid button and its hint. Every amount from the
 // server's state (room-state), formatted only here; nothing scrolls under it.
 import { useFormatEtb, useT } from "@drop/i18n";
-import { noBreak } from "@drop/ui";
+import { InfoIcon, noBreak } from "@drop/ui";
 import { ClockPanel, type PhaseKind } from "@drop/ui/kit";
 import { GenericError } from "../../../components/generic-error";
 import { ShellLink } from "../../../shell/shell-link";
@@ -104,6 +104,7 @@ export function BidBar({
   onTopup,
   limitsLink = false,
   failed = null,
+  practice,
 }: {
   /** Time left on the server's clock at the shared tick (core-ts through the live view); null before any. */
   remainingMs: number | null;
@@ -124,6 +125,11 @@ export function BidBar({
   limitsLink?: boolean;
   /** The user's own state couldn't be read (no `you`): Try again in place of the button; the clock stays (Q1). */
   failed?: { retry: () => void; busy: boolean } | null;
+  /**
+   * Practice (F35): its own lines in place of the money ones — the status (null once the user can't bid), the spend
+   * line without amounts, the button's label in place of the fee's, and the hint. The room never passes it.
+   */
+  practice?: { status: string | null; spend: string; bid: string; hint: string };
 }) {
   const live = useT("live");
   // Not while the clock isn't live: reconnecting (stale) or the drop paused (the clock stopped, review L2).
@@ -152,10 +158,32 @@ export function BidBar({
           <GenericError onRetry={failed.retry} busy={failed.busy} />
         ) : (
           <>
+            {practice ? (
+              <>
+                {practice.status ? (
+                  <p className="flex items-center justify-center gap-s-3 text-center text-body-s font-bold text-text-2">
+                    <InfoIcon aria-hidden="true" className="size-4 shrink-0" />
+                    <span>{practice.status}</span>
+                  </p>
+                ) : null}
+                <p className="text-center text-caption text-text-2 tabular-nums">
+                  {practice.spend}
+                </p>
+              </>
+            ) : null}
             {spend ? <SpendLine spend={spend} /> : null}
             {today ? <TodayLine today={today} /> : null}
-            <BidButton button={button} onBid={onBid} {...(onTopup ? { onTopup } : {})} />
-            {hint ? <Hint hint={hint} /> : null}
+            <BidButton
+              button={button}
+              onBid={onBid}
+              {...(onTopup ? { onTopup } : {})}
+              {...(practice ? { bidLabel: practice.bid } : {})}
+            />
+            {hint ? (
+              <Hint hint={hint} />
+            ) : practice ? (
+              <p className="text-center text-micro text-text-3">{practice.hint}</p>
+            ) : null}
             {limitsLink ? (
               <ShellLink
                 href="/me/limits/"

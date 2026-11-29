@@ -11,13 +11,21 @@ import { Avatar, MaskedPhone } from "@drop/ui/kit";
 import { useId } from "react";
 import { ShellLink } from "../../../shell/shell-link";
 
-type Row = Snapshot["recentBids"][number];
+/** A row the feed draws: the snapshot's, or a practice bid (F35) with its own name and line. */
+export type FeedRow = Pick<Snapshot["recentBids"][number], "seq" | "handle" | "at"> & {
+  phoneMask?: string | null | undefined;
+  /** Practice: the name shown as it is (no "(you)" after it), in place of the handle. */
+  name?: string;
+  /** Practice: the line under the name in place of the phone mask ("Practice bot"); null for none. */
+  note?: string | null;
+};
+type Row = FeedRow;
 
 /** How many rows the room shows (the board's three). */
 export const FEED_ROWS = 3;
 
 /** The newest `FEED_ROWS` bids, newest first (the snapshot keeps them oldest first, as the server sends them). */
-export function latestBids(rows: readonly Row[]): Row[] {
+export function latestBids<R extends Row>(rows: readonly R[]): R[] {
   return [...rows].sort((a, b) => b.seq - a.seq).slice(0, FEED_ROWS);
 }
 
@@ -73,14 +81,23 @@ export function BidFeed({
               data-you={you || undefined}
               className={`flex min-h-11.5 items-center gap-s-4 rounded-md px-s-3 py-s-1 ${you ? "bg-indigo-tint" : ""}`}
             >
-              <Avatar nickname={row.handle} size="sm" decorative />
+              <Avatar nickname={row.name ?? row.handle} size="sm" decorative />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="flex min-w-0 items-baseline gap-s-1 text-body-s font-bold text-text">
-                  <span className="truncate">{row.handle}</span>
+                  <span className="truncate">{row.name ?? row.handle}</span>
                   {/* The Amharic "(እርስዎ)" stays whole next to a long handle (F13 D4). */}
-                  {you ? <span className="shrink-0 whitespace-nowrap">{t("you")}</span> : null}
+                  {you && row.name === undefined ? (
+                    <span className="shrink-0 whitespace-nowrap">{t("you")}</span>
+                  ) : null}
                 </span>
-                <MaskedPhone phoneMask={row.phoneMask ?? null} className="text-micro text-text-3" />
+                {row.note === undefined ? (
+                  <MaskedPhone
+                    phoneMask={row.phoneMask ?? null}
+                    className="text-micro text-text-3"
+                  />
+                ) : row.note ? (
+                  <span className="text-micro text-text-3">{row.note}</span>
+                ) : null}
               </div>
               <div className="flex shrink-0 flex-col items-end text-micro text-text-3 tabular-nums">
                 <b className="text-text-2">{t("seq", { seq: num(row.seq) })}</b>

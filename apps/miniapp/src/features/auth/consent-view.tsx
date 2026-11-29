@@ -1,13 +1,15 @@
 "use client";
 
 // The consent view (F33a, on the V2 kit; F02c's A1 before it): a signed-in user the server wants consent from sees it
-// at `/welcome` — the rules they accept (`welcome.*`, versioned by CONSENT_VERSION), the privacy note, the 18+ tick
-// and "Get started" → `POST /me/consent` (useAcceptConsent: one key per acceptance, the same key on a resend). The
+// at `/welcome` — V2's approved lines only (the owner, 29 Nov 2026, F35): A1's title and its two facts, A4's 18+ tick,
+// and "Get started" → `POST /me/consent` with the server's `config.consent.currentVersion` (useAcceptConsent: one key
+// per acceptance, the same key on a resend). V1's rules list, subtitle, privacy note and "you accept these rules" are
+// gone (two of the rules had become false). The
 // button is locked until the tick, and busy — the tick and the language too — until the server answers; a failure
 // shows its line above the button and the next tap retries. The session gate takes the user on once it is recorded.
 import { toProblem } from "@drop/api";
 import { useT } from "@drop/i18n";
-import { InfoIcon, WifiOffIcon } from "@drop/ui";
+import { CheckIcon, InfoIcon, WifiOffIcon } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
 import { useEffect, useRef, useState } from "react";
 import { useChangeLocale, type LocaleDeps } from "../locale/use-change-locale";
@@ -15,11 +17,12 @@ import { useAcceptConsent } from "../welcome/use-accept-consent";
 import { CheckCard } from "./components/check-card";
 import { LanguageToggle } from "./components/language-toggle";
 
-/** The six rules (`welcome.rules.0–5`): the text a user consents to, versioned by CONSENT_VERSION. */
-const RULES = ["0", "1", "2", "3", "4", "5"] as const;
+/** A1's facts that aren't pending (as Welcome shows them): its "Join a drop from ETB 5" waits for its money line. */
+const FACTS = ["fact2", "fact3"] as const;
 
 export function ConsentView(deps: LocaleDeps) {
   const t = useT("welcome");
+  const auth = useT("auth");
   const [adult, setAdult] = useState(false);
   const { changeLocale } = useChangeLocale(deps);
   const { accept, isPending, error } = useAcceptConsent(deps);
@@ -36,40 +39,24 @@ export function ConsentView(deps: LocaleDeps) {
       </div>
       <div className="flex flex-col px-page-x-auth">
         <h1 ref={heading} tabIndex={-1} className="text-h1 text-balance focus:outline-none">
-          {t("title")}
+          {auth("title")}
         </h1>
-        <p className="mt-s-2 text-v2-body text-text-3">{t("subtitle")}</p>
-        <section aria-labelledby="consent-rules" className="mt-s-8 rounded-v2-card bg-paper p-s-7">
-          <h2 id="consent-rules" className="text-v2-title">
-            {t("rulesTitle")}
-          </h2>
-          {/* role="list": Safari drops a list's role when list-style is none (VoiceOver would hear no list). */}
-          <ol role="list" className="mt-s-5 flex flex-col gap-s-5">
-            {RULES.map((rule, index) => (
-              <li key={rule} className="flex items-start gap-s-5">
-                <span
-                  aria-hidden="true"
-                  className="flex size-6 flex-none items-center justify-center rounded-pill bg-indigo text-micro font-bold text-white"
-                >
-                  {index + 1}
-                </span>
-                <span className="text-body-s text-text-2">{t(`rules.${rule}`)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-        <p className="mt-s-7 flex items-start gap-s-3 text-caption text-text-3">
-          <InfoIcon className="mt-px flex-none" />
-          <span>{t("privacy")}</span>
-        </p>
+        <ul className="mt-s-4 flex flex-col gap-s-3">
+          {FACTS.map((fact) => (
+            <li key={fact} className="flex items-center gap-s-4 text-body-s text-text-2">
+              <span className="flex size-6 flex-none items-center justify-center rounded-pill bg-green-tint text-green-text">
+                <CheckIcon />
+              </span>
+              {auth(fact)}
+            </li>
+          ))}
+        </ul>
       </div>
-      {/* The action stays on screen: at the bottom when everything fits, pinned over the rules when it doesn't. */}
+      {/* The action stays on screen: at the bottom when everything fits, pinned over the facts when it doesn't. */}
       <div className="sticky bottom-0 mt-auto flex flex-col gap-s-3 bg-white px-page-x-auth pt-s-7 pb-[18px]">
         <CheckCard checked={adult} onChange={setAdult} disabled={isPending}>
-          {t("adult")}
+          {auth("ageText")}
         </CheckCard>
-        {/* Before the button, so a screen reader hears what the tap means before reaching it. */}
-        <p className="text-caption text-text-3">{t("accept")}</p>
         {/* Always mounted and never display:none, so a screen reader reads a failure as it appears. */}
         <p
           role="alert"

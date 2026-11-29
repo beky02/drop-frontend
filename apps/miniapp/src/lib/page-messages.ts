@@ -33,6 +33,8 @@ import { messages as limits } from "@drop/i18n/messages/limits";
 import { messages as live } from "@drop/i18n/messages/live";
 import { messages as liveRoom } from "@drop/i18n/messages/liveRoom";
 import { messages as placeholder } from "@drop/i18n/messages/placeholder";
+import { messages as practice } from "@drop/i18n/messages/practice";
+import { messages as story } from "@drop/i18n/messages/story";
 import { messages as result } from "@drop/i18n/messages/result";
 import { messages as resultStates } from "@drop/i18n/messages/resultStates";
 import { messages as bidLog } from "@drop/i18n/messages/bidLog";
@@ -90,4 +92,10 @@ export const PAGE_MESSAGES = {
   help: { help },
   /** Every placeholder page (`RoutePlaceholder`, `IdRoute`) until its screen is built: V1's three and F21c's 23. */
   placeholder: { placeholder },
+  /** `/practice`, `/practice/quiz`, `/practice/done`: B3 (F35); Done's "In a real drop" reads How it works' cost rows. */
+  practice: { practice, howItWorks },
+  /** `/practice/live`: B3b (F35), on the room's own pieces (`live`, `liveRoom`). */
+  practiceLive: { practice, live, liveRoom },
+  /** `/story`: B2 (F35); its illustration's "Sara bids" is the practice tour's (`practice.w2`). */
+  story: { story, practice },
 } as const satisfies Record<string, Namespaces>;

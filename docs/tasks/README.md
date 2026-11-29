@@ -66,6 +66,9 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **PM, 29 Nov 2026 (F35):** merged into local main bc74f25 (not pushed), `pnpm check` green; its final verify passed
+  with main 692e86a in (static 874, live 31; `live-demo` and `live-socket` flake under load 10–13). Every V2 screen is
+  now on main. Lane A rolls on to F38 (Storybook out); F36 follows F38 and F25b.
 - **Owner's notes (29 Nov 2026, F34c's points):** Help opened from a drop quotes that drop's own maximum in the first
   answer (rule 7); the demo-money answer names the chip exactly: "choose “My balance or a payment”". Lane B does both
   with F25b.
@@ -255,10 +258,10 @@ Owner's notes:
 | [F34a](F34a/spec.md) | Wallet (H1) and Transactions (H2), `/wallet` deleted | — | F30 | done |
 | [F34b](F34b/spec.md) | How it works, Fairness and limits, `/settings/*` deleted, F34a's copy answers, contract 0.13.22 (lane B) | — | F34a, F31a | done |
 | [F34c](F34c/spec.md) | Help (I5) and Report a problem, contract 0.13.23 (split from F34b; F10d closes with it) | F6Help | F34b | done |
-| [F35](F35/spec.md) | Practice and stories (lane A) | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | in_progress |
+| [F35](F35/spec.md) | Practice and stories (the "how" story; prices and claim wait for copy) | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | done |
 | [F36](F36/spec.md) | V2 acceptance pass and V1 removal | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | todo |
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
-| [F38](F38/spec.md) | Storybook out, its checks as component tests | — | F35 | todo |
+| [F38](F38/spec.md) | Storybook out, its checks as component tests (lane A) | — | F35 | in_progress |
 
 ## Backlog
 

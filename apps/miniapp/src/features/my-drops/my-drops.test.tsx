@@ -197,6 +197,11 @@ describe("My drops, empty (F30b AC 3)", () => {
       mock.db.drops[galaxy]!.entryFeeSantim = 2000;
     });
     expect(screen.getByRole("heading", { name: "No drops yet" })).toBeInTheDocument();
+    // The practice link is back (F35 AC 6).
+    expect(screen.getByRole("link", { name: /^Try a free practice first/ })).toHaveAttribute(
+      "href",
+      "/practice/",
+    );
     expect(screen.getByRole("link", { name: "Join live · ETB 20" })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/drop\/\?code=DR-.+&sheet=join$/),

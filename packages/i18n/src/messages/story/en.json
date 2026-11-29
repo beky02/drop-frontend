@@ -1,1 +1,9 @@
-{}
+{
+  "title": "How it works",
+  "count": "{n} of {total}",
+  "phase": "Hot phase · back to {time}",
+  "main": "Every bid puts the clock back.",
+  "body": "Nobody can win while people keep bidding. The drop ends when the clock reaches 0:00 with no new bid, and the last bidder wins.",
+  "next": "Next",
+  "skip": "Skip"
+}

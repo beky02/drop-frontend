@@ -30,7 +30,7 @@ export const ROUTES = [
     path: "/welcome",
     titleKey: "welcome",
     // A1's h1, in the exported HTML too: the route loops open /welcome signed out (e2e/routes.ts `userFor`). The
-    // consent view's (`welcome.title`, a signed-in user who must consent) is checked by e2e/welcome.spec.ts.
+    // consent view (a signed-in user who must consent) has the same h1 since F35, checked by e2e/welcome.spec.ts.
     headingKey: "auth.title",
     frames: ["V2Auth"],
     task: "F33a",
@@ -81,7 +81,15 @@ export const ROUTES = [
     task: "F08a",
     needsDrop: true,
   },
-  { path: "/practice", titleKey: "practice", frames: ["A5a–c"], task: "F08", needsDrop: false },
+  {
+    path: "/practice",
+    titleKey: "practice",
+    // B3 step 1's h1. Its presence lights up every practice link (PRACTICE_READY; F35).
+    headingKey: "practice.wTitle",
+    frames: ["V2Practice"],
+    task: "F35",
+    needsDrop: false,
+  },
   {
     path: "/claim",
     titleKey: "claim",
@@ -117,10 +125,18 @@ export const ROUTES = [
     task: "F33",
     needsDrop: false,
   },
-  { path: "/story", titleKey: "story", frames: ["V2Story"], task: "F35", needsDrop: false },
+  {
+    path: "/story",
+    titleKey: "story",
+    headingKey: "story.main",
+    frames: ["V2Story"],
+    task: "F35",
+    needsDrop: false,
+  },
   {
     path: "/practice/quiz",
     titleKey: "practiceQuiz",
+    headingKey: "practice.qTitle",
     frames: ["V2PracticeQuiz"],
     task: "F35",
     needsDrop: false,
@@ -128,6 +144,7 @@ export const ROUTES = [
   {
     path: "/practice/done",
     titleKey: "practiceDone",
+    headingKey: "practice.dTitle",
     frames: ["V2PracticeDone"],
     task: "F35",
     needsDrop: false,
@@ -135,6 +152,7 @@ export const ROUTES = [
   {
     path: "/practice/live",
     titleKey: "practiceLive",
+    headingKey: "practice.introTitle",
     frames: ["A5Intro", "A5Practice", "A5Result"],
     task: "F35",
     needsDrop: false,

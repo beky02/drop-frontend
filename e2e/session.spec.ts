@@ -108,7 +108,7 @@ test.describe("session", () => {
     await first.goto("/me/wallet/");
     // The consent view, with the way back to the page they opened (F33a).
     await expect(first).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
-    await expect(first.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.welcome.title);
+    await expect(first.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.title);
 
     const consented = await browser.newPage();
     await consented.goto("/me/wallet/");

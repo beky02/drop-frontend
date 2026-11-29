@@ -20,16 +20,27 @@ const LOOKS: Record<Look, string> = {
   off: "bg-disabled-bg text-disabled-text",
 };
 
-function useLabel(button: RoomButton): { label: string; look: Look; icon: ReactNode } {
+function useLabel(
+  button: RoomButton,
+  bidLabel: string | undefined,
+): { label: string; look: Look; icon: ReactNode } {
   const t = useT("live");
   const room = useT("liveRoom");
   const etb = useFormatEtb();
   const fee = (santim: number) => noBreak(etb(santim));
   switch (button.state) {
     case "ready":
-      return { label: t("bid", { fee: fee(button.feeSantim) }), look: "go", icon: null };
+      return {
+        label: bidLabel ?? t("bid", { fee: fee(button.feeSantim) }),
+        look: "go",
+        icon: null,
+      };
     case "back":
-      return { label: t("bidBack", { fee: fee(button.feeSantim) }), look: "go", icon: null };
+      return {
+        label: bidLabel ?? t("bidBack", { fee: fee(button.feeSantim) }),
+        look: "go",
+        icon: null,
+      };
     case "sending":
       return { label: t("loading"), look: "busy", icon: <Spinner className="size-4" /> };
     case "checking":
@@ -68,12 +79,15 @@ export function BidButton({
   button,
   onBid,
   onTopup,
+  bidLabel,
 }: {
   button: RoomButton;
   onBid: (button: Biddable) => void;
   onTopup?: (amountSantim: number) => void;
+  /** The label of a bid that costs nothing (practice: "Bid · practice"), in place of the fee's. */
+  bidLabel?: string;
 }) {
-  const { label, look, icon } = useLabel(button);
+  const { label, look, icon } = useLabel(button, bidLabel);
   const lastTap = useRef(0);
   const biddable = button.state === "ready" || button.state === "back";
   const topup = button.state === "topup" && "amountSantim" in button && onTopup !== undefined;
