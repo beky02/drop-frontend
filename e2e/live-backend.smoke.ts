@@ -737,7 +737,8 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
   );
   await page.goto("/me/notifications/");
   expect((await listed).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: copy.notifications.title })).toBeVisible();
+  // The page's title (the BackBar's and the list's headings share the name).
+  await expect(page.getByRole("heading", { name: copy.notifications.title }).first()).toBeVisible();
   // The seed's winner, signed in by phone, with consent.
   const verified = await verifyByPhone(request, WINNER.phone);
   expect(verified.result).toBe("SIGNED_IN");
@@ -807,7 +808,8 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
   expect(unread.unreadNotifications).toBeGreaterThan(0);
   // H3 again, as the new account: the row written from the notice's params.
   await page.reload();
-  await expect(page.getByRole("heading", { name: copy.notifications.title })).toBeVisible();
+  // The page's title (the BackBar's and the list's headings share the name).
+  await expect(page.getByRole("heading", { name: copy.notifications.title }).first()).toBeVisible();
   await expect(
     page.getByText(
       copy.notifications.outbid
