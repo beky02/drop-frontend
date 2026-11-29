@@ -1,7 +1,9 @@
+import { useFormatEtb, useT } from "@drop/i18n";
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Button } from "../button/Button";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { ACTION_BAR_SPACE, ActionBar } from "./ActionBar";
 
 describe("ActionBar", () => {
@@ -26,4 +28,31 @@ describe("ActionBar", () => {
     );
     expect(ACTION_BAR_SPACE).toContain("env(safe-area-inset-bottom)");
   });
+});
+
+/** A3's sticky join: the price on the button, the closing time and the non-refundable note under it. */
+function JoinBar() {
+  const t = useT("detail");
+  const etb = useFormatEtb();
+  return (
+    <div className={`min-h-[480px] bg-paper ${ACTION_BAR_SPACE}`}>
+      <ActionBar>
+        <Button>{t("cta", { fee: etb(1000) })}</Button>
+        <p className="text-center text-small text-v1-secondary">
+          {t("closes", { time: "Nov 21, 8:00 PM" })}
+        </p>
+      </ActionBar>
+    </div>
+  );
+}
+
+describe("ActionBar's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "Join",
+      render: () => <JoinBar />,
+      check: (page) =>
+        expect(page.querySelector("[data-action-bar] button")?.textContent).toMatch(/ · ETB 10$/),
+    },
+  ]);
 });

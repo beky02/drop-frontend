@@ -1,15 +1,17 @@
 ---
 id: F38
 title: "Storybook out, its checks as component tests"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F35] # the hardening phase: after every V2 screen (the owner's order, 25 Nov 2026)
-lane: free
+lane: A # lane A takes it after F35 (the PM, 29 Nov 2026)
 backend: [] # nothing: packages/ui, its tests and the docs that name Storybook
 owns: [packages/ui/.storybook/**, packages/ui/src/**/*.stories.tsx, packages/ui/src/stories.test.tsx,
   packages/ui/src/**/*.test.tsx, packages/ui/package.json, packages/ui/tsconfig.json, packages/ui/README.md,
   pnpm-lock.yaml, pnpm-workspace.yaml (the esbuild comment only), .gitignore, .prettierignore,
   .github/workflows/ci.yml (STORYBOOK_DISABLE_TELEMETRY only), README.md, KICKOFF.md, packages/config/eslint.mjs,
-  packages/config/eslint.test.ts]
+  packages/config/eslint.test.ts,
+  # The lead's spec fixes (29 Nov 2026): the moved checks' helper, the Tailwind entry's story lines, AC 1's one e2e comment.
+  packages/ui/src/test/**, packages/ui/styles.css, e2e/check-screen.ts (its header comment only)]
 frames: []
 touches_money: false
 touches_live: false
@@ -48,10 +50,11 @@ the component's own Vitest test.
   - each `STATE` check becomes a named test in that component's own `*.test.tsx`;
   - each `COVERAGE` state that rendered in am and en gets a render test in both locales there;
   - then the file goes.
-  Components F36 deleted need no test.
+  F36 hasn't run (it depends on this task), so every component keeps its states, the 19 no app imports too; F36
+  deletes them with their tests (the plan, D1).
 
 Out (do not build here):
-- Playwright and `e2e/` (F20a, F20c); token renames (F20b); any screen change.
+- Playwright and `e2e/` (F20a, F20e, F20f) beyond `e2e/check-screen.ts`'s comment; token renames (F20b); any screen change.
 - `docs/tasks/README.md`, `BACKLOG.md`, CLAUDE.md, `.claude/` (already say Storybook is gone).
 
 ## Acceptance criteria
@@ -63,5 +66,5 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 3. `pnpm verify` passes; `node_modules` is smaller (the `du` before and after in report.md).
 
 ## Notes
-- If F36 runs first and deletes V1 components, their stories go with them, and their rows leave the coverage table.
+- F36 runs after this task (its `depends_on`): the V1 components' moved states go with them there.
 - Gate: docs/v2/plan.md §4. No copy in this task.
