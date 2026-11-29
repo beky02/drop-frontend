@@ -1,7 +1,7 @@
 ---
 id: F12
 title: "Hardening"
-status: blocked # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # its first part (the combined re-review) started 29 Nov 2026, lane A; devices and UAT after F11 · todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01, F02, F03, F04, F05, F06, F07, F08, F09, F10, F11, F13, F14]
 frames: ["all"]
 touches_money: true # true → money-reviewer

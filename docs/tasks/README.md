@@ -66,6 +66,8 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **PM, 29 Nov 2026 (contract 0.13.25):** `fix/auth-retry-0.13.25` merged into local main dda8f10 (not pushed), `pnpm check`
+  green; A3/A4 already followed 0.13.25's retry rule (six pin tests), the auth mocks now do. Lane A starts F12.
 - **Owner's notes (29 Nov 2026, F11 admin):** the admin token lives in the browser's memory only (the contract's CORS
   design; a dev-only sign-in until ops picks the identity proxy); the admin is English only (strings in packages/i18n's
   `admin` namespace; `admin/am.json` exempt from rule 8); the console may show the server's problem `detail` to admins;
@@ -238,7 +240,7 @@ Owner's notes:
 | [F11d](F11d/spec.md) | The claims call desk | — | F11a | todo |
 | [F11e](F11e/spec.md) | Reports and the two CSVs | — | F11a | todo |
 | [F11f](F11f/spec.md) | Support cases, user search, test credit, revoke a user's sessions | — | F11a | todo |
-| [F12](F12/spec.md) | Hardening (the combined re-review of BACKLOG §1 first, lane A; devices and telebirr UAT after F11) | all | all | blocked |
+| [F12](F12/spec.md) | Hardening (the combined re-review of BACKLOG §1 first, lane A; devices and telebirr UAT after F11) | all | all | in_progress |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |
 | [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe (F20a–F20e done; F20f dropped) | — | — | done |
