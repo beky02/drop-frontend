@@ -219,6 +219,11 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
+- [ ] **→ F34c: sync 0.13.23** (drop-backend main 36af30a, B20c part 1, safer play off; descriptions only, no field,
+  `ErrorCode` or golden change). While `flags.saferPlay` is false: `PUT /me/limits` and `POST /me/break` answer 409
+  `FLAG_OFF` (the mocks must too); joins and bids never answer `ON_BREAK` or `LIMIT_REACHED_*` (`EXCLUDED` still does);
+  spend is still counted, so `Me.limits`/`Wallet`/`you` spend may exceed a limit: never show it while off (or clamp);
+  an old `breakUntil` no longer blocks a join or bid, but a top-up still answers `ON_BREAK`. The six B20c marks go.
 - [x] **→ F34b: sync 0.13.22** (done, merged 770139d) (drop-backend main d6a4d4b, B21e part 1, request 020 item 1; the owner's standing
   approval for whatever drop-backend's main has). Additive (no field or `ErrorCode` change; a shared `KeyBusy` 503). A
   same-key repeat while the first still runs now answers **503 `INTERNAL` + `Retry-After: 1` at once** on consent,

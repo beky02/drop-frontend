@@ -56,6 +56,14 @@ luck, jackpot, win big.
 - **29 Nov 2026, the owner (F34a):** `transactions.rowBids` "Bids {range} · {product}" and `transactions.refundSub`
   ("cancelled · entry + {n} bids", plural) from the V2Wallet board, in F34's copy table (`docs/tasks/F34/copy.md`), checked by
   machine; Amharic to the native review.
+- **29 Nov 2026, the owner (F34c, I5 Help):** the F6Help board's five questions word for word, with only `{entry}` and
+  `{max}` from `/config`'s `defaultDrop` in the first ("The {entry} entry fee and bid fees are what let us give the
+  product to the winner. The most one drop can cost you is {max}."); a 6th "Lost your phone?" · "Report a problem and
+  choose “My account”. Our team will log you out of every device." with its link; a 7th in phase 1 only, "How do I get
+  more demo money?" · "Report a problem and choose “My balance”, or call us. The DROP team can add more."; Me's
+  `me.logoutSub` (the handoff's) returns under Log out (F33). The report form, its categories (PAYMENT "My balance or a
+  payment" in phase 1), "Sent", the row's sub-lines and the error lines as F34c's plan writes them. en approved; new am
+  to the native review, the board's am pasted by script.
 - **29 Nov 2026, the owner (F33, A2–A4):** the handoff's `auth.resendIn` ({time}), `auth.expiry` ({ttl}, {tries},
   {lock} from `/config`'s otp), `auth.cdHelpBad` ({triesLeft}) with the digit swapped by script in en and am (checked
   by machine), and `auth.nickHelp` cut to its first sentence (rule 9). New, en approved, am to the native review: the

@@ -66,6 +66,9 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **Owner's notes (29 Nov 2026, F34c):** Help's questions as the board writes them (amounts from `/config`), plus
+  "Lost your phone?" and, in phase 1, "How do I get more demo money?"; the report form and its lines as drafted
+  (PAYMENT reads "My balance or a payment"); Me's lost-phone note under Log out comes back (lane A, F33).
 - **PM, 29 Nov 2026 (F34b):** merged into local main 770139d (not pushed), contract **0.13.22**, `pnpm check` green
   (after `next typegen`: `/settings/*` deleted). Its final verify passed with main d5e1934 in (static 806, live 31);
   smoke 16/17 (F32b's known 429). Lane B rolls on to F34c.
