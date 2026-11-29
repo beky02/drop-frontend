@@ -81,7 +81,8 @@ with its test; `features/handle/{use-handle-check.ts,nickname-field.tsx}` (the S
 `lib/session-gate.tsx` (`withNext`); `routes.ts` (the three rows); `features/auth/welcome-screen.tsx` (the phone link
 keeps `next`); `features/auth/components/{auth-top-bar,legal-line,switch}.tsx`, `features/auth/{timed.ts,
 use-with-next.ts}`; `e2e/{auth.spec.ts,auth.ts,live-backend.smoke.ts,routes.ts,check-screen.ts,welcome.ts}` and, one line
-each for `/signup` landing on `/login` in the loops, `e2e/{routes.spec.ts,messages.spec.ts,smoke.spec.ts,live-build.spec.ts}` (outside `owns`; live-build: a live build
+each for `/signup` landing on `/login` in the loops, `e2e/check-screen.spec.ts` (its sample number moved to 911 555 142: A2's approved line now has the copy's example
+911 234 142, which `checkScreen()` allows by design), `e2e/{routes.spec.ts,messages.spec.ts,smoke.spec.ts,live-build.spec.ts}` (outside `owns`; live-build: a live build
 starts signed out, so a protected route lands on A1 with `next`, A3/A4 without their state on A2, A1 on itself; smoke.spec also opens each route through
 `presetLocale` now, so a signed-out route opens signed out). The gate leaves every sign-in page (A1–A4) alone on a
 failed telebirr sign-in: they are where it is recovered from.
