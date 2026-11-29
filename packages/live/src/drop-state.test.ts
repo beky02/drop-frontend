@@ -161,7 +161,11 @@ describe("events", () => {
     expect(soon.phaseSoon).toEqual({ index: 3, at: story.at(2700), resetS: 30 });
     expect(soon.snapshot?.nextPhaseAt).toBe(story.at(2700));
     const inFinal = applyMessage(soon, story.bid(3413, 2705)).state;
-    expect(inFinal.snapshot).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: null });
+    expect(inFinal.snapshot).toMatchObject({
+      phaseIndex: 3,
+      resetS: 30,
+      nextPhaseAt: story.at(3600), // LAST next (F25b)
+    });
     expect(inFinal.phaseSoon).toBeNull();
   });
 
@@ -288,7 +292,7 @@ describe("advancePhase", () => {
     const state = live(); // phase 3 until 2,700 s
     expect(advancePhase(state, at(2699.999))).toBe(state);
     const next = advancePhase(state, at(2700)).snapshot;
-    expect(next).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: null });
+    expect(next).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: story.at(3600) });
   });
 
   it("takes the announced phase and reset, and clears the announcement", () => {
@@ -301,14 +305,17 @@ describe("advancePhase", () => {
   it("catches up several phases after the page slept, and never goes back", () => {
     const early = applyMessage(emptyState(DROP), story.snapshot(10, 100)).state; // phase 1
     const late = advancePhase(early, at(2750));
-    expect(late.snapshot).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: null });
+    expect(late.snapshot).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: story.at(3600) });
     expect(advancePhase(late, at(2800))).toBe(late);
+    // On to the fifth phase, LAST at 0:10, the last one (F25b).
+    const last = advancePhase(early, at(3650));
+    expect(last.snapshot).toMatchObject({ phaseIndex: 4, resetS: 10, nextPhaseAt: null });
   });
 
   it("does nothing while paused or without a next phase", () => {
     expect(advancePhase(apply(story.paused(3412, 2215)), at(2700)).snapshot?.phaseIndex).toBe(2);
-    const last = apply(story.bid(3413, 2705));
-    expect(advancePhase(last, at(2800))).toBe(last);
+    const last = apply(story.bid(3413, 3605)); // in LAST, the last phase (F25b)
+    expect(advancePhase(last, at(3700))).toBe(last);
   });
 
   it("without a start time it steps once to the announced phase and waits for the server", () => {

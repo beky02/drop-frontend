@@ -68,7 +68,13 @@ function lastCallRoom(options: Parameters<typeof demoRoom>[1]): DemoRoom {
       message.type === "snapshot"
         ? {
             ...message,
-            phases: [...SAMPLE_PHASES.map((phase) => ({ ...phase })), LAST_PHASE],
+            // The fake drop's phases up to FINAL, then its own LAST, earlier than the fake drop's (3,600 s, F25b).
+            phases: [
+              ...SAMPLE_PHASES.filter((phase) => phase.fromS < LAST_PHASE.fromS).map((phase) => ({
+                ...phase,
+              })),
+              LAST_PHASE,
+            ],
             phaseIndex: 4,
             resetS: LAST_PHASE.resetS,
             nextPhaseAt: null,

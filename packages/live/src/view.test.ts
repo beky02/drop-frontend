@@ -40,7 +40,7 @@ describe("toView", () => {
   it("gives the server's phase and the number of phases", () => {
     const view = toView(state(story.snapshot(3412, 2200)), "live", OFFSET);
     expect(view.status).toBe("LIVE");
-    expect(view.phase).toEqual({ index: 2, count: 4, resetS: 60, nextAt: story.at(2700) });
+    expect(view.phase).toEqual({ index: 2, count: 5, resetS: 60, nextAt: story.at(2700) });
   });
 
   it("counts down on the server's clock with the offset (0:52 at 2,200 s)", () => {

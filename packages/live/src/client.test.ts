@@ -258,7 +258,8 @@ describe("AC 2 — time sync", () => {
     await runTo(flipAt - 1);
     expect(drop.view.phase?.index).toBe(2);
     await runTo(flipAt);
-    expect(drop.view.phase).toEqual({ index: 3, count: 4, resetS: 30, nextAt: null });
+    // FINAL, then the fifth phase, LAST from 3,600 s (F25b: the contract's five defaults).
+    expect(drop.view.phase).toEqual({ index: 3, count: 5, resetS: 30, nextAt: story.at(3600) });
   });
 });
 

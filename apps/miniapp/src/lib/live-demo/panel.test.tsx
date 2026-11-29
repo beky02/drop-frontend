@@ -135,7 +135,7 @@ describe("F06e — the live room's demo panel", () => {
     expect(sent.map((s) => s.do)).toEqual(["reset", "reply"]);
     expect(sent.every((s) => s.scope === "t1")).toBe(true);
     // The room's messages, its snapshot's phases with the contract's kinds (B26: the V2 room names phases by kind).
-    const KINDS = ["WARMUP", "HEATING", "HOT", "FINAL"];
+    const KINDS = ["WARMUP", "HEATING", "HOT", "FINAL", "LAST"]; // the fake drop's five phases (F25b)
     const messages = room.messages.map((message) =>
       message.type === "snapshot"
         ? { ...message, phases: message.phases.map((p, i) => ({ ...p, kind: KINDS[i] })) }
