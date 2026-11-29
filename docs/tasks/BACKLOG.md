@@ -577,6 +577,11 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F04g — delete the unrouted V1 Detail** (`features/drop/{detail-screen,detail-content}.tsx`, `features/join/join-sheets.tsx`,
+  `use-share.ts`, `drop-badge.tsx`, `use-sms-reminders.ts`) once its 158 money tests (join 47, kept-order 53,
+  money-actions 29, detail 22, refresh-handover 7: the top-up-then-join with the original key, rule 5) move to V2's
+  top-up path; with it go the 8 V1 ui components only it keeps (ActionBar, FeeTable, PhaseBadge, ProductPhoto,
+  Toast/ToastSlot, Switch, buttonClass). The PM, 29 Nov 2026 (F36 part 2, option a; F27b D4's two readings).
 - [ ] **F36's acceptance §8 → `checkScreen()`'s next edit:** no cut-off text and labels ≤ 2 lines; `checkScreen()`
   checks width only today.
 - [x] **06-acceptance §3's 1-minute reminder:** out (the owner, 29 Nov 2026); the contract has one in-app DROP_STARTING
