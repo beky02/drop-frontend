@@ -56,6 +56,10 @@ luck, jackpot, win big.
 - **29 Nov 2026, the owner (F34a):** `transactions.rowBids` "Bids {range} · {product}" and `transactions.refundSub`
   ("cancelled · entry + {n} bids", plural) from the V2Wallet board, in F34's copy table (`docs/tasks/F34/copy.md`), checked by
   machine; Amharic to the native review.
+- **29 Nov 2026, the owner (F33a):** A1's phone button in phase 1 reads the handoff's `auth.phTitle` "Log in or sign up"
+  (not `auth.otherNum`); A1 shows `auth.facts.1` and `auth.facts.2` only while `auth.facts.0` is pending (the facts' am
+  checked by machine against the handoff); Me's Log out row is `me.logout` without the lost-phone note until Help
+  (F34c); with `flags.otpLogin` and `flags.telebirrLogin` both off, A1 shows no way in and no new copy. No money line.
 - **29 Nov 2026, the owner (F34b):** `howItWorks.s2b` with `{maxBids}` from the API (Amharic by script from the handoff,
   checked by machine); I2 names the latest published day: `fairness.experts` "For experts: the daily verification code",
   `fairness.dayTitle` "The hash of {date}", `fairness.codeNote` "…that day's bid logs…" (en approved, am to the native review).
