@@ -13,7 +13,7 @@ import { holdRequests, openScreen } from "../../test/screen";
 import { LimitsScreen } from "./limits-screen";
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/settings/limits/",
+  usePathname: () => "/me/limits/",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -248,6 +248,31 @@ describe("F5 — limits (F10a AC 1)", () => {
     fireEvent.click(primary());
     await waitFor(() => expect(text(status())).toBe("Your daily limit is now ETB 150."));
     expect(puts()[2]!.idempotencyKey).not.toBe(lost!.idempotencyKey);
+  });
+});
+
+describe("a busy key (contract 0.13.22, B21e: a same-key repeat while the first still runs)", () => {
+  it("PUT /me/limits answered 503 INTERNAL + Retry-After goes again after it, with the same key, and lands", async () => {
+    await open();
+    mock.use("limits:INTERNAL", { once: true });
+    await change("Daily limit", "200");
+    fireEvent.click(primary());
+    await waitFor(() => expect(text(status())).toBe("Your daily limit is now ETB 200."), {
+      timeout: 4000,
+    });
+    const [busy, again] = puts();
+    expect(again!.idempotencyKey).toBe(busy!.idempotencyKey);
+    expect(puts()).toHaveLength(2);
+  });
+
+  it("POST /me/break answered 503 INTERNAL + Retry-After goes again after it, with the same key", async () => {
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "7 days" }));
+    mock.use("break:INTERNAL", { once: true });
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Start my break" }));
+    await screen.findByRole("heading", { name: "You're on a break" }, { timeout: 4000 });
+    expect(breaks()).toHaveLength(2);
+    expect(breaks()[1]!.idempotencyKey).toBe(breaks()[0]!.idempotencyKey);
   });
 });
 

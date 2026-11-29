@@ -38,6 +38,8 @@ export const OPERATIONS = {
       403: ["CONSENT_REQUIRED", "FORBIDDEN"],
       422: ["VALIDATION"],
       429: ["RATE_LIMITED"],
+      // 0.13.22 (B21e): KeyBusy, a same-key repeat while the first still runs (Retry-After: 1).
+      503: ["INTERNAL"],
     },
   },
 } as const satisfies AreaOperations;

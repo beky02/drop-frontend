@@ -288,10 +288,41 @@ describe("H2 rows (F34a AC 2, 3)", () => {
     expect(screen.queryByText("ETB 85")).toBeNull();
   });
 
-  it("empty: No transactions yet", async () => {
-    await open("", (mock) => {
+  it("empty: No transactions yet; in phase 1 its line leaves out top-ups, with top-ups on it names them (the owner)", async () => {
+    const demo = await open("", (mock) => {
       mock.db.ledger.length = 0;
     });
     expect(screen.getByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(screen.getByText("Entry fees, bids and refunds will show up here.")).toBeInTheDocument();
+    demo.view.unmount();
+    await open("", (mock) => {
+      mock.db.ledger.length = 0;
+      mock.db.config.flags.topup = true;
+    });
+    expect(
+      screen.getByText("Top-ups, entry fees, bids and refunds will show up here."),
+    ).toBeInTheDocument();
+  });
+
+  it("every demo-money credit reads Demo money, the sign-up's and a later one alike (the owner)", async () => {
+    await open("", (mock) => {
+      const base = mock.db.ledger[0]!;
+      for (const [i, amountSantim] of [100_000, 50_000].entries())
+        mock.db.ledger.unshift({
+          ...structuredClone(base),
+          id: `e0000000-0000-4000-8000-0000000b000${i + 1}`,
+          type: "TEST_CREDIT",
+          amountSantim,
+          dropId: null,
+          labelOf: { kind: "demo" },
+        });
+    });
+    const rows = within(screen.getAllByRole("list")[0]!).getAllByRole("listitem");
+    for (const row of rows.slice(0, 2)) {
+      expect(row).toHaveTextContent(/^Demo money/);
+      expect(row).not.toHaveTextContent("added at sign-up");
+    }
+    expect(rows[0]).toHaveTextContent("+ETB 500");
+    expect(rows[1]).toHaveTextContent("+ETB 1,000");
   });
 });

@@ -576,7 +576,7 @@ describe("the live room from the server's state (F06a)", () => {
     expect(text(bar())).toBe("Daily limit reached");
     expect(screen.getByRole("link", { name: "See my limits" })).toHaveAttribute(
       "href",
-      "/settings/limits/",
+      "/me/limits/",
     );
   });
 

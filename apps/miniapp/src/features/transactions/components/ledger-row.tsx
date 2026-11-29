@@ -81,8 +81,9 @@ export function useEntryTitle() {
   return (entry: LedgerItem): string => {
     const product = entry.productName;
     switch (entry.type) {
+      // Every demo credit, the sign-up's and the team's later ones alike (the owner, 29 Nov 2026: `money.demo`).
       case "TEST_CREDIT":
-        return t("rowDemo");
+        return t("demo");
       case "ENTRY_FEE_DEBIT":
         return product ? t("rowEntry", { product }) : entry.label;
       case "BID_DEBIT":

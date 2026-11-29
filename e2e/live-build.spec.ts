@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
 import { defaultConfig } from "../packages/api/src/mocks/areas/config/fixtures";
-import { ROUTES, titleFor, urlFor } from "./routes";
+import { ROUTES, redirectFor, titleFor, urlFor } from "./routes";
 
 // The build that ships gets a browser run too: `pnpm verify` serves the live build to this project before it
 // builds mock for the rest of the e2e. Every route boots with no console error, no service worker, no mock
@@ -48,8 +48,16 @@ test.describe("live build", () => {
         api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
       );
       await page.goto(urlFor(route));
-      // No session outside telebirr, so nobody can consent: /welcome sends the visitor Home (F02c).
-      const lands = route.path === "/welcome" ? home : route;
+      // No session outside telebirr, so nobody can consent: /welcome sends the visitor Home (F02c). Phase 1's
+      // `/config` (saferPlay off) sends `/me/limits` to Me (F34b).
+      const redirect = redirectFor(route);
+      const lands =
+        route.path === "/welcome"
+          ? home
+          : redirect
+            ? ROUTES.find((other) => `${other.path}/` === redirect)!
+            : route;
+      if (redirect) await expect(page).toHaveURL(new RegExp(`${redirect}$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
       await page.waitForLoadState("networkidle");
 
