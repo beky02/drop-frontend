@@ -80,6 +80,19 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [x] **Not a regression (29 Nov):** `e2e/live-socket.spec.ts`'s 3 failures on main came from the owner's long-running `pnpm dev`
+  fake live server on 4175 (started 28 Nov, before the 0.13.13–0.13.18 syncs), which Playwright reuses. With the owner's OK
+  the PM restarted `pnpm dev` (miniapp, admin and a new `fake-live` launch config) and the 3 pass. F31b adds a guard: the
+  fake server's `/health` answers only to the code it was started from. `live-room.spec.ts › live-joined-toast-*` still flakes
+  under load.
+- [ ] **Contract 0.13.21 (drop-backend's B22c, `7aca598`): the reminders.** The T−15 SMS follows `smsReminders`; the inbox
+  gets a DROP_STARTING row (F32a's `notifications.starting`); the 1-minute push stopped; nothing to a player on a break or
+  excluded; late joiners get no SMS or DROP_STARTING. The next sync takes it (F31b if its sync isn't in yet).
+- [ ] **Contract 0.13.20 (drop-backend's B21c part 1, `e1ad723`): the bid decision ceiling.** A bid's DB work gets a
+  `statement_timeout` from the time left; undecided in time → 503 `INTERNAL` + `Retry-After`, nothing stored; a same-key
+  repeat during the first attempt is handled; `Config.bid.decisionCeilingMs` no longer pending. F31b takes it with
+  0.13.19 if its sync isn't in yet; check the live room's "Still checking" (F28a's `use-bid`) against the 503. Request
+  020's rest (other keyed routes) is drop-backend's B21e; next on their side B22c (the T−15 reminder, DROP_STARTING).
 - [ ] **Contract 0.13.19 (drop-backend's B22a, `6cd6c49`): the notifications inbox is served; F31b syncs it.** `GET /me/notifications`,
   `POST /me/notifications/read`; `Me.unreadNotifications` required; the worker writes OUTBID (one row per drop, updated
   every 5 s), PRIZE_WAITING and WINNER_ANNOUNCED (players only), DROP_CANCELLED with that player's `amountSantim` (request

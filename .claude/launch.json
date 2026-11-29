@@ -12,6 +12,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "./apps/admin", "dev"],
       "port": 3001
+    },
+    {
+      "name": "fake-live",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["fake-live"],
+      "port": 4175
     }
   ]
 }
