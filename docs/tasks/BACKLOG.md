@@ -217,6 +217,14 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
+- [ ] **→ F34b: sync 0.13.22** (drop-backend main d6a4d4b, B21e part 1, request 020 item 1; the owner's standing
+  approval for whatever drop-backend's main has). Additive (no field or `ErrorCode` change; a shared `KeyBusy` 503). A
+  same-key repeat while the first still runs now answers **503 `INTERNAL` + `Retry-After: 1` at once** on consent,
+  preferences, handle, notifications read, limits, break, support, claim and callback (and six admin routes): keep
+  the key and resend after `Retry-After`; match 503 + `INTERNAL`, never the `detail` text. Who handles each: F34b the
+  sync and limits/break; F34c support; F33 consent; **claim, callback and notifications read (F32a/F32b, done) → a
+  follow-up** (unowned now; F36 at the latest); admin's → F11. Preferences and handle already honour `Retry-After`
+  (check they keep the key). The rest of 020 is B21h (OTP verify, sign-up, the top-up create, the leave).
 - [ ] **→ F23:** `contracts: sync 0.12.2` is no longer its own PR: drop-backend's main is at 0.13.2 (`8012444`, B18a
   merged 26 Nov 2026; F23 syncs whatever main has when it starts, the owner's note), so
   F23's 0.13.x sync carries 0.12.2 (the owner pre-approved the 0.13.0 sync, 25 Nov 2026). For it: drop-backend's changelog says to trust a first 201 when a double-tapped join's retry answers `JOIN_CLOSED`
