@@ -125,6 +125,7 @@ export const ROUTES = [
   {
     path: "/login",
     titleKey: "login",
+    headingKey: "auth.phone",
     frames: ["V2AuthPhone", "V2AuthPhoneError"],
     task: "F33",
     needsDrop: false,
@@ -132,11 +133,19 @@ export const ROUTES = [
   {
     path: "/login/code",
     titleKey: "loginCode",
+    headingKey: "auth.cdTitle",
     frames: ["V2AuthCode", "V2AuthCodeError", "V2AuthCodeResend"],
     task: "F33",
     needsDrop: false,
   },
-  { path: "/signup", titleKey: "signup", frames: ["V2AuthProfile"], task: "F33", needsDrop: false },
+  {
+    path: "/signup",
+    titleKey: "signup",
+    headingKey: "auth.pfTitle",
+    frames: ["V2AuthProfile"],
+    task: "F33",
+    needsDrop: false,
+  },
   { path: "/story", titleKey: "story", frames: ["V2Story"], task: "F35", needsDrop: false },
   {
     path: "/practice/quiz",

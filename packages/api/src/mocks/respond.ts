@@ -27,7 +27,15 @@ export interface MockContext {
 export type ProblemExtras = Partial<
   Pick<
     Problem,
-    "detail" | "shortfallSantim" | "lateByMs" | "breakUntil" | "nextChangeAt" | "reason" | "errors"
+    | "detail"
+    | "shortfallSantim"
+    | "lateByMs"
+    | "breakUntil"
+    | "nextChangeAt"
+    | "reason"
+    | "errors"
+    | "triesLeft"
+    | "lockedUntil"
   >
 >;
 

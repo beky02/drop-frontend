@@ -221,15 +221,18 @@ describe("protected routes and next= (F33a AC 2)", () => {
     await waitFor(() => expect(navigation.replace).toHaveBeenLastCalledWith("/me/drops/"));
   });
 
-  it("a sign-in error on A1 stays A1 (its own banner shows it); elsewhere it replaces the route", async () => {
-    const bridge = createMockTelebirr();
-    bridge.authOutcome = "failed";
-    navigation.pathname = "/welcome/";
-    const app = renderGate(bootApp({ bridge }));
-    await waitFor(() => expect(app.session.getSnapshot().status).toBe("error"));
-    expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-  });
+  it.each(["/welcome/", "/login/", "/login/code/", "/signup/"])(
+    "a sign-in error on %s stays there: the sign-in pages are where it's recovered (A1 shows it itself)",
+    async (pathname) => {
+      const bridge = createMockTelebirr();
+      bridge.authOutcome = "failed";
+      navigation.pathname = pathname;
+      const app = renderGate(bootApp({ bridge }));
+      await waitFor(() => expect(app.session.getSnapshot().status).toBe("error"));
+      expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    },
+  );
 });
 
 describe("CONSENT_REQUIRED from any request sends the user to A1 (design-spec §6, F02c)", () => {

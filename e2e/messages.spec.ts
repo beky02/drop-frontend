@@ -1,5 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { LOCALES, MESSAGES, ROUTES, presetLocale, titleFor, urlFor, userFor } from "./routes";
+import {
+  LOCALES,
+  MESSAGES,
+  ROUTES,
+  presetLocale,
+  landsOn,
+  titleFor,
+  urlFor,
+  userFor,
+} from "./routes";
 
 // Each page loads its own copy (F21d): the root has only `common`, `session` and `states`, each page.tsx adds its
 // namespaces with <WithMessages>. A namespace a page leaves out shows its raw key and logs use-intl's MISSING_MESSAGE
@@ -26,7 +35,9 @@ for (const locale of LOCALES) {
         const missing = missingMessages(page);
         await presetLocale(page, locale, userFor(route));
         await page.goto(urlFor(route));
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, locale));
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+          titleFor(landsOn(route), locale),
+        );
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await page.waitForLoadState("networkidle");
         expect(missing).toEqual([]);

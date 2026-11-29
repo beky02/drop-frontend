@@ -1,11 +1,11 @@
 import { WithMessages } from "@drop/i18n";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { SignupScreen } from "@/features/auth/signup-screen";
 import { PAGE_MESSAGES } from "@/lib/page-messages";
 
 export default function Page() {
   return (
-    <WithMessages add={PAGE_MESSAGES.placeholder}>
-      <RoutePlaceholder path="/signup" />
+    <WithMessages add={PAGE_MESSAGES.auth}>
+      <SignupScreen />
     </WithMessages>
   );
 }

@@ -326,6 +326,21 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
     );
   }
   await page.evaluate(() => document.fonts.ready);
+  // A2/A3 (F33): the number the user typed for their own login, from the app's login state (the tab store), is theirs
+  // to see there (CLAUDE.md rule 9); anywhere else, and any other number, still fails.
+  const loginPhone = /\/login\//.test(new URL(page.url()).pathname)
+    ? await page.evaluate(() => {
+        try {
+          return (
+            JSON.parse(window.sessionStorage.getItem("drop.login") ?? "null") as {
+              phone?: string;
+            } | null
+          )?.phone;
+        } catch {
+          return undefined;
+        }
+      })
+    : undefined;
 
   const found: Found = await page.evaluate(inspect, {
     locale,
@@ -337,6 +352,7 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
       ...COPY_NUMBERS,
       ...SUPPORT_NUMBERS,
       ...(ownPhone ? [national(ownPhone)] : []),
+      ...(loginPhone ? [national(loginPhone)] : []),
     ],
   });
   const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);

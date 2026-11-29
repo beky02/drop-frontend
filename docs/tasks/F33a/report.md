@@ -23,7 +23,7 @@
 | typecheck, lint, unit, golden, i18n, format, static source | PASS | `pnpm check` (after the review-gate fixes in 2d6f7bf) |
 | live build | PASS | `pnpm build` |
 | size | PASS: largest `/drop/live` 284.08 kB, `/drop` 282.82, `/` 281.48, `/me` 276.63, `/welcome` 264.80 (limit 300, stop 290). The gate now imports routes.ts into every page: about 1.1 kB gzipped each | `pnpm size` |
-| e2e (static, mock build) | see below | `pnpm run build:mock && playwright test --project=static` |
+| e2e (static, mock build) | 830 passed, 2 failed: `smoke › /welcome shows its heading in the HTML` (fixed in 2fde8ba: the heading is A1's, the loops open /welcome signed out; the six welcome-related specs then 246/246) and `live-room › live-joined-toast-en` (main's own bug, fixed by fix/live-joined-toast, merged in main 7921d52 after this branch began: it comes with the merge of main before the final verify) | `pnpm run build:mock && playwright test --project=static` |
 
 ## Self-review
 - Server is right: consent marks the session only on the 204; logout clears locally first by design (the server's

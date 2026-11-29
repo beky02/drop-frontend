@@ -2,15 +2,28 @@ import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
 import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
 import type { HandlerKit } from "../kit";
-import { MIN, SEC } from "../sample";
+import { OWN_PHONE } from "../sample";
 import { consentRequiredOf } from "../me/fixtures";
 import { otherHandles } from "../me/store";
-import { handleReason, heldByAnother } from "./store";
+import { MOCK_OTP_CODE, handleReason, heldByAnother, mockPhone } from "./store";
 import type { OPERATIONS } from "./operations";
 
 type S = components["schemas"];
 
-export function createHandlers({ ctx, http, db, at }: HandlerKit) {
+export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
+  /** OTP_LOCKED with `lockedUntil` and `Retry-After` while `phone` is locked, else null. */
+  const locked_ = (phone: string): Response | null => {
+    const until = db().auth.lockedUntilMs[phone];
+    const left = until === undefined ? 0 : until - now().getTime();
+    if (left <= 0) return null;
+    return Response.json(
+      problemBody(429, "OTP_LOCKED", { lockedUntil: new Date(until!).toISOString() }),
+      {
+        status: 429,
+        headers: { ...PROBLEM_INIT.headers, "Retry-After": String(Math.ceil(left / 1000)) },
+      },
+    );
+  };
   const session = (): S["Session"] => {
     const n = ++db().counters.session;
     return {
@@ -60,26 +73,90 @@ export function createHandlers({ ctx, http, db, at }: HandlerKit) {
       }),
     ),
 
-    // 0.13.0, the phone login (B16): the same 202 whether or not the number has an account.
+    // 0.13.0, the phone login (B16): the same 202 whether or not the number has an account; a new code voids the last
+    // one and resets its tries. A locked number answers OTP_LOCKED (F33).
     "POST /auth/otp/request": http.post("/auth/otp/request", (info) =>
-      serve(ctx, "POST /auth/otp/request", info, () =>
-        info.response(202).json({
-          expiresAt: at(5 * MIN),
-          resendAvailableAt: at(60 * SEC),
+      serve(ctx, "POST /auth/otp/request", info, async () => {
+        const body = await info.request.json();
+        const phone = mockPhone(body.phone);
+        if (!phone) return problemResponse(422, "VALIDATION");
+        const { auth, config } = db();
+        const locked = locked_(phone);
+        if (locked) return locked;
+        auth.otp = {
+          phone,
+          expiresAtMs: now().getTime() + config.otp.ttlS * 1000,
+          triesLeft: config.otp.maxTries,
+          used: false,
+        };
+        return info.response(202).json({
+          expiresAt: at(config.otp.ttlS * 1000),
+          resendAvailableAt: at(config.otp.resendAfterS * 1000),
           channel: "sms",
-        }),
-      ),
+        });
+      }),
     ),
 
-    // Any 6-digit code signs the mock user in (F33 adds the wrong-code, expiry and lockout paths).
+    // F33: MOCK_OTP_CODE is right; another code is a wrong try (the last locks the number for `otp.lockoutS`); no live
+    // code, a used one or one past its time is CODE_EXPIRED. The sample user's number signs in; any other number gets a
+    // sign-up token.
     "POST /auth/otp/verify": http.post("/auth/otp/verify", (info) =>
-      serve(ctx, "POST /auth/otp/verify", info, () =>
-        info.response(200).json({ result: "SIGNED_IN", session: session() }),
-      ),
+      serve(ctx, "POST /auth/otp/verify", info, async () => {
+        const body = await info.request.json();
+        const phone = mockPhone(body.phone);
+        if (!phone) return problemResponse(422, "VALIDATION");
+        const { auth, config, counters } = db();
+        const locked = locked_(phone);
+        if (locked) return locked;
+        const otp = auth.otp;
+        if (!otp || otp.phone !== phone || otp.used || now().getTime() >= otp.expiresAtMs) {
+          return problemResponse(400, "CODE_EXPIRED");
+        }
+        if (body.code !== MOCK_OTP_CODE) {
+          otp.triesLeft -= 1;
+          if (otp.triesLeft > 0) {
+            return info
+              .response(400)
+              .json(problemBody(400, "INVALID_CODE", { triesLeft: otp.triesLeft }), PROBLEM_INIT);
+          }
+          auth.otp = null;
+          auth.lockedUntilMs[phone] = now().getTime() + config.otp.lockoutS * 1000;
+          return locked_(phone)!;
+        }
+        otp.used = true;
+        if (phone === OWN_PHONE)
+          return info.response(200).json({ result: "SIGNED_IN", session: session() });
+        const signupToken = `mock-signup-${++counters.signup}`;
+        auth.signupTokens.push(signupToken);
+        return info
+          .response(200)
+          .json({ result: "PROFILE_REQUIRED", signupToken, signupExpiresAt: at(15 * 60 * 1000) });
+      }),
     ),
 
+    // F33: an unused sign-up token of this mock, the handle rule and its holders, and the current consent version.
     "POST /auth/signup": http.post("/auth/signup", (info) =>
-      serve(ctx, "POST /auth/signup", info, () => info.response(201).json(session())),
+      serve(ctx, "POST /auth/signup", info, async () => {
+        const body = await info.request.json();
+        const state = db();
+        if (!state.auth.signupTokens.includes(body.signupToken)) {
+          return problemResponse(400, "SIGNUP_TOKEN_INVALID");
+        }
+        const reason = handleReason(body.handle, state.config.handle);
+        if (reason) {
+          return info
+            .response(422)
+            .json(problemBody(422, "HANDLE_INVALID", { reason }), PROBLEM_INIT);
+        }
+        if (heldByAnother(body.handle, "", [state.me.handle, ...otherHandles(state)])) {
+          return problemResponse(409, "HANDLE_TAKEN");
+        }
+        if (body.consentVersion !== state.config.consent.currentVersion) {
+          return problemResponse(422, "VALIDATION");
+        }
+        state.auth.signupTokens = state.auth.signupTokens.filter((t) => t !== body.signupToken);
+        return info.response(201).json(session());
+      }),
     ),
 
     "POST /auth/logout": http.post("/auth/logout", (info) =>
@@ -94,9 +171,11 @@ export function createHandlers({ ctx, http, db, at }: HandlerKit) {
         if (handle.length < 1 || handle.length > 64) return problemResponse(422, "VALIDATION");
         const state = db();
         const reason = handleReason(handle, state.config.handle);
-        const taken =
-          (isSignedIn(info.request) && handle === state.me.handle) ||
-          heldByAnother(handle, state.me.handle, otherHandles(state));
+        // With a session it is the user's own rename; during sign-up (F33) the sample user is another account too.
+        const taken = isSignedIn(info.request)
+          ? handle === state.me.handle ||
+            heldByAnother(handle, state.me.handle, otherHandles(state))
+          : heldByAnother(handle, "", [state.me.handle, ...otherHandles(state)]);
         return info
           .response(200)
           .json(

@@ -9,11 +9,33 @@ export const createStore = () => ({
    * UNAUTHENTICATED on user operations (any other token passes); each refresh token works once (reuse revokes the
    * family, drop-backend B04). Expire every session so far: `db.auth.accessTokensValidFrom = db.counters.session + 1`.
    */
-  auth: { accessTokensValidFrom: 0, usedRefreshTokens: [] as string[] },
+  auth: {
+    accessTokensValidFrom: 0,
+    usedRefreshTokens: [] as string[],
+    /**
+     * The phone login (F33): the live code's number, when it expires (ms), wrong tries left, and whether it was used;
+     * the right code is always MOCK_OTP_CODE. Null before any `POST /auth/otp/request`.
+     */
+    otp: null as { phone: string; expiresAtMs: number; triesLeft: number; used: boolean } | null,
+    /** A number locked by its last wrong try, until then (ms). */
+    lockedUntilMs: {} as Record<string, number>,
+    /** Sign-up tokens handed out by PROFILE_REQUIRED and not used yet (`mock-signup-<n>`). */
+    signupTokens: [] as string[],
+  },
 });
 
-/** The sessions handed out so far (`mock-access-<n>`, `mock-refresh-<n>`). */
-export const createCounters = () => ({ session: 0 });
+/** The sessions handed out so far (`mock-access-<n>`, `mock-refresh-<n>`), and the sign-up tokens. */
+export const createCounters = () => ({ session: 0, signup: 0 });
+
+/** The mock's one right code (F33): any other 6 digits is a wrong try. */
+export const MOCK_OTP_CODE = "123456";
+
+/** `+2519…`/`2519…`/`09…`/`9…` (spaces aside) as `+2519…`, or null when it isn't an Ethiopian mobile number. */
+export function mockPhone(value: string): string | null {
+  const digits = value.replace(/[\s-]/g, "").replace(/^\+/, "");
+  const national = digits.replace(/^251/, "").replace(/^0/, "");
+  return /^[79]\d{8}$/.test(national) ? `+251${national}` : null;
+}
 
 // The handle rule (O13, contract 0.13.0 `Problem.reason` for HANDLE_INVALID), as drop-backend's `handles.handle_reason`
 // applies it: one rule for `GET /handles/check`, `PATCH /me/handle` and (F33) sign-up, so the mock's answers agree.

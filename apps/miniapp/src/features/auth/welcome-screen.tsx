@@ -5,7 +5,7 @@
 // telebirr button with its note — and the legal line with `/config`'s Terms and Privacy for the locale (`https:`
 // only). A failed telebirr sign-in shows its banner above the buttons; the session gate never replaces A1 with it.
 // The practice link waits for the real practice screen (F35 gives `/practice` its `headingKey`).
-import { type Locale, useLocale, useT } from "@drop/i18n";
+import { useT } from "@drop/i18n";
 import { CheckIcon } from "@drop/ui";
 import { Banner, Button, type KitLinkProps } from "@drop/ui/kit";
 import Link from "next/link";
@@ -14,47 +14,17 @@ import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSession } from "../../lib/session-gate";
-import { safeHttps } from "../me/safe-https";
 import { useChangeLocale, type LocaleDeps } from "../locale/use-change-locale";
-import { LanguageToggle } from "./components/language-toggle";
+import { AuthTopBar } from "./components/auth-top-bar";
+import { LegalLine } from "./components/legal-line";
 import { DropLogo, WelcomeHero } from "./components/welcome-art";
+import { useWithNext } from "./use-with-next";
 
 /** The facts A1 shows: the board's "Join a drop from ETB 5" waits for its money-copy line (pending, not shipped). */
 const FACTS = ["fact2", "fact3"] as const;
 
 function AppLink({ href, ...props }: KitLinkProps) {
   return <Link href={href} {...props} />;
-}
-
-function Legal({ deps }: { deps: LocaleDeps }) {
-  const t = useT("auth");
-  const locale = useLocale() as Locale;
-  const config = useConfig(deps.api ?? appApi);
-  const link = (url: string | undefined, text: string) => {
-    const href = safeHttps(url);
-    return href ? (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex min-h-tap-min min-w-tap-min items-center justify-center font-bold text-link focus-ring"
-      >
-        {text}
-      </a>
-    ) : (
-      <span className="font-bold">{text}</span>
-    );
-  };
-  return (
-    <p className="text-center text-micro text-text-3">
-      {t("legal")}{" "}
-      {/* The two links stay together: a line that wraps breaks before them, never between them. */}
-      <span className="whitespace-nowrap">
-        {link(config.consent.termsUrl[locale], t("terms"))} <span aria-hidden="true">·</span>{" "}
-        {link(config.consent.privacyUrl[locale], t("privacy"))}
-      </span>
-    </p>
-  );
 }
 
 export function WelcomeScreen(deps: LocaleDeps) {
@@ -65,6 +35,7 @@ export function WelcomeScreen(deps: LocaleDeps) {
   const { status, error } = useSession(session);
   const { changeLocale } = useChangeLocale(deps);
   const signingIn = status === "signing-in";
+  const login = useWithNext("/login");
   // A1 replaces the screen a gate sent the user from; every route has the same document title, so the route
   // announcer stays silent: move focus to the heading so a screen reader reads it.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -72,9 +43,7 @@ export function WelcomeScreen(deps: LocaleDeps) {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-white">
-      <div className="flex h-14 items-center justify-end px-s-7">
-        <LanguageToggle label={t("language")} onChange={changeLocale} disabled={signingIn} />
-      </div>
+      <AuthTopBar onLocale={changeLocale} disabled={signingIn} />
       <div className="flex flex-col px-page-x-auth">
         <DropLogo />
         <WelcomeHero />
@@ -130,7 +99,7 @@ export function WelcomeScreen(deps: LocaleDeps) {
             </Button>
           ) : (
             <Button
-              href="/login"
+              href={login}
               Link={AppLink}
               variant={flags.telebirrLogin ? "secondary" : "primary"}
             >
@@ -138,7 +107,7 @@ export function WelcomeScreen(deps: LocaleDeps) {
             </Button>
           )
         ) : null}
-        <Legal deps={deps} />
+        <LegalLine api={deps.api ?? appApi} />
       </div>
     </main>
   );

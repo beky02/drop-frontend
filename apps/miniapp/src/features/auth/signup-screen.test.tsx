@@ -1,0 +1,161 @@
+// F33 AC 5: A4 on the app's wiring against the stateful mock: a new number's sign-up token from a real verify.
+import { MOCK_OTP_CODE } from "@drop/api/mocks";
+import { setupMockServer } from "@drop/api/mocks/node";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
+import { openScreen } from "../../test/screen";
+import { loginNotice, signupTokenHolder } from "./login-state";
+import { SignupScreen } from "./signup-screen";
+
+const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/signup/",
+  useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
+}));
+
+const mock = setupMockServer();
+beforeAll(() => mock.listen());
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  navigation.replace.mockReset();
+  signupTokenHolder.set(null);
+  loginNotice.take();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  mock.reset();
+});
+afterAll(() => mock.close());
+
+const NEW_NUMBER = "+251911234567";
+
+/** A3 verified a new number: its sign-up token is in memory; then A4 opens. */
+async function open(options: Parameters<typeof openScreen>[1] = {}) {
+  const first = await openScreen(() => null, { insideTelebirr: false, copy: PAGE_MESSAGES.auth });
+  await first.api.POST("/auth/otp/request", {
+    body: { phone: NEW_NUMBER, channel: "sms", locale: "en" },
+  });
+  const { data } = await first.api.POST("/auth/otp/verify", {
+    params: { header: { "Idempotency-Key": crypto.randomUUID() } },
+    body: { phone: NEW_NUMBER, code: MOCK_OTP_CODE },
+  });
+  first.view.unmount();
+  signupTokenHolder.set(data && "signupToken" in data ? data.signupToken : null);
+  return openScreen((deps) => <SignupScreen {...deps} />, {
+    insideTelebirr: false,
+    copy: PAGE_MESSAGES.auth,
+    ...options,
+  });
+}
+
+const nickname = () => screen.getByRole("textbox", { name: "Nickname" });
+const create = () => screen.getByRole("button", { name: /Create account/ });
+const tick = () => fireEvent.click(screen.getByRole("checkbox", { name: /I'm 18 or older/ }));
+const typeName = async (name: string) => {
+  fireEvent.change(nickname(), { target: { value: name } });
+  await act(() => vi.advanceTimersByTimeAsync(450)); // the check's 400 ms
+};
+
+describe("A4 (F33 AC 5)", () => {
+  it("the check and Suggest send the Signup-Token header, and no session", async () => {
+    const { sent } = await open();
+    await typeName("Abebe_7");
+    expect(await screen.findAllByText("This nickname is free")).not.toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
+    await waitFor(() => expect(nickname()).toHaveValue("Selam_43"));
+    for (const path of ["/handles/check", "/handles/suggest"]) {
+      const request = sent.find((r) => r.path === path)!;
+      expect(request.headers).toMatch(/^signup-token: mock-signup-\d+$/im);
+      expect(request.authorization).toBeNull();
+    }
+    // The next Suggest takes the next of the three, without asking again.
+    fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
+    expect(nickname()).toHaveValue("Selam_7");
+    expect(sent.filter((r) => r.path === "/handles/suggest")).toHaveLength(1);
+  });
+
+  it("each reason has its line: the rule's before any request, TAKEN from the server", async () => {
+    await open();
+    await typeName("Ab");
+    expect(screen.getByText("Use at least 3 characters.")).toBeInTheDocument();
+    await typeName("4bebe");
+    expect(
+      screen.getByText("Use letters, numbers and _ only, starting with a letter."),
+    ).toBeInTheDocument();
+    await typeName("Selam_42"); // the sample user's
+    expect(await screen.findAllByText("This nickname is taken. Try another.")).not.toHaveLength(0);
+  });
+
+  it("Create account waits for the tick and a free name; the body has smsReminders and the consent version, never newDropAlerts", async () => {
+    const { sent, session, client } = await open();
+    await typeName("Abebe_7");
+    await screen.findAllByText("This nickname is free");
+    expect(create()).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("switch", { name: /SMS reminders/ })); // off
+    tick();
+    expect(create()).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(create());
+    await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    expect(navigation.replace).not.toHaveBeenCalledWith("/login"); // the used token never bounces the user to A2
+    const [request] = sent.filter((r) => r.path === "/auth/signup");
+    expect(JSON.parse(request!.body)).toEqual({
+      signupToken: expect.stringMatching(/^mock-signup-/),
+      handle: "Abebe_7",
+      locale: "en",
+      smsReminders: false,
+      isAdult: true,
+      consentVersion: mock.db.config.consent.currentVersion,
+    });
+    expect(request!.headers).toMatch(/^idempotency-key: [0-9a-f-]{36}$/im);
+    expect(signupTokenHolder.get()).toBeNull();
+    void client;
+  });
+
+  it("SMS reminders are on unless switched off", async () => {
+    const { sent } = await open();
+    await typeName("Abebe_7");
+    await screen.findAllByText("This nickname is free");
+    tick();
+    fireEvent.click(create());
+    await waitFor(() => expect(sent.some((r) => r.path === "/auth/signup")).toBe(true));
+    expect(JSON.parse(sent.find((r) => r.path === "/auth/signup")!.body).smsReminders).toBe(true);
+  });
+
+  it("SIGNUP_TOKEN_INVALID: back to A2, with its line waiting there", async () => {
+    await open();
+    mock.db.auth.signupTokens = []; // used or expired meanwhile
+    await typeName("Abebe_7");
+    await screen.findAllByText("This nickname is free");
+    tick();
+    fireEvent.click(create());
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+    expect(loginNotice.take()).toBe("signupExpired");
+  });
+
+  it("an older consent version (422 VALIDATION): unticked, /config read again, its line", async () => {
+    const { sent } = await open();
+    mock.db.config.consent.currentVersion = "2026-12-01"; // the server moved on
+    await typeName("Abebe_7");
+    await screen.findAllByText("This nickname is free");
+    tick();
+    const configReads = sent.filter((r) => r.path === "/config").length;
+    fireEvent.click(create());
+    expect(
+      await screen.findByText("The terms were updated. Tick the box again to accept them."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /I'm 18 or older/ })).not.toBeChecked();
+    await waitFor(() =>
+      expect(sent.filter((r) => r.path === "/config").length).toBeGreaterThan(configReads),
+    );
+  });
+
+  it("no token (a reload): back to A2", async () => {
+    await openScreen((deps) => <SignupScreen {...deps} />, {
+      insideTelebirr: false,
+      copy: PAGE_MESSAGES.auth,
+    });
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+  });
+});

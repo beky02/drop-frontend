@@ -1,0 +1,41 @@
+"use client";
+
+import type { ApiClient } from "@drop/api";
+import { useLocale, useT, type Locale } from "@drop/i18n";
+import { useConfig } from "../../../config/use-config";
+import { safeHttps } from "../../me/safe-https";
+
+/**
+ * The auth screens' legal line (the V2Auth boards): "18+ only. By continuing you accept the Terms · Privacy", the two
+ * `/config` links for the locale, `https:` only (anything else is plain text), in a new tab, each a 48 px target.
+ */
+export function LegalLine({ api }: { api: ApiClient }) {
+  const t = useT("auth");
+  const locale = useLocale() as Locale;
+  const config = useConfig(api);
+  const link = (url: string | undefined, text: string) => {
+    const href = safeHttps(url);
+    return href ? (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-tap-min min-w-tap-min items-center justify-center font-bold text-link focus-ring"
+      >
+        {text}
+      </a>
+    ) : (
+      <span className="font-bold">{text}</span>
+    );
+  };
+  return (
+    <p className="text-center text-micro text-text-3">
+      {t("legal")}{" "}
+      {/* The two links stay together: a line that wraps breaks before them, never between them. */}
+      <span className="whitespace-nowrap">
+        {link(config.consent.termsUrl[locale], t("terms"))} <span aria-hidden="true">·</span>{" "}
+        {link(config.consent.privacyUrl[locale], t("privacy"))}
+      </span>
+    </p>
+  );
+}

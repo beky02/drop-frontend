@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { MESSAGES, ROUTES, presetLocale, titleFor, urlFor, userFor } from "./routes";
+import { landsOn, MESSAGES, presetLocale, ROUTES, titleFor, urlFor, userFor } from "./routes";
 
 /** A drop id's shape (a placeholder fetches nothing, so no drop needs to exist). */
 const A_DROP_ID = "0b7a1c2e-4d5f-4a6b-8c9d-0e1f2a3b4c5d";
@@ -16,14 +16,13 @@ const asHtml = (text: string) =>
 test.describe("static export", () => {
   for (const route of ROUTES) {
     test(`${route.path} is a static HTML page that renders in English`, async ({ page }) => {
-      await page.addInitScript(
-        (user) => window.sessionStorage.setItem("drop.mocks.user.v2", JSON.stringify(user)),
-        userFor(route),
-      );
+      await presetLocale(page, "en", userFor(route));
       const response = await page.goto(urlFor(route));
       expect(response?.status()).toBe(200);
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, "en"));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        titleFor(landsOn(route), "en"),
+      );
       // "demo-drop" isn't a drop id: a built screen shows "not available" itself, and a drop placeholder shows no id
       // (F21c: useDropId() refuses it; its `{ id }` path is use-drop-id.test.ts's). The route meta is still there.
       if (route.needsDrop && !("headingKey" in route)) {

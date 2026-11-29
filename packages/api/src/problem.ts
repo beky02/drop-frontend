@@ -90,6 +90,10 @@ type Extras = {
   HANDLE_INVALID: { reason?: HandleRuleReason };
   /** The answer's `Retry-After` header (0.4.0 `RateLimited`): whole seconds to wait before resending, at least 1. */
   RATE_LIMITED: { retryAfterS?: number };
+  /** Wrong codes left before the number locks (0.13.0, F33's A3). */
+  INVALID_CODE: { triesLeft?: Problem["triesLeft"] };
+  /** When the number unlocks, and the same wait as `Retry-After` (0.13.0, F33's A2/A3). */
+  OTP_LOCKED: { lockedUntil?: Problem["lockedUntil"]; retryAfterS?: number };
 };
 
 /** A problem+json answer with a contract code. `status` is the HTTP status. */
@@ -211,8 +215,17 @@ export function toProblem(error: unknown, response?: Response): ApiProblem {
               ? { ...common, code, nextChangeAt: dateTime(body.nextChangeAt) }
               : code === "HANDLE_INVALID"
                 ? { ...common, code, reason: handleReason(body.reason) }
-                : // More than 25 codes: TypeScript no longer checks a union `code` against each member (0.13.0 has 39).
-                  ({ ...common, code } as CodedProblem);
+                : code === "INVALID_CODE"
+                  ? { ...common, code, triesLeft: count(body.triesLeft) }
+                  : code === "OTP_LOCKED"
+                    ? {
+                        ...common,
+                        code,
+                        lockedUntil: dateTime(body.lockedUntil),
+                        retryAfterS: retryAfter(response.headers.get("Retry-After")),
+                      }
+                    : // More than 25 codes: TypeScript no longer checks a union `code` against each member (0.13.0 has 39).
+                      ({ ...common, code } as CodedProblem);
   // Drop absent optional fields so a problem compares equal to its plain form.
   return Object.fromEntries(
     Object.entries(problem).filter(([, value]) => value !== undefined),

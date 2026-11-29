@@ -32,7 +32,8 @@ const problemBody = (code: string, extra: Record<string, unknown> = {}) => ({
   code,
   ...extra,
 });
-const responseWith = (status: number) => new Response(null, { status });
+const responseWith = (status: number, headers: Record<string, string> = {}) =>
+  new Response(null, { status, headers });
 
 describe("toProblem", () => {
   it("ERROR_CODES matches the contract's ErrorCode enum", () => {
@@ -159,6 +160,38 @@ describe("toProblem", () => {
     expect(
       toProblem(problemBody("HANDLE_TAKEN", { reason: "TOO_SHORT" }), responseWith(409)),
     ).not.toHaveProperty("reason");
+  });
+
+  it("INVALID_CODE carries triesLeft (0 included); OTP_LOCKED its lockedUntil and Retry-After (F33)", () => {
+    for (const triesLeft of [2, 1, 0]) {
+      expect(
+        toProblem(problemBody("INVALID_CODE", { triesLeft }), responseWith(400)),
+      ).toMatchObject({
+        code: "INVALID_CODE",
+        triesLeft,
+      });
+    }
+    const locked = toProblem(
+      problemBody("OTP_LOCKED", { lockedUntil: "2026-11-29T10:10:00Z" }),
+      responseWith(429, { "Retry-After": "600" }),
+    );
+    expect(locked).toMatchObject({
+      code: "OTP_LOCKED",
+      lockedUntil: "2026-11-29T10:10:00Z",
+      retryAfterS: 600,
+    });
+    for (const triesLeft of [-1, 1.5, "2"]) {
+      expect(
+        toProblem(problemBody("INVALID_CODE", { triesLeft }), responseWith(400)),
+        String(triesLeft),
+      ).not.toHaveProperty("triesLeft");
+    }
+    expect(
+      toProblem(problemBody("OTP_LOCKED", { lockedUntil: "in ten minutes" }), responseWith(429)),
+    ).not.toHaveProperty("lockedUntil");
+    expect(
+      toProblem(problemBody("CODE_EXPIRED", { triesLeft: 2 }), responseWith(400)),
+    ).not.toHaveProperty("triesLeft");
   });
 
   it("keeps each extra field only on the code the contract defines it for", () => {

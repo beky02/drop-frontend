@@ -1,7 +1,7 @@
 ---
 id: F33c
 title: "Login part 3: A4 sign-up"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: superseded # folded back into F33 (the owner, 29 Nov 2026)
 depends_on: [F33b]
 lane: A # split from F33 at its plan gate (29 Nov 2026)
 owns:

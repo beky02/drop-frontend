@@ -62,11 +62,20 @@ const welcomeFor = (pathname: string | null) => {
   return next ? `${WELCOME}?next=${encodeURIComponent(next)}` : WELCOME;
 };
 
-/** The page a sign-in page sends a signed-in user to: `?next=` when it is safe, else Home. */
-const leaveSignIn = () =>
+/** This page's `?next=` when it is safe (D6), else null. Read from the URL only in effects and handlers. */
+export const currentNext = (): string | null =>
   safeNext(
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("next"),
-  ) ?? HOME;
+  );
+
+/** `path` with this page's safe `?next=` carried on (A1 → /login → /login/code → /signup, F33). */
+export const withNext = (path: string): string => {
+  const next = currentNext();
+  return next ? `${path}?next=${encodeURIComponent(next)}` : path;
+};
+
+/** The page a sign-in page sends a signed-in user to: `?next=` when it is safe, else Home. */
+const leaveSignIn = () => currentNext() ?? HOME;
 
 /**
  * Starts the session and owns the routing around it (F33a; F02c before it):
@@ -108,7 +117,8 @@ export function SessionGate({
   }, [redirect, pathname, router]);
 
   const failed = status === "error" ? error : retrying && status === "signing-in" ? retrying : null;
-  const shown = onWelcome ? null : failed;
+  // A1 and the login pages are where a failed sign-in is recovered from: they stay (A1 shows it itself).
+  const shown = SIGN_IN_PAGES.has(path) ? null : failed;
   if (shown) {
     return (
       <SignInError

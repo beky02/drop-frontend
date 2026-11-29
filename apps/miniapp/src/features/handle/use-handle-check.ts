@@ -67,12 +67,21 @@ function useSettled(value: string, ms: number): string {
 export function useHandleCheck(
   api: ApiClient,
   value: string,
-  { own, rule }: { own: string; rule: Pick<TextRule, "minLength" | "maxLength"> },
+  {
+    own,
+    rule,
+    signupToken,
+  }: {
+    own: string;
+    rule: Pick<TextRule, "minLength" | "maxLength">;
+    /** During sign-up (F33's A4): asked with this token instead of the session. */
+    signupToken?: string;
+  },
 ): HandleCheck {
   const settled = useSettled(value, CHECK_DEBOUNCE_MS);
   const early = precheck(settled, rule);
   const ask = settled === value && value !== "" && value !== own && early === null;
-  const check = useQuery({ ...checkHandleQuery(api, settled), enabled: ask });
+  const check = useQuery({ ...checkHandleQuery(api, settled, signupToken), enabled: ask });
   if (value === "") return { kind: "empty" };
   if (value === own) return { kind: "same" };
   if (settled !== value) return { kind: "typing" };

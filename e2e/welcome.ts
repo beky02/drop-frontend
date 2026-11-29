@@ -8,7 +8,10 @@ import { FIRST_TIME_USER, MESSAGES, presetLocale, type Locale } from "./routes";
 declare global {
   interface Window {
     /** e2e only: requests held on their way out of the page (holdRequests). */
-    __e2eHold?: { held: number; release(answer?: { status: number; code: string }): void };
+    __e2eHold?: {
+      held: number;
+      release(answer?: { status: number; code: string; headers?: Record<string, string> }): void;
+    };
   }
 }
 
@@ -22,11 +25,19 @@ declare global {
 export async function holdRequests(page: Page, path: string) {
   await page.addInitScript((path) => {
     const send = window.fetch.bind(window);
-    let open!: (answer?: { status: number; code: string }) => void;
-    const gate = new Promise<{ status: number; code: string } | undefined>(
-      (resolve) => (open = resolve),
-    );
-    const hold = { held: 0, release: (answer?: { status: number; code: string }) => open(answer) };
+    let open!: (answer?: {
+      status: number;
+      code: string;
+      headers?: Record<string, string>;
+    }) => void;
+    const gate = new Promise<
+      { status: number; code: string; headers?: Record<string, string> } | undefined
+    >((resolve) => (open = resolve));
+    const hold = {
+      held: 0,
+      release: (answer?: { status: number; code: string; headers?: Record<string, string> }) =>
+        open(answer),
+    };
     window.__e2eHold = hold;
     window.fetch = async (input, init) => {
       const request = new Request(input, init);
@@ -42,13 +53,13 @@ export async function holdRequests(page: Page, path: string) {
       };
       return new Response(JSON.stringify(body), {
         status: answer.status,
-        headers: { "Content-Type": "application/problem+json" },
+        headers: { "Content-Type": "application/problem+json", ...answer.headers },
       });
     };
   }, path);
   return {
     held: () => page.waitForFunction(() => (window.__e2eHold?.held ?? 0) > 0),
-    release: (answer?: { status: number; code: string }) =>
+    release: (answer?: { status: number; code: string; headers?: Record<string, string> }) =>
       page.evaluate((answer) => window.__e2eHold!.release(answer), answer),
   };
 }

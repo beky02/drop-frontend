@@ -65,12 +65,26 @@ export const FIRST_TIME_USER = { consentVersion: null } as const;
  */
 export const SIGNED_OUT = { signedOut: true } as const;
 
+/** A2 has asked for a code for this number (F33): the login state A3 reads from the tab, seeded before the page. */
+export const ASKED_FOR_A_CODE = { signedOut: true, loginPhone: "+251911234567" } as const;
+
 /**
- * Who opens a route in the loops over every route: someone signed out for `/welcome` (A1; a signed-in user who has
- * consented is sent on), the sample user otherwise.
+ * Who opens a route in the loops over every route: someone signed out for the sign-in pages (A1, A2, A4; a signed-in
+ * user who has consented is sent on), someone who has asked for a code for A3, the sample user otherwise.
  */
 export const userFor = (route: MiniappRoute): object =>
-  route.path === "/welcome" ? SIGNED_OUT : {};
+  route.path === "/login/code"
+    ? ASKED_FOR_A_CODE
+    : ["/welcome", "/login", "/signup"].includes(route.path)
+      ? SIGNED_OUT
+      : {};
+
+/**
+ * Where a route's loop lands when it can't be opened cold: `/signup` without a sign-up token (memory only, F33) goes
+ * back to `/login`. Every other route stays.
+ */
+export const landsOn = (route: MiniappRoute): MiniappRoute =>
+  route.path === "/signup" ? ROUTES.find((other) => other.path === "/login")! : route;
 
 /**
  * Before the page loads: the cached locale (first paint) and, in a mock build, the mock user's `/me` locale, which
@@ -79,9 +93,12 @@ export const userFor = (route: MiniappRoute): object =>
  * tests turn it back on (`demoOn`, e2e/live-room.ts).
  */
 export async function presetLocale(page: Page, locale: Locale, user: object = {}) {
-  const { signedOut, ...mockUser } = user as { signedOut?: boolean };
+  const { signedOut, loginPhone, ...mockUser } = user as {
+    signedOut?: boolean;
+    loginPhone?: string;
+  };
   await page.addInitScript(
-    ({ locale, user, signedOut }) => {
+    ({ locale, user, signedOut, loginPhone }) => {
       if (window.sessionStorage.getItem("drop.e2e.preset")) return;
       window.sessionStorage.setItem("drop.e2e.preset", "1");
       window.sessionStorage.setItem("drop.mocks.demo", "off");
@@ -91,7 +108,15 @@ export async function presetLocale(page: Page, locale: Locale, user: object = {}
         JSON.stringify({ ...user, preferences: { locale } }),
       );
       if (signedOut) window.sessionStorage.setItem("drop.mocks.telebirr", "outside");
+      if (loginPhone) {
+        // features/auth/login-state.ts's shape: a code that lives 5 minutes, a resend in 1.
+        const at = (ms: number) => ({ atMs: Date.now() + ms, offsetMs: 0 });
+        window.sessionStorage.setItem(
+          "drop.login",
+          JSON.stringify({ phone: loginPhone, expires: at(300_000), resend: at(60_000) }),
+        );
+      }
     },
-    { locale, user: mockUser, signedOut: signedOut === true },
+    { locale, user: mockUser, signedOut: signedOut === true, loginPhone: loginPhone ?? null },
   );
 }
