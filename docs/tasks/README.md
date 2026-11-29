@@ -63,8 +63,9 @@ Owner's notes:
   "Top-ups"; the Wallet shows the low-balance line. F34b builds them.
 - **PM, 29 Nov 2026 (F31b):** merged into local main 75a228f (not pushed; `format.ts` conflict with F34a: both
   formats kept), contract **0.13.21** (0.13.20 too), `pnpm check` green after `next typegen` (F34a's deleted `/wallet`).
-  Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). Main's full verify
-  runs with F31b and F34a together. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+  Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
+  with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
+  a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
 - **Owner's notes (29 Nov 2026, F34b):** How it works' bid line takes its count from the API; Fairness shows the latest
   published day's code with its date ("the daily verification code"). F34b splits at its plan gate (the lead: ~6 h):
   Help and Report a problem go to F34c (lane B, after F34b); their copy has no source yet and comes with F34c's plan.
