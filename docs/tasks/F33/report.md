@@ -240,3 +240,6 @@ and `checkScreen()`'s self-test number (A2's approved line now carries the copy'
 Runs (29 Nov): `pnpm check` PASS (30 tasks, none cached; miniapp 1,750 tests, `packages/api` 1,678); `pnpm build:mock`
 then `playwright test --project=static e2e/auth.spec.ts` PASS, 38. Not run: the full `pnpm verify` and the
 real-backend smoke (a mock and tests-only fix; no app code changed).
+After merging main (F36's fresh demo account at sign-up, kept beside these rules; 52d8613): `pnpm check` PASS (30 tasks;
+`packages/api` 1,677, miniapp 1,767); `pnpm build:mock` then `playwright test --project=static e2e/auth.spec.ts
+e2e/acceptance.spec.ts` PASS, 44.
