@@ -64,6 +64,8 @@ export default defineConfig({
     {
       command: "pnpm fake-live",
       url: `http://127.0.0.1:${PORTS.fakeLive}/health/${fakeLiveCode()}`,
+      // A stale holder ends Playwright's own at once: the run fails fast, saying "restart pnpm dev".
+      env: { FAKE_LIVE_STRICT: "1" },
       reuseExistingServer: !process.env.CI,
     },
     ...devServer,

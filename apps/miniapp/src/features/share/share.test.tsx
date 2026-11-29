@@ -53,16 +53,26 @@ afterEach(() => vi.useRealTimers());
 
 const signedOut = () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false });
 
-async function open(query: string, prepare: (mock: Mock) => void = () => {}, out = false) {
+async function open(
+  query: string,
+  prepare: (mock: Mock) => void = () => {},
+  out = false,
+  {
+    locale = "en",
+    delay,
+  }: { locale?: "en" | "am"; delay?: (path: string) => Promise<void> | undefined } = {},
+) {
   search = new URLSearchParams(query);
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
   prepare(mock);
   const room = await renderLiveRoom(fake, {
     mock,
     mocked: true,
+    locale,
     copy: PAGE_MESSAGES.drop,
     route: (deps) => <DropDetailRoute api={deps.api} session={deps.session} />,
     ...(out ? { bridge: signedOut } : {}),
+    ...(delay ? { delay } : {}),
   });
   await run(300);
   return { ...room, mock };
@@ -89,7 +99,10 @@ describe("G6 the share sheet (F31 AC 4)", () => {
     const drop = mock.db.drops[lgTv]!;
     const preview = within(sheet()).getByText('LG 55" TV').closest("[data-share-preview]")!;
     expect(text(preview.querySelector("[data-worth]"))).toBe("Prize worth ETB 150,000");
-    expect(text(preview.querySelector("[data-when]"))).toMatch(/ · entry ETB 10$/);
+    // The whole line: the app's date line, then the drop's own entry (review M2).
+    expect(text(preview.querySelector("[data-when]"))).toMatch(
+      /^(Today|Tomorrow|\w{3} \d{1,2}), .+ · entry ETB 10$/,
+    );
     expect(text(preview.querySelector("[data-sharer]"))).toBe(
       `${mock.db.me.handle} shared this with you`,
     );
@@ -112,6 +125,39 @@ describe("G6 the share sheet (F31 AC 4)", () => {
     expect(message.value).not.toContain(mock.db.me.handle);
     // Never the deprecated share read.
     expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/share")).toBe(false);
+  });
+
+  it("the drop's own entry, in en and am; no Prize worth without a reference price (review M1, M2)", async () => {
+    const prepare = (mock: Mock) => {
+      mock.db.drops[lgTv]!.entryFeeSantim = 2500;
+      mock.db.drops[lgTv]!.product.referencePriceSantim = null;
+    };
+    const en = await open(`id=${lgTv}&sheet=share`, prepare);
+    const message = () => (within(sheet()).getByRole("textbox") as HTMLTextAreaElement).value;
+    expect(text(sheet().querySelector("[data-when]"))).toMatch(/ · entry ETB 25$/);
+    expect(message()).toMatch(/\. Entry is ETB 25\.$/);
+    expect(sheet().querySelector("[data-worth]")).toBeNull();
+    expect(text(sheet().querySelector("[data-share-preview]"))).not.toMatch(/worth|ETB 0/);
+    en.view.unmount();
+    await open(`id=${lgTv}&sheet=share`, prepare, false, { locale: "am" });
+    const am = screen.getByRole("dialog", { name: "ይህን ጨረታ ያጋሩ" });
+    expect(text(am.querySelector("[data-when]"))).toMatch(/ · መግቢያ ETB 25$/);
+    expect((within(am).getByRole("textbox") as HTMLTextAreaElement).value).toMatch(
+      /በLG 55" TV ጨረታ አብረን እንጫረት። መግቢያው ETB 25 ነው።$/,
+    );
+  });
+
+  it("no Share until /config answers: the fallback's example host never builds a link (review C1)", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await open(`id=${lgTv}`, () => {}, false, {
+      delay: (path) => (path.endsWith("/config") ? held : undefined),
+    });
+    expect(screen.getByRole("heading", { level: 1, name: 'LG 55" TV' })).toBeInTheDocument();
+    expect(shareButton()).toBeNull();
+    release();
+    await run(300);
+    expect(shareButton()).not.toBeNull();
   });
 
   it("an edited message goes into the targets; emptied, the link alone", async () => {
@@ -166,8 +212,12 @@ describe("G6 the share sheet (F31 AC 4)", () => {
       ["bad host", lgTv, (mock) => void (mock.db.config.links.shareHost = "evil.example/x")],
     ];
     for (const [name, id, prepare] of cases) {
-      const { view } = await open(`id=${id}&sheet=share`, prepare);
+      const { view, mock } = await open(`id=${id}&sheet=share`, prepare);
       await run(300);
+      // Detail itself is there (its title), so the absences below mean something (review Q2).
+      expect(
+        screen.getByRole("heading", { level: 1, name: mock.db.drops[id]!.product.name }),
+      ).toBeInTheDocument();
       expect([name, shareButton()]).toEqual([name, null]);
       expect([name, screen.queryByRole("dialog", { name: "Share this drop" })]).toEqual([
         name,

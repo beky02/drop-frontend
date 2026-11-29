@@ -5,8 +5,9 @@
 // (`share.when`, approved), then who shared it (signed in only, in-app only: O25) and "Opens in telebirr · DROP". Not a
 // link. Every amount is the API's, formatted here.
 import type { Schemas } from "@drop/api";
+import { serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
-import { noBreak } from "@drop/ui";
+import { noBreak, useNow } from "@drop/ui";
 import { safePhoto } from "@drop/ui/kit";
 
 /** The board's drop mark (boards.md §3.4), decorative. */
@@ -21,14 +22,20 @@ function DropMark() {
 export function SharePreview({
   drop,
   sharer,
-  nowMs,
+  serverOffsetMs,
 }: {
   drop: Schemas["DropDetail"];
   /** `Me.handle` when signed in; null signed out (no line). */
   sharer: string | null;
-  /** The server's now, for the date line. */
-  nowMs: number;
+  /** The pong's offset, null before it (the phone's clock until then). */
+  serverOffsetMs: number | null;
 }) {
+  // Its own minute ticker (review Q3): only the open sheet re-renders for the date line.
+  const clientNow = useNow(60_000);
+  const nowMs =
+    clientNow === null
+      ? Date.parse(drop.startAt)
+      : serverNowMs({ clientNowMs: clientNow, serverOffsetMs: serverOffsetMs ?? 0 });
   const t = useT("share");
   const common = useT("common");
   const formatEtb = useFormatEtb();
@@ -43,7 +50,7 @@ export function SharePreview({
           aria-hidden="true"
           className="absolute top-2.5 left-2.5 inline-flex h-6 items-center gap-1.25 rounded-pill bg-white pr-s-3 pl-s-1 text-micro font-bold tracking-[1px] text-text"
         >
-          <span className="flex size-4.5 items-center justify-center rounded-md bg-text">
+          <span className="flex size-4.5 items-center justify-center rounded-sm bg-text">
             <DropMark />
           </span>
           DROP

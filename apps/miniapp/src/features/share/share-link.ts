@@ -18,9 +18,10 @@ export function dropShareUrl(shareHost: string, code: string | null | undefined)
 }
 
 /**
- * Whether G6 shares a drop: an upcoming one (SCHEDULED) with a paid entry — the only drop the approved lines
- * (`share.when` "{when} · entry {entry}", `share.msg` "… Entry is {entry}.") and the V2Share board describe. A live or
- * ended drop has no lines, and a free entry would read "ETB 0" (plan D2; the owner's Q1 pending).
+ * Whether G6 shares a drop: an upcoming one (SCHEDULED) with a paid entry (plan D6). The owner's Q1 (29 Nov 2026): Share
+ * only on a scheduled drop, hidden live, paused, ended and on the result. A free entry has no approved line (`share.when`
+ * "{when} · entry {entry}", `share.msg` "… Entry is {entry}." would read "ETB 0"): no Share for now (the PM, an owner
+ * follow-up).
  */
 export const shareable = (drop: Pick<Schemas["DropDetail"], "status" | "entryFeeSantim">) =>
   drop.status === "SCHEDULED" && drop.entryFeeSantim > 0;

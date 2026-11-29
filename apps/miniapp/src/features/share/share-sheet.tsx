@@ -60,8 +60,8 @@ export interface ShareSheetProps {
   link: string;
   /** `Me.handle` when signed in, null signed out. */
   sharer: string | null;
-  /** The server's now, for the preview's date line. */
-  nowMs: number;
+  /** The pong's offset (null before it): the preview's date line on the server's clock. */
+  serverOffsetMs: number | null;
 }
 
 export function ShareSheet(props: ShareSheetProps) {
@@ -74,7 +74,7 @@ export function ShareSheet(props: ShareSheetProps) {
   );
 }
 
-function ShareBody({ drop, link, sharer, nowMs }: ShareSheetProps) {
+function ShareBody({ drop, link, sharer, serverOffsetMs }: ShareSheetProps) {
   const t = useT("share");
   const detail = useT("detail");
   const formatEtb = useFormatEtb();
@@ -94,13 +94,14 @@ function ShareBody({ drop, link, sharer, nowMs }: ShareSheetProps) {
   const away = { target: "_blank", rel: "noopener noreferrer" } as const;
   return (
     <>
-      <p className="text-caption text-text-3">{t("sub")}</p>
+      {/* Under the title as its sub-line: the kit's header row leaves a gap the board doesn't (design D3). */}
+      <p className="-mt-s-3 text-caption text-text-3">{t("sub")}</p>
       <section aria-labelledby={seeId} className="mt-s-5">
         <h3 id={seeId} className="text-micro font-bold tracking-[0.4px] text-text-3 uppercase">
           {t("seeL")}
         </h3>
-        <div className="mt-s-2">
-          <SharePreview drop={drop} sharer={sharer} nowMs={nowMs} />
+        <div className="mt-s-5">
+          <SharePreview drop={drop} sharer={sharer} serverOffsetMs={serverOffsetMs} />
         </div>
       </section>
       <label className="mt-s-5 flex flex-col gap-s-2 text-caption font-bold text-text">

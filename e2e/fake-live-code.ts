@@ -11,9 +11,12 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** What the server runs or sends: its own file, the live package's code (not its tests), the WS contract. */
+/**
+ * What the server runs or sends: its own file, the ports script, the live package's and core-ts's code (not their tests:
+ * the live package's testing imports core-ts; review Q8, L4), the WS contract. A sync changes `ws-types.ts` (its header
+ * names the version): restart `pnpm dev` after one.
+ */
 export function fakeLiveSources(root = ROOT): string[] {
-  const live = join(root, "packages/live/src");
   const walk = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const path = join(dir, entry.name);
@@ -23,8 +26,10 @@ export function fakeLiveSources(root = ROOT): string[] {
   return [
     join(root, "e2e/fake-live-server.ts"),
     join(root, "e2e/fake-live-code.ts"),
+    join(root, "scripts/ports.mjs"),
     join(root, "contracts/ws-events.schema.json"),
-    ...walk(live),
+    ...walk(join(root, "packages/live/src")),
+    ...walk(join(root, "packages/core-ts/src")),
   ]
     .map((path) => relative(root, path))
     .sort();

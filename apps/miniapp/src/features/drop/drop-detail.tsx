@@ -159,7 +159,8 @@ function Detail({
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [closed, setClosed] = useState<ClosedAnswer | null>(null);
   // G6's link (F31b): signed out too; none for a drop G6 doesn't share or without a code or a bare `shareHost`.
-  const shareLink = shareLinkFor(drop, config.links.shareHost);
+  // Only the server's host: the fallback's example host would hand out a link the server never gave (review C1, Q1).
+  const shareLink = shareLinkFor(drop, config.fromServer ? config.links.shareHost : "");
   const push = useToasts((state) => state.push);
   const queryClient = useQueryClient();
   // What the page shows when an answer comes (a refetch may land while the join is in flight).
@@ -370,6 +371,7 @@ function Detail({
         balanceSantim={balance}
         smsReminders={me.data?.preferences.smsReminders === true}
         nowMs={serverNow ?? Date.parse(drop.startAt)}
+        reminderNowMs={live.serverOffsetMs === null ? null : serverNow}
         busy={join.isPending || join.retryHeld}
         closedNote={saysNothingCharged(closed) ? join_("sheet.closedBody") : null}
         onJoin={() => setSheet("join")}
@@ -383,7 +385,7 @@ function Detail({
           drop={drop}
           link={shareLink}
           sharer={signedIn ? (me.data?.handle ?? null) : null}
-          nowMs={serverNow ?? Date.parse(drop.startAt)}
+          serverOffsetMs={live.serverOffsetMs}
         />
       ) : null}
       {joinable ? (

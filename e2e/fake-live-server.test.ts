@@ -461,11 +461,13 @@ describe("F31b — a stale fake live server is never reused (main's live-socket 
     }
   });
 
-  it("the fingerprint follows the code: the WS contract, the live package and the server itself; never a test file", () => {
+  it("the fingerprint follows the code: the WS contract, the live package, core-ts, the ports script and the server itself; never a test file", () => {
     const sources = fakeLiveSources();
     expect(sources).toContain("contracts/ws-events.schema.json");
     expect(sources).toContain("e2e/fake-live-server.ts");
     expect(sources).toContain("packages/live/src/testing/scripts.ts");
+    expect(sources).toContain("packages/core-ts/src/clock.ts");
+    expect(sources).toContain("scripts/ports.mjs");
     expect(sources.some((path) => path.endsWith(".test.ts"))).toBe(false);
     const read = (changed?: string) => (path: string) =>
       path === changed ? "changed" : readFileSync(join(ROOT, path), "utf8");
@@ -474,6 +476,7 @@ describe("F31b — a stale fake live server is never reused (main's live-socket 
     for (const path of [
       "contracts/ws-events.schema.json",
       "packages/live/src/testing/samples.ts",
+      "packages/core-ts/src/clock.ts",
     ]) {
       expect([path, fakeLiveCode(ROOT, read(path))]).not.toEqual([path, now]);
     }

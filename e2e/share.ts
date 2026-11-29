@@ -7,7 +7,7 @@ import { holdRequests } from "./welcome";
 // states for `checkScreen()`. The sample's LG 55" TV (SCHEDULED, ETB 10 to join): the sheet over Detail signed in and
 // signed out, after Copy link, and over You're in.
 
-export const SHARE_STATES = ["detail", "signed-out", "copied", "joined"] as const;
+export const SHARE_STATES = ["detail", "signed-out", "copied", "copy-failed", "joined"] as const;
 export type ShareState = (typeof SHARE_STATES)[number];
 
 const { lgTv } = FIXTURE_IDS;
@@ -29,14 +29,16 @@ async function outsideTelebirr(page: Page) {
   });
 }
 
-/** The clipboard answers (a headless page has no permission to write): Copy link's own line, not the browser's. */
-async function clipboardWorks(page: Page) {
-  await page.addInitScript(() => {
+/** The clipboard answers, or refuses (a headless page has no permission of its own): Copy link's own line. */
+async function clipboard(page: Page, works: boolean) {
+  await page.addInitScript((works) => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
-      value: { writeText: () => Promise.resolve() },
+      value: {
+        writeText: () => (works ? Promise.resolve() : Promise.reject(new Error("denied"))),
+      },
     });
-  });
+  }, works);
 }
 
 /** Every photo in the viewport has loaded (they come from the mock worker). */
@@ -58,7 +60,7 @@ export async function reachShareState(page: Page, locale: Locale, state: ShareSt
   const copy = MESSAGES[locale];
   await presetLocale(page, locale);
   if (state === "signed-out") await outsideTelebirr(page);
-  if (state === "copied") await clipboardWorks(page);
+  if (state === "copied" || state === "copy-failed") await clipboard(page, state === "copied");
   const code = await codeOf(lgTv);
   const read = state === "joined" ? await holdRequests(page, `/drops/${lgTv}/me`) : null;
   await page.goto(
@@ -86,9 +88,11 @@ export async function reachShareState(page: Page, locale: Locale, state: ShareSt
   await expect(sheet.locator("[data-share-preview]")).toBeVisible();
   if (state === "signed-out") await expect(sheet.locator("[data-sharer]")).toHaveCount(0);
   else await expect(sheet.locator("[data-sharer]")).toBeVisible();
-  if (state === "copied") {
+  if (state === "copied" || state === "copy-failed") {
     await sheet.getByRole("button", { name: copy.share.copy }).click();
-    await expect(sheet.getByRole("status")).toHaveText(copy.detail.copied);
+    await expect(sheet.getByRole("status")).toHaveText(
+      state === "copied" ? copy.detail.copied : copy.detail.shareFailed,
+    );
   }
   await photosLoaded(page);
 }

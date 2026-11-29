@@ -497,7 +497,11 @@ if (process.argv.includes("--listen")) {
         setTimeout(listen, 2000);
       },
     );
-  /** The port's holder: the same code (it serves), or a stale one Playwright won't reuse — say so, on stderr. */
+  /**
+   * The port's holder: the same code (it serves), or a stale one Playwright won't reuse — said on stderr. Started by
+   * Playwright (`FAKE_LIVE_STRICT=1`), a stale holder ends this one at once, so the run fails fast with the cause instead
+   * of waiting out the webServer timeout (the PM); `pnpm dev`'s waits and takes over when the holder stops.
+   */
   const sayWhoHolds = async () => {
     const code = fakeLiveCode();
     const status = await fetch(`http://127.0.0.1:${port}/health/${code}`).then(
@@ -507,8 +511,10 @@ if (process.argv.includes("--listen")) {
     if (status === 409 || status === 404) {
       console.error(
         `[fake-live] port ${port} is held by a fake live server started from older code (a long-running \`pnpm dev\`?): ` +
-          "restart it. Playwright won't reuse it; this one takes over when it stops.",
+          "restart pnpm dev. Playwright won't reuse it.",
       );
+      if (process.env.FAKE_LIVE_STRICT === "1") process.exit(1);
+      console.error("[fake-live] this one takes over when it stops.");
     } else {
       console.log(
         `[fake-live] port ${port} is taken by another fake live server; this one takes over when it stops`,

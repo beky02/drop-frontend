@@ -133,7 +133,6 @@ function redact(body: unknown): unknown {
   return copy;
 }
 
-/** A short fingerprint of a request body: a reused key with another body is refused, without storing the body. */
 /**
  * What a key's replay compares: the request body, except the join's (the contract's "Exception: the join", B20b: its
  * optional tick isn't part of the request, so a retry with the same key gets the stored answer with or without it;
@@ -142,6 +141,7 @@ function redact(body: unknown): unknown {
 const requestPrint = (op: UserOperation, body: unknown) =>
   fingerprint(op === "POST /drops/{dropId}/registrations" ? null : body);
 
+/** A short fingerprint of a request body: a reused key with another body is refused, without storing the body. */
 function fingerprint(body: unknown): string {
   let hash = 0x811c9dc5;
   for (const char of JSON.stringify(body ?? null)) {

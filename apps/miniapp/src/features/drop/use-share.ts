@@ -18,7 +18,9 @@ export function useShareDrop(
   drop: Pick<Schemas["DropDetail"], "code">,
   { api }: { api: ApiClient },
 ) {
-  const shareHost = useConfig(api).links.shareHost;
+  const config = useConfig(api);
+  // Only the server's host, never the fallback's example (review C1).
+  const shareHost = config.fromServer ? config.links.shareHost : "";
   return useCallback(async (): Promise<ShareOutcome> => {
     const url = dropShareUrl(shareHost, drop.code);
     if (!url) return "failed";

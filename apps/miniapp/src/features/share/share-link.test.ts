@@ -27,7 +27,7 @@ describe("dropShareUrl", () => {
   });
 });
 
-describe("shareable (the owner's Q1 pending: the approved lines fit an upcoming, paid drop)", () => {
+describe("shareable (the owner's Q1, 29 Nov: a scheduled drop only; a free one has no approved line)", () => {
   it("a SCHEDULED drop with a paid entry; nothing else", () => {
     expect(shareable({ status: "SCHEDULED", entryFeeSantim: 1000 })).toBe(true);
     expect(shareable({ status: "SCHEDULED", entryFeeSantim: 0 })).toBe(false);

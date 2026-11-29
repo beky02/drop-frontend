@@ -229,9 +229,10 @@ function Joined({
   const router = useRouter();
   const params = useSearchParams();
   const offset = live.serverOffsetMs ?? 0;
-  const now = useNow(60_000);
+  const config = useConfig(api);
   // "Invite a friend" opens G6 at `?sheet=share` (F31b): only with a link (a code and a bare `shareHost`).
-  const shareLink = shareLinkFor(drop, useConfig(api).links.shareHost);
+  // Only the server's host (review C1, Q1).
+  const shareLink = shareLinkFor(drop, config.fromServer ? config.links.shareHost : "");
   const setSharing = (open: boolean) => {
     const query = new URLSearchParams(params.toString());
     if (open) query.set("sheet", "share");
@@ -259,7 +260,12 @@ function Joined({
           <CheckIcon className="size-9" />
         </span>
         <h1 className="mt-s-6 text-h1 text-text">{t("joined.title")}</h1>
-        <Sub smsReminders={smsReminders} startAt={drop.startAt} offset={offset} />
+        <Sub
+          smsReminders={smsReminders}
+          startAt={drop.startAt}
+          offset={offset}
+          offsetKnown={live.serverOffsetMs !== null}
+        />
         <section className="mt-s-7 flex flex-col gap-s-5 self-stretch rounded-lg bg-white p-s-6 text-left">
           <div className="flex items-center gap-s-5">
             <Thumb url={drop.product.imageSmall ?? drop.product.image} />
@@ -318,7 +324,7 @@ function Joined({
           drop={drop}
           link={shareLink}
           sharer={sharer}
-          nowMs={serverNow(now, offset) ?? Date.parse(drop.startAt)}
+          serverOffsetMs={live.serverOffsetMs}
         />
       ) : null}
     </div>
@@ -330,10 +336,13 @@ function Sub({
   smsReminders,
   startAt,
   offset,
+  offsetKnown,
 }: {
   smsReminders: boolean | null;
   startAt: string;
   offset: number;
+  /** The pong's offset has come: until then the reminder promises nothing (review L2). */
+  offsetKnown: boolean;
 }) {
   const t = useT("join");
   const dateLine = useDateLine();
@@ -345,7 +354,7 @@ function Sub({
       {smsReminders === null
         ? null
         : // The SMS only for a join more than 15 minutes before the start (0.13.21).
-          remindsBeforeStart(smsReminders, startAt, server)
+          remindsBeforeStart(smsReminders, startAt, offsetKnown ? server : null)
           ? t("joined.doneSub")
           : t("joined.sub", { when })}
     </p>
