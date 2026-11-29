@@ -29,5 +29,7 @@
   "opensAt": "Joining opens {time}",
   "closed": "Joining has closed",
   "seeResult": "See the result",
-  "signIn": "Log in or sign up"
+  "signIn": "Log in or sign up",
+  "free": "Free",
+  "noteFree": "Joining is free"
 }

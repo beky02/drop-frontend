@@ -10,6 +10,7 @@ import { Button, StickyActionBar } from "@drop/ui/kit";
 import Link from "next/link";
 import { remindsBeforeStart } from "../join/sms-reminder";
 import type { DetailBar as Bar } from "./cta";
+import { isFreeEntry } from "../join/entry-label";
 
 export function DetailBar({
   bar,
@@ -58,10 +59,10 @@ export function DetailBar({
           left={balance}
           button={
             <Button onClick={onJoin} loading={busy}>
-              {t("join", { entry: etb(bar.feeSantim) })}
+              {t("join", { entry: isFreeEntry(bar.feeSantim) ? t("free") : etb(bar.feeSantim) })}
             </Button>
           }
-          note={t("noteOk")}
+          note={isFreeEntry(bar.feeSantim) ? t("noteFree") : t("noteOk")}
         />
       );
     case "joinLive":
@@ -70,7 +71,9 @@ export function DetailBar({
           left={balance}
           button={
             <Button onClick={onJoin} loading={busy}>
-              {t("joinLive", { entry: etb(bar.feeSantim) })}
+              {t("joinLive", {
+                entry: isFreeEntry(bar.feeSantim) ? t("free") : etb(bar.feeSantim),
+              })}
             </Button>
           }
           note={<span className="text-red-text">{t("liveWarn")}</span>}

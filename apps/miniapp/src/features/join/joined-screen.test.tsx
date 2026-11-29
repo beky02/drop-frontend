@@ -5,6 +5,7 @@
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
 import { queryKeys, type Schemas } from "@drop/api";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
+import { messages as joinCopy } from "@drop/i18n/messages/join";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -159,6 +160,26 @@ describe("You're in (C4, F27c AC 2)", () => {
     expect(screen.getByText("Entry paid").parentElement).toHaveTextContent(/^Entry paidETB 15$/);
     expect(screen.queryByText("ETB 10")).toBeNull(); // the drop's own fee
   });
+
+  // The owner (29 Nov 2026; F12c AC 3): a free entry says Free, never "ETB 0" (the lines read from the messages).
+  it.each(["en", "am"] as const)(
+    "a free entry (%s): the row is Entry · Free, never ETB 0",
+    async (locale) => {
+      const j = joinCopy[locale];
+      await open(lgTv, {
+        locale,
+        prepare: (mock) => {
+          mock.db.drops[lgTv]!.entryFeeSantim = 0;
+          joinedIn(mock, lgTv, 0);
+        },
+      });
+      expect(screen.getByText(j.joined.entryFreeL).parentElement).toHaveTextContent(
+        new RegExp(`^${j.joined.entryFreeL}${j.sheet.free}$`),
+      );
+      expect(screen.queryByText(j.joined.paidL)).toBeNull();
+      expect(document.body.textContent).not.toMatch(/ETB[\s\u00a0]0(?![\d.,])/);
+    },
+  );
 
   it("the SMS line only with drop alerts on; otherwise when it starts", async () => {
     await open(lgTv, {

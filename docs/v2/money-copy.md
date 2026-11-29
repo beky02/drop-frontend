@@ -56,6 +56,10 @@ luck, jackpot, win big.
 - **29 Nov 2026, the owner (F34a):** `transactions.rowBids` "Bids {range} · {product}" and `transactions.refundSub`
   ("cancelled · entry + {n} bids", plural) from the V2Wallet board, in F34's copy table (`docs/tasks/F34/copy.md`), checked by
   machine; Amharic to the native review.
+- **29 Nov 2026, the owner (F30e):** Me's prize button and "My wins" row follow `Me.pendingClaim.status` with approved lines
+  (am checked by machine) and the product name as the sub: UNCLAIMED "Claim your prize"; UNREACHABLE "We couldn't reach you"
+  (`states.urTitle`), both with the "1 prize to claim" badge; DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED "Our team will
+  call you" (`claimStatus.c2`); DELIVERY_AGREED, OUT_FOR_DELIVERY "Delivery arranged" (`claimStatus.c3`), no badge.
 - **29 Nov 2026, the owner (F12c, free entry):** a free entry shows "Free" (`ነፃ`) wherever its fee shows, built by script
   from approved lines (checked by machine): Detail "Join · Free" (`home.joinFree`) and "Join live · Free"
   (`dropCard.joinLive` with `{entry}` → Free), "Joining is free" (`detail.rulesFree`), the cost card "Entry Free · bids …"

@@ -14,6 +14,13 @@ passes after it. Not reviewed again is not the same as passed review. Before rea
 **one combined review pass** over these areas: money, live-clock and security reviewers on the files these fixes
 touch. Proposed for F12. Not decided yet.
 
+**Re-reviewed (29 Nov 2026): F12a and F12c.** Every row above, through F40, was re-reviewed on main's code by the
+money, live-clock, quality, security, contract (and design) reviewers: each original BLOCKER and MAJOR still holds, no
+longer applies, or its code is gone; 10 rows closed on proof; none regressed. The verdicts, file:line and guarding test
+per row are in `docs/tasks/F12a/report.md` and `docs/tasks/F12c/report.md`; their MINORs are F12d. Drift corrected by
+F12a: F32a's 298e81a changed app files too (not mock-sample only); F29b's fix is 51f2c6d (01690dd is the report);
+F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-reviewed: the rows after this note.**
+
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |
 | F04d | `f5229fa` | money FAIL (2 blockers), security not cleared | everything after `f5229fa` |
@@ -67,6 +74,8 @@ touch. Proposed for F12. Not decided yet.
 | F36 | spec, quality, design-match (+ part 1's panel) | part 1: 4 MAJORs; part 2: MINORs only | the commits after each panel on `task/F36-acceptance` (to b7fc2ca), each proven red then green; not re-reviewed. Re-review: quality on the V1 removal (`packages/ui`, the unused-key check), design on the renamed live-room landmark and the 22 px state paragraphs |
 | fix auth-retry 0.13.25 | none (a contract follow-up) | the auth mocks' replay per 0.13.25 (a same-key retry after a success mints anew; a 503'd verify counts as a check) | `fix/auth-retry-0.13.25` (merged dda8f10, with F36's fresh sign-up account kept); never reviewed. Re-review: contract on `packages/api/src/mocks/areas/auth/**` |
 | F40 | spec, quality, security | security MINORs (a refused push counted as a page to go back to; the sheet removal's URL) and the panel's others | the commits after the panel on `task/F40-back` (to fa851b4), each proven red then green; not re-reviewed. Re-review: quality and security on `apps/miniapp/src/lib/back*` and the BackBar |
+| F12a | the re-review itself | new MAJORs L1 (the room's resync after a second lobby answer spun forever), Q1 (the config gate's reload loop when the WebView drops the write) | `task/F12-rereview` (merged 6118a19), each proven red then green; not re-reviewed. Re-review: live-clock on `features/live/room-screen.tsx`, quality on `src/config/**` |
+| F12c | the free-entry pass (design, money) | money MAJOR (the result screen still showed "ETB 0") | the free-entry lines across detail, join, wait, result (merged 2099150), each proven red then green; not re-reviewed. Re-review: money on the free-entry branches |
 
 ## 2. Waiting on someone outside this repo
 

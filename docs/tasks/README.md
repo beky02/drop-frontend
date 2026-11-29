@@ -68,6 +68,10 @@ Owner's notes:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
 - **PM, 29 Nov 2026 (contract 0.13.25):** `fix/auth-retry-0.13.25` merged into local main dda8f10 (not pushed), `pnpm check`
   green; A3/A4 already followed 0.13.25's retry rule (six pin tests), the auth mocks now do. Lane A starts F12.
+- **PM, 29 Nov 2026 (F12c):** merged into local main 2099150 (not pushed), `pnpm check` green; its final verify passed with
+  F40 in (static 910, live 31, no flaky; largest route 284 kB). §1 is re-reviewed through F40 (note at its top). A free
+  entry says "Free" everywhere (12 owner-approved lines). Lane A goes on to F12d (the MINORs), then F12b (the owner's
+  phone and telebirr).
 - **PM, 29 Nov 2026 (F40):** merged into local main 3cb9e54 (not pushed), `pnpm check` green; its final verify passed
   first try. Walked in the browser pane on main: all 11 wrong trips now land on the screen they came from, the 4 right
   ones still do, Detail opened first falls back to Home, and the phone's Back after a join shows Detail with no sheet.
@@ -254,7 +258,8 @@ Owner's notes:
 | [F11](F11/spec.md) | Admin app (**on hold until the mini-app is finished**, the owner; its split F11a–F11f and drafts in `F11/parked/`) | — | F01, F03a | blocked |
 | [F12](F12/spec.md) | Hardening (split: F12a done, F12c, F12b) | all | all | in_progress |
 | [F12a](F12a/spec.md) | The combined re-review of BACKLOG §1's BLOCKER fixes (all still hold; two new MAJORs fixed) | — | F36 | done |
-| [F12c](F12c/spec.md) | The re-review's later pass: §1's 28 MAJOR-only rows, plus "Free" for a free entry (lane A) | — | F12a | in_progress |
+| [F12c](F12c/spec.md) | The re-review's later pass (28 §1 rows hold) and "Free" for a free entry everywhere | — | F12a | done |
+| [F12d](F12d/spec.md) | The re-review's MINORs (F12a, F12c and the free-entry pass) (lane A) | — | F12c | in_progress |
 | [F12b](F12b/spec.md) | Devices, telebirr UAT and the real-backend journeys (the owner's phone and telebirr) | all | F12a, F12c | todo |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |

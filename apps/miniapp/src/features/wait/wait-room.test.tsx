@@ -11,6 +11,7 @@ import {
   type FakeLive,
   type LiveStory,
 } from "@drop/live/testing";
+import { messages as waitCopy } from "@drop/i18n/messages/waitingRoom";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { act, fireEvent, screen, within } from "@testing-library/react";
@@ -170,7 +171,9 @@ async function open({
   delay,
   copy,
   bridge,
+  locale,
 }: {
+  locale?: "en" | "am";
   mock?: MockApi;
   bridge?: () => ReturnType<typeof createMockTelebirr>;
   route?: (deps: RouteDeps) => ReactNode;
@@ -184,12 +187,39 @@ async function open({
     route: route ?? ((deps) => <WaitRoute api={deps.api} session={deps.session} />),
     copy: copy ?? PAGE_MESSAGES.wait,
     bridge,
+    ...(locale ? { locale } : {}),
   });
   await run(50); // the drop, the ticket, the socket, the sub, its reply, the first pong
   return app;
 }
 
 describe("C5 — the waiting room from the server's state", () => {
+  // The owner (29 Nov 2026; F12c AC 3): a free entry says Free, never "ETB 0" (the line read from the messages).
+  it.each(["en", "am"] as const)(
+    "a free entry (%s): Get ready's entry row is Entry · Free, never ETB 0",
+    async (locale) => {
+      world();
+      // The socket's snapshot is the free drop's too: no entry, the worst case without it.
+      const paid = story.scheduled(nowS());
+      serve(fake, TV, [
+        story.scheduled(nowS(), {
+          entryFeeSantim: 0,
+          maxSpendSantim: paid.maxSpendSantim - paid.entryFeeSantim,
+        }),
+        youBefore({ entryPaidSantim: 0, spentSantim: 0 }),
+      ]);
+      const mock = joinedMock();
+      mock.db.drops[TV]!.maxSpendSantim -= mock.db.drops[TV]!.entryFeeSantim;
+      mock.db.drops[TV]!.entryFeeSantim = 0;
+      mock.db.myDrops[TV]!.entryPaidSantim = 0;
+      mock.db.myDrops[TV]!.spentSantim = 0;
+      await open({ mock, locale });
+      expect(rowText("entry")).toBe(waitCopy[locale].entryFree);
+      expect(rowText("max")).toMatch(/ETB 158$/); // the server's worst case, without an entry
+      expect(document.body.textContent).not.toMatch(/ETB[\s\u00a0]0(?![\d.,])/);
+    },
+  );
+
   it("the product, the countdown on the server's clock, the people in and Get ready (F29b AC 1)", async () => {
     world(-90_000); // the server's clock is 90 s behind this phone's
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
