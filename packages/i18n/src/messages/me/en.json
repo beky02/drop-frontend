@@ -52,5 +52,6 @@
   "nickSave": "Save",
   "nickBusy": "We're busy right now. Try again in a moment.",
   "nickSaved": "Nickname changed",
-  "logout": "Log out"
+  "logout": "Log out",
+  "logoutSub": "Lost your phone? Help can log you out of every device."
 }

@@ -123,19 +123,23 @@ function Footer({ api }: { api: ApiClient }) {
 
 /**
  * Log out (the board's row under Help; F33a): this tab signs out at once (`signOut()`: the stored session, the user's
- * data, a new identity) and the session gate takes the user from /me to A1. No "Lost your phone?" note (F33a D1).
+ * data, a new identity) and the session gate takes the user from /me to A1. Its "Lost your phone?" note under it.
  */
 function LogOut({ session }: { session: Session }) {
   const t = useT("me");
   return (
-    <button
-      type="button"
-      onClick={() => void session.signOut()}
-      className="mt-[14px] flex min-h-[52px] w-full items-center justify-center gap-s-3 rounded-v2-card bg-white text-v2-body font-bold text-red-text inset-shadow-ring-1 focus-ring active:bg-red-tint"
-    >
-      <LogOutIcon />
-      {t("logout")}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => void session.signOut()}
+        className="mt-[14px] flex min-h-[52px] w-full items-center justify-center gap-s-3 rounded-v2-card bg-white text-v2-body font-bold text-red-text inset-shadow-ring-1 focus-ring active:bg-red-tint"
+      >
+        <LogOutIcon />
+        {t("logout")}
+      </button>
+      {/* The board's note under it (the owner, 29 Nov 2026: back with F34c's Help "Lost your phone?"). */}
+      <p className="mt-s-2 text-center text-micro text-text-3">{t("logoutSub")}</p>
+    </>
   );
 }
 

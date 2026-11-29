@@ -13,7 +13,8 @@ telebirr button only behind its flag); a user who must consent sees the consent 
 ## Doc conflicts and decisions
 - **D1 Copy defaults (asked, 29 Nov; all four approved by the owner the same day, money-copy.md, board ee8d184):** A1's phone button = A2's title "Log in or sign up" / "ይግቡ ወይም ይመዝገቡ"
   (handoff `auth.phTitle`); A1's facts = the handoff's facts 2 and 3 (the "from ETB" one is pending in money-copy);
-  Me's row "Log out" / "ውጣ" (handoff `me.logout`), no "Lost your phone?" note; `flags.otpLogin` false → no phone button.
+  Me's row "Log out" / "ውጣ" (handoff `me.logout`), and since the owner's F34c answers (29 Nov) its "Lost your phone?"
+  note (`me.logoutSub`) under it; `flags.otpLogin` false → no phone button.
   All by script from `docs/handoff/i18n/{en,am}.json`.
 - **D2 A refused refresh signs out** (the lead's fix 4; the PM confirmed, 29 Nov): clear, anonymous, new identity; a protected route then goes to
   `/welcome?next=`. The automatic telebirr sign-in and its limit (AUTO_SIGN_IN) go; `SignInError` stays for A1's

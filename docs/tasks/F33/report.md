@@ -128,3 +128,12 @@ review fixes). Not re-reviewed (the owner's rule for fixes).
 Notes: the security reviewer passed the branch (one MINOR, fixed). The consent view's V1 lines ("right inside
 telebirr", "Cancelled = every birr back") were raised again by design-match: the owner's question, already sent to the
 PM. Me's Log out row has no screenshot of its own (below the fold on `me-*`); its e2e (`auth.spec` Log out) runs it.
+
+## After the review
+- **Merge of main** (c934c1f: F34b with contract 0.13.22, the live-join fix, the owner's copy answers). Conflicts in
+  five files, resolved as unions: `room.test.tsx` (main's live-join test and F33's signed-out room test both kept),
+  `e2e/routes.ts` (main's `redirectFor` and F33's `landsOn`), `e2e/{routes,messages,smoke}.spec.ts` (main's
+  `/me/limits` redirect checked first, then F33's `/signup` → `/login` landing).
+- **The owner's F34c answers** (main e5cfeab): Me's "Lost your phone? Help can log you out of every device." returns
+  under Log out — `me.logoutSub` from the handoff by script, en and am. Proven: me › the lost-phone note under it (the
+  note removed → red).
