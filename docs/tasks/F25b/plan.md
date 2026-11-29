@@ -29,8 +29,8 @@ the chip exactly. F25a's remainder is all on main: it is marked superseded with 
   as the REST fixture; the bids mock's `deadlineAfterBid` calls core-ts `newDeadline` (the boundaries allow `api` →
   `core-ts`; `packages/api/package.json` gets the workspace dependency).
 - **D5 Help from a drop (the owner, via the PM):** the first answer quotes that drop's own entry fee and max
-  (`GET /drops/by-code`'s `DropDetail`: one drop's numbers in one line; asked of the PM, built meanwhile), else the
-  default drop's; a free drop hides the question (F34c's rule); the answer waits for the drop's read (no default first,
+  (`GET /drops/by-code`'s `DropDetail`: one drop's numbers in one line; **confirmed by the PM, 29 Nov 2026**: the line
+  names the opened drop's worst case), else the default drop's; a free drop hides the question (F34c's rule); the answer waits for the drop's read (no default first,
   then a swap).
 - **D6 The demo-money answer:** "Report a problem and choose “My balance or a payment”, or call us. The DROP team can add
   more."; am with the chip's own am pasted by script (`help.cat.PAYMENT`), native-review draft.
