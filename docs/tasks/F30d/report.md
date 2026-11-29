@@ -31,7 +31,7 @@
 |---|---|---|
 | 1 | MET | e3e6627 is drop-backend's 0.13.24 only; `pnpm check` green |
 | 2 | MET | `handlers.test.ts` "GET /me/drops by 0.13.24's rules (F30d)"; `my-drops.test.tsx` "My drops on 0.13.24 (F30d)", "live mode…", "back on the page (focus)…"; `your-drops.test.tsx` result coming, photo, `rowState` overdue |
-| 3 | MET at 7557be8 (before the review fixes); rerun pending | the smoke's "F30d: My drops on drop-backend — the joined drop in Active…, and on Home's Your drops" ✓ at 7557be8; drop-backend's stack is down after the machine's restart (29 Nov ~18:27): rerun when its PM says it's back |
+| 3 | MET | the smoke rerun on the final code (dbde986, after drop-backend's restart, 29 Nov 19:24): 18 passed with F32b left out (the seed winner's daily code cap, the PM's word) — "F30d: My drops on drop-backend — the joined drop in Active from GET /me/drops (0.13.24), and on Home's Your drops" ✓ |
 | 4 | MET | `e2e/my-drops.spec.ts` every state + `result-coming`, en + am, `checkScreen()` |
 | 5 | MET | the final `pnpm verify` below |
 
@@ -106,4 +106,3 @@ kept-order, topup-sheet, handle-sheet; each passed alone, 47 and 234 tests), and
 - A selector on the shared ticker so a card re-renders only when its overdue verdict flips (Q3).
 - The LIVE pill and 0:00 capsule beside "result coming" (D2): a design call.
 - F30b's L6 (Paused chip, needs a label), C3, M3/M4/C2/D7–D9.
-- The smoke's F30d step: rerun after the review fixes once drop-backend is back.
