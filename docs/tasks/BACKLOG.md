@@ -55,9 +55,15 @@ touch. Proposed for F12. Not decided yet.
 | F28a | the six-reviewer panel | MAJOR M1/Q1/L2, D1, D2, L1, S1/D3 and MINORs | `7b247ee`, `2bcd5b8`, `72223ca` (the bid toast once per answer; the leader block's own lead; the feed's 48 px link; the live join into the room with its toast), proven, not re-reviewed. Merged back after the revert via the revert-of-revert `7760db2` |
 | F29b | the six-reviewer panel | BLOCKERs S1=M2 (max spend missing), L1 (a stale moved start beat the snapshot), 1 more; MAJORs Q1, Q2 and 3 more | `01690dd`, each proven red then green; **three BLOCKER fixes not re-reviewed** (the owner's rule). Re-review: money, live-clock, quality on `features/wait/**` |
 | F32a | `2f8487d` | contract BLOCKERs C1–C3 (sample notices contradicting the sample), MAJORs | `298e81a` and the commits after, proven red then green; **three BLOCKER fixes not re-reviewed** (the owner's rule); they were mock-sample only, no app code |
+| F34a | the six-reviewer panel | money BLOCKER (a signed-out visitor saw "ETB 0"), MAJORs (the refund fold's entry claim, "Verified by SMS" without `Me.verification`, the fold's exact-text test, the three draft lines) | `bd7e35c`, each proven red then green; **a BLOCKER fix not re-reviewed** (the owner's rule). Re-review: money on `features/wallet/**`, `features/transactions/**` |
 
 ## 2. Waiting on someone outside this repo
 
+- [ ] **drop-backend, the smoke's seed winner:** F32b's claim test gets 429 RATE_LIMITED ("too many codes for this
+  number") on the seed winner's SMS code request, since every lane's smoke uses that one number (F34a's smoke, 29 Nov
+  2026). Needs a dev-only exemption or a per-run seed number from drop-backend; until then that one smoke test can fail.
+- [ ] **The owner, F34a copy (MINOR, shipped as is):** `docs/tasks/F34/copy.md` questions 3–5: `rowDemo` on every
+  demo credit or the server's label; phase 1's empty history without "Top-ups"; `money.demoLow` on H1.
 - [x] **The owner, design: three contrast calls before [F24](F24/spec.md) builds the kit** (`F21a` follow-ups). Decided 26 Nov 2026, built by F24: avatar-2 and avatar-4 darkened to reach 4.5:1 with white initials as drawn; a darker token for icons and placeholders that carry meaning (decorative icons keep `muted`); focus as an outer offset outline visible on any surface, field borders at 3:1.
   avatar initials (white on `avatar-2` 4.18:1, `avatar-4` 4.23:1: AA only as large text, the boards draw 12–14 px): a
   larger initial or darker colours; `muted` under 3:1 as an icon colour (`stage` 2.91, `line-soft` 2.89) and 3.29:1 as
