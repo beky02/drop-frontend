@@ -66,6 +66,11 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **Owner's notes (29 Nov 2026, F36's acceptance pass):** a signed-out visitor on Detail gets a "Log in or sign up"
+  button (`auth.phTitle`) → Welcome, then back to the drop; Get started's practice step ticks once a practice round is
+  finished on this phone, and the card hides at 2 of 2; the live room shows "You were outbid while away" on return
+  from the background (the handoff's en, am to the native review); the 1-minute reminder stays out (the contract has
+  the 15-minute one). Lane B builds the first three in F36.
 - **PM, 29 Nov 2026 (contract 0.13.24):** drop-backend's B22b part 1 (6f05447) serves `GET /me/drops` and answers
   request 021 (`MyDropRow.product.image`). New task F30d syncs it and moves My drops and Home's strip onto the real
   route; lane A takes it after F38 (lane B's F36 doesn't sync).

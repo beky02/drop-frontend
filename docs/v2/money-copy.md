@@ -56,6 +56,8 @@ luck, jackpot, win big.
 - **29 Nov 2026, the owner (F34a):** `transactions.rowBids` "Bids {range} · {product}" and `transactions.refundSub`
   ("cancelled · entry + {n} bids", plural) from the V2Wallet board, in F34's copy table (`docs/tasks/F34/copy.md`), checked by
   machine; Amharic to the native review.
+- **29 Nov 2026, the owner (F36):** "You were outbid while away" (06-acceptance §9's new copy; en approved, am to the
+  native review); Detail's signed-out button reuses `auth.phTitle` "Log in or sign up". No money line.
 - **29 Nov 2026, the owner (F35, practice):** the handoff's practice lines as written, en and am (checked by machine
   against the handoff): `liveRoomEdgeCases.practiceBanner`, `prodSubPractice`, `bidPractice`, `practiceStatus`,
   `hintPractice`, `spendPractice` (its "10" → `{maxBids}` from `config.defaultDrop`, by script), `introTitle`,
