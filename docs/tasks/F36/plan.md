@@ -35,6 +35,15 @@ where every route has its heading.
   15–10 min and one SMS at T−15).
 - **D7 The owner's, listed, not blocking:** the Amharic native review (every `TODO(am-review)` draft in the tasks'
   copy records; none in the shipped messages), any CLAUDE.md rule still unamended.
+- **D6a The owner's answers (29 Nov 2026, via the PM, board fc2e4b6):** (1) Get started's practice step ticks once a
+  round is finished on this phone (a local flag the practice result sets, through `state/storage.ts`), the card goes at
+  2 of 2 and Home reads as a return; no new copy. (2) "You were outbid while away": en from 06-acceptance §9, am drafted
+  TODO(am-review); once, after the room's resync, only if leading when the page hid and outbid by the server's state
+  now. (3) A signed-out visitor on Detail: the bar's "Log in or sign up" (the board's `phTitle`, pasted by script) →
+  `/welcome/?next=<the drop's path>`. (4) The two-line check: BACKLOG. (5) The share preview and `/d/<code>`:
+  drop-backend B23. (6) The 1-minute reminder: out. The mock sign-up making a new account: fine. My drops against the
+  real backend: F30d (contract 0.13.24 not synced here; `features/my-drops/**`, `your-drops.tsx`, `home-data.ts` left
+  to it).
 - **D8 Budget:** `.size-limit.js` already measures every exported route; its limit goes from 300 to 290 kB (the gate).
 - **D9 Spec fixes (the lead):** a11y-i18n and perf-budget are tests now (the owner, 26 Nov), perf-budget only for
   +3 kB or a route over 290; the TODO grep is `packages/i18n/src/messages` without admin; `owns` adds
@@ -54,17 +63,32 @@ where every route has its heading.
 
 ## Screens and states
 Every state already has its `checkScreen()` shots (the V2 tasks); new: the journey's `acceptance-{welcome,phone,code,
-profile,home-first,home,join,joined,waiting,live,result,claim}-{en,am}`.
+profile,home-first,home,join,joined,waiting,live,result,claim,visitor-detail}-{en,am}` (the last: a signed-out
+visitor's Detail bar, D6a 3). The practice tick's 2 of 2 is Home as a return (`home-returning`); the outbid-while-away
+line is the shared toast (its look shot by the toast's own states), its hide-and-return proven by `room.test.tsx`.
 
 ## Files
 `e2e/acceptance.spec.ts`; `packages/api/src/mocks/areas/auth/{handlers.ts,handlers.test.ts}`; the tests and fixes in
 D5; `.size-limit.js`; `deploy/nginx/miniapp.conf`; `docs/tasks/F36/**`. Part 2's files after F38.
 
+### Outside the spec's `owns` (for the PM to check against lane A)
+- `packages/api/src/mocks/areas/auth/{handlers.ts,handlers.test.ts}`: the mock's sign-up makes the new account (D4;
+  approved by the PM).
+- Tests only: `features/{auth/login-screen,auth/code-screen,home/home-screen,wallet/wallet,claim/claim,bid-log/bid-log}
+  .test.tsx` (D5's proofs).
+- `features/live/{room-screen.tsx,room.test.tsx,use-outbid-away.ts}`: the leading announcement (D5) and outbid while
+  away (D6a 2).
+- `features/practice/{practice-done.ts,practice-room.tsx,practice-room.test.tsx}`, `features/home/{get-started.tsx,
+  get-started.test.tsx}`, `state/storage.ts` (one new `StoreKey`, `drop.practiceDone.v1`): the practice tick (D6a 1).
+  Not `your-drops.tsx` or `home-data.ts` (F30d's).
+- `features/drop/{detail-bar.tsx,drop-detail.tsx,drop-detail.test.tsx}`: the signed-out bar (D6a 3).
+- `packages/i18n/src/messages/{dropDetail,live}/{en,am}.json`: `dropDetail.signIn`, `live.outbidAway` (`copy.md`).
+
 ## Acceptance criteria → tests
 | AC | proof |
 |---|---|
 | 1 | report.md's table: every box of §1–§6, §8, §9 with its test or screenshot, or "out" with its decision |
-| 2 | `e2e/acceptance.spec.ts` en and am, its 24 screenshots |
+| 2 | `e2e/acceptance.spec.ts` en and am, its 26 screenshots |
 | 3 | part 2: the greps, the unused-key check, `RoutePlaceholder` gone or its reason |
 | 4 | `pnpm size` at 290 kB, each route printed with its change since F35 |
 | 5 | axe in every `checkScreen()`; the TODO and banned-word greps; no pending money key shown in phase 1 |

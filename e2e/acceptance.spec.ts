@@ -1,8 +1,10 @@
 // F36 AC 2: the V2 journey by the handoff's own steps (06-acceptance), in en and am at 360×800, a `checkScreen()` at each
 // step (axe, targets, the screenshot). Two halves, because "Run a drop" (the sim) resets the mock to its sample data and
 // user (F06h D1): a new account can't carry into it. The first half signs a new number up and ends on Home's first
-// visit; the second plays a drop on the fake live server as the sample user, from Home to the claim.
+// visit; the second plays a drop on the fake live server as the sample user, from Home to the claim. A third: a
+// signed-out visitor on a drop link logs in from Detail's bar and lands back on that drop (the owner, 29 Nov 2026).
 import { expect, type Page } from "@playwright/test";
+import { FIXTURE_IDS, OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { checkScreen } from "./check-screen";
 import { bridgeIs, NEW_NUMBER } from "./auth";
 import { screenUse, test } from "./fixtures";
@@ -116,6 +118,32 @@ for (const locale of LOCALES) {
       await expect(page).toHaveURL(new RegExp(`/claim/\\?id=${LIVE_DROP}`));
       await expect(page.getByRole("heading", { name: copy.claimConfirm.heading })).toBeVisible();
       await checkScreen(page, testInfo, { name: "acceptance-claim", locale });
+    });
+
+    test(`acceptance-visitor-${locale}: a drop link signed out → Log in or sign up → signed in, back on the drop`, async ({
+      page,
+    }, testInfo) => {
+      const copy = MESSAGES[locale];
+      const drop = `/drop/?id=${FIXTURE_IDS.lgTv}`;
+      await presetLocale(page, locale);
+      await bridgeIs(page, "outside");
+      await page.goto(drop);
+      const signIn = page.getByRole("link", { name: copy.dropDetail.signIn });
+      await expect(signIn).toBeVisible();
+      await checkScreen(page, testInfo, { name: "acceptance-visitor-detail", locale });
+
+      await signIn.click();
+      // The way back is this drop's own link (its share code when it has one, as Detail's other links).
+      await expect(page).toHaveURL(/\/welcome\/\?next=%2Fdrop%2F%3F/);
+      const back = new URL(page.url()).searchParams.get("next")!;
+      await page.getByRole("link", { name: copy.auth.phone }).click();
+      await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(OWN_PHONE.slice(4));
+      await page.getByRole("button", { name: copy.auth.send }).click();
+      await expect(h1(page)).toHaveText(copy.auth.cdTitle);
+      await page.getByRole("textbox").fill(RIGHT_CODE); // the sample user's number: signed in
+      await expect(page).toHaveURL(new RegExp(`${escape(back)}$`));
+      await expect(h1(page)).toHaveText('LG 55" TV');
+      await expect(page.getByRole("link", { name: copy.dropDetail.signIn })).toHaveCount(0);
     });
   });
 }
