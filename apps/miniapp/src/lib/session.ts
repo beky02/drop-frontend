@@ -5,6 +5,7 @@
 // token that may have been used is never sent again (the contract's Sessions rule, F05d).
 import { ApiError, toProblem, unwrap, type ApiClient, type ApiProblem } from "@drop/api";
 import { TelebirrError, type TelebirrBridge } from "@drop/telebirr";
+import { abortOverdue } from "./answer-by";
 
 /** The one storage key for the session: `{ accessToken, refreshToken, consentRequired }`. */
 export const SESSION_STORAGE_KEY = "drop.session";
@@ -29,15 +30,31 @@ export interface SessionSnapshot {
 }
 
 export interface Session {
-  /** Starts the session once: the stored one, or a sign-in through telebirr. Later calls return the same promise. */
+  /**
+   * Starts the session once: the stored one, else none (`anonymous`: phase 1 signs in with the phone, F33). Inside the
+   * mock telebirr it signs in through it instead (`insideTelebirr`). Later calls return the same promise.
+   */
   start(): Promise<void>;
+  /**
+   * A session the phone login got (verify's SIGNED_IN, signup's 201; F33b/F33c): stored, and a new identity (F02d).
+   * Throws if `value` isn't a session (nothing changes).
+   */
+  signIn(value: unknown): void;
+  /**
+   * Log out (F33): this tab forgets the session at once — the stored tokens, the previous user's data (a new identity),
+   * signed out — then `POST /auth/logout` with the refresh token, bounded; a refusal or no answer changes nothing more.
+   * Resolves once the logout request has ended.
+   */
+  signOut(): Promise<void>;
+  /** A1's telebirr button (`flags.telebirrLogin`): a sign-in with a new telebirr code. Never rejects. */
+  signInWithTelebirr(): Promise<void>;
   /** The access token for a request; waits for a sign-in or refresh in progress. Null without a session. */
   getToken(): Promise<string | null>;
   /** The API client's fetch: on a 401, one shared refresh, then the same request once more with the new token. */
   fetch(request: Request): Promise<Response>;
   /**
-   * After a failed sign-in ("Try again"): sign in again with a new code. While a sign-in runs it is that one: no second
-   * code (F02e). Never rejects.
+   * After a failed telebirr sign-in ("Try again"): sign in again with a new code. While a sign-in or a refresh runs it
+   * is that one: no second code, no second identity (F02e, F05e Q5). Never rejects.
    */
   retry(): Promise<void>;
   /** After `POST /me/consent` answers 204 (F02c). */
@@ -73,6 +90,13 @@ export interface SessionOptions {
   storage: () => Storage | undefined;
   /** The network: globalThis.fetch. */
   send: (request: Request) => Promise<Response>;
+  /**
+   * The mock world's (a mock build and the tests: a user inside the mock telebirr, F33a D3): the session signs in
+   * through the bridge by itself, at start without a stored session and when a refresh is refused (a hand-over in one
+   * step, limited by AUTO_SIGN_IN). A live phase-1 build never does: it starts anonymous, a refused refresh signs out,
+   * and the phone login signs in (F33a D2).
+   */
+  insideTelebirr?: boolean;
 }
 
 /** How long each step of the session may take (F05d plan H1): a wait for a token always ends. */
@@ -87,9 +111,8 @@ export const SESSION_TIMING = {
 } as const;
 
 /**
- * How often the session may ask telebirr by itself (F05e G2, the user's decision): after a spent token or a refused
- * refresh, at most `max` times in any `windowMs` (one access token's lifetime). Past that: the sign-in error, whose
- * "Try again" is the user's. That one and the page's first sign-in don't count, and nothing but time clears the count.
+ * Inside telebirr (`insideTelebirr`), the session asks telebirr by itself at most `max` times in `windowMs` (by
+ * `performance.now()`): after that, the sign-in error and "Try again" (a server that keeps refusing never loops).
  */
 const AUTO_SIGN_IN = { max: 3, windowMs: 15 * 60_000 } as const;
 
@@ -185,7 +208,7 @@ export function createSession(options: SessionOptions): Session {
   let tokens: Tokens | null = null;
   /**
    * The refresh token in `tokens` was sent and may have been used (F05d H2): it is never sent again and never stored,
-   * so a reload can't send it either. The next 401 signs in instead (signInAgain).
+   * so a reload can't send it either. The next 401 ends the session instead (sessionEnded).
    */
   let refreshSpent = false;
   /** When the session last asked telebirr by itself (`performance.now()`), within AUTO_SIGN_IN's window. */
@@ -205,7 +228,7 @@ export function createSession(options: SessionOptions): Session {
 
   /**
    * A hand-over to another identity begins (F02d D3): a new number, unless the current one hasn't settled. That covers
-   * the first sign-in, and the later steps of the same hand-over (clear(), then signIn(), then adopt()), so one
+   * the first sign-in, and the later steps of the same hand-over (clear(), then a sign-in, then adopt()), so one
    * hand-over changes it once, at its start: the previous identity's socket and data go while signing in.
    */
   const handOver = () => {
@@ -318,8 +341,8 @@ export function createSession(options: SessionOptions): Session {
     return null;
   }
 
-  /** A sign-in that hands over as it begins: the page's first, "Try again", and after a refused refresh. */
-  async function signIn(): Promise<string | null> {
+  /** A telebirr sign-in that hands over as it begins: A1's button, "Try again", the mock world's first. */
+  async function signInWithBridge(): Promise<string | null> {
     handOver();
     publish({ status: "signing-in", consentRequired: false });
     return settle(await askTelebirr());
@@ -343,7 +366,13 @@ export function createSession(options: SessionOptions): Session {
     return promise;
   };
 
-  /** Counts an automatic sign-in if the limit allows one more (G2). */
+  /** Signed out, as a new identity: Log out, and a session that ended in phase 1 (F33a). */
+  function sessionOver(): null {
+    clear();
+    publish({ status: "anonymous", consentRequired: false });
+    return null;
+  }
+
   function mayAutoSignIn(): boolean {
     const now = performance.now();
     autoSignIns = autoSignIns.filter((at) => now - at < AUTO_SIGN_IN.windowMs);
@@ -353,24 +382,24 @@ export function createSession(options: SessionOptions): Session {
   }
 
   /**
-   * This session is over (a refused refresh, or a 401 with the refresh token spent). It hands over before telebirr is
-   * asked, never after: money reads "the identity still holds" as "no sign-in has begun" (F04d; F05e's review found a
-   * second payable top-up otherwise). At the limit: the sign-in error, whose "Try again" is the user's.
+   * This session is over (a refused refresh, or a 401 with the refresh token spent). Phase 1 signs out: a protected page
+   * then sends the user to `/welcome?next=` (F33a D2). Inside the mock telebirr it signs in again in the same hand-over,
+   * within AUTO_SIGN_IN, else the sign-in error.
    */
-  async function signInAgain(): Promise<string | null> {
+  async function sessionEnded(): Promise<string | null> {
+    if (!options.insideTelebirr) return sessionOver();
     clear();
-    if (mayAutoSignIn()) return signIn();
+    if (mayAutoSignIn()) return signInWithBridge();
     fail("failed");
     return null;
   }
 
   /**
    * The token to retry with after a 401 for `used`: the current one if a refresh already replaced `used`, else
-   * one shared refresh. A refresh refused with a 401 signs in again through telebirr; one that gets no answer throws
-   * (the request fails as NETWORK, G3 / C10); any other answer keeps the request's 401. After those two the token is
-   * spent unless the answer says it wasn't used (429, 503 with Retry-After), and the next 401 signs in instead of
-   * refreshing: that 401 also proves the network is back, so a blip while offline doesn't replace the screen (F05d H2).
-   * Both sign-ins are limited (AUTO_SIGN_IN).
+   * one shared refresh. A refresh refused with a 401 ends the session (sessionEnded: signed out in phase 1, F33a D2); one that gets no answer
+   * throws (the request fails as NETWORK, G3 / C10); any other answer keeps the request's 401. After those two the token
+   * is spent unless the answer says it wasn't used (429, 503 with Retry-After), and the next 401 ends the session instead
+   * of refreshing: that 401 also proves the network is back, so a blip while offline doesn't replace the screen (F05d H2).
    */
   function renew(used: string): Promise<string | null> {
     if (tokens && tokens.accessToken !== used) return Promise.resolve(tokens.accessToken);
@@ -383,7 +412,7 @@ export function createSession(options: SessionOptions): Session {
   async function refresh(): Promise<string | null> {
     const current = tokens;
     if (!current) return null;
-    if (refreshSpent) return signInAgain();
+    if (refreshSpent) return sessionEnded();
     // Spent from the moment it is sent: out of storage first, so a reload meanwhile can't send it again.
     refreshSpent = true;
     write(null);
@@ -395,8 +424,14 @@ export function createSession(options: SessionOptions): Session {
           authApi.POST("/auth/refresh", { body: { refreshToken: current.refreshToken }, signal }),
         noAnswer,
       );
+      const next = response.ok ? sessionOf(data) : null;
+      // Logged out, or someone signed in, while it ran (F33a): its answer was the previous session's. It never signs
+      // back in, and its new refresh token is revoked.
+      if (tokens !== current) {
+        if (next && next.refreshToken !== current.refreshToken) void revoke(next.refreshToken);
+        return null;
+      }
       if (response.ok) {
-        const next = sessionOf(data);
         // A 2xx without a session, or with the single-use token just sent, may have used it: it stays spent (C1).
         if (!next || next.refreshToken === current.refreshToken) return null;
         adopt(next, "refresh");
@@ -409,13 +444,27 @@ export function createSession(options: SessionOptions): Session {
         return null;
       }
     } catch (error) {
+      if (tokens !== current) return null; // the session it was for is over (F33a)
       if (toProblem(error).code === "NETWORK") throw error; // it may have been used: it stays spent
       return null; // a body that couldn't be read: the same
     }
-    // The contract's only refusal here is the 401 (expired, revoked or reused): this session is over. Forget it
-    // before asking telebirr again. Anything else keeps the session for now, with its refresh token spent.
+    // The contract's only refusal here is the 401 (expired, revoked or reused): this session is over. Anything else
+    // keeps the session for now, with its refresh token spent.
     if (!("status" in problem) || problem.status !== 401) return null;
-    return signInAgain();
+    return sessionEnded();
+  }
+
+  /** `POST /auth/logout`, bounded; whatever it answers, or none, changes nothing here. */
+  async function revoke(refreshToken: string): Promise<void> {
+    try {
+      await within(
+        SESSION_TIMING.authRequestMs,
+        (signal) => authApi.POST("/auth/logout", { body: { refreshToken }, signal }),
+        noAnswer,
+      );
+    } catch {
+      // No answer: this tab has signed out all the same; the server lets the token expire.
+    }
   }
 
   return {
@@ -425,7 +474,11 @@ export function createSession(options: SessionOptions): Session {
           const saved = readStored(storage);
           if (saved) return adopt(saved, "new");
           write(null); // a malformed value is discarded
-          await signIn();
+          if (options.insideTelebirr) {
+            await signInWithBridge();
+            return;
+          }
+          publish({ status: "anonymous", consentRequired: false });
         })(),
       );
       return starting;
@@ -454,22 +507,46 @@ export function createSession(options: SessionOptions): Session {
       if (!issued.has(used)) return response;
       const token = await renew(used);
       if (!token || !issued.has(used)) return response;
-      // Its caller gave up meanwhile (a deadline): never sent late. `clone()` may not carry the signal (F04e A2).
+      // Its caller gave up meanwhile (a deadline): never sent late (F04e A2). A deadline whose timer a hidden page
+      // throttled is checked on its own clock first (F04f SEC1).
+      abortOverdue();
       if (request.signal.aborted) {
         throw request.signal.reason ?? new DOMException("The request was aborted", "AbortError");
       }
-      again.headers.set("Authorization", `Bearer ${token}`);
-      return send(again);
+      // With the original signal: `clone()` may not carry it, and an abort must still cancel the resend (F04f SEC2).
+      const resend = new Request(again, { signal: request.signal });
+      resend.headers.set("Authorization", `Bearer ${token}`);
+      return send(resend);
     },
 
     retry() {
-      // One sign-in at a time (F02e): a retry while one runs is that sign-in, never a second telebirr code or a
-      // second new identity.
-      const attempt = snapshot.status === "signing-in" && inFlight ? inFlight : track(signIn());
+      // One sign-in at a time (F02e): a retry while a sign-in or a refresh runs is that one, never a second telebirr
+      // code or a second new identity (F05e Q5).
+      const attempt = inFlight ?? track(signInWithBridge());
       return attempt.then(
         () => undefined,
         () => undefined,
       );
+    },
+
+    signIn(value) {
+      const session = sessionOf(value);
+      if (!session) throw new Error("not a session");
+      adopt(session, "new");
+    },
+
+    async signOut() {
+      const current = tokens;
+      if (!current) return; // no session here: nothing to forget, no new identity
+      const spent = refreshSpent;
+      sessionOver();
+      // A token that may have been used is never sent again (the contract's Sessions rule): nothing to revoke here. A
+      // refresh in flight revokes what it gets back (refresh()).
+      if (!spent) await revoke(current.refreshToken);
+    },
+
+    signInWithTelebirr() {
+      return this.retry();
     },
 
     markConsented() {

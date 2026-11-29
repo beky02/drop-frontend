@@ -25,7 +25,11 @@ vi.mock("../src/lib/api", async (importOriginal) => {
     pay: async () => "success" as const,
     close: () => {},
   };
-  const app = actual.createAppApi({ baseUrl: MOCK_BASE_URL, loadBridge: async () => bridge });
+  const app = actual.createAppApi({
+    baseUrl: MOCK_BASE_URL,
+    loadBridge: async () => bridge,
+    insideTelebirr: true, // the mock world (F33a D3)
+  });
   return { ...actual, api: app.api, session: app.session, apiReady: app.ready };
 });
 

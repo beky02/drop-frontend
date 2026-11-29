@@ -18,9 +18,13 @@ telebirr button only behind its flag); a user who must consent sees the consent 
 - **D2 A refused refresh signs out** (the lead's fix 4): clear, anonymous, new identity; a protected route then goes to
   `/welcome?next=`. The automatic telebirr sign-in and its limit (AUTO_SIGN_IN) go; `SignInError` stays for A1's
   telebirr button (flag on) only.
-- **D3 The mock world:** "inside telebirr" (the mock bridge's `isInTelebirr()`) = a stored session: `test/app.ts`,
-  `test/live-room.tsx` and `lib/mocks.ts` seed the mock's session (the tokens the mock accepts) before the app starts, so
-  every signed-in test keeps its meaning; "outside telebirr" stays the way a test is signed out.
+- **D3 The mock world** (changed while building, 29 Nov): `createSession`'s `insideTelebirr`, set only by the mock
+  build (`lib/api.ts`'s mock branch) and the test harnesses (`test/app.ts`, `test/live-room.tsx`, the tests that call
+  `createAppApi` themselves): the user is inside the mock telebirr, which signs them in at start and again in a
+  hand-over (V1's way, AUTO_SIGN_IN kept as its loop guard). Seeding a stored session instead would have turned every
+  hand-over test (52 of them) into "signed out, then signed in": two identities where they assert one. A live build
+  leaves it off: it starts anonymous, a refused refresh signs out (D2), and the phone signs in. Phase 1's rules have
+  their own tests on a stored session reloaded with it off. "Outside telebirr" stays the way a test is signed out.
 - **D4 SEC1's seam:** `answerBy` keeps its open deadlines; `abortOverdue()` aborts every controller whose deadline has
   passed on the monotonic clock; the session calls it right before the 401 resend, and the request's following signal
   then reads aborted (the existing check refuses to send late). SEC2: the resend is `new Request(again, { signal:
@@ -31,7 +35,9 @@ telebirr button only behind its flag); a user who must consent sees the consent 
 
 ## Design
 - `lib/session.ts`: `start()` (restore, else anonymous), `signIn(session)`, `signOut()`, `signInWithTelebirr()` (A1's
-  button), `retry()` joins any work in flight; `refresh()`'s 401 → sign out; SEC1/SEC2 in `fetch`.
+  button), `retry()` joins any work in flight; `refresh()`'s 401 → sign out; SEC1/SEC2 in `fetch`. A refresh that
+  answers after a logout or a phone sign-in is dropped (never signs back in or out), and a new refresh token it got is
+  revoked with `POST /auth/logout`.
 - `lib/answer-by.ts`: the open-deadline registry, `abortOverdue()`.
 - `lib/query-client.ts`: SEC3.
 - `lib/session-gate.tsx`: the protected list, `/welcome?next=`, consent routing, signed-in on `/welcome` → next or `/`.
@@ -52,7 +58,8 @@ telebirr button only behind its flag); a user who must consent sees the consent 
 
 ## Files
 `lib/{session.ts,session.test.ts,session-gate.tsx,session-gate.test.tsx,query-client.ts,answer-by.ts,api.ts,mocks.ts}`,
-`test/{app.ts,live-room.tsx,screen.tsx}`, `features/auth/**`, `features/welcome/**` (the V1 screen goes),
+`test/{app.ts,live-room.tsx,screen.tsx}`, `lib/query-client.test.ts` (SEC3, new), and outside `owns` for D3's one-line
+`insideTelebirr: true` only: `lib/token-wait.test.tsx`, `app/providers.test.tsx`, `app/providers-slots.test.tsx`, `features/auth/**`, `features/welcome/**` (the V1 screen goes),
 `features/me/**` (the row), `app/welcome/page.tsx`, `lib/page-messages.ts`, `routes.ts` (the /welcome row),
 `i18n/messages/{auth,welcome,me}/*`, `mocks/areas/auth/**`, `e2e/{auth.spec.ts,auth.ts,welcome.spec.ts,welcome.ts,
 session.spec.ts,routes.ts,check-screen.ts}`; any e2e or test that leaned on the automatic sign-in (listed in the report).
