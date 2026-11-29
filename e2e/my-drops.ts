@@ -13,6 +13,7 @@ export const MY_DROPS_STATES = [
   "active",
   "leading",
   "zero-bid",
+  "result-coming",
   "moved",
   "finished",
   "finished-more",
@@ -28,20 +29,27 @@ export type Ctx = { request: APIRequestContext; testInfo: TestInfo };
 
 const { galaxy, lgTv, won, cancelled, noWinner } = FIXTURE_IDS;
 
-/** The Galaxy A17 on the fake live server: the room for a player in it, the lobby for one who isn't. */
-async function scriptSocket(page: Page, ctx: Ctx, joined: boolean) {
+/**
+ * The Galaxy A17 on the fake live server: the room for a player in it, the lobby for one who isn't; `overdue`, a room
+ * whose clock has run out with the result not in yet (F30d, 0.13.24).
+ */
+async function scriptSocket(page: Page, ctx: Ctx, joined: boolean, overdue = false) {
   const scope = scopeFor(ctx.testInfo);
   await useLiveScope(page, scope);
   const live = fakeLive(ctx.request, scope);
   await live.reset();
   const story = liveStory({ dropId: galaxy, startedAtMs: Date.now() - 2_200_000 });
-  await live.reply(galaxy, [joined ? story.snapshot(3411, 2200) : story.lobby(3412, 2200)]);
+  await live.reply(galaxy, [
+    joined
+      ? story.snapshot(3411, 2200, overdue ? { deadlineAt: story.at(2199) } : {})
+      : story.lobby(3412, 2200),
+  ]);
 }
 
 export async function reachMyDropsState(page: Page, locale: Locale, state: MyDropsState, ctx: Ctx) {
   const copy = MESSAGES[locale].myDrops;
   const finished = state === "finished" || state === "finished-more" || state === "forfeited";
-  await scriptSocket(page, ctx, !state.startsWith("empty"));
+  await scriptSocket(page, ctx, !state.startsWith("empty"), state === "result-coming");
   await presetLocale(page, locale);
   if (state === "error" || state === "offline") {
     await page.addInitScript(
@@ -76,6 +84,10 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
         tv.postponedFromStartAt = new Date(Date.parse(tv.startAt) - 86_400_000).toISOString();
       }
       if (state === "leading") db.leaders[ids.galaxy] = db.me.handle;
+      // F30d: the live drop's clock ran out, its result not in yet: "result coming", no Bid back.
+      if (state === "result-coming") {
+        db.drops[ids.galaxy]!.deadlineAt = new Date(Date.now() - 2_000).toISOString();
+      }
       if (state === "zero-bid") {
         // In the live drop, no bid yet: "0 of 10 bids used", the entry spent, Enter live drop (review D4).
         const mine = db.myDrops[ids.galaxy]!;
@@ -117,10 +129,12 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
   } else {
     await expect(page.getByRole("article").first()).toBeVisible();
   }
+  if (state === "result-coming") await expect(page.getByText(copy.resultComing)).toBeVisible();
   if (
     state === "active" ||
     state === "leading" ||
     state === "zero-bid" ||
+    state === "result-coming" ||
     state === "moved" ||
     state === "empty-live"
   ) {
