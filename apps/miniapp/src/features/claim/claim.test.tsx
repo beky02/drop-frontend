@@ -243,6 +243,24 @@ describe("H4: one key per tap (rule 5; F32b AC 1)", () => {
     expect(new Set(after).size).toBe(2);
   });
 
+  // F41: the claim's keyed write resends the busy answer (503 INTERNAL + Retry-After, 0.13.22's KeyBusy) like the others.
+  it("a busy 503 goes again once after its Retry-After, with the same key, and lands (F41)", async () => {
+    const page = await open("/claim", (mock) => {
+      phoneAccount(mock);
+      mock.handlers.unshift(mock.scenario("claim:INTERNAL", { once: true, retryAfterS: 2 }));
+    });
+    fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
+    await run(600);
+    fireEvent.click(confirm());
+    await run(1_000);
+    expect(claimWrites(page.sent)).toHaveLength(1); // not before its Retry-After
+    await run(1_500);
+    const keys = claimWrites(page.sent).map((request) => request.idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+    expect(page.claim().status).not.toBe("UNCLAIMED"); // the resend landed
+  });
+
   it("an answer ends the action: after NAME_LOCKED the next tap is a new key", async () => {
     const page = await open("/claim", (mock) => {
       phoneAccount(mock);

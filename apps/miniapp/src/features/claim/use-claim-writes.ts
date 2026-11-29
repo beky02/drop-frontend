@@ -4,11 +4,10 @@ import {
   isOutcomeUnknown,
   newIdempotencyKey,
   postCallback,
+  keyedWriteResendDelayMs,
   postClaim,
   queryKeys,
-  rateLimitDelayMs,
-  shouldRetryMutation,
-  shouldRetryRateLimited,
+  resendKeyedWrite,
   toProblem,
   type ApiClient,
   type ClaimBody,
@@ -28,9 +27,9 @@ type Status = Schemas["Claim"]["status"];
  * Both resends the contract allows: the first, once, when no answer came (a same-key retry replays the stored answer,
  * 0.11.0), and once after a short 429. The same variables, so the same key.
  */
-const retry = (failures: number, error: unknown) =>
-  shouldRetryMutation(failures, error) || shouldRetryRateLimited(failures, error);
-const retryDelay = (_failures: number, error: unknown) => rateLimitDelayMs(error) ?? 0;
+// F41's one rule: once, with the same key, after no answer, a short 429 or the busy 503 (0.13.22's KeyBusy).
+const retry = resendKeyedWrite;
+const retryDelay = keyedWriteResendDelayMs;
 
 /** A coded answer that changed nothing because of where the claim stands, or who asks: read the claim again. */
 const rereads = (error: unknown) => {
