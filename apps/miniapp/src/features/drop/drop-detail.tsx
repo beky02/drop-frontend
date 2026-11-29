@@ -28,7 +28,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
-import { dropHref } from "../../lib/links";
+import { dropHref, helpHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
@@ -361,6 +361,8 @@ function Detail({
           <SupportRow
             code={drop.code ?? drop.id}
             sub={t("problemSub")}
+            // Help names the drop the report is about (I5, F34c).
+            helpHref={helpHref(drop.code)}
             navigate={(href) => router.push(href)}
           />
         </div>

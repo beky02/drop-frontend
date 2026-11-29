@@ -1,4 +1,4 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.22) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.23) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -201,6 +201,9 @@ export type You = Base & {
   dailyLimitSantim: number;
   monthSpentSantim: number;
   monthlyLimitSantim: number;
+  /**
+   * A break or self-exclusion still running, as GET /me breakUntil. While safer play is off one doesn't stop a bid, so the bidder's own you after a bid can carry it too (B20c)
+   */
   breakUntil: string | null;
 };
 /**

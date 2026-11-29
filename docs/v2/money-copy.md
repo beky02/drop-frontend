@@ -56,6 +56,17 @@ luck, jackpot, win big.
 - **29 Nov 2026, the owner (F34a):** `transactions.rowBids` "Bids {range} · {product}" and `transactions.refundSub`
   ("cancelled · entry + {n} bids", plural) from the V2Wallet board, in F34's copy table (`docs/tasks/F34/copy.md`), checked by
   machine; Amharic to the native review.
+- **29 Nov 2026, the owner (F35, practice):** the handoff's practice lines as written, en and am (checked by machine
+  against the handoff): `liveRoomEdgeCases.practiceBanner`, `prodSubPractice`, `bidPractice`, `practiceStatus`,
+  `hintPractice`, `spendPractice` (its "10" → `{maxBids}` from `config.defaultDrop`, by script), `introTitle`,
+  `introBody`, `introGo`; `resultStates.pBody`, `pRealEntry`, `pRealBids`, `pRealMax` (values from `config.defaultDrop`),
+  `pReal`, `pAgain`; `practice.dReal` with the approved `howItWorks.costEntry`/`costBids`/`costMax` rows. New, en
+  approved, am to the native review: the quiz's wrong tap "Not quite. Meron bid after them, so Meron's bid was the last
+  one before 0:00." Stories: only "how" ships; its sample `story.saraBid` drops "· ETB 3" (`practice.w2` "Sara bids").
+  The consent view sends `config.consent.currentVersion` (request 009) and keeps only V2's lines.
+  Later the same day: a bot-won practice result, title "A bot won this one", body "A bot's bid was the last one when the
+  clock hit zero. Bid after the bots to win." (en approved, am to the native review); a signed-out player shows as
+  "You" · "እርስዎ" (the handoff's `liveRoom.you` without its brackets, checked by machine).
 - **29 Nov 2026, the owner (F34c, I5 Help):** the F6Help board's five questions word for word, with only `{entry}` and
   `{max}` from `/config`'s `defaultDrop` in the first ("The {entry} entry fee and bid fees are what let us give the
   product to the winner. The most one drop can cost you is {max}."); a 6th "Lost your phone?" · "Report a problem and

@@ -280,7 +280,15 @@ export const ROUTES = [
     task: "F34b",
     needsDrop: false,
   },
-  { path: "/help", titleKey: "help", frames: ["F6Help"], task: "F34", needsDrop: false },
+  {
+    path: "/help",
+    titleKey: "help",
+    // The BackBar's h1 in every state, the exported HTML's included (F34c).
+    headingKey: "help.title",
+    frames: ["F6Help"],
+    task: "F34",
+    needsDrop: false,
+  },
 ] as const satisfies readonly MiniappRoute[];
 
 export type RoutePath = (typeof ROUTES)[number]["path"];

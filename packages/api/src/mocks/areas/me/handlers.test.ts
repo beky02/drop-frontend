@@ -285,3 +285,43 @@ describe("GET /me/drops' pages and outcomes (F30b)", () => {
     });
   });
 });
+
+describe("safer play off (0.13.23, B20c): PUT /me/limits and POST /me/break (mock)", () => {
+  it("answer 409 FLAG_OFF and change nothing while /config's flags.saferPlay is false", async () => {
+    mock.db.config.flags.saferPlay = false;
+    const before = structuredClone({
+      limits: mock.db.me.limits,
+      breakUntil: mock.db.me.breakUntil,
+    });
+    const limits = await api.PUT("/me/limits", {
+      params: { header: idempotencyHeader(newIdempotencyKey()) },
+      body: { dailyLimitSantim: 20000 },
+    });
+    expect(limits.response.status).toBe(409);
+    expect(limits.error).toMatchObject({ code: "FLAG_OFF" });
+    const pause = await api.POST("/me/break", {
+      params: { header: idempotencyHeader(newIdempotencyKey()) },
+      body: { duration: "24h" },
+    });
+    expect(pause.response.status).toBe(409);
+    expect(pause.error).toMatchObject({ code: "FLAG_OFF" });
+    expect({ limits: mock.db.me.limits, breakUntil: mock.db.me.breakUntil }).toEqual(before);
+  });
+
+  it("a key's answer stored while it was on still replays once it is off; a new key is refused", async () => {
+    mock.db.config.flags.saferPlay = true;
+    const key = newIdempotencyKey();
+    const send = (header = key) =>
+      api.POST("/me/break", {
+        params: { header: idempotencyHeader(header) },
+        body: { duration: "24h" },
+      });
+    const first = await send();
+    expect(first.response.status).toBe(200);
+    mock.db.config.flags.saferPlay = false;
+    const again = await send();
+    expect(again.response.status).toBe(200);
+    expect(again.data).toEqual(first.data);
+    expect((await send(newIdempotencyKey())).response.status).toBe(409);
+  });
+});

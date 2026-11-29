@@ -111,6 +111,14 @@ describe("roomState (F28a AC3)", () => {
     expect(on.limitsLink).toBe(true);
   });
 
+  it("safer play off: spend counted above both limits (0.13.23, B20c) holds nothing and says nothing", () => {
+    const over = { todaySpentSantim: 45_000, monthSpentSantim: 250_000 };
+    const off = player(room({ saferPlay: false }, over));
+    expect(off.button).toEqual({ state: "back", feeSantim: 1000, bidNumber: 5 });
+    expect(off.today).toBeNull();
+    expect(off.limitsLink).toBe(false);
+  });
+
   it("the today line (safer play on): from 80 % of the daily limit near, from 100 % at; none below or with safer play off", () => {
     const today = (saferPlay: boolean, todaySpentSantim: number) =>
       player(room({ saferPlay }, { todaySpentSantim })).today;

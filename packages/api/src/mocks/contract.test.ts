@@ -211,6 +211,9 @@ const drop = (dropId: string) => ({ params: { path: { dropId } } });
  */
 const DEFAULT_STATE: Partial<Record<UserOperation, () => void>> = {
   "PATCH /me/handle": () => delete mock.db.myDrops[FIXTURE_IDS.galaxy],
+  // 0.13.23 (B20c): the limits and the break are written only with safer play on (phase 1 has it off: 409 FLAG_OFF).
+  "PUT /me/limits": () => void (mock.db.config.flags.saferPlay = true),
+  "POST /me/break": () => void (mock.db.config.flags.saferPlay = true),
 };
 
 /** Sends an operation's request (its area's REQUESTS row by default) and returns the raw answer it got. */
@@ -761,12 +764,11 @@ describe("state-driven answers", () => {
     ],
     [
       "limits: raised (pending)",
-      // Lowered first: the maximums are the defaults, so only a lowered limit can be raised.
-      () =>
-        void Object.assign(mock.db.me.limits, {
-          dailyLimitSantim: 20000,
-          monthlyLimitSantim: 150000,
-        }),
+      // Lowered first: the maximums are the defaults, so only a lowered limit can be raised. Safer play on (0.13.23).
+      () => {
+        mock.db.config.flags.saferPlay = true;
+        Object.assign(mock.db.me.limits, { dailyLimitSantim: 20000, monthlyLimitSantim: 150000 });
+      },
       "PUT /me/limits",
       (c) =>
         c.PUT("/me/limits", {
@@ -778,11 +780,28 @@ describe("state-driven answers", () => {
     ],
     [
       "break: self-exclusion, 6 months",
-      () => {},
+      () => void (mock.db.config.flags.saferPlay = true),
       "POST /me/break",
       (c) => c.POST("/me/break", { params: { header: key() }, body: { duration: "6m" } }),
       200,
       null,
+    ],
+    [
+      // 0.13.23 (B20c): safer play off (phase 1) refuses the change.
+      "limits: safer play off",
+      () => void (mock.db.config.flags.saferPlay = false),
+      "PUT /me/limits",
+      (c) => c.PUT("/me/limits", { params: { header: key() }, body: { dailyLimitSantim: 20000 } }),
+      409,
+      "FLAG_OFF",
+    ],
+    [
+      "break: safer play off",
+      () => void (mock.db.config.flags.saferPlay = false),
+      "POST /me/break",
+      (c) => c.POST("/me/break", { params: { header: key() }, body: { duration: "24h" } }),
+      409,
+      "FLAG_OFF",
     ],
     [
       "ledger: in Amharic",

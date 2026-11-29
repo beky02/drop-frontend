@@ -14,7 +14,7 @@ import { GenericError } from "../../components/generic-error";
 import { api as appApi } from "../../lib/api";
 import { ROUTES } from "../../routes";
 import { ShellLink } from "../../shell/shell-link";
-import { useDefaultDrop, type DefaultDrop } from "./use-default-drop";
+import { useDefaultDrop, type DefaultDrop } from "../../config/use-default-drop";
 
 /** The phases the board draws in red: the clock's last stretch. */
 const RED_PHASES: ReadonlySet<string> = new Set(["FINAL", "LAST"]);

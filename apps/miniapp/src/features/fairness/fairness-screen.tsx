@@ -5,12 +5,12 @@
 // code is published once the day is over in Addis (from 00:05 the next day, contract), so the page reads the latest day
 // that can be out, yesterday, and names it (the owner, 29 Nov 2026): found, not out yet, or failed. Public reads only.
 import { dailyRootQuery, type ApiClient } from "@drop/api";
-import { toEthiopian } from "@drop/core-ts";
-import { useFormatDate, useLocale, useT } from "@drop/i18n";
+import { useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { BackBar, Button, Skeleton } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { useAddisDate } from "../../lib/addis-date";
 import { api as appApi } from "../../lib/api";
 import { ShellLink } from "../../shell/shell-link";
 import { addisDay } from "./fairness-view";
@@ -168,21 +168,6 @@ function Latest({ api }: { api: ApiClient }) {
       <p className="text-caption text-text-3">{t("codeNote")}</p>
     </div>
   );
-}
-
-/** An Addis `YYYY-MM-DD` as "Nov 28" in en, the Ethiopian month and day in am (as H2's days, F34a). */
-function useAddisDate() {
-  const common = useT("common");
-  const locale = useLocale();
-  const formatDate = useFormatDate();
-  return (key: string) => {
-    // Noon in Addis: the same calendar day whatever the formatter's zone.
-    const noon = `${key}T09:00:00.000Z`;
-    if (locale !== "am") return formatDate(noon, "day");
-    const [year, month, day] = key.split("-").map(Number) as [number, number, number];
-    const eth = toEthiopian({ year, month, day });
-    return `${common(`ethMonth.${eth.month}` as "ethMonth.1")} ${eth.day}`;
-  };
 }
 
 function ShieldIcon() {

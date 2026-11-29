@@ -19,6 +19,7 @@ import { messages as dropDetail } from "@drop/i18n/messages/dropDetail";
 import { messages as fairness } from "@drop/i18n/messages/fairness";
 import { messages as dropCard } from "@drop/i18n/messages/dropCard";
 import { messages as drops } from "@drop/i18n/messages/drops";
+import { messages as help } from "@drop/i18n/messages/help";
 import { messages as home } from "@drop/i18n/messages/home";
 import { messages as howItWorks } from "@drop/i18n/messages/howItWorks";
 import { messages as join } from "@drop/i18n/messages/join";
@@ -87,6 +88,8 @@ export const PAGE_MESSAGES = {
   howItWorks: { howItWorks },
   /** `/fairness`: I2 (F34b; F31a moved the drop log to `/drop/bids`). */
   fairness: { fairness },
+  /** `/help`: I5 (F34c). */
+  help: { help },
   /** Every placeholder page (`RoutePlaceholder`, `IdRoute`) until its screen is built: V1's three and F21c's 23. */
   placeholder: { placeholder },
   /** `/practice`, `/practice/quiz`, `/practice/done`: B3 (F35); Done's "In a real drop" reads How it works' cost rows. */
