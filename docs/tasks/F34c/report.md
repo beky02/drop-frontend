@@ -30,6 +30,9 @@
 | live build | PASS 31 (`/help` boots without the mocks) | `playwright test --project=live e2e/live-build.spec.ts` |
 | e2e | PASS 214 (info with I5's 8, routes, messages, smoke × en, am) | `pnpm build:mock && playwright test --project=static e2e/{info,routes,messages,smoke}.spec.ts` |
 | after the copy answers, 0.13.23 and the review fixes | PASS: `pnpm check` (miniapp 1,575, api 1,652, ui 785, live 237, core-ts 179, config 59, i18n 36, telebirr 15); build; size `/help` 266.54 kB, `/me/limits` 265.97, the largest `/drop/live` 282.54; live build 31; e2e 244 (info with I5's 10, routes, messages, smoke, settings with the mock's safer play on) | the same, plus `e2e/settings.spec.ts` |
+| **final `pnpm verify`** (main 3000639 merged: F33's login and session) | PASS at b2067cd: miniapp 1,694, api 1,655, ui 785, live 237, core-ts 179, config 59, i18n 36, telebirr 15, root 183; live build 31; static e2e 854 (no retries); dev 2. An earlier final verify (380b956, before F33) passed too: static 816 | `pnpm verify` under the lock |
+| final size | PASS: `/help` 268.78 kB; the largest `/drop/live` 284.48 kB (F33's session code on every route) | `pnpm size` (in verify) |
+| real-backend smoke | 17 passed, 1 failed. F34c's new step passes: Help from the live drop's code, the report's 201 and its case on Sent, the app's key replayed with the expected body (the drop's id) giving the stored case, and `PUT /me/limits` 409 `FLAG_OFF` with safer play off (0.13.23). The failure is F32b's claim: 429 RATE_LIMITED on the seed winner's SMS code (known) | `make seed-drop`, then `DROP_PORT_BASE=4173 pnpm smoke` |
 | fee literals | none: `grep -nE "ETB 10\|ETB 168\|\b168\b\|\b1000\b\|16800\|\b10\b"` over `features/help/*.ts*` (not the tests) finds only `size-10`, the contract's 10 receipts and seconds to ms | grep |
 
 ## Self-review
@@ -114,6 +117,11 @@ C1 (the typed receipts) is proven by the type check: an extra field fails `satis
 | F6Help | sent | `help-sent-en.png` | `help-sent-am.png` | kit's sheet; the case id whole on its line |
 | F6Help | error (busy after the resend) | `help-error-en.png` | `help-error-am.png` | kit's sheet; the line above Try again |
 
+After the final verify's first run (380b956): drop-backend's dev `/config` serves a placeholder support number
+(`+2519XXXXXXXX`), which SEC1's fix would have dialled as `+2519`: a number with anything but phone characters now hides
+Call us (`support-links.test`, proven). F33 merged on main (3000639): a visitor's row goes to A1 with `next` back to
+Help and its drop (two tests, proven).
+
 ## Review findings
 Panel: spec-verifier, quality-reviewer, design-match, money-reviewer, contract-keeper, security-reviewer (verdicts on
 349bab7–9d9f02f: spec PASS, quality FAIL, design PASS, money PASS, contract FAIL, security PASS). Fixes in ef859df and
@@ -155,7 +163,10 @@ Five copies of the busy-503 delay now exist (join, bid, limits, rename, help): o
 - **Call us alone takes the row** while `/config` has no chat link (today's).
 
 ## Gaps
-- **Not re-reviewed:** the review fixes (ef859df, a55251a), the 0.13.23 sync (cfbced7) and its mock change (7b60c21).
+- **Not re-reviewed:** the review fixes (ef859df, a55251a), the 0.13.23 sync (cfbced7) and its mock change (7b60c21),
+  the placeholder number and the smoke step (cbc02d5), the visitor's `next` (b2067cd).
+- **Lane A's file:** `lib/session.test.ts` got one line (the mock's safer play on for its sample `PUT /me/limits`);
+  it merged cleanly with F33.
 - **Receipts:** "1 bid attached" in `help-filled` comes from the mock's B23b receipts; today's server sends none, so
   nothing is attached and the line isn't shown (tested).
 - **Q2's dropMe failure** shares the drop's failed state (receipts aren't served yet, so it can't happen today).
