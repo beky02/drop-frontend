@@ -225,6 +225,13 @@ touch. Proposed for F12. Not decided yet.
 
 - [ ] **drop-backend B23 (F36's acceptance §5, §9):** the share card's link-preview image and the `/d/<code>` web page
   (og: meta on the share page) are drop-backend's, not the app's.
+- [ ] **→ lane A after F30d: sync 0.13.25 + the sign-in retry check** (drop-backend main cda591f, B21h part A; wording
+  only). `POST /auth/otp/verify` and `POST /auth/signup` answer a same-key repeat while the first runs with 503
+  `INTERNAL` + `Retry-After`; a same-key retry after a first that **succeeded** mints a fresh session or sign-up token
+  and voids the held one, so never retry once the first answer arrived; a double send with both 200/201 and 503 keeps
+  the 200/201. A sign-up that failed 409/422 leaves the token usable; a token another key used answers 400. A 503'd
+  verify counts as a check (429), never a wrong try. Check F33's A3/A4 retry logic and the auth mocks' 503 against it.
+  Request 020 stays `accepted` until B21j (the leave, the top-up).
 - [ ] **→ F30d: sync 0.13.24** (drop-backend main 6f05447, B22b part 1): `GET /me/drops` served (session, not consent);
   `MyDropRow.product.image` required (request 021 answered); 422 on another tab's, malformed or >200-char cursor;
   B22b's other rows now read B22d; a new B25 pending row `MyDropRow.postponedFromStartAt`. A 0.13.23 API answers 404,
