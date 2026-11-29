@@ -185,6 +185,11 @@ test.describe("en (motion on)", () => {
         `<div style="overflow:hidden;width:100px;height:30px"><p style="position:fixed;top:300px;left:0;white-space:nowrap">${LONG}</p></div>`,
         "fixed",
       ],
+      // `overflow` doesn't apply to an inline box: it cuts nothing (the bid log's "Verified · number hidden").
+      [
+        `<p style="width:340px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Verified · number hidden</span></p>`,
+        "an inline box",
+      ],
     ]) {
       await page.setContent(html(body));
       expect(await failures(page, testInfo), why).toEqual([]);
@@ -197,6 +202,10 @@ test.describe("en (motion on)", () => {
     const LONG = "Join this drop for the price shown here";
     for (const [body, why] of [
       [`<button style="width:80px">${LONG}</button>`, "button"],
+      [
+        `<button style="display:inline-flex;justify-content:center;width:80px;min-height:48px">${LONG}</button>`,
+        "the kit's centred button",
+      ],
       [
         `<a href="/x" style="display:flex;justify-content:center;width:80px;min-height:48px">${LONG}</a>`,
         "a link drawn as a button",
@@ -218,6 +227,11 @@ test.describe("en (motion on)", () => {
       [
         `<a href="/x" style="display:block;width:150px"><h2>Title</h2><p>${LONG}, and it wraps over several lines inside a card.</p></a>`,
         "a card link",
+      ],
+      // A row that is a button (H2's folded rows, Help's chat card): content from the start, not a centred label.
+      [
+        `<button style="display:flex;width:200px;min-height:48px;align-items:center;text-align:start"><span><b>Bids #1–4 · Galaxy A17</b><br>Yesterday, 12:08 AM · four bids</span></button>`,
+        "a row button",
       ],
     ]) {
       await page.setContent(html(body));

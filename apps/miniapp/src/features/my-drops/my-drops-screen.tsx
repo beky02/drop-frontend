@@ -423,14 +423,15 @@ function FinishedCard({ row }: { row: Row }) {
       <div className="flex gap-s-5">
         <Thumb url={row.product.imageSmall ?? row.product.image} size="lg" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-s-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-s-2 gap-y-s-1">
             <span
               className={`inline-flex h-6 shrink-0 items-center rounded-pill px-s-3 text-micro font-bold whitespace-nowrap ${chip.tone}`}
             >
               {chip.text}
             </span>
-            {/* The chip stays one line (its Amharic is long: review D1); the date gives way. */}
-            <span className="min-w-0 truncate text-micro text-text-3">{dateLine(at, now)}</span>
+            {/* The chip stays one line (its Amharic is long: review D1); a date with no room beside it goes under it,
+                whole (nothing is cut off: F39). */}
+            <span className="text-micro whitespace-nowrap text-text-3">{dateLine(at, now)}</span>
           </div>
           <p className="mt-s-1 truncate text-v2-body font-bold text-text">{row.product.name}</p>
           {line ? <p className="mt-0.5 text-caption text-text-3 tabular-nums">{line}</p> : null}

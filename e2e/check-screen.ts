@@ -271,7 +271,8 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
   for (const box of seen) {
     const style = getComputedStyle(box);
     const [clipX, clipY] = [clips(style.overflowX), clips(style.overflowY)];
-    if (!clipX && !clipY) continue;
+    // `overflow` doesn't apply to an inline box (its computed value still says hidden, and its client box is 0 wide).
+    if ((!clipX && !clipY) || style.display === "inline" || style.display === "contents") continue;
     const outer = box.getBoundingClientRect();
     const inner = {
       left: outer.left + box.clientLeft,
@@ -298,17 +299,22 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
     }
   }
 
-  // Labels wrap to two lines at most (06-acceptance §8; F39): a button, tab, radio, nav link or a link drawn as a
-  // button (centred flex, as the kit's Button) counts the rows its visible text takes. A card or row link isn't a label.
-  const LABELS =
-    "button, [role=button], [role=tab], [role=radio], [role=menuitem], [role=option], nav a[href]";
-  const buttonLike = (el: Element) => {
-    if (!(el instanceof HTMLAnchorElement) || !el.href) return false;
+  // Labels wrap to two lines at most (06-acceptance §8; F39): a tab or a nav link, and a button, radio, menu item,
+  // option or link drawn as a label (its content centred, as the kit's Button and chips are) counts the rows its
+  // visible text takes. A row or a card that is a button or a link (content from the start: a title over its lines,
+  // H2's folded rows, Help's chat card) isn't a label.
+  const ALWAYS_LABELS = "[role=tab], nav a[href]";
+  const CONTROLS = "button, [role=button], [role=radio], [role=menuitem], [role=option], a[href]";
+  const centred = (el: Element) => {
     const style = getComputedStyle(el);
-    return /flex/.test(style.display) && style.justifyContent === "center";
+    return /flex/.test(style.display)
+      ? /(^|\s)center$/.test(style.justifyContent)
+      : style.textAlign === "center";
   };
+  const labelLike = (el: Element) =>
+    el.matches(ALWAYS_LABELS) || (el.matches(CONTROLS) && centred(el));
   for (const control of seen) {
-    if (!(control.matches(LABELS) || buttonLike(control))) continue;
+    if (!labelLike(control)) continue;
     if (control.matches(demoTab)) continue;
     const rows: { top: number; bottom: number }[] = [];
     for (const node of textNodes(control)) {
