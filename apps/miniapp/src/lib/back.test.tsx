@@ -76,12 +76,46 @@ describe("the record", () => {
     expect(record.canGoBack()).toBe(false);
   });
 
-  it("an entry the app didn't write (from before it loaded) never counts as in-app", async () => {
-    window.history.pushState({ host: "telebirr" }, "", "/");
-    record = createBackHistory(window);
-    window.history.pushState({ __NA: true }, "", "/me/");
-    await traverse(() => window.history.go(-2));
+  it("a push the browser refused (a SecurityError, a flood it dropped) adds nothing behind the page (review SEC1)", () => {
+    const real = window.history.pushState;
+    let refuse: "throw" | "drop" = "throw";
+    window.history.pushState = function refused(...args: Parameters<History["pushState"]>) {
+      if (refuse === "throw") throw new DOMException("too many", "SecurityError");
+      void args; // dropped without a word, as Chrome's flood protection does
+    };
+    try {
+      record = createBackHistory(window);
+      expect(() => window.history.pushState({ __NA: true }, "", "/drops/")).toThrow("too many");
+      expect(record.canGoBack()).toBe(false);
+      refuse = "drop";
+      window.history.pushState({ __NA: true }, "", "/drops/");
+      expect(record.canGoBack()).toBe(false);
+    } finally {
+      record?.dispose();
+      record = null;
+      window.history.pushState = real;
+    }
+  });
+
+  it("an entry the app didn't write (from before it loaded) never counts as in-app; a new count starts there (review Q2, Q5)", async () => {
+    window.history.pushState({ host: "telebirr" }, "", "/host-page");
+    window.history.pushState({ host: "telebirr" }, "", "/drop/?code=DR-7K2Q9");
+    record = createBackHistory(window); // the visit starts on the third entry
+    await traverse(() => window.history.back()); // onto the host's own entry, behind the start
+    expect(window.history.state).toMatchObject({ host: "telebirr" });
     expect(record.canGoBack()).toBe(false);
+    window.history.pushState({ __NA: true }, "", "/me/");
+    expect(record.canGoBack()).toBe(true);
+  });
+
+  it("a sign-in page is never a page to go back to: the gate replaced the last step with the page signed in to (review Q1)", () => {
+    record = createBackHistory(window);
+    window.history.pushState({ __NA: true }, "", "/welcome/?next=%2Fdrop%2Flive%2F");
+    window.history.pushState({ __NA: true }, "", "/login/?next=%2Fdrop%2Flive%2F");
+    window.history.replaceState({ __NA: true }, "", "/drop/live/?id=x"); // the gate's replace(next)
+    expect(record.canGoBack()).toBe(false);
+    window.history.pushState({ __NA: true }, "", "/me/wallet/");
+    expect(record.canGoBack()).toBe(true);
   });
 });
 
@@ -96,7 +130,7 @@ function BackButton({ fallback }: { fallback: `/${string}` }) {
 
 describe("useBack", () => {
   it("in-app page behind: the router's back, not the fallback", () => {
-    backHistory();
+    backHistory()!.restart();
     window.history.pushState({ __NA: true }, "", "/drop/?code=DR-7K2Q9");
     render(<BackButton fallback="/" />);
     fireEvent.click(screen.getByText("Back"));
@@ -105,9 +139,8 @@ describe("useBack", () => {
   });
 
   it("opened first: the fallback in the page's place", async () => {
-    const app = backHistory()!;
-    // Back to the visit's first page, as after a deep link.
-    while (app.canGoBack()) await traverse(() => window.history.back());
+    // The page the user is on is the visit's first, as after a deep link.
+    backHistory()!.restart();
     render(<BackButton fallback="/me/drops/" />);
     fireEvent.click(screen.getByText("Back"));
     expect(router.replace).toHaveBeenCalledWith("/me/drops/");
@@ -115,8 +148,11 @@ describe("useBack", () => {
   });
 
   it("a modified click (a new tab) is left to the browser", () => {
+    backHistory()!.restart();
+    window.history.pushState({ __NA: true }, "", "/drops/");
     render(<BackButton fallback="/" />);
-    fireEvent.click(screen.getByText("Back"), { ctrlKey: true });
+    // The default (a new tab) is left alone: the click isn't cancelled.
+    expect(fireEvent.click(screen.getByText("Back"), { ctrlKey: true })).toBe(true);
     expect(router.back).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -153,6 +189,19 @@ describe("dropSheetFromUrl", () => {
     expect(`${window.location.pathname}${window.location.search}`).toBe("/drop/?code=DR-7K2Q9");
     expect(window.history.state).toMatchObject({ __NA: true, tree: "t" });
     expect(window.history.length).toBe(before);
+  });
+
+  it("a path that starts with // stays this page's (never read as another host; review SEC2)", () => {
+    window.history.replaceState(
+      { __NA: true },
+      "",
+      `${window.location.origin}//drop/?code=DR-7K2Q9&sheet=join`,
+    );
+    expect(window.location.pathname).toBe("//drop/");
+    expect(() => dropSheetFromUrl()).not.toThrow();
+    expect(`${window.location.origin}${window.location.pathname}${window.location.search}`).toBe(
+      `${window.location.origin}//drop/?code=DR-7K2Q9`,
+    );
   });
 
   it("does nothing without a sheet", () => {

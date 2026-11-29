@@ -1,5 +1,5 @@
 // F35 AC 5: B2's moves (Next, Skip, the halves, close), an unknown id, and the prices story left out.
-import { act, fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
@@ -23,18 +23,6 @@ vi.mock("next/navigation", () => ({
 
 // The app's in-app history (F40), as the root layout installs it before any page.
 const record = backHistory()!;
-
-/** Back through the history until the visit's first page, as after a deep link (jsdom fires popstate after a task). */
-async function toFirstPage() {
-  while (record.canGoBack())
-    await act(
-      () =>
-        new Promise<void>((resolve) => {
-          window.addEventListener("popstate", () => resolve(), { once: true });
-          window.history.back();
-        }),
-    );
-}
 
 beforeEach(() => {
   navigation.back.mockReset();
@@ -120,7 +108,7 @@ describe("B2 story (F35 AC 5)", () => {
   });
 
   it("opened straight from a link (no page of this visit behind it): close goes Home, in its place (F40)", async () => {
-    await toFirstPage();
+    record.restart(); // the story is the visit's first page, as after a link
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(navigation.replace).toHaveBeenCalledWith("/");

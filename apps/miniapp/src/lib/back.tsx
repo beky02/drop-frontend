@@ -8,7 +8,7 @@
 import type { KitLinkProps } from "@drop/ui/kit";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, type MouseEvent } from "react";
+import { useCallback, useLayoutEffect, type MouseEvent } from "react";
 
 /** The stamp's field in an entry's `history.state`, beside the router's own (`__NA`, its tree): kept on every write. */
 const STAMP = "__dropBack";
@@ -26,39 +26,77 @@ const stamped = (data: unknown, at: number) => ({
 });
 
 export interface BackHistory {
-  /** Whether the entry before this one is a page of this app reached in this visit. */
+  /** Whether the entry before this one is a page of this app reached in this visit (and not a sign-in page). */
   canGoBack(): boolean;
+  /** Counts the page the user is on as the visit's first: nothing behind it counts (tests). */
+  restart(): void;
   /** Puts the window's history functions back (tests). */
   dispose(): void;
 }
 
 /**
+ * The sign-in pages: never a page to go back to. The gate leaves them for `next` by a replace, so the entries behind
+ * the page signed in to are Welcome and the phone step; going back to them would bounce straight back (review Q1).
+ */
+const SIGN_IN = new Set(["/welcome", "/login", "/login/code", "/signup"]);
+const pathOf = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
+
+/**
  * Records the app's own history entries on `win`: every `pushState` (the router's, a link's) moves one place on,
  * every `replaceState` keeps the place, and a Back or Forward (`popstate`) lands on the place its entry was stamped
- * with. The page the visit started on (a reload included) is the first place: nothing before it counts, so a reload or
- * a deep link goes to the fallback, never to whatever the history held before.
+ * with. Each place remembers its page's path. The page the visit started on (a reload included) is the first place:
+ * nothing before it counts, so a reload or a deep link goes to the fallback, never to whatever the history held before.
  */
 export function createBackHistory(win: Window): BackHistory {
   const history = win.history;
   const push = history.pushState;
   const replace = history.replaceState;
-  const start = stampOf(history.state) ?? 0;
+  let start = stampOf(history.state) ?? 0;
   let place = start;
+  let highest = start;
+  const paths = new Map<number, string>();
+  const here = () => paths.set(place, pathOf(win.location.pathname));
   history.pushState = function pushState(data, unused, url) {
+    // Counted once the browser took it: a push it refused (a throw) leaves the place as it was (review SEC1).
+    const result = push.call(history, stamped(data, place + 1), unused, url);
     place += 1;
-    return push.call(history, stamped(data, place), unused, url);
+    highest = Math.max(highest, place);
+    here();
+    return result;
   };
   history.replaceState = function replaceState(data, unused, url) {
-    return replace.call(history, stamped(data, place), unused, url);
+    const result = replace.call(history, stamped(data, place), unused, url);
+    here();
+    return result;
   };
-  // Stamp the entry the visit starts on (no URL: the router isn't asked to follow anything).
+  /** A new visit from the entry the user is on: stamped past every place used, nothing behind it counted. */
+  const restartHere = (state: unknown) => {
+    place = highest + 1;
+    highest = place;
+    start = place;
+    // No URL: the router isn't asked to follow anything.
+    replace.call(history, stamped(state, place), "");
+    here();
+  };
+  // Stamp the entry the visit starts on.
   replace.call(history, stamped(history.state, place), "");
+  here();
   const onPop = (event: PopStateEvent) => {
-    place = stampOf(event.state) ?? Number.NEGATIVE_INFINITY;
+    const stamp = stampOf(event.state);
+    // An entry the app didn't write (a fragment, another visit's): a new visit starts there (review Q2).
+    if (stamp === null) restartHere(event.state);
+    else place = stamp;
   };
   win.addEventListener("popstate", onPop);
   return {
-    canGoBack: () => place > start,
+    canGoBack() {
+      // The entry as the browser holds it: a push it dropped without a word left no stamp past the start (SEC1).
+      const at = stampOf(history.state);
+      if (at === null || at <= start) return false;
+      const before = paths.get(at - 1);
+      return before !== undefined && !SIGN_IN.has(before);
+    },
+    restart: () => restartHere(history.state),
     dispose() {
       history.pushState = push;
       history.replaceState = replace;
@@ -77,11 +115,14 @@ export function backHistory(): BackHistory | null {
 }
 
 /**
- * Mounted once in the root layout: installs the record while the page hydrates, before any screen's effect can push
- * (an effect runs after its children's, so a layout effect would be too late for a child's first push).
+ * Mounted once in the root layout, before `<Providers>`: its layout effect runs before any effect of the screens
+ * (a later sibling's subtree) and before the router's own history patch (an ancestor's effect), so the first push is
+ * counted. The router's first write is a replace, which the install's own stamp covers anyway (review Q3).
  */
 export function BackHistoryRecord() {
-  backHistory();
+  useLayoutEffect(() => {
+    backHistory();
+  }, []);
   return null;
 }
 
@@ -128,12 +169,8 @@ export function dropSheetFromUrl(win: Window = window) {
   const url = new URL(win.location.href);
   if (!url.searchParams.has("sheet")) return;
   url.searchParams.delete("sheet");
-  const query = url.searchParams.toString();
-  win.history.replaceState(
-    win.history.state,
-    "",
-    `${url.pathname}${query ? `?${query}` : ""}${url.hash}`,
-  );
+  // The whole URL, never a path: a path starting with `//` would read as another host (review SEC2).
+  win.history.replaceState(win.history.state, "", url.href);
 }
 
 /**

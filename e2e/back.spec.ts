@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from "@playwright/test";
 import type {} from "../apps/miniapp/src/lib/mocks";
-import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
+import { FIXTURE_IDS, OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { liveStory } from "../packages/live/src/testing/index";
 import { expect, test } from "./fixtures";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
@@ -158,5 +158,58 @@ test("after a join, Back from You're in lands on Detail without the join sheet (
   await page.goBack();
   await at(page, "/drop/");
   expect(new URL(page.url()).searchParams.get("sheet")).toBeNull();
+  // Detail drawn again (its product's heading), and still no sheet over it (review Q4).
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("LG");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("after a live join, the room's Back lands on Detail without the join sheet (F40; review Q4)", async ({
+  page,
+  request,
+}, testInfo) => {
+  await start(page, request, testInfo);
+  await page.goto("/drops/");
+  await at(page, "/drops/");
+  // Not in the live drop yet: the mock forgets the sample user's registration before Detail reads it.
+  await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  await page.evaluate((drop) => {
+    delete window.__dropMocks!.db.myDrops[drop];
+  }, LIVE);
+  await page.locator('a[href^="/drop/?"]').filter({ hasText: "Galaxy" }).first().click();
+  await at(page, "/drop/");
+  await page
+    .getByRole("button", { name: new RegExp(`^${copy.dropDetail.joinLive.split("{")[0]!.trim()}`) })
+    .first()
+    .click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: /ETB/ }).last().click();
+  await at(page, "/drop/live/");
+  await back(page);
+  await at(page, "/drop/");
+  expect(new URL(page.url()).searchParams.get("sheet")).toBeNull();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Galaxy");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("signed out, a link to the room, sign in: one Back goes to the room's fallback, not through the sign-in pages (review Q1)", async ({
+  page,
+  request,
+}, testInfo) => {
+  await presetLocale(page, "en", { signedOut: true });
+  const scope = scopeFor(testInfo);
+  await useLiveScope(page, scope);
+  const live = fakeLive(request, scope);
+  await live.reset();
+  const story = liveStory({ dropId: LIVE, startedAtMs: Date.now() - 2_200_000 });
+  await live.reply(LIVE, [story.snapshot(3412, 2200), story.you(3412, 2200)]);
+  await page.goto(`/drop/live/?id=${LIVE}`);
+  await at(page, "/welcome/");
+  await page.getByRole("link", { name: copy.auth.phone }).click();
+  await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(OWN_PHONE.slice(4));
+  await page.getByRole("button", { name: copy.auth.send }).click();
+  await page.getByRole("textbox").fill("123456"); // the sample user's number: signed in
+  await at(page, "/drop/live/");
+  await back(page);
+  await at(page, "/me/drops/");
 });
