@@ -31,7 +31,7 @@ import { Suspense, useRef, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
-import { dropHref } from "../../lib/links";
+import { dropHref, helpHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
@@ -244,7 +244,7 @@ function Outcome({
       code={code}
       sub={t("problemSub", { code })}
       // Help names the drop the report is about (I5, F34c).
-      helpHref={`/help/?code=${encodeURIComponent(code)}`}
+      helpHref={helpHref(code)}
       navigate={(href) => router.push(href)}
     />
   ) : null;

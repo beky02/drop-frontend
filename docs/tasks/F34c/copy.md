@@ -50,7 +50,7 @@ A1 with no line. The board's Amharic is pasted by script; new Amharic is drafted
 | `help.send` | Send | ላክ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
 | `help.sentTitle` | Report sent | ሪፖርቱ ተልኳል | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
 | `help.sentBody` | Our team will look into it and may call you. | ቡድናችን ይመለከተዋል፤ ሊደውልልዎም ይችላል። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
-| `help.sentRef` | Reference: {caseId} | መለያ ቁጥር፦ {caseId} | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
+| `help.sentRef` | Reference: <id>{caseId}</id> | መለያ ቁጥር፦ <id>{caseId}</id> | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review); `<id>` keeps the id in one piece (markup only) |
 | `help.sentDone` | Back to Help | ወደ እገዛ ተመለስ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
 | `help.eForbidden` | Your account can't send reports right now. Call us instead. | መለያዎ አሁን ሪፖርት መላክ አይችልም። በምትኩ ይደውሉልን። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
 | `help.eInvalid` | We couldn't send this report. Check your message and try again. | ይህን ሪፖርት መላክ አልቻልንም። መልዕክትዎን አረጋግጠው እንደገና ይሞክሩ። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |

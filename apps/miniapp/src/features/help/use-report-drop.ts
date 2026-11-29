@@ -2,7 +2,9 @@
 
 // The drop a report is about (I5, F34c; D5): `?code=` → the drop (`GET /drops/by-code/{code}`, public) → the user's
 // own state in it (`GET /drops/{dropId}/me`, signed in) → the bid receipts' ids once the server sends them (B23b:
-// `MyDropState.bids`, not served yet, so absent today). An unknown or unreadable code is a report without a drop.
+// `MyDropState.bids`, not served yet, so absent today). An unknown or unreadable code is a report without a drop; a
+// read that failed (no answer, a 5xx, after the client's retries) is `failed`, never quietly a report without it
+// (quality review Q2).
 import { dropByCodeQuery, dropMeQuery, normalizeDropCode, type ApiClient } from "@drop/api";
 import { useQuery } from "@tanstack/react-query";
 
@@ -25,7 +27,13 @@ export function useReportDrop(api: ApiClient, rawCode: string | null, signedIn: 
   });
   const pending =
     code !== null && (drop.isPending || (signedIn && found !== null && mine.isPending));
-  if (pending || !found) return { pending, drop: null };
+  const failed = drop.isError || (signedIn && found !== null && mine.isError);
+  const retry = () => {
+    if (drop.isError) void drop.refetch();
+    if (mine.isError) void mine.refetch();
+  };
+  const retrying = drop.isFetching || mine.isFetching;
+  if (pending || failed || !found) return { pending, failed, retry, retrying, drop: null };
   const receipts = mine.data?.bids;
   const report: ReportDrop = {
     id: found.id,
@@ -34,5 +42,5 @@ export function useReportDrop(api: ApiClient, rawCode: string | null, signedIn: 
     startAt: found.startAt,
     bidIds: receipts && receipts.length > 0 ? receipts.slice(-10).map((bid) => bid.bidId) : null,
   };
-  return { pending: false, drop: report };
+  return { pending: false, failed: false, retry, retrying, drop: report };
 }

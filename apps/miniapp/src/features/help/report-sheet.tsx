@@ -31,6 +31,10 @@ type ReportSheetProps = {
   drop: ReportDrop | null;
   /** The drop is still being read: Send waits for it, so the report never leaves without it. */
   dropPending: boolean;
+  /** The drop's read failed: its line and Try again, and Send waits (quality review Q2). */
+  dropFailed: boolean;
+  onDropRetry: () => void;
+  dropRetrying: boolean;
   form: ReportForm;
   onForm: (form: ReportForm) => void;
   onSend: () => void;
@@ -44,6 +48,9 @@ export function ReportSheet({
   onClose,
   drop,
   dropPending,
+  dropFailed,
+  onDropRetry,
+  dropRetrying,
   form,
   onForm,
   onSend,
@@ -69,15 +76,21 @@ export function ReportSheet({
       >
         <div role="status" className="flex flex-col gap-s-3 pb-s-4">
           <p className="text-body-s text-text-2">{t("sentBody")}</p>
-          <p className="text-caption break-all text-text-3">
-            {t("sentRef", { caseId: sent.caseId })}
+          <p className="text-caption text-text-3">
+            {t.rich("sentRef", {
+              caseId: sent.caseId,
+              // The id stays in one piece, on its own line when it doesn't fit (design review D1).
+              id: (chunks) => (
+                <span className="inline-block whitespace-nowrap tabular-nums">{chunks}</span>
+              ),
+            })}
           </p>
         </div>
       </Sheet>
     );
   }
   const line = reportLine(error);
-  const ready = form.category !== null && form.message.trim() !== "" && !dropPending;
+  const ready = form.category !== null && form.message.trim() !== "" && !dropPending && !dropFailed;
   return (
     <Sheet
       open={open}
@@ -101,6 +114,16 @@ export function ReportSheet({
       }
     >
       <div className="flex flex-col gap-s-6 pb-s-4">
+        {dropFailed ? (
+          <div className="flex flex-col gap-s-3">
+            <p role="alert" className="text-caption font-bold text-red-text">
+              {common("errorTitle")}
+            </p>
+            <Button variant="quiet" onClick={onDropRetry} loading={dropRetrying}>
+              {common("tryAgain")}
+            </Button>
+          </div>
+        ) : null}
         {drop ? (
           <div className="flex flex-col gap-s-1">
             <p className="text-body-s font-bold text-text">

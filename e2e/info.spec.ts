@@ -13,7 +13,7 @@ const HOW = ["default", "loading", "offline"] as const;
 const FAIRNESS = ["found", "pending", "failed"] as const;
 type HowState = (typeof HOW)[number];
 type FairnessState = (typeof FAIRNESS)[number];
-const HELP = ["default", "filled", "sent", "error"] as const;
+const HELP = ["default", "chat", "filled", "sent", "error"] as const;
 type HelpState = (typeof HELP)[number];
 
 async function prepare(page: Page, locale: Locale, scenario: string | null) {
@@ -78,9 +78,25 @@ async function reachHelp(page: Page, locale: Locale, state: HelpState) {
   const copy = MESSAGES[locale];
   // Busy twice: the automatic resend after Retry-After is busy too, so the line shows (F34c, contract 0.13.22).
   await prepare(page, locale, state === "error" ? "support:INTERNAL" : null);
-  await page.goto(state === "default" ? "/help/" : `/help/?code=${await galaxyCode()}`);
+  // Chat with us next to Call us (the board's two-up row): an https: chat link in the mock's `/config` (review D4).
+  const held = state === "chat" ? await holdRequests(page, "/config") : null;
+  await page.goto(
+    state === "default" || state === "chat" ? "/help/" : `/help/?code=${await galaxyCode()}`,
+  );
+  if (held) {
+    await held.held();
+    await page.waitForFunction(() => window.__dropMocks?.ready === true);
+    await page.evaluate(() => {
+      window.__dropMocks!.db.config.support.chatUrl = "https://chat.drop.et/help";
+    });
+    await held.release();
+  }
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
   await expect(page.getByRole("link", { name: copy.help.call })).toBeVisible();
+  if (state === "chat") {
+    await expect(page.getByRole("link", { name: copy.help.chat })).toBeVisible();
+    return;
+  }
   if (state === "default") {
     await expect(page.getByText(copy.help.reportNone)).toBeVisible();
     return;

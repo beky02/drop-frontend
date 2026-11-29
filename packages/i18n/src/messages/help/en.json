@@ -47,7 +47,7 @@
   "send": "Send",
   "sentTitle": "Report sent",
   "sentBody": "Our team will look into it and may call you.",
-  "sentRef": "Reference: {caseId}",
+  "sentRef": "Reference: <id>{caseId}</id>",
   "sentDone": "Back to Help",
   "eForbidden": "Your account can't send reports right now. Call us instead.",
   "eInvalid": "We couldn't send this report. Check your message and try again.",

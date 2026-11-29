@@ -3,6 +3,7 @@
 // amounts), and the report: from `?code=` it names the drop and, once the server sends them, the bid receipts; one
 // Idempotency-Key per report, kept for Try again and for the busy 503's resend, new for a changed report; every answer
 // its own line; "Sent" with the server's case id.
+import type { Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { createTelebirrBridge } from "@drop/telebirr";
@@ -49,7 +50,11 @@ const text = (node: Element | null | undefined) => node?.textContent?.replaceAll
 const posts = () => mock.log.filter((entry) => entry.op === "POST /support/cases");
 const reportRow = () => screen.getByText("Report a problem with a drop").closest("button, a")!;
 const dialog = () => screen.getByRole("dialog");
-const primary = () => within(dialog()).getByRole("button", { name: /^(Send|Try again)$/ });
+/** The sheet's own button, last in it (a failed drop read adds its own Try again above). */
+const primary = () =>
+  within(dialog())
+    .getAllByRole("button", { name: /^(Send|Try again)$/ })
+    .at(-1)!;
 const alertLine = () => within(dialog()).queryByRole("alert");
 /** A Button ignores a second tap within its latch (F03a): wait it out before the next one. */
 const latch = () => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50));
@@ -75,6 +80,7 @@ const RECEIPTS = ["3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601", "3f1c2b4a-5d6e-4f70-8a
 const myState = (bids: string[] | null) => (path: string) =>
   /^\/drops\/[^/]+\/me$/.test(path)
     ? Response.json({
+        // Typed (contract review C1): `MyBidReceipt` holds exactly these fields.
         isRegistered: true,
         entryPaidSantim: 1000,
         bidsUsed: 2,
@@ -93,11 +99,9 @@ const myState = (bids: string[] | null) => (path: string) =>
                 feeSantim: i === 0 ? 200 : 300,
                 paidWith: "BALANCE",
                 acceptedAt: "2026-11-28T09:00:00.000Z",
-                deadlineAt: "2026-11-28T09:05:00.000Z",
-                balanceAfterSantim: 7000,
               })),
             }),
-      })
+      } satisfies Schemas["MyDropState"])
     : undefined;
 
 describe("I5 Help & support (F34c AC 1)", () => {
@@ -166,11 +170,48 @@ describe("I5 Help & support (F34c AC 1)", () => {
     await open(null, { delay: gate.delay });
     expect(screen.getByRole("heading", { level: 1, name: "Help & support" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Call us" })).toBeNull();
+    // Nor the demo-money question: the fallback's phase 1 isn't the server's word (review Q7).
+    expect(screen.queryByRole("button", { name: "How do I get more demo money?" })).toBeNull();
     gate.release();
     expect(await screen.findByRole("link", { name: "Call us" })).toHaveAttribute(
       "href",
       "tel:+251110000000",
     );
+    expect(
+      screen.getByRole("button", { name: "How do I get more demo money?" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a free default entry has no entry-fee question (money review M1)", async () => {
+    mock.db.config.defaultDrop = { ...mock.db.config.defaultDrop, entryFeeSantim: 0 };
+    await open();
+    await screen.findByRole("link", { name: "Call us" });
+    expect(screen.queryByRole("button", { name: "Why is there an entry fee?" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Am I charged if my bid arrives late?" }),
+    ).toBeInTheDocument();
+  });
+
+  it("in am the first answer reads the board's line with /config's amounts (money review M3)", async () => {
+    await open(null, { locale: "am" });
+    const first = screen.getByRole("button", { name: "የመግቢያ ክፍያ ለምን አለ?" });
+    await waitFor(() =>
+      expect(text(document.getElementById(first.getAttribute("aria-controls")!))).toBe(
+        "የETB 10 መግቢያ እና የቢድ ክፍያዎች ዕቃውን ለአሸናፊው እንድንሰጥ ያስችሉናል። አንድ ጨረታ ቢበዛ ETB 168 ያስወጣዎታል።",
+      ),
+    );
+  });
+
+  it("before the session settles the row decides nothing: no link to A1, no form (review Q1)", async () => {
+    const gate = holdRequests("/auth/telebirr");
+    const opening = open(null, { delay: gate.delay });
+    await waitFor(() => expect(reportRow()).toHaveAttribute("aria-busy", "true"));
+    expect(reportRow().tagName).toBe("BUTTON");
+    expect(screen.queryByText("Log in to report a problem.")).toBeNull();
+    gate.release();
+    await opening;
+    await waitFor(() => expect(reportRow()).not.toHaveAttribute("aria-busy"));
+    expect(reportRow().tagName).toBe("BUTTON");
   });
 
   it("the search keeps the questions that match and says when none does", async () => {
@@ -260,6 +301,37 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
     });
   });
 
+  it("the row names the drop's day: a past day as the day (D10)", async () => {
+    galaxy().startAt = "2026-11-20T07:00:00.000Z";
+    await open(galaxy().code!);
+    await waitFor(() => expect(text(reportRow())).toContain(`${galaxy().product.name} · Nov 20`));
+  });
+
+  it("a drop starting today reads today", async () => {
+    galaxy().startAt = new Date().toISOString();
+    await open(galaxy().code!);
+    await waitFor(() => expect(text(reportRow())).toContain(`${galaxy().product.name} · today`));
+  });
+
+  it("the drop's read failed: the row says so, the sheet holds Send with Try again, and the report then names the drop (review Q2)", async () => {
+    mock.use("dropByCode:NETWORK");
+    await open(galaxy().code!, {
+      prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
+    });
+    await waitFor(() => expect(text(reportRow())).toContain("Something went wrong"));
+    await fill();
+    expect(within(dialog()).getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(primary()).toHaveAttribute("aria-disabled", "true");
+    mock.server.resetHandlers();
+    fireEvent.click(within(dialog()).getAllByRole("button", { name: "Try again" })[0]!);
+    await waitFor(() =>
+      expect(text(dialog())).toContain(`${galaxy().product.name} · ${galaxy().code}`),
+    );
+    fireEvent.click(primary());
+    await within(dialog()).findByRole("heading", { name: "Report sent" });
+    expect(posts()[0]!.body).toMatchObject({ dropId: FIXTURE_IDS.galaxy });
+  });
+
   it("an unknown code is a report without a drop", async () => {
     await open("DR-ZZZZZ");
     await waitFor(() => expect(text(reportRow())).toContain("Tell us what went wrong."));
@@ -292,7 +364,9 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
     fireEvent.click(primary());
     await within(dialog()).findByRole("heading", { name: "Report sent" });
     const caseId = mock.db.supportCases[0]!.caseId;
-    expect(within(dialog()).getByText(`Reference: ${caseId}`)).toBeInTheDocument();
+    expect(within(dialog()).getByRole("status")).toHaveTextContent(`Reference: ${caseId}`);
+    // The id in one piece (design review D1).
+    expect(within(dialog()).getByText(caseId)).toHaveClass("whitespace-nowrap");
     // The message is never echoed back.
     expect(text(dialog())).not.toContain("My bid didn't show up.");
     fireEvent.click(within(dialog()).getByRole("button", { name: "Back to Help" }));
@@ -377,6 +451,27 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
     fireEvent.click(primary());
     await within(dialog()).findByRole("heading", { name: "Report sent" });
     expect(posts()[1]!.idempotencyKey).not.toBe(posts()[0]!.idempotencyKey);
+  });
+
+  it("a short 429 (Retry-After 1 s) is resent once on its own with the same key, and lands (D4)", async () => {
+    await open();
+    mock.use("support:RATE_LIMITED", { once: true, retryAfterS: 1 });
+    await fill();
+    fireEvent.click(primary());
+    await within(dialog()).findByRole("heading", { name: "Report sent" }, { timeout: 4000 });
+    expect(posts()).toHaveLength(2);
+    expect(posts()[1]!.idempotencyKey).toBe(posts()[0]!.idempotencyKey);
+  });
+
+  it("the case stored, its answer lost: the kept key's resend gets that case back, and there is one (review Q3)", async () => {
+    await open();
+    mock.use("support:LOST", { once: true });
+    await fill();
+    fireEvent.click(primary());
+    await within(dialog()).findByRole("heading", { name: "Report sent" });
+    expect(mock.db.supportCases).toHaveLength(1);
+    expect(within(dialog()).getByText(mock.db.supportCases[0]!.caseId)).toBeInTheDocument();
+    expect(new Set(posts().map((post) => post.idempotencyKey)).size).toBe(1);
   });
 
   it("429 with a long wait: its line with Retry-After's time, and Try again keeps the key", async () => {

@@ -27,6 +27,12 @@ export function dropHref(
   return `${path}/?${params}`;
 }
 
+/** Help with the drop a report is about (I5, F34c): `/help/?code=DR-7K2Q9`; plain `/help/` without a code. */
+export function helpHref(code: string | null | undefined): `/${string}` {
+  const normal = code ? normalizeDropCode(code) : null;
+  return normal ? `/help/?${new URLSearchParams({ code: normal })}` : "/help/";
+}
+
 /** The drop a page's URL names: `{ id }` for a drop id, else `null` (garbage, a `?code=` until F25, nothing). */
 export function readDropRef(params: Pick<URLSearchParams, "get">): { id: string } | null {
   const id = params.get("id");

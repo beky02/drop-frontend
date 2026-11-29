@@ -12,13 +12,12 @@ import { BackBar, Button, SearchField, Skeleton } from "@drop/ui/kit";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useId, useState, type ReactNode } from "react";
 import { useConfig } from "../../config/use-config";
-import { useAddisDate } from "../../lib/addis-date";
+import { useDefaultDrop } from "../../config/use-default-drop";
+import { addisDay, useAddisDate } from "../../lib/addis-date";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
-import { addisDay } from "../fairness/fairness-view";
-import { useDefaultDrop } from "../how/use-default-drop";
 import { DEMO_MONEY, FAQ, FEES_ANSWER, LOST_PHONE, matchesQuery, type FaqIndex } from "./faq";
 import { ReportSheet, type Category, type ReportForm } from "./report-sheet";
 import { chatHref, telHref } from "./support-links";
@@ -49,7 +48,7 @@ export function HelpScreen({
   code,
 }: HelpDeps & { code: string | null }) {
   const t = useT("help");
-  const { signedIn } = useSettledSession(session);
+  const { settled, signedIn } = useSettledSession(session);
   const config = useConfig(api);
   const report = useReportDrop(api, code, signedIn);
   const send = useReport({ api, session });
@@ -87,7 +86,7 @@ export function HelpScreen({
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
-      <main className="flex flex-1 flex-col gap-s-5 px-page-x pt-s-2 pb-s-8">
+      <main className="flex flex-1 flex-col gap-s-4 px-page-x pt-s-2 pb-s-8">
         <SearchField
           value={query}
           onChange={setQuery}
@@ -95,13 +94,15 @@ export function HelpScreen({
           label={t("search")}
         />
         <ReportRow
+          settled={settled}
           signedIn={signedIn}
           drop={report.drop}
           pending={report.pending}
+          failed={report.failed}
           onOpen={() => openReport()}
         />
         {chat || call ? (
-          <div className={chat && call ? "grid grid-cols-2 gap-s-5" : "grid grid-cols-1"}>
+          <div className={chat && call ? "grid grid-cols-2 gap-s-4" : "grid grid-cols-1"}>
             {chat ? (
               <Contact href={chat} icon={<ChatIcon />} external>
                 {t("chat")}
@@ -118,7 +119,8 @@ export function HelpScreen({
         <Questions
           api={api}
           query={query}
-          demoMoney={config.money.demo}
+          // The server's answer only (the fallback is phase 1's): the question never shows and then goes (review Q7).
+          demoMoney={config.fromServer && config.money.demo}
           onLostPhone={signedIn ? () => openReport("ACCOUNT") : null}
         />
       </main>
@@ -128,6 +130,9 @@ export function HelpScreen({
           onClose={close}
           drop={report.drop}
           dropPending={report.pending}
+          dropFailed={report.failed}
+          onDropRetry={report.retry}
+          dropRetrying={report.retrying}
           form={form}
           onForm={setForm}
           onSend={submit}
@@ -140,43 +145,56 @@ export function HelpScreen({
   );
 }
 
-/** The amber row: from a drop it names the drop and its day; a visitor is sent to log in first (A1). */
+/**
+ * The amber row: from a drop it names the drop and its day; a visitor is sent to log in first (A1). Nothing is decided
+ * before the session settles (a user being signed in is never sent to A1: quality review Q1).
+ */
 function ReportRow({
+  settled,
   signedIn,
   drop,
   pending,
+  failed,
   onOpen,
 }: {
+  settled: boolean;
   signedIn: boolean;
   drop: ReportDrop | null;
   pending: boolean;
+  failed: boolean;
   onOpen: () => void;
 }) {
   const t = useT("help");
+  const common = useT("common");
   const dayOf = useDropDay();
-  const sub = !signedIn ? (
-    t("reportVisitor")
-  ) : pending ? (
-    // A phrasing placeholder (the kit's Skeleton is a block, and this sits inside the row's button).
+  // A phrasing placeholder (the kit's Skeleton is a block, and this sits inside the row's button).
+  const placeholder = (
     <span
       aria-hidden="true"
       className="mt-1 block h-3.5 w-40 rounded-sm bg-line-soft motion-safe:animate-pulse"
     />
-  ) : drop ? (
-    t(drop.bidIds ? "reportSubBids" : "reportSub", {
-      product: drop.product,
-      date: dayOf(drop.startAt),
-    })
-  ) : (
-    t("reportNone")
   );
+  const sub = !settled
+    ? placeholder
+    : !signedIn
+      ? t("reportVisitor")
+      : pending
+        ? placeholder
+        : failed
+          ? common("errorTitle")
+          : drop
+            ? t(drop.bidIds ? "reportSubBids" : "reportSub", {
+                product: drop.product,
+                date: dayOf(drop.startAt),
+              })
+            : t("reportNone");
   const inner = (
     <>
       <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-white text-amber-text">
         <FlagIcon />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-body-s font-bold text-text">{t("report")}</span>
+        <span className="text-v2-body font-bold text-text">{t("report")}</span>
         <span className="text-caption text-text-3">{sub}</span>
       </span>
       <ChevronIcon className="shrink-0 text-text" />
@@ -184,6 +202,13 @@ function ReportRow({
   );
   const className =
     "flex min-h-tap-min w-full items-center gap-s-5 rounded-v2-card bg-amber-tint px-s-6 py-s-5 text-left focus-ring";
+  if (!settled) {
+    return (
+      <button type="button" aria-busy="true" aria-disabled="true" className={className}>
+        {inner}
+      </button>
+    );
+  }
   return signedIn ? (
     <button type="button" onClick={onOpen} className={className}>
       {inner}
@@ -259,6 +284,8 @@ function Questions({
   // The fees' answer needs `/config`'s amounts: left out when they can't be read (no answer without its numbers).
   const shown = FAQ.filter((index) => {
     if (index === FEES_ANSWER && !terms.data && !terms.isPending) return false;
+    // A free default entry has no entry fee to explain (money review M1; design-spec §8.5).
+    if (index === FEES_ANSWER && terms.data?.entryFeeSantim === 0) return false;
     if (index === DEMO_MONEY && !demoMoney) return false;
     return matchesQuery(query, t(`q.${index}`), answerOf(index) ?? "");
   });
