@@ -1283,4 +1283,13 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
       entryFeeAcknowledged: false,
     });
   });
+
+  it("after a sign-up (the mock's own new account): GET /me and GET /me/drops?tab=active validate (F12d C7)", async () => {
+    const signedUp = await send("POST /auth/signup", anonymous);
+    expect(signedUp.status).toBe(201);
+    const me = await checkAnswer("GET /me", await send("GET /me"));
+    expect(me).toMatchObject({ handle: "Abebe_7", consentRequired: false });
+    const active = await checkAnswer("GET /me/drops", await send("GET /me/drops"));
+    expect(active).toMatchObject({ items: [] });
+  });
 });
