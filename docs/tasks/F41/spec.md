@@ -1,7 +1,7 @@
 ---
 id: F41
 title: "Links by code only, and one busy-retry helper"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F12d, F40]
 lane: A # the PM, 29 Nov 2026 (mini-app first)
 backend: [B19] # `code` required since contract 0.13.23
