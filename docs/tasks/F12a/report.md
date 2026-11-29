@@ -85,12 +85,40 @@ by `src/test/detail.tsx`; F36's D10, F04g deletes them): not counted as live.
 | F12 notes | SEC-E2 (an old identity's language PATCH) | still fixed (in `use-change-locale.ts:60`, `:75`, not `locale-sync.tsx`) | `locale/use-change-locale.ts` | `lib/acting-as.test.tsx` "language: …" |
 | F12 notes | F02e: focus after a hand-over remount | still open (a refused refresh on Home/Drops/Winners leaves focus on body) | `lib/session-gate.tsx:140` | none → F12b |
 
+## Verdicts, the rest (the spec review's S1; a quality reviewer's pass over the 17 MAJORs outside the panel's lanes)
+| row | finding | verdict | file:line | guarding test |
+|---|---|---|---|---|
+| F26a | Q2: "You're leading" from REST only | still fixed | `home/your-drops.tsx:38-44`, `:111` | `your-drops.test.tsx:132` |
+| F26a | Q3: failed-read tests asserted before the error | still fixed | `home/your-drops.test.tsx:248-251`; `winners-strip.test.tsx:117-118` | those tests (`:242`, `:111`) |
+| F26a | D1: no screenshot of the lower half | still fixed | `e2e/home.spec.ts:22-23`, `:156-163` | e2e `home-returning-soon`, `home-returning-winners` |
+| F26a | D2: first visit showed joined drops | still fixed (fixture only; nothing asserts Your drops absent) | `e2e/home.spec.ts:102-106` | e2e `home-first`; F36's `acceptance-home-first` |
+| F26a | D3: slow note below the fold | still fixed | `home/home-screen.tsx:90-93` | `home-screen.test.tsx:193` |
+| F26a | D4: the winner's mask cut | still fixed in code; the look not re-judged (design-match out) | `home/winner-card.tsx:58-79` | e2e `home-returning-winners` (screenshot) |
+| F26a | D5: "ETB" / "10" split | still fixed in code (no-break); not re-judged | `home/your-drops.tsx:93` | e2e `home-returning` (screenshot); `your-drops.test.tsx:182` doesn't guard it |
+| F26b | D1: the empty filter's copy twice | still fixed | `drops/drops-screen.tsx:227` | `drops-screen.test.tsx:121`, `:135`; e2e `drops-empty-filter` |
+| F26b | D2: the kit CTA on two lines in am | still fixed | `ui/src/kit/drop-card/DropCard.tsx:172` | `e2e/drops.spec.ts:192` |
+| F27b | S2: `closedBody` untested | still fixed | `drop/drop-detail.tsx:185-190`, `:380` | `drop-detail.test.tsx:382`, `:392` |
+| F27b | D4: not found, no way back | still fixed | `drop/drop-detail.tsx:106`, `:433`, `:457-473` | `drop-detail.test.tsx:477`; e2e `detail-notfound` |
+| F29b | D1: the am title cut beside a 4-digit balance | still fixed in code (the h1 wraps); not re-judged | `wait/wait-screen.tsx:291-307` | e2e `wait-*` (no 4-digit balance shot) |
+| F29b | D2: Try again edge to edge | still fixed; not re-judged | `wait/wait-screen.tsx:312-315` | e2e `wait-error`, `wait-offline`, `wait-replaced` |
+| F32a | S1: AC 4's "Coming soon" check never ran | moot ("Coming soon" left with F31b) | `notifications/notifications-screen.tsx:7-8` | — |
+| F33 | S1: `91234` never showed the red line | still fixed | `auth/login-screen.tsx:70`, `:97`, `:122` | `login-screen.test.tsx:81`; e2e `login-error` |
+| F33 | Q1: consenting on A3/A4 lost `next` | still fixed | `lib/session-gate.tsx:66` | `session-gate.test.tsx:212` |
+| F33 | Q2: no test that two codes get two keys | still fixed | `auth/code-screen.tsx:189` | `code-screen.test.tsx:112` |
+| F33 | D1: an expired code kept, Verify enabled | still fixed | `auth/code-screen.tsx:118`, `:186`, `:197-201`, `:220`, `:262` | `code-screen.test.tsx:268`; e2e `code-expired` |
+| F34a | S1: "Verified by SMS" without `Me.verification` | still fixed | `wallet/wallet-screen.tsx:80` | `wallet.test.tsx:150` |
+| F34a | S3: three draft lines | still resolved (the owner's approval, 723363a) | `transactions/am.json:18-20`; `docs/v2/money-copy.md` | the i18n key check |
+
+Weak guards (MINOR, F12c): F26a D5's unit test turns the no-break back into a space; F26a D2's "first" state never
+asserts Your drops is absent; no wait screenshot has a four-digit balance (F29b D1); nothing asserts F27b D4's "See
+upcoming drops" goes to `/drops/`.
+
 ## Review findings
 | id | reviewer | severity | summary | decision |
 |---|---|---|---|---|
 | L1 | live-clock | MAJOR | main's live-join fix asked the socket again once: a second lobby answer left the room loading for good | fixed (bea1e1f): asks at once, then after 1, 2, 4 s with the drop re-read; then the generic error with Try again |
 | Q1 | quality | MAJOR | ConfigGate reloaded forever when a WebView dropped the write silently | fixed (5737da2): the write is read back before the reload |
-| M1 | money | MAJOR (raised) | Detail, the join sheet, its toast and the waiting room read "ETB 0" for a free entry, where the cards say "Join · Free" | **the owner's call, not fixed here**: F27b M5 and F29b M3 stand as "until a Free line is approved, ETB 0 ships" (copy about money). Asked below |
+| M1 | money | MAJOR (raised) | Detail, the join sheet, its toast and the waiting room read "ETB 0" for a free entry, where the cards say "Join · Free" | **open, deferred to the owner** (copy about money, both languages): F27b M5 and F29b M3 left "ETB 0 until a Free line is approved" as their reviewers' word, MINOR then; PRD S2 says "Free". Not fixed here; asked below. The PM decides whether it holds the merge |
 | SEC1 | security | MINOR | `/.//` or `/%2e//` passed `safeNext` as Home but resolved to `//`: the router throws after sign-in | fixed (a5c83f5) |
 | SEC2 | security | MINOR | nothing tested that SIGNED_IN on A3 drops an older sign-up token | fixed (a5c83f5): a test |
 | C1 | contract | MINOR (the original BLOCKER's only guard) | `satisfies` on the outer object didn't check receipts built in `.map()` | fixed (a5c83f5): the callback typed `MyBidReceipt` |
@@ -108,6 +136,11 @@ by `src/test/detail.tsx`; F36's D10, F04g deletes them): not counted as live.
 | C2 | contract | MINOR | the mock answers 401 to an expired or revoked token on `security: []` operations (`/config`, `/winners`…) | follow-up |
 | C3 | contract | MINOR | `POST /support/cases` answers 201 to any body | follow-up |
 | C4 | contract | MINOR | the winners mock's count-from-log has no 1–10 clamp | follow-up |
+| S1 | spec | MAJOR | AC 2: 17 MAJORs of the in-rows' own tables had no verdict (design and spec ones outside the panel's lanes, and F26a Q2/Q3, F33 Q1/Q2) | fixed in the report: a verdict pass over the 17 (below, "Verdicts, the rest") |
+| S2 | spec | MINOR | F22c and F21b changed tooling scripts, not only tests or docs; F10b's c895e08 TIME_ZONE line in `fairness-view.ts` is live | kept closed as tooling (no runtime code; asked below); the TIME_ZONE line is F23b's row in F12c |
+| S3 | spec | MINOR | RoomStuck is a new visible room state with no `checkScreen()` state | gap on record: it is the generic error (G-state, screenshot-checked in both languages elsewhere) in RoomShell; staging it needs a fake-server script answering the lobby to a joined user. Follow-up |
+| S4 | spec | MINOR | no README rows for F12a–F12c | the PM's (lane mode) |
+| L1′ | spec (live-clock note) | MINOR | Try again showed in the render that sent the last ask | fixed (d97534f): the last step only waits for that answer |
 
 Notes:
 - The waiting room's D5 resync has the same one-ask latch (`wait-screen.tsx:202-209`), but a LIVE drop goes to the room,
@@ -123,6 +156,7 @@ Notes:
 |---|---|
 | room › the socket keeps answering with the lobby…: asks again (1, 2, 4 s) and opens | red before the fix: 2 subs only, never the room |
 | room › the lobby every time…: no endless spinner — Try again | red before: 2 subs, loading for good |
+| room › the lobby every time…: no error right after the last ask (L1′) | red before d97534f: Try again in the render that sent the last ask |
 | ConfigGate › a tab whose write is dropped silently never reloads | red before: reload called once |
 | session gate › a next= that is only slashes once its dots resolve (`/.//`, `/%2e//?x=1`) | red before: `safeNext` kept "//" |
 | A3 › signed in: an older sign-up's token is dropped | `signupTokenHolder.set(null)` removed on SIGNED_IN |
@@ -155,7 +189,8 @@ Notes:
   `next.config.ts`, `scripts/api-mode.mjs`; MINORs only, may close as tooling).
 
 ## Gaps
-- The fixes are proven by their tests, not re-reviewed (the owner's rule): bea1e1f, 5737da2, a5c83f5 for a new §1 row.
+- The fixes are proven by their tests, not re-reviewed (the owner's rule): bea1e1f, d97534f, 5737da2, a5c83f5 and the
+  e2e fix in 58e5614, for a new §1 row.
 - RoomStuck reuses the generic error state (no new copy); no screenshot state added (it needs a socket answering the
   lobby to a joined user, which the fake live server's e2e scripts don't stage).
 
