@@ -68,6 +68,9 @@ Owner's notes:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
 - **PM, 29 Nov 2026 (contract 0.13.25):** `fix/auth-retry-0.13.25` merged into local main dda8f10 (not pushed), `pnpm check`
   green; A3/A4 already followed 0.13.25's retry rule (six pin tests), the auth mocks now do. Lane A starts F12.
+- **Owner's notes (29 Nov 2026, lane B):** "Yes, start it": lane B takes F39, the release gaps F36 couldn't prove (no
+  cut-off text, the CSP and security headers, the States board). The `?id=` removal and the shared busy-503 helper
+  follow F12's re-review.
 - **Owner's notes (29 Nov 2026, later): no admin app work until the mini-app is finished.** F11 (F11a–F11f) is on
   hold; nothing was built (`task/F11-admin` has no commits beyond main). The admin answers below stay for when it resumes.
 - **Owner's notes (29 Nov 2026, F11 admin):** the admin token lives in the browser's memory only (the contract's CORS
@@ -300,6 +303,7 @@ Owner's notes:
 | [F36](F36/spec.md) | V2 acceptance pass and V1 removal (V1 Detail stays unrouted until F04g) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | done |
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
 | [F38](F38/spec.md) | Storybook out, its 119 story states as component tests (am, en) | — | F35 | done |
+| [F39](F39/spec.md) | Release gaps: no cut-off text (§8), the web server's security headers, the states against the States board (lane B) | States | F36 | in_progress |
 
 ## Backlog
 
