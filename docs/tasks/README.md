@@ -54,6 +54,8 @@ Owner's notes:
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
+- **Owner's notes (29 Nov 2026, F31b):** Share only on a scheduled drop (Detail, You're in); hidden live, paused, ended and on
+  the result (Copy link stays); the shared message gives an absolute day ("Fri 28 Nov, 7:30 PM").
 - **Owner's notes (29 Nov 2026, F34):** `transactions.rowBids`, `transactions.refundSub`, `transactions.noResults` approved
   (Amharic to the native review); a waiting top-up shows nothing while `flags.topup` is off. F34 splits: F34a (Wallet,
   Transactions), F34b (How it works, Fairness, Help).
