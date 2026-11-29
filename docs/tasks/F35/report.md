@@ -26,6 +26,21 @@
 | `pnpm size` | PASS (gzipped first load): `/` 282.26 kB, `/drop/live` 284.07, `/practice` 265.55, `/practice/quiz` 265.59, `/practice/done` 265.38, `/practice/live` 275.09, `/story` 263.72, `/welcome` 266.95 |
 | area e2e (`build:mock`, practice, routes, home, welcome, auth, session, me, my-drops, info, live-room, messages) | PASS, 387 |
 
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 | MET | `packages/practice/src/engine.test.ts` 137/137: reset per phase, phases per core-ts (Last call 0:10), bots never late, never while leading, never past the ladder; always ends; same seed same round; time never goes back; a bot always opens |
+| 2 | MET | boundaries lint (`packages/config/eslint.mjs`: practice → core-ts, i18n, ui); `practice-room.test.tsx` "opens no socket and sends no request, start to end" |
+| 3 | MET | `e2e/practice.spec.ts` 20/20 in the final verify: watch, quiz right/wrong, done, intro, leading, outbid, won, not won, story — en + am, offline, `checkScreen()`, am with reduced motion |
+| 4 | MET | `practice-room.test.tsx` `expectNoMoney()` on intro, leading, outbid and the held-`/config` round; the banner on each |
+| 5 | MET | `story.test.tsx` (Next, Skip, ×, halves, unknown/pending ids → how, Hot from `/config`); `home-screen.test.tsx` (no prices or claim tile); e2e story-how en + am |
+| 6 | MET | one link test per entry point: welcome (signed out), get-started, me, my-drops, how; the waiting room's link is a follow-up (the PM) |
+| 7 | MET | the final `pnpm verify` (below); F08b is superseded by F35 |
+
+## Contract requests
+None new. The consent view sends `config.consent.currentVersion` per
+[009-consent-version](../../contract-requests/009-consent-version.md) (accepted; in contract 0.13.0).
+
 ## Self-review
 - Server is right: practice has no server; the real room's paths keep their defaults (every new prop is optional).
 - Money: no amount renders in the practice round (the button's fee is replaced by "Bid · practice"; RoomBar gets no

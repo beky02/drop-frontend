@@ -53,8 +53,8 @@ V1's rules for V2's approved lines (the owner).
 - `packages/practice/src/{engine.ts,random.ts,index.ts}`: `createPracticeRound({ phases, maxBids, botCount, seed })`
   → `{ start(now), bid(now), advance(now), state }`; state = phase (`intro|running|ended`), deadline, leader, the
   last bids (handle, bot), my bids left, won.
-- `features/practice/`: `watch-screen.tsx` (B3 step 1), `quiz-screen.tsx` (step 2), `done-screen.tsx` (step 3),
-  `practice-room.tsx` + `use-practice-round.ts` (B3b), `practice-result.tsx`; `features/story/story-screen.tsx` (B2).
+- `features/practice/`: `tour-screen.tsx` (B3's three steps), `practice-room.tsx` (B3b, the result inside it) +
+  `use-practice-round.ts` + `practice-terms.ts`; `features/story/{story-screen.tsx,stories.ts}` (B2).
 - Routes: `/practice`, `/practice/quiz`, `/practice/done`, `/practice/live`, `/story?id=` (read after mount).
 - Copy: `practice`, `story`, `liveRoomEdgeCases`/`resultStates` keys from the handoff by script; money lines only once
   approved.
@@ -68,7 +68,7 @@ V1's rules for V2's approved lines (the owner).
 | A5Intro | `/practice/live` | intro | practice-live-intro |
 | A5Practice | `/practice/live` | leading, outbid | practice-live-leading, -outbid |
 | A5Result | `/practice/live` | won, not won | practice-result-won, -lost |
-| V2Story | `/story?id=how` | each slide | story-how-1..3 |
+| V2Story | `/story?id=how` | how ("1 of 1": only "how" ships) | story-how |
 
 ## Files
 Outside the spec's `owns` (for the PM to check against lane B): `apps/miniapp/package.json` + `pnpm-lock.yaml` (the
