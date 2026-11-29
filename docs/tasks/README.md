@@ -68,6 +68,9 @@ Owner's notes:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
 - **PM, 29 Nov 2026 (contract 0.13.25):** `fix/auth-retry-0.13.25` merged into local main dda8f10 (not pushed), `pnpm check`
   green; A3/A4 already followed 0.13.25's retry rule (six pin tests), the auth mocks now do. Lane A starts F12.
+- **PM, 29 Nov 2026 (F12d):** merged into local main 7e66987 (not pushed), `pnpm check` green; its final verify passed (static
+  910, live 31). The re-review's MINORs: real bugs and test gaps fixed, the rest closed with reasons. Lane A goes on to F41
+  (links by code, one busy-retry helper); F12b waits for the owner's phone and telebirr.
 - **Owner's notes (29 Nov 2026, F30e):** the terms screen stays before Me even though drop-backend now allows the
   opt-outs without consent (no gate change). PM: the mock's sample user is a phone account (`SMS`, no KYC name).
 - **PM, 29 Nov 2026 (F12c):** merged into local main 2099150 (not pushed), `pnpm check` green; its final verify passed with
@@ -261,7 +264,7 @@ Owner's notes:
 | [F12](F12/spec.md) | Hardening (split: F12a done, F12c, F12b) | all | all | in_progress |
 | [F12a](F12a/spec.md) | The combined re-review of BACKLOG §1's BLOCKER fixes (all still hold; two new MAJORs fixed) | — | F36 | done |
 | [F12c](F12c/spec.md) | The re-review's later pass (28 §1 rows hold) and "Free" for a free entry everywhere | — | F12a | done |
-| [F12d](F12d/spec.md) | The re-review's MINORs (F12a, F12c and the free-entry pass) (lane A) | — | F12c | in_progress |
+| [F12d](F12d/spec.md) | The re-review's MINORs (F12a, F12c and the free-entry pass) | — | F12c | done |
 | [F12b](F12b/spec.md) | Devices, telebirr UAT and the real-backend journeys (the owner's phone and telebirr) | all | F12a, F12c | todo |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |
@@ -329,6 +332,7 @@ Owner's notes:
 | [F38](F38/spec.md) | Storybook out, its 119 story states as component tests (am, en) | — | F35 | done |
 | [F39](F39/spec.md) | Release gaps: no cut-off text (§8), the web server's security headers, the states against the States board (lane B) | States | F36 | todo |
 | [F40](F40/spec.md) | Back goes where you came from (the owner's bug; checked in the browser after the merge) | — | F36 | done |
+| [F41](F41/spec.md) | Links by code only (old `?id=` links still land) and one busy-retry helper (lane A) | — | F12d, F40 | in_progress |
 
 ## Backlog
 

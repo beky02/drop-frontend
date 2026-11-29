@@ -76,6 +76,7 @@ F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-re
 | F40 | spec, quality, security | security MINORs (a refused push counted as a page to go back to; the sheet removal's URL) and the panel's others | the commits after the panel on `task/F40-back` (to fa851b4), each proven red then green; not re-reviewed. Re-review: quality and security on `apps/miniapp/src/lib/back*` and the BackBar |
 | F12a | the re-review itself | new MAJORs L1 (the room's resync after a second lobby answer spun forever), Q1 (the config gate's reload loop when the WebView drops the write) | `task/F12-rereview` (merged 6118a19), each proven red then green; not re-reviewed. Re-review: live-clock on `features/live/room-screen.tsx`, quality on `src/config/**` |
 | F12c | the free-entry pass (design, money) | money MAJOR (the result screen still showed "ETB 0") | the free-entry lines across detail, join, wait, result (merged 2099150), each proven red then green; not re-reviewed. Re-review: money on the free-entry branches |
+| F12d | spec, quality, live-clock, contract | MINORs only | `task/F12d-minors` (merged 7e66987), each proven red then green; not re-reviewed. Re-review: live-clock on the silent-socket "ended" latch, quality on the per-part room boundaries |
 
 ## 2. Waiting on someone outside this repo
 
@@ -604,7 +605,7 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
-- [ ] **F04g — delete the unrouted V1 Detail** (`features/drop/{detail-screen,detail-content}.tsx`, `features/join/join-sheets.tsx`,
+- [ ] **F04g — delete the unrouted V1 Detail** (and `useV1DropId` with it, F12d) (`features/drop/{detail-screen,detail-content}.tsx`, `features/join/join-sheets.tsx`,
   `use-share.ts`, `drop-badge.tsx`, `use-sms-reminders.ts`) once its 158 money tests (join 47, kept-order 53,
   money-actions 29, detail 22, refresh-handover 7: the top-up-then-join with the original key, rule 5) move to V2's
   top-up path; with it go the 8 V1 ui components only it keeps (ActionBar, FeeTable, PhaseBadge, ProductPhoto,
@@ -613,6 +614,9 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   checks width only today.
 - [x] **06-acceptance §3's 1-minute reminder:** out (the owner, 29 Nov 2026); the contract has one in-app DROP_STARTING
   at 15–10 min and one SMS at T−15.
+- [ ] **F12d's follow-ups (29 Nov 2026, `docs/tasks/F12d/report.md`):** `useV1DropId` goes with the unrouted V1 Detail
+  (F04g); a screenshot state for the room's Try again; the no-break space in the shared date formatter; Detail's clock
+  from the drop read before the first pong; re-run the new sign-up contract check after the 0.13.26 sync (F30e).
 - [ ] **F36's follow-ups (29 Nov 2026, `docs/tasks/F36/report.md` "For the PM"):** the `?id=` fallback's removal (`code`
   required since 0.13.23; rooms' links, ~40 e2e and already-shared links still use `?id=`, over an hour); the nginx CSP
   (SEC1); one sign-in-and-back link helper (Q7); the mock join setting `onboarding.dropJoined` (C5); the join sheet's
