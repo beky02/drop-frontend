@@ -1,7 +1,7 @@
 ---
 id: F47
 title: "Sync contract 0.13.29 (drop-backend B22e): Me's stats, Home's Get started and its Don't show from the server"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F43c (the PM, 30 Nov 2026); the only lane syncing
 depends_on: [F43c] # the lane's order; the smoke step after F44 (both edit the smoke)
 backend: [B22e]

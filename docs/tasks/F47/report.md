@@ -54,6 +54,14 @@
 | `pnpm build` + `pnpm size` | PASS: largest `/drop/live` 284.77, `/drop` 284.47, `/` 282.67 kB gzipped (limit 290; F43c's 284.81) |
 | `pnpm build:mock` + e2e (home, me, welcome, auth, acceptance, messages, routes, session) | PASS, 278 |
 
+## Final verify (HEAD 55f1c5db, main 786db854 merged, under the lock)
+| check | result |
+|---|---|
+| `pnpm verify` | PASS (exit 0), no flaky test |
+| `pnpm check` | turbo 30/30 (miniapp 1,879), root 248, i18n, generated types, format, static export |
+| size-limit | PASS, 31 entries: largest `/drop/live` 284.77, `/drop` 284.47, `/` 282.67 kB gzipped (limit 290) |
+| Playwright | live 67, static 961, dev 2 |
+
 ## Screens
 | frame | state | am | en | matches? |
 |---|---|---|---|---|
