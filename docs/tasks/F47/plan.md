@@ -67,7 +67,7 @@ drop-backend 0.13.29 (B22e) serves what Home's "Get started" and Me's tiles drew
 - `apps/miniapp/src/features/me/**`: a test of the tiles from `stats` (if none pins the values).
 - `packages/i18n/src/messages/auth/{en,am}.json`: the SMS lines. `docs/v2/money-copy.md`: the two rows' am.
 - `apps/miniapp/src/test/app.ts`: a comment.
-- `e2e/me.spec.ts` or `e2e/{home,me}.ts`: the tiles' screen in en and am.
+- `e2e/me.spec.ts` (outside owns: the tiles' screen `me-stats` in en and am, as AC 2 asks; lane B doesn't touch it).
 - `docs/tasks/F47/**`.
 
 ## Acceptance criteria → tests

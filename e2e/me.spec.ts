@@ -147,6 +147,30 @@ for (const locale of LOCALES) {
   });
 }
 
+// F47 (0.13.29, B22e): the tiles are the server's `Me.stats`, counts the sample wouldn't give (7 joined, 3 wins).
+for (const locale of LOCALES) {
+  test.describe(`Me's tiles from the server in ${locale} (F47)`, () => {
+    test.use(screenUse(locale));
+    test(`me-stats-${locale}`, async ({ page, request }, testInfo) => {
+      await liveLobby(page, request, testInfo);
+      await presetLocale(page, locale);
+      const held = await holdRequests(page, "/me");
+      await page.goto("/me/");
+      await held.held();
+      await page.waitForFunction(() => window.__dropMocks?.ready === true);
+      await page.evaluate(() => {
+        window.__dropMocks!.db.me.stats = { dropsJoined: 7, wins: 3, monthWins: 1 };
+      });
+      await held.release();
+      const tile = (href: string) => page.locator(`a[href="${href}"]:has(.tabular-nums)`);
+      await expect(tile("/me/drops/")).toContainText("7");
+      await expect(tile("/me/drops/")).toContainText(MESSAGES[locale].me.sDrops);
+      await expect(tile("/me/drops/?tab=finished")).toContainText("3");
+      await checkScreen(page, testInfo, { name: "me-stats", locale });
+    });
+  });
+}
+
 // F30c AC2: the rename sheet (`/me/?sheet=handle`, not drawn: V2MeLanguage's Sheet with V2AuthProfile's field) in each
 // state, en and am at 360 × 800, each ending in checkScreen(). The sample's user is in the live Galaxy drop, which locks
 // a rename: every state but `locked` leaves it first. A held request is the only one its state needs held.
