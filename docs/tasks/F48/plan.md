@@ -15,8 +15,8 @@ with tests and one screen state, and leaves Verify's and sign-up's own busy rese
 - **D1 The code request is never sent again by itself, short or long (the lead's scope; spec fix):** the spec's "a short
   busy 503 keeps today's single same-key resend" describes Verify (A3) and sign-up (A4). The code request has no
   Idempotency-Key (the contract) and no resend today. A short 503 may follow an SMS that went out (drop-backend's
-  `otp.py`: a refused or timed-out send answers `Retry-After: 1`), so a resend could send a second paid SMS and void a
-  code on its way.
+  `otp.py`: a send with no answer answers `Retry-After: 1` and its code may still arrive; a refused one, 1 s too, surely
+  not sent), so a resend could send a second paid SMS and void a code on its way.
   - **The fix:** on A2, as on A3, any 503 with `Retry-After` on the code request shows the existing "limited" wait,
     Send code (A2) and Resend (A3) off until it ends, and nothing is sent by itself.
   - **Unchanged:** Verify's and sign-up's same-key busy resend (up to 3, within `RATE_LIMIT_MAX_WAIT_S`), pinned by
@@ -67,8 +67,9 @@ with tests and one screen state, and leaves Verify's and sign-up's own busy rese
 - **Copy:** D6.
 
 ## Out of scope
-New copy; the sender name; staging config; Verify's and sign-up's resend; A3's key after a failed code request (the
-contract doesn't say the 503 voids the last code); speed work.
+New copy; the sender name; staging config; Verify's and sign-up's resend; speed work. A3 after its code request's 503:
+the contract says the last code is void either way (review C1), so the boxes stay off for the wait, which is right; to
+also clear them and the verify key, and offer only Send SMS again after it, is a follow-up.
 
 ## Sub-tasks
 None.

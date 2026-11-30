@@ -174,8 +174,9 @@ describe("A2 (F33 AC 2)", () => {
   });
 
   // F48 (drop-backend B16b): real SMS. A spent hourly SMS budget answers the code request's documented 503 with the
-  // rest of its window as Retry-After (up to an hour); a refused or timed-out send, with 1 s (and that SMS may have gone
-  // out). The code request has no key and is never sent again by itself: the wait shows, Send code off until it ends.
+  // rest of its window as Retry-After (up to an hour; nothing sent); a refused send or one with no answer, with 1 s (a
+  // timeout's SMS may still arrive). The code request has no key and is never sent again by itself: the wait shows, Send
+  // code off until it ends.
   it("503 with a long Retry-After (the SMS budget spent, B16b): the wait, Send code off, nothing sent again meanwhile", async () => {
     mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 });
     await open();
@@ -209,7 +210,7 @@ describe("A2 (F33 AC 2)", () => {
     expect(requests()).toHaveLength(1);
   });
 
-  it("503 with a 1 s Retry-After (a send refused or timed out: it may have gone): the wait, and no resend by itself", async () => {
+  it("503 with a 1 s Retry-After (a send refused, or timed out and perhaps gone): the wait, and no resend by itself", async () => {
     mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 1 });
     await open();
     fireEvent.change(field(), { target: { value: "911234142" } });
