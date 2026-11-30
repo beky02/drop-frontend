@@ -75,6 +75,10 @@ This task:
 - `packages/api/src/mocks/areas/{awards,winners}/handlers{,.test}.ts`
 - `e2e/{home,winners}.spec.ts` (the screens); `e2e/live-backend.smoke.ts` (after F47b)
 - `docs/contract-requests/022-winner-delivery-status.md`; `docs/tasks/F50/**`
+- **Outside `owns`:** `packages/api/src/implemented.test.ts`, the sync's fallout (as F47's). Its live-mode gate used
+  B23c's photo consent and `publicPhotoUrl` as its examples of marked things, and 0.13.30 built both. The operation
+  case now uses B25's postpone, and the inline-body case keeps its request on a synthetic mark (no inline body field is
+  marked any more). Lane A doesn't own it.
 
 ## Acceptance criteria → tests
 | AC | proof |
