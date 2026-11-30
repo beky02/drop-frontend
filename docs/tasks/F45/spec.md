@@ -1,18 +1,17 @@
 ---
 id: F45
 title: "The inbox's CLAIM_UPDATE and DEMO_CREDIT rows on the real server (drop-backend B22f, 0.13.27; the sync is F46's)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F43b (the PM, 30 Nov 2026)
 depends_on: [F43b] # the lane's order only; drop-backend main a9e0d75 serves 0.13.27
 backend: [B22f]
 frames: ["V2Notifications"]
 touches_money: true # DEMO_CREDIT's amount
-touches_live: false
+touches_live: true # F29b's wait on a wss: ticket (plan D2)
 touches_ui: false # no renderer change expected (B22f: "no renderer change"); flip if one is needed
 touches_api: false # no sync here: F46 (lane A) syncs 0.13.27 and 0.13.28 together
 touches_security: false
 owns:
-  - packages/api/src/mocks/areas/notifications/** # only if the real rows disagree with the mock's
   - apps/miniapp/src/features/notifications/** # a finding's fix only
   - e2e/live-backend.smoke.ts # the two rows on drop-backend
   - docs/tasks/F45/**
