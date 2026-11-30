@@ -32,9 +32,13 @@ is finished** (the owner, 29 Nov 2026).
 - **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
   with B27c beside it, then B26b (phase names on real drops: the owner's yes), B22e, B23b, B23c (request 022), B25.
   Each version → a lane syncs, wires the screen from mocks to the server, extends the smoke.
+- **Now, lane A:** [F43](F43/spec.md): every connection-loss scenario end to end on the fake live server (the room,
+  a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
+  offline Retry (M, ~2.5–3 h). Lane B: waits for drop-backend's next contract.
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
-- **Your asks:** the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
+- **Your asks:** an outbid alert on every screen, or the bell and the room as today (F43's open question); the native
+  Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
 - **Waiting on others:** drop-backend B22e, B22f, B23, B25, B27c (a dev gateway over wss) (BACKLOG §2); drop-backend's
   `.env` line for the dev admin key (yours); contract request 014 → [F04g](F04g/spec.md)
@@ -56,6 +60,9 @@ Owner's notes:
   CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
+- **Owner's notes (30 Nov 2026, F43):** "we have to think every scenarios" (connection loss), then "Yes, start it": lane A
+  takes F43. Open for the owner: an alert on every screen when the user is outbid elsewhere in the app (today the bell,
+  every 60 s and on focus, and the room's "outbid while away" toast).
 - **Owner's notes (30 Nov 2026, B26b):** "Yes, add B26b": relayed to drop-backend's PM; it runs right after B22f (phase
   names on real drops: `Phase.kind` in `DropDetail`, the snapshot and the lobby; today a real drop shows only the reset
   clause, no "Hot" or red "Last call").
@@ -363,6 +370,7 @@ Owner's notes:
 | [F12e](F12e/spec.md) | F12b's part without a device: the real-backend journeys, the budgets under a low-end profile, release checks in scripts (lane A) | — | F12d, F39, F41 | done |
 | [F42](F42/spec.md) | Release polish: a strict style CSP, the last busy resends, the States board's leftovers, clock-free tests (lane B) | States, F3HowItWorks, E1Confirm, G7Unreachable | F39, F41 | done |
 | [F12f](F12f/spec.md) | The second combined re-review: BACKLOG §1's rows after F40, the last pass before real users (lane B) | — | F42 | done |
+| [F43](F43/spec.md) | Every connection-loss scenario, end to end: what each live screen shows while cut off and how it catches up (lane A) | V2Live, V2Waiting, V2Detail, V2Home, States | F12f | todo |
 
 ## Backlog
 
