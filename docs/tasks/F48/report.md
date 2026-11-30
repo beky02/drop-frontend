@@ -28,13 +28,13 @@
 | e2e (area) | `playwright test --project=static e2e/auth.spec.ts` (mock build) | PASS, 40 (with `login-sms-wait-{en,am}`) |
 | unit + lint + types + golden + i18n | `pnpm check` | PASS (miniapp 1,878; root 251) |
 | live build, size | `pnpm build`, `pnpm size` | PASS; the largest route 284.81 kB, `/login` 267.35 kB |
-| final | `pnpm verify` | (after review) |
+| final | `pnpm verify` under the lock, after merging main fa0f098 (F47's 0.13.29) | PASS: e2e live 67, static 962, dev 2 (1 flaky, below); unit miniapp 1,884, root 251; build; size, the largest route 284.78 kB |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | done | A2: "503 with a long Retry-After…", "…an hour's…", "…a 1 s Retry-After…" (red before the fix, green after); A3: "Send SMS again answered 503 with a long Retry-After…" (red with its 503 branch removed); a short busy Verify still resends once with the same key: the existing "a busy 503 (INTERNAL + Retry-After…)" test |
-| 2 | pending | the final `pnpm verify`; the panel |
+| 2 | done | the final `pnpm verify` green; the panel: Q1 (MAJOR) rejected with its contract source, every MINOR fixed or a follow-up |
 
 ## Tests proven
 | test | how it went red |
@@ -74,6 +74,8 @@ Notes for the owner, through the PM (copy, D6):
   503's meanings apart (a reason field); none is needed for F48 as built.
 
 ## Gaps
+- Flaky in the final verify, passed on retry: `e2e/connection-screens.spec.ts` "conn-wait-replaced-retrying-en" (F43c's
+  4409 Try again, lane A's file; F48 touches nothing it runs).
 - drop-backend's local `make dev` keeps `SMS_MODE=sink`, so the real budget 503 can't be reached by the smoke; the
   mock's scenario proves the path, and staging is F12b's.
 
