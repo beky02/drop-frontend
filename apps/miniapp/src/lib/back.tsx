@@ -57,8 +57,11 @@ export function createBackHistory(win: Window): BackHistory {
   const paths = new Map<number, string>();
   const here = () => paths.set(place, pathOf(win.location.pathname));
   history.pushState = function pushState(data, unused, url) {
-    // Counted once the browser took it: a push it refused (a throw) leaves the place as it was (review SEC1).
+    // Counted once the browser took it: a push it refused (a throw) leaves the place as it was (review SEC1), and so
+    // does one it dropped without a word (its entry isn't the one we stamped), or a later replace would stamp the first
+    // page as if one were behind it (F12f, security N1).
     const result = push.call(history, stamped(data, place + 1), unused, url);
+    if (stampOf(history.state) !== place + 1) return result;
     place += 1;
     highest = Math.max(highest, place);
     here();
