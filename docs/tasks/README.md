@@ -64,6 +64,9 @@ Owner's notes:
   CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
+- **Owner's notes (30 Nov 2026, F48b):** "Yes, use minutes": a sign-in wait of a minute or more reads "Try again in 40
+  minutes", never a clock (Amharic "በ1:00:00" reads as a time of day). Three lines approved in English (money-copy.md);
+  lane A builds F48b after F47b.
 - **PM, 30 Nov 2026 (F48):** merged into local main 5e42d03 (not pushed), `pnpm check` green; its final verify passed with
   F47 in (live 67, static 962, dev 2; 1 flaky: F43c's `conn-wait-replaced-retrying-en`, passed on retry). The code
   request's 503 shows its wait on A2 and A3 (up to an hour) and is never sent again by itself. Copy notes for the owner
@@ -420,6 +423,7 @@ Owner's notes:
 | [F47b](F47b/spec.md) | The real-backend smoke for 0.13.29: Me's stats, Home's Get started and Don't show on drop-backend (lane A) | V2Home, V2HomeFirst, V2Me | F47, F44 | todo |
 | [F48](F48/spec.md) | Real SMS (drop-backend B16b): the code request's 503 with a long Retry-After shows the wait on A2 and A3 (lane B, after F44) | V2Auth | F44 | done |
 | [F49](F49/spec.md) | Connection loss on drop-backend: 4409, offline before the first snapshot, the live cards, a close during an outage (lane B) | V2Live, V2Home, States | F44, F43c | todo |
+| [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | todo |
 
 ## Backlog
 
