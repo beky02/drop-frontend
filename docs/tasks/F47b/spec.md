@@ -42,4 +42,4 @@ Out: speed work; copy; contract syncs (lane B's or the next sync task's); `apps/
 2. `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: contract-keeper, quality, security, spec.
 
 ## Notes
-- Size S (~1 h).
+- Size M (~1.5 h) (the lead at the plan: two full smokes, a break build and three single-step proofs).

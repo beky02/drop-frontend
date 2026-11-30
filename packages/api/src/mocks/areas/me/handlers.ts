@@ -90,13 +90,15 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
             Date.parse(db().me.handleChangeableAt) > now().getTime()
               ? db().me.handleChangeableAt
               : now().toISOString(),
-          // 0.13.29 (B22e): "you joined a drop" is `stats.dropsJoined` > 0, worked out as it answers, never a stored
-          // copy (F47b, review Q3). A /me without onboarding or stats (a test's older API) keeps what it has.
+          // 0.13.29 (B22e): "you joined a drop" is `stats.dropsJoined` > 0 and "hidden" the preference, worked out as it
+          // answers, never a stored copy (F47b, reviews Q3 and C3). A /me without onboarding or stats (a test's older API) keeps what it has.
           ...(db().me.onboarding && storedStats()
             ? {
                 onboarding: {
                   ...db().me.onboarding,
                   dropJoined: storedStats()!.dropsJoined > 0,
+                  // `checklistHidden` is the preference (the contract: equal), never a stored copy (review C3).
+                  checklistHidden: db().me.preferences.homeChecklistHidden,
                 },
               }
             : {}),

@@ -953,7 +953,9 @@ test("F47b: Don't show on Home on drop-backend (0.13.29) — the patch with its 
     },
   });
   expect(signedUp.status(), await signedUp.text()).toBe(201);
-  const tokens = (await signedUp.json()) as { accessToken: string; refreshToken: string };
+  const tokens = (await signedUp.json()) as Schemas["Session"];
+  // It signed up with the current rules (review SEC1): the session the page gets says no consent is owed.
+  expect(tokens.consentRequired).toBe(false);
   await signedIn(page, tokens);
   await page.goto("/");
   const card = page.getByRole("heading", { name: copy.gsTitle });
@@ -971,11 +973,16 @@ test("F47b: Don't show on Home on drop-backend (0.13.29) — the patch with its 
   expect(answer.status(), await answer.text()).toBe(200);
   expect(((await answer.json()) as Schemas["Preferences"]).homeChecklistHidden).toBe(true);
   await expect(card).toHaveCount(0);
-  const me = (await (
-    await request.get(`${API}/me`, { headers: { Authorization: `Bearer ${tokens.accessToken}` } })
-  ).json()) as Schemas["Me"];
+  const read = await request.get(`${API}/me`, {
+    headers: { Authorization: `Bearer ${tokens.accessToken}` },
+  });
+  expect(read.status()).toBe(200);
+  const me = (await read.json()) as Schemas["Me"];
   expect(me.onboarding).toEqual({ dropJoined: false, checklistHidden: true });
   expect(me.preferences.homeChecklistHidden).toBe(true);
+  // The patch went with the current consent (review SEC1): the account's own, as the server keeps it.
+  expect(me.consentVersion).toBe(run.consentVersion);
+  expect(me.consentRequired).toBe(false);
   console.log(
     "Don't show on Home: the server's 200, the card gone, GET /me's onboarding and preference agree",
   );
@@ -1136,7 +1143,9 @@ test("F47b: after its join (0.13.29) — GET /me's dropsJoined 1 and onboarding.
   request,
 }) => {
   test.skip(!run.join, "the app's join (F27c) didn't run");
-  const me = (await (await request.get(`${API}/me`, { headers: auth() })).json()) as Schemas["Me"];
+  const read = await request.get(`${API}/me`, { headers: auth() });
+  expect(read.status()).toBe(200);
+  const me = (await read.json()) as Schemas["Me"];
   expect(me.stats).toMatchObject({ dropsJoined: 1, wins: 0 });
   expect(me.onboarding.dropJoined).toBe(true);
   await signedIn(page);

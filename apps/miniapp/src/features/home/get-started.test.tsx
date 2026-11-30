@@ -98,8 +98,9 @@ describe("Get started (F26a)", () => {
     ["hidden for good", { dropJoined: false, checklistHidden: true }],
   ])("%s: no card", async (_, onboarding) => {
     mock.db.me.onboarding = onboarding;
-    // GET /me derives dropJoined from stats (0.13.29; F47b): the count says the same as the seed.
+    // GET /me derives both from the server's own (0.13.29; F47b): the count and the preference say the same as the seed.
     mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: onboarding.dropJoined ? 1 : 0 };
+    mock.db.me.preferences.homeChecklistHidden = onboarding.checklistHidden;
     await open();
     await waitFor(() => expect(screen.getByText("no card")).toBeInTheDocument());
     expect(card()).toBeNull();

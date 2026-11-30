@@ -86,10 +86,19 @@ describe("Me.stats and Me.onboarding as the server serves them (0.13.29, B22e; F
     });
     mock.db.me.onboarding = { dropJoined: true, checklistHidden: true };
     mock.db.me.stats = { dropsJoined: 0, wins: 0, monthWins: 0 };
+    mock.db.me.preferences.homeChecklistHidden = true;
     expect((await unwrap(api.GET("/me"))).onboarding).toEqual({
       dropJoined: false,
       checklistHidden: true,
     });
+  });
+
+  it("GET /me's onboarding.checklistHidden is the preference at the answer, whatever was stored (review C3)", async () => {
+    mock.db.me.onboarding = { dropJoined: true, checklistHidden: true };
+    mock.db.me.preferences.homeChecklistHidden = false;
+    const me = await unwrap(api.GET("/me"));
+    expect(me.onboarding.checklistHidden).toBe(false);
+    expect(me.onboarding.checklistHidden).toBe(me.preferences.homeChecklistHidden);
   });
 
   it("a /me without onboarding (an API before 0.13.29, a test's deploy) stays without it", async () => {
@@ -101,8 +110,19 @@ describe("Me.stats and Me.onboarding as the server serves them (0.13.29, B22e; F
     // The won drop closed 3 days before the sample's now, 52 min after the hour (drops/fixtures.ts).
     ["mid-month: the win closed this Addis month", "2026-11-20T12:00:00.000Z", 1],
     ["early in the month: the win closed last month", "2026-12-02T10:00:00.000Z", 0],
-    // 00:30 UTC on 1 Dec is 03:30 in Addis (UTC+3): already December there; the win closed on 28 Nov.
-    ["just past midnight in Addis on the 1st", "2026-12-01T00:30:00.000Z", 0],
+    // Where Addis (UTC+3) and UTC disagree (review S1): 22:00 UTC on 30 Nov is 01:00 on 1 Dec in Addis, and the win
+    // closed at 22:52 UTC on 27 Nov (28 Nov in Addis): last month in Addis, this month in UTC.
+    [
+      "30 Nov 22:00 UTC, already 1 Dec in Addis: the win closed last month there",
+      "2026-11-30T22:00:00.000Z",
+      0,
+    ],
+    // The win closed at 22:52 UTC on 30 Nov, 1 Dec in Addis: this month there, last month in UTC.
+    [
+      "the win closed at 22:52 UTC on 30 Nov, already 1 Dec in Addis",
+      "2026-12-03T22:00:00.000Z",
+      1,
+    ],
   ])("the sample's monthWins (review C3): %s", (_, now, monthWins) => {
     const { me } = createMockApi({ now: () => new Date(now) }).db;
     expect(me.stats).toEqual({ dropsJoined: me.stats.dropsJoined, wins: 1, monthWins });

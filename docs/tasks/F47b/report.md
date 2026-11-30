@@ -24,6 +24,13 @@
 | smoke "F47b: Don't show on Home…" (C), alone | a live build sending `homeChecklistHidden: false` | red: the server's answer false. (A build with `hidden` never true still passed: `/me`'s refetch hides the card too.) |
 | the smoke's sign-up steps on a full SMS sink | the count-based "since" (before 5af82ed2) | red: "no code reached the SMS sink"; green after |
 
+## Self-review
+- **Server is right, money, clock, idempotency:** no app code changed. The smoke reads the server's own answers (GET /me, the PATCH's 200), and the patch carries a v4 key.
+- **New values:** `onboarding.dropJoined` and `checklistHidden` are served by the mock from `stats` and the preference; `monthWins` from the won results by the Addis month. Each is read only where it was before.
+- **Async tests:** each smoke step waits for the server's answer or the page's own list before asserting an absence (B waits for Your drops, C for the PATCH's answer).
+- **Boundaries, privacy:** no phone number, token or code in the smoke's logs (fixed strings; the sink's failure names only the last 3 digits).
+- **Docs:** the plan's Files (with the sink helpers outside "the steps only") and AC→tests match.
+
 ## Automated gate (lean, HEAD 5af82ed2 + the report)
 | check | result |
 |---|---|
