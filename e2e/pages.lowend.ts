@@ -14,6 +14,7 @@ import {
   throttle,
   type Profile,
 } from "./lowend";
+import { isLocalBackend } from "./local-backend";
 
 const API = (process.env.SMOKE_API_BASE_URL ?? "http://localhost:8000/v1").replace(/\/+$/, "");
 const SMS_SINK = (process.env.SMOKE_SMS_SINK_URL ?? "http://127.0.0.1:9091").replace(/\/+$/, "");
@@ -74,6 +75,8 @@ async function refreshed(request: APIRequestContext, from: { refreshToken: strin
 }
 
 test.beforeAll(async ({ request }) => {
+  // It signs up a random +2519… number: only ever against a drop-backend on this machine (F12e SEC3; F12f).
+  expect(isLocalBackend(API), `SMOKE_API_BASE_URL must be this machine's: ${API}`).toBe(true);
   const health = await request.get(`${API.replace(/\/v1$/, "")}/healthz`).catch(() => null);
   expect(health?.ok(), `drop-backend isn't answering at ${API}`).toBe(true);
   session = await signUp(request);
