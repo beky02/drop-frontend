@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.30) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.31) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -4563,8 +4563,8 @@ export interface components {
             bidsUsed: number;
             /** @description The ladder's length (NO_BIDS_LEFT once bidsUsed reaches it) */
             maxBids: number;
-            /** @description Your bid receipts in this drop, oldest first (quote a `bidId` in support cases) */
-            bids?: components["schemas"]["MyBidReceipt"][];
+            /** @description Your own accepted bids in this drop, oldest first (by `seq`): their receipts (quote a `bidId` in `POST /support/cases` `bidIds`). Read with the rest of this state, so it holds `bidsUsed` items. Empty when you aren't registered (also after a cancel refunded your registration: the answer is "not registered", with zero counts) and before your first bid. Never anyone else's bids. The live room's `you` carries no receipts. */
+            bids: components["schemas"]["MyBidReceipt"][];
             /** @description entry fee + bid fees paid from the balance */
             spentSantim: number;
             nextBidNumber: number | null;
@@ -4679,7 +4679,7 @@ export interface components {
                 /** @description True for the winning bidder of an AWARDED, FULFILLED or FORFEITED drop (check `status`: a FORFEITED prize wasn't claimed in time) */
                 won: boolean;
                 bidsUsed: number;
-                /** @description Entry fee + bid fees paid from the balance, as `MyDropState`, before any refund */
+                /** @description Entry fee + bid fees paid from the balance (the formula of `MyDropState.spentSantim`), gross: before any refund. A cancelled drop still shows it here (`refundedSantim` says what came back), where `GET /drops/{dropId}/me` answers "not registered" with zero counts */
                 spentSantim: number;
             } | null;
         };
@@ -5112,18 +5112,26 @@ export interface components {
             /** Format: date-time */
             signupExpiresAt: string;
         };
+        /** @description One of your accepted bids, as its `BidAccepted` said (the same values; built since 0.13.31, B23b): as charged. Refunds of it (a cancel's, a dispute's) are in `GET /wallet/ledger`, under the bid's `reference` */
         MyBidReceipt: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description As `BidAccepted.bidId`: the receipt id
+             */
             bidId: string;
             seq: number;
             bidNumber: number;
+            /** @description The ladder fee of this bid number, as `BidAccepted.feeSantim`. Debited from the balance only when `paidWith` is BALANCE (a FREE_TOKEN bid, test data from before 0.13.2, moved no money) */
             feeSantim: number;
             /**
              * @description FREE_TOKEN only for bids made before 0.13.2 (test data)
              * @enum {string}
              */
             paidWith: "BALANCE" | "FREE_TOKEN";
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description As `BidAccepted.acceptedAt`
+             */
             acceptedAt: string;
         };
         /** @description One of your drops (`GET /me/drops`). Its figures are your registration's as they stand, also after a cancel (or the old funding gate's postpone) refunded it (`outcome.refundedSantim` says what came back), where `GET /drops/{dropId}/me` answers as not registered. */

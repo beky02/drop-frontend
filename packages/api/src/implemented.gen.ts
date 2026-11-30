@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.30) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.31) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -21,9 +21,7 @@ export const NOT_IMPLEMENTED = {
    */
   parameters: {},
   /** A whole schema: `ProductCategory` (an OpenAPI `$defs` entry: `Schema/$defs/Name`). */
-  schemas: {
-    MyBidReceipt: "B23b",
-  },
+  schemas: {},
   /**
    * A property, at any depth: `DropSummary.code`, `DropSummary.product.imageSmall`, `Schema.list[].field`,
    * `POST /awards/{dropId}/claim body.recipientName`, `GET /path 200.field`.
@@ -33,7 +31,6 @@ export const NOT_IMPLEMENTED = {
     "AdminDropRow.postponedFromStartAt": "B25",
     "AdminPhase.kind": "B26c",
     "DropSummary.postponedFromStartAt": "B25",
-    "MyDropState.bids": "B23b",
   },
   /**
    * An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,
