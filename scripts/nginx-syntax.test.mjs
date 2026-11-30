@@ -106,7 +106,8 @@ describe("the CLI", () => {
   it("test --require (the predeploy step) refuses the test origins: it must check the conf that ships (review Q5)", () => {
     const run = cli(["test", "--require", "--out", liveOut()], {});
     expect(run.status).toBe(1);
-    expect(`${run.stdout}${run.stderr}`).toMatch(/DROP_… origins|SKIPPED/);
+    // The origins are checked before Docker is, so this holds on a machine without it too (F12f, quality N1).
+    expect(`${run.stdout}${run.stderr}`).toMatch(/DROP_… origins/);
   });
 
   it("a render that fails leaves no temp dir behind (review Q6)", () => {
