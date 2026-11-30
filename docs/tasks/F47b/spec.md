@@ -1,7 +1,7 @@
 ---
 id: F47b
 title: "The real-backend smoke for 0.13.29: Me's stats, Home's Get started and Don't show on drop-backend"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 30 Nov 2026: F47's smoke step, after F44 (both edit the smoke)
 depends_on: [F47, F44]
 backend: [B22e]
@@ -13,7 +13,9 @@ touches_api: true
 touches_security: true # the consent path of Don't show on the real server
 owns:
   - e2e/live-backend.smoke.ts # the steps below only
-  - packages/api/src/mocks/** # F47's follow-ups Q3 and C3 (the mock's dropJoined from stats; the sample's monthWins)
+  - packages/api/src/mocks/areas/{me,join}/** # F47's Q3 and C3 (narrowed at the plan: lane B's F48 owns mocks/areas/auth/**)
+  - apps/miniapp/src/features/home/{get-started,home-checklist,home-screen}.test.tsx # Q3's seeds only (a first visit has dropsJoined 0)
+  - e2e/home.spec.ts # Q3's seed only (the `first` state)
   - docs/tasks/F47b/**
 ---
 # F47b — The real-backend smoke for 0.13.29
