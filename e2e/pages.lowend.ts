@@ -64,6 +64,15 @@ async function signUp(request: APIRequestContext) {
   return (await signedUp.json()) as { accessToken: string; refreshToken: string };
 }
 
+/** The session's next pair (POST /auth/refresh): its access token good for the next 15 minutes. */
+async function refreshed(request: APIRequestContext, from: { refreshToken: string }) {
+  const answer = await request.post(`${API}/auth/refresh`, {
+    data: { refreshToken: from.refreshToken },
+  });
+  expect(answer.status(), await answer.text()).toBe(200);
+  return (await answer.json()) as { accessToken: string; refreshToken: string };
+}
+
 test.beforeAll(async ({ request }) => {
   const health = await request.get(`${API.replace(/\/v1$/, "")}/healthz`).catch(() => null);
   expect(health?.ok(), `drop-backend isn't answering at ${API}`).toBe(true);
@@ -102,10 +111,14 @@ for (const profile of Object.keys(PROFILES) as Profile[]) {
   for (const target of PAGES) {
     test(`${target.name} · ${PROFILES[profile].label} · 4× CPU: TTI over ${RUNS} cold loads`, async ({
       browser,
+      request,
     }, testInfo) => {
       test.setTimeout(RUNS * 90_000);
       const runs = [];
       for (let i = 0; i < RUNS; i += 1) {
+        // A fresh pair per cold run: an access token that expired in an earlier run's app would make that app rotate the
+        // refresh token, and the next run, seeded with the old one, would be signed out (another screen measured).
+        session = await refreshed(request, session!);
         const context = await browser.newContext({
           ...devices["Pixel 5"],
           viewport: { width: 360, height: 800 },

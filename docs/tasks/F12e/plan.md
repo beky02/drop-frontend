@@ -75,7 +75,8 @@ No frames (`touches_ui: false`). The journeys assert the app's existing screens 
 - `package.json`: `build:release`, `predeploy`, `budgets`, `budgets:pages`, `budgets:room` (scripts only, no dependency).
 - `e2e/live-backend.smoke.ts`: the journeys.
 - **Outside `owns`, all new or one line, no clash with F42:**
-  - `e2e/tti.ts` and `e2e/tti.test.ts`: the pure TTI function (the root vitest's `e2e/**/*.test.ts`).
+  - `e2e/tti.ts` and `e2e/tti.test.ts`: the pure TTI function (the root vitest's `e2e/**/*.test.ts`); `e2e/lowend.test.ts`
+    pins the two profiles' figures (review Q3).
   - `e2e/lowend.ts`: the profile and the measuring.
   - `e2e/pages.lowend.ts` and `playwright.budgets.config.ts`: Home and Detail on the live build through nginx. Playwright's webServer is one per config, so this gets its own config.
   - `e2e/room.lowend.ts`, plus the `lowend` project in `playwright.config.ts` (one entry; `pnpm verify` names its projects, so it never runs there). The room runs on the mock build with the fake live server: a live build can't open the room's socket on drop-backend's `ws:` dev gateway.
@@ -85,6 +86,8 @@ No frames (`touches_ui: false`). The journeys assert the app's existing screens 
 **Changed while building** (both found on the real backend, 30 Nov, agreed with the PM):
 - The room's bids in the smoke go through the API. A live build refuses `ws:` tickets (F12d SEC2, kept), and drop-backend's dev gateway hands them out.
 - The room's budgets run on the mock build.
+- The live room on the real backend moves to F12b's list until drop-backend's dev gateway serves `wss:` (the PM, 30 Nov):
+  it needs no device, so F12e's smoke takes it back once that gateway exists.
 
 ## Acceptance criteria → tests
 | AC | test | proves |

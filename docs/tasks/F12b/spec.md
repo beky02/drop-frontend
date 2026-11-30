@@ -12,7 +12,7 @@ touches_security: true
 ---
 # F12b — Devices and telebirr UAT
 
-**Depends on:** F11 (the admin), F12a (the re-review)  
+**Depends on:** F12a, F12c, F12e (not F11: the mini-app ships first)  
 **Read first:** docs/tasks/F12/spec.md (the parent: its scope and device notes), F36's report (what it covered)
 
 ## Scope
@@ -24,7 +24,7 @@ a real device or telebirr:
 - The budgets on a real low-end Android (TTI < 4 s, the live room's input-to-spinner < 100 ms), beside F12e's numbers
   from the laptop's profile.
 - The live room on the real backend over `wss:` (staging, or drop-backend's dev gateway once it serves `wss:`): F12e's
-  smoke bids through the API, because a live build takes only `wss:` tickets (F12d SEC2).
+  smoke bids through the API, because a live build takes only `wss:` tickets (F12d SEC2). It needs no device: once drop-backend's dev gateway serves `wss:`, F12e's smoke can take it back (the PM, 30 Nov).
 - A manual screen-reader pass of the live room.
 - The parent's device notes: F05c (HTTP/2, the WebView honouring a ticket abort), F05d (`SESSION_TIMING` under
   telebirr's prompt), F05e (SEC5, L4, N2, SEC7, C7, `performance.now()` while asleep).

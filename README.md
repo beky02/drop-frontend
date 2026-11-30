@@ -94,9 +94,10 @@ The smoke never fakes a balance, a drop or a bid.
 
 - `pnpm build:release` is the live build for a deployment: `NEXT_PUBLIC_API_BASE_URL` must be set, to `https:`. Every
   live build refuses a plain `http:` base off this machine, before the build starts.
-- `pnpm predeploy`, on the build that will ship: no mock code in `out/` (`api-mode check --expect live`), then
-  `nginx -t` on deploy/nginx's rendered conf in `nginx:1.27-alpine` under Docker (`scripts/nginx-syntax.mjs`; it uses
-  the four `DROP_…` origins when all are set, and never pulls the image).
+- `pnpm predeploy`, on the build that will ship (`pnpm build:release`, with the deployment's four `DROP_…` origins set):
+  no mock code in `out/` and not the local API base (`api-mode check --expect live --release`), then `nginx -t` on
+  deploy/nginx's rendered conf in `nginx:1.27-alpine` under Docker (`scripts/nginx-syntax.mjs test --require`: it
+  refuses to render with test origins, and never pulls the image).
 - `pnpm budgets` (needs drop-backend, `make seed-drop`, Docker, and `DROP_PORT_BASE=4173` in a worktree): TTI on Home and
   Detail (the live build through nginx) and the live room's TTI and input-to-spinner (the mock build), at 4× CPU under
   DevTools' Slow 3G and Lighthouse's mobile network, 360 × 800. `BUDGET_RUNS` sets the cold loads per page (3).
