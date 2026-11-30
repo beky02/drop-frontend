@@ -19,8 +19,8 @@
 | test | what was broken | result |
 |---|---|---|
 | phase-line.test "the word is the kind's, never the index's…" and "the kind: the snapshot's, else…" (null, missing) | `phaseKindOf` returning the index's name | red, both |
-| phase-line.test "the word is the kind's, never the index's: on a three-phase drop…" (review C1: a drop the contract allows) | `phaseKindOf` returning the index's name | red |
-| phase-line.test "no word: the clause alone, its first letter capital…" (review D1) | — (a style: the class asserted) | green; the drawing below |
+| phase-line.test "the word is the kind's, never the index's: a drop whose kinds don't follow the index" (a three-phase WARMUP, HEATING, FINAL drop after review C1) | `phaseKindOf` returning the index's name | red |
+| phase-line.test "no word: the clause alone, its first letter capital by style" (review D1) | — (a style: the class asserted) | green; the drawing below |
 | live-cards.test "a null kind… no phase word and no red" (index 2 after review Q3) | `cardPhase`'s lobby branch with an index fallback (`kind ?? NAMES[index]`) | red |
 | live-cards.test "a word, then a tick with no kind: the word goes" (a missing kind on the production path after review C2) | the code before the fix (`?? recalled?.phase`) | red ("Hot · resets to 1:00" kept), green after |
 | drop-detail.test "the lobby's phase word is its kind's…" and "a null kind in the lobby…" (index 2 after Q3) | `cardPhase`'s lobby branch named by index | red, both |
