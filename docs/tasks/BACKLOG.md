@@ -435,7 +435,7 @@ their code.
 - [ ] An unknown drop id or a refused ticket shows G1 for good (`F06a Q8`). A client whose only drop is not-found
   keeps its socket (`F05g L3`). Revisiting an unknown drop asks again (`F05g C3`).
 - [ ] Focus lost when a part's error boundary shows (`F06a A5`). Offline "Try again" after 4409 gives no feedback
-  (`F05g A3`).
+  (`F05g A3`; done for the room by F43, d028611; the waiting room's: F43's follow-ups).
 - [ ] `/me` not refetched for the month line (`F06a M3`).
 - [ ] The paused + stale look, the banner keyed on the raw `at` (`F06a L3`, `L4`). `useUntil` shows an old toast for
   one render when its deadline jumps into the past (`F06b L4`).
