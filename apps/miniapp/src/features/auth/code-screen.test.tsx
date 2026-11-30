@@ -265,6 +265,31 @@ describe("A3 (F33 AC 4)", () => {
     );
   });
 
+  it("Send SMS again answered 503 with a long Retry-After (the SMS budget spent, B16b): the wait, the code and Resend off, nothing sent again meanwhile (F48)", async () => {
+    await open();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 });
+    fireEvent.click(await screen.findByRole("button", { name: /Send SMS again/ }));
+    expect(
+      await screen.findByText(/^Too many codes for now\. Try again in (40:00|39:59)\.$/),
+    ).toBeInTheDocument();
+    expect(input()).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Verify/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: /Send SMS again/ })).toBeNull();
+    // The contract: after this 503 the last code is void either way, so nothing is left to type during the wait.
+    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    expect(mock.log.filter((e) => e.op === "POST /auth/otp/request").map((e) => e.status)).toEqual([
+      202, 503,
+    ]);
+    // At its end: Send SMS again is back for the user to tap, and nothing went by itself (review S1, Q2).
+    await act(() => vi.advanceTimersByTimeAsync(1_800_000));
+    expect(await screen.findByRole("button", { name: /Send SMS again/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Too many codes for now/)).toBeNull();
+    expect(mock.log.filter((e) => e.op === "POST /auth/otp/request").map((e) => e.status)).toEqual([
+      202, 503,
+    ]);
+  });
+
   it("an expired code: its line, and a new code on offer at once", async () => {
     await open();
     mock.db.auth.otp!.expiresAtMs = Date.now() - 1;

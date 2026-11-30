@@ -4,7 +4,8 @@
 // read as typed or pasted (`phone.ts`), and Send code → `POST /auth/otp/request` → the code's times in the tab store →
 // A3. The same screens whether or not the number has an account (the contract). The number goes in the request body
 // and the tab store only, never the URL. 422 VALIDATION is the number (the only field the user writes); 429 shows its
-// wait: RATE_LIMITED from `Retry-After`, OTP_LOCKED until `lockedUntil` on the server's clock.
+// wait: RATE_LIMITED from `Retry-After`, OTP_LOCKED until `lockedUntil` on the server's clock; a 503 with `Retry-After`
+// (the SMS couldn't be handed over, F48) the same wait as RATE_LIMITED, never a resend by itself.
 import { toProblem } from "@drop/api";
 import { useLocale, useT, type Locale } from "@drop/i18n";
 import { noBreak } from "@drop/ui";
@@ -35,7 +36,7 @@ import { useWithNext } from "./use-with-next";
 /** Why the code can't be asked for now, from the server's answer. */
 type Refusal = { kind: "number" } | { kind: "limited" | "locked"; until: ServerInstant };
 
-/** The wait a 429 carries, as an instant on the server's clock (null when it says none). */
+/** The wait a 429 or the 503 carries, as an instant on the server's clock (null when it says none). */
 function waitOf(error: unknown): Refusal | null {
   const problem = toProblem(error);
   // The number line only for PHONE_INVALID; a VALIDATION without it (a body that isn't exact) is the generic error.
@@ -49,6 +50,12 @@ function waitOf(error: unknown): Refusal | null {
       ? instantOf(problem.lockedUntil, offsetOf(error))
       : afterSeconds(problem.retryAfterS ?? 1, 0);
     return { kind: "locked", until };
+  }
+  // The 503 with Retry-After (INTERNAL: the SMS couldn't be handed over; toProblem reads the status and the header,
+  // never `detail`): the same wait, short or long (F48, drop-backend B16b: a spent SMS budget waits up to an hour). The
+  // code request has no key and a short one may follow an SMS that went out, so it's never sent again by itself.
+  if (problem.code === "UNKNOWN" && problem.retryAfterS !== undefined) {
+    return { kind: "limited", until: afterSeconds(problem.retryAfterS, 0) };
   }
   return null;
 }

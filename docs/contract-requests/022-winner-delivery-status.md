@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: in-contract # proposed → accepted → in-contract → synced (0.13.30, drop-backend B23c fce2cd9; the owner: "B: DELIVERED only"; F50 syncs it)
 requested_by: F26a
 contract_version: 0.13.5
 ---
