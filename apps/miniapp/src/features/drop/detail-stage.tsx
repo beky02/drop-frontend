@@ -12,6 +12,7 @@ import type { LiveDrop } from "@drop/live";
 import { useDateLine, useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { ClockPanel, CountdownBoxes, StatusPill, type StatusKind } from "@drop/ui/kit";
+import { useState } from "react";
 import { cardPhase } from "../drops/live-clock";
 
 const RUNNING = new Set<Schemas["DropStatus"]>(["LIVE", "PAUSED"]);
@@ -37,6 +38,18 @@ export function DetailStage({ drop, live }: { drop: Schemas["DropDetail"]; live:
       ? Date.parse(drop.startAt)
       : serverNowMs({ clientNowMs, serverOffsetMs: offset });
   const prize = drop.product.referencePriceSantim ?? null;
+  // The lobby clock ticks only while the socket speaks (F43b, TDD §9): cut off or silent, it holds the value it showed
+  // when the socket stopped, dimmed, until the server's fresh answer (a held deadline isn't the drop's: bids move it).
+  const speaking = live.connection === "live";
+  const [wasSpeaking, setWasSpeaking] = useState(speaking);
+  const [heldMs, setHeldMs] = useState<number | null>(null);
+  // State adjusted while rendering (React's pattern for state that follows a value): set only when the connection
+  // changes, from the server's last state, which nothing has replaced yet.
+  if (speaking !== wasSpeaking) {
+    setWasSpeaking(speaking);
+    setHeldMs(speaking || clientNowMs === null ? null : live.remainingMs(clientNowMs));
+  }
+  const clockMs = speaking ? (clientNowMs === null ? null : live.remainingMs(clientNowMs)) : heldMs;
 
   return (
     <>
@@ -61,8 +74,10 @@ export function DetailStage({ drop, live }: { drop: Schemas["DropDetail"]; live:
           <div className="absolute inset-x-s-4 bottom-s-4">
             <ClockPanel
               size="card"
-              remainingMs={clientNowMs === null ? null : live.remainingMs(clientNowMs)}
-              stale={live.connection === "stale" || live.connection === "offline"}
+              remainingMs={clockMs}
+              stale={
+                heldMs !== null || live.connection === "stale" || live.connection === "offline"
+              }
               {...(phase ?? {})}
             />
           </div>
