@@ -1,7 +1,7 @@
 ---
 id: F12e
 title: "F12b's part without a device: the real-backend journeys, Lighthouse under throttling, release checks in scripts"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 30 Nov 2026 (mini-app first)
 depends_on: [F12d, F39, F41]
 frames: []

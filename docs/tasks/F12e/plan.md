@@ -71,14 +71,20 @@ No frames (`touches_ui: false`). The journeys assert the app's existing screens 
 
 ## Files
 - `scripts/api-mode.mjs`, `scripts/api-mode.test.mjs`: the sim marker; the https base at build start.
-- `scripts/nginx-syntax.mjs`, `scripts/nginx-syntax.test.mjs` (new): `nginx -t`, the serve for the budgets.
-- `package.json`: `build:release`, `predeploy`, `budgets` (scripts only, no dependency).
-- `e2e/live-backend.smoke.ts`: the journeys. `playwright.smoke.config.ts`: nothing unless the waits need it.
-- **Outside `owns`, all new, no clash with F42:**
-  - `e2e/budgets.lowend.ts` and `playwright.budgets.config.ts`: the budgets need their own server, and Playwright's webServer is one per config, so a separate config.
-  - `e2e/tti.ts` and `e2e/tti.test.ts`: the pure TTI function, under the root vitest's `e2e/**/*.test.ts`.
-- `README.md` § Real-backend smoke: the new env and commands. It's outside owns; one paragraph, and F42 doesn't own it.
+- `scripts/nginx-syntax.mjs`, `scripts/nginx-syntax.test.mjs` (new): `nginx -t`, and `serve` for the budgets.
+- `package.json`: `build:release`, `predeploy`, `budgets`, `budgets:pages`, `budgets:room` (scripts only, no dependency).
+- `e2e/live-backend.smoke.ts`: the journeys.
+- **Outside `owns`, all new or one line, no clash with F42:**
+  - `e2e/tti.ts` and `e2e/tti.test.ts`: the pure TTI function (the root vitest's `e2e/**/*.test.ts`).
+  - `e2e/lowend.ts`: the profile and the measuring.
+  - `e2e/pages.lowend.ts` and `playwright.budgets.config.ts`: Home and Detail on the live build through nginx. Playwright's webServer is one per config, so this gets its own config.
+  - `e2e/room.lowend.ts`, plus the `lowend` project in `playwright.config.ts` (one entry; `pnpm verify` names its projects, so it never runs there). The room runs on the mock build with the fake live server: a live build can't open the room's socket on drop-backend's `ws:` dev gateway.
+  - `README.md` § Real-backend smoke: the new env and commands.
 - `docs/tasks/F12b/spec.md` (its scope trimmed), `docs/tasks/F12e/**`.
+
+**Changed while building** (both found on the real backend, 30 Nov, agreed with the PM):
+- The room's bids in the smoke go through the API. A live build refuses `ws:` tickets (F12d SEC2, kept), and drop-backend's dev gateway hands them out.
+- The room's budgets run on the mock build.
 
 ## Acceptance criteria → tests
 | AC | test | proves |
