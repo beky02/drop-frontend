@@ -1,7 +1,7 @@
 ---
 id: F49
 title: "Connection loss on drop-backend: F43's other scenarios on the real server (4409, offline before the first snapshot, Home's and Drops' live cards)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # the PM, 30 Nov 2026 (integration first; F44's follow-up)
 depends_on: [F44, F43c]
 frames: ["V2Live", "V2Home", "States"]

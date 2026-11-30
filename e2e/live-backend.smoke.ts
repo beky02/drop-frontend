@@ -107,6 +107,8 @@ let room:
       /** The gated gateway's origin, and the room's own session: F49's new pages in this context need both. */
       gateway: string;
       session: { accessToken?: string; refreshToken?: string };
+      /** The gateway's close code of each routed socket (F49's 4409 step reads the room's). */
+      serverCloses: Map<WebSocketRoute, number>;
     }
   | undefined;
 let roomSkipped = "the gate step didn't run";
@@ -1234,17 +1236,31 @@ test("F44: drop-backend's live gateway over wss — the dev CA for the smoke's r
     isLocalBackend(route.request().url()) ? route.continue() : route.abort(),
   );
   const sockets: WebSocketRoute[] = [];
+  const serverCloses = new Map<WebSocketRoute, number>();
   await context.routeWebSocket(/.*/, (socket) => {
     if (new URL(socket.url()).origin !== gateway.origin) {
       void socket.close({ code: 1008, reason: "not the gated gateway" });
       return;
     }
-    socket.connectToServer();
+    // The gateway's close code kept (F49: the room's 4409), and the close passed on to the page as Playwright would
+    // without a handler (a reserved code, 1005 or 1006, can't be sent: the page sees a close without one).
+    socket.connectToServer().onClose((code, reason) => {
+      serverCloses.set(socket, code ?? 1005);
+      const sendable = code !== undefined && code !== 1005 && code !== 1006;
+      void socket.close(sendable ? { code, reason } : {}).catch(() => {});
+    });
     sockets.push(socket);
   });
   const page = await context.newPage();
   await signedIn(page, verified.session);
-  room = { context, page, sockets, gateway: gateway.origin, session: verified.session };
+  room = {
+    context,
+    page,
+    sockets,
+    gateway: gateway.origin,
+    session: verified.session,
+    serverCloses,
+  };
   console.log(
     `the room's context takes drop-backend's gateway ${gateway.origin} (dev CA ${devCaPath()})`,
   );
@@ -1284,9 +1300,13 @@ async function cutOff(context: BrowserContext, sockets: WebSocketRoute[]) {
 async function openSocket(url: string) {
   const socket = new WebSocket(url);
   await new Promise<void>((resolve) => {
-    socket.addEventListener("open", () => resolve(), { once: true });
-    socket.addEventListener("close", () => resolve(), { once: true });
-    setTimeout(resolve, 5_000);
+    const timer = setTimeout(resolve, 5_000);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    socket.addEventListener("open", done, { once: true });
+    socket.addEventListener("close", done, { once: true });
   });
   return socket;
 }
@@ -1296,6 +1316,7 @@ async function openSocket(url: string) {
 // run them again. In the room's context (the gateway's certificate), before the account is in any live drop.
 test("F49: Home's and Drops' live cards on drop-backend — cut off, every live clock frozen and dimmed under the offline banner; back online, running again", async () => {
   test.skip(!room, roomSkipped);
+  test.setTimeout(150_000); // two paths, each up to ~77 s of waits
   const copy = MESSAGES.en;
   for (const path of ["/", "/drops/"]) {
     const { page, sockets } = await roomPage();
@@ -1501,14 +1522,18 @@ test("F12e: the new account joins the live drop in the app — the entry and the
 // F49 (F43's room 3 on drop-backend): the room opened as the network drops, before any snapshot (its ticket never
 // answered). The room's offline screen, nothing to bid with; Try again while still offline is heard (busy); back online,
 // the client's own retry, a real ticket and snapshot: the room, ready to bid.
-test("F49: the room opened offline on drop-backend — before the first snapshot, the offline screen; Try again heard while offline; back online, the room opens by itself", async () => {
+test("F49: the room opened offline on drop-backend — before the first snapshot, the offline screen; Try again heard while offline; back online, the room opens by itself", async ({
+  request,
+}) => {
   test.skip(!room, roomSkipped);
   test.skip(!run.liveDropId, "the live join didn't run");
   const { page, context } = room!;
   const copy = MESSAGES.en;
   const ticket = `${API}/live/ticket`;
   let held: import("@playwright/test").Route | undefined;
+  // The first ticket request only: any later one (a retry right after the abort) goes to the network, offline or not.
   await page.route(ticket, (route) => {
+    if (held) return route.continue();
     held = route;
   });
   await page.goto(`/drop/live/?code=${run.liveDropCode}`);
@@ -1519,14 +1544,29 @@ test("F49: the room opened offline on drop-backend — before the first snapshot
   await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible({
     timeout: 10_000,
   });
-  await expect(page.locator("button[data-state]")).toHaveCount(0);
+  const bar = page.locator("button[data-state]");
+  await expect(bar).toHaveCount(0);
+  // "By itself": the client's own retry on `online`, never a reload (that is the replaced screen's way).
+  let loads = 0;
+  const onLoad = () => (loads += 1);
+  page.on("load", onLoad);
   await page.getByRole("button", { name: copy.common.tryAgain }).click();
   await expect(page.locator('main button[aria-busy="true"]')).toBeVisible();
   await context.setOffline(false);
-  await expect(page.locator("button[data-state]")).toHaveAttribute("data-state", "ready", {
-    timeout: 25_000,
-  });
+  await expect(bar).toHaveAttribute("data-state", "ready", { timeout: 25_000 });
+  page.off("load", onLoad);
+  expect(loads, "the room reloaded instead of reconnecting").toBe(0);
   await expect(page.getByRole("heading", { name: copy.states.offTitle })).toHaveCount(0);
+  // Bid at the server's next fee: the drop's own ladder at the account's next bid (as the room's bid helper reads it).
+  const mine = (await (
+    await request.get(`${API}/drops/${run.liveDropId}/me`, { headers: auth() })
+  ).json()) as Schemas["MyDropState"];
+  const { ladderSantim } = (await (
+    await request.get(`${API}/drops/${run.liveDropId}`)
+  ).json()) as Schemas["DropDetail"];
+  await expect(bar).toHaveText(
+    copy.live.bid.replace("{fee}", formatEtb(ladderSantim[mine.nextBidNumber! - 1]!, "en")),
+  );
   console.log(
     "F49 room: opened offline — the offline screen, Try again heard while offline; back online the room opened on its own",
   );
@@ -1660,7 +1700,7 @@ test("F49: 4409 on drop-backend — more of the account's connections than the g
   test.skip(!run.liveDropId, "the room didn't open");
   // Tickets are rate limited per user (30 a minute): a full run's earlier steps spend most of that, so this step waits
   // out a 429 on its own tickets, and the reloaded room (whose client honours Retry-After) gets up to 80 s to open.
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const { page, context } = room!;
   const copy = MESSAGES.en;
   const bar = page.locator("button[data-state]");
@@ -1676,7 +1716,12 @@ test("F49: 4409 on drop-backend — more of the account's connections than the g
         continue;
       }
       expect(answer.status(), await answer.text()).toBe(200);
-      return ((await answer.json()) as { url: string }).url;
+      const { url } = (await answer.json()) as { url: string };
+      // Only the gateway the room's gate checked takes these tickets (and the dev CA's trust).
+      expect(new URL(url).origin, "a ticket for another gateway than the gated one").toBe(
+        room!.gateway,
+      );
+      return url;
     }
     throw new Error("the account's tickets stayed rate limited");
   };
@@ -1686,21 +1731,36 @@ test("F49: 4409 on drop-backend — more of the account's connections than the g
   };
   page.on("request", onTicket);
   const retry = page.getByRole("button", { name: copy.common.tryAgain });
-  // The account's own connections, one ticket each (the contract's rule), until the room's is the one closed: five
-  // with the room's alone open; more while the gateway still counts an earlier page's, or before the screen redraws.
+  const roomSocket = room!.sockets.at(-1)!; // the room's open socket (the cards' pages route their own)
+  // The account's own connections, one ticket each (the contract's rule), each seen open, until the room's is closed:
+  // five with the room's alone counted. The gateway (one process in dev, its per-user list in `hub.py`) may still count
+  // earlier connections of the account's that the smoke has closed: the first full run needed eight. Up to 20.
   const extra: WebSocket[] = [];
+  const extraCloses: number[] = [];
   try {
-    while (extra.length < 12 && !(await retry.isVisible())) {
-      extra.push(await openSocket(await ticketUrl()));
+    while (extra.length < 20 && !(await retry.isVisible())) {
+      const socket = await openSocket(await ticketUrl());
+      expect(socket.readyState, "an extra socket of the account's didn't open").toBe(
+        WebSocket.OPEN,
+      );
+      socket.addEventListener("close", (event) => extraCloses.push(event.code));
+      extra.push(socket);
       await page.waitForTimeout(500);
     }
-    await expect(retry).toBeVisible({ timeout: 10_000 });
+    await expect(
+      retry,
+      `the room still open after ${extra.length} more of the account's connections (the gateway closed ${extraCloses.length} of them: ${extraCloses.join(", ") || "none"})`,
+    ).toBeVisible({ timeout: 10_000 });
+    expect(room!.serverCloses.get(roomSocket), "the gateway's close code for the room").toBe(4409);
     await expect(bar).toHaveCount(0);
-    const asked = tickets;
-    await page.waitForTimeout(6_000); // past the backoff's first steps: still no ticket (no reconnect by itself)
-    expect(tickets).toBe(asked);
+    // Longer than the backoff's longest step (8 s and its jitter): not one ticket since the step began.
+    await page.waitForTimeout(10_000);
+    expect(
+      tickets,
+      "the room asked for a ticket after 4409 (it must not reconnect by itself)",
+    ).toBe(0);
     console.log(
-      `F49 room: ${extra.length} more of the account's connections — the room's closed (4409), the replaced screen, no reconnect in 6 s`,
+      `F49 room: ${extra.length} more of the account's connections — the gateway closed the room's with 4409, the replaced screen, no ticket in 10 s`,
     );
   } finally {
     for (const socket of extra) socket.close();
@@ -1709,7 +1769,7 @@ test("F49: 4409 on drop-backend — more of the account's connections than the g
   await context.setOffline(true);
   await retry.click();
   await expect(page.locator('main button[aria-busy="true"]')).toBeVisible();
-  // The reloaded room's ticket answers, said if it doesn't open (the gateway's limits are per user and per process).
+  // The reloaded room's ticket answers, said if it doesn't open (its tickets are rate limited per user).
   const answers: string[] = [];
   const onAnswer = (r: import("@playwright/test").Response) => {
     if (r.request().method() === "POST" && r.url() === `${API}/live/ticket`) {
@@ -2523,19 +2583,31 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   // nearer), the drop ending meanwhile. While cut off: still the room, Bid off (Reconnecting…), never "Drop ended" nor
   // the result; back online, the result. A close too near to cut before it is said, and the room goes on as F44's.
   let cutBeforeClose = false;
-  if (room && drop.deadlineAt !== null) {
-    const left = Date.parse(drop.deadlineAt) - Date.now();
-    if (left > 8_000) {
-      await room.page.waitForTimeout(Math.max(0, left - 15_000));
-      await cutOff(room.context, room.sockets.slice(-1));
-      await expect(room.page.getByText(copy.live.offBanner)).toBeVisible({ timeout: 5_000 });
-      cutBeforeClose = (await statusOf(request, dropId)) === "LIVE";
+  if (room) {
+    let notRun: string | null = null;
+    if (drop.deadlineAt === null) {
+      notRun = "the drop had no deadline (closing already)";
+    } else {
+      const left = Date.parse(drop.deadlineAt) - Date.now();
+      if (left <= 8_000) {
+        notRun = `the server's close was ${left} ms away: too near to cut off before it`;
+      } else {
+        await room.page.waitForTimeout(Math.max(0, left - 15_000));
+        await cutOff(room.context, room.sockets.slice(-1));
+        await expect(room.page.getByText(copy.live.offBanner)).toBeVisible({ timeout: 5_000 });
+        const status = await statusOf(request, dropId);
+        cutBeforeClose = status === "LIVE";
+        if (!cutBeforeClose)
+          notRun = `the drop read ${status} once cut off: the cut came after the close`;
+      }
     }
-    if (!cutBeforeClose) {
+    if (notRun !== null) {
       await room.context.setOffline(false);
-      console.log(
-        `F49 room: the outage case didn't run — the server's close was too near to cut off before it (${left} ms left)`,
-      );
+      // Shown by the reporter as well as the log: a run without it hasn't proven F49's fourth scenario.
+      test
+        .info()
+        .annotations.push({ type: "F49: the outage case didn't run", description: notRun });
+      console.log(`F49 room: the outage case didn't run — ${notRun}`);
     }
   }
   await expect
@@ -2544,6 +2616,7 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   // F44: the room, open since the account's bids, leaves for the result on the server's close.
   if (room) {
     if (cutBeforeClose) {
+      // Time for a client that wrongly ended the drop by its own clock (past 0:00 by now) to leave for the result.
       await room.page.waitForTimeout(3_000);
       await expect(room.page).toHaveURL(new RegExp(`/drop/live/\\?code=${run.liveDropCode}`));
       await expect(room.page.locator("button[data-state]")).toHaveAttribute("data-state", "off");

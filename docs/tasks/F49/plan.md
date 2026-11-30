@@ -39,24 +39,30 @@ finding with steps.
   - **Offline first:**
     - The ticket request is held, the context goes offline, then the held request fails as a dropped network would.
     - While offline: the room's offline screen. Try again is heard while offline (busy).
-    - Back online: the room opens by itself on the real snapshot (Bid at the server's fee).
+    - Back online: the room opens by itself (no reload) on the real snapshot (Bid at the server's next fee).
   - **4409:**
-    - The smoke opens more sockets for the account (its own tickets), one at a time, until the room's is closed: five
-      with the room's alone, more while the gateway still counts an earlier page's (up to 12). The room's gets 4409.
+    - The smoke opens more sockets for the account (its own tickets, for the gated gateway only), one at a time, each
+      seen open, until the room's is closed: five with the room's alone counted. The dev gateway (one process; its
+      per-user list in `hub.py`) may still count earlier connections the smoke closed (the first full run needed
+      eight), so up to 20, and a miss names how many opened and closed.
+    - The room's own close code is read from the gateway's side of its routed socket: 4409 (review L2).
     - The room shows its replaced screen (the generic error with Try again).
-    - No ticket for 6 s: the contract says don't reconnect.
+    - No ticket at all from the step's start to 10 s after the close (past the backoff's longest step): the contract
+      says don't reconnect.
     - The five are closed. Try again reloads, and the room is live and leading again.
   - **The end:**
     - About 15 s before the server's deadline (at once when nearer, but more than 8 s), the context goes offline and the
-      room's socket is closed; the cut counts only if the drop is still LIVE after it. A close nearer than that is said
-      in the run's log, and the room goes on as F44's (a full run's earlier steps take ~5 of the seed's ~5.5 minutes).
+      room's socket is closed; the cut counts only if the drop is still LIVE after it. When it can't run (no deadline,
+      too near, or the cut after the close) the run says why, in the log and as a reporter annotation, and the room
+      goes on as F44's (a full run's earlier steps take ~5 of the seed's ~5.5 minutes). Not a failure: the run's pace
+      decides it.
     - The poll waits for AWARDED through the API.
     - While cut off: still the room, Bid "off" ("Reconnecting…"), no "Drop ended" and no result.
     - Back online: the room leaves for the result (the claim follows as today).
 - **D4 Red first (AC 1):** each step is run once with the rule it pins broken (an expectation turned around). Cards,
   offline first and 4409 use short subset runs (`-g` through the step). The end uses a full run, whose earlier steps
   show green. Then a full green run.
-- **D5 The smoke's `codeFor`** (found by the 4409 spike): drop-backend's dev SMS sink keeps the last 200 messages. Once
+- **D5 The smoke's `codeFor`** (found by the 4409 spike; resolved by lane A's F47b, `arrivedSince`, before F49 resumed): drop-backend's dev SMS sink keeps the last 200 messages. Once
   it is full, "the messages after the count" is always empty, so no code is ever found and the first sign-up fails.
   Told to the PM for lane A's F47b. If F47b doesn't carry the fix, F49 does: count the number's own messages, then
   poll for one more.
@@ -75,7 +81,9 @@ pass-through routes and `roomGate` are F44's. No app code.
 | V2Live → V2Result | `/drop/live` → `/drop/result` | the close during an outage | D3 | — |
 
 ## Files
-- `e2e/live-backend.smoke.ts`: the four steps (D2, D3); `codeFor` if needed (D5).
+- `e2e/live-backend.smoke.ts`: the four steps (D2, D3) and their helpers. One change to F44's gate (the smoke is lane
+  B's until F49 merges): its routed sockets keep the gateway's close code and pass the close on themselves (review L2).
+- `docs/tasks/F49/drafts/`: deleted after the review (the steps are built; the spikes held an ungated context).
 - `docs/tasks/F49/{spec,plan,report}.md`.
 
 ## Acceptance criteria → tests
@@ -89,8 +97,8 @@ pass-through routes and `roomGate` are F44's. No app code.
 - **Live:** every cut is the test's on a real socket, as F44's. Every reconnect is the client's own (its `online`
   retry, or Try again).
 - **The run:**
-  - The end's cut must land before the server's close: the step reads the deadline and cuts 15 s ahead. A late cut
-    means a skip with the reason, not a pass.
+  - The end's cut must land before the server's close: the step reads the deadline and cuts 15 s ahead. A late cut is
+    said with its reason, in the log and as an annotation (D3), never claimed as proof.
   - drop-backend is shared: no run while lane A's runs, or while the PM holds.
 - **The 5-connection limit:** the 4409 step opens five on purpose. Every other step's sockets are closed when it ends.
 
