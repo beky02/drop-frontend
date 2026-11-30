@@ -51,7 +51,7 @@ Owner's notes:
 - **PM, 30 Nov 2026 (F41, F39):** both merged into local main (F41 f30f06b, F39 4fbbfe6; not pushed); no file in
   common; `pnpm check` green after `next typegen`. F41's final verify passed at c227c11 with the smoke 19 + 1 skipped
   (F32b: no seeded award); F39's at 418a058 (live 65, static 915). Sizes +0.2 kB per route, largest 284.41 kB, under
-  290: accepted. Main's full verify with both runs next. F12b split: F12e (lane A) takes what a laptop can prove;
+  290: accepted. Main's full verify with both (4fbbfe6, under the lock) passed: live 65, static 917, dev 2, no flake. F12b split: F12e (lane A) takes what a laptop can prove;
   lane B takes F42 (release polish).
 - **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
