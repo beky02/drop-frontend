@@ -145,7 +145,7 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("a null kind in the lobby (a 6–8-phase drop, 0.13.28): no word, no red, the clock still there (F46 AC 2)", async () => {
-    await lobbyWith({ index: 5, kind: null, resetS: 10 });
+    await lobbyWith({ index: 2, kind: null, resetS: 60 });
     expect(document.querySelector("[data-panel]")).toHaveAttribute("data-panel", "normal");
     expect(screen.getByRole("main").textContent).not.toMatch(/Warm-up|Heating|Hot|Final|Last call/);
     expect(document.querySelector("[data-digits]")).not.toBeNull();

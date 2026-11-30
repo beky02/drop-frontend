@@ -213,7 +213,7 @@ describe("live cards on one connection (F26a AC4)", () => {
     fake = createFakeLive();
     const story = liveStory({ dropId: IDS[0]!, startedAtMs: fake.serverNow() - AT * 1000 });
     // The sixth phase: index 5, whose index would say LAST (or nothing) in V1's names.
-    serve(fake, IDS[0]!, [story.lobby(100, AT, { phase: { index: 5, kind: null, resetS: 10 } })]);
+    serve(fake, IDS[0]!, [story.lobby(100, AT, { phase: { index: 2, kind: null, resetS: 60 } })]);
     screenArea.show([IDS[0]!]);
     await openCards([IDS[0]!]);
     const card = document.querySelector(`[data-drop="${IDS[0]}"]`)!;

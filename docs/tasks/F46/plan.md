@@ -15,6 +15,7 @@ The phase word and the FINAL/LAST red come from `kind` only. Null or missing sho
   - `packages/practice/src/engine.ts`: two `?? undefined`.
   - `apps/miniapp/src/lib/live-demo/**`: its index-based `withKinds` and `demoKindAt` are removed. They would name a null drop's phases by position, LAST twice for six. The samples carry kinds, and null stays null.
   - `e2e/phase-kind.spec.ts` (new): the null sample drawn in en and am.
+  - `scripts/sync-contracts.test.mjs`: its marks test pins today's contract, so the sync moves it (B22f's and B26b's marks gone, AdminPhase.kind B26c; review S2, Q5).
   - Mocks: notifications/** is F45's and untouched. 0.13.27 needs no mock change.
 - **The lead's folds:**
   - a live card kept the last word seen after a tick with no `kind` (live-clock.tsx) → it now shows none;
@@ -50,6 +51,7 @@ The phase word and the FINAL/LAST red come from `kind` only. Null or missing sho
 - `apps/miniapp/src/features/live/phase-names.test.ts` (new): the guard.
 - `apps/miniapp/src/lib/live-demo/{sim,demo,sim.test}.ts`, `phase-kinds.ts` (removed): no index-based kinds.
 - `e2e/phase-kind.spec.ts` (new).
+- `scripts/sync-contracts.test.mjs`: the marks test, re-pinned to 0.13.28.
 - `docs/tasks/F46/**`.
 
 ## Acceptance criteria → tests

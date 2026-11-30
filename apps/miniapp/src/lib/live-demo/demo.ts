@@ -213,12 +213,7 @@ export function createLiveDemo({
   const place = (name: PanelRoomName) => {
     const options = { dropId, nowMs: now(), after: Math.max(sentSeq ?? 0, seqFloor()) };
     const built = name === "last-call" ? lastCallRoom(options) : demoRoom(name, options);
-    const chosen = {
-      name,
-      ...built,
-      // The snapshot's phases carry their kinds from the stories' samples (0.13.28).
-      messages: built.messages,
-    };
+    const chosen = { name, ...built };
     room = chosen;
     realign(chosen);
     return chosen;

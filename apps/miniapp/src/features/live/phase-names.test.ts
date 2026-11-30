@@ -10,6 +10,16 @@ const SRC = join(__dirname, "../..");
 const V1 = new Set(["features/drop/detail-content.tsx"]);
 const INDEX_NAMES = /\b(PHASE_NAMES|assertPhase|PhaseBadge)\b/;
 
+/** A file that brings in an index-based name: an import or re-export of it, or `@drop/ui`'s whole root (`ui.PhaseBadge`). */
+function usesIndexNames(text: string): boolean {
+  const statements = text.match(/^\s*(import|export)\b[^;]*;/gms) ?? [];
+  return (
+    statements.some((statement) => INDEX_NAMES.test(statement)) ||
+    /import\s*\*\s*as\s+\w+\s+from\s*["']@drop\/ui["']/.test(text) ||
+    /import\(\s*["']@drop\/ui(\/phase[^"']*)?["']\s*\)/.test(text)
+  );
+}
+
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -19,17 +29,23 @@ function sources(dir: string): string[] {
 }
 
 describe("the phase word comes from `kind` only (F46)", () => {
+  it("the check sees every way in: named, renamed and re-exported names, `@drop/ui`'s namespace, import()", () => {
+    for (const text of [
+      'import { PhaseBadge } from "@drop/ui";',
+      'import {\n  Banner,\n  PHASE_NAMES as names,\n} from "@drop/ui";',
+      'export { assertPhase } from "@drop/ui";',
+      'import * as ui from "@drop/ui";\nui.Banner;',
+      'const ui = await import("@drop/ui");',
+    ])
+      expect(usesIndexNames(text), text).toBe(true);
+    expect(usesIndexNames('import { Banner, isFinalPhase } from "@drop/ui/kit";')).toBe(false);
+  });
+
   it("no V2 file imports V1's index-based phase names", () => {
-    const offenders = sources(SRC)
-      .map((path) => relative(SRC, path))
-      .filter((file) => !V1.has(file))
-      .filter((file) => {
-        const text = readFileSync(join(SRC, file), "utf8");
-        return (
-          text.split("\n").some((line) => /^\s*import\b/.test(line) && INDEX_NAMES.test(line)) ||
-          /import\s*\{[^}]*\b(PHASE_NAMES|assertPhase|PhaseBadge)\b[^}]*\}\s*from/s.test(text)
-        );
-      });
-    expect(offenders).toEqual([]);
+    const files = sources(SRC).map((path) => relative(SRC, path));
+    const using = files.filter((file) => usesIndexNames(readFileSync(join(SRC, file), "utf8")));
+    // Not vacuous: V1's Detail is found, so the walk and the check both work.
+    expect(using).toEqual(expect.arrayContaining([...V1]));
+    expect(using.filter((file) => !V1.has(file))).toEqual([]);
   });
 });

@@ -27,18 +27,22 @@ for (const locale of ["en", "am"] as Locale[]) {
       });
       await held.held();
       await page.waitForFunction(() => window.__dropMocks?.ready === true);
-      await page.evaluate(
+      const productName = await page.evaluate(
         ({ drop, phases }) => {
           const unnamed: { fromS: number; resetS: number; kind?: null }[] = phases.map((p) => ({
             ...p,
           }));
           delete unnamed[2]!.kind;
-          window.__dropMocks!.db.drops[drop]!.phases = unnamed as never;
+          const rest = window.__dropMocks!.db.drops[drop]!;
+          rest.phases = unnamed as never;
+          return rest.product.name;
         },
         { drop: LIVE_DROP, phases: [...SAMPLE_PHASES_UNNAMED] },
       );
       await held.release();
       await expect(page.locator('button[data-state="leading"]')).toBeVisible();
+      // REST has landed (the room's product comes from it alone), so its phases are read before the checks below.
+      await expect(page.getByText(productName, { exact: false }).first()).toBeVisible();
       const line = page.getByText(copy.liveRoom.resets.replace("{time}", "1:00"), { exact: true });
       await expect(line).toBeVisible();
       await expect(page.locator("[data-phase]")).toHaveCount(0);
@@ -47,7 +51,7 @@ for (const locale of ["en", "am"] as Locale[]) {
         copy.common.phaseHeating,
         copy.common.phaseHot,
       ]) {
-        if (word) await expect(page.getByText(word, { exact: false })).toHaveCount(0);
+        await expect(page.getByText(word, { exact: false })).toHaveCount(0);
       }
       await expect(page.locator('[data-panel="final"]')).toHaveCount(0);
       await checkScreen(page, testInfo, { name: "phase-kind-unnamed", locale });

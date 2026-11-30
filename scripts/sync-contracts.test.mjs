@@ -650,6 +650,12 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
       "Notification.type.DROP_POSTPONED": "B25",
       "AdminApproval.action.postpone": "B25",
     });
+    // 0.13.28 served the phases' kind (B26b part 1): its marks are gone; admin create's kinds read B26c (F46).
+    expect(tables.properties).not.toHaveProperty("Phase.kind");
+    for (const key of ["ws:phase.kind", "ws:lobbyFields.phase.kind"])
+      expect(tables.wsProperties).not.toHaveProperty(key);
+    expect(tables.properties).toMatchObject({ "AdminPhase.kind": "B26c" });
+    expect(pending.filter((entry) => entry.task === "B26b")).toEqual([]);
     // 0.13.26 served Me's four fields (B22d part 1): their marks are gone; stats and onboarding read B22e.
     for (const field of ["phoneMaskedOwn", "verification", "pendingClaim", "handleChangeableAt"])
       expect(tables.properties).not.toHaveProperty(`Me.${field}`);

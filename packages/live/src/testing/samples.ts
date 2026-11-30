@@ -36,6 +36,8 @@ export const SAMPLE_PHASES = [
 /**
  * A drop of six phases (0.13.28): admin create accepts 6–8 until B26c, and such a drop's phases all come with `kind: null`
  * (no phase word, no red). The same clock rules: resets never increasing, the last at 0:10.
+ * A snapshot's `phases` override only: `liveStory` still works out every message's phaseIndex and resetS from
+ * `SAMPLE_PHASES`, which has no phase at 3300 s, so script nothing on it past 3300 s (review L1).
  */
 export const SAMPLE_PHASES_UNNAMED = [
   { fromS: 0, resetS: 300, kind: null },
