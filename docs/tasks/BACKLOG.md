@@ -93,6 +93,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F45 | spec, quality, money, contract, live-clock | MINORs only (the bell from Home's own read, ticket answers only, F32b skips on RATE_LIMITED only, honest wss comments, H2's entry) | `d0c893f` on `task/F45-inbox-rows` (merged 4421514), each proven red then green; not re-reviewed. Re-review: quality on `e2e/live-backend.smoke.ts`'s inbox and F29b steps |
 | F43c | spec, quality, live-clock, design-match, security | MINORs only (Q1 a retry still offline, Q2 the bridge hold, Q5 scenario 11 in one loop) | `6389e9f4` on `task/F43c-connection-last` (merged 720aa06), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts`'s offline classification, quality on `lib/use-retry-when-online.ts` |
 | F44 | security, live-clock, money, quality, spec, contract | MAJOR Q1/SEC1 (the dev CA's trust leaked into the budgets config through its import) | `a5358b19`, `7ce32ccc` on `task/F44-room-over-wss` (merged 172c7d2), each proven red then green; not re-reviewed. Re-review: security on `e2e/smoke-dev-ca.setup.ts` and `e2e/dev-ca-scope.test.ts` (the CA's scope, loopback-only names), money on the smoke's room bids |
+| F47 | spec, quality, contract, design-match, security | MINORs only (SEC1 the consent rule pinned for the checklist, C1/C2, Q1/Q2/Q4/Q5, S1/S2) | `15e33b42`, `8a3985c8`, `f8a5d457` on `task/F47-sync-0-13-29` (merged c79bf75), each proven red then green; not re-reviewed. Re-review: security on "Don't show"'s consent path, contract on the mock's stats and onboarding |
 
 ## 2. Waiting on someone outside this repo
 
@@ -266,7 +267,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
-- [ ] **→ [F47](F47/spec.md): sync 0.13.29** (drop-backend main ee72fc5, B22e): `Me.stats {dropsJoined, wins, monthWins}` and
+- [x] **→ [F47](F47/spec.md): sync 0.13.29** (done, merged c79bf75; the smoke step → [F47b](F47b/spec.md)) (drop-backend main ee72fc5, B22e): `Me.stats {dropsJoined, wins, monthWins}` and
   `Me.onboarding {dropJoined, checklistHidden}` required; `Preferences.homeChecklistHidden` (patch needs consent: 403
   `CONSENT_REQUIRED`); `smsReminders` on by default for accounts not made by phone sign-up. Not breaking. Next on
   drop-backend: B22g (AckTrue, gross spend; probably no bump), then B23b, B23c, B25; B16b (the real SMS adapter) alongside.
@@ -679,6 +680,8 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F47's follow-ups (30 Nov 2026, `docs/tasks/F47/report.md`):** the smoke step and the mock's Q3/C3 → F47b; the native
+  review of the two Amharic SMS lines (they wrap to four lines on A4 at 360 px: design D1, fits).
 - [ ] **F44's follow-ups (30 Nov 2026, `docs/tasks/F44/report.md`):** the smoke's room and API bid paths behind one
   `placeBid` (Q9); one `dropBackendDir` shared by `scripts/sync-contracts.mjs` and the smoke's setup (Q5); F43's other
   connection scenarios on the real server (4409, offline before the first snapshot, the Drops page's live cards); the
