@@ -23,7 +23,7 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `60375d3` (18 tasks today: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50, F48b, F49 merged into local main; not pushed). Contract **0.13.30** (drop-backend at 0.13.31: F51).
+Updated 30 Nov 2026, main `ff4c644` (19 tasks today: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50, F48b, F49, F51 merged into local main; not pushed). Contract **0.13.31**, in sync with drop-backend.
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
@@ -36,7 +36,7 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Now:** lane A [F51](F51/spec.md) (sync 0.13.31: bid receipts; fixes the smoke's F34c; M ~1.5–2 h); lane B [F52](F52/spec.md) (real-backend coverage from the integration audit, M ~2 h; smoke edits after F51). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
+- **Now:** lane A free; lane B [F52](F52/spec.md) (real-backend coverage from the integration audit, M ~2 h; smoke edits after F51). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** drop-backend's staging for real SMS (the AfroMessage token, the two hourly SMS budgets; the sender name
@@ -68,6 +68,9 @@ Owner's notes:
 - **Owner's notes (30 Nov 2026, F48b):** "Yes, use minutes": a sign-in wait of a minute or more reads "Try again in 40
   minutes", never a clock (Amharic "በ1:00:00" reads as a time of day). Three lines approved in English (money-copy.md);
   lane A builds F48b after F47b.
+- **PM, 30 Nov 2026 (F51):** merged into local main ff4c644 (not pushed), contract **0.13.31** (in sync), `pnpm check` green;
+  its final verify passed (static 967, no flaky); the full smoke on drop-backend 31 passed, 3 admin-token skips, **F34c
+  green again**. The bid log's "(you)" and Report a problem's bids from the server's receipts. MINORs only.
 - **PM, 30 Nov 2026 (integration audit):** the new integration-auditor agent's report: every player screen is PROVEN on
   drop-backend, or waits on B25 ("Moved to…", the WS postpone with a new start, DROP_POSTPONED) or B23f (the delivery
   photo), or is hidden in phase 1, or client-only; **nothing BROKEN**. 0.13.31's receipts are F51 (in progress). A set
@@ -445,7 +448,7 @@ Owner's notes:
 | [F48](F48/spec.md) | Real SMS (drop-backend B16b): the code request's 503 with a long Retry-After shows the wait on A2 and A3 (lane B, after F44) | V2Auth | F44 | done |
 | [F50](F50/spec.md) | Sync 0.13.30 (drop-backend B23c): the delivery-photo consent on the server, the winners' "Delivered" pill (lane B, before F49) | V2Claim, V2Winners, V2Home | F48 | done |
 | [F49](F49/spec.md) | Connection loss on drop-backend: 4409, offline before the first snapshot, the live cards, a close during an outage (lane B) | V2Live, V2Home, States | F44, F43c | done |
-| [F51](F51/spec.md) | Sync 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (lane A, after F48b and F50) | V2BidLog, V2Help, V2MyDrops | F48b, F50 | todo |
+| [F51](F51/spec.md) | Sync 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (lane A, after F48b and F50) | V2BidLog, V2Help, V2MyDrops | F48b, F50 | done |
 | [F52](F52/spec.md) | Real-backend coverage: every screen drop-backend serves but no smoke step proves yet (the integration audit's list) (lane B) | many | F49 | todo |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 
