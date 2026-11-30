@@ -17,6 +17,7 @@ owns:
   - docs/tasks/F44/**
   - docs/tasks/F12b/spec.md # its "the room over wss" line moves here
   - e2e/dev-ca-scope.test.ts # AC 2's grep test (plan D2)
+  - e2e/smoke-dev-ca.setup.ts # the smoke's globalSetup: the only place the dev CA is trusted for Node (review Q1/SEC1)
   - README.md # § "Real-backend smoke" only: the run line (DEV_TLS=1, SMOKE_DEV_CA)
 ---
 # F44 — The live room on drop-backend over wss
@@ -51,9 +52,9 @@ client rules (`wss:` only stays); `deploy/nginx/**`; contract syncs; `apps/admin
 ## Acceptance criteria
 1. The room's journey (scope 2) and the reconnect case (scope 3) pass on drop-backend with `DEV_TLS=1`, each step seen
    failing first (a wrong fee, a missing row, the banner absent), with fresh numbers.
-2. The dev CA is trusted only by the smoke (a grep test, `e2e/dev-ca-scope.test.ts`: no `ignoreHTTPSErrors` or
-   `NODE_EXTRA_CA_CERTS` outside `playwright.smoke.config.ts` and `e2e/live-backend.smoke.ts`, and never in a config's
-   `use`; plan D2).
+2. The dev CA is trusted only by the smoke (a grep test, `e2e/dev-ca-scope.test.ts`: `NODE_EXTRA_CA_CERTS` only in the
+   smoke's global setup `e2e/smoke-dev-ca.setup.ts`, which only the smoke's config names; `ignoreHTTPSErrors` only in
+   the smoke, once, in the room's own context; no other certificate switch anywhere; plan D2).
 3. Without `DEV_TLS=1` the room steps skip with that reason, never fail or fake a bid. The smoke can't read
    drop-backend's env: a `ws:` ticket, a missing dev CA file, or a gateway whose certificate fails the Node probe skips;
    a `wss:` ticket on a host that isn't this machine fails (plan D3).
