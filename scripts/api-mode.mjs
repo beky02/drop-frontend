@@ -5,7 +5,8 @@
 //
 //   node scripts/api-mode.mjs dev <app>                       before `next dev`: worker into public/ (mock) or out (live)
 //   node scripts/api-mode.mjs finish-build <app>              after `next build`: out/ gets the worker iff it has MSW code
-//   node scripts/api-mode.mjs check <app> --expect live|mock  the built out/ is mock-free (live) or complete (mock)
+//   node scripts/api-mode.mjs check <app> --expect live|mock [--release]  out/ is mock-free (live) or complete (mock);
+//                                                            --release: and not on the local API base (predeploy)
 //   node scripts/api-mode.mjs build live|mock                 clean out/, build with the mode set, check it
 import { spawnSync } from "node:child_process";
 import {
@@ -224,14 +225,23 @@ function texts(out) {
     .map((file) => ({ file, text: readFileSync(join(out, file), "utf8") }));
 }
 
-/** Problems with a built app for the expected mode, for a checkout's ports; empty when it is right. */
-export function checkApiMode(appDir, expected, ports = portsFor()) {
+/**
+ * Problems with a built app for the expected mode, for a checkout's ports; empty when it is right. `release` (the
+ * predeploy step, F12e review SEC2): a live build that ships must not hold the local API base an unset
+ * NEXT_PUBLIC_API_BASE_URL inlines, so it was built by `pnpm build:release`.
+ */
+export function checkApiMode(appDir, expected, ports = portsFor(), { release = false } = {}) {
   const out = join(appDir, "out");
   if (!existsSync(out)) return ["out/ is missing: build the app first."];
   const { workers, markers } = findMockCode(out);
   const live = findLiveDevCode(out, liveDevMarkers(ports));
   if (expected === "live") {
+    const local = release ? texts(out).filter(({ text }) => text.includes(LOCAL_API_BASE)) : [];
     return [
+      ...local.map(
+        ({ file }) =>
+          `out/${file}: the API base is ${LOCAL_API_BASE} (NEXT_PUBLIC_API_BASE_URL unset): a release is built by \`pnpm build:release\` with its https: base.`,
+      ),
       ...workers.map((file) => `out/${file}: the MSW worker must not ship in a live build.`),
       ...markers.map((file) => `out/${file}: MSW or mock code must not ship in a live build.`),
       ...live.files.map(
@@ -396,10 +406,12 @@ async function main([command, ...args]) {
   if (command === "check") {
     const expected = args[args.indexOf("--expect") + 1];
     if (!MODES.includes(expected)) throw new Error("check needs --expect live|mock");
+    // --release (the predeploy step): also the API base a release needs (review SEC2).
+    const release = args.includes("--release");
     return report(
       expected,
-      checkApiMode(resolve(args[0] ?? "apps/miniapp"), expected),
-      OK[expected],
+      checkApiMode(resolve(args[0] ?? "apps/miniapp"), expected, portsFor(), { release }),
+      release ? `${OK[expected]} The API base isn't the local one.` : OK[expected],
     );
   }
   if (command === "build") {

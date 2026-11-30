@@ -42,8 +42,15 @@ export function dockerReady(run = (args) => spawnSync("docker", args, { encoding
   const inspect = run(["image", "inspect", "--format", "{{.Id}}", IMAGE]);
   if (inspect.error || inspect.status === null)
     return { ok: false, reason: "docker isn't installed or isn't running here" };
-  if (inspect.status !== 0)
-    return { ok: false, reason: `no ${IMAGE} image here (\`docker pull ${IMAGE}\` first)` };
+  if (inspect.status !== 0) {
+    // A stopped daemon isn't a missing image (review Q7).
+    if (/No such image/i.test(inspect.stderr ?? ""))
+      return { ok: false, reason: `no ${IMAGE} image here (\`docker pull ${IMAGE}\` first)` };
+    return {
+      ok: false,
+      reason: `docker isn't running here (${(inspect.stderr ?? "").trim().split("\n")[0]})`,
+    };
+  }
   return { ok: true };
 }
 
@@ -104,10 +111,21 @@ function rendered(args, label) {
   const given = option(args, "--conf", undefined);
   if (given) return { out, conf: resolve(given), dir: null };
   const { origins, test } = originsFor(process.env);
+  if (test && args.includes("--require")) {
+    // The predeploy step checks the conf that will ship, never one rendered with made-up origins (review Q5).
+    throw new Error(
+      `${label}: the four DROP_… origins must be the deployment's (--require); they aren't all set.`,
+    );
+  }
   if (test)
     console.log(`${label}: the four DROP_… origins aren't all set: rendering with test origins.`);
   const dir = mkdtempSync(join(tmpdir(), "drop-nginx-"));
-  return { out, conf: renderConf({ out, env: { ...process.env, ...origins }, dir }), dir };
+  try {
+    return { out, conf: renderConf({ out, env: { ...process.env, ...origins }, dir }), dir };
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true }); // no temp dir left behind (review Q6)
+    throw error;
+  }
 }
 
 function main([command, ...args]) {

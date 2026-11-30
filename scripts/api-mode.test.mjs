@@ -13,6 +13,7 @@ import {
   finishBuild,
   findMockCode,
   liveDevMarkers,
+  LOCAL_API_BASE,
   resolveApiBase,
   resolveApiMode,
   resolveFakeLivePort,
@@ -369,6 +370,17 @@ describe("checkApiMode", () => {
       expect.stringContaining("out/_next/static/chunks/sim.js: MSW or mock code"),
     ]);
     expect(checkApiMode(app(CLEAN), "live")).toEqual([]);
+  });
+});
+
+describe("checkApiMode --release (F12e review SEC2)", () => {
+  it("a release check fails on the local API base a build without NEXT_PUBLIC_API_BASE_URL inlines", () => {
+    const local = { "out/_next/static/chunks/api.js": `var b="${LOCAL_API_BASE}";` };
+    expect(checkApiMode(app({ ...CLEAN, ...local }), "live")).toEqual([]);
+    expect(
+      checkApiMode(app({ ...CLEAN, ...local }), "live", portsFor(), { release: true }),
+    ).toEqual([expect.stringContaining("out/_next/static/chunks/api.js: the API base is")]);
+    expect(checkApiMode(app(CLEAN), "live", portsFor(), { release: true })).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
 // F12e: Time to Interactive as Lighthouse computes it from an observed load (its `interactive` metric: the quiet-window
-// search of lighthouse-core's computed/metrics/interactive.js), for the low-end budgets (e2e/budgets.lowend.ts). Times in
+// search of lighthouse-core's computed/metrics/interactive.js), for the low-end budgets (e2e/pages.lowend.ts, e2e/room.lowend.ts). Times in
 // ms from navigation start.
 //
 // TTI is the start of the first CPU-quiet period (no long task: > 50 ms) that holds a 5 s window and overlaps 5 s of

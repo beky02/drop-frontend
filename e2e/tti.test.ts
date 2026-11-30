@@ -1,5 +1,5 @@
 // F12e: Time to Interactive as Lighthouse computes it from an observed load (its `interactive` metric), for the
-// low-end budgets (e2e/budgets.lowend.ts). Times in ms from navigation start.
+// low-end budgets (e2e/pages.lowend.ts, e2e/room.lowend.ts). Times in ms from navigation start.
 import { describe, expect, it } from "vitest";
 import { cpuQuietPeriods, networkQuietPeriods, timeToInteractive } from "./tti";
 
@@ -62,6 +62,14 @@ describe("timeToInteractive", () => {
     expect(timeToInteractive({ fcp: 900, longTasks, requests, end: 15_000 })).toBe(4100);
     // Observed only to 13 s, the network's quiet hasn't lasted 5 s yet: no TTI.
     expect(timeToInteractive({ fcp: 900, longTasks, requests, end: 13_000 })).toBeNull();
+  });
+
+  it("a request that starts after the observation's end doesn't count (Lighthouse drops it; review Q9)", () => {
+    // Three still in flight at the end; a fourth seen after `end` mustn't open a quiet edge at `end`, nor a period past it.
+    const open = [req(1000, Infinity), req(1000, Infinity), req(1000, Infinity)];
+    expect(networkQuietPeriods([...open, req(9500, 9800)], 9000)).toEqual([
+      { start: 0, end: 1000 },
+    ]);
   });
 
   it("no 5 s window before the observation ends: null", () => {

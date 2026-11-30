@@ -3,7 +3,7 @@
 // against drop-backend running locally: `pnpm budgets:pages`, after `make seed-drop`. A new phone account (a fresh
 // number), signed in as the app keeps a session; each run a cold browser context. Out of `pnpm verify`.
 import { randomInt, randomUUID } from "node:crypto";
-import { devices, expect, test, type APIRequestContext } from "@playwright/test";
+import { devices, expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import {
   BUDGET_PROFILE,
   PROFILES,
@@ -21,7 +21,7 @@ const PHONE = `+2519${String(randomInt(0, 100_000_000)).padStart(8, "0")}`;
 
 // Not serial: a page over its budget mustn't stop the others' numbers (a new worker signs up again).
 let session: { accessToken: string; refreshToken: string } | undefined;
-let detailCode: string | undefined;
+let detail: { code: string; name: string } | undefined;
 
 /** A new phone account through drop-backend's own sign-up (its SMS sink's code), as F33's screens make one. */
 async function signUp(request: APIRequestContext) {
@@ -71,15 +71,31 @@ test.beforeAll(async ({ request }) => {
   const upcoming = await request.get(`${API}/drops?status=upcoming`, {
     headers: { Authorization: `Bearer ${session.accessToken}` },
   });
-  detailCode = ((await upcoming.json()).items as { code: string; status: string }[]).find(
-    (drop) => drop.status === "SCHEDULED",
-  )?.code;
-  expect(detailCode, "no upcoming drop: `make seed-drop` first").toBeTruthy();
+  const drop = (
+    (await upcoming.json()).items as { code: string; status: string; product: { name: string } }[]
+  ).find((item) => item.status === "SCHEDULED");
+  expect(drop, "no upcoming drop: `make seed-drop` first").toBeTruthy();
+  detail = { code: drop!.code, name: drop!.product.name };
 });
 
+/** Each page, and what proves the run measured it (review Q1): not a sign-in, an error or another page. */
 const PAGES = [
-  { name: "Home", path: () => "/" },
-  { name: "Detail", path: () => `/drop/?code=${detailCode}` },
+  {
+    name: "Home",
+    path: () => "/",
+    loaded: async (page: Page) => {
+      await expect(page).toHaveURL(/\/$/);
+      await expect(page.locator('a[href*="/drop/?code="]').first()).toBeVisible();
+    },
+  },
+  {
+    name: "Detail",
+    path: () => `/drop/?code=${detail!.code}`,
+    loaded: async (page: Page) => {
+      await expect(page).toHaveURL(new RegExp(`/drop/\\?code=${detail!.code}`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(detail!.name);
+    },
+  },
 ];
 
 for (const profile of Object.keys(PROFILES) as Profile[]) {
@@ -103,10 +119,11 @@ for (const profile of Object.keys(PROFILES) as Profile[]) {
           },
           JSON.stringify({ ...session, consentRequired: false }),
         );
-        const measure = observe(page);
+        const measure = await observe(page);
         await throttle(page, profile);
         await page.goto(target.path(), { waitUntil: "commit" });
         runs.push(await measure());
+        await target.loaded(page);
         await context.close();
       }
       const tti = record(testInfo, target.name, profile, runs);

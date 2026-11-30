@@ -1,6 +1,7 @@
 // F12e (F39 S6): `nginx -t` on deploy/nginx/render.mjs's output, in nginx 1.27 under Docker. The pure parts always run;
 // the real nginx runs when Docker has the image here (`docker image inspect`), and says so when it skips.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -78,9 +79,43 @@ describe("the docker commands", () => {
   it("no docker: a reason, never a pass", () => {
     const missing = dockerReady(() => ({ status: null, error: new Error("spawn docker ENOENT") }));
     expect(missing).toEqual({ ok: false, reason: expect.stringMatching(/docker isn't installed/) });
-    const noImage = dockerReady(() => ({ status: 1, stderr: "No such image" }));
+    const noImage = dockerReady(() => ({
+      status: 1,
+      stderr: "Error: No such image: nginx:1.27-alpine",
+    }));
     expect(noImage).toEqual({ ok: false, reason: expect.stringContaining(`docker pull ${IMAGE}`) });
+    // Installed but its daemon is down (review Q7): that reason, not "pull the image".
+    const down = dockerReady(() => ({
+      status: 1,
+      stderr:
+        "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+    }));
+    expect(down).toEqual({ ok: false, reason: expect.stringMatching(/isn't running/) });
     expect(dockerReady(() => ({ status: 0 }))).toEqual({ ok: true });
+  });
+});
+
+describe("the CLI", () => {
+  const cli = (args, env) =>
+    spawnSync(process.execPath, [join(import.meta.dirname, "nginx-syntax.mjs"), ...args], {
+      encoding: "utf8",
+      // Its temp dirs where this test looks (os.tmpdir() follows TMPDIR), and no DROP_… origins unless given.
+      env: { PATH: process.env.PATH, TMPDIR: tmpdir(), ...env },
+    });
+
+  it("test --require (the predeploy step) refuses the test origins: it must check the conf that ships (review Q5)", () => {
+    const run = cli(["test", "--require", "--out", liveOut()], {});
+    expect(run.status).toBe(1);
+    expect(`${run.stdout}${run.stderr}`).toMatch(/DROP_… origins|SKIPPED/);
+  });
+
+  it("a render that fails leaves no temp dir behind (review Q6)", () => {
+    const before = readdirSync(tmpdir()).filter((name) => name.startsWith("drop-nginx-")).length;
+    const run = cli(["test", "--out", join(tmp(), "missing-out")], TEST_ORIGINS);
+    expect(run.status).toBe(1);
+    expect(readdirSync(tmpdir()).filter((name) => name.startsWith("drop-nginx-")).length).toBe(
+      before,
+    );
   });
 });
 

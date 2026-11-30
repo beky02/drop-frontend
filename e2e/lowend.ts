@@ -14,12 +14,13 @@ export const SPINNER_BUDGET_MS = 100;
 export const PROFILES = {
   // DevTools' own "Slow 3G" preset: 2,000 ms of latency, 400 kbit/s each way (500 kbit/s × 0.8).
   "slow-3g": { label: "Slow 3G (DevTools)", latency: 2_000, down: 50_000, up: 50_000 },
-  // Lighthouse's mobile default ("slow 4G"): 150 ms, 1.6 Mbit/s down, 750 kbit/s up.
+  // Lighthouse's mobile default (mobileSlow4G) as it throttles through DevTools: requestLatencyMs 150 × 3.75,
+  // downloadThroughputKbps 1638.4 × 0.9, uploadThroughputKbps 750 × 0.9, sent to CDP as kbps × 1024 / 8 (review Q3).
   "lighthouse-mobile": {
     label: "Lighthouse mobile",
-    latency: 150,
-    down: 204_800,
-    up: 93_750,
+    latency: 150 * 3.75,
+    down: (1638.4 * 0.9 * 1024) / 8,
+    up: (750 * 0.9 * 1024) / 8,
   },
 } as const;
 export type Profile = keyof typeof PROFILES;
@@ -44,10 +45,10 @@ export async function throttle(page: Page, profile: Profile) {
 
 /**
  * Starts recording before the page's first script: its long tasks (the page's own PerformanceObserver) and every
- * request (Playwright's, so one still open counts as in flight). Call before `goto`; `measure()` reads them.
+ * request (Playwright's, so one still open counts as in flight). Await it before `goto`; `measure()` reads them.
  */
-export function observe(page: Page) {
-  void page.addInitScript(() => {
+export async function observe(page: Page) {
+  await page.addInitScript(() => {
     const w = window as unknown as { __lowend: { longTasks: { start: number; end: number }[] } };
     w.__lowend = { longTasks: [] };
     new PerformanceObserver((list) => {

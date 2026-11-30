@@ -49,9 +49,9 @@ F12b then keeps only devices and telebirr.
   - `predeploy`: `api-mode check apps/miniapp --expect live && nginx-syntax test --require`;
   - `budgets`.
 - **Smoke journeys** (`e2e/live-backend.smoke.ts`), after `make seed-drop`:
-  1. **The live join, in the app.** Detail of the LIVE drop → "Join live · {entry}" → the sheet shows the entry and "Most this drop can cost" = `formatEtb(maxSpendSantim)` → join → the room's "Bid · {first fee}" → 201. The replays are checked by API with the app's keys.
+  1. **The live join, in the app.** Detail of the LIVE drop → "Join live · {entry}" → the sheet shows the entry and "Most this drop can cost" = `formatEtb(maxSpendSantim)` → join → the room by its code (no bar: its socket needs `wss:`) → the first bid by API → 201. The replays are checked by API with the app's keys.
   2. F31b's rival outbids (as now).
-  3. **New: the account bids back in the room** ("Bid back · {fee}", 201) and leads.
+  3. **New: the account bids back by API** at the ladder's next fee (201) and leads.
   4. **New: the cancel.** The scheduled drop joined in F27c (ETB 10) goes LIVE, one bid, then the two-admin cancel. Then:
      - the result screen: "This drop was cancelled", "Refunded" and the server's amount;
      - H1's balance back by the entry plus the bid;
@@ -63,11 +63,11 @@ F12b then keeps only devices and telebirr.
   - Each test that waits sets its own timeout. No fake data: every amount is the server's.
 - **Budgets:**
   - `playwright.budgets.config.ts`: its webServer is `nginx-syntax serve`, on the smoke's port (CORS).
-  - `e2e/budgets.lowend.ts`: a fresh account by API, joined to the live drop by API; Home, Detail and the room, three cold runs each per profile (median); then one throttled tap on Bid.
+  - `e2e/pages.lowend.ts` (Home, Detail: a fresh account by API) and `e2e/room.lowend.ts` (the room on the mock build, then one throttled tap on Bid); three cold runs each per profile (median, and the worst tap).
   - `e2e/tti.ts` (+ `tti.test.ts`): the pure TTI function.
 
 ## Screens and states
-No frames (`touches_ui: false`). The journeys assert the app's existing screens by their en copy: the join sheet (live), the room's Bid, the result (won, cancelled), H1, H2, H4, H5 and H6.
+No frames (`touches_ui: false`). The journeys assert the app's existing screens by their en copy: the join sheet (live), the room's loading state, the result (won, cancelled), H1, H2, H4, H5 and H6.
 
 ## Files
 - `scripts/api-mode.mjs`, `scripts/api-mode.test.mjs`: the sim marker; the https base at build start.
@@ -89,11 +89,11 @@ No frames (`touches_ui: false`). The journeys assert the app's existing screens 
 ## Acceptance criteria → tests
 | AC | test | proves |
 |---|---|---|
-| 1 | smoke "F12e: joins the live drop in the app — the entry and the most it can cost in the sheet, then Bid in the room" | the live join's amounts before the first bid; seen red with a wrong max spend expected |
-| 1 | smoke "F12e: bids back in the room and leads" | the room's bid by the app, on the server |
+| 1 | smoke "F12e: the new account joins the live drop in the app — the entry and the most it can cost… the first bid by API…" | the live join's amounts before the first bid; no bar without a socket; seen red with a wrong max spend expected |
+| 1 | smoke "F12e: the account bids back at the server's next fee and leads" | the ladder's fee, the balance and spent, on the server; red with the fee off by 1 |
 | 1 | smoke "F12e: a cancelled drop — the entry and the bid come back; the result, H1 and H2 say so" | the refunds; red with the amount off by one fee |
 | 1 | smoke "F12e: the drop closes on the server's clock and the account won — the result, then H4 with a typed name, H5, H6" | the claim on a real award; red with a missing screen (expected H6 before H5) |
-| 2 | `pnpm budgets` (e2e/budgets.lowend.ts) + `e2e/tti.test.ts` | the numbers in report.md; TTI's maths red-proven in the unit test |
+| 2 | `pnpm budgets` (e2e/pages.lowend.ts, e2e/room.lowend.ts) + `e2e/tti.test.ts`, `e2e/lowend.test.ts` | the numbers in report.md; TTI's maths red-proven in the unit test |
 | 3 | `scripts/nginx-syntax.test.mjs` "a broken conf fails nginx -t" | red case: a bad conf |
 | 3 | `scripts/api-mode.test.mjs` sim marker; `pnpm predeploy` on a mock build | red case: a build with the sim / mock code |
 | 3 | `scripts/api-mode.test.mjs` "resolveApiBase"; `DROP_RELEASE=1 NEXT_PUBLIC_API_BASE_URL=http://… pnpm build:release` | red case: an http base |
