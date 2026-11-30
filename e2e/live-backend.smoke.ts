@@ -12,8 +12,12 @@ import { MESSAGES } from "./routes";
 // itself in Me's sheet (F30c: the check, the 200, a replay, too soon, and the lock while in a live drop). The seed's
 // winner claims their prize in the app (F32b: H4 with a KYC name, the claim's 200, H5, H6 with the mask). Sign-up,
 // login and logout go through the app's own screens since F33 (a fresh number per run); later steps hand the app that
-// session the way it keeps one (sessionStorage `drop.session`). The bid is skipped
-// (see the last test): no fake balance, drop or bid.
+// session the way it keeps one (sessionStorage `drop.session`). F12e adds the journeys F12b asked for: a live join in
+// the app with the entry and the most it can cost before the first bid; a bid back to lead (through the API: the room's
+// socket needs a wss: gateway, which drop-backend's dev stack doesn't serve); a cancelled drop's refunds (two dev
+// admins, SMOKE_ADMIN_TOKENS) on the result, H1 and H2; and the win on the server's clock, then its claim in the app.
+// Run it right after `make seed-drop`: the waits follow the server's deadlines (about 10 minutes). No fake balance,
+// drop or bid.
 
 const API = (process.env.SMOKE_API_BASE_URL ?? "http://localhost:8000/v1").replace(/\/+$/, "");
 const SMS_SINK = (process.env.SMOKE_SMS_SINK_URL ?? "http://127.0.0.1:9091").replace(/\/+$/, "");
@@ -32,8 +36,12 @@ const run: {
   refreshToken?: string;
   /** The rename (F30c): when the next one is allowed, from its 200. */
   renamedChangeableAt?: string;
-  /** The live drop the account joined (0.13.13's step), for the rename's lock. */
+  /** The live drop the account joined in the app (F12e), for the rename's lock and the win. */
   liveDropId?: string;
+  liveDropCode?: string;
+  /** F31b's rival bid after the account in it; F12e's bid back then leads. */
+  rivalBid?: boolean;
+  leads?: boolean;
   /** The app's join (F27c): the drop, the key its tap sent and the 201's body. */
   join?: {
     dropId: string;
@@ -44,10 +52,71 @@ const run: {
   };
 } = {};
 const auth = () => ({ Authorization: `Bearer ${run.accessToken}` });
+/** An Idempotency-Key as the app makes one: a v4 UUID (rule 5). */
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** The app signed in as the new account: the session it keeps (sessionStorage `drop.session`), set once per tab. */
+async function signedIn(page: import("@playwright/test").Page) {
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+}
+
+/** The new account's balance, as the server keeps it. */
+const balanceOf = async (request: APIRequestContext) =>
+  (
+    (await (await request.get(`${API}/wallet`, { headers: auth() })).json()) as {
+      balanceSantim: number;
+    }
+  ).balanceSantim;
+
+/**
+ * A drop's status for a poll, or "unreachable" while drop-backend's API reloads (its `make dev` runs uvicorn with
+ * --reload, so a change there drops open connections): the poll keeps waiting instead of failing on one request.
+ */
+async function statusOf(request: APIRequestContext, dropId: string) {
+  try {
+    // The public read (GET /drops/{id} takes no token): an access token can expire during these waits (review L1).
+    const answer = await request.get(`${API}/drops/${dropId}`);
+    return answer.ok()
+      ? ((await answer.json()) as { status: string }).status
+      : `HTTP ${answer.status()}`;
+  } catch {
+    return "unreachable";
+  }
+}
+
+/** A plural message's `one {…}` branch with its `#` (the app formats it with use-intl; the smoke reads the same copy). */
+const oneOf = (icu: string, n: 1) => /\bone \{([^}]*)\}/.exec(icu)![1]!.replace("#", String(n));
+
+/** A new access token for the run (they last 15 minutes; F12e's waits make the run longer). */
+async function refreshTokens(request: APIRequestContext) {
+  const refreshed = await request.post(`${API}/auth/refresh`, {
+    data: { refreshToken: run.refreshToken },
+  });
+  expect(refreshed.status(), await refreshed.text()).toBe(200);
+  const session = (await refreshed.json()) as { accessToken: string; refreshToken: string };
+  run.accessToken = session.accessToken;
+  run.refreshToken = session.refreshToken;
+}
 
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async ({ request }) => {
+  // It signs up random +2519… numbers: only ever against a drop-backend on this machine, never one that sends real SMS
+  // (review SEC3).
+  expect(["localhost", "127.0.0.1"], `SMOKE_API_BASE_URL must be this machine's: ${API}`).toContain(
+    new URL(API).hostname,
+  );
   const health = await request.get(`${API.replace(/\/v1$/, "")}/healthz`).catch(() => null);
   expect(
     health?.ok(),
@@ -739,16 +808,18 @@ test("F29b: C5 the waiting room on drop-backend — Get ready from the server's 
   );
 });
 
-// 0.13.13 (B20a): joining stays open while a drop is LIVE, before 0:00, so the new account can join one and bid. It
-// needs a live drop: the seed's ends minutes after `make seed`, and `make seed-drop` (B27b) adds a fresh one. Through
-// the API (the V2 room is lane A's, still changing): the join, then one paid bid, and its replay. The smoke never fakes
-// a bid or a drop.
-test("0.13.13: the new account joins a live drop and bids once — the ladder's first fee, and a replay with the key is the stored answer", async ({
+// 0.13.13 (B20a) and ADR-F10: joining stays open while a drop is LIVE, before 0:00. F12e: in the app's own screens —
+// Detail's "Join live", the sheet with the entry and the most the drop can cost before the first bid (rule 7), then the
+// room's Bid at the ladder's first fee, each answered by the server. The replays of both taps' keys are the stored
+// answers. It needs a live drop: `make seed-drop` (B27b) adds one. The smoke never fakes a bid or a drop.
+test("F12e: the new account joins the live drop in the app — the entry and the most it can cost in the sheet before the first bid; the room opens with no bar until its socket does; the first bid by API; each key's replay is the stored answer", async ({
+  page,
   request,
 }) => {
+  const copy = MESSAGES.en;
   const listed = await request.get(`${API}/drops?status=live`, { headers: auth() });
   expect(listed.status()).toBe(200);
-  // Open for joining with at least 15 s on its clock (a run in a drop's last seconds would meet the close), a paid
+  // Open for joining with at least 60 s on its clock (a run in a drop's last seconds would meet the close), a paid
   // entry first: a free one can't show the entry charged (review Q4).
   const candidates = (
     (await listed.json()).items as (Listed & { joinOpen: boolean; deadlineAt: string | null })[]
@@ -758,35 +829,78 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
       drop.joinOpen &&
       drop.isRegistered === false &&
       drop.deadlineAt !== null &&
-      Date.parse(drop.deadlineAt) - Date.now() > 15_000,
+      Date.parse(drop.deadlineAt) - Date.now() > 60_000,
   );
   const open = candidates.find((drop) => drop.entryFeeSantim > 0) ?? candidates[0];
   test.skip(
     !open,
-    "no live drop open for joining with 15 s left: run `make seed-drop` in ../drop-backend (B27b), then `pnpm smoke` again",
+    "no live drop open for joining with 60 s left: run `make seed-drop` in ../drop-backend (B27b), then `pnpm smoke` again",
   );
   if (open!.entryFeeSantim === 0)
     console.log("the live drop is free: the entry charge is checked at 0");
-  const detail = await (await request.get(`${API}/drops/${open!.id}`, { headers: auth() })).json();
-  const ladder = detail.ladderSantim as number[];
-  const balance = async () =>
-    (
-      (await (await request.get(`${API}/wallet`, { headers: auth() })).json()) as {
-        balanceSantim: number;
-      }
-    ).balanceSantim;
-  const before = await balance();
+  const detail = (await (
+    await request.get(`${API}/drops/${open!.id}`, { headers: auth() })
+  ).json()) as { ladderSantim: number[]; maxSpendSantim: number; entryFeeSantim: number };
+  const ladder = detail.ladderSantim;
+  // The most it can cost is the server's (entry + the whole ladder, the contract's own rule), never the app's sum.
+  expect(detail.maxSpendSantim).toBe(
+    cumulativeSpend({
+      bidsUsed: ladder.length,
+      entryFeeSantim: detail.entryFeeSantim,
+      ladderSantim: ladder,
+    }),
+  );
+  const before = await balanceOf(request);
 
-  // The join while LIVE: one key (rule 5), the entry fee charged once.
-  const joined = await request.post(`${API}/drops/${open!.id}/registrations`, {
-    headers: { ...auth(), "Idempotency-Key": randomUUID() },
-  });
-  expect(joined.status(), await joined.text()).toBe(201);
-  const join = (await joined.json()) as { entryFeeSantim: number; balanceAfterSantim: number };
+  await signedIn(page);
+  await page.goto(`/drop/?code=${open!.code}`); // by its code (F41)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(open!.product.name);
+  const entry =
+    open!.entryFeeSantim === 0 ? copy.dropDetail.free : formatEtb(open!.entryFeeSantim, "en");
+  await page
+    .getByRole("button", { name: copy.dropDetail.joinLive.replace("{entry}", entry), exact: true })
+    .click();
+  // The sheet, before anything is charged: the entry, the first bid's fee and the most this drop can cost.
+  const sheet = page.getByRole("dialog", { name: copy.join.sheet.liveTitle });
+  await expect(sheet).toBeVisible();
+  const row = (label: string) => sheet.getByText(label, { exact: true }).locator("..");
+  await expect(row(copy.join.sheet.entry)).toHaveText(
+    open!.entryFeeSantim === 0
+      ? new RegExp(`^${copy.join.sheet.entry}${copy.join.sheet.free}$`)
+      : new RegExp(`^${copy.join.sheet.entry}${etbText(open!.entryFeeSantim).source}`),
+  );
+  await expect(row(copy.join.sheet.firstBid)).toHaveText(
+    new RegExp(`^${copy.join.sheet.firstBid}${etbText(ladder[0]!).source}`),
+  );
+  await expect(row(copy.join.sheet.maxL)).toHaveText(
+    new RegExp(`^${copy.join.sheet.maxL}${etbText(detail.maxSpendSantim).source}`),
+  );
+  expect(await balanceOf(request)).toBe(before);
+  const tick = sheet.getByRole("checkbox");
+  if ((await tick.count()) > 0) await tick.check();
+  const joinSent = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url() === `${API}/drops/${open!.id}/registrations`,
+  );
+  await sheet
+    .getByRole("button", {
+      name:
+        open!.entryFeeSantim === 0
+          ? copy.join.sheet.payLiveFree
+          : copy.join.sheet.payLive.replace("{entry}", entry),
+    })
+    .click();
+  const joinedResponse = await (await joinSent).response();
+  expect(joinedResponse?.status(), await joinedResponse?.text()).toBe(201);
+  const join = (await joinedResponse!.json()) as {
+    entryFeeSantim: number;
+    balanceAfterSantim: number;
+  };
   expect(join).toMatchObject({
     entryFeeSantim: open!.entryFeeSantim,
     balanceAfterSantim: before - open!.entryFeeSantim,
   });
+  const joinKey = (await joinSent).headers()["idempotency-key"]!;
+  expect(joinKey).toMatch(UUID_V4);
   // A late joiner starts at bid 1 and the ladder's first fee; `maxBids` is the ladder's length (0.13.13).
   const mine = await (await request.get(`${API}/drops/${open!.id}/me`, { headers: auth() })).json();
   expect(mine).toMatchObject({
@@ -797,15 +911,20 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
     nextFeeSantim: ladder[0],
   });
 
-  // One bid, one key; the server looks up the fee (the client never sends an amount).
-  const key = randomUUID();
-  const bid = () =>
-    request.post(`${API}/drops/${open!.id}/bids`, {
-      headers: { ...auth(), "Idempotency-Key": key },
-      // The app's own body (use-bid.ts; rule 11): the number the server says is next, and paid.
-      data: { expectedBidNumber: mine.nextBidNumber, useFreeToken: false },
-    });
-  const placed = await bid();
+  // Paid, the app opens the room by the drop's code. Its socket can't open here: drop-backend's dev gateway hands out
+  // ws: tickets and a live build takes wss: only (F12d SEC2), so the first bid goes through the API, with the app's
+  // own body (use-bid.ts; rule 11): the number the server says is next, and paid. One key per tap (rule 5).
+  await expect(page).toHaveURL(new RegExp(`/drop/live/\\?code=${open!.code}`));
+  // Without a live socket there is no bar to bid with (rule 2): the app asked for a ticket and has none it can use.
+  await page.waitForResponse((r) => r.url() === `${API}/live/ticket`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("button[data-state]")).toHaveCount(0);
+  const bidKey = randomUUID();
+  const bidBody = { expectedBidNumber: mine.nextBidNumber, useFreeToken: false };
+  const placed = await request.post(`${API}/drops/${open!.id}/bids`, {
+    headers: { ...auth(), "Idempotency-Key": bidKey },
+    data: bidBody,
+  });
   expect(placed.status(), await placed.text()).toBe(201);
   const accepted = await placed.json();
   expect(accepted).toMatchObject({
@@ -814,11 +933,21 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
     paidWith: "BALANCE",
     balanceAfterSantim: join.balanceAfterSantim - ladder[0]!,
   });
-  // The same tap retried: the stored 201, and nothing more is charged.
-  const replay = await bid();
-  expect(replay.status()).toBe(201);
-  expect(await replay.json()).toEqual(accepted);
-  expect(await balance()).toBe(accepted.balanceAfterSantim);
+
+  // The same taps retried with their keys: the stored 201s, and nothing more is charged.
+  const joinReplay = await request.post(`${API}/drops/${open!.id}/registrations`, {
+    headers: { ...auth(), "Idempotency-Key": joinKey },
+    ...((await joinSent).postData() === null ? {} : { data: (await joinSent).postDataJSON() }),
+  });
+  expect(joinReplay.status(), await joinReplay.text()).toBe(201);
+  expect(await joinReplay.json()).toEqual(join);
+  const bidReplay = await request.post(`${API}/drops/${open!.id}/bids`, {
+    headers: { ...auth(), "Idempotency-Key": bidKey },
+    data: bidBody,
+  });
+  expect(bidReplay.status()).toBe(201);
+  expect(await bidReplay.json()).toEqual(accepted);
+  expect(await balanceOf(request)).toBe(accepted.balanceAfterSantim);
   const after = await (
     await request.get(`${API}/drops/${open!.id}/me`, { headers: auth() })
   ).json();
@@ -829,8 +958,9 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
     nextFeeSantim: ladder[1],
   });
   run.liveDropId = open!.id;
+  run.liveDropCode = open!.code;
   console.log(
-    `joined live ${open!.product.name} for ${join.entryFeeSantim} santim, bid 1 for ${accepted.feeSantim}; balance ${accepted.balanceAfterSantim} santim`,
+    `joined live ${open!.product.name} in the app for ${join.entryFeeSantim} santim (max ${detail.maxSpendSantim} shown), then bid 1 for ${accepted.feeSantim}; balance ${accepted.balanceAfterSantim} santim`,
   );
 });
 
@@ -906,6 +1036,7 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
     "the live drop ended before the rival's bid: seed again",
   );
   expect(bid.status(), await bid.text()).toBe(201);
+  run.rivalBid = true;
   // The worker writes the notice after the commit, within ~5 s (0.13.19).
   type Notice = {
     type: string;
@@ -946,6 +1077,48 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
         .replace("{product}", outbid!.productName ?? ""),
     ),
   ).toBeVisible();
+});
+
+// F12e: outbid by the rival (F31b), the account bids back at the server's next fee and leads. Through the API: the live
+// build's room can't open its socket on drop-backend's dev gateway (ws: tickets; a live build takes wss: only, F12d
+// SEC2). Each bid resets the drop's deadline (the warm-up's 5:00), so from here it closes on the server's clock with
+// the account leading: the win below waits for it.
+test("F12e: the account bids back at the server's next fee and leads", async ({ request }) => {
+  test.skip(!run.rivalBid, "the rival didn't outbid the account (F31b was skipped)");
+  const dropId = run.liveDropId!;
+  const mine = (await (
+    await request.get(`${API}/drops/${dropId}/me`, { headers: auth() })
+  ).json()) as {
+    isLeader: boolean;
+    nextBidNumber: number;
+    nextFeeSantim: number;
+    spentSantim: number;
+  };
+  expect(mine.isLeader).toBe(false);
+  // What it costs is the drop's own ladder at that bid (review M2), never `/me`'s word alone.
+  const { ladderSantim } = (await (
+    await request.get(`${API}/drops/${dropId}`, { headers: auth() })
+  ).json()) as { ladderSantim: number[] };
+  const fee = ladderSantim[mine.nextBidNumber - 1]!;
+  expect(mine.nextFeeSantim).toBe(fee);
+  const before = await balanceOf(request);
+  const spentBefore = mine.spentSantim;
+  const placed = await request.post(`${API}/drops/${dropId}/bids`, {
+    headers: { ...auth(), "Idempotency-Key": randomUUID() },
+    data: { expectedBidNumber: mine.nextBidNumber, useFreeToken: false },
+  });
+  expect(placed.status(), await placed.text()).toBe(201);
+  expect(await placed.json()).toMatchObject({
+    bidNumber: mine.nextBidNumber,
+    feeSantim: fee,
+    paidWith: "BALANCE",
+    balanceAfterSantim: before - fee,
+  });
+  expect(await balanceOf(request)).toBe(before - fee);
+  expect(
+    await (await request.get(`${API}/drops/${dropId}/me`, { headers: auth() })).json(),
+  ).toMatchObject({ isLeader: true, bidsUsed: mine.nextBidNumber, spentSantim: spentBefore + fee });
+  run.leads = true;
 });
 
 test("F30c: a rename while in a live drop is HANDLE_LOCKED_LIVE, ahead of too soon (the contract's order)", async ({
@@ -1168,6 +1341,144 @@ test("F34c: I5 Help on drop-backend — Report a problem from the live drop's co
   );
 });
 
+/**
+ * Two dev admins' tokens (drop-backend `make admin-token`, the second with `--sub`), space-separated: a cancel needs
+ * one admin to ask and another to approve (contract: pause, resume and cancel). The smoke never prints them, but a
+ * failed request's Playwright call log shows its headers (report.md, Gaps).
+ */
+const ADMIN_TOKENS = (process.env.SMOKE_ADMIN_TOKENS ?? "").split(/\s+/).filter(Boolean);
+
+// F12e: a cancelled drop (PRD §8): every entry fee and bid fee paid in it comes back at once. A paid drop that starts
+// within 10 minutes (`make seed-drop`'s, ETB 10): joined in F27c, or now; then, once LIVE on the server's clock, one
+// paid bid and the two-admin cancel through the admin API. The app's result, H1 and H2 say what the server refunded.
+test("F12e: a cancelled drop — the entry and the bid come back at once; the result, H1 and H2 say so", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  test.skip(
+    ADMIN_TOKENS.length < 2,
+    "SMOKE_ADMIN_TOKENS needs two dev admins' tokens (README § Real-backend smoke)",
+  );
+  const admin = (i: 0 | 1) => ({ Authorization: `Bearer ${ADMIN_TOKENS[i]}` });
+  // A fresh access token for what follows the wait (they last 15 minutes; review L1).
+  await refreshTokens(request);
+  for (const i of [0, 1] as const) {
+    const probe = await request.get(`${API}/admin/drops`, { headers: admin(i) });
+    test.skip(
+      probe.status() === 401,
+      "drop-backend refuses the dev admin tokens (401): its running `make dev` must load the dev admin key (ADMIN_JWT_PUBLIC_KEY_PATH, set only in the running stack until drop-backend's .env has it), or the tokens are past their 15 minutes",
+    );
+    expect(probe.status(), await probe.text()).toBe(200);
+  }
+  const upcoming = (
+    (await (await request.get(`${API}/drops?status=upcoming`, { headers: auth() })).json())
+      .items as (Listed & { startAt: string })[]
+  )
+    .filter(
+      (drop) =>
+        drop.status === "SCHEDULED" &&
+        drop.entryFeeSantim > 0 &&
+        Date.parse(drop.registrationOpensAt) <= Date.now() &&
+        Date.parse(drop.startAt) - Date.now() < 10 * 60_000,
+    )
+    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+  const drop = upcoming[0];
+  test.skip(
+    !drop,
+    "no paid drop starting within 10 minutes: run `make seed-drop`, then `pnpm smoke`",
+  );
+  const toStart = Math.max(0, Date.parse(drop!.startAt) - Date.now());
+  test.setTimeout(toStart + 240_000);
+  if (!drop!.isRegistered) {
+    const joined = await request.post(`${API}/drops/${drop!.id}/registrations`, {
+      headers: { ...auth(), "Idempotency-Key": randomUUID() },
+      data: { acknowledgeNonRefundable: true },
+    });
+    expect(joined.status(), await joined.text()).toBe(201);
+  }
+  // LIVE on the server's clock (the engine starts it), then one paid bid.
+  await expect
+    .poll(() => statusOf(request, drop!.id), { timeout: toStart + 90_000, intervals: [2_000] })
+    .toBe("LIVE");
+  await refreshTokens(request);
+  const state = (await (
+    await request.get(`${API}/drops/${drop!.id}/me`, { headers: auth() })
+  ).json()) as { nextBidNumber: number };
+  const bid = await request.post(`${API}/drops/${drop!.id}/bids`, {
+    headers: { ...auth(), "Idempotency-Key": randomUUID() },
+    data: { expectedBidNumber: state.nextBidNumber, useFreeToken: false },
+  });
+  expect(bid.status(), await bid.text()).toBe(201);
+  const fee = ((await bid.json()) as { feeSantim: number }).feeSantim;
+  const spent = (
+    (await (await request.get(`${API}/drops/${drop!.id}/me`, { headers: auth() })).json()) as {
+      spentSantim: number;
+    }
+  ).spentSantim;
+  expect(spent).toBe(drop!.entryFeeSantim + fee);
+  const before = await balanceOf(request);
+
+  // One admin asks (202, PENDING: nothing changes yet), another approves with its id (200: CANCELLED).
+  const reason = "F12e smoke: a cancelled drop gives every fee back";
+  const asked = await request.post(`${API}/admin/drops/${drop!.id}/cancel`, {
+    headers: { ...admin(0), "Idempotency-Key": randomUUID() },
+    data: { reason },
+  });
+  expect(asked.status(), await asked.text()).toBe(202);
+  const approval = (await asked.json()) as { approvalId: string; status: string; action: string };
+  expect(approval).toMatchObject({ action: "cancel", status: "PENDING" });
+  expect(await statusOf(request, drop!.id)).toBe("LIVE");
+  const applied = await request.post(`${API}/admin/drops/${drop!.id}/cancel`, {
+    headers: { ...admin(1), "Idempotency-Key": randomUUID() },
+    data: { reason: "F12e smoke: approved", approvalId: approval.approvalId },
+  });
+  expect(applied.status(), await applied.text()).toBe(200);
+  expect(await applied.json()).toMatchObject({ status: "CANCELLED" });
+
+  // At once: the balance is back by what was spent, and the ledger's refunds for this drop add up to it.
+  expect(await balanceOf(request)).toBe(before + spent);
+  const ledger = (await (
+    await request.get(`${API}/wallet/ledger?group=REFUND`, { headers: auth() })
+  ).json()) as { items: { type: string; dropId: string | null; amountSantim: number }[] };
+  const refunds = ledger.items.filter((item) => item.dropId === drop!.id);
+  // drop-backend's rows, as the contract implies them (one DROP_CANCEL_REFUND per bid; the entry's refund type is
+  // only in the enum and the REFUND group, review C2): the entry back as ENTRY_FEE_REFUND.
+  expect(
+    refunds
+      .map((item) => [item.type, item.amountSantim])
+      .sort(([a], [b]) => String(a).localeCompare(String(b))),
+  ).toEqual([
+    ["DROP_CANCEL_REFUND", fee],
+    ["ENTRY_FEE_REFUND", drop!.entryFeeSantim],
+  ]);
+
+  // The app: the result says cancelled, with the requester's reason and the refund; then H1 and H2.
+  await signedIn(page);
+  await page.goto(`/drop/result/?code=${drop!.code}`);
+  await expect(page.getByRole("heading", { name: copy.resultStates.cancelTitle })).toBeVisible();
+  await expect(page.getByText(reason)).toBeVisible();
+  await expect(page.locator("[data-refund]")).toContainText(copy.resultStates.refund);
+  await expect(page.locator("[data-refund]")).toContainText(
+    new RegExp(`\\+${etbText(spent).source.replace(/\$$/, "")}(?![\\d.,])`),
+  );
+  await expect(page.locator("[data-balance-now]")).toHaveText(
+    new RegExp(`^${copy.resultStates.balance}${etbText(before + spent).source}`),
+  );
+  await page.goto("/me/wallet/");
+  await expect(page.getByText(etbText(before + spent)).first()).toBeVisible();
+  await page.goto("/me/transactions/");
+  const row = page
+    .getByRole("listitem")
+    .filter({ hasText: copy.transactions.rowRefund.replace("{product}", drop!.product.name) });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(oneOf(copy.transactions.refundSub, 1));
+  await expect(row).toHaveText(new RegExp(`\\+${etbText(spent).source}`));
+  console.log(
+    `cancelled ${drop!.code} after a bid: ${spent} santim back (entry ${drop!.entryFeeSantim} + bid ${fee}); the result, H1 and H2 show it`,
+  );
+});
+
 test("F32b: the seed's winner claims the prize in the app — H4 with the KYC name read-only, the claim's 200, H5 with the own number, H6 with the mask; a sent name is NAME_LOCKED", async ({
   page,
   request,
@@ -1260,5 +1571,105 @@ test("F32b: the seed's winner claims the prize in the app — H4 with the KYC na
   await expect(page.getByText(copy.claimStatus.soon)).toBeVisible();
   console.log(
     `claimed the seeded award ${win!.code} as ${WINNER.handle}: DETAILS_CONFIRMED, H5 and H6 shown`,
+  );
+});
+
+// F12e: the claim on a real award (F32b's step skips: no seeded award). The live drop the account leads closes on the
+// server's clock — its deadline, then the engine's close — and the award is the account's: the result says so, and the
+// claim runs in the app as a phone account makes it (a typed name, NAME_REQUIRED otherwise; the own number prefilled).
+test("F12e: the live drop closes on the server's clock and the account won — the result, H4 with a typed name, the claim's 200, H5 with the own number, H6 with the mask", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  test.skip(!run.leads, "the account didn't bid back to lead (the step before was skipped)");
+  const dropId = run.liveDropId!;
+  await refreshTokens(request); // before the wait too: the run can be past a token's 15 minutes (review L1)
+  const read = await request.get(`${API}/drops/${dropId}`);
+  expect(read.status(), await read.text()).toBe(200);
+  const drop = (await read.json()) as {
+    status: string;
+    deadlineAt: string | null;
+    product: { name: string };
+  };
+  // The server's deadline, never a fixed sleep: the close comes within a few seconds after it (none: closing now).
+  const wait =
+    (drop.deadlineAt === null ? 0 : Math.max(0, Date.parse(drop.deadlineAt) - Date.now())) + 90_000;
+  test.setTimeout(wait + 120_000);
+  await expect
+    .poll(() => statusOf(request, dropId), { timeout: wait, intervals: [5_000] })
+    .toBe("AWARDED");
+  await refreshTokens(request); // and after it: the claim's screens and calls follow
+  const award = await request.get(`${API}/awards/${dropId}`, { headers: auth() });
+  expect(award.status(), await award.text()).toBe(200);
+  expect(await award.json()).toMatchObject({
+    nameEditable: true,
+    detailsEditable: true,
+    recipientName: null,
+  });
+  // A phone account must type its name: without one the claim is NAME_REQUIRED, and nothing changes (review C5).
+  const unnamed = await request.post(`${API}/awards/${dropId}/claim`, {
+    headers: { ...auth(), "Idempotency-Key": randomUUID() },
+    data: { contactPhone: PHONE },
+  });
+  expect(unnamed.status(), await unnamed.text()).toBe(422);
+  expect(await unnamed.json()).toMatchObject({ code: "NAME_REQUIRED" });
+  expect(
+    await (await request.get(`${API}/awards/${dropId}`, { headers: auth() })).json(),
+  ).toMatchObject({ recipientName: null, detailsEditable: true });
+
+  await signedIn(page);
+  await page.goto(`/drop/result/?code=${run.liveDropCode}`);
+  await expect(
+    page.getByRole("heading", {
+      name: copy.resultStates.wonTitle.replace("{product}", drop.product.name),
+    }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: copy.resultStates.claim }).click();
+  // H4: the name to type (an SMS account has no KYC name), the own number prefilled.
+  await expect(page).toHaveURL(new RegExp(`/claim/\\?code=${run.liveDropCode}`));
+  const name = page.getByRole("textbox", { name: copy.claimConfirm.nameLabel });
+  await expect(name).toHaveValue("");
+  await expect(name).toBeEditable();
+  await expect(page.getByRole("textbox", { name: copy.claimConfirm.phoneLabel })).toHaveValue(
+    PHONE.slice(4),
+  );
+  await name.fill("Smoke Winner");
+  const sent = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url() === `${API}/awards/${dropId}/claim`,
+  );
+  await page.getByRole("button", { name: copy.claimConfirm.cta }).click();
+  const claimed = await (await sent).response();
+  expect(claimed?.status(), await claimed?.text()).toBe(200);
+  const result = await claimed!.json();
+  expect(result).toMatchObject({ status: "DETAILS_CONFIRMED", recipientName: "Smoke Winner" });
+  const key = (await sent).headers()["idempotency-key"]!;
+  expect(key).toMatch(UUID_V4);
+  // The same tap retried with its key and the body the app sends (the own number, the typed name): the stored 200. The
+  // request's body isn't readable here (as F32b's), and the same key with another body would be a 422.
+  const body = { contactPhone: PHONE, recipientName: "Smoke Winner" };
+  const replay = await request.post(`${API}/awards/${dropId}/claim`, {
+    headers: { ...auth(), "Idempotency-Key": key },
+    data: body,
+  });
+  expect(replay.status(), await replay.text()).toBe(200);
+  expect(await replay.json()).toEqual(result);
+  // H5: the own number in full (H4 and H5 only), then H6 with the mask.
+  const digits = PHONE.slice(4);
+  await expect(page).toHaveURL(new RegExp(`/claim/called/\\?code=${run.liveDropCode}`));
+  await expect(
+    page.getByRole("heading", { level: 1, name: copy.claimCallBack.title }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(`+251 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`),
+  ).toBeVisible();
+  await page.getByRole("link", { name: copy.claimCallBack.status }).click();
+  await expect(page).toHaveURL(new RegExp(`/claim/status/\\?code=${run.liveDropCode}`));
+  await expect(
+    page.getByText(`+251 ${digits[0]}•• ••• •${digits.slice(-2)}`).first(),
+  ).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(digits.slice(3));
+  console.log(
+    `won ${run.liveDropCode} and claimed it in the app: DETAILS_CONFIRMED, H5 and H6 shown`,
   );
 });
