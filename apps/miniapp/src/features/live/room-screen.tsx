@@ -701,31 +701,42 @@ function RoomStuck({ onRetry, busy = false }: { onRetry: () => void; busy?: bool
   );
 }
 
+/**
+ * "Try again" on a screen the network keeps (F43): online it reloads; offline the tap is heard, the button busy
+ * ("Please wait…") until the device is back online, when the live client reconnects by itself (`online`). Before
+ * F43 an offline tap did nothing at all (F05g A3).
+ */
+function useRetryWhenOnline() {
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const back = () => setWaiting(false);
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, [waiting]);
+  const retry = useCallback(() => {
+    if (navigator.onLine) reloadPage();
+    else setWaiting(true);
+  }, []);
+  return { waiting, retry };
+}
+
 /** G3: no snapshot and no network. The socket retries by itself; "Try again" reloads only when online (Q3). */
 function RoomOffline() {
+  const { waiting, retry } = useRetryWhenOnline();
   return (
     <RoomShell>
-      <States
-        state="offline"
-        onRetry={() => {
-          if (navigator.onLine) reloadPage();
-        }}
-      />
+      <States state="offline" retryBusy={waiting} onRetry={retry} />
     </RoomShell>
   );
 }
 
 /** 4409: this connection was replaced; the contract says not to reconnect by itself. "Try again" is the user's tap. */
 function RoomReplaced() {
+  const { waiting, retry } = useRetryWhenOnline();
   return (
     <RoomShell>
-      <GenericError
-        busy={false}
-        focusTitle
-        onRetry={() => {
-          if (navigator.onLine) reloadPage();
-        }}
-      />
+      <GenericError busy={waiting} focusTitle onRetry={retry} />
     </RoomShell>
   );
 }

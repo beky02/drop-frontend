@@ -1,7 +1,7 @@
 ---
 id: F43
 title: "Every connection-loss scenario, end to end: what each live screen shows while cut off and how it catches up"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 30 Nov 2026 (the owner: "we have to think every scenarios")
 depends_on: [F12f]
 frames: ["V2Live", "V2Waiting", "V2Detail", "V2Home", "States"]
@@ -12,7 +12,8 @@ touches_api: false
 touches_security: false
 owns:
   - e2e/connection*.spec.ts # new: one spec per screen or one file with a describe per screen (the plan picks)
-  - e2e/{live-socket,live-room,wait-room,detail,home}.ts # helpers only
+  - e2e/{live,live-room,wait-room,detail,my-drops}.ts # helpers only (the lead's fix: live-socket.ts and home.ts don't exist)
+  - e2e/fake-live-server.test.ts
   - e2e/fake-live-server.ts # new controls the scenarios need (drop, offline, 4409, scripted events during an outage)
   - packages/live/src/testing/** # the fake server's controls, if the e2e server needs them there
   - apps/miniapp/src/features/live/room-screen.tsx # RoomOffline's Retry, and a scenario's fix only
@@ -80,3 +81,4 @@ Out (do not build here):
 
 ## Notes
 - Size M (~2.5–3 h, mostly tests). Split past ~4 h (the owner's speed-up rule): screens 9–12 can go to an F43b.
+- **Split at the plan (30 Nov 2026):** the lead sized 1–12 at ~5–6 h. F43 keeps scenarios 1–8 and the Retry fix (RoomOffline and, from BACKLOG F05g A3, RoomReplaced); scenarios 9–12 are [F43b](../F43b/spec.md).
