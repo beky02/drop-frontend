@@ -109,7 +109,7 @@ Panel: spec-verifier, quality, live-clock, money (scenario 5), design-match. Fix
 | 1 | PASS | `e2e/connection-room.spec.ts`: one test per scenario 1–8 (3 and 7 in en and am; 4a–e, 5a–b, 6a–b, 8a–c), 18 green; each red under its rule's break (Tests proven) |
 | 2 | PASS | room.test.tsx: the offline and 4409 Retry tests, red on main; e2e rooms 3 and 7 with `checkScreen()` (en, am) |
 | 3 | PASS | `cutOff()` (no lead, bar off, dimmed), room 1 (counting on dimmed, the PM's rule), 4a and 4e (0:00 while cut off is off; 4e's observer: never "ended" committed) |
-| 4 | after the final verify | below |
+| 4 | PASS | the final `pnpm verify` at ac5e9f98 (below); no BLOCKER or MAJOR open |
 
 ## Screens
 | frame | state | am | en | matches |
@@ -128,3 +128,9 @@ Panel: spec-verifier, quality, live-clock, money (scenario 5), design-match. Fix
 - **D2:** `StateFrame` (packages/ui) sits at the top while the G3 frame centres its block. On main already.
 - **The sign-in screen offline:** going offline before the session has signed in shows "We couldn't sign you in" rather than the offline state (seen while building room 3). It's the sign-in flow, not the room.
 - **The real backend:** these scenarios once drop-backend has a `wss:` dev gateway.
+
+## Final verify and merge
+- `git merge main` (6f2d9987): board docs only, no conflicts.
+- **`pnpm verify` at ac5e9f98** (13:55–14:05 EAT, under the lock, 24 GB free): exit 0.
+  - Check, build and size: largest `/drop/live` 284.70, `/drop` 284.36 kB gzipped (limit 290).
+  - Playwright: `[live]` 67, `[static]` 937 (the 18 new scenarios among them), `[dev]` 2. None flaky.
