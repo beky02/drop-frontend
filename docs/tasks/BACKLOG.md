@@ -91,6 +91,9 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 2. Waiting on someone outside this repo
 
+- [ ] **The owner, low priority: a phase with no name (F46, 30 Nov 2026).** drop-backend 0.13.28 sends `kind: null` only for a
+  6–8-phase drop (admin create allows 8 until B26c caps it at five); the contract suggests "a neutral phase, its number"
+  (a new "Phase {n}" line); F46 shows the reset clause alone (no new copy). Decide only if such drops will exist.
 - [x] **drop-backend B27c, a dev gateway over wss (F12e, 30 Nov 2026)** (merged on drop-backend d121b8d, no contract bump;
   the room on the real server → [F44](F44/spec.md)): the dev gateway hands out `ws://localhost:8001`
   tickets and the live client refuses any ticket that isn't `wss:` (F12d SEC2, kept), so a laptop can't prove the live
