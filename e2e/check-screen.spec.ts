@@ -159,6 +159,116 @@ test.describe("en (motion on)", () => {
     }
   });
 
+  test("cut-off text: a label its box cuts, an ellipsis and a line clamp fail; text that fits, scrolls or is fixed passes (F39)", async ({
+    page,
+  }, testInfo) => {
+    const LONG = "A label much longer than the box it sits in";
+    for (const [style, why] of [
+      ["width:100px;overflow:hidden;white-space:nowrap", "cut"],
+      ["width:100px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis", "ellipsis"],
+      [
+        "width:120px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden",
+        "clamp",
+      ],
+      ["width:100px;height:24px;overflow-y:clip", "clipped below"],
+    ]) {
+      await page.setContent(html(`<p style="${style}">${LONG}</p>`));
+      expect(await failures(page, testInfo), why).toEqual(only("cutoff", `"${LONG.slice(0, 40)}"`));
+    }
+    for (const [body, why] of [
+      [`<p style="width:340px;overflow:hidden;white-space:nowrap">Fits</p>`, "fits"],
+      [
+        `<div style="overflow:hidden;width:200px"><div tabindex="0" role="region" aria-label="Scroller" style="overflow-x:auto;min-height:48px"><p style="white-space:nowrap;width:400px">${LONG}</p></div></div>`,
+        "in a scroller",
+      ],
+      [
+        `<div style="overflow:hidden;width:100px;height:30px"><p style="position:fixed;top:300px;left:0;white-space:nowrap">${LONG}</p></div>`,
+        "fixed",
+      ],
+      // `overflow` doesn't apply to an inline box: it cuts nothing (the bid log's "Verified · number hidden").
+      [
+        `<p style="width:340px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Verified · number hidden</span></p>`,
+        "an inline box",
+      ],
+    ]) {
+      await page.setContent(html(body));
+      expect(await failures(page, testInfo), why).toEqual([]);
+    }
+  });
+
+  test("labels: a button, a link drawn as one or a nav link over two lines fails; two lines pass; a card link isn't a label (F39)", async ({
+    page,
+  }, testInfo) => {
+    const LONG = "Join this drop for the price shown here";
+    for (const [body, why] of [
+      [`<button style="width:80px">${LONG}</button>`, "button"],
+      [
+        `<button style="display:inline-flex;justify-content:center;width:80px;min-height:48px">${LONG}</button>`,
+        "the kit's centred button",
+      ],
+      [
+        `<button style="display:flex;flex-direction:column;align-items:center;width:80px;min-height:48px"><span aria-hidden="true">★</span>${LONG}</button>`,
+        "an icon over its label",
+      ],
+      [
+        `<label style="display:inline-flex;justify-content:center;width:80px;min-height:48px"><input type="radio" name="c" style="width:1px;height:1px;opacity:0">${LONG}</label>`,
+        "a radio chip",
+      ],
+      [
+        `<a href="/x" style="display:flex;justify-content:center;width:80px;min-height:48px">${LONG}</a>`,
+        "a link drawn as a button",
+      ],
+      [
+        `<nav aria-label="Main"><a href="/x" style="display:block;width:70px;min-height:48px">${LONG}</a></nav>`,
+        "nav",
+      ],
+      [
+        `<div role="tablist" aria-label="Tabs"><div role="tab" tabindex="0" aria-selected="true" style="width:80px;min-height:48px">${LONG}</div></div>`,
+        "tab",
+      ],
+    ]) {
+      await page.setContent(html(body));
+      expect(await failures(page, testInfo), why).toEqual(only("labelLines", "lines"));
+    }
+    // A link in a centred sentence isn't a label, however it wraps (only the touch-target rule speaks of it).
+    await page.setContent(
+      html(`<p style="text-align:center;width:120px">Read <a href="/x">${LONG}</a> first.</p>`),
+    );
+    expect(
+      (await failures(page, testInfo)).filter((line) => line.startsWith(RULES.labelLines)),
+      "a link in a sentence",
+    ).toEqual([]);
+    // Exactly three lines fail, and say so.
+    await page.setContent(html(`<button style="width:200px">Join<br>this<br>drop</button>`));
+    expect(await failures(page, testInfo), "three lines").toEqual(
+      only("labelLines", "takes 3 lines"),
+    );
+    for (const [body, why] of [
+      [`<button style="width:200px">Join this drop now</button>`, "one line"],
+      // Exactly two lines pass: rows from several text nodes on one line count once (the limit is 2, not 1).
+      [
+        `<button style="width:200px"><span>Join</span> <span>· ETB 10</span><br>now</button>`,
+        "two lines",
+      ],
+      [
+        `<a href="/x" style="display:block;width:150px"><h2>Title</h2><p>${LONG}, and it wraps over several lines inside a card.</p></a>`,
+        "a card link",
+      ],
+      // A row that is a button (H2's folded rows, Help's chat card): content from the start, not a centred label.
+      [
+        `<button style="display:flex;width:200px;min-height:48px;align-items:center"><span><b>Bids #1–4 · Galaxy A17</b><br>Yesterday, 12:08 AM<br>four bids</span></button>`,
+        "a row button (flex)",
+      ],
+      [
+        `<button style="display:block;width:200px;min-height:48px;text-align:start"><b>Bids #1–4 · Galaxy A17</b><br>Yesterday, 12:08 AM<br>four bids</button>`,
+        "a row button (block)",
+      ],
+    ]) {
+      await page.setContent(html(body));
+      expect(await failures(page, testInfo), why).toEqual([]);
+    }
+  });
+
   test("width: content inside a vertical scroller is still checked (its overflow-x computes to auto too)", async ({
     page,
   }, testInfo) => {
@@ -492,6 +602,20 @@ test.describe("am (reduced motion)", () => {
 
     await page.setContent(html(transitions("background-color"), "am"));
     expect(await failures(page, testInfo, { locale: "am" })).toEqual([]);
+  });
+
+  test("Amharic: a button over two lines and a cut-off label fail as in English (F39)", async ({
+    page,
+  }, testInfo) => {
+    const LONG = "ጨረታውን ይቀላቀሉ ዋጋው በአዝራሩ ላይ ተጽፏል";
+    await page.setContent(html(`<button style="width:80px">${LONG}</button>`, "am"));
+    expect(await failures(page, testInfo, { locale: "am" })).toEqual(only("labelLines", "lines"));
+    await page.setContent(
+      html(`<p style="width:100px;overflow:hidden;white-space:nowrap">${LONG}</p>`, "am"),
+    );
+    expect(await failures(page, testInfo, { locale: "am" })).toEqual(
+      only("cutoff", `"${LONG.slice(0, 40)}"`),
+    );
   });
 
   test("Amharic line-height: no class lets a pair under 1.5 off (V1's exemptions left with V1, F36)", async ({

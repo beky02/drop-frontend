@@ -42,6 +42,8 @@ export const RULES = {
   scroll: "horizontal scroll",
   amharicSize: "Amharic under 13 px",
   amharicLineHeight: "Amharic line-height under 1.5",
+  cutoff: "cut-off text",
+  labelLines: "label past 2 lines",
   motionSetup: "Amharic runs with reduced motion",
   motion: "running animation under reduced motion",
   consoleError: "console error",
@@ -240,6 +242,101 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
     if (!(line >= size * 1.5 - 0.01)) {
       add("amharicLineHeight", `"${text}" is ${size}px/${style.lineHeight}`);
     }
+  }
+
+  // No cut-off text (06-acceptance §8; F39): a text's boxes stay inside every box that clips it (`overflow` hidden or
+  // clip, an ellipsis included: a range's boxes are the text's laid-out ones, not what the clip lets show). A box
+  // that scrolls doesn't cut its text off.
+  const textNodes = (root: Element) => {
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (
+        (node.textContent ?? "").trim() !== "" &&
+        parent &&
+        shown(parent) &&
+        !visuallyHidden(parent)
+      )
+        nodes.push(node as Text);
+    }
+    return nodes;
+  };
+  const rectsOf = (node: Text) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+  };
+  const clips = (value: string) => value === "hidden" || value === "clip";
+  for (const box of seen) {
+    const style = getComputedStyle(box);
+    const [clipX, clipY] = [clips(style.overflowX), clips(style.overflowY)];
+    // `overflow` doesn't apply to an inline box (its computed value still says hidden, and its client box is 0 wide).
+    if ((!clipX && !clipY) || style.display === "inline" || style.display === "contents") continue;
+    const outer = box.getBoundingClientRect();
+    const inner = {
+      left: outer.left + box.clientLeft,
+      top: outer.top + box.clientTop,
+      right: outer.left + box.clientLeft + box.clientWidth,
+      bottom: outer.top + box.clientTop + box.clientHeight,
+    };
+    // Not this box's to cut: text in a scroller inside it (it scrolls into view), or in a fixed box (no clip reaches it).
+    const escapes = (node: Text) => {
+      for (let up = node.parentElement; up && up !== box; up = up.parentElement) {
+        const s = getComputedStyle(up);
+        if (s.position === "fixed" || /auto|scroll/.test(s.overflowX + s.overflowY)) return true;
+      }
+      return false;
+    };
+    for (const node of textNodes(box)) {
+      if (escapes(node)) continue;
+      const cut = rectsOf(node).some(
+        (r) =>
+          (clipX && (r.left < inner.left - 1 || r.right > inner.right + 1)) ||
+          (clipY && (r.top < inner.top - 1 || r.bottom > inner.bottom + 1)),
+      );
+      if (cut) add("cutoff", `"${(node.textContent ?? "").trim().slice(0, 40)}" in ${tag(box)}`);
+    }
+  }
+
+  // Labels wrap to two lines at most (06-acceptance §8; F39): a tab or a nav link, and a button, radio, menu item,
+  // option or link drawn as a label (its content centred, as the kit's Button and chips are) counts the rows its
+  // visible text takes. A row or a card that is a button or a link (content from the start: a title over its lines,
+  // H2's folded rows, Help's chat card) isn't a label.
+  const ALWAYS_LABELS = "[role=tab], nav a[href]";
+  const CONTROLS =
+    "button, [role=button], [role=radio], [role=menuitem], [role=option], a[href], label:has(> input[type=radio])";
+  const centre = (value: string) => /(^|\s)center$/.test(value);
+  /** Content centred on the line's axis: a row flex's justify, a column flex's align, a grid's, else text-align. */
+  const centred = (el: Element) => {
+    const style = getComputedStyle(el);
+    if (style.display === "inline") return false; // a link in a sentence
+    if (/flex/.test(style.display))
+      return centre(/column/.test(style.flexDirection) ? style.alignItems : style.justifyContent);
+    if (/grid/.test(style.display))
+      return centre(style.justifyItems) || centre(style.justifyContent);
+    return style.textAlign === "center";
+  };
+  const labelLike = (el: Element) =>
+    el.matches(ALWAYS_LABELS) || (el.matches(CONTROLS) && centred(el));
+  for (const control of seen) {
+    if (!labelLike(control)) continue;
+    if (control.matches(demoTab)) continue;
+    const rows: { top: number; bottom: number }[] = [];
+    for (const node of textNodes(control)) {
+      for (const r of rectsOf(node)) {
+        const row = rows.find(
+          (s) =>
+            Math.min(s.bottom, r.bottom) - Math.max(s.top, r.top) >
+            Math.min(r.height, s.bottom - s.top) / 2,
+        );
+        if (row) {
+          row.top = Math.min(row.top, r.top);
+          row.bottom = Math.max(row.bottom, r.bottom);
+        } else rows.push({ top: r.top, bottom: r.bottom });
+      }
+    }
+    if (rows.length > 2) add("labelLines", `${tag(control)} takes ${rows.length} lines`);
   }
 
   // Motion: under reduced motion nothing moves (design-spec §3), but inside [data-essential-motion] (docs/v2/plan.md §5).

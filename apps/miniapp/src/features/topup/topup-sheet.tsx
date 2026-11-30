@@ -261,6 +261,8 @@ export function TopupSheet({
           onClose={onClose}
           returnFocus={returnFocus}
           amountSantim={state.amountSantim}
+          // The server's balance, as `/wallet` last said it (G4's Balance row; F39): never a figure worked out here.
+          balanceSantim={wallet.data?.balanceSantim ?? null}
           retryBusy={busy}
           // No priced retry in the live room's final phase (design-spec §8.6, review M1): only Change amount, whose B2
           // says why. A retry already running keeps its button.

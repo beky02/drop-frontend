@@ -170,6 +170,28 @@ describe("States", () => {
       expect(onChangeAmount).toHaveBeenCalledTimes(1);
     });
 
+    it("the board's Balance row (F39): the server's balance once known, unchanged by the failed top-up", () => {
+      const sheet = (balanceSantim?: number | null) => {
+        const view = renderIntl(
+          <States
+            state="paymentFailed"
+            open
+            onClose={() => {}}
+            amountSantim={10000}
+            balanceSantim={balanceSantim}
+            onChangeAmount={() => {}}
+          />,
+        );
+        const dialog = screen.getByRole("dialog", { name: "Payment didn't go through" });
+        const rows = within(dialog).queryByText("Balance")?.parentElement?.textContent ?? null;
+        view.unmount();
+        return rows;
+      };
+      expect(sheet(7500)).toBe("BalanceETB 75");
+      expect(sheet(null)).toBeNull();
+      expect(sheet()).toBeNull();
+    });
+
     it("without onRetry (the live room's final phase, F06c review M1): no priced button, Change amount stays", () => {
       const onChangeAmount = vi.fn();
       renderIntl(

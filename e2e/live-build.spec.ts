@@ -1,6 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { relative, resolve, sep } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { render } from "../deploy/nginx/render.mjs";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
 import { defaultConfig } from "../packages/api/src/mocks/areas/config/fixtures";
+import { resolveRequest } from "../scripts/serve-static.mjs";
 import { ROUTES, isProtectedPath, titleFor, urlFor } from "./routes";
 
 // The build that ships gets a browser run too: `pnpm verify` serves the live build to this project before it
@@ -73,6 +76,150 @@ test.describe("live build", () => {
       expect(registrations).toBe(0);
       expect((await page.request.get("/mockServiceWorker.js")).status()).toBe(404);
       expect(mockRequests).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+// F39 AC 2 (F36 SEC1): the deploy's CSP on the build it ships. The conf is rendered for this very `out/` (its per-page
+// script hashes; deploy/nginx/render.mjs) with this build's API as the origin, and every route's page is served with the
+// header nginx would send for the file it serves. The browser then reports anything the CSP blocks on a signed-out
+// first load: the page's inline and chunk scripts, its styles and font, and the public API reads (a CSP too tight is a
+// blank app in production). Product images, the live socket and the sheets aren't loaded here (no backend).
+const OUT = resolve("apps/miniapp/out");
+const API = new URL(process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/v1").origin;
+
+/** The rendered conf's CSP for each file nginx serves: the server's header with that page's map value. */
+function deployCsp() {
+  const conf = render({
+    outDir: OUT,
+    env: {
+      DROP_API_ORIGIN: API,
+      DROP_WS_ORIGIN: API.replace(/^http/, "ws"),
+      DROP_IMAGE_ORIGINS: API,
+      DROP_FRAME_ANCESTORS: "'none'",
+    },
+  });
+  const header = /add_header Content-Security-Policy "([^"]+)" always;/.exec(conf)![1]!;
+  const map = conf.slice(conf.indexOf("map $uri $drop_script_hashes {"), conf.indexOf("server {"));
+  const pages = new Map(
+    [...map.matchAll(/^\s*"([^"]+)" "([^"]*)";$/gm)].map((m) => [m[1]!, m[2]!]),
+  );
+  return (uri: string) => header.replace("$drop_script_hashes", pages.get(uri) ?? "");
+}
+
+/** Serves each same-origin page with the CSP for the file nginx's try_files picks (`$uri` after it). */
+async function underDeployCsp(page: Page, cspFor: (uri: string) => string) {
+  await page.route(
+    (url) => url.origin === new URL(test.info().project.use.baseURL!).origin,
+    async (route) => {
+      if (route.request().resourceType() !== "document") return route.fallback();
+      const file =
+        resolveRequest(OUT, new URL(route.request().url()).pathname) ?? `${OUT}${sep}404.html`;
+      const uri = `/${relative(OUT, file).split(sep).join("/")}`;
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        headers: { ...response.headers(), "content-security-policy": cspFor(uri) },
+      });
+    },
+  );
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { __cspViolations: string[] }).__cspViolations = seen;
+    document.addEventListener("securitypolicyviolation", (event) =>
+      seen.push(
+        `${event.effectiveDirective} ${event.blockedURI} ${event.sourceFile}:${event.lineNumber}`,
+      ),
+    );
+  });
+}
+
+/** The page's CSP violations, as the init script above collected them. */
+const violations = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __cspViolations: string[] }).__cspViolations);
+
+test.describe("live build under the deploy's CSP (F39)", () => {
+  // Rendered once the tests run, not while Playwright collects the file (a throw would take down the other tests).
+  let cspFor: (uri: string) => string = () => {
+    throw new Error("not rendered");
+  };
+  test.beforeAll(() => {
+    cspFor = deployCsp();
+  });
+
+  test("the check catches a violation: Home with its hashes taken away reports its blocked inline scripts", async ({
+    page,
+  }) => {
+    await underDeployCsp(page, (uri) => cspFor(uri).replace(/ 'sha256-[^']+'/g, ""));
+    await page.goto("/");
+    await page.waitForLoadState("load");
+    expect((await violations(page)).some((line) => line.startsWith("script-src-elem inline"))).toBe(
+      true,
+    );
+  });
+
+  test("the not-found page (nginx's error_page for every unknown path) boots with no CSP violation", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && !/404 \(Not Found\)/.test(message.text()))
+        errors.push(message.text());
+    });
+    await underDeployCsp(page, cspFor);
+    await page.route(/\/v1\/config$/, (api) =>
+      api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
+    );
+    await page.goto("/no-such-page/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await violations(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("a page's scripts are its own file and its hashes: never 'unsafe-inline' or 'unsafe-eval'", () => {
+    const scriptSrc = (csp: string) => /script-src ([^;]*);/.exec(csp)![1]!.trim().split(/\s+/);
+    const [self, ...hashes] = scriptSrc(cspFor("/index.html"));
+    expect(self).toBe("'self'");
+    expect(hashes.length).toBeGreaterThan(0);
+    for (const hash of hashes) expect(hash).toMatch(/^'sha256-[A-Za-z0-9+/]+=*'$/);
+    // A file that isn't a page has no hashes.
+    expect(scriptSrc(cspFor("/_next/static/chunk.js"))).toEqual(["'self'"]);
+  });
+
+  for (const route of ROUTES) {
+    test(`${route.path} boots with no CSP violation`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+      page.on("pageerror", (error) => errors.push(error.message));
+      await underDeployCsp(page, cspFor);
+      // The public reads an empty backend answers (as above); with the header the browser checks each against
+      // connect-src before Playwright answers it.
+      const empty = {
+        json: { items: [], nextCursor: null },
+        headers: { "Access-Control-Allow-Origin": "*" },
+      };
+      await page.route(/\/v1\/drops\?/, (api) => api.fulfill(empty));
+      await page.route(/\/v1\/winners(\?|$)/, (api) => api.fulfill(empty));
+      await page.route(/\/v1\/config$/, (api) =>
+        api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
+      );
+      const response = await page.goto(urlFor(route));
+      expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+      const protectedRoute = isProtectedPath(route.path);
+      const lands = protectedRoute
+        ? welcome
+        : route.path === "/login/code" || route.path === "/signup"
+          ? login
+          : route;
+      // Hydrated: a protected route's redirect to A1 is the app's own script, after the inline ones ran.
+      if (protectedRoute) await expect(page).toHaveURL(/\/welcome\/\?next=/);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
+      await page.waitForLoadState("networkidle");
+      expect(await violations(page)).toEqual([]);
       expect(errors).toEqual([]);
     });
   }

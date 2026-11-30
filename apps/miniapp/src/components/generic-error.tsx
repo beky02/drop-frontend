@@ -32,23 +32,23 @@ export function GenericError({
     if (focusTitle) heading.current?.focus({ preventScroll: true });
   }, [focusTitle]);
   return (
-    <section aria-labelledby={titleId} className="flex flex-col items-center py-8 text-center">
+    <section aria-labelledby={titleId} className="flex flex-col items-center px-3 py-8 text-center">
       <span
         aria-hidden="true"
-        className="flex size-16 items-center justify-center rounded-full bg-amber-tint text-amber-text"
+        className="flex size-22 items-center justify-center rounded-full bg-amber-tint text-amber-text"
       >
-        <AlertIcon className="size-8" />
+        <AlertIcon className="size-10" />
       </span>
       <h2
         id={titleId}
         ref={heading}
         tabIndex={focusTitle ? -1 : undefined}
-        className="mt-4 text-v2-title text-indigo outline-none"
+        className="mt-3 text-h2 text-text outline-none"
       >
         {t("common.errorTitle")}
       </h2>
-      <p className="mt-2 text-v2-para text-balance text-text-3">{body ?? t("common.errorBody")}</p>
-      <Button className="mt-6" onClick={onRetry} busy={busy} busyLabel={t("common.busy")}>
+      <p className="mt-3 text-v2-para text-balance text-text-2">{body ?? t("common.errorBody")}</p>
+      <Button className="mt-5" onClick={onRetry} busy={busy} busyLabel={t("common.busy")}>
         {retryAmountSantim === undefined || retryAmountSantim === 0
           ? t("common.tryAgain")
           : t("states.pfRetry", { amount: etb(retryAmountSantim) })}
