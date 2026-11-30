@@ -21,7 +21,9 @@ money, live-clock, quality, security, contract (and design) reviewers: each orig
 longer applies, or its code is gone; 10 rows closed on proof; none regressed. The verdicts, file:line and guarding test
 per row are in `docs/tasks/F12a/report.md` and `docs/tasks/F12c/report.md`; their MINORs are F12d. Drift corrected by
 F12a: F32a's 298e81a changed app files too (not mock-sample only); F29b's fix is 51f2c6d (01690dd is the report);
-F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-reviewed: F40's row and every row after it (F12a to F42, then F12e): F12f's pass.**
+F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Re-reviewed (30 Nov 2026): F12f**, every row from F40 through F12e, F40's own included (verdicts, file:line, guarding
+tests and reviewers in `docs/tasks/F12f/report.md`): every original BLOCKER and MAJOR still holds; two earlier fixes were
+incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed: only F12f's own row (the last one).**
 
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |
@@ -84,6 +86,7 @@ F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-re
 | F39 | design-match, quality, security, spec | MAJORs D1 (G4 off the board), D2 (G5 unscreened: not routed), Q1 (the two-line limit never proven) | `418a058` on `task/F39-release-gaps` (merged 4fbbfe6), each proven red then green; not re-reviewed. Re-review: design on G4/G6 and the kit's Skeleton, security on `deploy/nginx/render.mjs` (wildcards, `form-action`, mock-build refusal), quality on `checkScreen()`'s `centred()` and cut-off rules |
 | F42 | spec, quality, security, design-match, money, contract | MINORs only (money M1: G5's "nothing was charged" unvouched; security: a styled page through `render.mjs`) | `6ec97db` on `task/F42-release-polish` (merged 0d0a993), each proven red then green; not re-reviewed. Re-review: money on G5's vouched body and My drops' plurals, security on `render.mjs`'s style refusal and the CSP's `style-src-attr 'none'`, quality on `checkScreen()`'s containing-block rule |
 | F12e | spec, quality, money, live-clock, security, contract | MAJORs Q1 (the page budgets never checked the screen they measured), Q2 (the token refresh came after the long waits), Q3 ("Lighthouse mobile" used raw figures, not DevTools throttling) | `4bfcfa8`, `41bda98` on `task/F12e-laptop-release` (merged 4f3bb7b), each proven red then green; not re-reviewed. Re-review: quality on `e2e/live-backend.smoke.ts` and the budgets harness, security on `scripts/api-mode.mjs --release` and `scripts/nginx-syntax.mjs` (F12f) |
+| F12f | the re-review itself | MAJORs S1 (F40's row never re-reviewed), F12e N1 (the nginx syntax tests skipped before their render: `pnpm check` red without Docker) | `863154e` (L1: the resync ladder restarts per lobby spell), `bd867f4` (F40 SEC1 whole: a dropped push doesn't advance the place), `90adf077` (F12e SEC3: one local-backend guard), `9c4105cb` (nginx syntax without Docker), merged 6d3b5ee; each proven red then green; not re-reviewed. Re-review: live-clock on `features/live/room-screen.tsx`'s ladder, security on `lib/back*` |
 
 ## 2. Waiting on someone outside this repo
 
@@ -658,6 +661,14 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F12f's follow-ups (30 Nov 2026, `docs/tasks/F12f/report.md`):** live-clock L2 (a test for the stuck room's busy
+  Try again); quality: You're in's refused-lookup test, the busy tests on fake timers, the rename's busy tests at a 3 s
+  Retry-After, the wallet chip's boundary keyed by the balance, one sign-in set for `back.tsx` and `session-gate.tsx`;
+  security: bid-log's `inApp()` via `isInAppPath`, image wildcards over two-label public suffixes (`*.com.et`),
+  predeploy `--release` on any loopback base and `--require` on https/wss only; design: G4's cross in `red-text`, the
+  14 px corners, the waiting room's am title on one line; contract: the phone-account sample at `kycLevel: 0`; money:
+  a test title ("Join drop · Free"), the free won result's other rows, the smoke's C5 check, H1's balance by its row;
+  F12e: the admin tokens' expiry across the cancel wait, the ticket wait before the Pay tap, Home's budget check signed in.
 - [ ] **F12d's follow-ups (29 Nov 2026, `docs/tasks/F12d/report.md`):** `useV1DropId` goes with the unrouted V1 Detail
   (F04g); a screenshot state for the room's Try again; the no-break space in the shared date formatter; Detail's clock
   from the drop read before the first pong; re-run the new sign-up contract check after the 0.13.26 sync (F30e).

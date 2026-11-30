@@ -23,15 +23,16 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `4f3bb7b` ([F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md) and [F12e](F12e/spec.md) merged into local main; not pushed).
+Updated 30 Nov 2026, main `6d3b5ee` ([F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md) merged into local main; not pushed).
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
-- **Done today:** lane A's [F12e](F12e/spec.md) (merged 4f3bb7b), lane B's [F42](F42/spec.md) (0d0a993).
+- **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
+  the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
+- **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
+  with B27c beside it, then B22e, B23b, B23c (request 022), B25; B26b (phase names on real drops) if the owner adds it.
+  Each version → a lane syncs, wires the screen from mocks to the server, extends the smoke.
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
-- **Next, lane B:** [F12f](F12f/spec.md): the second combined re-review of BACKLOG §1's rows after F40 (F40, F12a,
-  F12c, F12d, F30e, F41, F39, F42, F12e): the last pass before real users (M, ~2–3 h). Lane A: waits for drop-backend's next
-  contract (speed work deferred by the owner).
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
@@ -55,6 +56,10 @@ Owner's notes:
   CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
+- **PM, 30 Nov 2026 (F12f):** merged into local main 6d3b5ee (not pushed), `pnpm check` green; its final verify passed at
+  5d711d3 with F12e in (live 67, static 919, dev 2, no flaky). Every §1 row from F40 through F12e re-reviewed; F40's own
+  row (missed by F12c) included; fixes: the room's resync ladder per spell, F40's SEC1 and F12e's SEC3 made whole, the
+  nginx syntax tests without Docker. Both lanes wait for drop-backend's next contract.
 - **Owner's notes (30 Nov 2026, drop-backend):** "Yes, tell it": the PM relayed to drop-backend's PM, with the owner's
   words, to build B22f, B22e, B23b, B23c, B25 and B27c next (its order). Each contract bump → a lane syncs, wires the
   screen from mocks to the server, extends the smoke.
@@ -280,7 +285,7 @@ Owner's notes:
 | [F10c](F10c/spec.md) | Split from F10: the wallet (F1) (superseded by F34, V2 wallet) | F1 | F07b, F10a | superseded |
 | [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem (superseded by F34, V2 help) | F6 | F10b | superseded |
 | [F11](F11/spec.md) | Admin app (**on hold until the mini-app is finished**, the owner; its split F11a–F11f and drafts in `F11/parked/`) | — | F01, F03a | blocked |
-| [F12](F12/spec.md) | Hardening (split: F12a, F12c, F12d, F12e done; F12f, F12b) | all | all | in_progress |
+| [F12](F12/spec.md) | Hardening (split: F12a, F12c, F12d, F12e, F12f done; F12b) | all | all | in_progress |
 | [F12a](F12a/spec.md) | The combined re-review of BACKLOG §1's BLOCKER fixes (all still hold; two new MAJORs fixed) | — | F36 | done |
 | [F12c](F12c/spec.md) | The re-review's later pass (28 §1 rows hold) and "Free" for a free entry everywhere | — | F12a | done |
 | [F12d](F12d/spec.md) | The re-review's MINORs (F12a, F12c and the free-entry pass) | — | F12c | done |
@@ -354,7 +359,7 @@ Owner's notes:
 | [F41](F41/spec.md) | Links by code only (old `?id=` links still land) and one busy-retry helper (lane A) | — | F12d, F40 | done |
 | [F12e](F12e/spec.md) | F12b's part without a device: the real-backend journeys, the budgets under a low-end profile, release checks in scripts (lane A) | — | F12d, F39, F41 | done |
 | [F42](F42/spec.md) | Release polish: a strict style CSP, the last busy resends, the States board's leftovers, clock-free tests (lane B) | States, F3HowItWorks, E1Confirm, G7Unreachable | F39, F41 | done |
-| [F12f](F12f/spec.md) | The second combined re-review: BACKLOG §1's rows after F40, the last pass before real users (lane B) | — | F42 | todo |
+| [F12f](F12f/spec.md) | The second combined re-review: BACKLOG §1's rows after F40, the last pass before real users (lane B) | — | F42 | done |
 
 ## Backlog
 
