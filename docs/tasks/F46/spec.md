@@ -1,7 +1,7 @@
 ---
 id: F46
 title: "Sync contracts 0.13.27 and 0.13.28 (drop-backend B22f, B26b part 1): the inbox's two rows and the phase names on real drops"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F43 (the PM, 30 Nov 2026); the only lane syncing
 depends_on: [F43] # the lane's order only; drop-backend main b85a3b8 serves 0.13.28
 backend: [B22f, B26b]
