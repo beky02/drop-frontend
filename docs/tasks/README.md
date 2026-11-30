@@ -23,7 +23,7 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `6d3b5ee` ([F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md) merged into local main; not pushed).
+Updated 30 Nov 2026, main `d028611` ([F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md), [F12f](F12f/spec.md) and [F43](F43/spec.md) merged into local main; not pushed).
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
@@ -64,6 +64,10 @@ Owner's notes:
   CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
+- **PM, 30 Nov 2026 (F43):** merged into local main d028611 (not pushed), `pnpm check` green; its final verify passed at
+  ac5e9f9 (live 67, static 937, dev 2, no flaky). 18 room scenarios; the offline and 4409 Try again answer while offline;
+  a real bug fixed (one render of "ended" when a reconnect moved the deadline after 0:00 while cut off). The room's
+  clock while cut off: dimmed, counting toward the last known deadline (the PM). Lane A goes on to F46.
 - **Owner's notes (30 Nov 2026, F43):** "we have to think every scenarios" (connection loss), then "Yes, start it": lane A
   takes F43. The owner, on an outbid alert on every screen: "Bell and room only": no app-wide alert; the bell (focus and
   every 60 s) and the room's "outbid while away" toast stay as they are.
@@ -374,7 +378,7 @@ Owner's notes:
 | [F12e](F12e/spec.md) | F12b's part without a device: the real-backend journeys, the budgets under a low-end profile, release checks in scripts (lane A) | — | F12d, F39, F41 | done |
 | [F42](F42/spec.md) | Release polish: a strict style CSP, the last busy resends, the States board's leftovers, clock-free tests (lane B) | States, F3HowItWorks, E1Confirm, G7Unreachable | F39, F41 | done |
 | [F12f](F12f/spec.md) | The second combined re-review: BACKLOG §1's rows after F40, the last pass before real users (lane B) | — | F42 | done |
-| [F43](F43/spec.md) | Connection loss in the live room, end to end (scenarios 1–8) and the offline and 4409 Retry (lane A; split at its plan) | V2Live, States | F12f | in_progress |
+| [F43](F43/spec.md) | Connection loss in the live room, end to end (scenarios 1–8) and the offline and 4409 Retry (lane A; split at its plan) | V2Live, States | F12f | done |
 | [F43b](F43b/spec.md) | Connection loss on the other live screens: the waiting room, Detail, Home's cards, You're in (F43's 9–12; lane B) | V2Waiting, V2Detail, V2Home, V2Joined | F12f | todo |
 | [F44](F44/spec.md) | The live room on drop-backend over wss: the smoke's bids through the room, its states on the real server (after F45 and F46) | V2Live | F12e, F45, F46 | todo |
 | [F45](F45/spec.md) | The inbox's CLAIM_UPDATE and DEMO_CREDIT rows on the real server (drop-backend B22f; no sync: F46's) (lane B, after F43b) | V2Notifications | F43b | todo |

@@ -87,6 +87,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F42 | spec, quality, security, design-match, money, contract | MINORs only (money M1: G5's "nothing was charged" unvouched; security: a styled page through `render.mjs`) | `6ec97db` on `task/F42-release-polish` (merged 0d0a993), each proven red then green; not re-reviewed. Re-review: money on G5's vouched body and My drops' plurals, security on `render.mjs`'s style refusal and the CSP's `style-src-attr 'none'`, quality on `checkScreen()`'s containing-block rule |
 | F12e | spec, quality, money, live-clock, security, contract | MAJORs Q1 (the page budgets never checked the screen they measured), Q2 (the token refresh came after the long waits), Q3 ("Lighthouse mobile" used raw figures, not DevTools throttling) | `4bfcfa8`, `41bda98` on `task/F12e-laptop-release` (merged 4f3bb7b), each proven red then green; not re-reviewed. Re-review: quality on `e2e/live-backend.smoke.ts` and the budgets harness, security on `scripts/api-mode.mjs --release` and `scripts/nginx-syntax.mjs` (F12f) |
 | F12f | the re-review itself | MAJORs S1 (F40's row never re-reviewed), F12e N1 (the nginx syntax tests skipped before their render: `pnpm check` red without Docker) | `863154e` (L1: the resync ladder restarts per lobby spell), `bd867f4` (F40 SEC1 whole: a dropped push doesn't advance the place), `90adf077` (F12e SEC3: one local-backend guard), `9c4105cb` (nginx syntax without Docker), merged 6d3b5ee; each proven red then green; not re-reviewed. Re-review: live-clock on `features/live/room-screen.tsx`'s ladder, security on `lib/back*` |
+| F43 | spec, quality, live-clock, money, design-match | MAJORs L1 (a reconnect moving the deadline after 0:00 while cut off: one render of "ended" — a real bug), S1 (the clock rule), S2 (scenario 1's rows), Q1 (8c's A3 wait) | `d6127803`, `addb05b8` on `task/F43-connection-scenarios` (merged d028611), each proven red then green (Q1's guard not made red); not re-reviewed. Re-review: live-clock on `EndWatch`'s deadline and the room's Retry hooks, quality on `e2e/connection-room.spec.ts` |
 
 ## 2. Waiting on someone outside this repo
 
@@ -666,6 +667,11 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F43's follow-ups (30 Nov 2026, `docs/tasks/F43/report.md`):** move `useRetryWhenOnline` to `apps/miniapp/src/lib/`
+  and give the waiting room's 4409 Try again the same feedback (`wait-screen.tsx`, the same do-nothing tap: Q8);
+  `StateFrame` centred like the G3 frame (D2); the sign-in screen offline before the session settles shows "We couldn't
+  sign you in", not the offline state; whether telebirr's WebView fires `online` and reports `navigator.onLine` (F12b);
+  the same scenarios on drop-backend over wss (with F44).
 - [ ] **F12f's follow-ups (30 Nov 2026, `docs/tasks/F12f/report.md`):** live-clock L2 (a test for the stuck room's busy
   Try again); quality: You're in's refused-lookup test, the busy tests on fake timers, the rename's busy tests at a 3 s
   Retry-After, the wallet chip's boundary keyed by the balance, one sign-in set for `back.tsx` and `session-gate.tsx`;
