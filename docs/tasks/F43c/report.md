@@ -30,8 +30,10 @@
 | session.test "the server's refusal: still the sign-in error…" | a refusal counted as no answer | red |
 | session.test "the mocks the sign-in's request waits for didn't start…: the offline state" | the request's catch as before (only NETWORK is offline) | red |
 | session.test "a gateway's page with no contract code…: still the sign-in error" | any UNKNOWN counted as no answer (status ignored) | red |
+| session.test "Try again while still offline: the offline state again…" (review Q1) | the old classification | red |
 | e2e "the waiting room's 4409 in en" | main's wait-screen.tsx, built | red (no busy button) |
 | e2e "sign-in offline in en" | main's session.ts, built (and the build with only the bridge's half) | red ("We couldn't sign you in") |
+| e2e scenario 11 on the Drops page (`conn-drops-stale`, `conn-drops-offline`) | — (no code change: the Drops page passed as is) | green, as Home's |
 
 ## Self-review
 - **Server is right:** the 4409 reload is the user's tap only, once; offline is shown only when no answer came.
@@ -58,3 +60,53 @@
 | V2Home (Drops) | cut off: the live clock frozen and dimmed | `conn-drops-stale-am.png` | `conn-drops-stale-en.png` | yes: as Home's (F43b) |
 | V2Home (Drops) | offline: the banner over the list | `conn-drops-offline-am.png` | `conn-drops-offline-en.png` | yes: G3's line over the loaded list, the clock held |
 | States (the gate) | sign-in offline | `session-offline-am.png` | `session-offline-en.png` | the existing screen (session.spec.ts), now reached by this path too |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1: both 4409 Try again buttons answer offline and reload once back online (one hook, tests on both) | MET | use-retry-when-online.test (6); wait-room.test "4409, Try again while offline…" (red before); room.test's 4409 tests unchanged and green; e2e `conn-wait-replaced-retrying-{en,am}` (red on main's build) |
+| 2: sign-in offline shows the offline state; a server refusal still shows the sign-in error | MET | session.test "with no answer while the device is offline" (10, each red under its break); e2e "sign-in offline (en, am)" (red on main's build); the screen `session-offline-{en,am}` |
+| 3: the Drops page's cards pass the cut-off and offline cases | MET | e2e scenario 11b `conn-drops-stale/offline-{en,am}` |
+| 4: `pnpm verify` green; no BLOCKER or MAJOR | MET | the final verify below; the panel: 5 PASS, MINORs only |
+
+## Review findings
+Panel: spec-verifier, quality-reviewer, live-clock-reviewer, design-match, security-reviewer. All PASS, no BLOCKER or MAJOR. The MINOR fixes are proven red then green and not re-reviewed.
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MINOR | the e2e's "Try again while still offline" step asserted before the retry ended | fixed in 6389e9f4: the step dropped; session.test "Try again while still offline" (red under the old rule) |
+| Q2 | quality | MINOR | the chunk hold kept fetching through Playwright (no offline emulation) after the hold; no timeout | fixed in 6389e9f4: `route.continue()` after the hold; a 15 s timeout naming the chunk |
+| Q3 | quality (spec S1, security the same) | MINOR | UNKNOWN without a status is also an unreadable 2xx body (an answer); in a live build that is its only trigger | comment corrected in 6389e9f4; the edge accepted (plan; a body stream dying offline, never a refusal). Classifying the mock gate's failure at its source (`lib/api.ts`, outside owns): follow-up |
+| Q4 | quality (spec, live-clock notes) | MINOR | WaitReplaced inserted between NotFound and its doc | fixed in 6389e9f4 |
+| Q5 | quality | MINOR | scenario 11b copied 11 line for line | fixed in 6389e9f4: one loop over Home and the Drops page |
+| Q6 | quality | MINOR | `noAnswerHere` vs `noAnswer`: a confusing pair | fixed in 6389e9f4: `unansweredSignIn` |
+| S2 | spec | MINOR | the plan missed the third no-answer place and its tests | fixed in 6389e9f4 (plan's rule, Design, AC 2) |
+| S3 | spec | MINOR | the owns record: `e2e/wait-room.ts` dropped unrecorded; the misnamed test file | fixed in 6389e9f4 (plan's Spec fixes) |
+| S4 | spec | MINOR | the report had no ACs or Gaps | fixed here |
+| D1 | design-match | MINOR | SessionGate's sign-in error screen isn't G3 (no icon, top-left, a black title, a raw 48 px button whose busy is opacity only): F02b's, outside the diff and owns | follow-up (with F43 D2's centring) |
+
+Notes:
+- live-clock: no findings. The 4409 reloads once, only from the user's tap, and never reconnects by itself; the Drops cards freeze, dim and catch up from the server.
+- security: no findings. Every answer carries its status, a decline stays "failed", nothing stored or sent changes, and there is no retry loop (retries are taps only).
+- quality (note): a real telebirr `failed` that carried a refusal would read offline while the device says offline. telebirr can't answer without the network, so accepted.
+- a11y (design's note): SessionGate's busy Try again has no busy label: F02b's, with D1.
+
+## Gaps
+- **A mock build can't recover from a failed bridge chunk without a reload.** The page keeps the dynamic import failed, so Try again once back online gives the sign-in error. A live build's bridge is no chunk.
+- **telebirr's WebView:** does it report `navigator.onLine` and fire `online`? Unknown (F12b, a device). If it never reads false, the sign-in keeps today's error.
+- **The sign-in e2e has no checkScreen:** its console holds the outage's own failures. The screen is drawn by session.spec.ts.
+
+## What changed
+- The room's `useRetryWhenOnline` lives in `lib/` and serves both 4409 screens; the waiting room's Try again is heard offline and reloads once back.
+- A sign-in that got no answer while the device is offline shows the offline state; a decline and every server answer keep "We couldn't sign you in".
+- The Drops page's live cards are proven end to end, cut off and offline (no code change).
+
+## Deviations from the design
+None. The screens are the existing ones (the generic error with the shared Button's busy; G3's copy at the gate).
+
+## Contract requests
+None.
+
+## Follow-ups
+- SessionGate's sign-in error drawn as G3 (StateFrame, the icon, `text-indigo`, the shared Button with its busy label): D1, with F43 D2's centring.
+- Classify the mock gate's failure where it happens (`lib/api.ts`'s `ready()`), so session.ts needs no UNKNOWN-without-status rule: Q3.
+- A mock build's Try again after a failed bridge chunk could reload (mock only; a new rule, so the PM's call).
