@@ -53,13 +53,22 @@
 | `pnpm build:mock` + e2e (bid-log, info, live-room, acceptance) | PASS, 112 |
 | the smoke on drop-backend (after F49; `DEV_TLS=1`, `make seed-drop`, `DROP_PORT_BASE=4173`, no `--grep-invert`) | PASS: 31 passed, 3 skipped (the admin-token steps); F51's receipts step (3 for 3 bids, spend = entry + fees, (you) on their rows) and F34c (the replay with the receipts' ids is the stored 201) |
 
+## Final verify (HEAD 55a29d1a, main cd53934f merged with F49, under the lock)
+| check | result |
+|---|---|
+| `pnpm verify` | PASS (exit 0), no flaky test |
+| `pnpm check` | turbo 30/30 (miniapp 1,908), root 251, i18n, generated types, format, static export |
+| size-limit | PASS: largest `/drop/live` 284.70, `/drop` 284.40 kB gzipped (limit 290) |
+| Playwright | live 67, static 967, dev 2 |
+| the smoke on drop-backend | PASS: 31, 3 admin-token skips (F34c included) |
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1: VERSION 0.13.31; `--check` clean; `pnpm check` green | MET | 5a0530ba; in sync with drop-backend 0ff8aea; the marks test pins B23b's marks gone |
 | 2: a test per reader (bid log, report, the room's refetch), each seen failing first; the FREE_TOKEN case | MET | bid-log.test (3), help.test (2 new + the older-API one), room-bid.test (1), bids.test (the mock's receipts); each red under its break |
 | 3: the smoke step passes on drop-backend | MET | the full smoke green with F34c; each new check red on its broken live build (Tests proven) |
-| 4: `pnpm verify` green; no BLOCKER or MAJOR | after F49 | the panel: contract-keeper, money, live-clock, quality, spec all PASS; the final verify runs with main merged once F49 is in |
+| 4: `pnpm verify` green; no BLOCKER or MAJOR | MET | the final verify below (main with F49 merged); the panel: contract-keeper, money, live-clock, quality, spec all PASS |
 
 ## Review findings
 Panel: contract-keeper, money, live-clock, quality, spec: all PASS, no BLOCKER or MAJOR. Several found the same mock issues; one row each. The MINOR fixes are proven red then green and not re-reviewed.
