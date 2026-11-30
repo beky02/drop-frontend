@@ -90,8 +90,13 @@ export function LiveClockText({
   return remainingMs === null ? (
     <span aria-hidden="true">{NO_TIME}</span>
   ) : (
-    // Dimmed by the caption colour, not by opacity: its small text keeps AA contrast on white and paper (F43b).
-    <span data-digits data-stale={stale || undefined} className={stale ? "text-text-3" : undefined}>
+    // Dimmed by the caption colour and a lighter weight, not by opacity: its small text keeps AA contrast on white and
+    // paper (F43b).
+    <span
+      data-digits
+      data-stale={stale || undefined}
+      className={stale ? "font-medium text-text-3" : undefined}
+    >
       {formatCountdown(remainingMs)}
     </span>
   );

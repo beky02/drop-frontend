@@ -13,7 +13,7 @@ import { useDateLine, useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { ClockPanel, CountdownBoxes, StatusPill, type StatusKind } from "@drop/ui/kit";
 import { useState } from "react";
-import { cardPhase } from "../drops/live-clock";
+import { cardPhase, type CardPhase } from "../drops/live-clock";
 
 const RUNNING = new Set<Schemas["DropStatus"]>(["LIVE", "PAUSED"]);
 const SOON = new Set<Schemas["DropStatus"]>(["SCHEDULED", "DRAFT"]);
@@ -38,18 +38,25 @@ export function DetailStage({ drop, live }: { drop: Schemas["DropDetail"]; live:
       ? Date.parse(drop.startAt)
       : serverNowMs({ clientNowMs, serverOffsetMs: offset });
   const prize = drop.product.referencePriceSantim ?? null;
-  // The lobby clock ticks only while the socket speaks (F43b, TDD §9): cut off or silent, it holds the value it showed
-  // when the socket stopped, dimmed, until the server's fresh answer (a held deadline isn't the drop's: bids move it).
+  // The lobby clock ticks only while the socket speaks (F43b, TDD §9): cut off or silent, it holds the value and the
+  // phase it showed when the socket stopped, dimmed, until the server's fresh answer (a held deadline isn't the drop's:
+  // bids move it), as the cards do.
   const speaking = live.connection === "live";
   const [wasSpeaking, setWasSpeaking] = useState(speaking);
-  const [heldMs, setHeldMs] = useState<number | null>(null);
+  const [held, setHeld] = useState<{ ms: number; phase: CardPhase | null } | null>(null);
   // State adjusted while rendering (React's pattern for state that follows a value): set only when the connection
   // changes, from the server's last state, which nothing has replaced yet.
   if (speaking !== wasSpeaking) {
     setWasSpeaking(speaking);
-    setHeldMs(speaking || clientNowMs === null ? null : live.remainingMs(clientNowMs));
+    const ms = speaking || clientNowMs === null ? null : live.remainingMs(clientNowMs);
+    setHeld(ms === null ? null : { ms, phase });
   }
-  const clockMs = speaking ? (clientNowMs === null ? null : live.remainingMs(clientNowMs)) : heldMs;
+  const clockMs = speaking
+    ? clientNowMs === null
+      ? null
+      : live.remainingMs(clientNowMs)
+    : (held?.ms ?? null);
+  const shownPhase = held === null ? phase : held.phase;
 
   return (
     <>
@@ -75,10 +82,8 @@ export function DetailStage({ drop, live }: { drop: Schemas["DropDetail"]; live:
             <ClockPanel
               size="card"
               remainingMs={clockMs}
-              stale={
-                heldMs !== null || live.connection === "stale" || live.connection === "offline"
-              }
-              {...(phase ?? {})}
+              stale={held !== null || live.connection === "stale" || live.connection === "offline"}
+              {...(shownPhase ?? {})}
             />
           </div>
         ) : kind === "upcoming" ? (
