@@ -49,15 +49,40 @@
 | V2Auth (A2, V2AuthPhoneError's limited line) | the SMS budget spent | `login-sms-wait-am.png` | `login-sms-wait-en.png` | yes: the existing limited line in red ("40:00"), Send code off |
 
 ## Review findings
-(after the panel)
+Five reviewers (security, quality, spec, contract-keeper, design-match): all PASS but quality (FAIL on Q1, rejected
+below with its source).
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MAJOR | A3: Send SMS again's long 503 locks the boxes and Verify for the wait, though the first code may still arrive | rejected: the contract's 503 says "either way the last code is void" (openapi `/auth/otp/request` 503; drop-backend `otp.py`: the new code replaced the last one, and a surely-unsent one is voided too), so during a budget wait no code is left to type; the lockout is right. Clearing the boxes and the key and offering only Send SMS again is a follow-up (C1) |
+| S1 / Q2 | spec, quality | MINOR | A3's test stopped 10 min into a 40 min wait | fixed in this round: to its end (Send SMS again back, still [202, 503]); red with a resend after Retry-After |
+| C1 | contract | MINOR | the plan said the contract doesn't void the last code | fixed (plan); the A3 clean-up is a follow-up |
+| C4 | contract | MINOR | "a refused or timed-out send may have gone" | fixed: a refused send is surely not sent; a timeout's may arrive |
+| Q4 | quality | MINOR | the e2e's request count, read at once, proved nothing | fixed: dropped (the unit tests prove it) |
+| Q3 | quality | MINOR | A2's `waitOf` and A3's `outcomeOf` map the same waits twice | follow-up (one `codeRequestWaitOf` in login-state.ts) |
+| C2 | contract | MINOR | `packages/api` problem.ts / retry.ts comments say a Retry-After 503 always "changed nothing" | follow-up (outside this task's files): the code request's can mean something changed |
+| S2 | spec | MINOR | tests and fix in one commit | noted: the red is recorded here and was re-checked against main's code |
+| S3 | spec | NOTE | no named 2400 s preset | as planned (D4): the generic scenario with its option |
+| Q5 | quality | NOTE | the hour test repeats the 40 min one | kept: it pins the 1:00:00 the screen shows |
+
+Notes for the owner, through the PM (copy, D6):
+- security SEC-N2: after a 1 s 503 whose SMS may arrive, "Too many codes for now" invites a re-tap that sends a second
+  paid SMS and voids the code on its way.
+- design-match N1: in Amharic "በ1:00:00" can read as a time of day (Ethiopian 1:00 is 7 am); a minutes form ("in 40
+  minutes") for long waits.
+- contract-keeper: a line saying "not sent" or a route to A3 for a maybe-sent code would need drop-backend to tell the
+  503's meanings apart (a reason field); none is needed for F48 as built.
 
 ## Gaps
 - drop-backend's local `make dev` keeps `SMS_MODE=sink`, so the real budget 503 can't be reached by the smoke; the
   mock's scenario proves the path, and staging is F12b's.
 
 ## Follow-ups (for the PM's backlog)
-- Copy (D6): "Too many codes for now. Try again in {time}." reads as the user's fault for the server's SMS budget; a
-  line for "we couldn't send a code just now" is the owner's call.
+- Copy (D6 and the notes above): the line for the SMS budget's wait, its minutes form, and the maybe-sent 503; the
+  owner's call.
+- A3 after its code request's 503: clear the boxes and the verify key, offer only Send SMS again after the wait (C1).
+- One `codeRequestWaitOf` shared by A2 and A3 (Q3).
+- `packages/api`'s Retry-After comments: the code request's 503 can mean something changed (C2).
 
 ## Contract requests
 None.
