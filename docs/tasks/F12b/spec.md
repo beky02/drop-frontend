@@ -23,8 +23,6 @@ a real device or telebirr:
 - Amharic on a real Android and iPhone.
 - The budgets on a real low-end Android (TTI < 4 s, the live room's input-to-spinner < 100 ms), beside F12e's numbers
   from the laptop's profile.
-- The live room on the real backend over `wss:` (staging, or drop-backend's dev gateway once it serves `wss:`): F12e's
-  smoke bids through the API, because a live build takes only `wss:` tickets (F12d SEC2). It needs no device: once drop-backend's dev gateway serves `wss:`, F12e's smoke can take it back (the PM, 30 Nov).
 - A manual screen-reader pass of the live room.
 - The parent's device notes: F05c (HTTP/2, the WebView honouring a ticket abort), F05d (`SESSION_TIMING` under
   telebirr's prompt), F05e (SEC5, L4, N2, SEC7, C7, `performance.now()` while asleep).
@@ -36,7 +34,8 @@ what F12e covered (above).
 
 ## Acceptance criteria
 1. Budgets met on a real low-end Android, recorded beside F12e's laptop numbers.
-2. The telebirr UAT run recorded; the live room proven on the real backend over `wss:`.
+2. The telebirr UAT run recorded. (The live room on the real backend over `wss:` moved to F44, which proves it on
+   drop-backend's `DEV_TLS=1` gateway.)
 3. Each device note answered (fixed, or recorded as the device's behaviour).
 
 ## Notes

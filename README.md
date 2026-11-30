@@ -57,8 +57,13 @@ backend). Each screen task from F25 on adds its own flow to `e2e/live-backend.sm
    static port + 8 (`node scripts/ports.mjs static`, plus 8: `4181` in the main checkout):
 
    ```bash
-   cd ../drop-backend && CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://127.0.0.1:4181 make dev
+   cd ../drop-backend && DEV_TLS=1 CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://127.0.0.1:4181 make dev
    ```
+
+   `DEV_TLS=1` (B27c) serves the live gateway over `wss:` with a dev CA, so the live room runs on the real server (F44).
+   The smoke trusts that CA for its own requests and for the room's browser context only, from
+   `../drop-backend/tools/keys/dev_tls_ca.pem` next to the main checkout (`SMOKE_DEV_CA` to point elsewhere). Without
+   `DEV_TLS=1`, or without the CA, the room's steps skip and say why; the bids go through the API.
 
    ```bash
    cd ../drop-backend && make seed-drop
