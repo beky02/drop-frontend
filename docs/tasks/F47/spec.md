@@ -1,7 +1,7 @@
 ---
 id: F47
 title: "Sync contract 0.13.29 (drop-backend B22e): Me's stats, Home's Get started and its Don't show from the server"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F43c (the PM, 30 Nov 2026); the only lane syncing
 depends_on: [F43c] # the lane's order; the smoke step after F44 (both edit the smoke)
 backend: [B22e]
@@ -10,10 +10,14 @@ touches_money: false
 touches_live: false
 touches_ui: true # Home's checklist and Me's tiles from the server; the SMS switch's approved copy
 touches_api: true
-touches_security: false
+touches_security: true # the consent path of "Don't show" (the lead at the plan; AC 4 names security)
 owns:
   - contracts/** # through `pnpm contract:sync` only (the owner's standing approval for drop-backend's main)
   - packages/api/src/schema.d.ts # generated
+  - packages/api/src/implemented.gen.ts # generated (the marks)
+  - scripts/sync-contracts.test.mjs # the marks test pins the contract (the lead at the plan)
+  - packages/api/src/{implemented,client}.test.ts # a mark B22e no longer has; a Preferences literal
+  - apps/miniapp/src/test/app.ts # a comment
   - packages/live/src/ws-types.ts # generated (no WS change expected)
   - packages/api/src/mocks/** # `stats`, `onboarding`, `homeChecklistHidden` on every Me and Preferences; the marks
   - apps/miniapp/src/features/{home,me,auth}/** # the checklist, the tiles, the SMS switch's copy (if approved)
