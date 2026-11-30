@@ -71,7 +71,7 @@ describe("the docker commands", () => {
       DROP_FRAME_ANCESTORS: "'none'",
     };
     expect(originsFor({ ...four, PATH: "/bin" })).toEqual({ origins: four, test: false });
-    const { DROP_WS_ORIGIN: _, ...three } = four;
+    const three = { ...four, DROP_WS_ORIGIN: " " }; // one blank: not all four set
     expect(originsFor(three)).toEqual({ origins: TEST_ORIGINS, test: true });
   });
 
