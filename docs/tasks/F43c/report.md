@@ -43,3 +43,18 @@
 - **Copy:** none added. The busy state is the shared Button's; the offline copy is G3's.
 - **Screens:** the new states are drawn; the sign-in's offline screen was already drawn (`session-offline`).
 - **Docs:** the plan's Files and AC→tests match.
+
+## Automated gate (lean, HEAD 656bd334)
+| check | result |
+|---|---|
+| `pnpm check` | turbo 30/30 (miniapp 1,872), root 248, i18n and generated types OK. Prettier flagged two script-edited files: formatted in 656bd334, then `prettier --check .` and the static-export check pass |
+| `pnpm build` + `pnpm size` | PASS: largest `/drop/live` 284.81, `/drop` 284.51, `/` 282.71 kB gzipped (limit 290; F46's 284.71) |
+| `pnpm build:mock` + e2e (connection-screens, connection-room, session, wait-room, drops, home, welcome) | PASS, 146 |
+
+## Screens
+| frame | state | am | en | matches? |
+|---|---|---|---|---|
+| V2Waiting | 4409, Try again tapped offline: busy | `conn-wait-replaced-retrying-am.png` | `conn-wait-replaced-retrying-en.png` | yes: the generic error, the shared Button busy (spinner), no new copy, as the room's |
+| V2Home (Drops) | cut off: the live clock frozen and dimmed | `conn-drops-stale-am.png` | `conn-drops-stale-en.png` | yes: as Home's (F43b) |
+| V2Home (Drops) | offline: the banner over the list | `conn-drops-offline-am.png` | `conn-drops-offline-en.png` | yes: G3's line over the loaded list, the clock held |
+| States (the gate) | sign-in offline | `session-offline-am.png` | `session-offline-en.png` | the existing screen (session.spec.ts), now reached by this path too |
