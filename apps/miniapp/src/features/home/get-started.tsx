@@ -37,7 +37,7 @@ export function GetStarted(deps: HomeDeps) {
   const folded = useHomeUi((state) => state.checklistFolded);
   const setFolded = useHomeUi((state) => state.setChecklistFolded);
   const hide = useHideChecklist(deps);
-  if (hide.isSuccess) return null;
+  if (hide.hidden) return null;
   const rows: ChecklistRow[] = [{ id: "signedIn", title: t("gs1"), sub: t("gs1s"), state: "done" }];
   if (PRACTICE_READY)
     rows.push({

@@ -28,6 +28,7 @@ const me = {
     remindersEnabled: true,
     smsReminders: false,
     newDropAlerts: false,
+    homeChecklistHidden: false,
   },
   limits: {
     dailyLimitSantim: 30000,
@@ -47,6 +48,9 @@ const me = {
   verification: "SMS",
   pendingClaim: null,
   handleChangeableAt: "2026-11-20T09:00:00.000Z",
+  // Required since 0.13.29 (B22e).
+  stats: { dropsJoined: 0, wins: 0, monthWins: 0 },
+  onboarding: { dropJoined: false, checklistHidden: false },
 } satisfies Schemas["Me"];
 const wallet = {
   balanceSantim: 8500,

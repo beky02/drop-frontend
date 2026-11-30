@@ -90,6 +90,21 @@ describe("hiding Get started (mock)", () => {
     expect(me.onboarding).toMatchObject({ checklistHidden: true });
   });
 
+  it("onboarding.dropJoined is stats' (> 0), never a remembered value, also when /me had no onboarding (review C2)", async () => {
+    mock.db.me.stats = { dropsJoined: 2, wins: 0, monthWins: 0 };
+    delete (mock.db.me as Partial<typeof mock.db.me>).onboarding;
+    await unwrap(
+      api.PATCH("/me/preferences", {
+        params: { header: idempotencyHeader(newIdempotencyKey()) },
+        body: { homeChecklistHidden: true },
+      }),
+    );
+    expect((await unwrap(api.GET("/me"))).onboarding).toEqual({
+      dropJoined: true,
+      checklistHidden: true,
+    });
+  });
+
   it("the saved preference survives a reload (the mock user's preset): the card stays hidden", () => {
     const user = checkMockUser({ preferences: { homeChecklistHidden: true } });
     const db = applyMockUser(createMockApi().db, user);
@@ -471,12 +486,16 @@ describe("Me on 0.13.26 (B22d; F30e)", () => {
       expect(mock.db.me.preferences.newDropAlerts).toBe(false);
     });
 
-    it("anything else is 403 CONSENT_REQUIRED and changes nothing: a switch on, or the locale", async () => {
+    it("anything else is 403 CONSENT_REQUIRED and changes nothing: a switch on, the locale, or the checklist either way (0.13.29)", async () => {
       withoutConsent();
       for (const body of [
         { newDropAlerts: true },
         { locale: "am" },
         { smsReminders: false, locale: "en" },
+        // B22e (F47, review SEC1): Home's checklist isn't an opt-out, hidden or shown again.
+        { homeChecklistHidden: true },
+        { homeChecklistHidden: false },
+        { smsReminders: false, homeChecklistHidden: false },
       ]) {
         const before = structuredClone(mock.db.me.preferences);
         const { response, error } = await patch(body);

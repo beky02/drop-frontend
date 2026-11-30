@@ -1,7 +1,7 @@
 "use client";
 
 // A4 Welcome! One last step (the board V2AuthProfile; F33): a new number picks a nickname (checked as typed with the
-// Signup-Token, Suggest offers the server's three), the language, the SMS reminders (`smsReminders`, on by default;
+// Signup-Token, Suggest offers the server's three), the language, the SMS notices (`smsReminders`, on by default;
 // `newDropAlerts` isn't asked here), and ticks 18+ and the Terms. Create account → `POST /auth/signup` with one key for
 // this sign-up (v4), the same key after no answer (a refused sign-up stores nothing, so the next body is judged
 // afresh). 201 → `signIn`, and the session gate takes the user on. The token is in memory only: none → back to A2.

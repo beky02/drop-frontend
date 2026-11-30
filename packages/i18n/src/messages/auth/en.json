@@ -49,7 +49,7 @@
   "otpLocked": "Too many wrong codes. Try again in {time}.",
   "signupExpired": "That took too long. Enter your number again for a new code.",
   "consentChanged": "The terms were updated. Tick the box again to accept them.",
-  "smsLabel": "SMS reminders",
-  "smsSub": "A text before a drop you joined starts",
+  "smsLabel": "SMS notices",
+  "smsSub": "A reminder before a drop you joined starts, and its result or any change to its time. Wins and money always come by SMS.",
   "practice": "Try a free practice first"
 }
