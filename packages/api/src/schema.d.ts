@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.26) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.28) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -11,7 +11,7 @@ export interface paths {
         };
         /**
          * What the app needs at boot (flags, login rules, the default drop terms, links)
-         * @description Public: an Authorization header is ignored (never read, so an expired token gets the same 200), and the body is the same for everyone. `Cache-Control: public, max-age=60`, a strong ETag and `Vary: Origin`; an `If-None-Match` holding that ETag (or `*`) → 304 without a body (cross-origin, the browser's cache sends it: see the CORS rule). Its `X-Server-Time` may be up to 60 s old: never take the clock offset from it. Values come from the server's settings and its feature flags (read through their 5-second cache): `flags.topup` and `flags.paidBidding` are TOPUP_ENABLED and PAID_BIDDING_ENABLED, `flags.saferPlay` the safer-play setting, `flags.telebirrLogin` true only where the real telebirr is wired (phase 2), `flags.otpLogin` true where the phone login is served whole (`OTP_LOGIN_ENABLED`, and outside dev and test builds only with a real SMS provider; 0.13.4), `money.demo` true everywhere but production (where demo money is refused). `flags` only drive what the app shows: a write that a flag refuses answers 409 `FLAG_OFF` whatever this says. No strings apart from the per-locale URLs: copy lives in the app. `defaultDrop` is what the admin console's create form starts from, checked at the server's start with the admin guardrails (without `maxDurationS`: drops have no hard stop since B26a); admin create still takes every term, and a real drop's own terms always win (read them from the drop). Until B26b admin create takes phases without `kind` (drop it) and needs `maxDurationS` (at most 10800, above the last `fromS`; stored, not enforced); until B25 it needs `minRegistrations`. `minAppBuild`: a cached app build below it reloads (the safety valve for breaking changes). Top-up rules come with phase 2 (not here while `flags.topup` is false), and the safer-play keys come back with safer play (`flags.saferPlay`, off in phase 1). Every value is set per deployment: a flag switched shows within about 65 s (its 5 s cache, then `max-age`), a setting after the processes restart.
+         * @description Public: an Authorization header is ignored (never read, so an expired token gets the same 200), and the body is the same for everyone. `Cache-Control: public, max-age=60`, a strong ETag and `Vary: Origin`; an `If-None-Match` holding that ETag (or `*`) → 304 without a body (cross-origin, the browser's cache sends it: see the CORS rule). Its `X-Server-Time` may be up to 60 s old: never take the clock offset from it. Values come from the server's settings and its feature flags (read through their 5-second cache): `flags.topup` and `flags.paidBidding` are TOPUP_ENABLED and PAID_BIDDING_ENABLED, `flags.saferPlay` the safer-play setting, `flags.telebirrLogin` true only where the real telebirr is wired (phase 2), `flags.otpLogin` true where the phone login is served whole (`OTP_LOGIN_ENABLED`, and outside dev and test builds only with a real SMS provider; 0.13.4), `money.demo` true everywhere but production (where demo money is refused). `flags` only drive what the app shows: a write that a flag refuses answers 409 `FLAG_OFF` whatever this says. No strings apart from the per-locale URLs: copy lives in the app. `defaultDrop` is what the admin console's create form starts from, checked at the server's start with the admin guardrails (without `maxDurationS`: drops have no hard stop since B26a); admin create still takes every term, and a real drop's own terms always win (read them from the drop). Until B26c admin create takes phases without `kind` (drop it) and needs `maxDurationS` (at most 10800, above the last `fromS`; stored, not enforced); until B25 it needs `minRegistrations`. `minAppBuild`: a cached app build below it reloads (the safety valve for breaking changes). Top-up rules come with phase 2 (not here while `flags.topup` is false), and the safer-play keys come back with safer play (`flags.saferPlay`, off in phase 1). Every value is set per deployment: a flag switched shows within about 65 s (its 5 s cache, then `max-age`), a setting after the processes restart.
          */
         get: {
             parameters: {
@@ -1185,7 +1185,7 @@ export interface paths {
         };
         /**
          * The notifications inbox, newest first
-         * @description The caller's in-app notices, newest `createdAt` first, kept 90 days (a notice's 90 days count from its `createdAt`: an OUTBID's last update). The server writes them a few seconds after what they tell (never in the request that caused it). OUTBID is one row per drop, updated in place (it becomes unread again and moves to the top). PRIZE_WAITING goes to the winner and WINNER_ANNOUNCED to the drop's other players, never to anyone else. `unread=true` keeps the unread ones. `unreadCount` counts every unread notice of the caller whatever the filter or page, for the bell (also `Me.unreadNotifications`); refetch on focus and every 60 s (no live updates in phase 1). Pages of 50; pass `nextCursor` back as `cursor` with the same `unread`. An OUTBID updated between two pages moves to the top, so a later page may miss it or show it again.
+         * @description The caller's in-app notices, newest `createdAt` first, kept 90 days (a notice's 90 days count from its `createdAt`: an OUTBID's last update). Most are written by the server a few seconds after what they tell (never in the request that caused it); CLAIM_UPDATE and DEMO_CREDIT are written with the change or the credit itself, so they are in the inbox once that request has answered (your own claim, callback or sign-up included). OUTBID is one row per drop, updated in place (it becomes unread again and moves to the top). PRIZE_WAITING goes to the winner and WINNER_ANNOUNCED to the drop's other players, never to anyone else. `unread=true` keeps the unread ones. `unreadCount` counts every unread notice of the caller whatever the filter or page, for the bell (also `Me.unreadNotifications`); refetch on focus and every 60 s (no live updates in phase 1). Pages of 50; pass `nextCursor` back as `cursor` with the same `unread`. An OUTBID updated between two pages moves to the top, so a later page may miss it or show it again.
          */
         get: {
             parameters: {
@@ -1244,7 +1244,7 @@ export interface paths {
         put?: never;
         /**
          * Mark notifications read
-         * @description `{ids}` marks those (unknown or someone else's ids are ignored), or `{all: true, upTo}` marks every one whose `createdAt` is at or before that of `upTo`, the newest item the client has seen (inbox order; an OUTBID updated since has a later `createdAt`), so a notice that arrived or changed after the user last looked stays unread. If `upTo` is itself an OUTBID updated since the client saw it, its new `createdAt` counts (send the newest item of a fresh fetch). An `upTo` that is unknown, someone else's or past 90 days marks nothing. Either way the answer is 204. A retry with the same Idempotency-Key changes nothing more (an OUTBID that became unread again since stays unread).
+         * @description `{ids}` marks those (unknown or someone else's ids are ignored), or `{all: true, upTo}` marks every one whose `createdAt` is at or before that of `upTo`, the newest item the client has seen (inbox order; an OUTBID updated since has a later `createdAt`), so a notice that arrived or changed after the user last looked stays unread (rarely, a CLAIM_UPDATE or DEMO_CREDIT committing at the very moment of the mark, dated just before it, is marked with it). If `upTo` is itself an OUTBID updated since the client saw it, its new `createdAt` counts (send the newest item of a fresh fetch). An `upTo` that is unknown, someone else's or past 90 days marks nothing. Either way the answer is 204. A retry with the same Idempotency-Key changes nothing more (an OUTBID that became unread again since stays unread).
          */
         post: {
             parameters: {
@@ -3182,7 +3182,7 @@ export interface paths {
         put?: never;
         /**
          * Create a drop (validates ladder and phases against guardrails)
-         * @description Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish. The server gives it its `code` at once (the 201 carries it; never changed). The product (`productId`) comes from DROP's catalogue, which has no admin route yet: its `category` and image sizes are set there. `GET /config` `defaultDrop` holds the default terms to start from. Resets go down to 10 s (B26a). **V2:** phases carry a `kind` and there is no maximum length (B26b: `maxDurationS` is refused; the clock ignores it since B26a); there is no funding gate (B25: `minRegistrations` is refused). Until then both stay required, as `AdminDropCreate` says.
+         * @description Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish. The server gives it its `code` at once (the 201 carries it; never changed). The product (`productId`) comes from DROP's catalogue, which has no admin route yet: its `category` and image sizes are set there. `GET /config` `defaultDrop` holds the default terms to start from. Resets go down to 10 s (B26a). **V2:** phases carry a `kind` and there is no maximum length (B26c: `maxDurationS` is refused; the clock ignores it since B26a); there is no funding gate (B25: `minRegistrations` is refused). Until then both stay required, as `AdminDropCreate` says.
          */
         post: {
             parameters: {
@@ -3250,7 +3250,7 @@ export interface paths {
         put?: never;
         /**
          * Lifecycle command. pause/resume/cancel need a second approver.
-         * @description publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least 30 minutes away (the funding gate runs at T−30 min; B25 removes the gate) and the product has an image (else 409 INVALID_STATE); the guardrails are checked again. Once published, a drop's product, entry fee, ladder, phases and `maxDurationS` never change (no hard stop since B26a: the clock ignores `maxDurationS`; B26b: null). publish ignores `approvalId`. To move a SCHEDULED drop's start, use `POST /admin/drops/{dropId}/postpone` (B25). **pause, resume and cancel** (roles ADMIN, OPS) need two different admins. The first sends the command without `approvalId` → 202 with a PENDING `AdminApproval`; nothing changes yet, and the request expires at its `expiresAt`. Another admin sends the same command for the same drop with that `approvalId` → the command is applied (200 `AdminDropRow`). Approving your own request, or the cancel of a drop you created (scheduled; PRD §8), answers 409 NEEDS_APPROVAL. The admin who published it may approve its cancel, so two admins can always cancel a drop: its creator requests, the other approves. Each admin may have one pending request per command and drop (a second one answers 409 INVALID_STATE); other admins may make their own, so nobody can hold a command for everyone. Once one request is applied, the other requests for that command on the drop are set aside (SUPERSEDED): approving one answers 409 INVALID_STATE. pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock and the phases stop counting. resume: PAUSED → LIVE; the paused time is excluded from the phases, and the deadline becomes now + the longer of the time that was left at the pause and the current reset (uncapped: no hard stop since B26a). cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop → CANCELLED; every entry fee and bid fee paid in it is refunded at once. A LIVE drop whose deadline has passed is being closed: it can't be paused or cancelled (409 INVALID_STATE), and its last bidder wins. The requester's `reason` of a pause or a cancel is shown to users (WS `paused` / `cancelled`, `DropResult.cancelReason`); the approver's `reason` is their note in the audit log. Every `reason` goes into the hash-chained audit log, which can't be erased: it must not contain phone numbers, runs of 7 or more digits (whatever separates them, after Unicode NFKC), emails (also spelled "(at)"), links, control or format characters, or other personal data (422).
+         * @description publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least 30 minutes away (the funding gate runs at T−30 min; B25 removes the gate) and the product has an image (else 409 INVALID_STATE); the guardrails are checked again. Once published, a drop's product, entry fee, ladder, phases and `maxDurationS` never change (no hard stop since B26a: the clock ignores `maxDurationS`; B26c: null). publish ignores `approvalId`. To move a SCHEDULED drop's start, use `POST /admin/drops/{dropId}/postpone` (B25). **pause, resume and cancel** (roles ADMIN, OPS) need two different admins. The first sends the command without `approvalId` → 202 with a PENDING `AdminApproval`; nothing changes yet, and the request expires at its `expiresAt`. Another admin sends the same command for the same drop with that `approvalId` → the command is applied (200 `AdminDropRow`). Approving your own request, or the cancel of a drop you created (scheduled; PRD §8), answers 409 NEEDS_APPROVAL. The admin who published it may approve its cancel, so two admins can always cancel a drop: its creator requests, the other approves. Each admin may have one pending request per command and drop (a second one answers 409 INVALID_STATE); other admins may make their own, so nobody can hold a command for everyone. Once one request is applied, the other requests for that command on the drop are set aside (SUPERSEDED): approving one answers 409 INVALID_STATE. pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock and the phases stop counting. resume: PAUSED → LIVE; the paused time is excluded from the phases, and the deadline becomes now + the longer of the time that was left at the pause and the current reset (uncapped: no hard stop since B26a). cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop → CANCELLED; every entry fee and bid fee paid in it is refunded at once. A LIVE drop whose deadline has passed is being closed: it can't be paused or cancelled (409 INVALID_STATE), and its last bidder wins. The requester's `reason` of a pause or a cancel is shown to users (WS `paused` / `cancelled`, `DropResult.cancelReason`); the approver's `reason` is their note in the audit log. Every `reason` goes into the hash-chained audit log, which can't be erased: it must not contain phone numbers, runs of 7 or more digits (whatever separates them, after Unicode NFKC), emails (also spelled "(at)"), links, control or format characters, or other personal data (422).
          */
         post: {
             parameters: {
@@ -4408,13 +4408,26 @@ export interface components {
             /** @description Your unread notices, as `GET /me/notifications`'s `unreadCount` */
             unreadNotifications: number;
         };
+        /** @description A drop's phase as the server sends it (`DropDetail.phases`). Admin create takes `AdminPhase`. */
         Phase: {
             /** @description Seconds since start (pauses excluded) */
             fromS: number;
             /** @description The clock's reset in this phase: at least 10 s (B26a; 30 s before) */
             resetS: number;
             /**
-             * @description The phase's name (B26b): in this order, each at most once, the last phase FINAL or LAST, so 1–5 phases. Show it by `kind`, not by index (FINAL and LAST in red; LAST is "Last call": read its `resetS`, 10 s by default). Never hashed: the genesis hash keeps `phases` as `[[fromS,resetS],…]`. The defaults (`GET /config` `defaultDrop`): Warm-up 5:00 from 0, Heating 3:00 from 20 min, Hot 1:00 from 35, Final 0:30 from 45, Last call 0:10 from 60.
+             * @description The phase's name (B26b, 0.13.28): in this order, each at most once, the last phase FINAL or LAST, so 1–5 phases. Show it by `kind`, not by index (FINAL and LAST in red; LAST is "Last call": read its `resetS`, 10 s by default). The server's `kind` is the authority: never infer it from the index or the reset. A drop stored with its kinds is sent with them. A drop stored without them (made before B26b, or by admin create until B26c) is named by its number of phases: 5 → WARMUP, HEATING, HOT, FINAL, LAST; 1–4 → the first ones of WARMUP, HEATING, HOT, then FINAL last (4 → WARMUP, HEATING, HOT, FINAL, the defaults before B26a; 1 → FINAL). **null** on every phase of a drop of 6–8 phases, which admin create accepts until B26c caps phases at 5: a null `kind` has no phase word and no FINAL / LAST red (show a neutral phase, its number), never a name taken from the index. Never hashed: the genesis hash keeps `phases` as `[[fromS,resetS],…]`. The defaults (`GET /config` `defaultDrop`): Warm-up 5:00 from 0, Heating 3:00 from 20 min, Hot 1:00 from 35, Final 0:30 from 45, Last call 0:10 from 60.
+             * @enum {string|null}
+             */
+            kind: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST" | null;
+        };
+        /** @description A phase in admin create's request (`AdminDropCreate.phases`). Until B26c, `kind` is refused (422). */
+        AdminPhase: {
+            /** @description Seconds since start (pauses excluded) */
+            fromS: number;
+            /** @description The clock's reset in this phase: at least 10 s (B26a; 30 s before) */
+            resetS: number;
+            /**
+             * @description The phase's name (B26c, with drop-frontend's V14 admin console): every phase takes one, in this order, each at most once, the last FINAL or LAST, so 1–5 phases. Never hashed.
              * @enum {string}
              */
             kind?: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
@@ -4521,7 +4534,7 @@ export interface components {
             phases: components["schemas"]["Phase"][];
             /**
              * @deprecated
-             * @description Deprecated (0.13.0): drops have no hard stop (B26a): every drop still ends (the clock runs out in its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids` bids: a bound in bids, not time, which each late joiner raises). Until B26b the value admin create stored, which the clock ignores; null from B26b.
+             * @description Deprecated (0.13.0): drops have no hard stop (B26a): every drop still ends (the clock runs out in its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids` bids: a bound in bids, not time, which each late joiner raises). Until B26c the value admin create stored, which the clock ignores; null from B26c.
              */
             maxDurationS: number | null;
             /** @description entry + sum(ladder) */
@@ -4787,7 +4800,7 @@ export interface components {
             /** @description The DROP support line (may be empty outside production) */
             supportNumber: string;
         };
-        /** @description Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION): 1–8 phases, the first at fromS 0, fromS strictly increasing and before maxDurationS, resetS at least 10 (B26a; 30 before) and never increasing. maxDurationS is between the first resetS and 10800: stored, but no longer a stop (B26a). **V2 (B26b):** each phase has a `kind` (in order, each at most once, the last FINAL or LAST: 1–5 phases), and no `maxDurationS` (refused). **V2 (B25):** no funding gate, so no `minRegistrations` (refused) and no T−30 rule for registration. Schedule (→ 422 VALIDATION): startAt at least 30 minutes in the future and registrationOpensAt at least 30 minutes before startAt (the funding gate counts registrations at T−30 min); both between 2000 and 2099 UTC. Their `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`, `guardrail.registration_not_before_start`, `guardrail.registration_after_funding_gate`. publish checks them again. Times are stored to the millisecond. The product must exist and have at least one image. */
+        /** @description Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION): 1–8 phases, the first at fromS 0, fromS strictly increasing and before maxDurationS, resetS at least 10 (B26a; 30 before) and never increasing. maxDurationS is between the first resetS and 10800: stored, but no longer a stop (B26a). **V2 (B26c):** each phase has a `kind` (in order, each at most once, the last FINAL or LAST: 1–5 phases), and no `maxDurationS` (refused). **V2 (B25):** no funding gate, so no `minRegistrations` (refused) and no T−30 rule for registration. Schedule (→ 422 VALIDATION): startAt at least 30 minutes in the future and registrationOpensAt at least 30 minutes before startAt (the funding gate counts registrations at T−30 min); both between 2000 and 2099 UTC. Their `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`, `guardrail.registration_not_before_start`, `guardrail.registration_after_funding_gate`. publish checks them again. Times are stored to the millisecond. The product must exist and have at least one image. */
         AdminDropCreate: {
             /** Format: uuid */
             productId: string;
@@ -4797,10 +4810,10 @@ export interface components {
             registrationOpensAt: string;
             ladderSantim: number[];
             entryFeeSantim: number;
-            phases: components["schemas"]["Phase"][];
+            phases: components["schemas"]["AdminPhase"][];
             /**
              * @deprecated
-             * @description Deprecated (0.13.0); stored but not enforced since B26a (no hard stop); B26b refuses it
+             * @description Deprecated (0.13.0); stored but not enforced since B26a (no hard stop); B26c refuses it
              * @example 10800
              */
             maxDurationS: number;
@@ -5179,7 +5192,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description OUTBID: someone bid after you led a running drop; one per drop, updated in place (unread again), not written for a drop the worker finds no longer running, nor while you are on a break or excluded. PRIZE_WAITING: you won (to the winner, when the drop is awarded). DROP_STARTING: the drop starts soon, at `params.startAt` (write the time from it): once, to each player registered when the drop's reminder goes out, between 15 and 10 minutes before the start and never later, whatever `smsReminders` and `remindersEnabled` say; none to a player who joins after that, nor to one on a break or excluded. WINNER_ANNOUNCED: the drop was won by someone else (to the drop's other players only); none for a drop that ended without a winner. DROP_CANCELLED: to each player of a cancelled drop, with what came back to the balance. DROP_POSTPONED: `params.startAt` is the new start and `params.previousStartAt` the old one; the entry carries over and isn't refunded. DEMO_CREDIT: demo money was added (TOPUP_RECEIVED comes with phase 2). The app writes the text from `type` and `params`.
+             * @description OUTBID: someone bid after you led a running drop; one per drop, updated in place (unread again), not written for a drop the worker finds no longer running, nor while you are on a break or excluded. PRIZE_WAITING: you won (to the winner, when the drop is awarded). DROP_STARTING: the drop starts soon, at `params.startAt` (write the time from it): once, to each player registered when the drop's reminder goes out, between 15 and 10 minutes before the start and never later, whatever `smsReminders` and `remindersEnabled` say; none to a player who joins after that, nor to one on a break or excluded. WINNER_ANNOUNCED: the drop was won by someone else (to the drop's other players only); none for a drop that ended without a winner. DROP_CANCELLED: to each player of a cancelled drop, with what came back to the balance. DROP_POSTPONED: `params.startAt` is the new start and `params.previousStartAt` the old one; the entry carries over and isn't refunded. CLAIM_UPDATE: your prize claim's status changed, to `params.status` (the claim's `Claim.status`, never UNCLAIMED: the award itself is PRIZE_WAITING); one per change, whoever made it (you, the call desk, an admin, the 14-day forfeit); none when the status stays the same (a new name; a new number before we stopped reaching you; a new slot while a delivery is agreed; a call that changes nothing); the same status can come again (a claim can go back to one it had). DEMO_CREDIT: demo money was added, `params.amountSantim`, at sign-up or by an admin (`POST /admin/users/{userId}/test-credit`); only where demo money is allowed (dev, test and staging). TOPUP_RECEIVED comes with phase 2. The app writes the text from `type` and `params`.
              * @enum {string}
              */
             type: "OUTBID" | "PRIZE_WAITING" | "DROP_STARTING" | "WINNER_ANNOUNCED" | "DROP_CANCELLED" | "DROP_POSTPONED" | "CLAIM_UPDATE" | "DEMO_CREDIT";
@@ -5190,9 +5203,14 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             readAt: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Null only for DEMO_CREDIT
+             */
             dropId: string | null;
+            /** @description Null only for DEMO_CREDIT */
             dropCode: string | null;
+            /** @description Null only for DEMO_CREDIT */
             productName: string | null;
             /** @description The type's values (only those it uses) */
             params: {
