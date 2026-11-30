@@ -636,6 +636,96 @@ describe("the live room from the server's state (F06a)", () => {
     expect(fake.connections).toHaveLength(0);
   });
 
+  it("offline before the first snapshot: Try again while still offline turns busy (no reload); back online the room opens by itself (F43 scenario 3)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    fake.refuse(4000); // the outage: no socket opens until the device is back
+    let online = false;
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => online });
+    try {
+      await open();
+      await run(500);
+      expect(screen.getByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+      const retry = screen.getByRole("button", { name: /try again/i });
+      expect(retry).not.toHaveAttribute("aria-busy", "true");
+      reload.mockReset();
+      fireEvent.click(retry);
+      // The tap shows it was heard (the existing busy state, "Please wait…"), and reloads nothing while offline.
+      expect(screen.getByRole("button", { name: /try again|please wait/i })).toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+      expect(reload).not.toHaveBeenCalled();
+      // Back online: the client reconnects by itself, and the button is no longer busy meanwhile.
+      await run(4000); // the refusals end with the outage
+      online = true;
+      await act(async () => {
+        window.dispatchEvent(new Event("online"));
+      });
+      await run(2000);
+      expect(screen.queryByRole("heading", { name: "You're offline" })).toBeNull();
+      expect(reload).not.toHaveBeenCalled(); // the live client reconnected; nothing reloaded
+    } finally {
+      delete (navigator as { onLine?: boolean }).onLine;
+    }
+  });
+
+  it("4409 (replaced): Try again while offline turns busy, never reconnects by itself; back online the tap reloads (F43 scenario 7, F05g A3, review Q7)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    let online = true;
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => online });
+    try {
+      await open();
+      await run(500);
+      const sockets = fake.connections.length;
+      act(() => fake.drop(4409));
+      await run(500);
+      const retry = () => screen.getByRole("button", { name: /try again|please wait/i });
+      expect(retry()).not.toHaveAttribute("aria-busy", "true");
+      online = false;
+      reload.mockReset();
+      fireEvent.click(retry());
+      expect(retry()).toHaveAttribute("aria-busy", "true");
+      await run(10_000);
+      expect(reload).not.toHaveBeenCalled(); // offline: nothing yet
+      expect(fake.connections).toHaveLength(sockets); // and never a reconnect by itself (the contract)
+      online = true;
+      await act(async () => {
+        window.dispatchEvent(new Event("online"));
+      });
+      await run(2000);
+      // Back online: the user's tap is carried out once, a reload (a new client), not a socket of this one.
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(fake.connections).toHaveLength(sockets);
+    } finally {
+      delete (navigator as { onLine?: boolean }).onLine;
+    }
+  });
+
+  it("4409, offline tap, and a WebView that never fires `online`: the flag's check reloads once it reads online (review Q7)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    let online = true;
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => online });
+    try {
+      await open();
+      await run(500);
+      act(() => fake.drop(4409));
+      await run(500);
+      online = false;
+      reload.mockReset();
+      fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+      await run(3000);
+      expect(reload).not.toHaveBeenCalled();
+      online = true; // no `online` event
+      await run(1500);
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (navigator as { onLine?: boolean }).onLine;
+    }
+  });
+
   it("before B21, a non-player's snapshot: never the room either, sent to the join sheet (rule 11)", async () => {
     world();
     serve(fake, DROP, [
@@ -937,15 +1027,11 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
     );
     await run(60_000);
     expect(fake.connections).toHaveLength(1);
-    // "Try again" is the user's own tap: a reload (a new client), only when online (review S2).
-    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-    act(() => screen.getByRole("button", { name: "Try again" }).click());
-    expect(reload).not.toHaveBeenCalled();
-    await run(1000); // past the button's tap latch
-    online.mockReturnValue(true);
+    // "Try again" online is the user's own tap: a reload (a new client), never this socket (review S2); offline, the
+    // tests "4409 (replaced): …" above (F43).
     act(() => screen.getByRole("button", { name: "Try again" }).click());
     expect(reload).toHaveBeenCalledTimes(1);
-    online.mockRestore();
+    expect(fake.connections).toHaveLength(1);
   });
 
   it("R4: a PAUSED snapshot with pausedAt shows the time left at the pause, frozen", async () => {
