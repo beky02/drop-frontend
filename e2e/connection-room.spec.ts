@@ -1,38 +1,35 @@
 // F43: every way the live room loses its connection, end to end on the fake live server (e2e/fake-live-server.ts),
 // and how it catches up. Nothing the room shows while cut off may claim the server's word: no "You're leading", no
-// "ended", no running clock (TDD §9, CLAUDE.md rule 2). The other live screens' scenarios are F43b's.
+// "ended", no live-looking clock (TDD §9, CLAUDE.md rule 2): it counts on dimmed (stale) toward the last deadline it
+// knew, and the fresh snapshot sets it right. The other live screens' scenarios are F43b's.
 import type { Page } from "@playwright/test";
 import { expect, screenUse, test } from "./fixtures";
 import { checkScreen } from "./check-screen";
-import { LIVE_DROP, alignMock, openRoom } from "./live-room";
+import { AT, FINAL_AT, LEADING_YOU, LIVE_DROP, alignMock, openRoom } from "./live-room";
 import { codeOf } from "./codes";
 import { OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { bridgeIs } from "./auth";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 
-/** 2,200 s in: phase 3 "Hot" (index 2), 0:52 on the clock (the stories' room). */
-const AT = 2200;
-/** 2,750 s in: phase 4 "Final" (index 3). */
-const FINAL_AT = 2750;
-const LEADING_YOU = {
-  isLeader: true,
+/** The user's state after their 5th bid, outbid since (not live-room.ts's OUTBID_AFTER_5: that one is after the 4th). */
+const OUTBID_AFTER_5 = {
   bidsUsed: 5,
   spentSantim: 3800,
   nextBidNumber: 6,
   nextFeeSantim: 1500,
 } as const;
-const OUTBID_YOU = {
-  bidsUsed: 5,
-  spentSantim: 3800,
-  nextBidNumber: 6,
-  nextFeeSantim: 1500,
-} as const;
+/** C5's room: bid 5 next at ETB 10, Meron_19 leading (the mock aligned to it with `alignMock`). */
+const C5_YOU = { bidsUsed: 4, spentSantim: 2800, nextBidNumber: 5, nextFeeSantim: 1000 } as const;
 const copy = MESSAGES.en;
 
 const bar = (page: Page) => page.locator("button[data-state]");
 /** The room's clock panel: dimmed (`data-stale`) while cut off, never a live-looking clock. */
 const stale = (page: Page) => page.locator("[data-stale]").first();
+/** The room's clock digits (the bar's ClockPanel). */
+const digits = (page: Page) => page.locator("[data-digits]").first();
 const nowS = (startedAtMs: number) => (Date.now() - startedAtMs) / 1000;
+/** A feed row's bid number as the room writes it (`live.seq`, the number grouped: "#3,437"). */
+const seqText = (seq: number) => copy.live.seq.replace("{seq}", seq.toLocaleString("en-US"));
 
 /** The room shows it is cut off: the banner, the dimmed clock, the Bid button off; nothing claims the lead. */
 async function cutOff(page: Page) {
@@ -61,7 +58,7 @@ async function setHidden(page: Page, hidden: boolean) {
 }
 
 test.describe("the live room loses its connection (F43)", () => {
-  test("room 1: the socket drops with the room shown — reconnecting within 3 s, the clock frozen and dimmed, Bid off; the bids, leader and phase from the outage come back with the fresh snapshot", async ({
+  test("room 1: the socket drops with the room shown — reconnecting within 3 s, the clock dimmed (stale) and counting on, Bid off; the bids, leader and phase from the outage come back with the fresh snapshot", async ({
     page,
     request,
   }, testInfo) => {
@@ -80,27 +77,39 @@ test.describe("the live room loses its connection (F43)", () => {
     );
     await live.reply(LIVE_DROP, [
       story.snapshot(seq, FINAL_AT, { recentBids: rows, leaderHandle: "Meron_19" }),
-      story.you(seq, FINAL_AT, OUTBID_YOU),
+      story.you(seq, FINAL_AT, OUTBID_AFTER_5),
     ]);
     await live.refuse(5_000); // the reconnects fail for 5 s
     await live.drop();
     await cutOff(page);
-    // The room's clock goes on dimmed toward the last deadline it knew (the server's offset), marked stale: never a
-    // live-looking clock (scenario 4 relies on it reaching 0:00 while cut off; Home's cards freeze instead, F43b).
-    await expect(stale(page)).toHaveClass(/opacity-60/);
+    // The room's clock counts on, dimmed and marked stale, toward the last deadline it knew (the server's offset): never
+    // a live-looking clock. Scenario 4 relies on it reaching 0:00 while cut off; Home's cards freeze instead (F43b).
+    const shown = await digits(page).textContent();
+    await expect(digits(page)).not.toHaveText(shown!, { timeout: 3_000 });
+    await expect(stale(page)).toBeVisible();
 
     // The fresh snapshot: the outbid user, Meron_19's lead, the final phase, the newest rows.
     await caughtUp(page);
     await expect(bar(page)).toHaveAttribute("data-state", "back");
     await expect(page.locator('[data-tone="outbid"]')).toBeVisible();
     await expect(page.locator('[data-phase="FINAL"]')).toBeVisible();
-    await expect(page.getByText("Meron_19").first()).toBeVisible();
+    // The feed is the fresh snapshot's newest rows (the outage's), none of the rows from before it (review S2).
+    const feed = page.getByRole("region", { name: copy.live.feedTitle });
+    await expect(feed.getByText(seqText(seq), { exact: true })).toBeVisible();
+    for (const old of [3412, 3411, 3410]) {
+      await expect(feed.getByText(seqText(old), { exact: true })).toHaveCount(0);
+    }
+    // More than 20 bids happened: the room shows the newest, and the full log is REST's (the bid log page).
+    await expect(feed.getByRole("link", { name: new RegExp(`^${copy.live.log}`) })).toHaveAttribute(
+      "href",
+      new RegExp(`/drop/bids/\\?code=${codeOf(LIVE_DROP)}`),
+    );
     const { subs, violations } = await live.state();
     expect(subs[LIVE_DROP]).toBe(2); // the first sub, then one after the reconnect (F06a L6)
     expect(violations).toEqual([]);
   });
 
-  test("room 2: the device goes offline, then online — reconnecting, then a reconnect at once on `online`, not after the backoff", async ({
+  test("room 2: cut off with the backoff grown, the device goes offline, then online — a reconnect at once on `online`, not at the backoff's next step", async ({
     page,
     request,
   }, testInfo) => {
@@ -111,12 +120,18 @@ test.describe("the live room loses its connection (F43)", () => {
     await expect(bar(page)).toHaveAttribute("data-state", "leading");
     await live.reply(LIVE_DROP, [
       story.snapshot(3415, nowS(story.startedAtMs) + 12),
-      story.you(3415, nowS(story.startedAtMs) + 12, OUTBID_YOU),
+      story.you(3415, nowS(story.startedAtMs) + 12, OUTBID_AFTER_5),
     ]);
-    await page.context().setOffline(true);
+    // The backoff first, while online: reconnects refused for 12 s (attempts at about 0.5, 1.5, 3.5 and 7.5 s, + up to
+    // 20 %), so the next step is 15.5 s or more after the drop. The client makes no attempt while offline (review L3).
+    await live.refuse(12_000);
+    const droppedAt = Date.now();
+    await live.drop();
     await cutOff(page);
-    // Long enough offline for the backoff to reach its last steps (0.5 → 8 s).
-    await page.waitForTimeout(12_000);
+    await page.waitForTimeout(Math.max(0, droppedAt + 12_500 - Date.now()));
+    // Then the device drops off the network and comes back: `online` reconnects at once (retryNow), not at the backoff.
+    await page.context().setOffline(true);
+    await expect(bar(page)).toHaveAttribute("data-state", "off");
     const before = (await live.state()).connections.length;
     const onlineAt = Date.now();
     await page.context().setOffline(false);
@@ -124,8 +139,8 @@ test.describe("the live room loses its connection (F43)", () => {
       .poll(async () => (await live.state()).connections.length, { timeout: 5_000 })
       .toBeGreaterThan(before);
     const { connections } = await live.state();
-    // At once on `online` (the client's retryNow), not the 4–8 s the backoff had reached.
     expect(connections.at(-1)!.at - onlineAt).toBeLessThan(2_000);
+    expect(connections.at(-1)!.at - droppedAt).toBeLessThan(15_000); // before the backoff's next step
     await caughtUp(page);
     await expect(bar(page)).toHaveAttribute("data-state", "back");
   });
@@ -141,7 +156,7 @@ test.describe("the live room loses its connection (F43)", () => {
         const c = MESSAGES[locale];
         await openRoom(page, request, testInfo, locale, {
           messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT, LEADING_YOU)],
-          before: (live) => live.refuse(6_000),
+          before: (live) => live.refuse(12_000), // the outage: no socket opens for 12 s
         });
         // Signed in first (the room asks for a ticket only with a session): offline before that is the sign-in's state.
         await page.waitForFunction(() =>
@@ -158,9 +173,9 @@ test.describe("the live room loses its connection (F43)", () => {
         // The tap is heard while offline: the button busy ("Please wait…" to screen readers), no reload.
         await expect(page.locator('main button[aria-busy="true"]')).toBeVisible();
         await checkScreen(page, testInfo, { name: "connection-room-offline-retrying", locale });
-        await page.waitForTimeout(6_000); // the outage's refusals end
         await page.context().setOffline(false);
-        await expect(bar(page)).toHaveAttribute("data-state", "leading", { timeout: 15_000 });
+        // Online: the room opens by itself once the server takes the socket again (the outage's end, then the backoff).
+        await expect(bar(page)).toHaveAttribute("data-state", "leading", { timeout: 25_000 });
         await expect(page.getByRole("heading", { name: c.states.offTitle })).toHaveCount(0);
       });
     });
@@ -169,7 +184,7 @@ test.describe("the live room loses its connection (F43)", () => {
   for (const locale of ["en", "am"] as Locale[]) {
     test.describe(`room 7 in ${locale}`, () => {
       test.use(screenUse(locale));
-      test(`room 7 (${locale}): 4409 — the replaced screen, no reconnect by itself; Try again offline is heard (busy), online it reloads into the room`, async ({
+      test(`room 7 (${locale}): 4409 — the replaced screen, no reconnect by itself; Try again offline is heard (busy), and back online it reloads into the room`, async ({
         page,
         request,
       }, testInfo) => {
@@ -183,18 +198,17 @@ test.describe("the live room loses its connection (F43)", () => {
         const retry = page.getByRole("button", { name: c.common.tryAgain });
         await expect(retry).toBeVisible({ timeout: 10_000 });
         const sockets = (await live.state()).connections.length;
-        await page.waitForTimeout(8_000); // past every backoff step: still no new socket
+        await page.waitForTimeout(4_000); // past the first backoff steps: still no new socket (60 s in the unit tests)
         expect((await live.state()).connections.length).toBe(sockets);
 
         await page.context().setOffline(true);
         await retry.click();
         await expect(page.locator('main button[aria-busy="true"]')).toBeVisible();
         await checkScreen(page, testInfo, { name: "connection-room-replaced-retrying", locale });
+        // Back online, the tap the user made is carried out: a reload (a new document), the room on a new socket.
+        const reloaded = page.waitForEvent("load", { timeout: 10_000 });
         await page.context().setOffline(false);
-        await expect(page.locator('main button[aria-busy="true"]')).toHaveCount(0);
-        // Online, the user's tap reloads: the room again, on a new socket.
-        await page.getByRole("button", { name: c.common.tryAgain }).click();
-        await expect(page).toHaveURL(new RegExp(`/drop/live/\\?code=${codeOf(LIVE_DROP)}`));
+        await reloaded;
         await expect(bar(page)).toHaveAttribute("data-state", "leading", { timeout: 15_000 });
         expect((await live.state()).connections.length).toBeGreaterThan(sockets);
       });
@@ -207,21 +221,21 @@ test.describe("the live room loses its connection (F43)", () => {
   }, testInfo) => {
     test.setTimeout(60_000);
     const { story, live } = await openRoom(page, request, testInfo, "en", {
-      // 6 s left on the clock when the room opens.
+      // 12 s left on the clock when the room opens.
       messages: (s) => [
-        s.snapshot(3412, AT, { deadlineAt: s.at(AT + 6) }),
+        s.snapshot(3412, AT, { deadlineAt: s.at(AT + 12) }),
         s.you(3412, AT, LEADING_YOU),
       ],
     });
     await expect(bar(page)).toHaveAttribute("data-state", "leading");
     await live.reply(LIVE_DROP, [
-      story.snapshot(3412, AT + 8, { status: "AWARDED", deadlineAt: story.at(AT + 6) }),
+      story.snapshot(3413, AT + 14, { status: "AWARDED", deadlineAt: story.at(AT + 12) }),
     ]);
-    await live.refuse(14_000);
+    await live.refuse(20_000);
     await live.drop();
     await cutOff(page);
-    // Past 0:00 while cut off: still off, and nothing says the drop ended (only the server can).
-    await page.waitForTimeout(7_000);
+    // The clock reaches 0:00 while cut off: still off, and nothing says the drop ended (only the server can).
+    await expect(digits(page)).toHaveText("0:00", { timeout: 15_000 });
     await expect(bar(page)).toHaveAttribute("data-state", "off");
     await expect(page.getByText(copy.live.endedStatus)).toHaveCount(0);
     await expect(page.locator('[data-state="ended"]')).toHaveCount(0);
@@ -240,7 +254,7 @@ test.describe("the live room loses its connection (F43)", () => {
       messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT, LEADING_YOU)],
     });
     await expect(bar(page)).toHaveAttribute("data-state", "leading");
-    await live.reply(LIVE_DROP, [story.snapshot(3412, AT + 4, { status: "CANCELLED" })]);
+    await live.reply(LIVE_DROP, [story.snapshot(3413, AT + 4, { status: "CANCELLED" })]);
     await live.refuse(5_000);
     await live.drop();
     await cutOff(page);
@@ -248,6 +262,7 @@ test.describe("the live room loses its connection (F43)", () => {
     await expect(page).toHaveURL(new RegExp(`/drop/result/\\?code=${codeOf(LIVE_DROP)}`), {
       timeout: 20_000,
     });
+    // The result page's cancelled copy is the result screen's own e2e (e2e/result.ts, the mock's cancelled drop).
   });
 
   test("room 4c: the drop is paused during the outage — on reconnect, the paused banner and the paused bar", async ({
@@ -261,8 +276,8 @@ test.describe("the live room loses its connection (F43)", () => {
     await expect(bar(page)).toHaveAttribute("data-state", "leading");
     const pausedAtS = nowS(story.startedAtMs) + 2;
     await live.reply(LIVE_DROP, [
-      story.snapshot(3412, pausedAtS, { status: "PAUSED", pausedAt: story.at(pausedAtS) }),
-      story.you(3412, pausedAtS, LEADING_YOU),
+      story.snapshot(3413, pausedAtS, { status: "PAUSED", pausedAt: story.at(pausedAtS) }),
+      story.you(3413, pausedAtS, LEADING_YOU),
     ]);
     await live.refuse(5_000);
     await live.drop();
@@ -281,12 +296,12 @@ test.describe("the live room loses its connection (F43)", () => {
     const { story, live } = await openRoom(page, request, testInfo, "en", {
       messages: (s) => [
         s.snapshot(3412, AT, { status: "PAUSED", pausedAt: s.at(pausedAt) }),
-        s.you(3412, AT, OUTBID_YOU),
+        s.you(3412, AT, OUTBID_AFTER_5),
       ],
     });
     await expect(bar(page)).toHaveAttribute("data-state", "paused");
     const now = nowS(story.startedAtMs) + 2;
-    await live.reply(LIVE_DROP, [story.snapshot(3412, now), story.you(3412, now, OUTBID_YOU)]);
+    await live.reply(LIVE_DROP, [story.snapshot(3413, now), story.you(3413, now, OUTBID_AFTER_5)]);
     await live.refuse(5_000);
     await live.drop();
     await expect(page.getByText(copy.live.offBanner)).toBeVisible({ timeout: 4_000 });
@@ -294,16 +309,62 @@ test.describe("the live room loses its connection (F43)", () => {
     await expect(page.getByText(copy.live.pausedStatus)).toHaveCount(0);
   });
 
+  test("room 4e: the clock reaches 0:00 while cut off but the drop goes on (a bid in the outage moved the deadline) — on reconnect the room runs again, never ended at any point", async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(60_000);
+    const { story, live } = await openRoom(page, request, testInfo, "en", {
+      messages: (s) => [
+        s.snapshot(3412, AT, { deadlineAt: s.at(AT + 12) }),
+        s.you(3412, AT, LEADING_YOU),
+      ],
+    });
+    await expect(bar(page)).toHaveAttribute("data-state", "leading");
+    // Meron_19 bid during the outage: LIVE, a deadline a minute on.
+    const later = nowS(story.startedAtMs) + 70;
+    await live.reply(LIVE_DROP, [
+      story.snapshot(3413, nowS(story.startedAtMs) + 10, { deadlineAt: story.at(later) }),
+      story.you(3413, nowS(story.startedAtMs) + 10, OUTBID_AFTER_5),
+    ]);
+    await live.refuse(20_000);
+    await live.drop();
+    await cutOff(page);
+    // From here on, any "ended" the room commits to the page is recorded, painted or not (review L1).
+    await page.evaluate((ended) => {
+      const w = window as unknown as { __sawEnded: boolean };
+      w.__sawEnded = false;
+      new MutationObserver(() => {
+        if (
+          document.querySelector('button[data-state="ended"]') ||
+          (document.querySelector("main")?.textContent ?? "").includes(ended)
+        )
+          w.__sawEnded = true;
+      }).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        characterData: true,
+      });
+    }, copy.live.endedStatus);
+    await expect(digits(page)).toHaveText("0:00", { timeout: 15_000 });
+    await expect(bar(page)).toHaveAttribute("data-state", "off");
+    // The server's word: the drop goes on. The room runs again, its clock on the new deadline.
+    await caughtUp(page, 25_000);
+    await expect(bar(page)).toHaveAttribute("data-state", "back");
+    await expect(digits(page)).toHaveText(/^0:[2-5]\d$/);
+    expect(
+      await page.evaluate(() => (window as unknown as { __sawEnded: boolean }).__sawEnded),
+    ).toBe(false);
+  });
+
   test("room 5a: a bid whose answer is lost as the socket drops — one resend with the same key, the stored 201, placed; one charge", async ({
     page,
     request,
   }, testInfo) => {
     test.setTimeout(60_000);
-    const { live } = await openRoom(page, request, testInfo, "en", {
-      messages: (s) => [
-        s.snapshot(3411, AT),
-        s.you(3411, AT, { bidsUsed: 4, spentSantim: 2800, nextBidNumber: 5, nextFeeSantim: 1000 }),
-      ],
+    const { story, live } = await openRoom(page, request, testInfo, "en", {
+      messages: (s) => [s.snapshot(3411, AT), s.you(3411, AT, C5_YOU)],
     });
     await alignMock(page, { bidsUsed: 4 });
     await expect(bar(page)).toHaveAttribute("data-state", "back");
@@ -311,9 +372,13 @@ test.describe("the live room loses its connection (F43)", () => {
     await page.evaluate(() => window.__dropMocks!.use("bid:LOST", { once: true }));
     const balance = () => page.evaluate(() => window.__dropMocks!.db.wallet.balanceSantim);
     const before = await balance();
+    // The reconnect's state, as the server has it after bid #5: the user's bid leads (review L4).
+    const at = nowS(story.startedAtMs) + 4;
+    await live.reply(LIVE_DROP, [story.snapshot(3412, at), story.you(3412, at, LEADING_YOU)]);
     await live.refuse(4_000);
     await bar(page).click();
     await live.drop();
+    await expect(bar(page)).toHaveAttribute("data-state", /^(sending|checking)$/); // locked while cut off
     // The resend's stored 201: "Bid #5 placed." from the server's bidNumber, never a second bid.
     await expect(
       page.getByText(copy.live.placedTitle.replace("{n}", "5"), { exact: true }),
@@ -340,6 +405,8 @@ test.describe("the live room loses its connection (F43)", () => {
     expect(
       await page.evaluate((drop) => window.__dropMocks!.db.myDrops[drop]!.bidsUsed, LIVE_DROP),
     ).toBe(5);
+    // Back on the socket: the server's state, the user leading with bid #5.
+    await expect(bar(page)).toHaveAttribute("data-state", "leading", { timeout: 15_000 });
   });
 
   test('room 5b: a bid with no answer at all while the socket is down — locked, one resend with the same key, then "We couldn\'t confirm your bid"; nothing charged twice', async ({
@@ -365,16 +432,14 @@ test.describe("the live room loses its connection (F43)", () => {
       };
     });
     const { live } = await openRoom(page, request, testInfo, "en", {
-      messages: (s) => [
-        s.snapshot(3411, AT),
-        s.you(3411, AT, { bidsUsed: 4, spentSantim: 2800, nextBidNumber: 5, nextFeeSantim: 1000 }),
-      ],
+      messages: (s) => [s.snapshot(3411, AT), s.you(3411, AT, C5_YOU)],
     });
     await alignMock(page, { bidsUsed: 4 });
     await expect(bar(page)).toHaveAttribute("data-state", "back");
     await live.refuse(30_000);
     await bar(page).click();
     await live.drop();
+    await expect(bar(page)).toHaveAttribute("data-state", /^(sending|checking)$/);
     // Locked while it waits: a second tap sends nothing, and nothing claims placed or the lead (review M2).
     await page.waitForTimeout(2_000);
     await bar(page).click({ force: true });
@@ -401,7 +466,7 @@ test.describe("the live room loses its connection (F43)", () => {
     page,
     request,
   }, testInfo) => {
-    test.setTimeout(75_000);
+    test.setTimeout(90_000);
     const { story, live } = await openRoom(page, request, testInfo, "en", {
       messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT, LEADING_YOU)],
     });
@@ -409,9 +474,15 @@ test.describe("the live room loses its connection (F43)", () => {
     await setHidden(page, true);
     // While away: Meron_19 outbid the user.
     const away = nowS(story.startedAtMs) + 20;
-    await live.reply(LIVE_DROP, [story.snapshot(3413, away), story.you(3413, away, OUTBID_YOU)]);
+    await live.reply(LIVE_DROP, [
+      story.snapshot(3413, away),
+      story.you(3413, away, OUTBID_AFTER_5),
+    ]);
+    // Still open 25 s in (the close is the client's 30 s, not sooner), then closed (review L6).
+    await page.waitForTimeout(25_000);
+    expect((await live.state()).connections[0]!.state).toBe("open");
     await expect
-      .poll(async () => (await live.state()).connections[0]!.state, { timeout: 40_000 })
+      .poll(async () => (await live.state()).connections[0]!.state, { timeout: 15_000 })
       .toBe("closed");
     const { connections: before } = await live.state();
     expect(before).toHaveLength(1);
@@ -533,6 +604,8 @@ test.describe("the live room loses its connection (F43)", () => {
     await page.getByRole("link", { name: copy.auth.phone }).click();
     await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(OWN_PHONE.slice(4));
     await page.getByRole("button", { name: copy.auth.send }).click();
+    // A3 first: while A2 is still up its phone field is the only textbox (review Q1, F12a's flake).
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.auth.cdTitle);
     await page.getByRole("textbox").fill("123456"); // the sample user's code (e2e/auth.ts)
     await page.waitForFunction(() => window.sessionStorage.getItem("drop.session") !== null);
     const { live } = await openRoom(page, request, testInfo, "en", {

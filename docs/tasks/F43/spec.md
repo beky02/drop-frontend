@@ -35,8 +35,7 @@ tests (a dropped socket goes stale, then live; leading → outbid → reconnecti
 
 ## Scope — the scenarios (each in en and am where a screen shows, with `checkScreen()` on new states)
 **Live room**
-1. The socket drops with the room shown: within 3 s the "Reconnecting… your bids are safe" banner, the clock frozen and
-   dimmed, the Bid button off; bids, a leader change and a phase change made during the outage all show from the fresh
+1. The socket drops with the room shown: within 3 s the "Reconnecting… your bids are safe" banner, the clock dimmed, counting toward the last known deadline (the PM, 30 Nov 2026), the Bid button off; bids, a leader change and a phase change made during the outage all show from the fresh
    snapshot (more than 20 bids: the newest rows, the full log through REST).
 2. The device goes offline, then online: the same, and the reconnect starts at once on `online` (no backoff wait).
 3. Offline before the first snapshot: the offline screen; its Retry gives feedback while still offline (today it does
@@ -69,7 +68,7 @@ Out (do not build here):
    rule it pins is broken (a note per test in `report.md`).
 2. The room's offline Retry gives visible feedback while offline, on RoomOffline and RoomReplaced (4409; closes
    BACKLOG F05g A3), with no new copy unless approved: reuse the existing busy state or `states` lines.
-3. The room never shows "You're leading", "ended" or a running clock without the server's word in any scenario.
+3. The room never shows "You're leading", "ended" or a live-looking clock without the server's word (the clock is dimmed, counting toward the last known deadline) in any scenario.
 4. `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: live-clock, money (scenario 5), quality, spec,
    design-match for any state that changed.
 

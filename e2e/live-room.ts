@@ -43,9 +43,9 @@ export type LiveState = (typeof LIVE_STATES)[number];
 
 export const LIVE_DROP = FIXTURE_IDS.galaxy;
 /** 2,200 s in: phase 3 "Hot", 0:52 on the clock (the stories' room). */
-const AT = 2200;
+export const AT = 2200;
 /** 2,750 s in: phase 4 "Final". */
-const FINAL_AT = 2750;
+export const FINAL_AT = 2750;
 
 /** C1's feed: other people's bids only (the stories' even seqs are the user's). */
 // Oldest first (as the server sends them): the newest row, the last, is the leader's.
@@ -194,7 +194,7 @@ const OUTBID_YOU = {
   nextBidNumber: 5,
   nextFeeSantim: 1000,
 } as const;
-const LEADING_YOU = {
+export const LEADING_YOU = {
   isLeader: true,
   bidsUsed: 5,
   spentSantim: 3800,

@@ -3,13 +3,13 @@
 ## Understanding
 Every way the live connection can be lost in the room gets an end-to-end test (scenarios 1–8; the other screens are F43b's) on the fake live server, so no screen shows a wrong state while cut off and each one catches up from the server's next answer:
 - **The room:** a dropped socket; the device offline and back; offline before the first snapshot; the drop ending or pausing during the outage; a bid in flight; hidden over and under 30 s; 4409; the session expiring.
-- **Other screens:** the waiting room, Detail, Home's cards and You're in.
+- **Other screens:** F43b's (scenarios 9–12).
 
 The one fix known before starting is that the room's offline Retry does nothing while still offline. Any bug a scenario finds is fixed in the screen that owns it, red then green, and listed below.
 
 ## Doc conflicts and decisions
 - **Split at the plan** (the PM's rule, told 30 Nov). The lead sized scenarios 1–12 at ~5–6 h. F43 keeps scenarios 1–8 (the room) and the Retry fix; F43b (`docs/tasks/F43b/spec.md`, the PM's, on main) takes 9–12. The other screens below are F43b's.
-- **Scenario 1's "the clock frozen" vs scenario 4's "the clock reaching 0:00 while cut off":** the room's clock goes on, dimmed and marked stale (`data-stale`, `opacity-60`), toward the last deadline it knew, on the server's offset. Scenario 4 needs exactly that, and the docs only ask for "Reconnecting… your bids are safe", bidding off and a resync (06-acceptance). Home's cards freeze instead (`live-clock.tsx`, F43b's). F43 pins the room as it is, dimmed and counting, and changes no clock rule (the PM's word first). Raised in the report.
+- **Scenario 1's "the clock frozen" vs scenario 4's "the clock reaching 0:00 while cut off":** the room's clock goes on, dimmed and marked stale (`data-stale`, `opacity-60`), toward the last deadline it knew, on the server's offset. Scenario 4 needs exactly that, and the docs only ask for "Reconnecting… your bids are safe", bidding off and a resync (06-acceptance). Home's cards freeze instead (`live-clock.tsx`, F43b's). F43 pins the room as it is, dimmed and counting, and changes no clock rule (the PM's word first). Raised with the PM: **decided 30 Nov, keep it counting, dimmed** (the spec's wording was the PM's); scenario 1 and AC 3 reworded, room 1 pins it.
 - **The Retry fix covers both screens.** `RoomReplaced` (4409) has the same do-nothing-while-offline check as `RoomOffline`: BACKLOG §4 "Offline Try again after 4409 gives no feedback (F05g A3)". One hook, `useRetryWhenOnline`, serves both.
 - **Mocks for scenarios 5 and 8:** if a bid or a session must fail once (MSW answers inside the browser, so `setOffline` alone doesn't fail them), the existing `drop.mocks` scenarios go first. A new mock switch would add `packages/api/src/mocks/**` and contract-keeper; I'd tell the PM first.
 - **The Retry feedback** reuses `States`' offline `retryBusy`, so no new copy. A tap while `navigator.onLine` is false turns the button busy ("Please wait…" to screen readers) until the device is back online. Online, the live client reconnects by itself (`online` → `retryNow`) and the room replaces the offline screen. A tap while online still reloads, as today.
@@ -23,9 +23,12 @@ The one fix known before starting is that the room's offline Retry does nothing 
 
 ## Design
 - **The fake live server:** existing controls first: `drop(code)` (1006 or 4409), `refuse`, `hang`, `silence`, `reply` (each `sub`'s answer, set during the outage so the reconnect's snapshot carries what changed) and `push`. A new control only if a scenario needs one (listed under Files when added).
-- **Helpers:** `openRoom` (e2e/live-room.ts), the waiting room's and Detail's openers (e2e/wait-room.ts, e2e/detail.ts), Home's (e2e/home.ts), and `fakeLive`, `liveView`, `whenConnection` (e2e/live.ts).
+- **Helpers:** `openRoom`, `alignMock` and the room's constants (`AT`, `FINAL_AT`, `LEADING_YOU`) from e2e/live-room.ts; `fakeLive` (e2e/live.ts).
 - **What each test asserts:** only what the screen shows and the requests the app sends (the request log: one key per bid tap). Never "You're leading", "ended" or a running clock without the server's word (AC 3). The clock's `data-stale` and the button's `data-state` show the cut-off state.
-- **The fix:** `RoomOffline` in `features/live/room-screen.tsx` gets a `waiting` state. Tap offline → `retryBusy`; `online` → not busy. A Vitest test covers it, then scenario 3's e2e.
+- **The fix:** `useRetryWhenOnline` in `features/live/room-screen.tsx`, for RoomOffline and RoomReplaced.
+  - Tap offline → busy (`retryBusy` / `GenericError busy`).
+  - Back online (the `online` event, or `navigator.onLine` checked each second for a WebView that never fires it) → not busy. RoomReplaced then reloads, the tap the user made (review Q7); RoomOffline needs nothing, since the live client reconnects by itself.
+  - Covered by room.test.tsx (both screens, red on main) and the e2e rooms 3 and 7.
 
 ## Screens and states
 | frame | route | state | how a test reaches it | screenshot |
@@ -38,7 +41,7 @@ The one fix known before starting is that the room's offline Retry does nothing 
 
 ## Files
 - `e2e/connection-room.spec.ts` (new): scenarios 1–8.
-- `e2e/{live-room,wait-room,detail,home,live}.ts`: helpers only, if a scenario needs one.
+- `e2e/live-room.ts`: helpers only (`alignMock` and the room's constants exported).
 - `e2e/fake-live-server.ts`, `packages/live/src/testing/**`: a new control only if needed.
 - `apps/miniapp/src/features/live/room-screen.tsx` and `room.test.tsx`: the Retry feedback (RoomOffline and RoomReplaced).
 
@@ -66,4 +69,4 @@ The one fix known before starting is that the room's offline Retry does nothing 
 - `packages/core-ts`, contract syncs, `apps/admin`.
 
 ## Sub-tasks
-None yet. If the work passes ~4 h, screens 9–12 go to F43b and the PM is told.
+Done at the plan: scenarios 9–12 are F43b (the PM's spec on main).

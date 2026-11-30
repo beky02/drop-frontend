@@ -238,12 +238,24 @@ function useRoomClock(live: LiveDrop, over: boolean): number | null {
   return over ? 0 : now === null ? null : live.remainingMs(now);
 }
 
-/** Reports when the clock reaches 0:00 on the shared ticker, so the room re-renders on that change, not every tick. */
-function EndWatch({ live, onChange }: { live: LiveDrop; onChange: (ended: boolean) => void }) {
+/**
+ * Reports the deadline the clock reached 0:00 on (null while it hasn't), on the shared ticker, so the room re-renders on
+ * that change, not every tick. By deadline: a snapshot that moves it (a bid while the socket was cut off) reopens the
+ * room in its own render, never one render of "ended" first (F43 room 4e, review L1).
+ */
+function EndWatch({
+  live,
+  deadlineAt,
+  onChange,
+}: {
+  live: LiveDrop;
+  deadlineAt: string | null;
+  onChange: (endedFor: string | null) => void;
+}) {
   const now = useNow(250);
   const left = now === null ? null : live.remainingMs(now);
   const ended = left !== null && left <= 0;
-  useEffect(() => onChange(ended), [ended, onChange]);
+  useEffect(() => onChange(ended ? deadlineAt : null), [ended, deadlineAt, onChange]);
   return null;
 }
 
@@ -323,7 +335,8 @@ const Room = memo(function Room({
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   const resync = useLiveResync(dropId);
   const bidding = useBid(dropId, { api, session });
-  const [ended, setEnded] = useState(false);
+  /** The deadline the clock reached 0:00 on (EndWatch): ended only while it is still the snapshot's deadline. */
+  const [endedFor, setEndedFor] = useState<string | null>(null);
   /** The deadline a tap found passed (B9): a reset since (a bid accepted just before) reopens the room (L1). */
   const [tapEndedFor, setTapEndedFor] = useState<string | null>(null);
   const [topupFor, setTopupFor] = useState<number | null>(null);
@@ -336,7 +349,7 @@ const Room = memo(function Room({
   const settling =
     bidding.settling !== null && (user === null || user.bidsUsed < bidding.settling.bidNumber);
   const over =
-    ended ||
+    (endedFor !== null && endedFor === snapshot.deadlineAt) ||
     (tapEndedFor !== null && tapEndedFor === snapshot.deadlineAt) ||
     bidding.last?.answer.kind === "tooLate" ||
     !RUNNING.has(snapshot.status);
@@ -433,7 +446,7 @@ const Room = memo(function Room({
       onClickCapture={sound ? unlockSound : undefined}
       onPointerUpCapture={sound ? unlockSound : undefined}
     >
-      <EndWatch live={live} onChange={setEnded} />
+      <EndWatch live={live} deadlineAt={snapshot.deadlineAt} onChange={setEndedFor} />
       {/* The bar's wallet chip and the prize go through the kit, which throws on input it refuses: that part alone, the
           bar's Back kept (F12c Q1). */}
       <RoomBar
@@ -702,17 +715,32 @@ function RoomStuck({ onRetry, busy = false }: { onRetry: () => void; busy?: bool
 }
 
 /**
- * "Try again" on a screen the network keeps (F43): online it reloads; offline the tap is heard, the button busy
- * ("Please wait…") until the device is back online, when the live client reconnects by itself (`online`). Before
- * F43 an offline tap did nothing at all (F05g A3).
+ * "Try again" on a screen the network keeps (F43, F05g A3): online it reloads; offline the tap is heard, the button
+ * busy ("Please wait…") until the device is back online. Then `onBack` runs: RoomReplaced reloads, the tap the user
+ * already made; RoomOffline needs nothing, the live client reconnects by itself. `online` may never fire in a WebView
+ * whose host doesn't report the network, so while waiting `navigator.onLine` is checked each second too (review Q7).
  */
-function useRetryWhenOnline() {
+function useRetryWhenOnline(onBack?: () => void) {
   const [waiting, setWaiting] = useState(false);
+  const backRef = useRef(onBack);
+  useEffect(() => {
+    backRef.current = onBack;
+  });
   useEffect(() => {
     if (!waiting) return;
-    const back = () => setWaiting(false);
+    let done = false;
+    const back = () => {
+      if (done || !navigator.onLine) return;
+      done = true;
+      setWaiting(false);
+      backRef.current?.();
+    };
+    const check = setInterval(back, 1000);
     window.addEventListener("online", back);
-    return () => window.removeEventListener("online", back);
+    return () => {
+      clearInterval(check);
+      window.removeEventListener("online", back);
+    };
   }, [waiting]);
   const retry = useCallback(() => {
     if (navigator.onLine) reloadPage();
@@ -733,7 +761,7 @@ function RoomOffline() {
 
 /** 4409: this connection was replaced; the contract says not to reconnect by itself. "Try again" is the user's tap. */
 function RoomReplaced() {
-  const { waiting, retry } = useRetryWhenOnline();
+  const { waiting, retry } = useRetryWhenOnline(reloadPage);
   return (
     <RoomShell>
       <GenericError busy={waiting} focusTitle onRetry={retry} />
