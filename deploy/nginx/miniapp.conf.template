@@ -27,10 +27,10 @@ server {
 
     # nginx drops inherited add_header in a location that sets its own, so every location repeats these four.
     # The CSP allows only what the app loads: its own files; each page's inline scripts by hash (no 'unsafe-inline');
-    # inline style attributes only (the export has no <style>; 'unsafe-inline' in style-src is a CSP 2 fallback); the
-    # product images' host; the API and the live socket; no plugins, workers, frames, <base> or native form posts (every
+    # its own stylesheets only, no <style> and no style attribute (the export has neither; React's own style writes go
+    # through the CSSOM, which no CSP governs: F42); the product images' host; the API and the live socket; no plugins, workers, frames, <base> or native form posts (every
     # form is React's); framing as telebirr needs it.
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' $drop_script_hashes; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' ${DROP_IMAGE_ORIGINS}; font-src 'self'; connect-src 'self' ${DROP_API_ORIGIN} ${DROP_WS_ORIGIN}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${DROP_FRAME_ANCESTORS}" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' $drop_script_hashes; style-src 'self'; style-src-attr 'none'; img-src 'self' ${DROP_IMAGE_ORIGINS}; font-src 'self'; connect-src 'self' ${DROP_API_ORIGIN} ${DROP_WS_ORIGIN}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${DROP_FRAME_ANCESTORS}" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" always;
@@ -41,7 +41,7 @@ server {
     location / {
         try_files $uri $uri.html $uri/ =404;
         add_header Cache-Control "no-cache" always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self' $drop_script_hashes; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' ${DROP_IMAGE_ORIGINS}; font-src 'self'; connect-src 'self' ${DROP_API_ORIGIN} ${DROP_WS_ORIGIN}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${DROP_FRAME_ANCESTORS}" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' $drop_script_hashes; style-src 'self'; style-src-attr 'none'; img-src 'self' ${DROP_IMAGE_ORIGINS}; font-src 'self'; connect-src 'self' ${DROP_API_ORIGIN} ${DROP_WS_ORIGIN}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${DROP_FRAME_ANCESTORS}" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         add_header Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" always;
@@ -52,7 +52,7 @@ server {
     location /_next/static/ {
         try_files $uri =404;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self' $drop_script_hashes; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' ${DROP_IMAGE_ORIGINS}; font-src 'self'; connect-src 'self' ${DROP_API_ORIGIN} ${DROP_WS_ORIGIN}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${DROP_FRAME_ANCESTORS}" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' $drop_script_hashes; style-src 'self'; style-src-attr 'none'; img-src 'self' ${DROP_IMAGE_ORIGINS}; font-src 'self'; connect-src 'self' ${DROP_API_ORIGIN} ${DROP_WS_ORIGIN}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${DROP_FRAME_ANCESTORS}" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         add_header Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" always;
@@ -62,7 +62,7 @@ server {
     location ~* \.html$ {
         try_files $uri =404;
         add_header Cache-Control "no-cache" always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self' $drop_script_hashes; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' ${DROP_IMAGE_ORIGINS}; font-src 'self'; connect-src 'self' ${DROP_API_ORIGIN} ${DROP_WS_ORIGIN}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${DROP_FRAME_ANCESTORS}" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' $drop_script_hashes; style-src 'self'; style-src-attr 'none'; img-src 'self' ${DROP_IMAGE_ORIGINS}; font-src 'self'; connect-src 'self' ${DROP_API_ORIGIN} ${DROP_WS_ORIGIN}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${DROP_FRAME_ANCESTORS}" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         add_header Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" always;

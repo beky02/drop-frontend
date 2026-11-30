@@ -25,12 +25,12 @@
   "joinLive": "Join live · {entry}",
   "joinFree": "Join · Free",
   "soonH": "Upcoming · entry paid",
-  "wonLine": "Won with {bids} bids · spent {spent}",
-  "lostLine": "{winner} won · you made {bids} bids · spent {spent}",
+  "wonLine": "Won with {bids, plural, one {# bid} other {# bids}} · spent {spent}",
+  "lostLine": "{winner} won · you made {bids, plural, one {# bid} other {# bids}} · spent {spent}",
   "cancelledChip": "Cancelled · refunded",
-  "cancelledLine": "Entry and {bids} bids came back: {refund}",
+  "cancelledLine": "Entry and {bids, plural, one {# bid} other {# bids}} came back: {refund}",
   "noWinnerChip": "No winner",
-  "forfeitLine": "You made {bids} bids · spent {spent}",
+  "forfeitLine": "You made {bids, plural, one {# bid} other {# bids}} · spent {spent}",
   "more": "Show more",
   "resultComing": "Drop ended · result coming"
 }

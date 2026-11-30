@@ -12,7 +12,12 @@ import {
 import { Button } from "../button/Button";
 import { cx } from "../cx";
 
-type SheetAction = { label: ReactNode; onClick: () => void };
+type SheetAction = {
+  label: ReactNode;
+  onClick: () => void;
+  /** The second action's tone: `text` (link green, the default) or `plain` (indigo: a state's second action, G4). */
+  variant?: "text" | "plain";
+};
 
 type SheetProps = {
   /** The parent owns the sheet: it opens and closes with this prop only. */
@@ -180,7 +185,12 @@ export function Sheet({
                 </Button>
               ) : null}
               {secondary ? (
-                <Button variant="text" size="md" onClick={secondary.onClick} disabled={busy}>
+                <Button
+                  variant={secondary.variant ?? "text"}
+                  size="md"
+                  onClick={secondary.onClick}
+                  disabled={busy}
+                >
                   {secondary.label}
                 </Button>
               ) : null}

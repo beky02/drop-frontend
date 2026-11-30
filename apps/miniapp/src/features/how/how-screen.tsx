@@ -68,8 +68,8 @@ function Explained({ terms, practiceReady }: { terms: DefaultDrop; practiceReady
         <Step n={1} title={t("s1", { entry: etb(entryFeeSantim) })} body={t("s1b")} />
         <Step n={2} title={t("s2")} body={t("s2b", { maxBids })}>
           <ul
-            className="mt-s-3 grid gap-1 text-caption font-bold tabular-nums"
-            style={{ gridTemplateColumns: `repeat(${ladderSantim.length}, minmax(0, 1fr))` }}
+            // One row of equal columns, whatever the ladder's length: classes, never an inline style (F42).
+            className="mt-s-3 grid auto-cols-fr grid-flow-col gap-1 text-caption font-bold tabular-nums"
           >
             {ladderSantim.map((fee, i) => (
               // The line ends "(ETB):", so each chip is the formatter's amount without its currency (whatever space
@@ -81,10 +81,7 @@ function Explained({ terms, practiceReady }: { terms: DefaultDrop; practiceReady
           </ul>
         </Step>
         <Step n={3} title={t("s3")} body={t("s3b")}>
-          <ul
-            className="mt-s-3 grid gap-s-2 text-caption text-text-2 tabular-nums"
-            style={{ gridTemplateColumns: `repeat(${phases.length}, minmax(0, 1fr))` }}
-          >
+          <ul className="mt-s-3 grid auto-cols-fr grid-flow-col gap-s-2 text-caption text-text-2 tabular-nums">
             {phases.map((phase) => (
               <li key={phase.kind} data-kind={phase.kind}>
                 {/* The last phases in red, by kind, never by place (design-spec §2.5): FINAL and LAST. */}

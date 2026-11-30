@@ -1,4 +1,5 @@
-import { relative, resolve, sep } from "node:path";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { render } from "../deploy/nginx/render.mjs";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
@@ -89,6 +90,15 @@ test.describe("live build", () => {
 const OUT = resolve("apps/miniapp/out");
 const API = new URL(process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/v1").origin;
 
+/** Every page of an export. */
+function htmlFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return htmlFiles(path);
+    return name.endsWith(".html") ? [path] : [];
+  });
+}
+
 /** The rendered conf's CSP for each file nginx serves: the server's header with that page's map value. */
 function deployCsp() {
   const conf = render({
@@ -109,7 +119,12 @@ function deployCsp() {
 }
 
 /** Serves each same-origin page with the CSP for the file nginx's try_files picks (`$uri` after it). */
-async function underDeployCsp(page: Page, cspFor: (uri: string) => string) {
+async function underDeployCsp(
+  page: Page,
+  cspFor: (uri: string) => string,
+  /** The page's HTML as served, changed (a negative control's injected attribute). */
+  rewrite?: (html: string) => string,
+) {
   await page.route(
     (url) => url.origin === new URL(test.info().project.use.baseURL!).origin,
     async (route) => {
@@ -120,6 +135,7 @@ async function underDeployCsp(page: Page, cspFor: (uri: string) => string) {
       const response = await route.fetch();
       await route.fulfill({
         response,
+        ...(rewrite ? { body: rewrite(await response.text()) } : {}),
         headers: { ...response.headers(), "content-security-policy": cspFor(uri) },
       });
     },
@@ -155,6 +171,27 @@ test.describe("live build under the deploy's CSP (F39)", () => {
     await page.goto("/");
     await page.waitForLoadState("load");
     expect((await violations(page)).some((line) => line.startsWith("script-src-elem inline"))).toBe(
+      true,
+    );
+  });
+
+  test("no page of the build carries a style attribute or a <style> (style-src-attr 'none', F42)", () => {
+    const pages = htmlFiles(OUT);
+    expect(pages.length).toBeGreaterThan(20);
+    const inline = pages.filter((file) => /<style[\s>]|\sstyle=/i.test(readFileSync(file, "utf8")));
+    expect(inline.map((file) => relative(OUT, file))).toEqual([]);
+    expect(cspFor("/index.html")).toContain("style-src 'self'; style-src-attr 'none';");
+  });
+
+  test("the check catches a style attribute: Home served with one reports style-src-attr (F42)", async ({
+    page,
+  }) => {
+    await underDeployCsp(page, cspFor, (html) =>
+      html.replace("<body", '<body style="background:#fff"'),
+    );
+    await page.goto("/");
+    await page.waitForLoadState("load");
+    expect((await violations(page)).some((line) => line.startsWith("style-src-attr inline"))).toBe(
       true,
     );
   });

@@ -13,7 +13,7 @@
   "change": "Change amount",
   "pfRetry": "Try again · {amount}",
   "closedTitle": "Joining has closed",
-  "closedBody": "Joining is closed. This drop has already started, so you can watch but can't join or bid.",
+  "closedBody": "This drop ended before you joined, so nothing was charged.",
   "watch": "Watch live",
   "nextDrops": "See upcoming drops",
   "breakTitle": "You're on a break",

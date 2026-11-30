@@ -57,8 +57,12 @@ export type StatesProps =
       /** Where focus goes on close when what opened the sheet is gone (`Sheet`'s `returnFocus`). */
       returnFocus?: () => HTMLElement | null | undefined;
     }
-  /** G5: joining closed — watch instead, or other drops. */
-  | { state: "joinClosed"; onWatch: () => void; onUpcoming: () => void }
+  /**
+   * G5: joining closed — watch instead, or other drops. Its body says nothing was charged (money-copy.md's line), so it
+   * shows only when the caller vouches for it (`nothingCharged`: no earlier send of the same tap may have charged, as
+   * V2 Detail's `saysNothingCharged`; F42, money review M1); otherwise the state has no body.
+   */
+  | { state: "joinClosed"; onWatch: () => void; onUpcoming: () => void; nothingCharged?: boolean }
   /**
    * G6: on a break until `breakUntil` (ISO): `/me.breakUntil` or the `ON_BREAK` problem's; for `EXCLUDED`,
    * `/me.excludedUntil`. `null` (or a date that doesn't parse) shows the state without its end. With a server clock
@@ -139,9 +143,10 @@ function StateIcon({ tone, children }: { tone: keyof typeof TONES; children: Rea
 /**
  * A full-screen state: icon, title, body, anything else, then its buttons (one primary, one text). The States board
  * (F39): an 88 px icon circle, a 22 px title, the body in `text-2`, 12 px between them, 28 px from the screen's edges
- * (the screen's 16 and these 12). The body keeps 05-design-system's paragraph line (15/22), over the board's 24.
+ * (the screen's 16 and these 12). The body keeps 05-design-system's paragraph line (15/22), over the board's 24. The
+ * frame every G-state and the app's generic error share (F42), so the board's look lives in one place.
  */
-function StateLayout({
+export function StateFrame({
   icon,
   tone,
   title,
@@ -153,7 +158,8 @@ function StateLayout({
   icon: ReactNode;
   tone: keyof typeof TONES;
   title: ReactNode;
-  body: ReactNode;
+  /** Left out, the state has no body line (G5 without its caller's word on the charge). */
+  body?: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
   /** Take focus on the title when mounted (a state that replaces what had focus). */
@@ -175,7 +181,9 @@ function StateLayout({
       >
         {title}
       </h2>
-      <p className="mt-3 text-v2-para text-balance text-text-2">{body}</p>
+      {body === undefined ? null : (
+        <p className="mt-3 text-v2-para text-balance text-text-2">{body}</p>
+      )}
       {children}
       {actions ? (
         <div className={cx("flex w-full flex-col gap-1", children ? "mt-3" : "mt-5")}>
@@ -232,7 +240,7 @@ function Empty({ onAlerts, alertsBusy = false, onPractice, note }: Props<"empty"
     if (hasNote && !onAlerts && document.activeElement === document.body) noteRef.current?.focus();
   }, [hasNote, onAlerts]);
   return (
-    <StateLayout
+    <StateFrame
       icon={<DropsIcon className={BIG_ICON} />}
       tone="neutral"
       title={t("states.emptyTitle")}
@@ -271,7 +279,7 @@ function Offline({ onRetry, retryBusy = false, retryAmountSantim }: Props<"offli
   const t = useT();
   const etb = useFormatEtb();
   return (
-    <StateLayout
+    <StateFrame
       icon={<WifiOffIcon className={BIG_ICON} />}
       tone="offline"
       title={t("states.offTitle")}
@@ -330,7 +338,7 @@ function PaymentFailed({
             }
           : undefined
       }
-      secondary={{ label: t("states.change"), onClick: onChangeAmount }}
+      secondary={{ label: t("states.change"), onClick: onChangeAmount, variant: "plain" }}
     >
       <p className="text-v2-para text-text-2">{t("states.pfBody")}</p>
       <div className="mt-3.5">
@@ -340,14 +348,14 @@ function PaymentFailed({
   );
 }
 
-function JoinClosed({ onWatch, onUpcoming }: Props<"joinClosed">) {
+function JoinClosed({ onWatch, onUpcoming, nothingCharged = false }: Props<"joinClosed">) {
   const t = useT("states");
   return (
-    <StateLayout
+    <StateFrame
       icon={<LockIcon className={BIG_ICON} />}
       tone="neutral"
       title={t("closedTitle")}
-      body={t("closedBody")}
+      body={nothingCharged ? t("closedBody") : undefined}
       actions={
         <>
           <Button onClick={onWatch}>{t("watch")}</Button>
@@ -374,7 +382,7 @@ function OnBreak({
   const deadlineMs = breakUntil ? Date.parse(breakUntil) : Number.NaN;
   const hasEnd = breakUntil !== null && Number.isSafeInteger(deadlineMs);
   return (
-    <StateLayout
+    <StateFrame
       icon={<PauseIcon className={BIG_ICON} />}
       tone="pause"
       title={t(excluded ? "states.excludedTitle" : "states.breakTitle")}
@@ -405,7 +413,7 @@ function OnBreak({
           label={t(excluded ? "states.excludedEnds" : "states.breakEnds")}
         />
       )}
-    </StateLayout>
+    </StateFrame>
   );
 }
 
@@ -483,7 +491,7 @@ function Unreachable({
 }: Props<"unreachable">) {
   const t = useT();
   return (
-    <StateLayout
+    <StateFrame
       icon={<PhoneMissedIcon className={BIG_ICON} />}
       tone="warning"
       title={t("states.urTitle")}
@@ -498,7 +506,7 @@ function Unreachable({
           <Button onClick={onCallAgain} busy={callBusy} busyLabel={t("common.busy")}>
             {t("states.callAgain")}
           </Button>
-          <Button variant="text" size="md" onClick={onChangePhone} disabled={callBusy}>
+          <Button variant="plain" size="md" onClick={onChangePhone} disabled={callBusy}>
             {t("claim.editPhone")}
           </Button>
         </>

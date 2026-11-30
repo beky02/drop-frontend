@@ -28,6 +28,6 @@ export { PhaseBadge, type PhaseBadgeProps } from "./phase/PhaseBadge";
 export { ProductPhoto } from "./product-photo/ProductPhoto";
 export { noBreak } from "./no-break";
 export { Sheet, SheetRows } from "./sheet/Sheet";
-export { States, type StatesProps } from "./states/States";
+export { StateFrame, States, type StatesProps } from "./states/States";
 export { Switch } from "./switch/Switch";
 export { Toast, ToastSlot } from "./toast/Toast";

@@ -53,6 +53,23 @@ const safetyOff = () =>
   });
 
 export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
+  /**
+   * 0.13.26 (B22d): the body first (422, with or without the consent), then the consent: an opt-out-only patch is taken
+   * without it, anything else is 403 and changes nothing. Both before the key (F42, F30e C1): a reused key with a bad
+   * body, or without the consent, is refused as the server does, never replayed.
+   */
+  const preferencesRefusal = (body: unknown): Response | null => {
+    const invalid = invalidPreferences(body);
+    if (invalid) return invalid;
+    if (consentRequiredOf(db().me) && !optOutOnly(body as Record<string, unknown>)) {
+      return problemResponse(403, "CONSENT_REQUIRED", {
+        detail:
+          "Accept the current rules first: only turning notices or the mask off works before.",
+      });
+    }
+    return null;
+  };
+  ctx.before.set("PATCH /me/preferences", preferencesRefusal);
   return {
     "GET /me": http.get("/me", (info) =>
       // consentRequired is derived as served, so a test that sets consentVersion directly still sees it right.
@@ -91,18 +108,11 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
     "PATCH /me/preferences": http.patch("/me/preferences", (info) =>
       serve(ctx, "PATCH /me/preferences", info, async () => {
         const body = await info.request.json();
-        // 0.13.26 (B22d): the body first (422, with or without the consent), then the consent: an opt-out-only patch
-        // is taken without it, anything else is 403 and changes nothing. The server's rate limit (429) comes after
-        // both; the mock has none of its own, and its `preferences:RATE_LIMITED` scenario forces a 429 ahead of every
-        // check (review C2).
-        const invalid = invalidPreferences(body);
-        if (invalid) return invalid;
-        if (consentRequiredOf(db().me) && !optOutOnly(body)) {
-          return problemResponse(403, "CONSENT_REQUIRED", {
-            detail:
-              "Accept the current rules first: only turning notices or the mask off works before.",
-          });
-        }
+        // `preferencesRefusal` already answered before the key (`ctx.before`); asked again for a request the key let
+        // through. The server's rate limit (429) comes after both; the mock has none of its own, and its
+        // `preferences:RATE_LIMITED` scenario forces a 429 ahead of every check (review C2).
+        const refused = preferencesRefusal(body);
+        if (refused) return refused;
         for (const field of PREFERENCE_FIELDS) {
           if (body[field] !== undefined)
             Object.assign(db().me.preferences, { [field]: body[field] });
