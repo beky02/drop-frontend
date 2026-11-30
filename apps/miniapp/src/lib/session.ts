@@ -191,7 +191,7 @@ const noAnswer = () => new ApiError({ code: "NETWORK" });
  * A sign-in step that got no answer at all: the network's when the device says it is offline (G3, F43c), else the
  * sign-in error. Only where nothing answered: a server's or the user's answer is never the network's.
  */
-const noAnswerHere = (): "offline" | "failed" =>
+const unansweredSignIn = (): "offline" | "failed" =>
   typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "failed";
 
 /**
@@ -309,7 +309,7 @@ export function createSession(options: SessionOptions): Session {
     try {
       bridge = await loadBridge();
     } catch {
-      return noAnswerHere(); // a mock build's lazy chunk that didn't load (F43c)
+      return unansweredSignIn(); // a mock build's lazy chunk that didn't load (F43c)
     }
     if (!bridge.isInTelebirr()) return "anonymous";
     let authCode: string;
@@ -324,7 +324,7 @@ export function createSession(options: SessionOptions): Session {
       // The user who declined answered; a code that failed or never came is the network's while offline (F43c).
       return error instanceof TelebirrError && error.reason === "cancelled"
         ? "failed"
-        : noAnswerHere();
+        : unansweredSignIn();
     }
     try {
       const answer = await within(
@@ -336,8 +336,9 @@ export function createSession(options: SessionOptions): Session {
     } catch (error) {
       const problem = toProblem(error);
       if (problem.code === "NETWORK") return "offline";
-      // A failure inside the client, no answer at all (a mock build's mocks that didn't start, F43c): never a refusal.
-      if (problem.code === "UNKNOWN" && problem.status === undefined) return noAnswerHere();
+      // UNKNOWN with no status: the client failed before or while reading an answer (a mock build's mocks that didn't
+      // start, F43c; a 2xx body that couldn't be read). Never a refusal, which always carries its status.
+      if (problem.code === "UNKNOWN" && problem.status === undefined) return unansweredSignIn();
       return "failed";
     }
   }

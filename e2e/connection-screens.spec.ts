@@ -313,7 +313,7 @@ test.describe("scenario 10: Detail", () => {
   });
 });
 
-/** Home with the Galaxy A17 followed live (its lobby): the fake live server scripted before the page loads. */
+/** Home or the Drops page with the Galaxy A17 followed live (its lobby): the fake live server scripted before the page loads. */
 async function openLiveCards(
   page: Page,
   request: APIRequestContext,
@@ -353,122 +353,81 @@ const allFresh = (liveDigits: ReturnType<Page["locator"]>) =>
     })
     .toBe(true);
 
-test.describe("scenario 11: Home's live cards", () => {
-  test.setTimeout(75_000);
+// Scenario 11 on both pages that show the live cards: Home (F43b) and the Drops page (F43c, F43b S6).
+const CARD_PAGES = [
+  { path: "/", name: "conn-home", title: "scenario 11: Home's live cards" },
+  {
+    path: "/drops/",
+    name: "conn-drops",
+    title: "scenario 11b: the Drops page's live cards (F43c, F43b S6)",
+  },
+] as const;
 
-  for (const locale of LOCALES) {
-    test.describe(`in ${locale}`, () => {
-      test.use(screenUse(locale));
-      test(`conn-home-stale-${locale}: cut off, every live clock freezes and dims; the server's fresh lobby ticks once live`, async ({
-        page,
-        request,
-      }, testInfo) => {
-        const { live, liveDigits } = await openLiveCards(page, request, testInfo, locale);
-        await cut(page, live, galaxy);
-        await live.reply(galaxy, [freshLobby(3420)]);
-        await expect(page.locator("[data-stale]").first()).toBeVisible();
-        await allFrozen(page, liveDigits);
-        await checkScreen(page, testInfo, { name: "conn-home-stale", locale });
-        expect(await connection(page, galaxy)).not.toBe("live");
-        await expect(page.locator("[data-stale]")).toHaveCount(await liveDigits.count());
-        await restore(live);
-        await backLive(page, galaxy);
-        await expect(page.locator("[data-stale]")).toHaveCount(0, { timeout: 5_000 });
-        await allFresh(liveDigits);
-      });
+for (const cards of CARD_PAGES)
+  test.describe(cards.title, () => {
+    test.setTimeout(75_000);
 
-      test(`conn-home-offline-${locale}: the device offline: the banner over the loaded lists, the live clocks frozen and dimmed; online again, live`, async ({
-        page,
-        request,
-      }, testInfo) => {
-        const { live, liveDigits } = await openLiveCards(page, request, testInfo, locale);
-        const banner = page.getByText(MESSAGES[locale].states.offTitle);
-        await expect(banner).toHaveCount(0);
-        await live.refuse(60_000);
-        await page.context().setOffline(true);
-        await live.drop(); // offline emulation may leave an open socket be: closed as the network would
-        await live.reply(galaxy, [freshLobby(3420)]);
-        await expect.poll(() => connection(page, galaxy), { timeout: 10_000 }).toBe("offline");
-        // The banner over what loaded: the cards stay, their clocks held.
-        await expect(banner).toBeVisible();
-        await expect(liveDigits.first()).toBeVisible();
-        await allFrozen(page, liveDigits);
-        await checkScreen(page, testInfo, { name: "conn-home-offline", locale });
-        expect(await connection(page, galaxy)).toBe("offline");
-        await page.context().setOffline(false);
-        await restore(live);
-        await backLive(page, galaxy);
-        await expect(banner).toHaveCount(0);
-        await expect(page.locator("[data-stale]")).toHaveCount(0, { timeout: 5_000 });
-        await allFresh(liveDigits);
-      });
-    });
-  }
-});
-
-test.describe("scenario 11b: the Drops page's live cards (F43c, F43b S6)", () => {
-  test.setTimeout(75_000);
-
-  for (const locale of LOCALES) {
-    test.describe(`in ${locale}`, () => {
-      test.use(screenUse(locale));
-      test(`conn-drops-stale-${locale}: cut off, every live clock freezes and dims; the server's fresh lobby ticks once live`, async ({
-        page,
-        request,
-      }, testInfo) => {
-        const { live, liveDigits } = await openLiveCards(
+    for (const locale of LOCALES) {
+      test.describe(`in ${locale}`, () => {
+        test.use(screenUse(locale));
+        test(`${cards.name}-stale-${locale}: cut off, every live clock freezes and dims; the server's fresh lobby ticks once live`, async ({
           page,
           request,
-          testInfo,
-          locale,
-          "/drops/",
-        );
-        await cut(page, live, galaxy);
-        await live.reply(galaxy, [freshLobby(3420)]);
-        await expect(page.locator("[data-stale]").first()).toBeVisible();
-        await allFrozen(page, liveDigits);
-        await checkScreen(page, testInfo, { name: "conn-drops-stale", locale });
-        expect(await connection(page, galaxy)).not.toBe("live");
-        await expect(page.locator("[data-stale]")).toHaveCount(await liveDigits.count());
-        await restore(live);
-        await backLive(page, galaxy);
-        await expect(page.locator("[data-stale]")).toHaveCount(0, { timeout: 5_000 });
-        await allFresh(liveDigits);
-      });
+        }, testInfo) => {
+          const { live, liveDigits } = await openLiveCards(
+            page,
+            request,
+            testInfo,
+            locale,
+            cards.path,
+          );
+          await cut(page, live, galaxy);
+          await live.reply(galaxy, [freshLobby(3420)]);
+          await expect(page.locator("[data-stale]").first()).toBeVisible();
+          await allFrozen(page, liveDigits);
+          await checkScreen(page, testInfo, { name: `${cards.name}-stale`, locale });
+          expect(await connection(page, galaxy)).not.toBe("live");
+          await expect(page.locator("[data-stale]")).toHaveCount(await liveDigits.count());
+          await restore(live);
+          await backLive(page, galaxy);
+          await expect(page.locator("[data-stale]")).toHaveCount(0, { timeout: 5_000 });
+          await allFresh(liveDigits);
+        });
 
-      test(`conn-drops-offline-${locale}: the device offline: the banner over the loaded lists, the live clocks frozen and dimmed; online again, live`, async ({
-        page,
-        request,
-      }, testInfo) => {
-        const { live, liveDigits } = await openLiveCards(
+        test(`${cards.name}-offline-${locale}: the device offline: the banner over the loaded lists, the live clocks frozen and dimmed; online again, live`, async ({
           page,
           request,
-          testInfo,
-          locale,
-          "/drops/",
-        );
-        const banner = page.getByText(MESSAGES[locale].states.offTitle);
-        await expect(banner).toHaveCount(0);
-        await live.refuse(60_000);
-        await page.context().setOffline(true);
-        await live.drop(); // offline emulation may leave an open socket be: closed as the network would
-        await live.reply(galaxy, [freshLobby(3420)]);
-        await expect.poll(() => connection(page, galaxy), { timeout: 10_000 }).toBe("offline");
-        await expect(banner).toBeVisible();
-        await expect(liveDigits.first()).toBeVisible();
-        await allFrozen(page, liveDigits);
-        await checkScreen(page, testInfo, { name: "conn-drops-offline", locale });
-        expect(await connection(page, galaxy)).toBe("offline");
-        await page.context().setOffline(false);
-        await restore(live);
-        await backLive(page, galaxy);
-        await expect(banner).toHaveCount(0);
-        await expect(page.locator("[data-stale]")).toHaveCount(0, { timeout: 5_000 });
-        await allFresh(liveDigits);
+        }, testInfo) => {
+          const { live, liveDigits } = await openLiveCards(
+            page,
+            request,
+            testInfo,
+            locale,
+            cards.path,
+          );
+          const banner = page.getByText(MESSAGES[locale].states.offTitle);
+          await expect(banner).toHaveCount(0);
+          await live.refuse(60_000);
+          await page.context().setOffline(true);
+          await live.drop(); // offline emulation may leave an open socket be: closed as the network would
+          await live.reply(galaxy, [freshLobby(3420)]);
+          await expect.poll(() => connection(page, galaxy), { timeout: 10_000 }).toBe("offline");
+          // The banner over what loaded: the cards stay, their clocks held.
+          await expect(banner).toBeVisible();
+          await expect(liveDigits.first()).toBeVisible();
+          await allFrozen(page, liveDigits);
+          await checkScreen(page, testInfo, { name: `${cards.name}-offline`, locale });
+          expect(await connection(page, galaxy)).toBe("offline");
+          await page.context().setOffline(false);
+          await restore(live);
+          await backLive(page, galaxy);
+          await expect(banner).toHaveCount(0);
+          await expect(page.locator("[data-stale]")).toHaveCount(0, { timeout: 5_000 });
+          await allFresh(liveDigits);
+        });
       });
-    });
-  }
-});
+    }
+  });
 
 test.describe("scenario 12: You're in", () => {
   test.setTimeout(75_000);
@@ -573,9 +532,11 @@ async function holdTheBridge(page: Page) {
   const held = new Promise<void>((resolve) => (seen = resolve));
   let first = true;
   await page.route("**/_next/static/chunks/*.js", async (route) => {
+    // After the hold, the browser's own loading (and its offline emulation), not Playwright's fetch.
+    if (!first) return route.continue();
     const response = await route.fetch();
     const body = await response.text();
-    if (first && body.includes("__dropTelebirr")) {
+    if (body.includes("__dropTelebirr")) {
       first = false;
       seen();
       await released;
@@ -584,7 +545,13 @@ async function holdTheBridge(page: Page) {
     }
     await route.fulfill({ response, body });
   });
-  return { held, fail: release };
+  const never = new Promise<never>((_resolve, reject) =>
+    setTimeout(
+      () => reject(new Error("the mocks chunk (__dropTelebirr) was never requested")),
+      15_000,
+    ),
+  );
+  return { held: Promise.race([held, never]), fail: release };
 }
 
 // F43c: the session's first sign-in goes offline (F43's follow-up, seen while building room 3).
@@ -606,10 +573,7 @@ for (const locale of LOCALES) {
       // The screen itself is drawn by session.spec.ts (`session-offline`, checkScreen): here, the way to it. Its console
       // holds the outage's own failures (the assets, the mock worker), so no checkScreen here.
       await expect(page.getByRole("button", { name: c.common.tryAgain })).toBeVisible();
-      // Try again while still offline: the offline state again, not the sign-in error.
-      await page.getByRole("button", { name: c.common.tryAgain }).click();
-      await expect(page.getByRole("heading", { level: 1, name: c.states.offTitle })).toBeVisible();
-      await expect(page.getByText(c.session.errorTitle)).toHaveCount(0);
+      // Try again while still offline (the screen holds while it retries): session.test's "Try again while still offline".
     });
   });
 }

@@ -15,13 +15,15 @@ No new copy, and no `client.ts` change.
   - Holding that chunk until the device is offline reproduces it every time.
 - **The rule** (lib/session.ts, not client.ts): a sign-in that got no answer counts as offline when the device says it is offline (`navigator.onLine === false`):
   - the bridge didn't load;
-  - telebirr's code failed (reason `failed`, or the code timeout).
-  - Everything else keeps "We couldn't sign you in": a user who declined (`cancelled`), any server answer (a refusal answered while `onLine` says false still counts as an answer), and a 2xx without a session.
+  - telebirr's code failed (reason `failed`, or the code timeout);
+  - `POST /auth/telebirr` never went out: a failure inside the API client, UNKNOWN with no `status` (the mock build's ready gate whose mocks chunk failed: the path the e2e found, 9ea6071e).
+  - Everything else keeps "We couldn't sign you in": a user who declined (`cancelled`), any answer with a status (a refusal, a gateway's page), and a 2xx without a session.
+  - **Accepted edge (review S1, security agreed):** `unwrap`'s "unreadable 2xx body" is also UNKNOWN with no status. If it happens while the device says offline, the offline state shows. That is a body stream dying with the network; it never hides a refusal, and both states share the same Try again.
   - `navigator.onLine` only breaks the tie when no answer came; a wrong `true` leaves today's error. Whether telebirr's WebView reports it is F12b's (backlog).
 - **The mock build can't recover from a failed bridge chunk without a reload.** The browser keeps that dynamic import failed for the page's life, so Try again back online gives the sign-in error again. A live build's bridge is no chunk (`createTelebirrBridge(findNativeBridge())`), so this is mock-only. The e2e stops at the offline state; the unit test proves a retry signs in once the bridge loads. Gaps; no fix (a reload on Try again would be a new rule).
 - **Spec fixes (the lead, at the plan):**
-  - owns: `lib/session{,.test}.ts`, the hook's test, and the two screens' 4409 test files (`features/live/room.test.tsx`, `features/wait/wait-room.test.tsx`; the spec named `wait-screen.test.tsx`, which doesn't exist);
-  - `e2e/home.ts` dropped: it doesn't exist, and Home's helpers live in connection-screens.spec.ts;
+  - owns: `lib/session{,.test}.ts`, the hook's test, and the two screens' 4409 test files (`features/live/room.test.tsx`, `features/wait/wait-room.test.tsx`: the lead had suggested `wait-screen.test.tsx`, which doesn't exist);
+  - `e2e/{wait-room,home}.ts` dropped: `home.ts` doesn't exist (Home's helpers live in connection-screens.spec.ts), and `wait-room.ts` is only imported (`openWait`), never edited;
   - `touches_security: true` (the auth path).
   Told to the PM in the summary.
 - **Taken from the backlog:**
@@ -40,7 +42,7 @@ No new copy, and no `client.ts` change.
 - **`lib/use-retry-when-online.ts`:** the room's hook, verbatim, exported.
   - room-screen.tsx imports it (RoomOffline, RoomReplaced unchanged).
   - wait-screen.tsx's 4409 branch becomes a small `WaitReplaced` that uses it with `reloadPage`: GenericError `busy` while offline, then one reload on `online` or the 1 s `navigator.onLine` check.
-- **`lib/session.ts`:** `askTelebirr()` returns `"offline"` instead of `"failed"` when the bridge didn't load, or telebirr's code failed or timed out, while `navigator.onLine === false`. SessionGate and A1 already show G3's copy for `offline`.
+- **`lib/session.ts`:** `askTelebirr()` returns `"offline"` instead of `"failed"` when the bridge didn't load, telebirr's code failed or timed out, or the request never went out (UNKNOWN, no status), while `navigator.onLine === false`. SessionGate and A1 already show G3's copy for `offline`.
 - **The Drops page:** tests only, unless one goes red. `drops-screen.tsx` already has the banner, and its cards use Home's `LiveCardClock`.
 - No API calls, keys, money or copy change.
 
@@ -66,7 +68,7 @@ No new copy, and no `client.ts` change.
 | AC | test | proves |
 |---|---|---|
 | 1 | use-retry-when-online.test (online → reload; offline → busy, then one reload on `online`; the 1 s check); wait-room.test "4409 … Try again while offline turns busy…"; room.test's two 4409 tests (unchanged, green); e2e conn-wait-replaced-retrying | red with the waiting room's old `if (navigator.onLine) reloadPage()` |
-| 2 | session.test: the bridge not loaded offline → offline, online → failed; the code failed offline → offline; declined offline → failed; a refusal while `onLine` says false → failed; the retry signs in once the bridge loads. e2e conn-signin-offline | red with today's classification |
+| 2 | session.test "with no answer while the device is offline": the bridge not loaded (offline → offline, then the retry signs in; online → failed); the mocks the request waits for didn't start (offline → offline, then signs in; online → failed); the code failed (offline → offline; online → failed); declined → failed; a gateway's page → failed; a refusal → failed. e2e "sign-in offline" (en, am) | red with today's classification, each under its break |
 | 3 | e2e conn-drops-stale, conn-drops-offline (en, am) | as Home's (scenario 11) |
 | 4 | `pnpm verify`; the panel: spec, quality, live-clock, design-match, security | |
 

@@ -368,10 +368,6 @@ function Leaving({ toLive }: { toLive: boolean }) {
 }
 
 /**
- * No such drop (a 404, a 422, a code that names none, the socket's NOT_FOUND). The socket's comes after the room was
- * shown: its title takes focus, so the change is read (F07a A-review).
- */
-/**
  * 4409: the server replaced this connection and the contract says not to reconnect, so "Try again" is the user's tap: a
  * reload online; offline it is heard (busy) and carried out once the device is back (F43c, the room's hook).
  */
@@ -380,6 +376,10 @@ function WaitReplaced() {
   return <GenericError busy={waiting} focusTitle onRetry={retry} />;
 }
 
+/**
+ * No such drop (a 404, a 422, a code that names none, the socket's NOT_FOUND). The socket's comes after the room was
+ * shown: its title takes focus, so the change is read (F07a A-review).
+ */
 function NotFound({ focusTitle = false }: { focusTitle?: boolean }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);

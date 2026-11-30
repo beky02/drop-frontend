@@ -319,6 +319,15 @@ describe("a sign-in that fails", () => {
       expect(session.getSnapshot()).toMatchObject({ status: "error", error: "failed" });
     });
 
+    it("Try again while still offline: the offline state again, never the sign-in error", async () => {
+      deviceOnline(false);
+      const { session } = bootWithBridge(2);
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "offline" });
+      await session.retry();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "offline" });
+    });
+
     it("the bridge that didn't load while online: still the sign-in error", async () => {
       deviceOnline(true);
       const { session } = bootWithBridge(1);
