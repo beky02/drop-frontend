@@ -1013,4 +1013,35 @@ describe("edge states", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it("4409, Try again while offline: busy, never a reconnect by itself; back online, one reload (F43c AC 1, the room's hook)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    let online = true;
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => online });
+    try {
+      await open();
+      await run(100);
+      const sockets = fake.connections.length;
+      fake.drop(4409);
+      await run(100);
+      const retry = () => screen.getByRole("button", { name: /try again|please wait/i });
+      expect(retry()).not.toHaveAttribute("aria-busy", "true");
+      online = false;
+      reload.mockReset();
+      fireEvent.click(retry());
+      expect(retry()).toHaveAttribute("aria-busy", "true"); // the tap is heard
+      await run(10_000);
+      expect(reload).not.toHaveBeenCalled(); // offline: nothing yet
+      expect(fake.connections).toHaveLength(sockets); // and never a reconnect by itself (the contract)
+      online = true;
+      await act(async () => {
+        window.dispatchEvent(new Event("online"));
+      });
+      await run(2000);
+      expect(reload).toHaveBeenCalledTimes(1); // the user's tap, carried out once
+    } finally {
+      delete (navigator as { onLine?: boolean }).onLine;
+    }
+  });
 });

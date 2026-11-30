@@ -1,7 +1,7 @@
 ---
 id: F43c
 title: "Connection loss, the last cases: the waiting room's 4409 Try again, sign-in while offline, the Drops page's live cards"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 30 Nov 2026: F43's and F43b's follow-ups, while drop-backend builds B22e
 depends_on: [F43, F43b, F46]
 frames: ["V2Waiting", "V2Auth", "V2Home", "States"]
@@ -9,15 +9,16 @@ touches_money: false
 touches_live: true
 touches_ui: true # the waiting room's busy Try again; the sign-in screen's offline state (existing copy)
 touches_api: false
-touches_security: false
+touches_security: true # the session's sign-in classification (lib/session.ts; the lead at the plan)
 owns:
   - apps/miniapp/src/lib/use-retry-when-online.ts # new: the room's private hook moved here (F43 Q8)
   - apps/miniapp/src/features/live/room-screen.tsx # the hook's import only
   - apps/miniapp/src/features/wait/wait-screen.tsx # the 4409 Try again
-  - the sign-in path that shows "We couldn't sign you in" while offline (list the files in plan.md: `lib/session*`, `features/auth/**` or `features/home/**`)
+  - apps/miniapp/src/lib/use-retry-when-online{,.test}.ts{,x} # the hook's own tests
+  - apps/miniapp/src/lib/session{,.test}.ts # the sign-in path: askTelebirr's classification (found at the plan)
+  - apps/miniapp/src/features/{live/room,wait/wait-room}.test.tsx # the 4409 tests on both screens
   - apps/miniapp/src/features/drops/** # a scenario's fix only
   - e2e/connection-{room,screens}.spec.ts
-  - e2e/{wait-room,home}.ts # helpers only
   - docs/tasks/F43c/**
 ---
 # F43c — Connection loss, the last cases

@@ -60,6 +60,10 @@ luck, jackpot, win big.
   (am checked by machine) and the product name as the sub: UNCLAIMED "Claim your prize"; UNREACHABLE "We couldn't reach you"
   (`states.urTitle`), both with the "1 prize to claim" badge; DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED "Our team will
   call you" (`claimStatus.c2`); DELIVERY_AGREED, OUT_FOR_DELIVERY "Delivery arranged" (`claimStatus.c3`), no badge.
+- **30 Nov 2026, the owner (F47, drop-backend B22e):** "Yes, use it": the SMS switch at sign-up (and Settings' switch, if
+  any) says what it now covers: `auth.smsLabel` "SMS notices", `auth.smsSub` "A reminder before a drop you joined starts,
+  and its result or any change to its time. Wins and money always come by SMS." Amharic drafted by the lane, to the
+  native review.
 - **29 Nov 2026, the owner (F12c, free entry):** a free entry shows "Free" (`ነፃ`) wherever its fee shows, built by script
   from approved lines (checked by machine): Detail "Join · Free" (`home.joinFree`) and "Join live · Free"
   (`dropCard.joinLive` with `{entry}` → Free), "Joining is free" (`detail.rulesFree`), the cost card "Entry Free · bids …"
@@ -279,6 +283,8 @@ luck, jackpot, win big.
 | `notifications.outbid` | {handle} outbid you on {product} · Bid back · ETB {fee} | በ{product} ጨረታ በ{handle} ተበልጠዋል · መልሰው ይጫረቱ · ETB {fee} | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | 02-rules §14 (en only); am passive, no gendered verb about the other player. TODO(am-review) |
 | `notifications.refund` | {product} drop was cancelled · ETB {refund} is back in your balance | የ{product} ጨረታ ተሰርዟል · ETB {refund} ወደ ቀሪ ሂሳብዎ ተመልሷል | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | in-app + SMS; the handoff says "in your wallet", drafted as "balance" to match the result screen |
 | `notifications.topup` | ETB {amount} added to your wallet · telebirr | ETB {amount} ወደ ዋሌትዎ ገብቷል · telebirr | pending | phase 2 only (no top-ups in phase 1) |
+| `auth.smsLabel` | SMS notices | (drafted by F47) | approved en (the owner, 30 Nov 2026); am to the native review | was "SMS reminders"; B22e: the switch covers the T−15 reminder and the result and cancel notices that aren't about money or a win |
+| `auth.smsSub` | A reminder before a drop you joined starts, and its result or any change to its time. Wins and money always come by SMS. | (drafted by F47) | approved en (the owner, 30 Nov 2026); am to the native review | was "A text before a drop you joined starts"; money and win notices go by SMS regardless (B22e) |
 
 The postpone inbox row and SMS are in §8.
 
