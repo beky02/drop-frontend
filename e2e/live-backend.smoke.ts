@@ -1,12 +1,14 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import type { Schemas } from "../packages/api/src";
 import { cumulativeSpend, formatEtb } from "../packages/core-ts/src/index";
 import { SMOKE_ORIGIN } from "../playwright.smoke.config";
 import { MESSAGES } from "./routes";
 import { isLocalBackend } from "./local-backend";
 
 // F25's real-backend smoke (`pnpm smoke`, README § "Real-backend smoke"): the mini-app's live build against
-// drop-backend running locally (contract 0.13.5, seeded with `make seed`). It proves the wiring the mocks can't: the
+// drop-backend running locally (contract 0.13.27 or later since F45's inbox rows, seeded with `make seed`). It proves the
+// wiring the mocks can't: the
 // app reads drop-backend's `/config` across CORS and lists its drops, a new phone account signs up with a code from
 // drop-backend's SMS sink and gets its ETB 1,000 of demo money (B16a), logs in again, and joins a drop with it in the
 // app's own screens: Detail, the join sheet, Pay, then You're in with the server's entry and balance (F27c), and renames
@@ -15,7 +17,8 @@ import { isLocalBackend } from "./local-backend";
 // login and logout go through the app's own screens since F33 (a fresh number per run); later steps hand the app that
 // session the way it keeps one (sessionStorage `drop.session`). F12e adds the journeys F12b asked for: a live join in
 // the app with the entry and the most it can cost before the first bid; a bid back to lead (through the API: the room's
-// socket needs a wss: gateway, which drop-backend's dev stack doesn't serve); a cancelled drop's refunds (two dev
+// socket can't open on drop-backend's dev stack, whose tickets are `ws:` or, with DEV_TLS=1, `wss:` with a dev
+// certificate this browser doesn't trust until F44); a cancelled drop's refunds (two dev
 // admins, SMOKE_ADMIN_TOKENS) on the result, H1 and H2; and the win on the server's clock, then its claim in the app.
 // Run it right after `make seed-drop`: the waits follow the server's deadlines (about 10 minutes). No fake balance,
 // drop or bid.
@@ -99,6 +102,22 @@ async function statusOf(request: APIRequestContext, dropId: string) {
 /** A plural message's `one {…}` branch with its `#` (the app formats it with use-intl; the smoke reads the same copy). */
 const oneOf = (icu: string, n: 1) => /\bone \{([^}]*)\}/.exec(icu)![1]!.replace("#", String(n));
 
+/** Home's bell as the app names it for `count` unread ("Notifications, 2 new"), from the app's own copy. */
+const bellName = (count: number) => {
+  const icu = MESSAGES.en.common.bell;
+  return count === 0
+    ? /=0 \{([^}]*)\}/.exec(icu)![1]!
+    : /other \{([^}]*)\}/.exec(icu)![1]!.replace("#", String(count));
+};
+
+type InboxRow = Schemas["Notification"];
+/** The account's inbox (`GET /me/notifications`), newest first, with the unread count. */
+async function inboxOf(request: APIRequestContext, headers: Record<string, string>) {
+  const answer = await request.get(`${API}/me/notifications`, { headers });
+  expect(answer.status(), await answer.text()).toBe(200);
+  return (await answer.json()) as { items: InboxRow[]; unreadCount: number };
+}
+
 /** A new access token for the run (they last 15 minutes; F12e's waits make the run longer). */
 async function refreshTokens(request: APIRequestContext) {
   const refreshed = await request.post(`${API}/auth/refresh`, {
@@ -156,12 +175,28 @@ async function codeFor(request: APIRequestContext, phone: string, since: number)
 const sinkCount = async (request: APIRequestContext) =>
   ((await (await request.get(`${SMS_SINK}/messages`)).json()) as unknown[]).length;
 
-/** Asks for a code and verifies it, as F33's screens will: one v4 key per verify. */
-async function verifyByPhone(request: APIRequestContext, phone = PHONE) {
+/**
+ * Asks for a code and verifies it, as F33's screens will: one v4 key per verify. `skipWhenCapped`: a number past
+ * drop-backend's daily code cap (429) skips the step instead of failing it (the seed winner's, shared by every run and
+ * lane: F45 plan D3), so the run's later steps still go.
+ */
+async function verifyByPhone(
+  request: APIRequestContext,
+  phone = PHONE,
+  { skipWhenCapped = false }: { skipWhenCapped?: boolean } = {},
+) {
   const since = await sinkCount(request);
   const asked = await request.post(`${API}/auth/otp/request`, {
     data: { phone, channel: "sms", locale: "en" },
   });
+  if (skipWhenCapped && asked.status() === 429) {
+    // Only the rate limit skips (an OTP_LOCKED or anything else fails on the 202 below, with its body).
+    const problem = (await asked.json().catch(() => ({}))) as { code?: string };
+    test.skip(
+      problem.code === "RATE_LIMITED",
+      `the seed winner's number is past drop-backend's code limit (RATE_LIMITED; Retry-After ${asked.headers()["retry-after"] ?? "?"} s): run again after it resets`,
+    );
+  }
   expect(asked.status(), await asked.text()).toBe(202);
   const code = await codeFor(request, phone, since);
   const verified = await request.post(`${API}/auth/otp/verify`, {
@@ -433,8 +468,41 @@ test("F33: a new phone account signs up in the app — A2, the SMS code on A3, A
   expect(items.map(({ type, amountSantim }) => ({ type, amountSantim }))).toEqual([
     { type: "TEST_CREDIT", amountSantim: 100_000 },
   ]);
+  // F45 (0.13.27, B22f): the credit is in the inbox as soon as the sign-up answered: one DEMO_CREDIT row with the
+  // ledger's amount and no drop, unread.
+  const inbox = await inboxOf(request, { Authorization: `Bearer ${session.accessToken}` });
+  const credits = inbox.items.filter((item) => item.type === "DEMO_CREDIT");
+  expect(credits, JSON.stringify(inbox.items.map((item) => item.type))).toHaveLength(1);
+  expect(credits[0]).toMatchObject({
+    params: { amountSantim: items[0]!.amountSantim },
+    dropId: null,
+    dropCode: null,
+    productName: null,
+    readAt: null,
+  });
+  expect(inbox.unreadCount).toBe(1);
+  // In the app: Home read afresh, its bell says the one unread row; H3 writes the row from its params (the server's
+  // amount through formatEtb), and its link opens the history (H2) with the demo money, never a drop.
+  const notices = MESSAGES.en.notifications;
+  await page.reload();
+  await expect(page.getByRole("link", { name: bellName(1) })).toBeVisible();
+  await page.goto("/me/notifications/");
+  const demoRow = page.getByRole("link").filter({
+    hasText: notices.demo.replace("{amount}", formatEtb(items[0]!.amountSantim, "en")),
+  });
+  await expect(demoRow).toHaveCount(1);
+  await expect(demoRow).toContainText(notices.demoSub);
+  await expect(demoRow).toContainText(notices.unread);
+  await expect(demoRow).toHaveAttribute("href", /^\/me\/transactions\/\?group=TOPUP$/);
+  await demoRow.click();
+  await expect(page).toHaveURL(/\/me\/transactions\/\?group=TOPUP$/);
+  const demoEntry = page.getByRole("listitem").filter({ hasText: MESSAGES.en.transactions.demo });
+  await expect(demoEntry).toHaveCount(1);
+  await expect(demoEntry).toContainText(
+    MESSAGES.en.transactions.credit.replace("{amount}", formatEtb(items[0]!.amountSantim, "en")),
+  );
   console.log(
-    `signed up ${HANDLE} (${profile.phoneMasked}) in the app: ETB 1,000 of demo money, one TEST_CREDIT entry`,
+    `signed up ${HANDLE} (${profile.phoneMasked}) in the app: ETB 1,000 of demo money, one TEST_CREDIT entry, one DEMO_CREDIT row`,
   );
 });
 
@@ -744,9 +812,10 @@ test("F30d: My drops on drop-backend — the joined drop in Active from GET /me/
 });
 
 // F29b: the drop the app joined, in its waiting room — the entry the server says was paid and "covers N of M" from the
-// server's balance, ladder and `maxBids` (REST; 0.13.16, F30c's sync, sends a SCHEDULED drop's socket lifecycle only). The live
-// build opens `wss:` tickets only and drop-backend here serves `ws:`, so no socket opens: the countdown must wait for
-// the server's clock, never fall back to the phone's (the socket's own path is the mock e2e's).
+// server's balance, ladder and `maxBids` (REST; 0.13.16, F30c's sync, sends a SCHEDULED drop's socket lifecycle only). No
+// socket opens here (drop-backend's dev tickets are `ws:`, which a live build refuses, or `wss:` with a dev certificate
+// this browser doesn't trust until F44): the countdown must wait for the server's clock, never fall back to the phone's
+// (the socket's own path is the mock e2e's).
 test("F29b: C5 the waiting room on drop-backend — Get ready from the server's numbers; no countdown from the phone's clock", async ({
   page,
   request,
@@ -775,11 +844,21 @@ test("F29b: C5 the waiting room on drop-backend — Get ready from the server's 
       consentRequired: false,
     }),
   );
-  // The live client's refusal of the `ws:` ticket: after it, a placeholder means no fallback to the phone's clock
-  // (asserted at first paint it would prove nothing: review Q6).
-  const refused = page.waitForEvent("console", (message) =>
-    message.text().includes("refused a ticket"),
-  );
+  // The app asks for a live ticket it can't use: drop-backend's dev gateway hands out `ws:` tickets, which a live build
+  // refuses (it takes wss: only, F12d SEC2), or, with DEV_TLS=1, `wss:` ones whose dev certificate this browser doesn't
+  // trust (F44 trusts it). Either way the client asks again: after its second ticket, a placeholder means no fallback
+  // to the phone's clock (asserted at first paint it would prove nothing: review Q6; F45 plan D2).
+  let tickets = 0;
+  page.on("response", (answer) => {
+    // Tickets only: a refused call (401, 429, 503) isn't a ticket the client tried.
+    if (
+      answer.url() === `${API}/live/ticket` &&
+      answer.request().method() === "POST" &&
+      answer.ok()
+    ) {
+      tickets += 1;
+    }
+  });
   await page.goto(`/drop/wait/?code=${detail.code}`);
   await expect(page.getByRole("heading", { level: 1, name: "Waiting room" })).toBeVisible();
   await expect(page.locator('[data-row="entry"]')).toHaveText(etbText(result.entryFeeSantim));
@@ -795,8 +874,14 @@ test("F29b: C5 the waiting room on drop-backend — Get ready from the server's 
   await expect(page.locator('[data-row="cover"]')).toHaveText(
     new RegExp(`covers ${covered} of your ${mine.maxBids} bids$`),
   );
-  // No server clock without the socket here: once the ticket was refused, the boxes and the button keep their placeholder.
-  await refused;
+  // No server clock without the socket here: once a ticket failed, the boxes and the button keep their placeholder.
+  await expect
+    .poll(() => tickets, {
+      timeout: 30_000,
+      message:
+        "the app never asked for a second ticket: did its first socket open? (this browser may trust drop-backend's dev certificate: F44)",
+    })
+    .toBeGreaterThanOrEqual(2);
   await expect(page.locator("[data-start-boxes]")).toHaveAttribute(
     "data-start-boxes",
     "placeholder",
@@ -911,7 +996,8 @@ test("F12e: the new account joins the live drop in the app — the entry and the
   });
 
   // Paid, the app opens the room by the drop's code. Its socket can't open here: drop-backend's dev gateway hands out
-  // ws: tickets and a live build takes wss: only (F12d SEC2), so the first bid goes through the API, with the app's
+  // `ws:` tickets, which a live build refuses (F12d SEC2), or `wss:` ones with a dev certificate this browser doesn't
+  // trust until F44, so the first bid goes through the API, with the app's
   // own body (use-bid.ts; rule 11): the number the server says is next, and paid. One key per tap (rule 5).
   await expect(page).toHaveURL(new RegExp(`/drop/live/\\?code=${open!.code}`));
   // Without a live socket there is no bar to bid with (rule 2): the app asked for a ticket and has none it can use.
@@ -1079,8 +1165,8 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
 });
 
 // F12e: outbid by the rival (F31b), the account bids back at the server's next fee and leads. Through the API: the live
-// build's room can't open its socket on drop-backend's dev gateway (ws: tickets; a live build takes wss: only, F12d
-// SEC2). Each bid resets the drop's deadline (the warm-up's 5:00), so from here it closes on the server's clock with
+// build's room can't open its socket on drop-backend's dev gateway (`ws:` tickets a live build refuses, F12d SEC2, or
+// `wss:` with a dev certificate this browser doesn't trust until F44). Each bid resets the drop's deadline (the warm-up's 5:00), so from here it closes on the server's clock with
 // the account leading: the win below waits for it.
 test("F12e: the account bids back at the server's next fee and leads", async ({ request }) => {
   test.skip(!run.rivalBid, "the rival didn't outbid the account (F31b was skipped)");
@@ -1488,7 +1574,7 @@ test("F32b: the seed's winner claims the prize in the app — H4 with the KYC na
   };
   const win = winners.items.find((item) => item.winnerHandle === WINNER.handle);
   test.skip(!win, "no seeded award on drop-backend: `make seed` has one");
-  const verified = await verifyByPhone(request, WINNER.phone);
+  const verified = await verifyByPhone(request, WINNER.phone, { skipWhenCapped: true });
   expect(verified.result).toBe("SIGNED_IN");
   const headers = { Authorization: `Bearer ${verified.session.accessToken}` };
   const me = (await (await request.get(`${API}/me`, { headers })).json()) as {
@@ -1616,6 +1702,11 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   expect(
     await (await request.get(`${API}/awards/${dropId}`, { headers: auth() })).json(),
   ).toMatchObject({ recipientName: null, detailsEditable: true });
+  // F45 (0.13.27, B22f): no CLAIM_UPDATE row for this prize before the claim (the refused one changed nothing).
+  const claimUpdates = (inbox: { items: InboxRow[] }) =>
+    inbox.items.filter((item) => item.type === "CLAIM_UPDATE" && item.dropId === dropId);
+  const beforeClaim = await inboxOf(request, auth());
+  expect(claimUpdates(beforeClaim)).toEqual([]);
 
   await signedIn(page);
   await page.goto(`/drop/result/?code=${run.liveDropCode}`);
@@ -1653,6 +1744,26 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   });
   expect(replay.status(), await replay.text()).toBe(200);
   expect(await replay.json()).toEqual(result);
+  // F45: the claim wrote one CLAIM_UPDATE row with its new status, in the inbox as soon as the 200 answered, unread;
+  // the replay wrote none. The bell is up by it: the unread count rose by exactly the rows that are newly unread (the
+  // worker's result notices can land meanwhile), this one among them.
+  const afterClaim = await inboxOf(request, auth());
+  const updates = claimUpdates(afterClaim);
+  expect(updates, JSON.stringify(afterClaim.items.map((item) => item.type))).toHaveLength(1);
+  expect(updates[0]).toMatchObject({
+    params: { status: result.status },
+    dropCode: run.liveDropCode,
+    productName: drop.product.name,
+    readAt: null,
+  });
+  const unreadBefore = new Set(
+    beforeClaim.items.filter((item) => item.readAt === null).map((item) => item.id),
+  );
+  const newlyUnread = afterClaim.items.filter(
+    (item) => item.readAt === null && !unreadBefore.has(item.id),
+  );
+  expect(newlyUnread.map((item) => item.id)).toContain(updates[0]!.id);
+  expect(afterClaim.unreadCount - beforeClaim.unreadCount).toBe(newlyUnread.length);
   // H5: the own number in full (H4 and H5 only), then H6 with the mask.
   const digits = PHONE.slice(4);
   await expect(page).toHaveURL(new RegExp(`/claim/called/\\?code=${run.liveDropCode}`));
@@ -1668,7 +1779,30 @@ test("F12e: the live drop closes on the server's clock and the account won — t
     page.getByText(`+251 ${digits[0]}•• ••• •${digits.slice(-2)}`).first(),
   ).toBeVisible();
   await expect(page.locator("main")).not.toContainText(digits.slice(3));
+  // F45 in the app: Home read afresh, its bell says the server's unread count; on H3 the claim's row, written from its
+  // status, unread, opens H6, which reads the claim from GET /awards/{dropId}.
+  // The count from Home's own read of GET /me: a worker notice landing between two reads can't make it disagree.
+  const meRead = page.waitForResponse(
+    (answer) => answer.url() === `${API}/me` && answer.request().method() === "GET",
+  );
+  await page.goto("/");
+  const unread = ((await (await meRead).json()) as Schemas["Me"]).unreadNotifications;
+  expect(unread).toBeGreaterThanOrEqual(afterClaim.unreadCount);
+  await expect(page.getByRole("link", { name: bellName(unread) })).toBeVisible();
+  await page.goto("/me/notifications/");
+  const claimRow = page.getByRole("link").filter({
+    hasText: copy.notifications.claim.DETAILS_CONFIRMED.replace("{product}", drop.product.name),
+  });
+  await expect(claimRow).toHaveCount(1);
+  await expect(claimRow).toContainText(copy.notifications.claimSub);
+  await expect(claimRow).toContainText(copy.notifications.unread);
+  const awardRead = page.waitForResponse(
+    (answer) => answer.url() === `${API}/awards/${dropId}` && answer.request().method() === "GET",
+  );
+  await claimRow.click();
+  await expect(page).toHaveURL(new RegExp(`/claim/status/\\?code=${run.liveDropCode}`));
+  expect((await awardRead).status()).toBe(200);
   console.log(
-    `won ${run.liveDropCode} and claimed it in the app: DETAILS_CONFIRMED, H5 and H6 shown`,
+    `won ${run.liveDropCode} and claimed it in the app: DETAILS_CONFIRMED, H5 and H6 shown, one CLAIM_UPDATE row`,
   );
 });
