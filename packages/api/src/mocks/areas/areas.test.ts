@@ -54,6 +54,7 @@ function context(): MockContext {
     liveUrl: "wss://api.drop.test/v1/live",
     inFlight: new Map(),
     repeats: new Map(),
+    before: new Map(),
     lost: new Map(),
   };
 }

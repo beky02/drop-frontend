@@ -30,35 +30,43 @@ const NOW = "2026-11-26T09:00:00Z";
 
 describe("dateLine (F24a, 05-design-system §7.8)", () => {
   it("Today, Tomorrow and Yesterday against the given now, with the 12-hour time", () => {
-    expect(line("2026-11-26T17:30:00Z", NOW)).toBe("Today, 8:30 PM");
-    expect(line("2026-11-27T16:30:00Z", NOW)).toBe("Tomorrow, 7:30 PM");
-    expect(line("2026-11-25T18:14:00Z", NOW)).toBe("Yesterday, 9:14 PM");
+    expect(line("2026-11-26T17:30:00Z", NOW)).toBe("Today, 8:30\u00a0PM");
+    expect(line("2026-11-27T16:30:00Z", NOW)).toBe("Tomorrow, 7:30\u00a0PM");
+    expect(line("2026-11-25T18:14:00Z", NOW)).toBe("Yesterday, 9:14\u00a0PM");
   });
 
   it("any other day is the date", () => {
-    expect(line("2026-11-29T17:00:00Z", NOW)).toBe("Nov 29, 8:00 PM");
+    expect(line("2026-11-29T17:00:00Z", NOW)).toBe("Nov 29, 8:00\u00a0PM");
   });
 
-  it("in Addis time, not the phone's zone or UTC: 11 PM on the 26th is yesterday at 1:30 AM on the 27th", () => {
+  it("in Addis time, not the phone's zone or UTC: 11 PM on the 26th is yesterday at 1:30\u00a0AM on the 27th", () => {
     // In UTC both are on the 26th ("Today"); in Addis the drop was yesterday.
-    expect(line("2026-11-26T20:00:00Z", "2026-11-26T22:30:00Z")).toBe("Yesterday, 11:00 PM");
+    expect(line("2026-11-26T20:00:00Z", "2026-11-26T22:30:00Z")).toBe("Yesterday, 11:00\u00a0PM");
     // And 1 AM Addis on the 27th, seen at noon Addis on the 26th, is tomorrow (UTC: still the 26th).
-    expect(line("2026-11-26T22:00:00Z", NOW)).toBe("Tomorrow, 1:00 AM");
+    expect(line("2026-11-26T22:00:00Z", NOW)).toBe("Tomorrow, 1:00\u00a0AM");
   });
 
   it("adds the Ethiopian date when asked, in Addis's calendar day", () => {
     expect(line("2026-11-27T16:30:00Z", NOW, "en", true)).toBe(
-      "Tomorrow, 7:30 PM · Hidar 18, 2019 E.C.",
+      "Tomorrow, 7:30\u00a0PM · Hidar 18, 2019 E.C.",
     );
     expect(line("2026-11-26T22:00:00Z", NOW, "en", true)).toBe(
-      "Tomorrow, 1:00 AM · Hidar 18, 2019 E.C.",
+      "Tomorrow, 1:00\u00a0AM · Hidar 18, 2019 E.C.",
     );
+  });
+
+  it("the time never leaves its AM/PM at a line's end: a no-break space after its digits, en and am (F42, F12d Q5)", () => {
+    for (const locale of ["en", "am"] as const) {
+      const text = line("2026-11-27T16:30:00Z", NOW, locale, true);
+      expect(text, locale).toMatch(/7:30\u00a0\S/);
+      expect(text, locale).not.toMatch(/7:30 /);
+    }
   });
 
   it("Amharic: the relative word, the time and the Ethiopian date in Amharic, year never grouped", () => {
     const am = line("2026-11-27T16:30:00Z", NOW, "am", true);
-    expect(am).toMatch(/^ነገ 7:30 .+ · ኅዳር 18 ቀን 2019 ዓ\.ም\.$/);
-    expect(line("2026-11-26T17:30:00Z", NOW, "am")).toMatch(/^ዛሬ 8:30 /);
-    expect(line("2026-11-25T18:14:00Z", NOW, "am")).toMatch(/^ትላንት 9:14 /);
+    expect(am).toMatch(/^ነገ 7:30\u00a0.+ · ኅዳር 18 ቀን 2019 ዓ\.ም\.$/);
+    expect(line("2026-11-26T17:30:00Z", NOW, "am")).toMatch(/^ዛሬ 8:30\u00a0/);
+    expect(line("2026-11-25T18:14:00Z", NOW, "am")).toMatch(/^ትላንት 9:14\u00a0/);
   });
 });

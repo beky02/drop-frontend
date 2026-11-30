@@ -1,7 +1,7 @@
 "use client";
 
 // G2's tabs (boards.md §4.1; F30b plan D7): Active · Finished as a raised white segment on the grey track, built here
-// because the only Tabs is V1's (`packages/ui/src/tabs`). V1's keyboard behaviour: ←/→ move and wrap, Home and End go
+// (the kit has no tabs; V1's `Tabs` went with F36). The keyboard behaviour V1's had: ←/→ move and wrap, Home and End go
 // to the ends, one tab is in the tab order (roving tabindex), and moving selects (automatic activation: the tab is in
 // the URL, `?tab=`). No counts: the contract has no totals (the owner, 28 Nov 2026). 48 px tall (rule 10; the board's
 // 40 is a recorded deviation).

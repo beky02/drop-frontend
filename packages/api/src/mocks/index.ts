@@ -84,6 +84,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     liveUrl,
     inFlight: new Map(),
     repeats: new Map(),
+    before: new Map(),
     lost: new Map(),
     onUserChange: options.onUserChange && (() => options.onUserChange?.(mockUserOf(current()))),
   };

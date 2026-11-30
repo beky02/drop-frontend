@@ -486,6 +486,30 @@ describe("Me on 0.13.26 (B22d; F30e)", () => {
       }
     });
 
+    // F42 (F30e C1): the server checks the body and the consent before it looks at the key; the mock did it after.
+    it("a reused key is checked after the body and the consent: a repeat without consent is 403, a bad body its 422", async () => {
+      const key = newIdempotencyKey();
+      const send = (body: Record<string, unknown>) =>
+        api.PATCH("/me/preferences", {
+          params: { header: idempotencyHeader(key) },
+          body: body as never,
+        });
+      expect((await send({ newDropAlerts: true })).response.status).toBe(200);
+      // The same request again, now without the consent: 403, not the stored 200.
+      withoutConsent();
+      const again = await send({ newDropAlerts: true });
+      expect(again.response.status).toBe(403);
+      expect(again.error).toMatchObject({ code: "CONSENT_REQUIRED" });
+      // A bad body under the used key: the body's own 422, not the "used for a different request" one.
+      mock.db.me.consentVersion = mock.db.me.currentConsentVersion;
+      const bad = await send({ locale: "fr" });
+      expect(bad.response.status).toBe(422);
+      expect(bad.error).toMatchObject({ code: "VALIDATION" });
+      expect(JSON.stringify(bad.error)).not.toMatch(/already used/);
+      // A good body still replays the stored answer.
+      expect((await send({ newDropAlerts: true })).response.status).toBe(200);
+    });
+
     it("an invalid body is 422 VALIDATION with or without the consent (the body is checked first)", async () => {
       for (const consent of [false, true]) {
         if (!consent) withoutConsent();
