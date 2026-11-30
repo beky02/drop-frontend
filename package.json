@@ -11,6 +11,8 @@
     "fake-live": "jiti e2e/fake-live-server.ts --listen",
     "build": "node scripts/api-mode.mjs build live",
     "build:mock": "node scripts/api-mode.mjs build mock",
+    "build:release": "DROP_RELEASE=1 node scripts/api-mode.mjs build live",
+    "predeploy": "node scripts/api-mode.mjs check apps/miniapp --expect live && node scripts/nginx-syntax.mjs test --require",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "vitest run",
