@@ -551,6 +551,48 @@ describe("review fixes (F32b)", () => {
   });
 });
 
+describe("H6's switch on the server (0.13.30, B23c; F50)", () => {
+  const toggle = () => screen.getByRole("switch", { name: /Show my delivery photo/ });
+  const keysSent = (page: Awaited<ReturnType<typeof open>>) =>
+    page.sent
+      .filter((request) => request.path === `/awards/${won}/photo-consent`)
+      .map((request) => request.idempotencyKey);
+
+  it("on while the rules wait: 403 CONSENT_REQUIRED asks for the consent (A1 takes the page), the switch stays off, no error line", async () => {
+    const page = await open("/claim/status", confirmed("CALLING"));
+    page.mock.db.me.consentVersion = null; // new rules came out meanwhile
+    fireEvent.click(toggle());
+    await run(1500);
+    expect(page.session.getSnapshot().consentRequired).toBe(true);
+    expect(page.claim().showDeliveryPhoto).toBe(false);
+    expect(screen.queryByText("We couldn't save this.")).toBeNull();
+    expect(keysSent(page)).toHaveLength(1); // a refusal, never resent
+  });
+
+  it("off while the rules wait: the withdrawal is never gated behind the consent screen", async () => {
+    const page = await open("/claim/status", confirmed("CALLING", { showDeliveryPhoto: true }));
+    page.mock.db.me.consentVersion = null;
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(toggle());
+    await run(1500);
+    expect(page.claim().showDeliveryPhoto).toBe(false);
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+    expect(page.session.getSnapshot().consentRequired).toBe(false);
+  });
+
+  it("a KeyBusy 503 (the same key's first request still running): resent once with the same key, then on", async () => {
+    const page = await open("/claim/status", confirmed("CALLING"));
+    page.use("photoConsent:INTERNAL", { status: 503, retryAfterS: 1, once: true });
+    fireEvent.click(toggle());
+    await run(3000);
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    const keys = keysSent(page);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 describe("the photo switch after a lost answer (review M3)", () => {
   it("the server kept the choice though no answer came: the re-read shows it", async () => {
     await open("/claim/status", (mock) => {
