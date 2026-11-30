@@ -56,15 +56,22 @@ describe("PhaseLine (F28a AC5)", () => {
   });
 
   it("the word is the kind's, never the index's: a drop whose kinds don't follow the index (F46 AC 2)", () => {
-    // Phase 0 named LAST (a one-phase drop's kind would be FINAL; here the server says LAST): the kind wins.
-    const odd = {
+    // Three phases, the last FINAL (the contract's order): V1's index names would call phase 2 "Hot" (review C1).
+    const three = {
       phases: [
-        { fromS: 0, resetS: 10, kind: "LAST" as const },
-        { fromS: 60, resetS: 10, kind: "WARMUP" as const },
+        { fromS: 0, resetS: 120, kind: "WARMUP" as const },
+        { fromS: 600, resetS: 60, kind: "HEATING" as const },
+        { fromS: 1200, resetS: 30, kind: "FINAL" as const },
       ],
     };
-    expect(phaseKindOf(odd, 0)).toBe("LAST");
-    expect(phaseKindOf(odd, 1)).toBe("WARMUP");
+    expect(phaseKindOf(three, 2)).toBe("FINAL");
+  });
+
+  it("no word: the clause alone, its first letter capital by style (no new copy; review D1)", () => {
+    renderCopy(<PhaseLine kind={null} resetS={60} />, "en");
+    expect(line()).toHaveTextContent(/^each bid puts the clock back to 1:00$/);
+    expect(line()).toHaveClass("first-letter:uppercase");
+    expect(line()).not.toHaveAttribute("data-phase");
   });
 });
 
