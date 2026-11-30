@@ -1,5 +1,32 @@
 # F12e — report (F12b's part without a device)
 
+## What changed
+- **Release checks run from scripts:**
+  - `pnpm build:release` refuses a missing or non-`https:` API base before the build starts. Every live build refuses plain `http:` off this machine.
+  - `pnpm predeploy` = `api-mode check --expect live --release` (no mock code, no `drop.mocks.sim`, not the local base), then `nginx -t` on render.mjs's output in nginx 1.27 (`scripts/nginx-syntax.mjs`).
+- **The real-backend smoke's journeys:**
+  - the live join in the app, with its amounts before the first bid;
+  - a cancelled drop's refunds through two dev admins, then the result, H1 and H2;
+  - the win on the server's clock and its claim in the app. The claim step no longer skips.
+- **`pnpm budgets`:**
+  - Lighthouse's observed TTI (`e2e/tti.ts`) under 4× CPU and Slow 3G or Lighthouse mobile;
+  - Home and Detail on the live build through nginx and drop-backend;
+  - the room's TTI and input-to-spinner on the mock build.
+- **F12b** keeps only devices, telebirr and the room over `wss:`.
+
+## Deviations
+- **The room's bids in the smoke go through the API, and its budgets run on the mock build.** A live build takes `wss:` tickets only (F12d SEC2, kept), and drop-backend's dev gateway hands out `ws:`. Agreed with the PM on 30 Nov.
+- **The budget on Slow 3G isn't met.** AC 2 allows the gap when it's named with its cause; the cause and the follow-ups are above.
+
+## Contract requests
+None. An optional one-line clarification (C2) is a follow-up.
+
+## Final verify and merge
+- `git merge main` (7e10cb4, F42): no conflicts. F42's template and strict style CSP: `nginx -t` OK on the merged live build. F12e's files weren't touched by the merge.
+- **`pnpm verify` at f02fe59** (11:11–11:21 EAT, under the lock, 27 GB free): exit 0.
+  - Check, build and size: all routes under 290 kB; the largest are `/drop/live` 284.51, `/drop` 284.34 and `/` 282.63 kB gzipped.
+  - Playwright: `[live]` 67 passed, `[static]` 919 passed, `[dev]` 2 passed. No flaky test.
+
 ## Review brief
 - **Release checks:**
   - `scripts/api-mode.mjs`: `resolveApiBase` runs before turbo (`https:` anywhere; `http:` only to this machine; `pnpm build:release` needs it set to `https:`), and `drop.mocks.sim` is among the live build's markers.
@@ -112,7 +139,7 @@ None of these is fixable here without an app or bundle change. They are follow-u
 | 1 | PASS | `pnpm smoke`: the live join, the cancel and the win and claim all pass on drop-backend, each seen red first. The claim step is the account's own award, so it no longer skips. The room's bids go through the API (see the gaps). |
 | 2 | PASS (with the gaps named) | the budgets table: the numbers, each miss with its cause (bytes, chained round trips, Detail's second read, the cold first tap), as follow-ups |
 | 3 | PASS | `nginx-syntax.test.mjs` (a bad conf), `predeploy` (a mock build), `resolveApiBase` and `build:release` (an `http:` base), the sim marker (a build with the sim): each runs from a script, each with its red case |
-| 4 | in progress | F12b's spec lists only devices and telebirr (312eec5); `pnpm verify` after the panel |
+| 4 | PASS | F12b's spec lists only devices, telebirr and the room over `wss:` (312eec5, 41bda98); the final `pnpm verify` green at f02fe59 (below); no BLOCKER or MAJOR open |
 
 ## Gaps
 - **The live room on the real backend:** not proven here.
