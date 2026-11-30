@@ -1,7 +1,7 @@
 ---
 id: F51
 title: "Sync contract 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (the bid log's \"(you)\", Report a problem's bids)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F48b (the PM, 30 Nov 2026); syncs after F50 (0.13.30) merges: one sync at a time
 depends_on: [F48b, F50]
 backend: [B23b]
