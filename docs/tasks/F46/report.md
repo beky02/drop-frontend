@@ -35,6 +35,14 @@
 | `pnpm build` + `pnpm size` | PASS: largest `/drop/live` 284.66, `/drop` 284.31 kB gzipped (limit 290) |
 | `pnpm build:mock` + the phase screens' e2e (phase-kind, live-room, home, drops, detail, info, live-demo) | PASS, 211 |
 
+## Final verify (HEAD 2aca23b5, main d948dc67 merged, under the lock)
+| check | result |
+|---|---|
+| `pnpm verify` | PASS (exit 0) |
+| `pnpm check` | turbo 30/30 (core-ts 179 incl. golden 12, live 237, api 1,691, ui 485, practice 137, miniapp 1,856); root 248 (S4: no failure this time); i18n, generated types, format, static export |
+| size-limit | PASS, 31 entries: largest `/drop/live` 284.71, `/drop` 284.44, `/` 282.64 kB gzipped (limit 290) |
+| Playwright | live 67, static 951 (phase-kind en and am among them), dev 2 |
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
