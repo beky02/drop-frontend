@@ -54,14 +54,14 @@
 | size | `pnpm size` | PASS, every route under 290 kB; the largest 284.55 kB (the diff adds a few lines, no dependency) |
 | this task's e2e | `playwright test --project=static e2e/connection-screens.spec.ts` | PASS, 12 tests (mock build); after the review fixes 12/12, then 24/24 with `--repeat-each=2` |
 | the areas' e2e | `… e2e/{detail,drops,home,my-drops,wait-room}.spec.ts` | PASS, 165 tests |
-| final | `pnpm verify` | (after review) |
+| final | `pnpm verify` (under the lock, after merging main 77124ad + fcc73e2) | PASS: unit 1,845 + 248, e2e 931 passed (none flaky) + 67 + 2, build, size |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | done | Twelve tests in `connection-screens.spec.ts`, one or more per scenario, and unit tests beside the fixes. Each was red first, or red with its rule broken (Tests proven). |
 | 2 | done | Frozen-clock assertions on Detail (2.5 s unchanged, `data-stale`, checked again after the screenshot) and Home (every live clock, cut off and offline). "Never left, not even for a moment" (every path recorded) on the waiting room and You're in, whose start passes inside the outage; the waiting room's button "Starts in 0:00". On Detail, Join live and See the result watched over the outage (never shown). Still paused while the end is unread. |
-| 3 | pending | the final `pnpm verify`; the panel (live-clock, quality, spec, design-match) |
+| 3 | done | the final `pnpm verify` green; the panel (live-clock, quality, spec, design-match): one MAJOR (S1) fixed, every MINOR fixed or a follow-up (Review findings) |
 
 ## Tests proven
 | test | how it went red |
@@ -126,6 +126,12 @@ Notes (no decision needed):
 - Timing: each outage lasts until the test ends it, and the reconnect waits allow 25 s (the client's backoff reaches 8 s
   steps). The spec runs in about 40 s. One full run on a loaded machine (load average 5, 9 minutes) failed 8 tests at
   the reconnect waits and two locators since fixed; the runs after it passed 12/12 and 24/24.
+
+## Follow-ups (for the PM's backlog)
+- The Drops page's live cards driven end to end (S6), cut off and offline.
+- One stale look across the app (design D2/D3): the panel's opacity, the mini clock's colour and weight, Me's "–:––",
+  and the phase chip dimming with the digits (ClockPanel, packages/ui), a design-system rule shared with F43's room.
+- Stale screenshots for My drops' mini clocks and Me's outbid button (design D4).
 
 ## Contract requests
 None.

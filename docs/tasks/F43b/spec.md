@@ -1,7 +1,7 @@
 ---
 id: F43b
 title: "Connection loss on the other live screens: the waiting room, Detail, Home's cards and You're in"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # the PM, 30 Nov 2026: split from F43 at its plan (lead's estimate 5–6 h for all twelve scenarios)
 depends_on: [F12f]
 frames: ["V2Waiting", "V2Detail", "V2Home", "V2Joined"]
