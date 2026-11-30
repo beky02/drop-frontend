@@ -83,6 +83,7 @@ F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-re
 | F41 | live-clock, quality, security, money, contract | MAJORs L1/Q1 (every exit took the code from the drop's read only: a pending or failed read left the room with no exit, You're in sent a failed read Home) | `a199017` and after on `task/F41-code-links` (to c227c11, merged f30f06b), each proven red then green; not re-reviewed. Re-review: live-clock on the exits by the page's own code (`useDropId()`, room, waiting room, You're in, bid log, claim), security on the old-link redirect (`e2e/old-links.spec.ts`), money on `resendKeyedWrite` callers |
 | F39 | design-match, quality, security, spec | MAJORs D1 (G4 off the board), D2 (G5 unscreened: not routed), Q1 (the two-line limit never proven) | `418a058` on `task/F39-release-gaps` (merged 4fbbfe6), each proven red then green; not re-reviewed. Re-review: design on G4/G6 and the kit's Skeleton, security on `deploy/nginx/render.mjs` (wildcards, `form-action`, mock-build refusal), quality on `checkScreen()`'s `centred()` and cut-off rules |
 | F42 | spec, quality, security, design-match, money, contract | MINORs only (money M1: G5's "nothing was charged" unvouched; security: a styled page through `render.mjs`) | `6ec97db` on `task/F42-release-polish` (merged 0d0a993), each proven red then green; not re-reviewed. Re-review: money on G5's vouched body and My drops' plurals, security on `render.mjs`'s style refusal and the CSP's `style-src-attr 'none'`, quality on `checkScreen()`'s containing-block rule |
+| F12e | spec, quality, money, live-clock, security, contract | MAJORs Q1 (the page budgets never checked the screen they measured), Q2 (the token refresh came after the long waits), Q3 ("Lighthouse mobile" used raw figures, not DevTools throttling) | `4bfcfa8`, `41bda98` on `task/F12e-laptop-release` (merged 4f3bb7b), each proven red then green; not re-reviewed. Re-review: quality on `e2e/live-backend.smoke.ts` and the budgets harness, security on `scripts/api-mode.mjs --release` and `scripts/nginx-syntax.mjs` (F12f) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -649,6 +650,14 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   routes that don't wait (contract C1), a non-JSON preferences body keeps its own detail (C2); `use-mark-read` and
   `use-photo-consent` resend a busy 503 too, if wanted; V1's G5 still offers "Watch live" (rule 11: goes with F04g);
   `/practice/live` +2.24 kB since F39's figures, not attributed; the build machine's disk at 99% (ENOSPC flakes).
+- [ ] **F12e's follow-ups (30 Nov 2026, `docs/tasks/F12e/report.md`):** the room on drop-backend over `wss:` once B27c
+  lands (the smoke's bids into the room, the room's budgets on the live build); **the Slow 3G budget** (TTI < 4 s: Home
+  11.3 s, Detail 15.9 s, the room 19.8 s on the mock build; Lighthouse mobile: Home 3.13 s, Detail 4.52 s, the room
+  8.87 s): ~345 KB over the wire and chained chunk waves, so a bundle change (BACKLOG §4 F12's bundle rows, the 48 KB
+  font off the critical path, the boot's reads earlier); Detail's second read (seed the drop's query from
+  `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
+  later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
+  shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
 - [ ] **F12d's follow-ups (29 Nov 2026, `docs/tasks/F12d/report.md`):** `useV1DropId` goes with the unrouted V1 Detail
   (F04g); a screenshot state for the room's Try again; the no-break space in the shared date formatter; Detail's clock
   from the drop read before the first pong; re-run the new sign-up contract check after the 0.13.26 sync (F30e).
