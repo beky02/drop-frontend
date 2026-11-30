@@ -30,7 +30,7 @@ is finished** (the owner, 29 Nov 2026).
 - **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
   the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
 - **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
-  with B27c beside it, then B22e, B23b, B23c (request 022), B25; B26b (phase names on real drops) if the owner adds it.
+  with B27c beside it, then B26b (phase names on real drops: the owner's yes), B22e, B23b, B23c (request 022), B25.
   Each version → a lane syncs, wires the screen from mocks to the server, extends the smoke.
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
@@ -56,6 +56,9 @@ Owner's notes:
   CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
+- **Owner's notes (30 Nov 2026, B26b):** "Yes, add B26b": relayed to drop-backend's PM; it runs right after B22f (phase
+  names on real drops: `Phase.kind` in `DropDetail`, the snapshot and the lobby; today a real drop shows only the reset
+  clause, no "Hot" or red "Last call").
 - **PM, 30 Nov 2026 (F12f):** merged into local main 6d3b5ee (not pushed), `pnpm check` green; its final verify passed at
   5d711d3 with F12e in (live 67, static 919, dev 2, no flaky). Every §1 row from F40 through F12e re-reviewed; F40's own
   row (missed by F12c) included; fixes: the room's resync ladder per spell, F40's SEC1 and F12e's SEC3 made whole, the
