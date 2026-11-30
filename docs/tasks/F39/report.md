@@ -42,6 +42,44 @@
 - Async tests: the live CSP tests wait for the heading and network idle before reading the violations.
 - Docs: the plan's Files, D1–D9 and the AC table match the code.
 
+## Automated gate
+| check | result |
+|---|---|
+| `pnpm check` | PASS (after the review fixes) |
+| live project after the fixes | PASS 65 (the 31 boot tests, the CSP's script-src test, the negative control, the 404 page, 31 routes under the CSP) |
+| full static run after the fixes | PASS 915 (every `checkScreen()` state under the two new rules, en and am) |
+| real nginx 1.27 (Docker, by hand) | `nginx -t` passed; each page's own hashes; the relative 301 (Headers above) |
+| **final `pnpm verify`** (main c3b371f merged, under the lock) | **PASS** at 418a058: check, build, size, live 65, static 915, dev 2; no flake |
+| size-limit vs main (F30e's verify, same main) | every route +0.20–0.25 kB (the shared states on the board: G4's rows and circle, the skeleton card); largest `/drop/live` 283.97 → 284.22 kB, `/drop` 284.08, `/` 282.63; all under 290 |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 | MET | `check-screen.spec.ts`: a cut-off label, an ellipsis, a clamp, a clip, a three-line button (exactly, "takes 3 lines"), a centred button, an icon over its label, a radio chip, a nav link and a tab fail; fitting text, two lines, scrollers, fixed and inline boxes, rows and cards pass (en, am); the final static run: 915 passed under the new rules |
+| 2 | MET | `scripts/nginx-conf.test.mjs` (29); `e2e/live-build.spec.ts` (every route under the rendered CSP, no violation; a negative control); the Headers section above |
+| 3 | MET | the screens below through `checkScreen()` en + am at 360 × 800; design-match's MAJORs fixed (G4) or settled (G5 not routed), not re-reviewed |
+| 4 | PARTIAL | `pnpm verify` green; sizes +0.20–0.25 kB per route, not "unchanged or smaller" (under the 290 kB budget): for the PM |
+
+## Screens
+`e2e/screenshots/<name>-{en,am}.png`, 360 × 800, from the final verify:
+
+| frame | state | screenshot | matches |
+|---|---|---|---|
+| States G1 card | Home loading, slow | `home-loading`, `home-slow` | the card (112 px well, two bars); Home keeps its slow line above (D8) |
+| States G3 | offline | `home-offline`, `wallet-offline`, … | yes (design-match) |
+| States G4 | payment failed | `topup-failed` | yes after D1: 56 px cross, start-aligned, Top-up and Balance rows; "Change amount" in link green (D6 follow-up) |
+| States G5 | joining closed | — | not routed in V2 (D8) |
+| States G6 | on a break, excluded | `limits-on-break`, `limits-excluded` | yes; the end box ringed (D4) |
+| States G7 | unreachable | `claim-unreachable` | yes; not centred vertically (D5 follow-up) |
+| generic error | read refused | `home-error` and the areas' `*-error` | yes (the G-states' layout, amber) |
+| V2MyDropsFinished | finished | `my-drops-finished` | the cancelled card's date under its chip, whole |
+
+## Deviations
+- AC 4: sizes grew 0.20–0.25 kB per route (the shared states moved to the board), all under the 290 kB budget.
+- G5 isn't on any routed screen (V1's Detail only); G2 isn't used (Home's V2 empty); Home's loading keeps its own
+  composition and its slow line above the cards (D8).
+- The script hashes are written into the rendered conf's `map $uri` block, not a separate include (D2).
+
 ## Headers (AC 2)
 Every location sends the same four (`deploy/nginx/README.md` has the deploy):
 
