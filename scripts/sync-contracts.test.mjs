@@ -642,11 +642,13 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(tables.operations).toMatchObject({ "PUT /awards/{dropId}/photo-consent": "B23c" });
     expect(tables.operations).not.toHaveProperty("GET /me/notifications");
     expect(tables.properties).not.toHaveProperty("Me.unreadNotifications");
-    // 0.13.21 wrote DROP_STARTING (B22c): its value mark is gone; B22b's two (B22f since 0.13.26's split) and B25's stay.
-    expect(tables.values).not.toHaveProperty("Notification.type.DROP_STARTING");
+    // 0.13.21 wrote DROP_STARTING (B22c) and 0.13.27 the inbox's last two (B22f: CLAIM_UPDATE, DEMO_CREDIT): their value
+    // marks are gone; B25's postpone values stay (F46).
+    for (const value of ["DROP_STARTING", "CLAIM_UPDATE", "DEMO_CREDIT"])
+      expect(tables.values).not.toHaveProperty(`Notification.type.${value}`);
     expect(tables.values).toMatchObject({
-      "Notification.type.CLAIM_UPDATE": "B22f",
-      "Notification.type.DEMO_CREDIT": "B22f",
+      "Notification.type.DROP_POSTPONED": "B25",
+      "AdminApproval.action.postpone": "B25",
     });
     // 0.13.26 served Me's four fields (B22d part 1): their marks are gone; stats and onboarding read B22e.
     for (const field of ["phoneMaskedOwn", "verification", "pendingClaim", "handleChangeableAt"])
