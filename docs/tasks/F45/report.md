@@ -23,7 +23,9 @@
 | check | command | result |
 |---|---|---|
 | smoke, red | `DROP_PORT_BASE=4173 pnpm smoke -g "F33: a new phone account"` with the amount + 1 | FAIL as meant: expected 100001, the server's row said 100000 |
+| smoke, red (H2's entry, after review) | `… -g "F33: a new phone account"` with the credit + 1 ETB | FAIL as meant: H2 showed "+ETB 1,000" (the bell and H3 checks passed before it) |
 | smoke, full | `make seed-drop`, then `DROP_PORT_BASE=4173 pnpm smoke` (drop-backend main 3b4d352, DEV_TLS=1) | PASS: 21 passed, 2 skipped (5.3 min). The two new rows and F29b on `wss:` tickets passed. Skipped by their existing conditions: the cancel step (no `SMOKE_ADMIN_TOKENS` minted) and F32b (no Seed_05 award on the first page of winners) |
+| smoke, full after review | `make seed-drop`, then `DROP_PORT_BASE=4173 pnpm smoke` at d0c893f | PASS: 21 passed, 2 skipped by the same conditions (5.4 min): "one DEMO_CREDIT row", "won DR-WW009 and claimed it…: one CLAIM_UPDATE row" |
 | lint + format (the smoke) | `eslint e2e/live-backend.smoke.ts`, `prettier --check` | PASS |
 | unit + lint + types + golden + i18n | `pnpm check` | PASS (miniapp 1,848, packages 248, practice 137) |
 | live build | `pnpm build` | PASS |
@@ -41,9 +43,30 @@
 |---|---|
 | "F33: a new phone account signs up…" (the DEMO_CREDIT row) | the expected amount + 1 santim: drop-backend's row (100,000) failed it |
 | "F12e: the live drop closes… the account won…" (the CLAIM_UPDATE row) | within the run: no row before the claim (asserted), one after (plan D6) |
+| the same F33 step, H2's entry (money M1) | the expected credit + 1 ETB: H2 showed "+ETB 1,000" |
 
 ## Review findings
-(after the panel)
+Five reviewers (spec, quality, money, contract-keeper, live-clock): all PASS, no BLOCKER or MAJOR.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| C1 / Q1 | contract, quality | MINOR | the bell compared with a separate `GET /me` read (a worker notice between two reads) | fixed in d0c893f: Home's own `/me` answer, at least the after-claim count |
+| L1 / C4 / Q6 | live-clock, contract, quality | MINOR | F29b counted refused ticket calls (401, 429, 503) | fixed in d0c893f: 200 tickets only |
+| L4 / Q6 | live-clock, quality | NOTE | a trusted dev CA makes F29b fail with a message blaming the app | fixed in d0c893f: the message names the certificate (F44) |
+| S1 / L2 / Q3 | spec, live-clock, quality | MINOR | the four "ws: tickets" comments not updated as D2 promised | fixed in d0c893f |
+| C5 | contract | NOTE | the smoke needs drop-backend 0.13.27+; the header said 0.13.5 | fixed in d0c893f (header); drop-backend main serves 0.13.28 |
+| Q2 | quality | MINOR | F32b skipped on any 429, under a "daily cap" reason | fixed in d0c893f: RATE_LIMITED only, with Retry-After; an options object |
+| Q4 / M2 | quality, money | MINOR | `lineOf`'s no-break-space reason was wrong; a string `hasText` folds spaces | fixed in d0c893f: removed |
+| Q5 | quality | MINOR | a hand-written `InboxRow` | fixed in d0c893f: `Schemas["Notification"]` |
+| M1 / Q8 | money, quality | MINOR | H2 checked the "Demo money" label, not the entry's amount | fixed in d0c893f: the row reads "+ETB 1,000" (proven red with +1 ETB) |
+
+Notes (no decision needed):
+- L3 (live-clock): the placeholder is checked at one moment after the second ticket; a fallback starting seconds later
+  wouldn't be seen (the old wait had the same limit). F44 rewrites this step.
+- C2 (contract): DEMO_CREDIT unread isn't written in 0.13.27's text for that type; the smoke keeps asserting it (D7).
+- C3: the smoke imports the generated types now (Q5).
+- S2, S3 (spec): CLAIM_UPDATE's red is the in-run before/after (D6); D3's skip read, not run.
+- Q7 (quality): the unread accounting holds on row ids; OUTBID's in-place updates counted.
 
 ## Gaps
 - The smoke isn't in `pnpm verify` (it needs drop-backend running); its runs are recorded above.
