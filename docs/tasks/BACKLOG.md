@@ -257,6 +257,8 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
+- [ ] **→ [F45](F45/spec.md): sync 0.13.27** (drop-backend main a9e0d75, B22f): the inbox's CLAIM_UPDATE `{status}` and
+  DEMO_CREDIT `{amountSantim}` rows are served (not breaking; the marks table keeps only DROP_POSTPONED for B25).
 - [x] **→ F30e: sync 0.13.26** (done, merged 6774cc2) (drop-backend main 1cfb168, B22d part 1): `Me` gains `phoneMaskedOwn`, `verification`,
   `pendingClaim`, `handleChangeableAt` (required); `PATCH /me/preferences` opt-outs without consent, order 422 → 403 →
   429. B22e (stats, onboarding, homeChecklistHidden) and B22f (CLAIM_UPDATE, DEMO_CREDIT) still to come.

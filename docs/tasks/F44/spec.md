@@ -3,7 +3,7 @@ id: F44
 title: "The live room on drop-backend over wss: the smoke's bids through the room, its states on the real server"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # or whichever lane frees first (the PM, 30 Nov 2026)
-depends_on: [F12e] # drop-backend B27c merged (d121b8d, no contract bump); its stack restarted with DEV_TLS=1
+depends_on: [F12e, F45] # both edit the smoke; drop-backend B27c merged (d121b8d, no contract bump); its stack restarted with DEV_TLS=1
 frames: ["V2Live"]
 touches_money: true # the bid's fee and the balance after it, on the real server
 touches_live: true
