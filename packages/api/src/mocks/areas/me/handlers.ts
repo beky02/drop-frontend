@@ -1,4 +1,5 @@
 import type { HttpHandler } from "msw";
+import type { components } from "../../../schema";
 import { problemResponse, serve } from "../../respond";
 import { badAmount, type HandlerKit } from "../kit";
 import { DAY } from "../sample";
@@ -7,6 +8,8 @@ import { handleReason, heldByAnother } from "../auth/store";
 import { unreadCount } from "../notifications/store";
 import { hideChecklist, myDropsPage, otherHandles, pendingClaimOf, renameLocked } from "./store";
 import type { OPERATIONS } from "./operations";
+
+type S = components["schemas"];
 
 const BREAKS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY } as const;
 
@@ -70,6 +73,8 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
     return null;
   };
   ctx.before.set("PATCH /me/preferences", preferencesRefusal);
+  /** `Me.stats`, or none where a test took it away (an API before 0.13.29). */
+  const storedStats = (): S["Me"]["stats"] | undefined => (db().me as Partial<S["Me"]>).stats;
   return {
     "GET /me": http.get("/me", (info) =>
       // consentRequired is derived as served, so a test that sets consentVersion directly still sees it right.
@@ -85,6 +90,16 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
             Date.parse(db().me.handleChangeableAt) > now().getTime()
               ? db().me.handleChangeableAt
               : now().toISOString(),
+          // 0.13.29 (B22e): "you joined a drop" is `stats.dropsJoined` > 0, worked out as it answers, never a stored
+          // copy (F47b, review Q3). A /me without onboarding or stats (a test's older API) keeps what it has.
+          ...(db().me.onboarding && storedStats()
+            ? {
+                onboarding: {
+                  ...db().me.onboarding,
+                  dropJoined: storedStats()!.dropsJoined > 0,
+                },
+              }
+            : {}),
         }),
       ),
     ),

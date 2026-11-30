@@ -104,6 +104,7 @@ async function reach(
       if (first) {
         // A first visit: no drop joined yet (review D2), so no Your drops and every card offers to join.
         db.me.onboarding = { dropJoined: false, checklistHidden: false };
+        db.me.stats = { ...db.me.stats, dropsJoined: 0 }; // GET /me derives dropJoined from it (0.13.29; F47b)
         for (const id of Object.keys(db.myDrops)) delete db.myDrops[id];
       }
       if (returning) {

@@ -49,6 +49,7 @@ const keysSent = (sent: { path: string; headers: string }[]) =>
 
 async function open(options: Parameters<typeof openScreen>[1] = {}) {
   mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+  mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: 0 }; // a first visit (GET /me derives dropJoined, F47b)
   // As the live build runs it (no mock-build gate): since 0.13.29 nothing marks the patch's field (F47, review Q2).
   const screenOpen = await openScreen((deps) => <Slot {...deps} />, options);
   expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();

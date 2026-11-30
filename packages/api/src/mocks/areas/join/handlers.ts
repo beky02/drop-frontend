@@ -40,16 +40,12 @@ async function bodyOf(
 }
 
 /**
- * `Me.stats.dropsJoined` counts each registration and `Me.onboarding.dropJoined` is "> 0" (0.13.29, B22e): a join adds
- * one, leaving before the start takes it back (a refunded drop stays counted).
+ * `Me.stats.dropsJoined` counts each registration (0.13.29, B22e): a join adds one, leaving before the start takes it
+ * back (a refunded drop stays counted). GET /me works out `onboarding.dropJoined` from it (F47b). Never below 0: a test
+ * may seed counts its registrations don't match.
  */
-function countRegistration(
-  me: { stats: S["Me"]["stats"]; onboarding: S["Me"]["onboarding"] },
-  by: 1 | -1,
-) {
-  const dropsJoined = Math.max(0, me.stats.dropsJoined + by);
-  me.stats = { ...me.stats, dropsJoined };
-  me.onboarding = { ...me.onboarding, dropJoined: dropsJoined > 0 };
+function countRegistration(me: { stats: S["Me"]["stats"] }, by: 1 | -1) {
+  me.stats = { ...me.stats, dropsJoined: Math.max(0, me.stats.dropsJoined + by) };
 }
 
 export function createHandlers({ ctx, http, db, now }: HandlerKit) {

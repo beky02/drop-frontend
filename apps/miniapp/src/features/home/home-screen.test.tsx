@@ -126,9 +126,12 @@ describe("V2 Home (F26a)", () => {
     expect(names.join(" ")).not.toContain("Later Watch");
   });
 
-  it("a first visit shows Get started above Your drops and the stories", async () => {
+  it("a first visit shows Get started above the stories", async () => {
     await openHome((mock) => {
+      // A first visit has no drop joined (0.13.29: dropJoined is stats.dropsJoined > 0; F47b), so no Your drops either.
       mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+      mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: 0 };
+      for (const id of Object.keys(mock.db.myDrops)) delete mock.db.myDrops[id];
     });
     expect(screen.getByRole("heading", { name: "Get started" })).toBeInTheDocument();
   });
