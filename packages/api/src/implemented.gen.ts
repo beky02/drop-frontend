@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.26) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.28) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -32,13 +32,13 @@ export const NOT_IMPLEMENTED = {
   properties: {
     "AdminApproval.startAt": "B25",
     "AdminDropRow.postponedFromStartAt": "B25",
+    "AdminPhase.kind": "B26c",
     "Claim.showDeliveryPhoto": "B23c",
     "DropSummary.postponedFromStartAt": "B25",
     "Me.onboarding": "B22e",
     "Me.stats": "B22e",
     "MyDropState.bids": "B23b",
     "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "B23c",
-    "Phase.kind": "B26b",
     "Preferences.homeChecklistHidden": "B22e",
     "PreferencesPatch.homeChecklistHidden": "B22e",
   },
@@ -48,8 +48,6 @@ export const NOT_IMPLEMENTED = {
    */
   values: {
     "AdminApproval.action.postpone": "B25",
-    "Notification.type.CLAIM_UPDATE": "B22f",
-    "Notification.type.DEMO_CREDIT": "B22f",
     "Notification.type.DROP_POSTPONED": "B25",
   },
   /** A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`. */
@@ -58,8 +56,6 @@ export const NOT_IMPLEMENTED = {
   wsDefs: {},
   /** A WS property: `ws:snapshot.maxBids`, `ws:snapshot.phase.kind`. */
   wsProperties: {
-    "ws:lobbyFields.phase.kind": "B26b",
-    "ws:phase.kind": "B26b",
     "ws:postponed.postponedFromStartAt": "B25",
     "ws:postponed.startAt": "B25",
   },
@@ -71,7 +67,7 @@ export const NOT_IMPLEMENTED = {
 export const PENDING = [
   {
     at: "AdminDropCreate",
-    task: "B26b",
+    task: "B26c",
     change:
       "phases take a kind (1–5 phases, the last FINAL or LAST); fromS and resetS get upper caps",
   },
@@ -82,7 +78,7 @@ export const PENDING = [
   },
   {
     at: "AdminDropCreate.maxDurationS",
-    task: "B26b",
+    task: "B26c",
     change: "removed: admin create refuses maxDurationS",
   },
   {
@@ -97,7 +93,7 @@ export const PENDING = [
   },
   {
     at: "DropDetail.maxDurationS",
-    task: "B26b",
+    task: "B26c",
     change: "always null",
   },
   {

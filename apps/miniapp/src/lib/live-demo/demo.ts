@@ -14,7 +14,6 @@ import {
   type DemoRoomName,
 } from "@drop/live/testing";
 import { alignMock } from "./align";
-import { withKinds } from "./phase-kinds";
 
 /** Every 409 the bid can get, from the mock's copy of the contract (a contract sync updates the list). */
 export const BID_CODES = OPERATIONS["POST /drops/{dropId}/bids"].errors[409];
@@ -47,14 +46,14 @@ export type PanelRoomName = DemoRoomName | "last-call";
 export const PANEL_ROOMS: readonly PanelRoomName[] = [...DEMO_ROOMS, "last-call"];
 
 /** Last call's own phase (B26 LAST): from 2,740 s, each bid back to 0:10 — the final room's moment, a fifth phase. */
-const LAST_PHASE = { fromS: DEMO_FINAL_S - 10, resetS: 10 };
+const LAST_PHASE = { fromS: DEMO_FINAL_S - 10, resetS: 10, kind: "LAST" as const };
 
 /** Others' handles for a feed the user isn't leading: the newest row (the last) is the leader's (as `not-yet`). */
 const OTHERS = ["Meron_19", "Abel_77", "Hana_8"] as const;
 
 /**
  * The Last call room: the final room with a fifth phase, LAST at 0:10, its full 0:10 on the clock and nothing after
- * it (the kinds come with `withKinds`: the five defaults). The board's outbid Last call: Meron_19 leads, and the
+ * it (the kinds come with the stories' samples: the five defaults). The board's outbid Last call: Meron_19 leads, and the
  * snapshot agrees with the user's `you` (not the leader), so the room never shows the two answers disagreeing
  * (review D1).
  */
@@ -91,8 +90,8 @@ function lastCallRoom(options: Parameters<typeof demoRoom>[1]): DemoRoom {
 }
 
 /**
- * An event in the Last call room keeps its phase (review C1/L3/Q1): the stories' events know four phases, so a bid
- * would put the room back in FINAL at 0:30. Each bid there stays in LAST and puts the clock back to 0:10.
+ * An event in the Last call room keeps its phase (review C1/L3/Q1): the stories' events put LAST at 3600 s, after this
+ * room's own LAST, so a bid would put the room back in FINAL at 0:30. Each bid there stays in LAST and puts the clock back to 0:10.
  */
 function inLastCall(messages: DropMessage[], nowMs: number): DropMessage[] {
   return messages.map((message) =>
@@ -214,14 +213,7 @@ export function createLiveDemo({
   const place = (name: PanelRoomName) => {
     const options = { dropId, nowMs: now(), after: Math.max(sentSeq ?? 0, seqFloor()) };
     const built = name === "last-call" ? lastCallRoom(options) : demoRoom(name, options);
-    const chosen = {
-      name,
-      ...built,
-      // The snapshot's phases with the contract's kinds (B26): the V2 room names phases by kind only (F28a).
-      messages: built.messages.map((message) =>
-        message.type === "snapshot" ? { ...message, phases: withKinds(message.phases) } : message,
-      ),
-    };
+    const chosen = { name, ...built };
     room = chosen;
     realign(chosen);
     return chosen;

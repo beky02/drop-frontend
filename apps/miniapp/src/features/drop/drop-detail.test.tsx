@@ -128,6 +128,29 @@ describe("Detail's join sheet (F27b)", () => {
     );
   });
 
+  /** Detail's lobby (not joined) with the server's phase as given. */
+  const lobbyWith = async (phase: { index: number; kind: "LAST" | null; resetS: number }) => {
+    fake = createFakeLive();
+    const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2200_000 });
+    serve(fake, galaxy, [story.lobby(100, 2200, { phase })]);
+    return open(`code=${dropCode(galaxy)}`, (mock) => {
+      delete mock.db.myDrops[galaxy];
+    });
+  };
+
+  it("the lobby's phase word is its kind's, never the index's: phase 1 named LAST is Last call, in red (F46 AC 2)", async () => {
+    await lobbyWith({ index: 1, kind: "LAST", resetS: 10 });
+    expect(document.querySelector("[data-panel]")).toHaveAttribute("data-panel", "final");
+    expect(screen.getByRole("main").textContent).toMatch(/Last call/);
+  });
+
+  it("a null kind in the lobby (a 6–8-phase drop, 0.13.28): no word, no red, the clock still there (F46 AC 2)", async () => {
+    await lobbyWith({ index: 2, kind: null, resetS: 60 });
+    expect(document.querySelector("[data-panel]")).toHaveAttribute("data-panel", "normal");
+    expect(screen.getByRole("main").textContent).not.toMatch(/Warm-up|Heating|Hot|Final|Last call/);
+    expect(document.querySelector("[data-digits]")).not.toBeNull();
+  });
+
   it("a live join lands in the room with the 201's amount in the toast, and no sheet (F27 AC 7)", async () => {
     const { mock } = await open(`code=${dropCode(galaxy)}&sheet=join`, (mock) => {
       delete mock.db.myDrops[galaxy];

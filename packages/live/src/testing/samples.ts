@@ -26,11 +26,26 @@ import type {
  * socket's deadlines and the 201's agree past 60 min (F25b, live-clock L4): "Last call" LAST at 0:10 from 3600 s.
  */
 export const SAMPLE_PHASES = [
-  { fromS: 0, resetS: 300 },
-  { fromS: 1200, resetS: 180 },
-  { fromS: 2100, resetS: 60 },
-  { fromS: 2700, resetS: 30 },
-  { fromS: 3600, resetS: 10 },
+  { fromS: 0, resetS: 300, kind: "WARMUP" },
+  { fromS: 1200, resetS: 180, kind: "HEATING" },
+  { fromS: 2100, resetS: 60, kind: "HOT" },
+  { fromS: 2700, resetS: 30, kind: "FINAL" },
+  { fromS: 3600, resetS: 10, kind: "LAST" },
+] as const;
+
+/**
+ * A drop of six phases (0.13.28): admin create accepts 6–8 until B26c, and such a drop's phases all come with `kind: null`
+ * (no phase word, no red). The same clock rules: resets never increasing, the last at 0:10.
+ * A snapshot's `phases` override only: `liveStory` still works out every message's phaseIndex and resetS from
+ * `SAMPLE_PHASES`, which has no phase at 3300 s, so script nothing on it past 3300 s (review L1).
+ */
+export const SAMPLE_PHASES_UNNAMED = [
+  { fromS: 0, resetS: 300, kind: null },
+  { fromS: 1200, resetS: 180, kind: null },
+  { fromS: 2100, resetS: 60, kind: null },
+  { fromS: 2700, resetS: 30, kind: null },
+  { fromS: 3300, resetS: 20, kind: null },
+  { fromS: 3600, resetS: 10, kind: null },
 ] as const;
 
 export const SAMPLE_LADDER_SANTIM = [200, 300, 500, 800, 1000, 1500, 2000, 2500, 3000, 4000];
@@ -106,7 +121,7 @@ export function liveStory({
       pausedAt: null,
       phase: {
         index,
-        kind: (["WARMUP", "HEATING", "HOT", "FINAL", "LAST"] as const)[index] ?? "LAST",
+        kind: SAMPLE_PHASES[index]?.kind ?? null, // the drop's own kind (0.13.28), as the server sends it
         resetS,
       },
       nextPhaseAt: next ? at(next.fromS) : null,

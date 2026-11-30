@@ -83,8 +83,9 @@ function followed() {
 const panel = (id: string) =>
   document.querySelector(`[data-drop="${id}"] [data-panel]`)?.getAttribute("data-panel");
 
-async function openCards(ids = IDS) {
+async function openCards(ids = IDS, devTools = true) {
   const room = await renderLiveRoom(fake, {
+    devTools,
     copy: "all",
     route: () => (
       <LiveSlotsProvider>
@@ -231,5 +232,39 @@ describe("live cards on one connection (F26a AC4)", () => {
     screenArea.show(IDS.slice(0, 4));
     await openCards(IDS.slice(0, 4));
     expect(kinds.map((_, i) => panel(IDS[i]!))).toEqual(["normal", "final", "final", "normal"]);
+  });
+
+  it("a null kind (a 6–8-phase drop, 0.13.28): no phase word and no red, never a name from the index (F46 AC 2)", async () => {
+    fake = createFakeLive();
+    const story = liveStory({ dropId: IDS[0]!, startedAtMs: fake.serverNow() - AT * 1000 });
+    // The sixth phase: index 5, whose index would say LAST (or nothing) in V1's names.
+    serve(fake, IDS[0]!, [story.lobby(100, AT, { phase: { index: 2, kind: null, resetS: 60 } })]);
+    screenArea.show([IDS[0]!]);
+    await openCards([IDS[0]!]);
+    const card = document.querySelector(`[data-drop="${IDS[0]}"]`)!;
+    expect(panel(IDS[0]!)).toBe("normal");
+    expect(card.querySelector("[data-digits]")).not.toBeNull(); // the clock still runs
+    expect(card.textContent).not.toMatch(/Warm-up|Heating|Hot|Final|Last call/);
+  });
+
+  it("a word, then a tick with no kind: the word goes; the last one seen is never kept on a live clock (F46, lead's fold 6)", async () => {
+    fake = createFakeLive();
+    const story = liveStory({ dropId: IDS[0]!, startedAtMs: fake.serverNow() - AT * 1000 });
+    serve(fake, IDS[0]!, [story.lobby(100, AT, { phase: { index: 2, kind: "HOT", resetS: 60 } })]);
+    screenArea.show([IDS[0]!]);
+    // A production build (no contract validator) takes the tick as it comes, kind missing.
+    await openCards([IDS[0]!], false);
+    const card = () => document.querySelector(`[data-drop="${IDS[0]}"]`)!;
+    expect(card().textContent).toMatch(/Hot/);
+    // During a deploy a tick may come without its phase's kind (review C2: null is only a 6–8-phase drop's).
+    const missing = { index: 3, resetS: 30 } as unknown as {
+      index: number;
+      kind: null;
+      resetS: number;
+    };
+    act(() => fake.push(story.lobbyTick(101, AT + 1, { phase: missing })));
+    await run(500);
+    expect(card().textContent).not.toMatch(/Hot/);
+    expect(card().querySelector("[data-digits]")).not.toBeNull();
   });
 });

@@ -1,8 +1,8 @@
 "use client";
 
 // The bid bar's phase line and the `phase.soon` banner (F28a; boards.md §7.1, F1). Phases are words keyed on
-// `Phase.kind` (design-spec §2.5), never on the index: no kind (B26 not served) → no word, only the reset clause, and
-// no red. Red for FINAL and LAST only. Every time through core-ts with the server's offset (rule 4).
+// `Phase.kind` (design-spec §2.5), never on the index: a null kind (a 6–8-phase drop, 0.13.28) or a missing one (a
+// deploy) → no word, only the reset clause (its first letter capital, a style: no new copy), and no red. Red for FINAL and LAST only. Every time through core-ts with the server's offset (rule 4).
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import type { PhaseAnnouncement, Snapshot } from "@drop/live";
 import { useT } from "@drop/i18n";
@@ -24,7 +24,7 @@ const WORDS = {
 export function phaseKindOf(
   snapshot: Pick<Snapshot, "phases"> | null,
   index: number | null,
-  dropPhases: readonly { kind?: PhaseKind }[] | null = null,
+  dropPhases: readonly { kind?: PhaseKind | null }[] | null = null,
 ): PhaseKind | null {
   if (index === null) return null;
   return snapshot?.phases[index]?.kind ?? dropPhases?.[index]?.kind ?? null;
@@ -39,7 +39,7 @@ export function PhaseLine({ kind, resetS }: { kind: PhaseKind | null; resetS: nu
   return (
     <p
       data-phase={kind ?? undefined}
-      className={`text-center text-caption font-semibold ${red ? "text-red-text" : "text-text-3"}`}
+      className={`text-center text-caption font-semibold ${red ? "text-red-text" : "text-text-3"} ${kind ? "" : "first-letter:uppercase"}`}
     >
       {kind ? `${common(WORDS[kind])} · ${clause}` : clause}
     </p>
