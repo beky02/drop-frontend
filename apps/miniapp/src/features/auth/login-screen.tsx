@@ -72,7 +72,8 @@ export function LoginScreen(deps: LocaleDeps) {
     const reads = signInWait(left.ms ?? 0);
     return "minutes" in reads && left.ms !== null
       ? t(key, { minutes: reads.minutes })
-      : t(`${key}Seconds`, { time: left.text });
+      : // reads "auth.phRateLimitedSeconds", "auth.otpLockedSeconds"
+        t(`${key}Seconds`, { time: left.text });
   };
   const tt = useT();
   const locale = useLocale() as Locale;
