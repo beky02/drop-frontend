@@ -1,11 +1,11 @@
 ---
 id: F50
 title: "Sync contract 0.13.30 (drop-backend B23c): the delivery-photo consent on the server, the winners' \"Delivered\" pill"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # the PM, 30 Nov 2026: before F49 (both edit the smoke; the sync first)
 depends_on: [F48] # the lane's order; its smoke step after F47b merges
 backend: [B23c]
-frames: ["V2Claim", "V2Winners", "V2Home"]
+frames: ["E3Status", "V2Winners", "V2Home"] # H6 is drawn in E3Status (no V2Claim; plan D1)
 touches_money: false
 touches_live: false
 touches_ui: true # the Delivered pill on winner cards (existing word)
