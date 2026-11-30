@@ -119,7 +119,7 @@ export async function openRoom(
  * The browser mock as the room's server state has it (one server in production): the user's bids in the Galaxy A17,
  * Meron_19 leading, and the next bid's seq after the room's 3411.
  */
-async function alignMock(page: Page, { bidsUsed }: { bidsUsed: number }) {
+export async function alignMock(page: Page, { bidsUsed }: { bidsUsed: number }) {
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
   await page.evaluate(
     ({ drop, bidsUsed }) => {
