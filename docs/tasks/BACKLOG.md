@@ -257,8 +257,10 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
-- [ ] **→ [F45](F45/spec.md): sync 0.13.27** (drop-backend main a9e0d75, B22f): the inbox's CLAIM_UPDATE `{status}` and
-  DEMO_CREDIT `{amountSantim}` rows are served (not breaking; the marks table keeps only DROP_POSTPONED for B25).
+- [ ] **→ [F46](F46/spec.md): sync 0.13.27 + 0.13.28** (drop-backend main b85a3b8; B22f: the inbox's CLAIM_UPDATE `{status}`
+  and DEMO_CREDIT `{amountSantim}` rows, proven on the real server by [F45](F45/spec.md); B26b part 1: `kind` required and
+  nullable on `Phase`, the WS snapshot's phases and the lobby's phase, null only for a 6–8-phase drop or missing during a
+  deploy). Not breaking. B26c (admin create with kinds) is held with the admin console.
 - [x] **→ F30e: sync 0.13.26** (done, merged 6774cc2) (drop-backend main 1cfb168, B22d part 1): `Me` gains `phoneMaskedOwn`, `verification`,
   `pendingClaim`, `handleChangeableAt` (required); `PATCH /me/preferences` opt-outs without consent, order 422 → 403 →
   429. B22e (stats, onboarding, homeChecklistHidden) and B22f (CLAIM_UPDATE, DEMO_CREDIT) still to come.
