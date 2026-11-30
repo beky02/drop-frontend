@@ -103,7 +103,7 @@ describe("A4 (F33 AC 5)", () => {
     await typeName("Abebe_7");
     await screen.findAllByText("This nickname is free");
     expect(create()).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(screen.getByRole("switch", { name: /SMS reminders/ })); // off
+    fireEvent.click(screen.getByRole("switch", { name: /SMS notices/ })); // off
     tick();
     expect(create()).not.toHaveAttribute("aria-disabled");
     fireEvent.click(create());
@@ -123,7 +123,15 @@ describe("A4 (F33 AC 5)", () => {
     expect(signupTokenHolder.get()).toBeNull();
   });
 
-  it("SMS reminders are on unless switched off", async () => {
+  it("the SMS switch: the owner's lines (money-copy §9, 30 Nov 2026), as its name and description (F47)", async () => {
+    await open();
+    const sms = await screen.findByRole("switch", { name: "SMS notices" });
+    expect(sms).toHaveAccessibleDescription(
+      "A reminder before a drop you joined starts, and its result or any change to its time. Wins and money always come by SMS.",
+    );
+  });
+
+  it("SMS notices are on unless switched off", async () => {
     const { sent } = await open();
     await typeName("Abebe_7");
     await screen.findAllByText("This nickname is free");

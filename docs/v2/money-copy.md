@@ -283,8 +283,8 @@ luck, jackpot, win big.
 | `notifications.outbid` | {handle} outbid you on {product} · Bid back · ETB {fee} | በ{product} ጨረታ በ{handle} ተበልጠዋል · መልሰው ይጫረቱ · ETB {fee} | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | 02-rules §14 (en only); am passive, no gendered verb about the other player. TODO(am-review) |
 | `notifications.refund` | {product} drop was cancelled · ETB {refund} is back in your balance | የ{product} ጨረታ ተሰርዟል · ETB {refund} ወደ ቀሪ ሂሳብዎ ተመልሷል | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | in-app + SMS; the handoff says "in your wallet", drafted as "balance" to match the result screen |
 | `notifications.topup` | ETB {amount} added to your wallet · telebirr | ETB {amount} ወደ ዋሌትዎ ገብቷል · telebirr | pending | phase 2 only (no top-ups in phase 1) |
-| `auth.smsLabel` | SMS notices | (drafted by F47) | approved en (the owner, 30 Nov 2026); am to the native review | was "SMS reminders"; B22e: the switch covers the T−15 reminder and the result and cancel notices that aren't about money or a win |
-| `auth.smsSub` | A reminder before a drop you joined starts, and its result or any change to its time. Wins and money always come by SMS. | (drafted by F47) | approved en (the owner, 30 Nov 2026); am to the native review | was "A text before a drop you joined starts"; money and win notices go by SMS regardless (B22e) |
+| `auth.smsLabel` | SMS notices | የSMS ማሳወቂያዎች | approved en (the owner, 30 Nov 2026); am to the native review | was "SMS reminders"; B22e: the switch covers the T−15 reminder and the result and cancel notices that aren't about money or a win TODO(am-review): drafted by F47 for the native review |
+| `auth.smsSub` | A reminder before a drop you joined starts, and its result or any change to its time. Wins and money always come by SMS. | የተቀላቀሉት ጨረታ ከመጀመሩ በፊት ማስታወሻ፣ ውጤቱና የሰዓቱ ማንኛውም ለውጥ። የማሸነፍና የገንዘብ መልዕክቶች ሁልጊዜ በSMS ይመጣሉ። | approved en (the owner, 30 Nov 2026); am to the native review | was "A text before a drop you joined starts"; money and win notices go by SMS regardless (B22e) TODO(am-review): drafted by F47 for the native review |
 
 The postpone inbox row and SMS are in §8.
 
