@@ -34,7 +34,8 @@ is finished** (the owner, 29 Nov 2026).
   Each version → a lane syncs, wires the screen from mocks to the server, extends the smoke.
 - **Now, lane A:** [F43](F43/spec.md): every connection-loss scenario end to end on the fake live server (the room,
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
-  offline Retry (M, ~2.5–3 h). Lane B: waits for drop-backend's next contract.
+  offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
+  Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
@@ -369,7 +370,8 @@ Owner's notes:
 | [F12e](F12e/spec.md) | F12b's part without a device: the real-backend journeys, the budgets under a low-end profile, release checks in scripts (lane A) | — | F12d, F39, F41 | done |
 | [F42](F42/spec.md) | Release polish: a strict style CSP, the last busy resends, the States board's leftovers, clock-free tests (lane B) | States, F3HowItWorks, E1Confirm, G7Unreachable | F39, F41 | done |
 | [F12f](F12f/spec.md) | The second combined re-review: BACKLOG §1's rows after F40, the last pass before real users (lane B) | — | F42 | done |
-| [F43](F43/spec.md) | Every connection-loss scenario, end to end: what each live screen shows while cut off and how it catches up (lane A) | V2Live, V2Waiting, V2Detail, V2Home, States | F12f | todo |
+| [F43](F43/spec.md) | Connection loss in the live room, end to end (scenarios 1–8) and the offline and 4409 Retry (lane A; split at its plan) | V2Live, States | F12f | in_progress |
+| [F43b](F43b/spec.md) | Connection loss on the other live screens: the waiting room, Detail, Home's cards, You're in (F43's 9–12; lane B) | V2Waiting, V2Detail, V2Home, V2Joined | F12f | todo |
 
 ## Backlog
 
