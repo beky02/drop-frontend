@@ -83,7 +83,7 @@ function Explained({ terms, practiceReady }: { terms: DefaultDrop; practiceReady
         <Step n={3} title={t("s3")} body={t("s3b")}>
           <ul className="mt-s-3 grid auto-cols-fr grid-flow-col gap-s-2 text-caption text-text-2 tabular-nums">
             {phases.map((phase) => (
-              <li key={phase.kind} data-kind={phase.kind}>
+              <li key={phase.fromS} data-kind={phase.kind ?? undefined}>
                 {/* The last phases in red, by kind, never by place (design-spec §2.5): FINAL and LAST. */}
                 <span
                   aria-hidden="true"

@@ -24,7 +24,6 @@ import type {
 import { SAMPLE_PHASES } from "@drop/live/testing";
 import { alignMock } from "./align";
 import type { FakeLiveControl } from "./demo";
-import { demoKindAt, withKinds } from "./phase-kinds";
 
 export type SimSpeed = "fast" | "real";
 export type SimStage = "scheduled" | "live" | "closed";
@@ -34,16 +33,16 @@ export const SIM_DROP = FIXTURE_IDS.galaxy;
 
 /**
  * Fast: a drop of about 1½–2 minutes (plan G2) in the contract's five phases (B26; F25b): resets never increasing and
- * at least 10 s, the last a LAST at 0:10 (`withKinds` names them WARMUP, HEATING, HOT, FINAL, LAST). Real: the stories'
- * phases.
+ * at least 10 s, the last a LAST at 0:10, each with its kind (0.13.28: WARMUP, HEATING, HOT, FINAL, LAST). Real: the
+ * stories' phases.
  */
 export const SIM_PHASES: Record<SimSpeed, readonly Phase[]> = {
   fast: [
-    { fromS: 0, resetS: 20 },
-    { fromS: 30, resetS: 15 },
-    { fromS: 60, resetS: 12 },
-    { fromS: 80, resetS: 10 },
-    { fromS: 95, resetS: 10 },
+    { fromS: 0, resetS: 20, kind: "WARMUP" },
+    { fromS: 30, resetS: 15, kind: "HEATING" },
+    { fromS: 60, resetS: 12, kind: "HOT" },
+    { fromS: 80, resetS: 10, kind: "FINAL" },
+    { fromS: 95, resetS: 10, kind: "LAST" },
   ],
   real: SAMPLE_PHASES,
 };
@@ -143,8 +142,8 @@ export function snapshotOf(db: MockDb, dropId: string, view: RoomView, nowMs: nu
     phaseIndex: startedAtMs === null ? null : phaseIndex(elapsedMs, view.phases),
     resetS: startedAtMs === null ? null : resetSeconds(elapsedMs, view.phases),
     nextPhaseAt: next === null ? null : iso(next),
-    // With the contract's kinds (B26), as its lobby: the V2 room names phases by kind only.
-    phases: withKinds(view.phases),
+    // Each with its kind (0.13.28), as the server sends them: the V2 room names phases by kind only.
+    phases: [...view.phases],
     ladderSantim: [...drop.ladderSantim],
     maxBids: drop.ladderSantim.length,
     entryFeeSantim: drop.entryFeeSantim,
@@ -219,8 +218,8 @@ export function lobbyOf(
     pausedAt: snapshot.pausedAt ?? null,
     phase: {
       index,
-      // The last phase is FINAL; the ones before it in order (B26's `kind`).
-      kind: view.phases[index]?.kind ?? demoKindAt(index, view.phases.length),
+      // The drop's own kind for this phase (0.13.28); null stays null (a 6–8-phase drop has no phase word).
+      kind: view.phases[index]?.kind ?? null,
       resetS: snapshot.resetS ?? view.phases[index]?.resetS ?? 0,
     },
     nextPhaseAt: snapshot.nextPhaseAt,

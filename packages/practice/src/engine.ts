@@ -79,7 +79,7 @@ export function createPracticeRound(options: PracticeOptions): PracticeRound {
     status: "intro",
     deadlineMs: null,
     resetS: phases[phaseIndex(startAtS * 1000, phases)]!.resetS,
-    phaseKind: phases[phaseIndex(startAtS * 1000, phases)]!.kind,
+    phaseKind: phases[phaseIndex(startAtS * 1000, phases)]!.kind ?? undefined,
     bids: [],
     leader: null,
     myBidsLeft: maxBids,
@@ -97,7 +97,7 @@ export function createPracticeRound(options: PracticeOptions): PracticeRound {
   const phaseAt = (nowMs: number) => {
     const elapsed = nowMs - startedAtMs;
     const index = phaseIndex(elapsed, phases);
-    return { resetS: resetSeconds(elapsed, phases), phaseKind: phases[index]!.kind };
+    return { resetS: resetSeconds(elapsed, phases), phaseKind: phases[index]!.kind ?? undefined };
   };
 
   /** The next bot's bid after one at `afterMs`: a bot that isn't leading and has bids left, before 0:00, or none. */

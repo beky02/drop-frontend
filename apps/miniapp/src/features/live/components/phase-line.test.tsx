@@ -3,6 +3,7 @@
 // read once (as announced), gone after 3 s.
 import { I18nProvider } from "@drop/i18n";
 import { act, render, screen } from "@testing-library/react";
+import type { Snapshot } from "@drop/live";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../../lib/page-messages";
@@ -44,11 +45,33 @@ describe("PhaseLine (F28a AC5)", () => {
 
   it("the kind: the snapshot's, else the drop's own at the same index, else none", () => {
     const withKind = { phases: [{ fromS: 0, resetS: 60, kind: "HOT" as const }] };
-    const without = { phases: [{ fromS: 0, resetS: 60 }] };
+    // During a deploy a phase may come without `kind` (0.13.28): read like null.
+    const missing = { phases: [{ fromS: 0, resetS: 60 }] } as unknown as Pick<Snapshot, "phases">;
+    const unnamed = { phases: [{ fromS: 0, resetS: 60, kind: null }] };
     expect(phaseKindOf(withKind, 0)).toBe("HOT");
-    expect(phaseKindOf(without, 0, [{ kind: "FINAL" }])).toBe("FINAL");
-    expect(phaseKindOf(without, 0)).toBeNull();
+    expect(phaseKindOf(missing, 0, [{ kind: "FINAL" }])).toBe("FINAL");
+    expect(phaseKindOf(missing, 0)).toBeNull();
+    expect(phaseKindOf(unnamed, 0)).toBeNull(); // a 6–8-phase drop: no word
     expect(phaseKindOf(withKind, null)).toBeNull();
+  });
+
+  it("the word is the kind's, never the index's: a drop whose kinds don't follow the index (F46 AC 2)", () => {
+    // Three phases, the last FINAL (the contract's order): V1's index names would call phase 2 "Hot" (review C1).
+    const three = {
+      phases: [
+        { fromS: 0, resetS: 120, kind: "WARMUP" as const },
+        { fromS: 600, resetS: 60, kind: "HEATING" as const },
+        { fromS: 1200, resetS: 30, kind: "FINAL" as const },
+      ],
+    };
+    expect(phaseKindOf(three, 2)).toBe("FINAL");
+  });
+
+  it("no word: the clause alone, its first letter capital by style (no new copy; review D1)", () => {
+    renderCopy(<PhaseLine kind={null} resetS={60} />, "en");
+    expect(line()).toHaveTextContent(/^each bid puts the clock back to 1:00$/);
+    expect(line()).toHaveClass("first-letter:uppercase");
+    expect(line()).not.toHaveAttribute("data-phase");
   });
 });
 
