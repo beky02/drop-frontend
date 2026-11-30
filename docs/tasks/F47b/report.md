@@ -42,6 +42,15 @@
 | `pnpm build` + `pnpm size` | PASS: largest `/drop/live` 284.77 kB gzipped (unchanged; limit 290) |
 | `pnpm build:mock` + e2e (home, me, acceptance) | PASS, 90 |
 
+## Final verify (HEAD 093bbf86, main 22fa88a0 merged, under the lock)
+| check | result |
+|---|---|
+| `pnpm verify` | PASS (exit 0), no flaky test |
+| `pnpm check` | turbo 30/30 (miniapp 1,884), root 251, i18n, generated types, format, static export |
+| size-limit | PASS: largest `/drop/live` 284.77, `/drop` 284.47 kB gzipped (limit 290) |
+| Playwright | live 67, static 963, dev 2 |
+| the smoke on drop-backend (after the review fixes) | PASS: 27 passed, 2 admin-token skips |
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
