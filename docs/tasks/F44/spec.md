@@ -1,7 +1,7 @@
 ---
 id: F44
 title: "The live room on drop-backend over wss: the smoke's bids through the room, its states on the real server"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # the PM moved it to lane B (30 Nov 2026)
 depends_on: [F12e, F45, F46] # F45 edits the smoke, F46 brings 0.13.28's phase names; drop-backend B27c merged (d121b8d, no contract bump); its stack restarted with DEV_TLS=1
 frames: ["V2Live"]
