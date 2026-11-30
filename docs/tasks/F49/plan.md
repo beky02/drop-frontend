@@ -22,8 +22,9 @@ finding with steps.
   - **4409** (`scratchpad/f49-spike-4409.mjs`): with seven of one user's sockets open, the gateway closed the two
     oldest with 4409 and kept five, as the contract says ("more than 5 connections on one server": the oldest
     closed with 4409).
-  - **The app's three** (`scratchpad/f49-spike-app.mjs`: 4409 in the room, offline first, Home's cards): written; held
-    by the PM's stop (B23c's migration). Run before the smoke edits.
+  - **The app's three** (`scratchpad/f49-spike-app.mjs`: 4409 in the room, offline first, Home's cards): written, held
+    by the PM's stop (B23c's migration), then dropped on resuming after F50 (30 Nov 2026). The smoke steps' own runs,
+    each red first (D4), cover the same ground on the same stack.
 - **D2 Where each step goes in the serial smoke** (the room's context is the gate's, F44):
   1. **Home's and Drops' live cards:** after the gate, before the live join, on a new page in the room's context. The
      account is in no live drop yet, so the cards follow the lobby.
@@ -40,12 +41,15 @@ finding with steps.
     - While offline: the room's offline screen. Try again is heard while offline (busy).
     - Back online: the room opens by itself on the real snapshot (Bid at the server's fee).
   - **4409:**
-    - The smoke opens five more sockets for the account (its own tickets). The room's, the oldest, gets 4409.
+    - The smoke opens more sockets for the account (its own tickets), one at a time, until the room's is closed: five
+      with the room's alone, more while the gateway still counts an earlier page's (up to 12). The room's gets 4409.
     - The room shows its replaced screen (the generic error with Try again).
     - No ticket for 6 s: the contract says don't reconnect.
     - The five are closed. Try again reloads, and the room is live and leading again.
   - **The end:**
-    - About 15 s before the server's deadline, the context goes offline and the room's socket is closed.
+    - About 15 s before the server's deadline (at once when nearer, but more than 8 s), the context goes offline and the
+      room's socket is closed; the cut counts only if the drop is still LIVE after it. A close nearer than that is said
+      in the run's log, and the room goes on as F44's (a full run's earlier steps take ~5 of the seed's ~5.5 minutes).
     - The poll waits for AWARDED through the API.
     - While cut off: still the room, Bid "off" ("Reconnecting…"), no "Drop ended" and no result.
     - Back online: the room leaves for the result (the claim follows as today).
