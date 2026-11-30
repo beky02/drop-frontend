@@ -131,3 +131,39 @@ test.describe("the phone login, end to end", () => {
     await expect(page).toHaveURL(/:\d+\/$/);
   });
 });
+
+// F48 (drop-backend B16b, real SMS): a spent hourly SMS budget answers the code request's documented 503 with the rest
+// of its window as Retry-After. A2 shows the wait with Send code off, and asks nothing more by itself.
+for (const locale of LOCALES) {
+  test.describe(`the SMS budget spent in ${locale} (F48)`, () => {
+    test.use(screenUse(locale));
+    test(`login-sms-wait-${locale}`, async ({ page }, testInfo) => {
+      const copy = MESSAGES[locale].auth;
+      await reachLoginState(page, locale, "valid");
+      await page.waitForFunction(() => window.__dropMocks?.ready === true);
+      await page.evaluate(() =>
+        window.__dropMocks!.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 }),
+      );
+      await page.getByRole("button", { name: copy.send }).click();
+      const [before, after] = copy.phRateLimited.split("{time}") as [string, string];
+      await expect(
+        page.getByText(`${before}40:00${after}`).or(page.getByText(`${before}39:59${after}`)),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: copy.send })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await checkScreen(page, testInfo, {
+        name: "login-sms-wait",
+        locale,
+        ownPhone: `+251${NEW_NUMBER}`,
+      });
+      expect(
+        await page.evaluate(
+          () =>
+            window.__dropMocks!.log.filter((entry) => entry.op === "POST /auth/otp/request").length,
+        ),
+      ).toBe(1);
+    });
+  });
+}
