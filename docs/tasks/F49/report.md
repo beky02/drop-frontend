@@ -38,7 +38,7 @@
 | red, the end | `smoke -g` up to the win step (no cancel step), "the room leaves for the result while cut off" | FAIL as meant: still `/drop/live/?code=…` after AWARDED |
 | red, the review's checks | subsets: the room's close code expected 1000; "the room reloaded" expected once | FAIL as meant: received 4409; 0 reloads |
 | smoke, full | `make seed-drop`; `DROP_PORT_BASE=4173 SMOKE_ADMIN_TOKENS=… pnpm smoke --grep-invert F34c` on drop-backend 4005a55 (0.13.31, `DEV_TLS=1`) | PASS twice: before the review (31 passed, 1 skipped) and after its fixes (31 passed, 1 skipped: F32b, the seed's award is off `GET /winners`' first page). F50's delivered step passed too (the fulfilment flag is on in drop-backend's dev stack now) |
-| final | `pnpm verify` under the lock (c8570364, main 7611e30 merged) | PASS: unit root 251 (and every package); e2e live 67, static 967, dev 2, no flakes; build; size, the largest route 284.73 kB. The review fixes after it touch only the smoke (not in verify) and docs: `pnpm run format:check` PASS |
+| final | `pnpm verify` under the lock, after merging main fa35942 (F48b) into the review's fixes (e06b7ab) | PASS: e2e live 67, static 967, dev 2, no flakes; unit and build green; size, the largest route 284.73 kB. (A first final verify on c857036, before the review, passed too) |
 
 The smoke's result lines (the full run after the review's fixes):
 ```
