@@ -9,7 +9,6 @@ import { expect, screenUse, test } from "./fixtures";
 import { fakeLive, liveView, scopeFor, useLiveScope } from "./live";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { WAIT_DROP, openWait, youBefore } from "./wait-room";
-import { holdRequests } from "./welcome";
 
 // F43b (F43's scenarios 9–12): connection loss on the screens that follow a drop live but aren't the room — the
 // waiting room, Detail, Home's live cards and You're in — end to end on the fake live server. The socket is cut
@@ -37,6 +36,47 @@ async function cut(page: Page, live: ReturnType<typeof fakeLive>, dropId: string
   await expect.poll(() => connection(page, dropId), { timeout: 10_000 }).not.toBe("live");
 }
 
+declare global {
+  interface Window {
+    __connHold?: { held: number; release: () => void };
+  }
+}
+
+/**
+ * Requests whose path ends with one of `suffixes` wait until released: welcome.ts's `holdRequests` for several paths
+ * behind one gate (You're in reads the drop, its `me` and the user's at once, and all must see the test's db).
+ */
+async function holdReads(page: Page, suffixes: string[]) {
+  await page.addInitScript((suffixes) => {
+    const send = window.fetch.bind(window);
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const hold = { held: 0, release: () => open() };
+    window.__connHold = hold;
+    window.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (!suffixes.some((suffix) => path.endsWith(suffix))) return send(request);
+      hold.held += 1;
+      await gate;
+      return send(request);
+    };
+  }, suffixes);
+  return {
+    held: () => page.waitForFunction(() => (window.__connHold?.held ?? 0) > 0),
+    release: () => page.evaluate(() => window.__connHold!.release()),
+  };
+}
+
+/** Every path the page shows from now on, the router's replaces included: a screen that left and came back counts. */
+function pathsFrom(page: Page): string[] {
+  const paths: string[] = [];
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) paths.push(new URL(frame.url()).pathname);
+  });
+  return paths;
+}
+
 /** The client is live again (the refusal over, a new socket's `sub` answered). */
 const backLive = (page: Page, dropId: string) =>
   expect.poll(() => connection(page, dropId), { timeout: 25_000 }).toBe("live");
@@ -54,6 +94,7 @@ test.describe("scenario 9: the waiting room", () => {
     });
     await expect(page.locator("[data-waiting]")).toBeVisible();
     await backLive(page, WAIT_DROP);
+    const seen = pathsFrom(page);
     await cut(page, live, WAIT_DROP, 14_000);
     // Meanwhile the drop starts: every later `sub` gets it running, and REST says LIVE.
     await live.reply(WAIT_DROP, [
@@ -64,11 +105,10 @@ test.describe("scenario 9: the waiting room", () => {
       window.__dropMocks!.db.drops[id]!.status = "LIVE";
     }, WAIT_DROP);
     // The start (3 s after opening) has passed while cut off: still the waiting room, nothing that says it started.
-    await page.waitForTimeout(1_000);
+    await page.waitForTimeout(Math.max(0, story.startedAtMs - Date.now()) + 1_500);
     expect(await connection(page, WAIT_DROP)).not.toBe("live");
-    await expect(page).toHaveURL(BY_CODE("/drop/wait"));
+    expect(seen).toEqual([]); // never left, not even for a moment
     await expect(page.locator("[data-waiting]")).toBeVisible();
-    await expect(page.getByRole("heading", { name: MESSAGES.en.live.roomTitle })).toHaveCount(0);
     // On reconnect the server says LIVE: the room.
     await expect(page).toHaveURL(BY_CODE("/drop/live"), { timeout: 25_000 });
   });
@@ -259,8 +299,9 @@ test.describe("scenario 12: You're in", () => {
     await live.reset();
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 3_000 });
     await live.reply(lgTv, [story.scheduled(-3), youBefore(story, -3)]);
-    // `/me` ends both the user's read and the drop's `/drops/{id}/me`: the registration is set before either answers.
-    const held = await holdRequests(page, "/me");
+    // The user's `/me`, the drop's `/drops/{id}/me` and the drop's own read wait: the registration and the start (3 s
+    // away) are set before any answers.
+    const held = await holdReads(page, ["/me", `/drops/${lgTv}`]);
     await page.goto(`/drop/joined/?code=${codeOf(lgTv)}`);
     await held.held();
     await page.evaluate(
@@ -281,6 +322,7 @@ test.describe("scenario 12: You're in", () => {
     await held.release();
     await expect(page).toHaveURL(BY_CODE("/drop/joined"));
     await backLive(page, lgTv);
+    const seen = pathsFrom(page);
     await cut(page, live, lgTv, 14_000);
     await live.reply(lgTv, [
       story.snapshot(0, 6, { deadlineAt: story.at(SAMPLE_PHASES[0].resetS) }),
@@ -290,8 +332,9 @@ test.describe("scenario 12: You're in", () => {
       window.__dropMocks!.db.drops[id]!.status = "LIVE";
     }, lgTv);
     // The start (3 s after opening) has passed while cut off: still You're in.
-    await page.waitForTimeout(1_000);
+    await page.waitForTimeout(Math.max(0, story.startedAtMs - Date.now()) + 1_500);
     expect(await connection(page, lgTv)).not.toBe("live");
+    expect(seen).toEqual([]); // never left, not even for a moment
     await expect(page).toHaveURL(BY_CODE("/drop/joined"));
     // On reconnect the server says LIVE: the room.
     await expect(page).toHaveURL(BY_CODE("/drop/live"), { timeout: 25_000 });
