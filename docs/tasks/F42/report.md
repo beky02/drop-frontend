@@ -78,3 +78,64 @@
 
 Notes: no fix was re-reviewed (one pass). Every verdict ran on 5a089e0 (the panel's commit); the fixes come after it.
 The other keyed writes that still resend only a 429 (`use-mark-read`, `use-photo-consent`) are outside this scope.
+
+## Automated gate
+| check | result |
+|---|---|
+| `pnpm check` (after the review fixes) | PASS |
+| lean gate before review | PASS: live build, size, the full static run 919 |
+| **final `pnpm verify`** (main 90267e0 merged, under the lock) | **PASS** at 08ce1b2: check, build, size, live 67, static 915 + 4 flaky, dev 2 |
+| the 4 flaky (all `e2e/wait-room.spec.ts`, en and am, at the same moment) | the machine's disk filled for a moment: `ENOSPC: no space left on device` writing their screenshots and traces; each passed on retry (the disk is at 99%, 4.9 GB free) |
+| size-limit vs F39's verify | every route under 290 kB; the largest `/drop/live` 284.51 kB; most routes +0.3 kB (the shared state frame, `plain`, the plurals, and F41's merge in between); `/practice/live` 275.18 → 277.42 kB: F42 changes no practice code; F41 (merged after F39's figures) changed the room, `links.ts` and `use-drop-id.ts`; main alone not measured |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 | MET | live-build.spec: no inline style in any page of the fresh `out/`; every route under `style-src-attr 'none'` with no violation; the served-attribute control reports one; `render.mjs` refuses a styled page (nginx-conf.test, 30) |
+| 2 | MET | a busy-503 test per caller at a 3 s Retry-After (one PATCH at 2 s, the same key after), each red with the old retry and again without `retryDelay` |
+| 3 | MET | `claim-unreachable`, `topup-failed`, `home-error`, `live-stuck` through `checkScreen()` en + am (design-match PASS); `states.closedBody` pinned to its money-copy.md row, shown only when vouched for |
+| 4 | MET | wallet.spec "transactions-open" passes with the page clock pinned (red at 00:30 Addis); each other test fix seen failing first (Tests proven) |
+| 5 | MET | the owner approved the singular lines (30 Nov 2026, via the PM) before 5a089e0; the final verify green (the 4 flaky were the disk, not the code); no BLOCKER or MAJOR from six reviewers |
+
+## Screens
+`e2e/screenshots/<name>-{en,am}.png`, 360 × 800, from the final verify:
+
+| frame | state | screenshot | matches |
+|---|---|---|---|
+| States G7 | unreachable, centred in H6 | `claim-unreachable` | yes (design-match) |
+| States G4 | payment failed, indigo Change amount | `topup-failed` | yes |
+| generic error | read refused, on the shared frame | `home-error` | yes (unchanged look) |
+| the room | stuck: Try again | `live-stuck` | the error's look; not centred (D2, older: follow-up) |
+| F3HowItWorks, A3, story | the grids as classes | `how-default`, the A3 code states, `story-*` | as before |
+| V2MyDrops | finished, the singular | `my-drops-finished` | "you made 1 bid", "Won with 2 bids", "Entry and 1 bid came back" |
+
+## Gaps
+- The disk is at 99% (4.9 GB free): the final verify's four `ENOSPC` failures passed on retry; the next verify (either
+  lane) may fail the same way. Not cleaned here: the machine's other worktrees and caches aren't this task's.
+- `/practice/live`'s +2.24 kB since F39's figures isn't attributed by measurement (main alone not built).
+- The Amharic singular lines go to the native review (TODO(am-review) kept).
+
+## What changed
+- The static site's CSP refuses every inline style (`style-src-attr 'none'`); no page carries one, and the deploy's
+  render refuses a build that would.
+- Home's Don't show, the language change and SMS reminders resend a busy 503 with the same key after its Retry-After.
+- G4's and G7's second actions are indigo; G7 sits centred in H6; the generic error and every G-state share one frame;
+  G5 says "nothing was charged" only when its caller vouches for it.
+- My drops says "1 bid" (the owner's singular); every date line keeps its time and AM/PM together.
+- Tests no longer depend on the clock (H2) or on copied helpers; `checkScreen()`'s cut-off rule follows the containing
+  block; the room's Try again has a screen state; the mock checks a write's body and consent before its key.
+
+## Deviations from the design
+- G5's body is shown only when the caller vouches that nothing was charged (the board always shows it): a money rule
+  (CLAUDE.md 2, 5; the PM: no new line).
+
+## Contract requests
+None.
+
+## Follow-ups (for the backlog)
+- The stuck room's error centred like G7 (design D2); the waiting room's am title on one line at 360 px (design D3).
+- The mock: a same-key repeat in flight answered 503 at once, as 0.13.22 says, on the routes that don't wait (contract
+  C1); a non-JSON preferences body keeps its own detail (C2).
+- `use-mark-read` and `use-photo-consent` still resend only a 429 (quality's note): the busy 503 too, if wanted.
+- V1's G5 still offers "Watch live" (rule 11): with F04g's removal of V1 Detail.
+- Free disk space on the build machine before the next verify (99% full).
