@@ -826,6 +826,18 @@ describe("the Joined sheet", () => {
     expect(mock.db.me.preferences.smsReminders).toBe(true);
   });
 
+  // F42 (F41 Q9): the busy answer (503 INTERNAL + Retry-After) goes again once with the tap's key.
+  it("a busy 503 on the SMS switch goes again once after its Retry-After, with the same key, and lands", async () => {
+    const { joined } = await joinLgTv();
+    mock.use("preferences:INTERNAL", { once: true, retryAfterS: 1 });
+    const sms = await within(joined).findByRole("switch", { name: "Also remind me by SMS" });
+    fireEvent.click(sms);
+    await waitFor(() => expect(sms).toHaveAttribute("aria-checked", "true"), { timeout: 4000 });
+    const patches = mock.log.filter((entry) => entry.op === "PATCH /me/preferences");
+    expect(patches.map((entry) => entry.status)).toEqual([503, 200]);
+    expect(patches[1]!.idempotencyKey).toBe(patches[0]!.idempotencyKey);
+  });
+
   it("the switch shows the saved value until the server answers (busy meanwhile)", async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));

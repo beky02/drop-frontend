@@ -203,6 +203,19 @@ describe("changing the locale (AC 5)", () => {
     expect(mock.db.me.preferences.locale).toBe("en");
   });
 
+  // F42 (F41 Q9): the busy answer (503 INTERNAL + Retry-After) goes again once with the change's key.
+  it("a busy 503 is sent again once with the same key after its Retry-After", async () => {
+    await open();
+    await meAnswered();
+    mock.use("preferences:INTERNAL", { once: true, retryAfterS: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "en" }));
+    await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 4000 });
+    const [first, second] = patches();
+    expect(first?.status).toBe(503);
+    expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
+    expect(mock.db.me.preferences.locale).toBe("en");
+  });
+
   it("survives a reload: the next page load paints it from the cache and /me confirms it", async () => {
     const storage = memoryStorage();
     const first = await open({ storage });
