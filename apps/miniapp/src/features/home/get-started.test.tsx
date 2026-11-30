@@ -49,6 +49,7 @@ const card = () => screen.queryByRole("heading", { name: "Get started" });
 describe("Get started (F26a)", () => {
   it("a first visit: step 1 done with the phase-1 lines, step 2 the practice link (F35 AC 6), 1 of 2 done", async () => {
     mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+    mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: 0 };
     await open();
     expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();
     expect(screen.getByText("1 of 2 done")).toBeInTheDocument();
@@ -64,6 +65,7 @@ describe("Get started (F26a)", () => {
 
   it("a practice round finished on this phone: 2 of 2, so no card and Home as a return (the owner, 29 Nov 2026; F36)", async () => {
     mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+    mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: 0 };
     writeJson(PRACTICE_DONE_KEY, true);
     await open();
     await screen.findByText("no card");
@@ -72,6 +74,7 @@ describe("Get started (F26a)", () => {
 
   it("the card follows a round finished while Home is open (the flag's change)", async () => {
     mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+    mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: 0 };
     await open();
     expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();
     act(() => markPracticeDone());
@@ -80,6 +83,7 @@ describe("Get started (F26a)", () => {
 
   it("folding hides the steps for this visit (not saved anywhere)", async () => {
     mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+    mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: 0 };
     await open();
     const fold = await screen.findByRole("button", { name: "Fold the steps" });
     act(() => fold.click());
@@ -94,6 +98,9 @@ describe("Get started (F26a)", () => {
     ["hidden for good", { dropJoined: false, checklistHidden: true }],
   ])("%s: no card", async (_, onboarding) => {
     mock.db.me.onboarding = onboarding;
+    // GET /me derives both from the server's own (0.13.29; F47b): the count and the preference say the same as the seed.
+    mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: onboarding.dropJoined ? 1 : 0 };
+    mock.db.me.preferences.homeChecklistHidden = onboarding.checklistHidden;
     await open();
     await waitFor(() => expect(screen.getByText("no card")).toBeInTheDocument());
     expect(card()).toBeNull();
