@@ -48,7 +48,7 @@ No new copy, and no `client.ts` change.
 | frame | route | state | how | screenshot |
 |---|---|---|---|---|
 | V2Waiting | /drop/wait | 4409, Try again tapped offline: busy | fake WS 4409, `context.setOffline` | conn-wait-replaced-retrying-{en,am} |
-| V2Auth / States | / (the gate) | the sign-in went offline: G3 | the bridge's chunk held until offline, then aborted | conn-signin-offline-{en,am} |
+| V2Auth / States | / (the gate) | the sign-in went offline: G3 | the bridge's chunk held until offline, then aborted | the screen is `session-offline-{en,am}` (session.spec.ts, checkScreen); this e2e proves the way to it (its console holds the outage's own failures) |
 | V2Home (Drops) | /drops/ | cut off: every live clock frozen and dimmed | fake WS `refuse` + `drop` | conn-drops-stale-{en,am} |
 | V2Home (Drops) | /drops/ | offline: the banner over the cards | `context.setOffline` | conn-drops-offline-{en,am} |
 

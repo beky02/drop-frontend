@@ -332,7 +332,11 @@ export function createSession(options: SessionOptions): Session {
       );
       return sessionOf(answer) ?? "failed"; // a 2xx without a session isn't one (C1)
     } catch (error) {
-      return toProblem(error).code === "NETWORK" ? "offline" : "failed";
+      const problem = toProblem(error);
+      if (problem.code === "NETWORK") return "offline";
+      // A failure inside the client, no answer at all (a mock build's mocks that didn't start, F43c): never a refusal.
+      if (problem.code === "UNKNOWN" && problem.status === undefined) return noAnswerHere();
+      return "failed";
     }
   }
 
