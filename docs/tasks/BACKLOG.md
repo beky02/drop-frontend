@@ -98,6 +98,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F47b | spec, quality, contract, security | quality MAJORs Q1 (step B's absence check before the page's `/me` answered), Q2 (no monthWins case across the Addis/UTC month) | `5329712e`, `60819528` on `task/F47b-smoke-0-13-29` (merged 8695f7c), each proven red then green; not re-reviewed. Re-review: quality on the smoke's 0.13.29 steps, contract on the mock's monthWins and onboarding |
 | F50 | contract, security, quality, spec, design-match | MINORs only | `83336a34` on `task/F50-sync-0-13-30` (merged 678bd45), each proven red then green; not re-reviewed. Re-review: security on H6's switch (consent on, never on off) |
 | F48b | design-match, quality, spec | MINORs only | `d95926d2` on `task/F48b-waits-in-minutes` (merged fa35942), each proven red then green; not re-reviewed. Re-review: quality on `signInWait` and the minutes' rounding |
+| F49 | live-clock, security, quality, spec | MINORs only (L2 the 4409 read from the gateway, Q1 a wrong premise in the report corrected) | `88656b8c` on `task/F49-connection-real-backend` (merged 60375d3), each proven red then green; not re-reviewed. Re-review: quality on the smoke's four connection steps |
 
 ## 2. Waiting on someone outside this repo
 
@@ -691,6 +692,12 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F49's follow-ups (30 Nov 2026, `docs/tasks/F49/report.md`):** the 4409 count is right (drop-backend's PM read
+  `hub.py`: `release` drops a socket as soon as the server sees it end; the 8, not 5, means 3 had ended; a reconnect
+  evicts the half-open oldest, never the new one). Its one rule for clients: ignore a 4409 on a socket already treated as
+  dead. Our client does (`client.ts` `onclose`: `if (gen !== generation) return`), but no test pins it: add one (a 4409
+  on the replaced socket after a replace leaves the client connected, not `replaced`); tickets are limited to 30 a minute per user (the smoke waits out a 429); L5:
+  a resumed card's clock against the server's deadline.
 - [ ] **F48b's follow-ups (30 Nov 2026, `docs/tasks/F48b/report.md`):** a `countdownMinutes(ms)` in core-ts beside
   `countdownParts` (Q2, the PM's word for core-ts); one ICU plural helper for tests and e2e (Q6); the three Amharic
   minutes lines' native review (TODO(am-review) in money-copy §9).
