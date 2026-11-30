@@ -558,14 +558,16 @@ describe("H6's switch on the server (0.13.30, B23c; F50)", () => {
       .filter((request) => request.path === `/awards/${won}/photo-consent`)
       .map((request) => request.idempotencyKey);
 
-  it("on while the rules wait: 403 CONSENT_REQUIRED asks for the consent (A1 takes the page), the switch stays off, no error line", async () => {
+  it("on while the rules wait: 403 CONSENT_REQUIRED asks for the consent (A1 takes the page, so nothing under the switch), sent once", async () => {
     const page = await open("/claim/status", confirmed("CALLING"));
     page.mock.db.me.consentVersion = null; // new rules came out meanwhile
     fireEvent.click(toggle());
     await run(1500);
     expect(page.session.getSnapshot().consentRequired).toBe(true);
-    expect(page.claim().showDeliveryPhoto).toBe(false);
-    expect(screen.queryByText("We couldn't save this.")).toBeNull();
+    // The session gate hands the page to A1 (with the way back) and draws nothing meanwhile: no switch, no error line.
+    expect(replace).toHaveBeenCalledWith(expect.stringMatching(/^\/welcome\/?\?next=/));
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(keysSent(page)).toHaveLength(1); // a refusal, never resent
   });
 

@@ -43,7 +43,9 @@ This task:
 - **D5 The mock, in the server's order:** a `ctx.before` hook (as `PATCH /me/preferences`) answers the body's 422, then
   CONSENT_REQUIRED for `show: true` while the rules wait (`consentRequiredOf`), ahead of the key. Not the winner → 403
   in the handler. That comes after the key there, where the server checks it before a busy or reused key: a recorded
-  gap that only a non-winner's own retries meet.
+  gap that only a non-winner's own retries meet. A second recorded gap (review C1): the mock replays a key's stored
+  Claim as it was, where the server reads `showDeliveryPhoto` and the personal fields as they are now. Every claim route
+  shares it; the client re-reads the claim after each write, so nothing shown depends on it.
 - **D6 The mock's winners:** `deliveryStatus` from the result's status (FULFILLED → DELIVERED, else null, so always
   null when forfeited), never invented. The pill's tests and screens set a result FULFILLED.
 - **D7 The smoke (after F47b merges):** the won account's switch on and off on drop-backend, its Claim agreeing; a
@@ -52,8 +54,9 @@ This task:
 - **D8 Request 022:** status `synced`.
 
 ## Design
-- `features/claim/use-photo-consent.ts`: `retry: resendKeyedWrite`, `retryDelay: keyedWriteResendDelayMs`;
-  `failed` false for CONSENT_REQUIRED.
+- `features/claim/use-photo-consent.ts`: `retry: resendKeyedWrite`, `retryDelay: keyedWriteResendDelayMs`. On
+  CONSENT_REQUIRED the session gate hands the page to A1 and draws nothing meanwhile, so no error line shows under the
+  switch (`failed` itself is unchanged; review S2).
 - `features/claim/status-screen.tsx`: the fallback read through `Partial<Claim>` with its retirement noted.
 - `features/winners/delivered-pill.tsx` (new): the pill, by `deliveryStatus === "DELIVERED"`. Used by
   `home/winner-card.tsx`, and by the Winners hero and rows in `winners/winners-screen.tsx`.

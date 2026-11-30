@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { checkScreen } from "./check-screen";
@@ -19,8 +20,16 @@ for (const locale of LOCALES) {
   });
 }
 
+/** The photos on screen painted (as `reachWinnersState`'s wait): a capture never shows an empty photo box. */
+const photosShown = (page: Page) =>
+  page.waitForFunction(() =>
+    [...document.images]
+      .filter((image) => image.getBoundingClientRect().top < window.innerHeight)
+      .every((image) => image.complete && image.naturalWidth > 0),
+  );
+
 // F50 (0.13.30, request 022's B: "DELIVERED only"): the Delivered pill where V2Winners draws it, on the hero (top-right)
-// and a row (its first line, before the date), with both winners' drops FULFILLED on the mock.
+// and a row (its first line, before the date: `winners-delivered-row`), with both winners' drops FULFILLED on the mock.
 for (const locale of LOCALES) {
   test.describe(`winners delivered in ${locale} (F50)`, () => {
     test.use(screenUse(locale));
@@ -39,7 +48,11 @@ for (const locale of LOCALES) {
       const word = MESSAGES[locale].winners.delivered;
       await expect(page.locator("[data-hero] [data-delivered]")).toHaveText(word);
       await expect(page.locator("[data-winner-row] [data-delivered]")).toHaveText(word);
+      await photosShown(page);
       await checkScreen(page, testInfo, { name: "winners-delivered", locale });
+      await page.locator("[data-winner-row]").first().scrollIntoViewIfNeeded();
+      await photosShown(page);
+      await checkScreen(page, testInfo, { name: "winners-delivered-row", locale });
     });
   });
 }

@@ -98,7 +98,7 @@ describe("Recent winners (F26a AC6)", () => {
               items: [
                 winner({ deliveryStatus: "DELIVERED" }),
                 old,
-                winner({ dropId: FIXTURE_IDS.lost, winnerHandle: "Meron_19" }),
+                winner({ dropId: FIXTURE_IDS.noWinner, winnerHandle: "Meron_19" }), // its own drop (one key per row)
               ],
               nextCursor: null,
             })
