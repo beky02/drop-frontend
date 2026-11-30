@@ -3,7 +3,7 @@ id: F44
 title: "The live room on drop-backend over wss: the smoke's bids through the room, its states on the real server"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # or whichever lane frees first (the PM, 30 Nov 2026)
-depends_on: [F12e, F45] # both edit the smoke; drop-backend B27c merged (d121b8d, no contract bump); its stack restarted with DEV_TLS=1
+depends_on: [F12e, F45, F46] # F45 edits the smoke, F46 brings 0.13.28's phase names; drop-backend B27c merged (d121b8d, no contract bump); its stack restarted with DEV_TLS=1
 frames: ["V2Live"]
 touches_money: true # the bid's fee and the balance after it, on the real server
 touches_live: true
@@ -35,7 +35,7 @@ socket's events.
    cert (`ignoreHTTPSErrors` on that context only; never in the app or any other config). The smoke refuses to run its
    room steps against a gateway that isn't on this machine (as `e2e/local-backend.ts` does for sign-ups).
 2. **The room's journey in the app:** the joined account opens `/drop/live?code=…`, sees the server's snapshot (prize,
-   clock, leader block, the latest bids), taps Bid with the fee on the button, the button locks until the 201, and
+   clock, the phase word from `kind` (0.13.28), leader block, the latest bids), taps Bid with the fee on the button, the button locks until the 201, and
    "You're leading" shows only from the server's `you`; a rival's bid (through the API) shows the outbid state and the
    new row in the feed; the drop closes on the server's clock → the result page.
 3. **One connection-loss case on the real server:** the socket replaced mid-room (the browser context offline, then
