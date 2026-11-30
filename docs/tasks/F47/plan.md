@@ -33,7 +33,7 @@ drop-backend 0.13.29 (B22e) serves what Home's "Get started" and Me's tiles drew
 - **The smoke step (scope 6) waits for F44** (lane B edits `e2e/live-backend.smoke.ts`). When written, it asserts the card gone after the join: the card has no join row (F36), and `dropJoined` hides it.
 - **Taken from the backlog:**
   - §3 "→ F47: sync 0.13.29";
-  - F36's C5: the mock's join sets `onboarding.dropJoined` (and `stats.dropsJoined`), leaving takes it back. `hideChecklist` sets `preferences.homeChecklistHidden` too.
+  - F36's C5: the mock's join sets `onboarding.dropJoined` (and `stats.dropsJoined`), leaving takes it back. `hideChecklist` takes `dropJoined` from `stats` (review C2); its two callers already set the preference first, so C5's "the preference" half already held (review S1).
 - **Left in the backlog:**
   - the 0.13.21 reminders row and the F22c C1 row (drift, for the PM);
   - B22g; B16b.
@@ -45,7 +45,7 @@ drop-backend 0.13.29 (B22e) serves what Home's "Get started" and Me's tiles drew
   - `packages/api/src/implemented.test.ts`'s `$ref` case gets a synthetic mark, as its query case does.
 - **Mocks** (`packages/api/src/mocks/areas/{me,join}`):
   - a new registration adds 1 to `stats.dropsJoined` and sets `onboarding.dropJoined`; leaving takes it back (`dropJoined = dropsJoined > 0`);
-  - `hideChecklist` also sets the preference;
+  - `hideChecklist`: `dropJoined` from `stats.dropsJoined > 0` (review C2); the preference is set by its callers (the patch's field loop, the preset);
   - every `Me` has `stats` and `onboarding`, every `Preferences` `homeChecklistHidden`.
 - **`features/home/home-data.ts` `useHideChecklist`:** `hidden` = the 200's `homeChecklistHidden === true` (replacing `isSuccess`). On a 200 without it, the key is dropped (as on every 200) and `/me` refetched.
 - **`features/home/get-started.tsx`:** `if (hide.hidden) return null`.

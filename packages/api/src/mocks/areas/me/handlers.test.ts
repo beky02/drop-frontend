@@ -90,6 +90,21 @@ describe("hiding Get started (mock)", () => {
     expect(me.onboarding).toMatchObject({ checklistHidden: true });
   });
 
+  it("onboarding.dropJoined is stats' (> 0), never a remembered value, also when /me had no onboarding (review C2)", async () => {
+    mock.db.me.stats = { dropsJoined: 2, wins: 0, monthWins: 0 };
+    delete (mock.db.me as Partial<typeof mock.db.me>).onboarding;
+    await unwrap(
+      api.PATCH("/me/preferences", {
+        params: { header: idempotencyHeader(newIdempotencyKey()) },
+        body: { homeChecklistHidden: true },
+      }),
+    );
+    expect((await unwrap(api.GET("/me"))).onboarding).toEqual({
+      dropJoined: true,
+      checklistHidden: true,
+    });
+  });
+
   it("the saved preference survives a reload (the mock user's preset): the card stays hidden", () => {
     const user = checkMockUser({ preferences: { homeChecklistHidden: true } });
     const db = applyMockUser(createMockApi().db, user);

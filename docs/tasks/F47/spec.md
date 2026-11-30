@@ -50,7 +50,9 @@ mocks:
 
 ## Scope
 1. `pnpm contract:sync` (drop-backend main ee72fc5, 0.13.29); the generated types; the marks table loses B22e's rows.
-2. Home's checklist and Me's tiles read the server's `onboarding` and `stats`. While an API without 0.13.29 can answer
+2. Home's checklist and Me's tiles read the server's `onboarding` and `stats`. *(At the plan: the "local fallback" below
+   never existed — F26a hides the card only on the server's answer, and an older API's `/me` has no `onboarding`, so the
+   card and its patch never show there. Nothing to keep or remove; a 422 shows the error line and Try again. Review S2.)* While an API without 0.13.29 can answer
    (a deploy in progress), a `/me` without them keeps today's behaviour (no crash, no invented counts), and a 422 on the
    patch keeps the local fallback; once the server answers, any local-only "checklist closed" flag is gone.
 3. "Don't show" on a 403 `CONSENT_REQUIRED` takes the user to the consent screen as the app's other consent-gated writes
