@@ -3,8 +3,12 @@
 // `errors[].loc` naming the parameter. The deadline an accepted bid moves comes from core-ts (F25b).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { MOCK_BASE_URL, FIXTURE_IDS, createMockApi } from "../../index";
+import { receiptIdOf } from "../join/store";
 import { deadlineAfterBid } from "./store";
 import { setupMockServer } from "../../node";
+import { createApiClient } from "../../../client";
+import { idempotencyHeader, newIdempotencyKey } from "../../../idempotency";
+import { unwrap } from "../../../problem";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -84,5 +88,73 @@ describe("deadlineAfterBid through core-ts newDeadline (F25b, live-clock L4)", (
     expect(deadlineAfterBid(at(galaxy(), 3605, -3), new Date(NOW))).toBe(
       new Date(NOW + 10_000).toISOString(),
     );
+  });
+});
+
+// F51 (0.13.31, B23b): `MyDropState.bids` are the caller's receipts as their 201s gave them (request 017).
+describe("the player's own receipts on GET /drops/{id}/me", () => {
+  const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-token" });
+  const { galaxy } = FIXTURE_IDS; // live, and the sample user is in it
+  const me = (dropId: string = galaxy) =>
+    unwrap(api.GET("/drops/{dropId}/me", { params: { path: { dropId } } }));
+
+  it("the 201's receipt is /me's own: the same bidId, seq, bidNumber, fee and time; every fee at least 1", async () => {
+    const before = await me();
+    const placed = await unwrap(
+      api.POST("/drops/{dropId}/bids", {
+        params: { path: { dropId: galaxy }, header: idempotencyHeader(newIdempotencyKey()) },
+        body: { expectedBidNumber: before.nextBidNumber!, useFreeToken: false },
+      }),
+    );
+    const after = await me();
+    expect(after.bids.at(-1)).toEqual({
+      bidId: placed.bidId,
+      seq: placed.seq,
+      bidNumber: placed.bidNumber,
+      feeSantim: placed.feeSantim,
+      paidWith: placed.paidWith,
+      acceptedAt: placed.acceptedAt,
+    });
+    expect(after.bids).toHaveLength(after.bidsUsed);
+    expect(after.bids.every((receipt) => receipt.feeSantim >= 1)).toBe(true);
+    expect(new Set(after.bids.map((receipt) => receipt.bidId)).size).toBe(after.bids.length);
+  });
+
+  it("receipt ids are unique across drops (the fixtures' ids share their first 24 characters; review C1)", async () => {
+    const { won } = FIXTURE_IDS;
+    const ids = new Set([...(await me()).bids, ...(await me(won)).bids].map((r) => r.bidId));
+    const all = (await me()).bids.length + (await me(won)).bids.length;
+    expect(ids.size).toBe(all);
+    expect(receiptIdOf(galaxy, 7)).not.toBe(receiptIdOf(won, 7));
+  });
+
+  it("a fixture's bids below its log window come after the drop's start, in seq order (review C2)", async () => {
+    const { bids } = await me();
+    const start = Date.parse(mock.db.drops[galaxy]!.startAt);
+    expect(bids.every((r) => Date.parse(r.acceptedAt) >= start)).toBe(true);
+    const seqs = bids.map((r) => r.seq);
+    expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
+    expect(new Set(seqs).size).toBe(seqs.length);
+    // Her numbers 1..bidsUsed, the filled ones below the log's first row: no one else's row is hers (review Q3).
+    const { bidsUsed } = await me();
+    expect(bids.map((r) => r.bidNumber)).toEqual(Array.from({ length: bidsUsed }, (_, i) => i + 1));
+    const firstLogged = mock.db.bids[galaxy]![0]!.seq;
+    const others = new Set(
+      mock.db.bids[galaxy]!.filter((row) => row.handle !== mock.db.me.handle).map((row) => row.seq),
+    );
+    expect(bids.filter((r) => r.seq < firstLogged)).toHaveLength(3);
+    expect(bids.some((r) => others.has(r.seq))).toBe(false);
+  });
+
+  it("a cancelled drop: no receipts (its refund ended the registration's bids; the wallet keeps each reference)", async () => {
+    mock.db.drops[galaxy]!.status = "CANCELLED";
+    // The contract's answer after a cancel's refund: "not registered", zero counts, no receipts (B22b; reviews C3, M3).
+    expect(await me()).toMatchObject({
+      isRegistered: false,
+      entryPaidSantim: 0,
+      bidsUsed: 0,
+      spentSantim: 0,
+      bids: [],
+    });
   });
 });

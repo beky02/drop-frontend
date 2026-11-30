@@ -1,6 +1,7 @@
 // G5 the bid log (F31a), on the app's real wiring (openScreen: the session through the mock telebirr bridge, the app's
 // QueryClient, SessionGate) against the shared mock server. Sample drops: D2 "lost" (412 bids, Abel_77 won with seq 412,
 // Selam_42 — the user — bid once), the live Galaxy A17 (Selam_42 registered), the no-winner drop (no bids).
+import type { Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { createMockTelebirr } from "@drop/telebirr/mock";
@@ -140,6 +141,71 @@ describe("G5 the bid log (F31a AC1)", () => {
     await waitFor(() => expect(mine()).toHaveTextContent(`${mock.db.me.handle} (you)`));
     // Nobody else's row says it.
     expect(screen.getAllByText(/\(you\)/)).toHaveLength(1);
+  });
+
+  /** `/me` answered with these receipts (or, `null`, an API before 0.13.31 without `bids`): F51. */
+  const LADDER = [200, 300, 500, 800, 1000, 1500, 2000, 2500, 3000, 4000];
+  const meWith = (receipts: { seq: number; paidWith?: "BALANCE" | "FREE_TOKEN" }[] | null) => {
+    const bids = (receipts ?? []).map(
+      ({ seq, paidWith = "BALANCE" }, i): Schemas["MyBidReceipt"] => ({
+        bidId: `00000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
+        seq,
+        bidNumber: i + 1,
+        feeSantim: LADDER[i]!,
+        paidWith,
+        acceptedAt: "2026-11-27T09:00:00.000Z",
+      }),
+    );
+    const state = {
+      isRegistered: true,
+      entryPaidSantim: 1000,
+      bidsUsed: bids.length,
+      maxBids: 10,
+      // Entry + the BALANCE receipts' fees: a FREE_TOKEN one moved no money (review M4).
+      spentSantim:
+        1000 +
+        bids.filter((b) => b.paidWith === "BALANCE").reduce((sum, b) => sum + b.feeSantim, 0),
+      nextBidNumber: null,
+      nextFeeSantim: null,
+      isLeader: false,
+      ...(receipts === null ? {} : { bids }),
+    } satisfies Omit<Schemas["MyDropState"], "bids"> & { bids?: Schemas["MyBidReceipt"][] };
+    return {
+      answer: (path: string) =>
+        /^\/drops\/[^/]+\/me$/.test(path) ? Response.json(state) : undefined,
+    };
+  };
+  const youSeqs = () =>
+    rows()
+      .filter((row) => /\(you\)/.test(row.textContent ?? ""))
+      .map((row) => Number(row.getAttribute("data-seq")));
+
+  it("(you) on exactly the receipts' seqs, never by handle (0.13.31: the server's receipts; F51)", async () => {
+    const feed = mock.db.bids[LOST]!;
+    const [a, b] = [feed.at(-3)!.seq, feed.at(-5)!.seq]; // other bidders' rows, by handle
+    feed[feed.length - 2]!.handle = mock.db.me.handle; // her handle on a row with no receipt: no (you) there
+    await open(LOST, meWith([{ seq: b }, { seq: a }]));
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    await waitFor(() => expect(youSeqs().sort()).toEqual([a, b].sort()));
+  });
+
+  it("a FREE_TOKEN receipt (test data before 0.13.2, no money moved) is still the user's bid: (you) (F51)", async () => {
+    const feed = mock.db.bids[LOST]!;
+    const seq = feed.at(-4)!.seq;
+    await open(LOST, meWith([{ seq, paidWith: "FREE_TOKEN" }]));
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    await waitFor(() => expect(youSeqs()).toEqual([seq]));
+  });
+
+  it("an API before 0.13.31 (no `bids`): no row says (you), as before (F51)", async () => {
+    // One of the user's own rows in view: still no (you) without the server's receipts (no guess by handle).
+    const feed = mock.db.bids[LOST]!;
+    feed[feed.length - 2]!.handle = mock.db.me.handle;
+    const { client } = await open(LOST, meWith(null));
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    // /me answered (in the cache, not only asked; review Q5): then no (you) anywhere.
+    await waitFor(() => expect(client.getQueryState(["drop", LOST, "me"])?.status).toBe("success"));
+    expect(youSeqs()).toEqual([]);
   });
 
   it("no winner: no Winner card and no end note; no bids: Nobody bid in this drop", async () => {

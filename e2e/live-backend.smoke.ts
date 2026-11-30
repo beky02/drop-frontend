@@ -2195,6 +2195,77 @@ test("F34b: I1 How it works and I2 Fairness on drop-backend — every figure fro
   );
 });
 
+/** The account's receipts in a drop (0.13.31, B23b): `GET /drops/{id}/me`'s `bids`. */
+async function receiptsOf(request: APIRequestContext, dropId: string) {
+  const read = await request.get(`${API}/drops/${dropId}/me`, { headers: auth() });
+  expect(read.status()).toBe(200);
+  return (await read.json()) as Schemas["MyDropState"];
+}
+
+// F51 (0.13.31, B23b): the account's own receipts on drop-backend, after its bids in the live drop (F12e, F44).
+test("F51: the account's receipts on drop-backend (0.13.31) — one per bid used, the ladder's fees, the spend; each its own row of the public log, and (you) on exactly those rows", async ({
+  page,
+  request,
+}) => {
+  expect(run.liveDropId, "the live join and bid didn't run").toBeTruthy();
+  const dropId = run.liveDropId!;
+  const mine = await receiptsOf(request, dropId);
+  expect(mine.bids, "drop-backend must serve 0.13.31's MyDropState.bids (B23b)").toBeDefined();
+  expect(mine.bidsUsed).toBeGreaterThan(0);
+  expect(mine.bids).toHaveLength(mine.bidsUsed);
+  expect(mine.bids.map((r) => r.bidNumber)).toEqual(
+    Array.from({ length: mine.bidsUsed }, (_, i) => i + 1),
+  );
+  const drop = (await (await request.get(`${API}/drops/${dropId}`)).json()) as {
+    code: string;
+    ladderSantim: number[];
+  };
+  for (const receipt of mine.bids)
+    expect(receipt.feeSantim).toBe(drop.ladderSantim[receipt.bidNumber - 1]);
+  // The spend: the entry and the BALANCE receipts' fees (a FREE_TOKEN one moved no money).
+  const fees = mine.bids
+    .filter((r) => r.paidWith === "BALANCE")
+    .reduce((sum, r) => sum + r.feeSantim, 0);
+  expect(mine.spentSantim).toBe(mine.entryPaidSantim + fees);
+  // Each receipt is the account's own row in the public log (its handle at the seq), and no other row is.
+  const me = (await (await request.get(`${API}/me`, { headers: auth() })).json()) as Schemas["Me"];
+  const from = Math.min(...mine.bids.map((r) => r.seq)) - 1;
+  // A live drop's log is its players' (no watching without paying): read with the account's session.
+  const logRead = await request.get(`${API}/drops/${dropId}/bids?afterSeq=${from}&limit=500`, {
+    headers: auth(),
+  });
+  expect(logRead.status(), await logRead.text()).toBe(200);
+  const log = (await logRead.json()) as { items: { seq: number; handle: string }[] };
+  const ownSeqs = log.items.filter((row) => row.handle === me.handle).map((row) => row.seq);
+  expect(ownSeqs.sort((a, b) => a - b)).toEqual(mine.bids.map((r) => r.seq));
+  // The bid log: (you) on exactly the receipts' rows it shows.
+  await signedIn(page);
+  await page.goto(`/drop/bids/?code=${drop.code}`);
+  await expect(page.locator("li[data-seq]").first()).toBeVisible({ timeout: 15_000 });
+  const receiptSeqs = new Set(mine.bids.map((r) => String(r.seq)));
+  await expect
+    .poll(async () =>
+      (
+        await page
+          .locator("li[data-seq]")
+          .filter({ hasText: "(you)" })
+          .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-seq")))
+      ).sort(),
+    )
+    .toEqual(
+      (
+        await page
+          .locator("li[data-seq]")
+          .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-seq")))
+      )
+        .filter((seq) => receiptSeqs.has(seq ?? ""))
+        .sort(),
+    );
+  console.log(
+    `Receipts: ${mine.bids.length} for ${mine.bidsUsed} bids, spent ${mine.spentSantim} = entry + fees; (you) on their rows`,
+  );
+});
+
 test("F34c: I5 Help on drop-backend — Report a problem from the live drop's code, the server's case on Sent, a replay with its key the stored case; 0.13.23's FLAG_OFF on the limits while safer play is off", async ({
   page,
   request,
@@ -2232,8 +2303,18 @@ test("F34c: I5 Help on drop-backend — Report a problem from the live drop's co
     config.support.chatUrl?.startsWith("https:") ? 1 : 0,
   );
 
+  // 0.13.31: the account's receipts in the drop go with the report (the last 10), and the sheet counts them (F51).
+  const receipts = (await receiptsOf(request, run.liveDropId!)).bids.slice(-10).map((r) => r.bidId);
   await row.click();
   const sheet = page.getByRole("dialog");
+  if (receipts.length > 0) {
+    const form = copy.help.formBids.match(/one \{([^}]*)\} other \{([^}]*)\}/)!;
+    const counted = (receipts.length === 1 ? form[1]! : form[2]!).replace(
+      "#",
+      String(receipts.length),
+    );
+    await expect(sheet.getByText(counted)).toBeVisible();
+  }
   await sheet.getByText(copy.help.cat.BID, { exact: true }).click();
   await sheet.getByRole("textbox", { name: copy.help.message }).fill("Smoke test: please ignore.");
   const sent = page.waitForResponse(
@@ -2246,13 +2327,18 @@ test("F34c: I5 Help on drop-backend — Report a problem from the live drop's co
   await expect(sheet.getByRole("heading", { name: copy.help.sentTitle })).toBeVisible();
   await expect(sheet.getByText(caseId)).toBeVisible();
 
-  // The app's key with the body it should have sent (the drop's id; no receipts while B23b is unbuilt): the stored 201,
-  // not a second case. The same key with any other body is 422, so this also shows the drop went with the report (the
-  // app's body is a stream Playwright can't read).
+  // The app's key with the body it should have sent (the drop's id and, since 0.13.31, its receipts' ids; F51): the
+  // stored 201, not a second case. The same key with any other body is 422, so this also shows the drop and the receipts
+  // went with the report (the app's body is a stream Playwright can't read).
   const key = (await answer.request().allHeaders())["idempotency-key"]!;
   const replay = await request.post(`${API}/support/cases`, {
     headers: { ...auth(), "Idempotency-Key": key },
-    data: { category: "BID", message: "Smoke test: please ignore.", dropId: run.liveDropId },
+    data: {
+      category: "BID",
+      message: "Smoke test: please ignore.",
+      dropId: run.liveDropId,
+      ...(receipts.length > 0 ? { bidIds: receipts } : {}),
+    },
   });
   expect(replay.status(), await replay.text()).toBe(201);
   expect(((await replay.json()) as { caseId: string }).caseId).toBe(caseId);

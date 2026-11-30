@@ -655,6 +655,9 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
       "Notification.type.DROP_POSTPONED": "B25",
       "AdminApproval.action.postpone": "B25",
     });
+    // 0.13.31 served the player's own receipts (B23b, request 017): its marks are gone (F51).
+    expect(tables.schemas).not.toHaveProperty("MyBidReceipt");
+    expect(tables.properties).not.toHaveProperty("MyDropState.bids");
     // 0.13.28 served the phases' kind (B26b part 1): its marks are gone; admin create's kinds read B26c (F46).
     expect(tables.properties).not.toHaveProperty("Phase.kind");
     for (const key of ["ws:phase.kind", "ws:lobbyFields.phase.kind"])
