@@ -40,7 +40,7 @@
 | AC 2 / Q1, after review | `jiti` loading `playwright.budgets.config.ts` with NODE_EXTRA_CA_CERTS unset | pre-fix: set to the dev CA (red); after: unset; the smoke's global setup sets it; a system root is refused (`untrustable`) |
 | unit + lint + types + golden + i18n | `pnpm check` | PASS (miniapp 1,856, live 237, practice 137, root 251 with `e2e/dev-ca-scope.test.ts`) |
 | live build, size | `pnpm build`, `pnpm size` | PASS, the largest route 284.71 kB (no app code changed) |
-| final | `pnpm verify` | (after review) |
+| final | `pnpm verify` under the lock, after merging main 786db85 (F43c, F48's board) | attempt 1 FAIL on load (load average 50, Spotlight indexing and Docker: e2e 54.5 min, 3 failed and 15 flaky in acceptance, check-screen's demo tab, claim and connection-room, none of which F44 touches); those four specs alone: 113 passed, no retries. Attempt 2 PASS: e2e live 67, static 959, dev 2 (none failed or flaky); unit miniapp 1,873, ui 485, practice 137, root 251; build; size, the largest route 284.81 kB |
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -48,7 +48,7 @@
 | 1 | done | the full run: the gate, the room's snapshot (WARMUP from `kind`, leader, feed), bid 1 locked until the 201 then leading, the rival's outbid live, bid 2 back, the reconnect (banner, the rival's bid in the fresh snapshot, bid 3 back), the close to the result. Red: the wrong fee (above); the row and the banner absent before, present after (D9) |
 | 2 | done | `e2e/dev-ca-scope.test.ts`, proven red with a planted name |
 | 3 | done | the skip run (above) |
-| 4 | (pending) | F12b's spec edited; the final `pnpm verify`; the panel |
+| 4 | done | F12b's spec edited; the final `pnpm verify` green (attempt 2); the panel: one MAJOR (Q1/SEC1) fixed and proven, every MINOR fixed or a follow-up |
 
 ## Tests proven
 | test | how it went red |
@@ -118,6 +118,7 @@ Notes (no decision needed):
 
 ## Gaps
 - The smoke isn't in `pnpm verify` (it needs drop-backend running).
+- The final verify's first attempt failed on machine load (above); the failing specs passed alone and in attempt 2.
 - The reconnect's cut is the test's (a pass-through route closed with 4000, while the context is offline), because
   Chromium's offline emulation doesn't close an open WebSocket (the spike). The server, its tickets and its fresh
   snapshot are real.
