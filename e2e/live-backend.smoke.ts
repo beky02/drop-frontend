@@ -881,6 +881,87 @@ type Listed = {
   product: { name: string };
 };
 
+/** Me's two count tiles (drops joined, wins): the number each shows. */
+const meTile = (page: Page, href: "/me/drops/" | "/me/drops/?tab=finished") =>
+  page.locator(`a[href="${href}"]:has(.tabular-nums)`).locator(".tabular-nums");
+
+// F47b (0.13.29, B22e): Me's stats and Home's Get started from drop-backend, before the new account's first join.
+test("F47b: a fresh account on drop-backend (0.13.29) — GET /me's stats 0/0/0 and onboarding; Home's Get started; Me's tiles 0 and 0", async ({
+  page,
+  request,
+}) => {
+  expect(run.accessToken, "the sign-up step didn't run").toBeTruthy();
+  const answer = await request.get(`${API}/me`, { headers: auth() });
+  expect(answer.status()).toBe(200);
+  const me = (await answer.json()) as Schemas["Me"];
+  expect(
+    me.stats,
+    "drop-backend must serve 0.13.29's Me.stats (B22e): restart its `make dev` after merges",
+  ).toEqual({ dropsJoined: 0, wins: 0, monthWins: 0 });
+  expect(me.onboarding).toEqual({ dropJoined: false, checklistHidden: false });
+  expect(me.preferences.homeChecklistHidden).toBe(false);
+  await signedIn(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: MESSAGES.en.home.gsTitle })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.goto("/me/");
+  await expect(meTile(page, "/me/drops/")).toHaveText("0", { timeout: 15_000 });
+  await expect(meTile(page, "/me/drops/?tab=finished")).toHaveText("0");
+  console.log("A fresh account: stats 0/0/0, Get started on Home, Me's tiles 0 and 0");
+});
+
+// F47b: "Don't show on Home" on a second fresh account, whose card is up (the new account's goes at its join).
+test("F47b: Don't show on Home on drop-backend (0.13.29) — the patch with its key and the consent the account gave; the card goes on the server's 200; GET /me agrees", async ({
+  page,
+  request,
+}) => {
+  expect(run.consentVersion, "the /config step didn't run").toBeTruthy();
+  const copy = MESSAGES.en.home;
+  // A fresh number: no seed account's code limit to meet (drop-backend caps codes per number per day).
+  const phone = `+2519${String(randomInt(0, 100_000_000)).padStart(8, "0")}`;
+  const asked = await verifyByPhone(request, phone);
+  expect(asked.result).toBe("PROFILE_REQUIRED");
+  const signedUp = await request.post(`${API}/auth/signup`, {
+    headers: { "Idempotency-Key": randomUUID() },
+    data: {
+      signupToken: asked.signupToken,
+      handle: `Hide${String(randomInt(0, 100_000)).padStart(5, "0")}`,
+      locale: "en",
+      smsReminders: false,
+      isAdult: true,
+      consentVersion: run.consentVersion,
+    },
+  });
+  expect(signedUp.status(), await signedUp.text()).toBe(201);
+  const tokens = (await signedUp.json()) as { accessToken: string; refreshToken: string };
+  await signedIn(page, tokens);
+  await page.goto("/");
+  const card = page.getByRole("heading", { name: copy.gsTitle });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  // The request as the app sent it (as the join and bid steps read theirs), then the server's answer to it.
+  const sent = page.waitForRequest(
+    (r) => r.url() === `${API}/me/preferences` && r.method() === "PATCH",
+  );
+  await page.getByRole("button", { name: copy.gsHide }).click();
+  const patch = await sent;
+  // Chromium doesn't report this request's body (as the join step finds for its own): the server's answer below, the
+  // preference true and GET /me agreeing, is what the patch carried.
+  expect(patch.headers()["idempotency-key"]).toMatch(UUID_V4);
+  const answer = (await patch.response())!;
+  expect(answer.status(), await answer.text()).toBe(200);
+  expect(((await answer.json()) as Schemas["Preferences"]).homeChecklistHidden).toBe(true);
+  await expect(card).toHaveCount(0);
+  const me = (await (
+    await request.get(`${API}/me`, { headers: { Authorization: `Bearer ${tokens.accessToken}` } })
+  ).json()) as Schemas["Me"];
+  expect(me.onboarding).toEqual({ dropJoined: false, checklistHidden: true });
+  expect(me.preferences.homeChecklistHidden).toBe(true);
+  console.log(
+    "Don't show on Home: the server's 200, the card gone, GET /me's onboarding and preference agree",
+  );
+});
+
 /** An amount as the app writes it: "ETB 990", "ETB 1,250" (any space). */
 /** An amount as the app writes it (core-ts `formatEtb`, any space), at the end of a row's text (review M2). */
 const etbText = (santim: number) =>
@@ -1028,6 +1109,25 @@ test("F30d: My drops on drop-backend — the joined drop in Active from GET /me/
   await expect(yours).toBeVisible({ timeout: 15_000 });
   await expect(yours.getByRole("link", { name })).toBeVisible();
   console.log(`My drops (Active) and Your drops list ${row!.product.name} from GET /me/drops`);
+});
+
+// F47b: after the app's join (F27c), before F12e's live join makes it 2.
+test("F47b: after its join (0.13.29) — GET /me's dropsJoined 1 and onboarding.dropJoined; Me's tile 1; Home's Get started gone", async ({
+  page,
+  request,
+}) => {
+  test.skip(!run.join, "the app's join (F27c) didn't run");
+  const me = (await (await request.get(`${API}/me`, { headers: auth() })).json()) as Schemas["Me"];
+  expect(me.stats).toMatchObject({ dropsJoined: 1, wins: 0 });
+  expect(me.onboarding.dropJoined).toBe(true);
+  await signedIn(page);
+  await page.goto("/me/");
+  await expect(meTile(page, "/me/drops/")).toHaveText("1", { timeout: 15_000 });
+  await page.goto("/");
+  // Home has loaded its lists (Your drops, from the join), then: no Get started (the card has no join row since F36).
+  await expect(page.getByRole("region", { name: "Your drops" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: MESSAGES.en.home.gsTitle })).toHaveCount(0);
+  console.log("After its join: dropsJoined 1, Me's tile 1, no Get started");
 });
 
 // F29b: the drop the app joined, in its waiting room — the entry the server says was paid and "covers N of M" from the
