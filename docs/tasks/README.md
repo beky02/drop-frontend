@@ -33,8 +33,7 @@ is finished** (the owner, 29 Nov 2026).
   F12c, F12d, F30e, F41, F39, F42, F12e): the last pass before real users (M, ~2–3 h). Lane A: waits for drop-backend's next
   contract (speed work deferred by the owner).
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
-- **Your asks:** drop-backend's go on the mini-app's backend tasks (B22f, B22e, B23b, B23c, B25, B27c); the native
-  Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
+- **Your asks:** the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
 - **Waiting on others:** drop-backend B22e, B22f, B23, B25, B27c (a dev gateway over wss) (BACKLOG §2); drop-backend's
   `.env` line for the dev admin key (yours); contract request 014 → [F04g](F04g/spec.md)
@@ -56,6 +55,9 @@ Owner's notes:
   CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
+- **Owner's notes (30 Nov 2026, drop-backend):** "Yes, tell it": the PM relayed to drop-backend's PM, with the owner's
+  words, to build B22f, B22e, B23b, B23c, B25 and B27c next (its order). Each contract bump → a lane syncs, wires the
+  screen from mocks to the server, extends the smoke.
 - **PM, 30 Nov 2026 (F12e):** merged into local main 4f3bb7b (not pushed), `pnpm check` green (the nginx tests 38 with
   F42's `render.mjs`); its final verify passed at f02fe59 with F42 in (live 67, static 919, dev 2, no flaky). Smoke 22 + 1
   skipped: the live join, a cancelled drop's 1,200 santim back, a win and its claim in the app. **The Slow 3G budget is
