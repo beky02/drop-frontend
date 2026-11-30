@@ -3,7 +3,7 @@
 // kept after no answer for the same details. "Change name or phone" shows only while `detailsEditable`. H6's photo switch
 // shows the server's value after the PUT. Each page sends a claim in another status to its own page (plan D1). The full
 // own number shows on H4 and H5 only (rule 9).
-import type { ApiClient } from "@drop/api";
+import type { ApiClient, Schemas } from "@drop/api";
 import { createMockApi, FIXTURE_IDS, OWN_PHONE } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen } from "@testing-library/react";
@@ -406,10 +406,11 @@ describe("H6: the delivery photo (F32b AC 1; plan D7)", () => {
     expect(put[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("live mode before B23c (no showDeliveryPhoto): Coming soon instead of the switch", async () => {
+  it("an API before 0.13.30 (no showDeliveryPhoto): Coming soon instead of the switch (the fallback stays, F50)", async () => {
     await open("/claim/status", (mock) => {
       confirmed("CALLING")(mock);
-      delete mock.db.claims[won]!.showDeliveryPhoto;
+      // Required since 0.13.30; an older API still answers without it (the deploy order).
+      delete (mock.db.claims[won] as Partial<Schemas["Claim"]>).showDeliveryPhoto;
     });
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByText("Coming soon")).toBeInTheDocument();

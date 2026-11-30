@@ -46,6 +46,7 @@ const winner = (over: Partial<Schemas["Winner"]>): Schemas["Winner"] => ({
   winnerSpentSantim: 6300,
   closedAt: "2026-11-26T20:11:00.000Z",
   deliveryPhotoUrl: null,
+  deliveryStatus: null,
   ...over,
 });
 /** `/winners` answering two winners: one who opted in to show a mask, one who didn't. */

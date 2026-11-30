@@ -67,6 +67,8 @@ export function winners(db: MockDb, q?: string): S["Winner"][] {
         closedAt: result.closedAt!,
         deliveryPhotoUrl:
           result.status === "FORFEITED" ? null : (db.deliveryPhotos[drop.id] ?? null),
+        // 0.13.30 (B23c, request 022's B): DELIVERED once the prize was handed over (the drop FULFILLED), else null.
+        deliveryStatus: result.status === "FULFILLED" ? "DELIVERED" : null,
       };
       return needle && !row.productName.toLowerCase().includes(needle) && row.code !== code
         ? []

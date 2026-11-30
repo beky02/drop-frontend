@@ -2,6 +2,7 @@ import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
 import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
 import type { HandlerKit } from "../kit";
+import { consentRequiredOf } from "../me/fixtures";
 import type { OPERATIONS } from "./operations";
 
 type S = components["schemas"];
@@ -25,6 +26,24 @@ function claimNameOk(name: unknown, rule: S["TextRule"]): boolean {
 }
 
 export function createHandlers({ ctx, http, db, now }: HandlerKit) {
+  /**
+   * 0.13.30 (B23c), the server's order ahead of the key: the body (`{show}` only, a boolean) → 422 VALIDATION; then
+   * `show: true` needs the current rules → 403 CONSENT_REQUIRED; `show: false` never does (the withdrawal is never
+   * gated behind the consent screen). Then, in the handler, not the winner → 403 FORBIDDEN (the mock checks it after the
+   * key, where the server checks it before a busy or reused key: those meet only a non-winner's own retries).
+   */
+  ctx.before.set("PUT /awards/{dropId}/photo-consent", (body) => {
+    const fields = body && typeof body === "object" ? Object.keys(body) : [];
+    const { show } = (body ?? {}) as { show?: unknown };
+    if (fields.length !== 1 || typeof show !== "boolean") return problemResponse(422, "VALIDATION");
+    if (show && consentRequiredOf(db().me)) {
+      return problemResponse(403, "CONSENT_REQUIRED", {
+        detail:
+          "Accept the current rules first: showing the delivery photo needs them; hiding it never does.",
+      });
+    }
+    return null;
+  });
   /**
    * The signed-in winner's claim, else undefined (0.11.0: everyone else gets 403 FORBIDDEN, also for a drop without
    * an award or an unknown id, so the answer never says which).
@@ -107,14 +126,11 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
 
     "PUT /awards/{dropId}/photo-consent": http.put("/awards/{dropId}/photo-consent", (info) =>
       serve(ctx, "PUT /awards/{dropId}/photo-consent", info, async () => {
+        // The body and the consent were checked first (`ctx.before`, the server's order): here, not the winner → 403.
         const claim = winnersClaim(info.request, info.params.dropId);
         if (!claim) return problemResponse(403, "FORBIDDEN");
-        // The body is exact (contract: `{show}` only, a boolean), else 422 VALIDATION and nothing changes.
-        const body: unknown = await info.request.json().catch(() => null);
-        const fields = body && typeof body === "object" ? Object.keys(body) : [];
-        const { show } = (body ?? {}) as { show?: unknown };
-        if (fields.length !== 1 || typeof show !== "boolean")
-          return problemResponse(422, "VALIDATION");
+        const { show } = (await info.request.json()) as { show: boolean };
+        // The value it already has: 200, nothing changed (0.13.30).
         claim.showDeliveryPhoto = show;
         return info.response(200).json(fresh(claim));
       }),
