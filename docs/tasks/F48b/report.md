@@ -46,6 +46,14 @@
 | `pnpm build` + `pnpm size` | PASS: largest `/drop/live` 284.77 kB (unchanged); `/login` 267.62, `/login/code` 268.02 kB gzipped (limit 290) |
 | `pnpm build:mock` + e2e `auth.spec.ts` | PASS, 40 (A1–A4 in en and am, checkScreen) |
 
+## Final verify (HEAD 880419cb, main 678bd453 merged with F50's 0.13.30, under the lock)
+| check | result |
+|---|---|
+| `pnpm verify` | PASS (exit 0), no flaky test |
+| `pnpm check` | turbo 30/30 (miniapp 1,902), root 251, i18n, generated types, format, static export |
+| size-limit | PASS: largest `/drop/live` 284.73, `/drop` 284.42 kB gzipped (limit 290) |
+| Playwright | live 67, static 967, dev 2 |
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
