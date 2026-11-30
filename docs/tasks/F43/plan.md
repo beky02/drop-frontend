@@ -13,7 +13,7 @@ The one fix known before starting is that the room's offline Retry does nothing 
 - **The Retry fix covers both screens.** `RoomReplaced` (4409) has the same do-nothing-while-offline check as `RoomOffline`: BACKLOG §4 "Offline Try again after 4409 gives no feedback (F05g A3)". One hook, `useRetryWhenOnline`, serves both.
 - **Mocks for scenarios 5 and 8:** if a bid or a session must fail once (MSW answers inside the browser, so `setOffline` alone doesn't fail them), the existing `drop.mocks` scenarios go first. A new mock switch would add `packages/api/src/mocks/**` and contract-keeper; I'd tell the PM first.
 - **The Retry feedback** reuses `States`' offline `retryBusy`, so no new copy. A tap while `navigator.onLine` is false turns the button busy ("Please wait…" to screen readers) until the device is back online. Online, the live client reconnects by itself (`online` → `retryNow`) and the room replaces the offline screen. A tap while online still reloads, as today.
-- **One spec file**, `e2e/connection.spec.ts`, with one `describe` per screen. Each scenario is one test in en; scenarios that show a new state also run `checkScreen()` in en and am.
+- **One spec file**, `e2e/connection-room.spec.ts`, with one `describe` per screen. Each scenario is one test in en; scenarios that show a new state also run `checkScreen()` in en and am.
 - **Offline is Playwright's `context.setOffline()`.** It fires `offline`/`online`, sets `navigator.onLine` and cuts the socket. The mock REST answers in the browser (MSW), so it keeps answering: only the socket is the outage. That matches the room's own rule (REST errors have their own states, already proven).
 - **Hidden is the page's visibility,** through CDP `Emulation.setFocusEmulationEnabled` plus `Page.setWebLifecycleState`, or a dispatched `visibilitychange` with `document.visibilityState` overridden. The plan picks whichever the client's `pageHidden()` reads (`document.visibilityState`), so the override plus the event. The hidden timer is the client's 30 s, so the test waits it out (no client timing change).
 - **`client.ts`'s timings and rules:** no change without the PM's word. A scenario that proves a client bug stops and asks.
@@ -37,15 +37,15 @@ The one fix known before starting is that the room's offline Retry does nothing 
 | G1 (V2Live) | /drop/live | replaced (4409), Retry tapped while offline (busy) | `live.drop(4409)`, `setOffline(true)`, tap Try again | connection-room-replaced-retrying-{en,am} |
 
 ## Files
-- `e2e/connection.spec.ts` (new): scenarios 1–8.
+- `e2e/connection-room.spec.ts` (new): scenarios 1–8.
 - `e2e/{live-room,wait-room,detail,home,live}.ts`: helpers only, if a scenario needs one.
 - `e2e/fake-live-server.ts`, `packages/live/src/testing/**`: a new control only if needed.
 - `apps/miniapp/src/features/live/room-screen.tsx` and `room.test.tsx`: the Retry feedback (RoomOffline and RoomReplaced).
-- `docs/tasks/F43b/spec.md` (new, outside `owns`): the split's spec, for the PM's board.
+
 - `docs/tasks/F43/**`.
 
 ## Acceptance criteria → tests
-| AC | test (e2e/connection.spec.ts unless named) | proves |
+| AC | test (e2e/connection-room.spec.ts unless named) | proves |
 |---|---|---|
 | 1 | "room 1: a dropped socket…" through "room 8: the session expires during a reconnect…" | one test per scenario 1–8; each red when its rule is broken (a note per test in report.md) |
 | 2 | room.test.tsx "offline before the first snapshot: Try again while still offline turns busy…" and "4409 (replaced): Try again while offline turns busy…", plus the e2e "room 3" and "room 7" | red on main (the tap did nothing), green with the fix |
