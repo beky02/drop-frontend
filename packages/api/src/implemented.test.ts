@@ -9,8 +9,8 @@ import { ApiError } from "./problem";
 
 // 0.13.12 (B24) left no marked query parameter in the contract, so the gate's query case reads one synthetic mark
 // added to the real table (F37; the changelog: "needs a synthetic fixture, or goes"). 0.13.29 (B22e) served the last
-// marked field of a `$ref`'d body, so the refField case reads a synthetic one too (F47). Every other mark is the
-// contract's own.
+// marked field of a `$ref`'d body, so the refField case reads a synthetic one too (F47); 0.13.30 (B23c) served the
+// last marked field of an inline body, so the body case does as well (F50). Every other mark is the contract's own.
 vi.mock("./implemented.gen", async (importOriginal) => {
   const real = await importOriginal<typeof import("./implemented.gen")>();
   return {
@@ -21,6 +21,7 @@ vi.mock("./implemented.gen", async (importOriginal) => {
       properties: {
         ...real.NOT_IMPLEMENTED.properties,
         "PreferencesPatch.homeChecklistHidden": "SYNTHETIC",
+        "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "SYNTHETIC",
       },
     },
   };
@@ -49,15 +50,15 @@ const refusal = async (send: Promise<unknown>) => {
 
 /** One marked thing of each kind the gate reads, each as a real request (the query's mark is the synthetic one). */
 const MARKED = {
-  // A marked operation (B23c's photo consent; 0.13.24 built `GET /me/drops`, and 0.13.10 `GET /winners`, which this
-  // used to be).
+  // A marked operation (B25's postpone; 0.13.30 built B23c's photo consent, 0.13.24 `GET /me/drops`, and 0.13.10
+  // `GET /winners`, which this used to be).
   operation: (api: ReturnType<typeof clientFor>["api"]) =>
-    api.PUT("/awards/{dropId}/photo-consent", {
+    api.POST("/admin/drops/{dropId}/postpone", {
       params: { path: { dropId: DROP }, header: { "Idempotency-Key": crypto.randomUUID() } },
-      body: { show: true },
+      body: { startAt: "2026-12-01T15:00:00Z", reason: "The courier is late" },
     }),
-  // A marked field of an inline body (B23c's public delivery photo; 0.13.18 built B20b's entry-fee tick, which this used
-  // to be).
+  // A marked field of an inline body: the synthetic mark above (0.13.30 built B23c's public delivery photo, and 0.13.18
+  // B20b's entry-fee tick, which this used to be).
   body: (api: ReturnType<typeof clientFor>["api"]) =>
     api.PATCH("/admin/claims/{dropId}", {
       params: { path: { dropId: DROP }, header: { "Idempotency-Key": crypto.randomUUID() } },
@@ -76,8 +77,8 @@ const MARKED = {
 
 describe("the live-mode gate (F23 AC 2)", () => {
   it.each([
-    ["operation", "PUT /awards/{dropId}/photo-consent", "B23c"],
-    ["body", "PATCH /admin/claims/{dropId} body.publicPhotoUrl", "B23c"],
+    ["operation", "POST /admin/drops/{dropId}/postpone", "B25"],
+    ["body", "PATCH /admin/claims/{dropId} body.publicPhotoUrl", "SYNTHETIC"],
     ["refField", "PreferencesPatch.homeChecklistHidden", "SYNTHETIC"],
     ["query", "GET /wallet/ledger?group", "SYNTHETIC"],
   ] as const)(
@@ -114,7 +115,8 @@ describe("the live-mode gate (F23 AC 2)", () => {
   });
 
   it("isImplemented reads the kind as well as the key (a WS message and a property may share one)", () => {
-    expect(isImplemented("operations", "PUT /awards/{dropId}/photo-consent")).toBe(false); // B23c
+    expect(isImplemented("operations", "POST /admin/drops/{dropId}/postpone")).toBe(false); // B25
+    expect(isImplemented("operations", "PUT /awards/{dropId}/photo-consent")).toBe(true); // 0.13.30 (B23c)
     expect(isImplemented("operations", "GET /me/drops")).toBe(true); // 0.13.24 (B22b)
     expect(isImplemented("operations", "GET /winners")).toBe(true); // 0.13.10 (B23a)
     expect(isImplemented("operations", "GET /drops")).toBe(true);

@@ -32,6 +32,7 @@ import { GenericError } from "../../components/generic-error";
 import { api as appApi } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import { ShellLink } from "../../shell/shell-link";
+import { DeliveredPill } from "./delivered-pill";
 import { httpsPhoto } from "./https-photo";
 
 export interface WinnersDeps {
@@ -229,6 +230,11 @@ function WinnerHero({ winner }: { winner: Winner }) {
             {dateLine(winner.closedAt, now)}
           </span>
         ) : null}
+        <DeliveredPill
+          winner={winner}
+          label={t("delivered")}
+          className="absolute top-s-4 right-s-4"
+        />
       </div>
       <div className="px-0.5">
         <h3 className="text-v2-title text-text">{winner.productName}</h3>
@@ -295,9 +301,13 @@ function WinnerRow({ winner }: { winner: Winner }) {
         {photo ? <img src={photo} alt="" className="h-18 w-auto object-contain" /> : null}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {now !== null ? (
-          <span className="text-micro text-text-3">{dateLine(winner.closedAt, now)}</span>
-        ) : null}
+        {/* The board's first line: the Delivered pill (never shrunk), then the date (it wraps, never cut). */}
+        <span className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5">
+          <DeliveredPill winner={winner} label={t("delivered")} />
+          {now !== null ? (
+            <span className="text-micro text-text-3">{dateLine(winner.closedAt, now)}</span>
+          ) : null}
+        </span>
         <ShellLink
           href={resultHref}
           // A 48 px target (rule 10); the name itself truncates inside it.

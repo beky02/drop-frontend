@@ -73,6 +73,32 @@ describe("G3 Winners (F31a AC4)", () => {
     expect(winnerReads().every((entry) => !entry.authenticated)).toBe(true);
   });
 
+  it("the Delivered pill on the hero when its drop is FULFILLED (0.13.30, request 022's B); none on a row still AWARDED", async () => {
+    mock.db.results[LOST]!.status = "FULFILLED";
+    await open();
+    const hero = await waitFor(() => {
+      const node = document.querySelector("[data-hero]");
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    expect(text(hero.querySelector("[data-delivered]"))).toBe("Delivered");
+    const row = document.querySelector("[data-winner-row]")!;
+    expect(row.querySelector("[data-delivered]")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/Delivery booked/);
+  });
+
+  it("a row's pill on its first line, before the date (V2Winners)", async () => {
+    mock.db.results[WON]!.status = "FULFILLED";
+    await open();
+    const row = await waitFor(() => {
+      const node = document.querySelector("[data-winner-row] [data-delivered]");
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    expect(text(row)).toBe("Delivered");
+    expect(document.querySelector("[data-hero] [data-delivered]")).toBeNull();
+  });
+
   it("no Prize worth when the drop has no reference price: one column (review M1)", async () => {
     mock.db.drops[LOST]!.product.referencePriceSantim = null;
     mock.db.drops[WON]!.product.referencePriceSantim = null;
