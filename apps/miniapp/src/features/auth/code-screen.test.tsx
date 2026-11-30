@@ -232,18 +232,27 @@ describe("A3 (F33 AC 4)", () => {
       await screen.findByText(/^Too many wrong codes\. Try again in 2 minutes\.$/),
     ).toBeInTheDocument();
     expect(input()).toBeDisabled();
-    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    // Ticking down: its last minute, then the countdown under a minute (F48b, review S1).
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(
+      screen.getByText(/^Too many wrong codes\. Try again in 1 minute\.$/),
+    ).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByText(/^Too many wrong codes\. Try again in 0:59\.$/)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(59_000));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
   });
 
   it("the lock in Amharic reads in minutes (ደቂቃ), from the messages' own plural (F48b)", async () => {
     await open(OWN_PHONE, { locale: "am" });
-    // Each wrong code answered before the next, as the English lock test waits for its lines.
-    const verifies = () => mock.log.filter((entry) => entry.op === "POST /auth/otp/verify").length;
-    for (const [index, code] of ["000000", "000001", "000002"].entries()) {
+    // Each wrong code answered by A3 before the next (it clears the field on the 400; review Q4: the screen's answer,
+    // not the mock's log).
+    // The third locks the number and keeps its code on screen: its answer is the lock line below.
+    for (const code of ["000000", "000001"]) {
       type(code);
-      await waitFor(() => expect(verifies()).toBe(index + 1));
+      await waitFor(() => expect(input()).toHaveValue(""));
     }
+    type("000002");
     const inMinutes = authCopy.am.otpLocked.replace(
       /\{minutes, plural, one \{[^}]*\} other \{([^}]*)\}\}/,
       (_, other: string) => other.replace("#", "10"),

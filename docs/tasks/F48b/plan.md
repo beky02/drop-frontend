@@ -24,6 +24,7 @@ With real SMS, a sign-in wait can last up to an hour, and in Amharic "በ1:00:00
 | V2Auth A2 | /login | the SMS budget spent: "Try again in 40 minutes" | MSW `otpRequest:INTERNAL` 503, `Retry-After` 2400 | login-sms-wait-{en,am} |
 | V2Auth A3 | /login/code | locked: "Try again in 10 minutes" | the code state `locked` | code-locked-{en,am} |
 | V2Auth A2 | /login | limited 45 s: the countdown stays | `Retry-After` 45 | login-limited-{en,am} (unchanged) |
+| V2Auth A3 | /login/code | the resend line: "1 minute" for the wait's first second (it starts at 60 s), then the countdown | the code states wait for the countdown before their shots (review D1) | code-typing/filled/wrong-{en,am} |
 
 ## Files
 - `apps/miniapp/src/features/auth/login-state.ts` (+ test): `signInWait`.

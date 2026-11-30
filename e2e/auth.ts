@@ -114,6 +114,13 @@ export async function reachCodeState(page: Page, locale: Locale, state: CodeStat
   const copy = MESSAGES[locale].auth;
   const hold = state === "filled" ? await holdRequests(page, "/auth/otp/verify") : null;
   await openCode(page, locale);
+  // The resend wait starts at 60 s: "1 minute" for its first second, then the countdown the user sees for the rest
+  // (F48b, review D1). The screens show the countdown.
+  const [before, after] = copy.resendInSeconds.split("{time}") as [string, string];
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await expect(
+    page.getByText(new RegExp(`^${escape(before)}0:5\\d${escape(after)}$`)),
+  ).toBeVisible();
   if (state === "typing") {
     await codeField(page).fill("123");
     return;

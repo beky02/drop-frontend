@@ -27,7 +27,7 @@ import {
   signupTokenHolder,
   useLoginState,
   type ServerInstant,
-  signInWait,
+  useSignInWaitLine,
 } from "./login-state";
 import { readPhone } from "./phone";
 import { offsetOf, timed } from "./timed";
@@ -64,17 +64,7 @@ function waitOf(error: unknown): Refusal | null {
 export function LoginScreen(deps: LocaleDeps) {
   const api = deps.api ?? appApi;
   const t = useT("auth");
-  /** A sign-in wait's line (F48b): in minutes from a minute up, rounded up; under a minute, the countdown. */
-  const waitLine = (
-    key: "phRateLimited" | "otpLocked",
-    left: { ms: number | null; text: string },
-  ) => {
-    const reads = signInWait(left.ms ?? 0);
-    return "minutes" in reads && left.ms !== null
-      ? t(key, { minutes: reads.minutes })
-      : // reads "auth.phRateLimitedSeconds", "auth.otpLockedSeconds"
-        t(`${key}Seconds`, { time: left.text });
-  };
+  const waitLine = useSignInWaitLine();
   const tt = useT();
   const locale = useLocale() as Locale;
   const router = useRouter();
@@ -118,7 +108,7 @@ export function LoginScreen(deps: LocaleDeps) {
   // The board's example number stays on one line.
   const badLine = t("phHelpBad").replace(/\d{3} \d{3} \d{3}/, (example) => noBreak(example));
   const line = waiting
-    ? waitLine(refusal!.kind === "locked" ? "otpLocked" : "phRateLimited", wait)
+    ? waitLine(refusal!.kind === "locked" ? "otpLocked" : "phRateLimited", wait.ms)
     : send.isError && !refusal
       ? toProblem(send.error).code === "NETWORK"
         ? tt("states.offTitle")

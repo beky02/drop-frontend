@@ -3,6 +3,7 @@
 // again at /login). Times are the server's: each wait is kept as an instant on the server's clock with the offset
 // taken from the same answer (`X-Server-Time`), so a device clock set wrong changes nothing (rule 4).
 import { formatCountdown } from "@drop/core-ts";
+import { useT } from "@drop/i18n";
 import { useMemo, useSyncExternalStore } from "react";
 import { createTabStore, tabStorage } from "../../lib/tab-store";
 
@@ -91,6 +92,21 @@ export function instantOf(iso: string, offsetMs: number): ServerInstant {
 export function signInWait(ms: number): { minutes: number } | { time: string } {
   const seconds = ms <= 0 ? 0 : Math.ceil(ms / 1000);
   return seconds >= 60 ? { minutes: Math.ceil(seconds / 60) } : { time: formatCountdown(ms) };
+}
+
+/**
+ * A sign-in wait's line on A2 and A3 (the limit, the lock, the resend; F48b): the approved key in minutes from a minute
+ * up, else its `…Seconds` twin with the countdown, both from `signInWait` (review Q1, Q3: one rule, one place).
+ */
+export function useSignInWaitLine() {
+  const t = useT("auth");
+  return (key: "phRateLimited" | "otpLocked" | "resendIn", ms: number | null): string => {
+    const reads = signInWait(ms ?? 0);
+    return "minutes" in reads
+      ? t(key, { minutes: reads.minutes })
+      : // reads "auth.phRateLimitedSeconds", "auth.otpLockedSeconds", "auth.resendInSeconds"
+        t(`${key}Seconds`, { time: reads.time });
+  };
 }
 
 /** A wait of `seconds` from now (a `Retry-After`), as an instant on the server's clock. */
