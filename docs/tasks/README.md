@@ -23,22 +23,21 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `0d0a993` ([F41](F41/spec.md), [F39](F39/spec.md) and [F42](F42/spec.md) merged into local main; not pushed).
+Updated 30 Nov 2026, main `4f3bb7b` ([F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md) and [F12e](F12e/spec.md) merged into local main; not pushed).
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
-- **Next:** lane A [F12e](F12e/spec.md): F12b's part without a device, the real-backend journeys (the claim on a real
-  award, joining while live, a cancelled drop's refunds), the budgets under a low-end profile, `nginx -t` and the
-  release checks in scripts (M, ~2.5–3 h). Lane B's [F42](F42/spec.md) merged (0d0a993).
-- **Alongside:** F12e and F42 share no files (F42 owns `deploy/nginx/**`; F12e only runs `nginx -t` on its output).
-  One final `pnpm verify` at a time (the lock); one contract sync at a time.
-- **Next, lane B:** [F12f](F12f/spec.md): the second combined re-review of BACKLOG §1's rows after F40 (F12a, F12c,
-  F12d, F30e, F41, F39, F42; F12e's when it merges): the last pass before real users (M, ~2–3 h).
+- **Done today:** lane A's [F12e](F12e/spec.md) (merged 4f3bb7b), lane B's [F42](F42/spec.md) (0d0a993).
+- **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
+- **Next, lane B:** [F12f](F12f/spec.md): the second combined re-review of BACKLOG §1's rows after F40 (F40, F12a,
+  F12c, F12d, F30e, F41, F39, F42, F12e): the last pass before real users (M, ~2–3 h). Lane A: waits for the owner's
+  call on the Slow 3G budget.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
-- **Your asks:** the native Amharic review (about 50 lines); the pending
-  copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
+- **Your asks:** the load-time target (Slow 3G's TTI < 4 s is missed: 11–20 s; Lighthouse mobile is close); the native
+  Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
-- **Waiting on others:** drop-backend B22e, B22f, B23, B25 (BACKLOG §2); contract request 014 → [F04g](F04g/spec.md)
+- **Waiting on others:** drop-backend B22e, B22f, B23, B25, B27c (a dev gateway over wss) (BACKLOG §2); drop-backend's
+  `.env` line for the dev admin key (yours); contract request 014 → [F04g](F04g/spec.md)
   (phase 2 top-ups), 015 → [F06i](F06i/spec.md) (safer play).
 - **Deferred:** [F04g](F04g/spec.md) phase 2 (top-ups; the V1 Detail goes with it); [F06i](F06i/spec.md) with safer
   play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) on hold until the mini-app is finished.
@@ -51,6 +50,10 @@ Owner's notes:
 - **PM, 30 Nov 2026 (F42):** merged into local main 0d0a993 (not pushed), `pnpm check` green; its final verify passed
   at 08ce1b2 with main 90267e0 in (live 67, static 915 + 4 flaky: `ENOSPC`, the disk at 99%, each green on retry; dev 2).
   Six reviewers, MINORs only, fixed. Largest route 284.51 kB. Lane A's F12e is in its smoke and budgets.
+- **PM, 30 Nov 2026 (F12e):** merged into local main 4f3bb7b (not pushed), `pnpm check` green (the nginx tests 38 with
+  F42's `render.mjs`); its final verify passed at f02fe59 with F42 in (live 67, static 919, dev 2, no flaky). Smoke 22 + 1
+  skipped: the live join, a cancelled drop's 1,200 santim back, a win and its claim in the app. **The Slow 3G budget is
+  missed** (TTI 11–20 s; Lighthouse mobile: Home 3.1 s, Detail 4.5 s): a question for the owner. F12f adds F12e's row.
 - **Owner's notes (30 Nov 2026, F42):** "Approve all": My drops' four lines say "1 bid" for one, "bids" for more; in
   Amharic only the refund line changes (ቢዶች → ቢድ: a noun stays singular after a number); am keeps TODO(am-review).
 - **PM, 30 Nov 2026 (F41, F39):** both merged into local main (F41 f30f06b, F39 4fbbfe6; not pushed); no file in
@@ -269,7 +272,7 @@ Owner's notes:
 | [F10c](F10c/spec.md) | Split from F10: the wallet (F1) (superseded by F34, V2 wallet) | F1 | F07b, F10a | superseded |
 | [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem (superseded by F34, V2 help) | F6 | F10b | superseded |
 | [F11](F11/spec.md) | Admin app (**on hold until the mini-app is finished**, the owner; its split F11a–F11f and drafts in `F11/parked/`) | — | F01, F03a | blocked |
-| [F12](F12/spec.md) | Hardening (split: F12a, F12c, F12d done; F12e, F12f, F12b) | all | all | in_progress |
+| [F12](F12/spec.md) | Hardening (split: F12a, F12c, F12d, F12e done; F12f, F12b) | all | all | in_progress |
 | [F12a](F12a/spec.md) | The combined re-review of BACKLOG §1's BLOCKER fixes (all still hold; two new MAJORs fixed) | — | F36 | done |
 | [F12c](F12c/spec.md) | The re-review's later pass (28 §1 rows hold) and "Free" for a free entry everywhere | — | F12a | done |
 | [F12d](F12d/spec.md) | The re-review's MINORs (F12a, F12c and the free-entry pass) | — | F12c | done |
@@ -341,7 +344,7 @@ Owner's notes:
 | [F39](F39/spec.md) | Release gaps: no cut-off text (§8), the web server's security headers, the states against the States board (lane B) | States | F36 | done |
 | [F40](F40/spec.md) | Back goes where you came from (the owner's bug; checked in the browser after the merge) | — | F36 | done |
 | [F41](F41/spec.md) | Links by code only (old `?id=` links still land) and one busy-retry helper (lane A) | — | F12d, F40 | done |
-| [F12e](F12e/spec.md) | F12b's part without a device: the real-backend journeys, the budgets under a low-end profile, release checks in scripts (lane A) | — | F12d, F39, F41 | todo |
+| [F12e](F12e/spec.md) | F12b's part without a device: the real-backend journeys, the budgets under a low-end profile, release checks in scripts (lane A) | — | F12d, F39, F41 | done |
 | [F42](F42/spec.md) | Release polish: a strict style CSP, the last busy resends, the States board's leftovers, clock-free tests (lane B) | States, F3HowItWorks, E1Confirm, G7Unreachable | F39, F41 | done |
 | [F12f](F12f/spec.md) | The second combined re-review: BACKLOG §1's rows after F40, the last pass before real users (lane B) | — | F42 | todo |
 
