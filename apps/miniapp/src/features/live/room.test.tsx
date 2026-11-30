@@ -1004,12 +1004,20 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
     );
     await run(60_000);
     expect(fake.connections).toHaveLength(1);
-    // "Try again" is the user's own tap: a reload (a new client), only when online (review S2).
+    // "Try again" is the user's own tap: a reload (a new client), only when online (review S2). Offline, the tap is
+    // heard: busy until the device is back online (F43, F05g A3).
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     act(() => screen.getByRole("button", { name: "Try again" }).click());
     expect(reload).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /try again|please wait/i })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
     await run(1000); // past the button's tap latch
     online.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
     act(() => screen.getByRole("button", { name: "Try again" }).click());
     expect(reload).toHaveBeenCalledTimes(1);
     online.mockRestore();
