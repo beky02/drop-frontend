@@ -471,12 +471,16 @@ describe("Me on 0.13.26 (B22d; F30e)", () => {
       expect(mock.db.me.preferences.newDropAlerts).toBe(false);
     });
 
-    it("anything else is 403 CONSENT_REQUIRED and changes nothing: a switch on, or the locale", async () => {
+    it("anything else is 403 CONSENT_REQUIRED and changes nothing: a switch on, the locale, or the checklist either way (0.13.29)", async () => {
       withoutConsent();
       for (const body of [
         { newDropAlerts: true },
         { locale: "am" },
         { smsReminders: false, locale: "en" },
+        // B22e (F47, review SEC1): Home's checklist isn't an opt-out, hidden or shown again.
+        { homeChecklistHidden: true },
+        { homeChecklistHidden: false },
+        { smsReminders: false, homeChecklistHidden: false },
       ]) {
         const before = structuredClone(mock.db.me.preferences);
         const { response, error } = await patch(body);
