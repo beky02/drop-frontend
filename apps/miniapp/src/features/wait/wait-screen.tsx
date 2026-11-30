@@ -213,6 +213,17 @@ function WaitGate({
       refetchType: "none",
     });
   }, [changed, queryClient, api, dropId, signedIn]);
+  // A move only a fresh snapshot carries (made while the socket was cut off: the snapshot that answers the new `sub` has
+  // the new start, but no `postponed` came, so no `moved`, and no `postponedFromStartAt`): read the drop again, once
+  // per change, for the moved banner (F43b). A `postponed` the socket heard shows the banner itself and reads nothing
+  // (F29b Q2). Until the read answers, the snapshot's start shows (a stale read never wins).
+  const socketStart =
+    snapshot?.status === "SCHEDULED" && live.moved === null ? Date.parse(snapshot.startAt) : null;
+  const restStart = drop.data ? Date.parse(drop.data.startAt) : null;
+  useEffect(() => {
+    if (socketStart === null || restStart === null || socketStart === restStart) return;
+    void queryClient.invalidateQueries({ queryKey: dropQuery(api, dropId, signedIn).queryKey });
+  }, [socketStart, restStart, queryClient, api, dropId, signedIn]);
 
   // D5: the socket gives the lobby (0.13.0), or a non-player's snapshot (before B21), while REST says joined (joined
   // meanwhile): ask it again for the room, once per visit.

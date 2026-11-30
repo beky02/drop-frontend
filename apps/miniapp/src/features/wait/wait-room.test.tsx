@@ -740,6 +740,30 @@ describe("postponed (F29b AC4)", () => {
     expect(screen.getByRole("button", { name: "Starts in 6:14:30" })).toBeInTheDocument();
   });
 
+  it("a move only a fresh snapshot carries (made while cut off, no `postponed` heard): the drop is read again once, then the banner (F43b)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    const app = await open();
+    const dropReads = () =>
+      app.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    await run(10);
+    const readsBefore = dropReads();
+    // The server moved it an hour later meanwhile: REST has the move, the socket's next snapshot the new start only.
+    const db = app.mock.db.drops[TV]!;
+    db.postponedFromStartAt = db.startAt;
+    db.startAt = story.at(3600);
+    fake.push(story.scheduled(nowS(), { startAt: story.at(3600) }));
+    await run(10);
+    // The snapshot's start at once (never REST's old one), the banner once REST's read answers.
+    expect(digits()).toBe("6:14:30");
+    await run(50);
+    expect(dropReads()).toBe(readsBefore + 1);
+    expect(text(document.querySelector("[data-moved]"))).toMatch(MOVED);
+    expect(digits()).toBe("6:14:30");
+    await run(50);
+    expect(dropReads()).toBe(readsBefore + 1); // once per change
+  });
+
   it("a drop read with postponedFromStartAt (moved before this visit, B25): the same banner", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);

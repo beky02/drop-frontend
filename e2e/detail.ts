@@ -81,7 +81,7 @@ async function scriptSocket(page: Page, ctx: Ctx, socket: Socket) {
 }
 
 /** Opens `/drop/?code=…[&sheet=…]` as Selam_42 in `locale`, the mock set up while the drop's read is held. */
-async function openDetail(
+export async function openDetail(
   page: Page,
   locale: Locale,
   ctx: Ctx,

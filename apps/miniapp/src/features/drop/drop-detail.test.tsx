@@ -464,6 +464,63 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 58 sec");
   });
 
+  describe("cut off (F43b, TDD §9: never a live-looking clock)", () => {
+    const notJoined = (mock: ReturnType<typeof createMockApi>) => {
+      delete mock.db.myDrops[galaxy];
+    };
+    const timer = () => within(screen.getByTestId("stage")).getByRole("timer");
+
+    it("the lobby's clock freezes at its last value, dimmed, while the socket is silent; the server's fresh lobby ticks again", async () => {
+      await open(`code=${dropCode(galaxy)}`, notJoined);
+      expect(timer()).not.toHaveAttribute("data-stale");
+      const before = timer().textContent;
+      await run(2000);
+      expect(timer().textContent).not.toBe(before); // ticking
+      // Silent, and every new socket refused until the server's fresh answer is ready.
+      fake.refuse(60_000);
+      fake.silence();
+      await run(4000); // past the 3 s silence rule
+      expect(timer()).toHaveAttribute("data-stale", "true");
+      const frozen = timer().textContent;
+      expect(frozen).toMatch(/^0:\d\d$/); // the value it showed, not a blank
+      await run(2000);
+      expect(timer().textContent).toBe(frozen);
+      // The next socket's `sub` gets a fresh lobby: the deadline moved on meanwhile (bids), never the held one.
+      const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2210_000 });
+      serve(fake, galaxy, [story.lobby(140, 2210, { deadlineAt: story.at(2210 + 300) })]);
+      fake.refuse(0);
+      await run(15_000);
+      expect(timer()).not.toHaveAttribute("data-stale");
+      expect(timer().textContent).toMatch(/^4:\d\d$/);
+    });
+
+    it("a paused drop keeps the pause's figure while cut off, dimmed", async () => {
+      const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2200_000 });
+      serve(fake, galaxy, [story.lobby(100, 2200, { status: "PAUSED", pausedAt: story.at(2200) })]);
+      await open(`code=${dropCode(galaxy)}`, (mock) => {
+        notJoined(mock);
+        mock.db.drops[galaxy]!.status = "PAUSED";
+      });
+      expect(timer().textContent).toBe("0:52");
+      fake.refuse(60_000);
+      fake.silence();
+      await run(8000);
+      expect(timer()).toHaveAttribute("data-stale", "true");
+      expect(timer().textContent).toBe("0:52");
+    });
+
+    it("opened while the socket can't connect: no clock (–:––) until the server's first answer", async () => {
+      fake.refuse(60_000);
+      await open(`code=${dropCode(galaxy)}`, notJoined);
+      await run(3000);
+      expect(within(timer()).queryByText(/^\d+:\d\d$/)).toBeNull();
+      fake.refuse(0);
+      await run(15_000);
+      expect(timer().textContent).toMatch(/^0:\d\d$/);
+      expect(timer()).not.toHaveAttribute("data-stale");
+    });
+  });
+
   it("the drop starts while the page is open: the socket's start reads it again, the stage shows it live (review L2)", async () => {
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);

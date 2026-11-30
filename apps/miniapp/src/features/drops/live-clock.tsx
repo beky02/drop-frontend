@@ -2,8 +2,9 @@
 
 // A live drop's clock on a card (F26a, design-spec §2.5 and §2.7): the lobby view only — the clock and the phase,
 // never the room. Followed through a slot (./live-slots.tsx): while it holds one the clock ticks with the server's
-// offset (`LiveDrop.remainingMs`, the one shared ticker); when it gives it back the last value stays, frozen; before
-// any value (signed out: no ticket before B21; or before the first message) "–:––" without a phase.
+// offset (`LiveDrop.remainingMs`, the one shared ticker) while its socket speaks; when it gives the slot back or the
+// socket is cut off the last value stays, frozen; before any value (signed out: no ticket before B21; or before the
+// first message) "–:––" without a phase.
 import { formatCountdown } from "@drop/core-ts";
 import { useLiveDrop, type LiveDrop } from "@drop/live";
 import { NO_TIME, useNow } from "@drop/ui";
@@ -37,14 +38,16 @@ export function useFollowedDrop(dropId: string) {
 }
 
 /**
- * A followed drop's time left and phase on the one ticker. Without a live value (not followed, reconnecting, or the
- * drop ended) the last value it showed, frozen and marked `stale` (dimmed, TDD §9: never a live-looking clock); nulls
- * before any. Also keeps the server's offset for the countdowns that follow no drop (plan D9).
+ * A followed drop's time left and phase on the one ticker. Without a live value (not followed, the socket cut off or
+ * silent, or the drop ended) the last value it showed, frozen and marked `stale` (dimmed, TDD §9: never a live-looking
+ * clock); nulls before any. Also keeps the server's offset for the countdowns that follow no drop (plan D9).
  */
 export function useCardClock(dropId: string, live: LiveDrop, followed: boolean) {
   const slots = useLiveSlots();
   const now = useNow();
-  const remainingMs = followed && now !== null ? live.remainingMs(now) : null;
+  // The socket's clock only while it speaks (F43b): a cut-off or silent one's held deadline isn't the drop's.
+  const remainingMs =
+    followed && now !== null && live.connection === "live" ? live.remainingMs(now) : null;
   const recalled = slots.recall(dropId);
   const current =
     remainingMs === null
@@ -87,7 +90,13 @@ export function LiveClockText({
   return remainingMs === null ? (
     <span aria-hidden="true">{NO_TIME}</span>
   ) : (
-    <span data-digits data-stale={stale || undefined} className={stale ? "opacity-60" : undefined}>
+    // Dimmed by the caption colour and a lighter weight, not by opacity: its small text keeps AA contrast on white and
+    // paper (F43b).
+    <span
+      data-digits
+      data-stale={stale || undefined}
+      className={stale ? "font-medium text-text-3" : undefined}
+    >
       {formatCountdown(remainingMs)}
     </span>
   );
