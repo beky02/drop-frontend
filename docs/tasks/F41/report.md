@@ -79,5 +79,8 @@ Money and contract: PASS. Security: PASS. Notes: `live/use-bid.ts` keeps its own
 - `pnpm verify` at 1316b62 (main c3b371f merged): check, build, size (every route under 290 kB; largest 284.41 kB),
   `[live]` 31/31, `[static]` 912 passed, 2 failed: the wallet midnight flake above (transactions-open am/en, run at
   00:27–00:33 EAT). The final run after 01:30 EAT is below.
+- **Final `pnpm verify` at c227c11** (01:35 EAT, under the lock): exit 0. Check, build, size (31 routes under 290 kB;
+  largest `/drop/live` 284.41, `/drop` 284.18, `/` 282.50 kB gzipped), `[live]` 31 passed, `[static]` 914 passed
+  (the wallet transactions-open pair included), `[dev]` 2 passed.
 - Real-backend smoke (`DROP_PORT_BASE=4173 pnpm smoke`, after `make seed-drop`, a fresh number): 19 passed, 1 skipped
   (F32b, above). AC 3's smoke: PASS.
