@@ -18,7 +18,10 @@
 - **Where the risk is:** the consent rule (security), which must never gate hiding the photo; a public pill that must
   never say "booked"; key reuse on the resend.
 - **Decisions:** the plan was auto-approved (D1–D8). The owner chose "DELIVERED only" (022's B).
-- **Not done:** the smoke step (D7), which waits for lane A's F47b; the photo itself (B23f); new copy.
+- **Smoke (D7, after F47b merged):** `photoSwitchOnServer` runs H6's switch on drop-backend in F12e's claim (the
+  account's own award) and in F32b's (the seed's). A last step takes the account's award to DELIVERED through the dev
+  OPS admin and looks for the pill on Winners; it skips with its reason while `PRIZE_FULFILLMENT_ENABLED` is off.
+- **Not done:** the photo itself (B23f); new copy.
 
 ## Automated gate
 | check | command | result |
@@ -26,14 +29,16 @@
 | unit + lint + types + golden + i18n | `pnpm check` | first run FAIL: two marks tests still pinned B23c's marks (the sync's fallout, fixed in 7aff863); then PASS (miniapp 1,890; root 251; 30 turbo tasks) |
 | e2e (area) | `playwright test --project=static e2e/{winners,home,claim}.spec.ts` (mock build) | PASS, 85 (with `home-winner-delivered-{en,am}`, `winners-delivered-{en,am}`) |
 | live build, size | `pnpm build`, `pnpm size` | PASS; the largest route `/drop/live` 284.73 kB, `/` 282.78 kB, `/winners` 270.92 kB, `/claim/status` 271.05 kB |
+| final | `pnpm verify` under the lock, after merging main 8695f7c (F47b) | PASS: unit miniapp 1,890, api 1,706, root 251; e2e live 67, static 967, dev 2, no flakes; build; size, the largest route 284.73 kB. Since then: main's docs-only board commits merged, and the smoke file (not in verify; `format:check` PASS) |
+| smoke | `make seed-drop`; `DROP_PORT_BASE=4173 SMOKE_ADMIN_TOKENS=… pnpm smoke --grep-invert F34c` on drop-backend main 4005a55 (0.13.31) | PASS: 27 passed, 2 skipped (below). A full run first failed on F34c, which isn't F50's (Gaps) |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | done | `contracts/VERSION` 0.13.30; `pnpm contract:sync --check` clean (9d40867) |
 | 2 | done | claim.test.tsx "H6's switch on the server" (3 tests) and the fallback; winners-strip and winners tests (the pill); the awards handler's tests (the order); `home-winner-delivered-{en,am}`, `winners-delivered-{en,am}` |
-| 3 | pending | the smoke step waits for F47b (D7) |
-| 4 | pending | the final `pnpm verify`; the panel |
+| 3 | done | On drop-backend, F12e's claim runs H6's switch: "F50: H6's switch on drop-backend — on and off, two keys, the server's Claim and GET /awards agreeing, the replay stored". The delivered step skipped with its reason: REACHED and DELIVERY_AGREED were taken, then OUT_FOR_DELIVERY was refused while `PRIZE_FULFILLMENT_ENABLED` is off (the claim is left at DELIVERY_AGREED). F32b skipped: the seed's award has fallen off `GET /winners`' first page |
+| 4 | done | the final `pnpm verify` green; the panel: five PASS, every MINOR fixed or a follow-up |
 
 ## Tests proven
 | test | how it went red |
@@ -85,12 +90,30 @@ Notes, no decision needed:
   every API runs 0.13.30.
 - BACKLOG's F42 row "use-photo-consent resend a busy 503 too": done by F50 (D3).
 
+## Smoke on drop-backend
+- **H6's switch** (`photoSwitchOnServer`, in F12e's claim and F32b's): the switch shows the server's value; on, then
+  off, one PUT per tap with its own v4 key, each 200 Claim on the switch and `GET /awards` agreeing; the last key's
+  replay is the stored 200. An API without 0.13.30 is told apart by the field's absence ("Coming soon"). Main's old line
+  ("Coming soon", "B23c isn't built") fails on any API at fce2cd9, with or without F50: main's app draws the switch as
+  soon as the claim carries the value.
+- **The pill** (the last step): the dev OPS admin logs a REACHED call, agrees a slot, sends the prize out and records
+  it delivered (an ID-checked proof photo); `GET /winners?q=` must then say DELIVERED with no photo, and Winners' hero
+  must show the pill. It skips with its reason without a token (401) or while `PRIZE_FULFILLMENT_ENABLED` is off (409
+  FLAG_OFF). It skipped on the second: proving the pill on drop-backend needs that flag on in its dev stack
+  (`make flags-on` there also switches the paid flags, so that's drop-backend's PM's call, never ours).
+- Runs: 3 (each after `make seed-drop`, fresh admin tokens). Run 1 failed on F34c and skipped the rest (serial). Run 2
+  (without F34c) passed 27, but F32b skipped (no seeded award on page 1), so the switch didn't run. The switch then moved
+  into a helper that F12e's claim runs too. Run 3: 27 passed, the switch green, 2 skipped (F32b, the pill's flag).
+- Not shown red: the switch step against a backend without 0.13.30 (none is running). The unit tests prove each rule
+  red.
+
 ## Gaps
-- The smoke step (AC3) waits for lane A's F47b (the PM's order).
-- **Until it lands, the smoke's F32b claim step will fail on a 0.13.30 backend.** At `e2e/live-backend.smoke.ts:2151` it
-  asserts H6's "Coming soon" ("B23c isn't built"). With 0.13.30 the claim carries `showDeliveryPhoto` and the gate lets
-  the write through, so H6 shows the switch. F50's smoke step (D7) replaces that line. `pnpm verify` doesn't run the
-  smoke.
+- **F34c fails on any drop-backend at 0.13.31 (B23b, merged today), with or without F50.** Its replay of Help's report
+  sends the body "it should have sent" with no receipts ("no receipts while B23b is unbuilt"). The app now sends
+  `bidIds`, read from `MyDropState.bids`, which 0.13.31 serves, so the same key with another body is 422. That's lane A's
+  F51 (the 0.13.31 sync): the replay should add the receipts' ids.
+- The pill isn't proven on drop-backend while `PRIZE_FULFILLMENT_ENABLED` is off in its dev stack (above).
+- The smoke runs left two awards at DELIVERY_AGREED in drop-backend's dev database (the delivered step's skip point).
 - Outside `owns`: `packages/api/src/implemented.test.ts` and `scripts/sync-contracts.test.mjs`, the sync's fallout (plan
   Files).
 
