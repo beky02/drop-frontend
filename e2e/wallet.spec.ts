@@ -41,9 +41,9 @@ async function prepare(page: Page, locale: Locale, scenario: string | null, hidd
   );
 }
 
-/** A cancelled drop's rows, timed from now (the browser mock's clock is the real one). */
-const refunds = (balanceSantim: number) =>
-  cancelledDropLedger(createSample(new Date()), balanceSantim);
+/** A cancelled drop's rows, timed from `now` (the page's clock: the real one, or H2's pinned noon). */
+const refunds = (balanceSantim: number, now = new Date()) =>
+  cancelledDropLedger(createSample(now), balanceSantim);
 
 async function reachWallet(page: Page, locale: Locale, state: WalletState) {
   const copy = MESSAGES[locale];
@@ -87,8 +87,15 @@ async function reachWallet(page: Page, locale: Locale, state: WalletState) {
   );
 }
 
+/** Noon today in Addis (UTC+3, no daylight saving): the hour H2's folds are shown at. */
+const ADDIS_NOON = () =>
+  new Date(`${new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10)}T09:00:00Z`);
+
 async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
   const copy = MESSAGES[locale];
+  // The page's clock at noon Addis (F42; F39's midnight flake): the fixture's rows are placed relative to now, so just
+  // after midnight the live drop's bids #1–4 fell on both sides of it and H2 folded them as two days.
+  await page.clock.setFixedTime(ADDIS_NOON());
   await prepare(page, locale, state === "offline" ? "ledger:NETWORK" : null);
   const query =
     state === "entry"
@@ -106,7 +113,7 @@ async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
   await page.goto(`/me/transactions/${query}`);
   await held.held();
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
-  const rows = state === "empty" ? [] : refunds(8500);
+  const rows = state === "empty" ? [] : refunds(8500, ADDIS_NOON());
   await page.evaluate(
     ({ rows, empty }) => {
       const db = window.__dropMocks!.db;

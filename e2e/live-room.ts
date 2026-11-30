@@ -36,6 +36,8 @@ export const LIVE_STATES = [
   "offline",
   "not-found-socket",
   "replaced",
+  // The lobby answered to a joined user while the drop's read fails for good: the room's Try again (F12a L2; F42).
+  "stuck",
 ] as const;
 export type LiveState = (typeof LIVE_STATES)[number];
 
@@ -459,6 +461,16 @@ export async function reachLiveState(
         ],
       });
       await expect(page.getByRole("heading", { name: copy.detail.notFound })).toBeVisible();
+      return opened;
+    }
+    case "stuck": {
+      // A refused read is final (no retry): with the socket on the lobby, the room offers Try again, never a spinner.
+      await page.addInitScript(() =>
+        window.sessionStorage.setItem("drop.mocks", JSON.stringify(["drop:FORBIDDEN"])),
+      );
+      const opened = await room({ messages: (s) => [s.lobby(3411, AT)] });
+      await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible();
+      await expect(page.getByRole("button", { name: copy.common.tryAgain })).toBeVisible();
       return opened;
     }
     case "replaced": {

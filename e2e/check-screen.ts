@@ -268,6 +268,29 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
     return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
   };
   const clips = (value: string) => value === "hidden" || value === "clip";
+  /** A box a fixed descendant is positioned in, as it is in the viewport otherwise (transform, filter, contain…). */
+  const holdsFixed = (s: CSSStyleDeclaration) =>
+    s.transform !== "none" ||
+    s.filter !== "none" ||
+    s.perspective !== "none" ||
+    /paint|layout|strict|content/.test(s.contain) ||
+    /transform|perspective|filter/.test(s.willChange);
+  /**
+   * Whether `box`'s clip reaches a positioned element (absolute or fixed): it does only when `box` or a box inside it is
+   * the element's containing block (an absolute one's nearest positioned ancestor; a fixed one's transformed one).
+   */
+  const clippedBy = (el: Element, box: Element): boolean => {
+    const fixed = getComputedStyle(el).position === "fixed";
+    for (let up = el.parentElement; up; up = up.parentElement) {
+      const s = getComputedStyle(up);
+      const holds = fixed ? holdsFixed(s) : s.position !== "static" || holdsFixed(s);
+      if (up === box) return holds;
+      // A holder inside the box: clipped with it, unless it is itself positioned out of the box.
+      if (holds) return /absolute|fixed/.test(s.position) ? clippedBy(up, box) : true;
+    }
+    return false;
+  };
+  const reported = new Set<Text | Element>();
   for (const box of seen) {
     const style = getComputedStyle(box);
     const [clipX, clipY] = [clips(style.overflowX), clips(style.overflowY)];
@@ -280,22 +303,35 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
       right: outer.left + box.clientLeft + box.clientWidth,
       bottom: outer.top + box.clientTop + box.clientHeight,
     };
-    // Not this box's to cut: text in a scroller inside it (it scrolls into view), or in a fixed box (no clip reaches it).
-    const escapes = (node: Text) => {
+    const outside = (r: { left: number; right: number; top: number; bottom: number }) =>
+      (clipX && (r.left < inner.left - 1 || r.right > inner.right + 1)) ||
+      (clipY && (r.top < inner.top - 1 || r.bottom > inner.bottom + 1));
+    /**
+     * What this box's clip is judged against for a text: the text's own lines; or, in a scroller inside the box, the
+     * scroller itself (its text scrolls into view, but the scroller can be cut); or nothing, when the text is
+     * positioned where the box's clip doesn't reach (F42, F39 review Q4).
+     */
+    const judged = (node: Text): Element | Text | null => {
       for (let up = node.parentElement; up && up !== box; up = up.parentElement) {
         const s = getComputedStyle(up);
-        if (s.position === "fixed" || /auto|scroll/.test(s.overflowX + s.overflowY)) return true;
+        if (/absolute|fixed/.test(s.position) && !clippedBy(up, box)) return null;
+        if (/auto|scroll/.test(s.overflowX + s.overflowY)) return up;
       }
-      return false;
+      return node;
     };
     for (const node of textNodes(box)) {
-      if (escapes(node)) continue;
-      const cut = rectsOf(node).some(
-        (r) =>
-          (clipX && (r.left < inner.left - 1 || r.right > inner.right + 1)) ||
-          (clipY && (r.top < inner.top - 1 || r.bottom > inner.bottom + 1)),
-      );
-      if (cut) add("cutoff", `"${(node.textContent ?? "").trim().slice(0, 40)}" in ${tag(box)}`);
+      const subject = judged(node);
+      if (subject === null || reported.has(subject)) continue;
+      const cut =
+        subject instanceof Text
+          ? rectsOf(subject).some(outside)
+          : outside(subject.getBoundingClientRect());
+      if (!cut) continue;
+      // Once per text (or scroller), however many clips nest around it.
+      reported.add(subject);
+      const what =
+        subject instanceof Text ? (subject.textContent ?? "").trim().slice(0, 40) : tag(subject);
+      add("cutoff", `"${what}" in ${tag(box)}`);
     }
   }
 
