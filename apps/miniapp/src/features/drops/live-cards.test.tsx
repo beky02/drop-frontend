@@ -152,6 +152,31 @@ describe("live cards on one connection (F26a AC4)", () => {
     );
   });
 
+  it("a followed card whose socket goes silent: the last value, frozen and dimmed; the server's fresh lobby ticks again (F43b)", async () => {
+    screenArea.show(IDS.slice(0, 1));
+    await openCards(IDS.slice(0, 1));
+    const timer = () => document.querySelector(`[data-drop="${IDS[0]}"] [role="timer"]`);
+    const digits = () => timer()?.textContent;
+    await run(1000);
+    expect(timer()).not.toHaveAttribute("data-stale");
+    // Silent, and every new socket refused until the server's fresh answer is ready.
+    fake.refuse(60_000);
+    fake.silence();
+    await run(4000); // past the 3 s silence rule
+    expect(timer()).toHaveAttribute("data-stale");
+    const frozen = digits();
+    expect(frozen).toMatch(/^0:\d\d$/);
+    await run(2000);
+    expect(digits()).toBe(frozen);
+    // The next socket's `sub` gets a fresh lobby whose deadline moved on (bids meanwhile), never the held one.
+    const story = liveStory({ dropId: IDS[0]!, startedAtMs: fake.serverNow() - (AT + 10) * 1000 });
+    serve(fake, IDS[0]!, [story.lobby(140, AT + 10, { deadlineAt: story.at(AT + 10 + 300) })]);
+    fake.refuse(0);
+    await run(15_000);
+    expect(timer()).not.toHaveAttribute("data-stale");
+    expect(digits()).toMatch(/^4:\d\d$/);
+  });
+
   it("only cards near the screen are followed", async () => {
     screenArea.show(IDS.slice(4, 7));
     await openCards();

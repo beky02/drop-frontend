@@ -88,9 +88,13 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F12e | spec, quality, money, live-clock, security, contract | MAJORs Q1 (the page budgets never checked the screen they measured), Q2 (the token refresh came after the long waits), Q3 ("Lighthouse mobile" used raw figures, not DevTools throttling) | `4bfcfa8`, `41bda98` on `task/F12e-laptop-release` (merged 4f3bb7b), each proven red then green; not re-reviewed. Re-review: quality on `e2e/live-backend.smoke.ts` and the budgets harness, security on `scripts/api-mode.mjs --release` and `scripts/nginx-syntax.mjs` (F12f) |
 | F12f | the re-review itself | MAJORs S1 (F40's row never re-reviewed), F12e N1 (the nginx syntax tests skipped before their render: `pnpm check` red without Docker) | `863154e` (L1: the resync ladder restarts per lobby spell), `bd867f4` (F40 SEC1 whole: a dropped push doesn't advance the place), `90adf077` (F12e SEC3: one local-backend guard), `9c4105cb` (nginx syntax without Docker), merged 6d3b5ee; each proven red then green; not re-reviewed. Re-review: live-clock on `features/live/room-screen.tsx`'s ladder, security on `lib/back*` |
 | F43 | spec, quality, live-clock, money, design-match | MAJORs L1 (a reconnect moving the deadline after 0:00 while cut off: one render of "ended" — a real bug), S1 (the clock rule), S2 (scenario 1's rows), Q1 (8c's A3 wait) | `d6127803`, `addb05b8` on `task/F43-connection-scenarios` (merged d028611), each proven red then green (Q1's guard not made red); not re-reviewed. Re-review: live-clock on `EndWatch`'s deadline and the room's Retry hooks, quality on `e2e/connection-room.spec.ts` |
+| F43b | live-clock, quality, spec, design-match | MAJOR S1 (Home's offline banner over loaded cards untested) | `6ecf038` and the review fixes on `task/F43b-connection-screens` (merged 8337991), each proven red then green; not re-reviewed. Re-review: live-clock on the cards' and Detail's frozen clocks, quality on `e2e/connection-screens.spec.ts` |
 
 ## 2. Waiting on someone outside this repo
 
+- [ ] **The owner, low priority: a phase with no name (F46, 30 Nov 2026).** drop-backend 0.13.28 sends `kind: null` only for a
+  6–8-phase drop (admin create allows 8 until B26c caps it at five); the contract suggests "a neutral phase, its number"
+  (a new "Phase {n}" line); F46 shows the reset clause alone (no new copy). Decide only if such drops will exist.
 - [x] **drop-backend B27c, a dev gateway over wss (F12e, 30 Nov 2026)** (merged on drop-backend d121b8d, no contract bump;
   the room on the real server → [F44](F44/spec.md)): the dev gateway hands out `ws://localhost:8001`
   tickets and the live client refuses any ticket that isn't `wss:` (F12d SEC2, kept), so a laptop can't prove the live
@@ -667,6 +671,10 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F43b's follow-ups (30 Nov 2026, `docs/tasks/F43b/report.md`):** the Drops page's live cards driven end to end, cut
+  off and offline (S6); one stale look across the app (the panel's opacity, the mini clock's colour and weight, Me's
+  "–:––", the phase chip dimming with the digits: ClockPanel in `packages/ui`, shared with F43's room: design D2/D3);
+  stale screenshots for My drops' mini clocks and Me's outbid button (D4).
 - [ ] **F43's follow-ups (30 Nov 2026, `docs/tasks/F43/report.md`):** move `useRetryWhenOnline` to `apps/miniapp/src/lib/`
   and give the waiting room's 4409 Try again the same feedback (`wait-screen.tsx`, the same do-nothing tap: Q8);
   `StateFrame` centred like the G3 frame (D2); the sign-in screen offline before the session settles shows "We couldn't
