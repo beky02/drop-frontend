@@ -193,6 +193,36 @@ describe("the one-time tick (F27a)", () => {
   });
 });
 
+describe("Me.stats and Me.onboarding follow the registrations (0.13.29, B22e; F47)", () => {
+  const leave = (dropId: string) =>
+    api.DELETE("/drops/{dropId}/registrations", {
+      params: { path: { dropId }, header: idempotencyHeader(newIdempotencyKey()) },
+    });
+
+  it("a first join counts and ticks onboarding; its replay counts nothing; leaving before the start takes it back", async () => {
+    for (const id of Object.keys(mock.db.myDrops)) delete mock.db.myDrops[id];
+    mock.db.me.stats = { dropsJoined: 0, wins: 0, monthWins: 0 };
+    mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+    mock.db.drops[lgTv]!.entryFeeSantim = 0; // free entry: nothing spent, so it may leave
+    expect((await join(lgTv)).status).toBe(201);
+    expect((await me()).stats).toEqual({ dropsJoined: 1, wins: 0, monthWins: 0 });
+    expect((await me()).onboarding).toEqual({ dropJoined: true, checklistHidden: false });
+    // An existing registration answers 200: still one.
+    expect((await join(lgTv)).status).toBe(200);
+    expect((await me()).stats.dropsJoined).toBe(1);
+    expect((await leave(lgTv)).response.status).toBe(204);
+    expect((await me()).stats.dropsJoined).toBe(0);
+    expect((await me()).onboarding.dropJoined).toBe(false);
+  });
+
+  it("a refused join counts nothing", async () => {
+    const before = (await me()).stats.dropsJoined;
+    mock.db.wallet.balanceSantim = 0;
+    expect((await join(lgTv, true)).code).toBe("INSUFFICIENT_FUNDS");
+    expect((await me()).stats.dropsJoined).toBe(before);
+  });
+});
+
 describe("MyDropState.maxBids (0.13.13, B20a)", () => {
   // Every sample ladder has 10 rungs: a shorter one proves maxBids is the drop's own ladder's length (review Q2).
   it("is the drop's own ladder length, before and after joining", async () => {

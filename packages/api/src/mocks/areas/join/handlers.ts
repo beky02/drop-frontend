@@ -39,6 +39,16 @@ async function bodyOf(
   }
 }
 
+/**
+ * `Me.stats.dropsJoined` counts each registration and `Me.onboarding.dropJoined` is "> 0" (0.13.29, B22e): a join adds
+ * one, leaving before the start takes it back (a refunded drop stays counted).
+ */
+function countRegistration(me: { stats: S["Me"]["stats"]; onboarding: S["Me"]["onboarding"] }, by: 1 | -1) {
+  const dropsJoined = Math.max(0, me.stats.dropsJoined + by);
+  me.stats = { ...me.stats, dropsJoined };
+  me.onboarding = { ...me.onboarding, dropJoined: dropsJoined > 0 };
+}
+
 export function createHandlers({ ctx, http, db, now }: HandlerKit) {
   const joinResult = (dropId: string): S["JoinResult"] => {
     const mine = db().myDrops[dropId]!;
@@ -138,6 +148,7 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
           spentSantim: fee,
         };
         drop.registeredCount += 1;
+        countRegistration(me, +1);
         // Only a join that succeeds records the tick (a refusal stores nothing).
         if (acknowledging) me.entryFeeAcknowledged = true;
         return info.response(201).json(joinResult(dropId));
@@ -165,6 +176,7 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         if (mine) {
           delete db().myDrops[dropId];
           drop.registeredCount -= 1;
+          countRegistration(db().me, -1);
         }
         return info.response(204).empty();
       }),
