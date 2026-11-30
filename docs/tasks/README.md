@@ -30,10 +30,10 @@ is finished** (the owner, 29 Nov 2026).
 - **Done today:** lane A's [F12e](F12e/spec.md) (merged 4f3bb7b), lane B's [F42](F42/spec.md) (0d0a993).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Next, lane B:** [F12f](F12f/spec.md): the second combined re-review of BACKLOG §1's rows after F40 (F40, F12a,
-  F12c, F12d, F30e, F41, F39, F42, F12e): the last pass before real users (M, ~2–3 h). Lane A: waits for the owner's
-  call on the Slow 3G budget.
+  F12c, F12d, F30e, F41, F39, F42, F12e): the last pass before real users (M, ~2–3 h). Lane A: waits for drop-backend's next
+  contract (speed work deferred by the owner).
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
-- **Your asks:** the load-time target (Slow 3G's TTI < 4 s is missed: 11–20 s; Lighthouse mobile is close); the native
+- **Your asks:** drop-backend's go on the mini-app's backend tasks (B22f, B22e, B23b, B23c, B25, B27c); the native
   Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
 - **Waiting on others:** drop-backend B22e, B22f, B23, B25, B27c (a dev gateway over wss) (BACKLOG §2); drop-backend's
@@ -50,6 +50,12 @@ Owner's notes:
 - **PM, 30 Nov 2026 (F42):** merged into local main 0d0a993 (not pushed), `pnpm check` green; its final verify passed
   at 08ce1b2 with main 90267e0 in (live 67, static 915 + 4 flaky: `ENOSPC`, the disk at 99%, each green on retry; dev 2).
   Six reviewers, MINORs only, fixed. Largest route 284.51 kB. Lane A's F12e is in its smoke and budgets.
+- **Owner's notes (30 Nov 2026, after F12e):** "lets come back such performance and other related task. i want to complete
+  functionalies and integration with our backend." The load-time budget (Slow 3G vs Lighthouse mobile) and F12e's speed
+  follow-ups wait. What's left for the backend: drop-backend's ready tasks the mini-app reads (B22f the inbox's
+  CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
+  consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
+  sync and the smoke.
 - **PM, 30 Nov 2026 (F12e):** merged into local main 4f3bb7b (not pushed), `pnpm check` green (the nginx tests 38 with
   F42's `render.mjs`); its final verify passed at f02fe59 with F42 in (live 67, static 919, dev 2, no flaky). Smoke 22 + 1
   skipped: the live join, a cancelled drop's 1,200 santim back, a win and its claim in the app. **The Slow 3G budget is
