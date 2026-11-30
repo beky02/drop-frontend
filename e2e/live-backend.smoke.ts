@@ -99,7 +99,18 @@ async function signedIn(
  * straight to the server, so the reconnect step can close one as a network drop would (D5), and this machine's https
  * only (review SEC3). Unset: the room's steps skip, for `roomSkipped`.
  */
-let room: { context: BrowserContext; page: Page; sockets: WebSocketRoute[] } | undefined;
+let room:
+  | {
+      context: BrowserContext;
+      page: Page;
+      sockets: WebSocketRoute[];
+      /** The gated gateway's origin, and the room's own session: F49's new pages in this context need both. */
+      gateway: string;
+      session: { accessToken?: string; refreshToken?: string };
+      /** The gateway's close code of each routed socket (F49's 4409 step reads the room's). */
+      serverCloses: Map<WebSocketRoute, number>;
+    }
+  | undefined;
 let roomSkipped = "the gate step didn't run";
 
 /**
@@ -1225,17 +1236,31 @@ test("F44: drop-backend's live gateway over wss — the dev CA for the smoke's r
     isLocalBackend(route.request().url()) ? route.continue() : route.abort(),
   );
   const sockets: WebSocketRoute[] = [];
+  const serverCloses = new Map<WebSocketRoute, number>();
   await context.routeWebSocket(/.*/, (socket) => {
     if (new URL(socket.url()).origin !== gateway.origin) {
       void socket.close({ code: 1008, reason: "not the gated gateway" });
       return;
     }
-    socket.connectToServer();
+    // The gateway's close code kept (F49: the room's 4409), and the close passed on to the page as Playwright would
+    // without a handler (a reserved code, 1005 or 1006, can't be sent: the page sees a close without one).
+    socket.connectToServer().onClose((code, reason) => {
+      serverCloses.set(socket, code ?? 1005);
+      const sendable = code !== undefined && code !== 1005 && code !== 1006;
+      void socket.close(sendable ? { code, reason } : {}).catch(() => {});
+    });
     sockets.push(socket);
   });
   const page = await context.newPage();
   await signedIn(page, verified.session);
-  room = { context, page, sockets };
+  room = {
+    context,
+    page,
+    sockets,
+    gateway: gateway.origin,
+    session: verified.session,
+    serverCloses,
+  };
   console.log(
     `the room's context takes drop-backend's gateway ${gateway.origin} (dev CA ${devCaPath()})`,
   );
@@ -1243,6 +1268,84 @@ test("F44: drop-backend's live gateway over wss — the dev CA for the smoke's r
 
 test.afterAll(async () => {
   await room?.context.close();
+});
+
+/**
+ * F49: a new page in the room's context, signed in as the room, its own sockets straight through to the gated gateway
+ * only (a page's route comes before the context's, so they are this page's alone).
+ */
+async function roomPage() {
+  const { context, gateway, session } = room!;
+  const page = await context.newPage();
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket(/.*/, (socket) => {
+    if (new URL(socket.url()).origin !== gateway) {
+      void socket.close({ code: 1008, reason: "not the gated gateway" });
+      return;
+    }
+    socket.connectToServer();
+    sockets.push(socket);
+  });
+  await signedIn(page, session);
+  return { page, sockets };
+}
+
+/** F49: cut off as a dropped network would: the context offline, and the given open sockets closed (3000 for 1006). */
+async function cutOff(context: BrowserContext, sockets: WebSocketRoute[]) {
+  await context.setOffline(true);
+  for (const socket of sockets) await socket.close({ code: 3000, reason: "network lost" });
+}
+
+/** A socket of the account's own, from Node (the dev CA through NODE_EXTRA_CA_CERTS), once it has opened or closed. */
+async function openSocket(url: string) {
+  const socket = new WebSocket(url);
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 5_000);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    socket.addEventListener("open", done, { once: true });
+    socket.addEventListener("close", done, { once: true });
+  });
+  return socket;
+}
+
+// F49 (F43's scenario 11 on drop-backend): Home's and Drops' live cards follow the real gateway's lobby. Cut off, every
+// live clock holds still, dimmed, under the offline banner; back online, the client's own retry and the gateway's lobby
+// run them again. In the room's context (the gateway's certificate), before the account is in any live drop.
+test("F49: Home's and Drops' live cards on drop-backend — cut off, every live clock frozen and dimmed under the offline banner; back online, running again", async () => {
+  test.skip(!room, roomSkipped);
+  test.setTimeout(150_000); // two paths, each up to ~77 s of waits
+  const copy = MESSAGES.en;
+  for (const path of ["/", "/drops/"]) {
+    const { page, sockets } = await roomPage();
+    // The live cards' clocks (an upcoming card's countdown sits in `data-unit`s: not live).
+    const clocks = page.locator("[data-digits]:not([data-unit] > [data-digits])");
+    await page.goto(path);
+    await expect(clocks.first()).toBeVisible({ timeout: 15_000 });
+    const start = await clocks.allTextContents();
+    await expect.poll(() => clocks.allTextContents(), { timeout: 5_000 }).not.toEqual(start);
+    await expect(page.locator("[data-stale]")).toHaveCount(0);
+    await cutOff(room!.context, sockets);
+    await expect(page.locator("[data-stale]").first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(copy.states.offTitle).first()).toBeVisible();
+    const frozen = await clocks.allTextContents();
+    await page.waitForTimeout(2_000);
+    expect(await clocks.allTextContents()).toEqual(frozen);
+    await expect(page.locator("[data-stale]")).toHaveCount(await clocks.count());
+    const cut = sockets.length;
+    await room!.context.setOffline(false);
+    await expect.poll(() => sockets.length, { timeout: 25_000 }).toBeGreaterThan(cut);
+    await expect(page.locator("[data-stale]")).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByText(copy.states.offTitle)).toHaveCount(0);
+    const resumed = await clocks.allTextContents();
+    await expect.poll(() => clocks.allTextContents(), { timeout: 5_000 }).not.toEqual(resumed);
+    console.log(
+      `F49 cards: ${path} — ${frozen.length} live clock(s) frozen and dimmed under the offline banner, running again online`,
+    );
+    await page.close();
+  }
 });
 
 // 0.13.13 (B20a) and ADR-F10: joining stays open while a drop is LIVE, before 0:00. F12e: in the app's own screens —
@@ -1416,6 +1519,59 @@ test("F12e: the new account joins the live drop in the app — the entry and the
   );
 });
 
+// F49 (F43's room 3 on drop-backend): the room opened as the network drops, before any snapshot (its ticket never
+// answered). The room's offline screen, nothing to bid with; Try again while still offline is heard (busy); back online,
+// the client's own retry, a real ticket and snapshot: the room, ready to bid.
+test("F49: the room opened offline on drop-backend — before the first snapshot, the offline screen; Try again heard while offline; back online, the room opens by itself", async ({
+  request,
+}) => {
+  test.skip(!room, roomSkipped);
+  test.skip(!run.liveDropId, "the live join didn't run");
+  const { page, context } = room!;
+  const copy = MESSAGES.en;
+  const ticket = `${API}/live/ticket`;
+  let held: import("@playwright/test").Route | undefined;
+  // The first ticket request only: any later one (a retry right after the abort) goes to the network, offline or not.
+  await page.route(ticket, (route) => {
+    if (held) return route.continue();
+    held = route;
+  });
+  await page.goto(`/drop/live/?code=${run.liveDropCode}`);
+  await expect.poll(() => held !== undefined, { timeout: 15_000 }).toBe(true);
+  await context.setOffline(true);
+  await held!.abort("internetdisconnected");
+  await page.unroute(ticket);
+  await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible({
+    timeout: 10_000,
+  });
+  const bar = page.locator("button[data-state]");
+  await expect(bar).toHaveCount(0);
+  // "By itself": the client's own retry on `online`, never a reload (that is the replaced screen's way).
+  let loads = 0;
+  const onLoad = () => (loads += 1);
+  page.on("load", onLoad);
+  await page.getByRole("button", { name: copy.common.tryAgain }).click();
+  await expect(page.locator('main button[aria-busy="true"]')).toBeVisible();
+  await context.setOffline(false);
+  await expect(bar).toHaveAttribute("data-state", "ready", { timeout: 25_000 });
+  page.off("load", onLoad);
+  expect(loads, "the room reloaded instead of reconnecting").toBe(0);
+  await expect(page.getByRole("heading", { name: copy.states.offTitle })).toHaveCount(0);
+  // Bid at the server's next fee: the drop's own ladder at the account's next bid (as the room's bid helper reads it).
+  const mine = (await (
+    await request.get(`${API}/drops/${run.liveDropId}/me`, { headers: auth() })
+  ).json()) as Schemas["MyDropState"];
+  const { ladderSantim } = (await (
+    await request.get(`${API}/drops/${run.liveDropId}`)
+  ).json()) as Schemas["DropDetail"];
+  await expect(bar).toHaveText(
+    copy.live.bid.replace("{fee}", formatEtb(ladderSantim[mine.nextBidNumber! - 1]!, "en")),
+  );
+  console.log(
+    "F49 room: opened offline — the offline screen, Try again heard while offline; back online the room opened on its own",
+  );
+});
+
 // F44: the room itself on drop-backend, in its own context (the gate): the server's snapshot — the clock, the phase word
 // from its `kind` (0.13.28), the leader and the latest bids, compared with the snapshot the smoke reads over its own
 // socket — then the first bid tapped in the room: its fee on the button, locked until the 201, leading from the server.
@@ -1531,6 +1687,115 @@ test("F44: the room on drop-backend — the server's snapshot with the phase wor
   });
   console.log(
     `F44 room: ${run.liveDropCode} on the server's snapshot (phase ${kind ?? "no kind"}, leader ${server.leaderHandle ?? "none"}); bid 1 tapped in the room for ${tapped.body.feeSantim} santim, locked until the 201, then leading`,
+  );
+});
+
+// F49 (F43's room 7 on drop-backend): the account opens more connections than the gateway allows (5 per user): the
+// room's, the oldest, closes with 4409. The replaced screen, and no reconnect by itself (the contract); Try again while
+// offline is heard; back online it reloads into the room, leading.
+test("F49: 4409 on drop-backend — more of the account's connections than the gateway allows close the room's; the replaced screen, no reconnect by itself; Try again reloads into the room", async ({
+  request,
+}) => {
+  test.skip(!room, roomSkipped);
+  test.skip(!run.liveDropId, "the room didn't open");
+  // Tickets are rate limited per user (30 a minute): a full run's earlier steps spend most of that, so this step waits
+  // out a 429 on its own tickets, and the reloaded room (whose client honours Retry-After) gets up to 80 s to open.
+  test.setTimeout(300_000);
+  const { page, context } = room!;
+  const copy = MESSAGES.en;
+  const bar = page.locator("button[data-state]");
+  await expect(bar).toHaveAttribute("data-state", "leading");
+  await refreshTokens(request);
+  const ticketUrl = async () => {
+    for (let tries = 0; tries < 4; tries += 1) {
+      const answer = await request.post(`${API}/live/ticket`, { headers: auth() });
+      if (answer.status() === 429) {
+        const waitS = Number(answer.headers()["retry-after"] ?? "15");
+        console.log(`F49 room: the account's tickets are rate limited: waiting ${waitS} s`);
+        await page.waitForTimeout(waitS * 1000 + 500);
+        continue;
+      }
+      expect(answer.status(), await answer.text()).toBe(200);
+      const { url } = (await answer.json()) as { url: string };
+      // Only the gateway the room's gate checked takes these tickets (and the dev CA's trust).
+      expect(new URL(url).origin, "a ticket for another gateway than the gated one").toBe(
+        room!.gateway,
+      );
+      return url;
+    }
+    throw new Error("the account's tickets stayed rate limited");
+  };
+  let tickets = 0;
+  const onTicket = (r: import("@playwright/test").Request) => {
+    if (r.method() === "POST" && r.url() === `${API}/live/ticket`) tickets += 1;
+  };
+  page.on("request", onTicket);
+  const retry = page.getByRole("button", { name: copy.common.tryAgain });
+  const roomSocket = room!.sockets.at(-1)!; // the room's open socket (the cards' pages route their own)
+  // The account's own connections, one ticket each (the contract's rule), each seen open, until the room's is closed:
+  // five with the room's alone counted. The gateway (one process in dev, its per-user list in `hub.py`) may still count
+  // earlier connections of the account's that the smoke has closed: the first full run needed eight. Up to 20.
+  const extra: WebSocket[] = [];
+  const extraCloses: number[] = [];
+  try {
+    while (extra.length < 20 && !(await retry.isVisible())) {
+      const socket = await openSocket(await ticketUrl());
+      expect(socket.readyState, "an extra socket of the account's didn't open").toBe(
+        WebSocket.OPEN,
+      );
+      socket.addEventListener("close", (event) => extraCloses.push(event.code));
+      extra.push(socket);
+      await page.waitForTimeout(500);
+    }
+    await expect(
+      retry,
+      `the room still open after ${extra.length} more of the account's connections (the gateway closed ${extraCloses.length} of them: ${extraCloses.join(", ") || "none"})`,
+    ).toBeVisible({ timeout: 10_000 });
+    expect(room!.serverCloses.get(roomSocket), "the gateway's close code for the room").toBe(4409);
+    await expect(bar).toHaveCount(0);
+    // Longer than the backoff's longest step (8 s and its jitter): not one ticket since the step began.
+    await page.waitForTimeout(10_000);
+    expect(
+      tickets,
+      "the room asked for a ticket after 4409 (it must not reconnect by itself)",
+    ).toBe(0);
+    console.log(
+      `F49 room: ${extra.length} more of the account's connections — the gateway closed the room's with 4409, the replaced screen, no ticket in 10 s`,
+    );
+  } finally {
+    for (const socket of extra) socket.close();
+    page.off("request", onTicket);
+  }
+  await context.setOffline(true);
+  await retry.click();
+  await expect(page.locator('main button[aria-busy="true"]')).toBeVisible();
+  // The reloaded room's ticket answers, said if it doesn't open (its tickets are rate limited per user).
+  const answers: string[] = [];
+  const onAnswer = (r: import("@playwright/test").Response) => {
+    if (r.request().method() === "POST" && r.url() === `${API}/live/ticket`) {
+      answers.push(
+        `${r.status()}${r.headers()["retry-after"] ? ` (Retry-After ${r.headers()["retry-after"]})` : ""}`,
+      );
+    }
+  };
+  page.on("response", onAnswer);
+  const reloaded = page.waitForEvent("load", { timeout: 15_000 });
+  await context.setOffline(false);
+  await reloaded;
+  try {
+    await expect(bar).toHaveAttribute("data-state", "leading", { timeout: 80_000 });
+  } catch (error) {
+    throw new Error(
+      `the room didn't reopen; its tickets answered: ${answers.join(", ") || "none"}`,
+      {
+        cause: error,
+      },
+    );
+  } finally {
+    page.off("response", onAnswer);
+  }
+  console.log(
+    `F49 room: Try again heard while offline; back online it reloaded into the room, leading (its tickets: ${answers.join(", ")})`,
   );
 });
 
@@ -2314,11 +2579,53 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   const wait =
     (drop.deadlineAt === null ? 0 : Math.max(0, Date.parse(drop.deadlineAt) - Date.now())) + 90_000;
   test.setTimeout(wait + 120_000);
+  // F49 (F43's room 4a on drop-backend): the room cut off before the server's close (15 s ahead, or at once when it is
+  // nearer), the drop ending meanwhile. While cut off: still the room, Bid off (Reconnecting…), never "Drop ended" nor
+  // the result; back online, the result. A close too near to cut before it is said, and the room goes on as F44's.
+  let cutBeforeClose = false;
+  if (room) {
+    let notRun: string | null = null;
+    if (drop.deadlineAt === null) {
+      notRun = "the drop had no deadline (closing already)";
+    } else {
+      const left = Date.parse(drop.deadlineAt) - Date.now();
+      if (left <= 8_000) {
+        notRun = `the server's close was ${left} ms away: too near to cut off before it`;
+      } else {
+        await room.page.waitForTimeout(Math.max(0, left - 15_000));
+        await cutOff(room.context, room.sockets.slice(-1));
+        await expect(room.page.getByText(copy.live.offBanner)).toBeVisible({ timeout: 5_000 });
+        const status = await statusOf(request, dropId);
+        cutBeforeClose = status === "LIVE";
+        if (!cutBeforeClose)
+          notRun = `the drop read ${status} once cut off: the cut came after the close`;
+      }
+    }
+    if (notRun !== null) {
+      await room.context.setOffline(false);
+      // Shown by the reporter as well as the log: a run without it hasn't proven F49's fourth scenario.
+      test
+        .info()
+        .annotations.push({ type: "F49: the outage case didn't run", description: notRun });
+      console.log(`F49 room: the outage case didn't run — ${notRun}`);
+    }
+  }
   await expect
     .poll(() => statusOf(request, dropId), { timeout: wait, intervals: [5_000] })
     .toBe("AWARDED");
   // F44: the room, open since the account's bids, leaves for the result on the server's close.
   if (room) {
+    if (cutBeforeClose) {
+      // Time for a client that wrongly ended the drop by its own clock (past 0:00 by now) to leave for the result.
+      await room.page.waitForTimeout(3_000);
+      await expect(room.page).toHaveURL(new RegExp(`/drop/live/\\?code=${run.liveDropCode}`));
+      await expect(room.page.locator("button[data-state]")).toHaveAttribute("data-state", "off");
+      await expect(room.page.getByText(copy.live.endedStatus)).toHaveCount(0);
+      await room.context.setOffline(false);
+      console.log(
+        `F49 room: cut off before the server's close — still the room while it ended (Bid off, no Drop ended); back online, the result`,
+      );
+    }
     await expect(room.page).toHaveURL(new RegExp(`/drop/result/\\?code=${run.liveDropCode}`), {
       timeout: 30_000,
     });
