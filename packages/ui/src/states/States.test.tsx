@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider, useT } from "@drop/i18n";
@@ -8,6 +10,20 @@ import { NO_TIME } from "../hooks/use-now";
 import { renderIntl } from "../test/render";
 import { itRendersEachState } from "../test/states";
 import { States } from "./States";
+
+/** `states.closedBody`'s row in docs/v2/money-copy.md (the States board's line, approved): its en and am. */
+function closedRow(): { en: string; am: string } {
+  // The package's own folder is the test's working directory (vitest, turbo).
+  const doc = readFileSync(resolve(process.cwd(), "../../docs/v2/money-copy.md"), "utf8");
+  const row = doc
+    .split("\n")
+    .find((line) => line.startsWith("| `states.closedBody` (States board) |"));
+  const [, en, am] = row!
+    .split("|")
+    .slice(1)
+    .map((cell) => cell.trim());
+  return { en: en!, am: am! };
+}
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -254,12 +270,23 @@ describe("States", () => {
       const onUpcoming = vi.fn();
       renderIntl(<States state="joinClosed" onWatch={onWatch} onUpcoming={onUpcoming} />);
       expect(screen.getByRole("heading", { name: "Joining has closed" })).toBeInTheDocument();
-      expect(screen.getByText(/This drop has already started/)).toBeInTheDocument();
+      expect(screen.getByText(closedRow().en)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Watch live" }));
       fireEvent.click(screen.getByRole("button", { name: "See upcoming drops" }));
       expect(onWatch).toHaveBeenCalledTimes(1);
       expect(onUpcoming).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("G5's body is money-copy.md's approved line, en and am, as written there (F42; never \"you can watch\")", () => {
+    const { en, am } = closedRow();
+    expect(en).toBe("This drop ended before you joined, so nothing was charged.");
+    const view = renderIntl(<States state="joinClosed" onWatch={() => {}} onUpcoming={() => {}} />);
+    expect(screen.getByText(en)).toBeInTheDocument();
+    view.unmount();
+    renderIntl(<States state="joinClosed" onWatch={() => {}} onUpcoming={() => {}} />, "am");
+    expect(screen.getByText(am)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/መመልከት ይችላሉ/);
   });
 
   describe("G6 on a break", () => {
@@ -463,6 +490,29 @@ describe("States", () => {
       fireEvent.click(screen.getByRole("button", { name: "See my limits" }));
       expect(onLimits).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("G4's Change amount and G7's Change phone number are indigo text actions, as the board draws them (F42)", () => {
+    const g4 = renderIntl(
+      <States
+        state="paymentFailed"
+        open
+        onClose={() => {}}
+        amountSantim={10000}
+        onChangeAmount={() => {}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Change amount" })).toHaveClass("text-indigo");
+    g4.unmount();
+    renderIntl(
+      <States
+        state="unreachable"
+        phoneMasked={null}
+        onCallAgain={() => {}}
+        onChangePhone={() => {}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Change phone number" })).toHaveClass("text-indigo");
   });
 
   describe("G7 couldn't reach you", () => {

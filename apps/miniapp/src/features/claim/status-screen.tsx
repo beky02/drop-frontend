@@ -198,7 +198,8 @@ function Unreachable({ claim, linkTo, api, session }: ClaimScreenProps) {
         ? confirm("offline")
         : t("saveFailed");
   return (
-    <div className="flex flex-1 flex-col px-page-x">
+    // G7 is the page's body: centred in the space under the app bar, as the States board draws it (F42).
+    <div className="flex flex-1 flex-col justify-center px-page-x">
       <States
         state="unreachable"
         phoneMasked={claim.contactPhone === null ? null : maskMsisdn(claim.contactPhone)}

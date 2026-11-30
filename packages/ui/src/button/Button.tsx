@@ -13,9 +13,10 @@ export type ButtonProps = {
   onClick?: () => void;
   /**
    * `primary` mint (the one big button) · `dark` indigo · `secondary` quiet (surface fill, indigo text: a card's
-   * "Joined") · `text` a link-coloured text button.
+   * "Joined") · `text` a link-coloured text button (a link's action: G2's practice, G6's My limits) · `plain` an indigo
+   * text button (a state's or a sheet's second action: G4's Change amount, G7's Change phone number; the States board).
    */
-  variant?: "primary" | "dark" | "secondary" | "text";
+  variant?: "primary" | "dark" | "secondary" | "text" | "plain";
   /** `lg` 56 px (the screen's main action) · `md` 52 px. Never below 48 px. */
   size?: "lg" | "md";
   /** Waiting for the server: spinner, `aria-busy`, and taps do nothing until the caller clears it (rule 2). */
@@ -41,6 +42,7 @@ const VARIANTS = {
   dark: "bg-indigo text-white",
   secondary: "bg-stage text-indigo",
   text: "bg-transparent text-link",
+  plain: "bg-transparent text-indigo",
 } as const;
 
 /** Shape, size, type and focus ring: shared by `<Button>` and `buttonClass()`, so a link-styled action never drifts. */
@@ -54,7 +56,10 @@ function base(size: ButtonProps["size"]) {
 
 /** One fill and one text colour per state (two utilities of a kind would be decided by CSS order). */
 function look(variant: keyof typeof VARIANTS, busy: boolean, disabled: boolean) {
-  if (disabled) return variant === "text" ? "bg-transparent text-text-3" : "bg-line text-text-3";
+  if (disabled)
+    return variant === "text" || variant === "plain"
+      ? "bg-transparent text-text-3"
+      : "bg-line text-text-3";
   // Busy keeps the resting colour, as the kit's Button does (05-design-system: "spinner + label, locked").
   if (busy && variant === "primary") return "bg-mint text-indigo";
   return VARIANTS[variant];

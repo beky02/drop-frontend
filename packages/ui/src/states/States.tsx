@@ -139,9 +139,10 @@ function StateIcon({ tone, children }: { tone: keyof typeof TONES; children: Rea
 /**
  * A full-screen state: icon, title, body, anything else, then its buttons (one primary, one text). The States board
  * (F39): an 88 px icon circle, a 22 px title, the body in `text-2`, 12 px between them, 28 px from the screen's edges
- * (the screen's 16 and these 12). The body keeps 05-design-system's paragraph line (15/22), over the board's 24.
+ * (the screen's 16 and these 12). The body keeps 05-design-system's paragraph line (15/22), over the board's 24. The
+ * frame every G-state and the app's generic error share (F42), so the board's look lives in one place.
  */
-function StateLayout({
+export function StateFrame({
   icon,
   tone,
   title,
@@ -232,7 +233,7 @@ function Empty({ onAlerts, alertsBusy = false, onPractice, note }: Props<"empty"
     if (hasNote && !onAlerts && document.activeElement === document.body) noteRef.current?.focus();
   }, [hasNote, onAlerts]);
   return (
-    <StateLayout
+    <StateFrame
       icon={<DropsIcon className={BIG_ICON} />}
       tone="neutral"
       title={t("states.emptyTitle")}
@@ -271,7 +272,7 @@ function Offline({ onRetry, retryBusy = false, retryAmountSantim }: Props<"offli
   const t = useT();
   const etb = useFormatEtb();
   return (
-    <StateLayout
+    <StateFrame
       icon={<WifiOffIcon className={BIG_ICON} />}
       tone="offline"
       title={t("states.offTitle")}
@@ -330,7 +331,7 @@ function PaymentFailed({
             }
           : undefined
       }
-      secondary={{ label: t("states.change"), onClick: onChangeAmount }}
+      secondary={{ label: t("states.change"), onClick: onChangeAmount, variant: "plain" }}
     >
       <p className="text-v2-para text-text-2">{t("states.pfBody")}</p>
       <div className="mt-3.5">
@@ -343,7 +344,7 @@ function PaymentFailed({
 function JoinClosed({ onWatch, onUpcoming }: Props<"joinClosed">) {
   const t = useT("states");
   return (
-    <StateLayout
+    <StateFrame
       icon={<LockIcon className={BIG_ICON} />}
       tone="neutral"
       title={t("closedTitle")}
@@ -374,7 +375,7 @@ function OnBreak({
   const deadlineMs = breakUntil ? Date.parse(breakUntil) : Number.NaN;
   const hasEnd = breakUntil !== null && Number.isSafeInteger(deadlineMs);
   return (
-    <StateLayout
+    <StateFrame
       icon={<PauseIcon className={BIG_ICON} />}
       tone="pause"
       title={t(excluded ? "states.excludedTitle" : "states.breakTitle")}
@@ -405,7 +406,7 @@ function OnBreak({
           label={t(excluded ? "states.excludedEnds" : "states.breakEnds")}
         />
       )}
-    </StateLayout>
+    </StateFrame>
   );
 }
 
@@ -483,7 +484,7 @@ function Unreachable({
 }: Props<"unreachable">) {
   const t = useT();
   return (
-    <StateLayout
+    <StateFrame
       icon={<PhoneMissedIcon className={BIG_ICON} />}
       tone="warning"
       title={t("states.urTitle")}
@@ -498,7 +499,7 @@ function Unreachable({
           <Button onClick={onCallAgain} busy={callBusy} busyLabel={t("common.busy")}>
             {t("states.callAgain")}
           </Button>
-          <Button variant="text" size="md" onClick={onChangePhone} disabled={callBusy}>
+          <Button variant="plain" size="md" onClick={onChangePhone} disabled={callBusy}>
             {t("claim.editPhone")}
           </Button>
         </>

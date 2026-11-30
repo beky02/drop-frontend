@@ -30,6 +30,23 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it("plain: an indigo text button (a state's second action, the States board), muted when disabled (F42)", () => {
+    const { rerender } = render(
+      <Button variant="plain" size="md">
+        Change amount
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Change amount" });
+    expect(button).toHaveClass("bg-transparent", "text-indigo");
+    expect(button).not.toHaveClass("text-link");
+    rerender(
+      <Button variant="plain" size="md" disabled>
+        Change amount
+      </Button>,
+    );
+    expect(button).toHaveClass("bg-transparent", "text-text-3");
+  });
+
   it("busy: aria-busy, keeps focus, a second tap does nothing", () => {
     const onClick = vi.fn();
     const { rerender } = render(<Button onClick={onClick}>Pay ETB 10 & join</Button>);

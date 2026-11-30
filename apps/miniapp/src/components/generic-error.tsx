@@ -1,13 +1,14 @@
 "use client";
 
 import { useFormatEtb, useT } from "@drop/i18n";
-import { AlertIcon, Button } from "@drop/ui";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { AlertIcon, Button, StateFrame } from "@drop/ui";
+import type { ReactNode } from "react";
 
 /**
  * Any failure but the network (a 5xx, a refused session, a suspended account, an answer that never came): say so,
  * offer to try again (F04a Home, F04b Detail and join). When "Try again" re-sends a charge whose outcome is unknown,
- * pass its amount: the button reads "Try again · ETB 10" (CLAUDE.md rule 7) and re-sends the same key.
+ * pass its amount: the button reads "Try again · ETB 10" (CLAUDE.md rule 7) and re-sends the same key. Drawn on the
+ * G-states' frame (`StateFrame`, F42), in the warning tone.
  */
 export function GenericError({
   onRetry,
@@ -26,33 +27,20 @@ export function GenericError({
 }) {
   const t = useT();
   const etb = useFormatEtb();
-  const titleId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => {
-    if (focusTitle) heading.current?.focus({ preventScroll: true });
-  }, [focusTitle]);
   return (
-    <section aria-labelledby={titleId} className="flex flex-col items-center px-3 py-8 text-center">
-      <span
-        aria-hidden="true"
-        className="flex size-22 items-center justify-center rounded-full bg-amber-tint text-amber-text"
-      >
-        <AlertIcon className="size-10" />
-      </span>
-      <h2
-        id={titleId}
-        ref={heading}
-        tabIndex={focusTitle ? -1 : undefined}
-        className="mt-3 text-h2 text-text outline-none"
-      >
-        {t("common.errorTitle")}
-      </h2>
-      <p className="mt-3 text-v2-para text-balance text-text-2">{body ?? t("common.errorBody")}</p>
-      <Button className="mt-5" onClick={onRetry} busy={busy} busyLabel={t("common.busy")}>
-        {retryAmountSantim === undefined || retryAmountSantim === 0
-          ? t("common.tryAgain")
-          : t("states.pfRetry", { amount: etb(retryAmountSantim) })}
-      </Button>
-    </section>
+    <StateFrame
+      icon={<AlertIcon className="size-10" />}
+      tone="warning"
+      title={t("common.errorTitle")}
+      body={body ?? t("common.errorBody")}
+      focusTitle={focusTitle}
+      actions={
+        <Button onClick={onRetry} busy={busy} busyLabel={t("common.busy")}>
+          {retryAmountSantim === undefined || retryAmountSantim === 0
+            ? t("common.tryAgain")
+            : t("states.pfRetry", { amount: etb(retryAmountSantim) })}
+        </Button>
+      }
+    />
   );
 }
