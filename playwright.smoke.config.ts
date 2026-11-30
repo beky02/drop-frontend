@@ -11,6 +11,9 @@ export const SMOKE_PORT = portsFor().static + 8;
 export const SMOKE_ORIGIN = `http://127.0.0.1:${SMOKE_PORT}`;
 
 export default defineConfig({
+  // drop-backend's dev CA for the smoke's workers only (F44, plan D2): named here and nowhere else, so a config that
+  // imports this one's constants (the page budgets) trusts nothing.
+  globalSetup: "./e2e/smoke-dev-ca.setup.ts",
   testDir: "e2e",
   testMatch: /\.smoke\.ts$/,
   // One backend, one account per run: the steps run in order.

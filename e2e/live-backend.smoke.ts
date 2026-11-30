@@ -1,25 +1,37 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { get as httpsGet } from "node:https";
+import {
+  devices,
+  expect,
+  test,
+  type APIRequestContext,
+  type BrowserContext,
+  type Page,
+  type WebSocketRoute,
+} from "@playwright/test";
 import type { Schemas } from "../packages/api/src";
 import { cumulativeSpend, formatEtb } from "../packages/core-ts/src/index";
+import type { Snapshot } from "../packages/live/src/ws-types";
 import { SMOKE_ORIGIN } from "../playwright.smoke.config";
 import { MESSAGES } from "./routes";
 import { isLocalBackend } from "./local-backend";
+import { devCaPath, untrustable } from "./smoke-dev-ca.setup";
 
 // F25's real-backend smoke (`pnpm smoke`, README § "Real-backend smoke"): the mini-app's live build against
 // drop-backend running locally (contract 0.13.27 or later since F45's inbox rows, seeded with `make seed`). It proves the
-// wiring the mocks can't: the
-// app reads drop-backend's `/config` across CORS and lists its drops, a new phone account signs up with a code from
-// drop-backend's SMS sink and gets its ETB 1,000 of demo money (B16a), logs in again, and joins a drop with it in the
-// app's own screens: Detail, the join sheet, Pay, then You're in with the server's entry and balance (F27c), and renames
-// itself in Me's sheet (F30c: the check, the 200, a replay, too soon, and the lock while in a live drop). The seed's
-// winner claims their prize in the app (F32b: H4 with a KYC name, the claim's 200, H5, H6 with the mask). Sign-up,
-// login and logout go through the app's own screens since F33 (a fresh number per run); later steps hand the app that
-// session the way it keeps one (sessionStorage `drop.session`). F12e adds the journeys F12b asked for: a live join in
-// the app with the entry and the most it can cost before the first bid; a bid back to lead (through the API: the room's
-// socket can't open on drop-backend's dev stack, whose tickets are `ws:` or, with DEV_TLS=1, `wss:` with a dev
-// certificate this browser doesn't trust until F44); a cancelled drop's refunds (two dev
-// admins, SMOKE_ADMIN_TOKENS) on the result, H1 and H2; and the win on the server's clock, then its claim in the app.
+// wiring the mocks can't: the app reads drop-backend's `/config` across CORS and lists its drops, a new phone account
+// signs up with a code from drop-backend's SMS sink and gets its ETB 1,000 of demo money (B16a), logs in again, and
+// joins a drop with it in the app's own screens: Detail, the join sheet, Pay, then You're in with the server's entry and
+// balance (F27c), and renames itself in Me's sheet (F30c: the check, the 200, a replay, too soon, and the lock while in a
+// live drop). The seed's winner claims their prize in the app (F32b: H4 with a KYC name, the claim's 200, H5, H6 with
+// the mask). Sign-up, login and logout go through the app's own screens since F33 (a fresh number per run); later steps
+// hand the app that session the way it keeps one (sessionStorage `drop.session`). F12e adds the journeys F12b asked for:
+// a live join in the app with the entry and the most it can cost before the first bid; a bid back to lead; a cancelled
+// drop's refunds (two dev admins, SMOKE_ADMIN_TOKENS) on the result, H1 and H2; and the win on the server's clock, then
+// its claim in the app. F44 runs the live room itself on drop-backend's `DEV_TLS=1` gateway: the dev CA is trusted for
+// the smoke's own requests (e2e/smoke-dev-ca.setup.ts) and for one browser context, the room's, which bids, is outbid,
+// reconnects and sees the close; without that gateway the room's steps skip and the bids go through the API.
 // Run it right after `make seed-drop`: the waits follow the server's deadlines (about 10 minutes). No fake balance,
 // drop or bid.
 
@@ -45,6 +57,8 @@ const run: {
   liveDropCode?: string;
   /** F31b's rival bid after the account in it; F12e's bid back then leads. */
   rivalBid?: boolean;
+  /** F31b's rival, for F44's reconnect (its bid while the room is cut off). */
+  rival?: { headers: { Authorization: string }; handle: string };
   leads?: boolean;
   /** The app's join (F27c): the drop, the key its tap sent and the 201's body. */
   join?: {
@@ -60,19 +74,224 @@ const auth = () => ({ Authorization: `Bearer ${run.accessToken}` });
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** The app signed in as the new account: the session it keeps (sessionStorage `drop.session`), set once per tab. */
-async function signedIn(page: import("@playwright/test").Page) {
+async function signedIn(
+  page: Page,
+  session: { accessToken?: string; refreshToken?: string } = {
+    accessToken: run.accessToken,
+    refreshToken: run.refreshToken,
+  },
+) {
   await page.addInitScript(
     (value) => {
       if (!window.sessionStorage.getItem("drop.session")) {
         window.sessionStorage.setItem("drop.session", value);
       }
     },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
+    JSON.stringify({ ...session, consentRequired: false }),
   );
+}
+
+/**
+ * The live room's own browser context (F44): the only one that takes drop-backend's dev gateway certificate
+ * (`ignoreHTTPSErrors`, plan D2), held from the gate to the close (D4). It lets through the gated gateway's sockets,
+ * straight to the server, so the reconnect step can close one as a network drop would (D5), and this machine's https
+ * only (review SEC3). Unset: the room's steps skip, for `roomSkipped`.
+ */
+let room: { context: BrowserContext; page: Page; sockets: WebSocketRoute[] } | undefined;
+let roomSkipped = "the gate step didn't run";
+
+/**
+ * Whether the room's steps can run on this drop-backend, or why not (plan D3). The smoke can't read drop-backend's env:
+ * a `ws:` ticket, a dev CA missing or not limited to this machine, or a gateway certificate the dev CA alone doesn't
+ * verify skips them. A `wss:` gateway elsewhere fails, and so does a gateway that doesn't answer while its tickets are
+ * `wss:` (the room must never skip quietly: review Q4).
+ */
+async function roomGate(ticketUrl: string): Promise<string | null> {
+  const gateway = new URL(ticketUrl);
+  if (gateway.protocol !== "wss:") {
+    return `drop-backend's gateway hands out ${gateway.protocol} tickets: run its stack with \`DEV_TLS=1 make dev\` for the room's steps`;
+  }
+  expect(
+    isLocalBackend(ticketUrl),
+    `a wss: gateway that isn't this machine (${gateway.host}): the dev CA is trusted for a local one only`,
+  ).toBe(true);
+  const ca = devCaPath();
+  const refused = untrustable(ca);
+  if (refused !== null) return refused;
+  if (process.env.NODE_EXTRA_CA_CERTS !== ca) {
+    return `NODE_EXTRA_CA_CERTS is ${process.env.NODE_EXTRA_CA_CERTS ?? "unset"}, not the dev CA at ${ca} (e2e/smoke-dev-ca.setup.ts sets it only when nothing else did)`;
+  }
+  // The gateway's certificate against the dev CA alone (review SEC5): any HTTP answer proves it.
+  const failure = await new Promise<string | null>((resolve) => {
+    const probe = httpsGet(
+      {
+        host: gateway.hostname,
+        port: Number(gateway.port || 443),
+        path: "/healthz",
+        ca: readFileSync(ca),
+      },
+      (answer) => {
+        answer.resume();
+        resolve(null);
+      },
+    );
+    probe.on("error", (error: NodeJS.ErrnoException) => resolve(error.code ?? error.message));
+    probe.setTimeout(5_000, () =>
+      probe.destroy(Object.assign(new Error("timeout"), { code: "ETIMEDOUT" })),
+    );
+  });
+  if (failure === null) return null;
+  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ERR_TLS/.test(failure)) {
+    return `drop-backend's gateway certificate doesn't verify against the dev CA at ${ca} (${failure}): a new CA? its \`make dev\` says so`;
+  }
+  throw new Error(
+    `drop-backend's gateway at ${gateway.host} doesn't answer (${failure}), though its tickets are wss:`,
+  );
+}
+
+/**
+ * The drop as drop-backend's gateway sends it (F44, plan D7): a ticket, a `sub`, its snapshot, over the smoke's own
+ * wss: socket (Node trusts the dev CA: e2e/smoke-dev-ca.setup.ts). What the room shows is compared with it. A close, an
+ * `error` or a `lobby` (not registered) rejects at once, saying which (review C1, L6).
+ */
+async function serverSnapshot(request: APIRequestContext, dropId: string): Promise<Snapshot> {
+  const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
+  expect(ticket.status(), await ticket.text()).toBe(200);
+  const { url } = (await ticket.json()) as { url: string };
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(url);
+    const done = (outcome: () => void) => {
+      clearTimeout(timer);
+      socket.onclose = null;
+      socket.close();
+      outcome();
+    };
+    const timer = setTimeout(
+      () => done(() => reject(new Error("no snapshot from drop-backend's gateway within 10 s"))),
+      10_000,
+    );
+    socket.onopen = () => socket.send(JSON.stringify({ type: "sub", dropId }));
+    socket.onclose = (event) =>
+      done(() =>
+        reject(new Error(`the gateway closed the smoke's socket: ${event.code} ${event.reason}`)),
+      );
+    socket.onmessage = (event) => {
+      const message = JSON.parse(String(event.data)) as {
+        type: string;
+        dropId?: string;
+        code?: string;
+      };
+      if (message.type === "error") {
+        done(() => reject(new Error(`the gateway refused the sub: ${message.code}`)));
+      } else if (message.type === "lobby" && message.dropId === dropId) {
+        done(() =>
+          reject(new Error("the gateway sent a lobby: the account isn't registered in the drop")),
+        );
+      } else if (message.type === "snapshot" && message.dropId === dropId) {
+        done(() => resolve(message as Snapshot));
+      }
+    };
+  });
+}
+
+/** The room's latest bids, newest first (its "Latest bids" section). */
+const feedRows = (page: Page) =>
+  page.getByRole("region", { name: MESSAGES.en.live.feedTitle }).getByRole("listitem");
+
+/**
+ * A bid tapped in the room (F44): the button at the drop's own fee for that bid; the request held before it reaches the
+ * server (never its answer, plan D6) for well under the bid's decision ceiling (review L7), and meanwhile the room's lock,
+ * no "You're leading", and the wallet chip and spend line as the server left them (rule 2); then the 201, the server's
+ * balance on `/wallet` and in the chip, and its leading. Returns the 201, the tap's key and body, `/me` before it, and the
+ * fee.
+ */
+async function bidInTheRoom(
+  page: Page,
+  request: APIRequestContext,
+  dropId: string,
+  state: "ready" | "back",
+) {
+  const copy = MESSAGES.en;
+  const mine = (await (
+    await request.get(`${API}/drops/${dropId}/me`, { headers: auth() })
+  ).json()) as Schemas["MyDropState"];
+  expect(mine.nextBidNumber).not.toBeNull();
+  // The fee is the drop's own ladder at that bid (review M2), never `/me`'s word alone.
+  const { ladderSantim } = (await (
+    await request.get(`${API}/drops/${dropId}`)
+  ).json()) as Schemas["DropDetail"];
+  const fee = ladderSantim[mine.nextBidNumber! - 1]!;
+  expect(mine.nextFeeSantim).toBe(fee);
+  const before = await balanceOf(request);
+  const { bid } = (await (await request.get(`${API}/config`)).json()) as {
+    bid: { decisionCeilingMs: number };
+  };
+  const holdMs = Math.min(1_000, Math.floor(bid.decisionCeilingMs / 3));
+  const button = page.locator("button[data-state]");
+  await expect(button).toHaveAttribute("data-state", state, { timeout: 15_000 });
+  await expect(button).toHaveText(
+    (state === "ready" ? copy.live.bid : copy.live.bidBack).replace("{fee}", formatEtb(fee, "en")),
+  );
+  const chip = page.locator('header a[href="/me/wallet/"]');
+  const spend = page.locator("p").filter({ hasText: / bids left · spent / });
+  await expect(chip).toContainText(formatEtb(before, "en"));
+  // The spend line shows once the room has the user (the server's `you` or its REST reads).
+  await expect(spend.first()).toBeVisible();
+  const spendBefore = await spend.first().textContent();
+  const url = `${API}/drops/${dropId}/bids`;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(url, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    const sent = page.waitForRequest((r) => r.method() === "POST" && r.url() === url);
+    await button.click();
+    const held = await sent;
+    // The app's own body (use-bid.ts; rule 11): the number the server says is next, and paid.
+    expect(held.postDataJSON()).toEqual({
+      expectedBidNumber: mine.nextBidNumber,
+      useFreeToken: false,
+    });
+    // Sent and not answered: locked, nothing says it leads, nothing taken off the balance (rule 2).
+    await expect(button).toHaveAttribute("data-state", "sending");
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(button).toHaveText(copy.live.loading);
+    await page.waitForTimeout(holdMs);
+    await expect(button).toHaveAttribute("data-state", "sending");
+    await expect(page.getByText(copy.live.leading)).toHaveCount(0);
+    await expect(chip).toContainText(formatEtb(before, "en"));
+    expect(await spend.first().textContent()).toBe(spendBefore);
+    release();
+    const answer = await held.response();
+    expect(answer?.status(), await answer?.text()).toBe(201);
+    const body = (await answer!.json()) as Schemas["BidAccepted"];
+    expect(body).toMatchObject({
+      bidNumber: mine.nextBidNumber,
+      feeSantim: fee,
+      paidWith: "BALANCE",
+      balanceAfterSantim: before - fee,
+    });
+    expect(await balanceOf(request)).toBe(before - fee);
+    // The server's word: leading, its line, the account's row on top of the feed, and the balance after.
+    await expect(button).toHaveAttribute("data-state", "leading");
+    await expect(button).toHaveText(copy.live.leading);
+    await expect(page.locator('[data-tone="leading"]')).toBeVisible();
+    await expect(feedRows(page).first()).toHaveAttribute("data-you", "true");
+    await expect(chip).toContainText(formatEtb(body.balanceAfterSantim, "en"));
+    await expect(spend.first()).toContainText(formatEtb(mine.spentSantim + fee, "en"));
+    return {
+      body,
+      key: held.headers()["idempotency-key"]!,
+      sent: held.postDataJSON() as unknown,
+      mine,
+      fee,
+    };
+  } finally {
+    release();
+    await page.unroute(url);
+  }
 }
 
 /** The new account's balance, as the server keeps it. */
@@ -813,9 +1032,9 @@ test("F30d: My drops on drop-backend — the joined drop in Active from GET /me/
 
 // F29b: the drop the app joined, in its waiting room — the entry the server says was paid and "covers N of M" from the
 // server's balance, ladder and `maxBids` (REST; 0.13.16, F30c's sync, sends a SCHEDULED drop's socket lifecycle only). No
-// socket opens here (drop-backend's dev tickets are `ws:`, which a live build refuses, or `wss:` with a dev certificate
-// this browser doesn't trust until F44): the countdown must wait for the server's clock, never fall back to the phone's
-// (the socket's own path is the mock e2e's).
+// socket opens on this page (drop-backend's dev tickets are `ws:`, which a live build refuses, or `wss:` with a dev
+// certificate only the room's own context takes, F44): the countdown must wait for the server's clock, never fall back
+// to the phone's (the socket's own path is the mock e2e's).
 test("F29b: C5 the waiting room on drop-backend — Get ready from the server's numbers; no countdown from the phone's clock", async ({
   page,
   request,
@@ -845,8 +1064,8 @@ test("F29b: C5 the waiting room on drop-backend — Get ready from the server's 
     }),
   );
   // The app asks for a live ticket it can't use: drop-backend's dev gateway hands out `ws:` tickets, which a live build
-  // refuses (it takes wss: only, F12d SEC2), or, with DEV_TLS=1, `wss:` ones whose dev certificate this browser doesn't
-  // trust (F44 trusts it). Either way the client asks again: after its second ticket, a placeholder means no fallback
+  // refuses (it takes wss: only, F12d SEC2), or, with DEV_TLS=1, `wss:` ones whose dev certificate this page doesn't
+  // take (only the room's context does, F44). Either way the client asks again: after its second ticket, a placeholder means no fallback
   // to the phone's clock (asserted at first paint it would prove nothing: review Q6; F45 plan D2).
   let tickets = 0;
   page.on("response", (answer) => {
@@ -892,11 +1111,61 @@ test("F29b: C5 the waiting room on drop-backend — Get ready from the server's 
   );
 });
 
+// F44 (B27c): the live room over wss. drop-backend's `DEV_TLS=1 make dev` gateway hands out wss: tickets signed by a dev
+// CA. The smoke trusts it for its own requests (e2e/smoke-dev-ca.setup.ts) and for one browser context, the room's
+// (`ignoreHTTPSErrors`), for a gateway on this machine only (plan D2, D3; `roomGate`). Without it the room's steps skip
+// saying why, and the journeys keep their API bids.
+test("F44: drop-backend's live gateway over wss — the dev CA for the smoke's requests and the room's own context, a gateway on this machine only", async ({
+  browser,
+  request,
+}) => {
+  const answer = await request.post(`${API}/live/ticket`, { headers: auth() });
+  expect(answer.status(), await answer.text()).toBe(200);
+  const { url } = (await answer.json()) as { url: string };
+  const reason = await roomGate(url);
+  if (reason !== null) roomSkipped = reason;
+  test.skip(reason !== null, reason ?? "");
+  const gateway = new URL(url);
+  // The room's own session (a login of the account's number): the smoke's refreshes rotate its own, never this one.
+  const verified = await verifyByPhone(request);
+  expect(verified.result).toBe("SIGNED_IN");
+  const context = await browser.newContext({
+    ...devices["Pixel 5"],
+    viewport: { width: 360, height: 800 },
+    baseURL: SMOKE_ORIGIN,
+    ignoreHTTPSErrors: true,
+  });
+  // What this context may reach with any certificate (review SEC3): this machine's https, and the gated gateway's
+  // sockets, straight through to the server (the reconnect step closes one, D5). Anything else is refused.
+  await context.route(/^https:\/\//, (route) =>
+    isLocalBackend(route.request().url()) ? route.continue() : route.abort(),
+  );
+  const sockets: WebSocketRoute[] = [];
+  await context.routeWebSocket(/.*/, (socket) => {
+    if (new URL(socket.url()).origin !== gateway.origin) {
+      void socket.close({ code: 1008, reason: "not the gated gateway" });
+      return;
+    }
+    socket.connectToServer();
+    sockets.push(socket);
+  });
+  const page = await context.newPage();
+  await signedIn(page, verified.session);
+  room = { context, page, sockets };
+  console.log(
+    `the room's context takes drop-backend's gateway ${gateway.origin} (dev CA ${devCaPath()})`,
+  );
+});
+
+test.afterAll(async () => {
+  await room?.context.close();
+});
+
 // 0.13.13 (B20a) and ADR-F10: joining stays open while a drop is LIVE, before 0:00. F12e: in the app's own screens —
 // Detail's "Join live", the sheet with the entry and the most the drop can cost before the first bid (rule 7), then the
-// room's Bid at the ladder's first fee, each answered by the server. The replays of both taps' keys are the stored
-// answers. It needs a live drop: `make seed-drop` (B27b) adds one. The smoke never fakes a bid or a drop.
-test("F12e: the new account joins the live drop in the app — the entry and the most it can cost in the sheet before the first bid; the room opens with no bar until its socket does; the first bid by API; each key's replay is the stored answer", async ({
+// first bid at the ladder's first fee (in the room's own context when it runs, F44; else by API), each answered by the
+// server. The replays of both taps' keys are the stored answers. It needs a live drop: `make seed-drop` (B27b) adds one. The smoke never fakes a bid or a drop.
+test("F12e: the new account joins the live drop in the app — the entry and the most it can cost in the sheet before the first bid; the room opens with no bar until its socket does; the first bid next, in the room (F44) or by API without it; each key's replay is the stored answer", async ({
   page,
   request,
 }) => {
@@ -995,15 +1264,37 @@ test("F12e: the new account joins the live drop in the app — the entry and the
     nextFeeSantim: ladder[0],
   });
 
-  // Paid, the app opens the room by the drop's code. Its socket can't open here: drop-backend's dev gateway hands out
-  // `ws:` tickets, which a live build refuses (F12d SEC2), or `wss:` ones with a dev certificate this browser doesn't
-  // trust until F44, so the first bid goes through the API, with the app's
-  // own body (use-bid.ts; rule 11): the number the server says is next, and paid. One key per tap (rule 5).
+  // Paid, the app opens the room by the drop's code. Its socket can't open on this page: drop-backend's dev gateway
+  // hands out `ws:` tickets, which a live build refuses (F12d SEC2), or `wss:` ones with a dev certificate only the
+  // room's own context takes (F44). Without a live socket there is no bar to bid with (rule 2).
   await expect(page).toHaveURL(new RegExp(`/drop/live/\\?code=${open!.code}`));
-  // Without a live socket there is no bar to bid with (rule 2): the app asked for a ticket and has none it can use.
-  await page.waitForResponse((r) => r.url() === `${API}/live/ticket`);
+  // Counted from the room's page on (Detail followed the drop too: its tickets don't count). After two more tickets (the
+  // first failed), no bar: never from first paint (F12f's race; review L4, Q10).
+  let tickets = 0;
+  page.on("response", (r) => {
+    if (r.url() === `${API}/live/ticket` && r.request().method() === "POST" && r.ok()) tickets += 1;
+  });
+  await expect.poll(() => tickets, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator("button[data-state]")).toHaveCount(0);
+  run.liveDropId = open!.id;
+  run.liveDropCode = open!.code;
+  // The join retried with its key: the stored 201, and nothing more is charged.
+  const joinReplay = await request.post(`${API}/drops/${open!.id}/registrations`, {
+    headers: { ...auth(), "Idempotency-Key": joinKey },
+    ...((await joinSent).postData() === null ? {} : { data: (await joinSent).postDataJSON() }),
+  });
+  expect(joinReplay.status(), await joinReplay.text()).toBe(201);
+  expect(await joinReplay.json()).toEqual(join);
+  expect(await balanceOf(request)).toBe(join.balanceAfterSantim);
+  if (room) {
+    console.log(
+      `joined live ${open!.product.name} in the app for ${join.entryFeeSantim} santim (max ${detail.maxSpendSantim} shown); the first bid in the room, next`,
+    );
+    return;
+  }
+  // Without the room (the gate says why), the first bid goes through the API, with the app's own body (use-bid.ts;
+  // rule 11): the number the server says is next, and paid. One key per tap (rule 5).
   const bidKey = randomUUID();
   const bidBody = { expectedBidNumber: mine.nextBidNumber, useFreeToken: false };
   const placed = await request.post(`${API}/drops/${open!.id}/bids`, {
@@ -1019,13 +1310,7 @@ test("F12e: the new account joins the live drop in the app — the entry and the
     balanceAfterSantim: join.balanceAfterSantim - ladder[0]!,
   });
 
-  // The same taps retried with their keys: the stored 201s, and nothing more is charged.
-  const joinReplay = await request.post(`${API}/drops/${open!.id}/registrations`, {
-    headers: { ...auth(), "Idempotency-Key": joinKey },
-    ...((await joinSent).postData() === null ? {} : { data: (await joinSent).postDataJSON() }),
-  });
-  expect(joinReplay.status(), await joinReplay.text()).toBe(201);
-  expect(await joinReplay.json()).toEqual(join);
+  // The bid retried with its key: the stored 201, and nothing more is charged.
   const bidReplay = await request.post(`${API}/drops/${open!.id}/bids`, {
     headers: { ...auth(), "Idempotency-Key": bidKey },
     data: bidBody,
@@ -1042,10 +1327,126 @@ test("F12e: the new account joins the live drop in the app — the entry and the
     nextBidNumber: 2,
     nextFeeSantim: ladder[1],
   });
-  run.liveDropId = open!.id;
-  run.liveDropCode = open!.code;
   console.log(
-    `joined live ${open!.product.name} in the app for ${join.entryFeeSantim} santim (max ${detail.maxSpendSantim} shown), then bid 1 for ${accepted.feeSantim}; balance ${accepted.balanceAfterSantim} santim`,
+    `joined live ${open!.product.name} in the app for ${join.entryFeeSantim} santim (max ${detail.maxSpendSantim} shown), then bid 1 for ${accepted.feeSantim} by API (no room: ${roomSkipped}); balance ${accepted.balanceAfterSantim} santim`,
+  );
+});
+
+// F44: the room itself on drop-backend, in its own context (the gate): the server's snapshot — the clock, the phase word
+// from its `kind` (0.13.28), the leader and the latest bids, compared with the snapshot the smoke reads over its own
+// socket — then the first bid tapped in the room: its fee on the button, locked until the 201, leading from the server.
+test("F44: the room on drop-backend — the server's snapshot with the phase word from its kind, Bid at the server's fee locked until the 201, You're leading from the server", async ({
+  request,
+}) => {
+  test.skip(!room, roomSkipped);
+  test.skip(!run.liveDropId, "the live join didn't run");
+  const { page } = room!;
+  const dropId = run.liveDropId!;
+  const copy = MESSAGES.en;
+  await page.goto(`/drop/live/?code=${run.liveDropCode}`);
+  // The server's snapshot on screen: a running clock and the product, then what the server's own snapshot says.
+  const button = page.locator("button[data-state]");
+  await expect(button).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+  await expect(page.getByRole("timer").first()).toHaveText(/^\d+:\d\d$/);
+  const detail = (await (
+    await request.get(`${API}/drops/${dropId}`)
+  ).json()) as Schemas["DropDetail"];
+  await expect(page.getByText(detail.product.name).first()).toBeVisible();
+  // The phase word by the server's `kind` (never the index), each read together with the room's, so a phase change
+  // between them can't fail it; a drop without kinds (6–8 phases) shows no word.
+  const phaseLine = page
+    .locator("p")
+    .filter({ hasText: copy.liveRoom.resets.split("{")[0]!.trim() })
+    .first();
+  type Kind = Snapshot["phases"][number]["kind"];
+  const kindOf = (snapshot: Snapshot): Kind =>
+    snapshot.phaseIndex === null ? null : (snapshot.phases[snapshot.phaseIndex]?.kind ?? null);
+  let server!: Snapshot;
+  await expect
+    .poll(
+      async () => {
+        server = await serverSnapshot(request, dropId);
+        return (await phaseLine.getAttribute("data-phase")) === kindOf(server);
+      },
+      {
+        timeout: 15_000,
+        intervals: [1_000],
+        message: "the room's phase isn't the server's snapshot's kind",
+      },
+    )
+    .toBe(true);
+  // The room's own snapshot: the drop running, the account in it (review C6).
+  expect(server).toMatchObject({ status: "LIVE", isRegistered: true });
+  const kind: Kind = kindOf(server);
+  if (kind === null) {
+    await expect(phaseLine).not.toHaveAttribute("data-phase", /.+/);
+  } else {
+    const WORDS = {
+      WARMUP: copy.common.phaseWarmup,
+      HEATING: copy.common.phaseHeating,
+      HOT: copy.common.phaseHot,
+      FINAL: copy.common.phaseFinal,
+      LAST: copy.common.phaseLast,
+    } as const;
+    await expect(phaseLine).toContainText(WORDS[kind]);
+  }
+  // The clock is the server's: its deadline less now (the gateway is on this machine: no offset to speak of), within 2 s
+  // (TDD §6.3; review L3, S4).
+  await expect
+    .poll(
+      async () => {
+        const [minutes, seconds] = ((await page.getByRole("timer").first().textContent()) ?? "")
+          .split(":")
+          .map(Number);
+        const left = Math.max(0, Date.parse(server.deadlineAt!) - Date.now()) / 1000;
+        return Math.abs(minutes! * 60 + seconds! - left) <= 2;
+      },
+      { timeout: 5_000, message: "the room's clock isn't the server's deadline" },
+    )
+    .toBe(true);
+  // The leader and the latest bids are the server's: its `leaderHandle`, and `recentBids` (oldest first in the snapshot,
+  // newest first in the room), row by row; none when nobody has bid (review L5, Q7).
+  const rows = feedRows(page);
+  if (server.leaderHandle === null) {
+    await expect(rows).toHaveCount(0);
+  } else {
+    await expect(page.getByRole("region", { name: copy.live.leaderLabel })).toContainText(
+      server.leaderHandle,
+    );
+    const newest = [...server.recentBids].reverse();
+    const shown = await rows.count();
+    expect(shown).toBeGreaterThan(0);
+    for (let at = 0; at < Math.min(shown, newest.length); at += 1) {
+      await expect(rows.nth(at)).toContainText(newest[at]!.handle);
+    }
+  }
+  const before = await balanceOf(request);
+  const tapped = await bidInTheRoom(page, request, dropId, "ready");
+  expect(tapped.body).toMatchObject({
+    bidNumber: 1,
+    balanceAfterSantim: before - tapped.fee,
+  });
+  expect(tapped.key).toMatch(UUID_V4);
+  // The tap retried with its key and the app's own body: the stored 201, and nothing more is charged.
+  const replay = await request.post(`${API}/drops/${dropId}/bids`, {
+    headers: { ...auth(), "Idempotency-Key": tapped.key },
+    data: tapped.sent,
+  });
+  expect(replay.status(), await replay.text()).toBe(201);
+  expect(await replay.json()).toEqual(tapped.body);
+  expect(await balanceOf(request)).toBe(before - tapped.fee);
+  // What the drop's own numbers say after bid 1 (review M1): the entry and the first fee spent, the second fee next.
+  expect(
+    await (await request.get(`${API}/drops/${dropId}/me`, { headers: auth() })).json(),
+  ).toMatchObject({
+    isLeader: true,
+    bidsUsed: 1,
+    nextBidNumber: 2,
+    spentSantim: detail.entryFeeSantim + detail.ladderSantim[0]!,
+    nextFeeSantim: detail.ladderSantim[1],
+  });
+  console.log(
+    `F44 room: ${run.liveDropCode} on the server's snapshot (phase ${kind ?? "no kind"}, leader ${server.leaderHandle ?? "none"}); bid 1 tapped in the room for ${tapped.body.feeSantim} santim, locked until the 201, then leading`,
   );
 });
 
@@ -1085,11 +1486,12 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
   const rivalPhone = `+2519${String(randomInt(0, 100_000_000)).padStart(8, "0")}`;
   const asked = await verifyByPhone(request, rivalPhone);
   expect(asked.result).toBe("PROFILE_REQUIRED");
+  const rivalHandle = `Rival${String(randomInt(0, 100_000)).padStart(5, "0")}`;
   const signedUp = await request.post(`${API}/auth/signup`, {
     headers: { "Idempotency-Key": randomUUID() },
     data: {
       signupToken: asked.signupToken,
-      handle: `Rival${String(randomInt(0, 100_000)).padStart(5, "0")}`,
+      handle: rivalHandle,
       locale: "en",
       smsReminders: false,
       isAdult: true,
@@ -1110,6 +1512,8 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
     "the live drop closed before the rival could join: seed again",
   );
   expect([200, 201], await joined.text()).toContain(joined.status());
+  // F44: in the open room, no row of the rival's before its bid (review S2).
+  if (room) await expect(feedRows(room.page).filter({ hasText: rivalHandle })).toHaveCount(0);
   const state = await (await request.get(`${API}/drops/${dropId}/me`, { headers })).json();
   const bid = await request.post(`${API}/drops/${dropId}/bids`, {
     headers: { ...headers, "Idempotency-Key": randomUUID() },
@@ -1122,6 +1526,27 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
   );
   expect(bid.status(), await bid.text()).toBe(201);
   run.rivalBid = true;
+  run.rival = { headers, handle: rivalHandle };
+  // F44: the room, open in its own context since the account's bid, takes the rival's bid from the socket: the outbid
+  // line, Bid back at the server's next fee, and the rival's row on top of the feed (absent before, asserted above).
+  if (room) {
+    const live = MESSAGES.en.live;
+    const next = (await (
+      await request.get(`${API}/drops/${dropId}/me`, { headers: auth() })
+    ).json()) as { nextFeeSantim: number; isLeader: boolean };
+    expect(next.isLeader).toBe(false);
+    await expect(room.page.locator('[data-tone="outbid"]')).toHaveText(copy.liveRoom.lOut, {
+      timeout: 10_000,
+    });
+    await expect(room.page.locator("button[data-state]")).toHaveText(
+      live.bidBack.replace("{fee}", formatEtb(next.nextFeeSantim, "en")),
+    );
+    await expect(feedRows(room.page).first()).toContainText(rivalHandle);
+    await expect(feedRows(room.page).first()).not.toHaveAttribute("data-you", "true");
+    console.log(
+      `F44 room: ${rivalHandle}'s bid by API reached the open room — outbid, Bid back, its row on top`,
+    );
+  }
   // The worker writes the notice after the commit, within ~5 s (0.13.19).
   type Notice = {
     type: string;
@@ -1164,10 +1589,9 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
   ).toBeVisible();
 });
 
-// F12e: outbid by the rival (F31b), the account bids back at the server's next fee and leads. Through the API: the live
-// build's room can't open its socket on drop-backend's dev gateway (`ws:` tickets a live build refuses, F12d SEC2, or
-// `wss:` with a dev certificate this browser doesn't trust until F44). Each bid resets the drop's deadline (the warm-up's 5:00), so from here it closes on the server's clock with
-// the account leading: the win below waits for it.
+// F12e: outbid by the rival (F31b), the account bids back at the server's next fee and leads: in the room (F44) when its
+// context runs, else through the API. Each bid resets the drop's deadline (the warm-up's 5:00), so from here it closes
+// on the server's clock with the account leading: the win below waits for it.
 test("F12e: the account bids back at the server's next fee and leads", async ({ request }) => {
   test.skip(!run.rivalBid, "the rival didn't outbid the account (F31b was skipped)");
   const dropId = run.liveDropId!;
@@ -1188,12 +1612,17 @@ test("F12e: the account bids back at the server's next fee and leads", async ({ 
   expect(mine.nextFeeSantim).toBe(fee);
   const before = await balanceOf(request);
   const spentBefore = mine.spentSantim;
-  const placed = await request.post(`${API}/drops/${dropId}/bids`, {
-    headers: { ...auth(), "Idempotency-Key": randomUUID() },
-    data: { expectedBidNumber: mine.nextBidNumber, useFreeToken: false },
-  });
-  expect(placed.status(), await placed.text()).toBe(201);
-  expect(await placed.json()).toMatchObject({
+  const placedBody = room
+    ? (await bidInTheRoom(room.page, request, dropId, "back")).body
+    : await (async () => {
+        const placed = await request.post(`${API}/drops/${dropId}/bids`, {
+          headers: { ...auth(), "Idempotency-Key": randomUUID() },
+          data: { expectedBidNumber: mine.nextBidNumber, useFreeToken: false },
+        });
+        expect(placed.status(), await placed.text()).toBe(201);
+        return placed.json();
+      })();
+  expect(placedBody).toMatchObject({
     bidNumber: mine.nextBidNumber,
     feeSantim: fee,
     paidWith: "BALANCE",
@@ -1204,6 +1633,73 @@ test("F12e: the account bids back at the server's next fee and leads", async ({ 
     await (await request.get(`${API}/drops/${dropId}/me`, { headers: auth() })).json(),
   ).toMatchObject({ isLeader: true, bidsUsed: mine.nextBidNumber, spentSantim: spentBefore + fee });
   run.leads = true;
+  if (room)
+    console.log(
+      `F44 room: bid ${mine.nextBidNumber} back in the room for ${fee} santim, then leading`,
+    );
+});
+
+// F44: one connection loss on the real server (plan D5). Chromium's offline emulation leaves an open WebSocket be (the
+// spike), so the room's context goes offline and its socket, routed straight through to the gateway, is closed as a
+// network drop would. While cut off: "Reconnecting… your bids are safe", and the rival bids. Back online: the client's
+// own retry, a new ticket and socket, and the server's fresh snapshot with the rival's bid; then the room bids back.
+test("F44: the room reconnects on drop-backend — the socket lost while offline: Reconnecting… your bids are safe; back online, the server's fresh snapshot with the bid made meanwhile", async ({
+  request,
+}) => {
+  test.skip(!room, roomSkipped);
+  test.skip(
+    !run.leads || !run.rival,
+    "the account doesn't lead, or there is no rival (a step before was skipped)",
+  );
+  const { page, context, sockets } = room!;
+  const dropId = run.liveDropId!;
+  const live = MESSAGES.en.live;
+  const banner = page.getByText(live.offBanner);
+  const button = page.locator("button[data-state]");
+  await expect(banner).toHaveCount(0);
+  await expect(button).toHaveAttribute("data-state", "leading");
+  // The room's ticket requests, from the cut on: none while offline, one before the new socket (review L2).
+  let tickets = 0;
+  const onTicket = (r: import("@playwright/test").Request) => {
+    if (r.method() === "POST" && r.url() === `${API}/live/ticket`) tickets += 1;
+  };
+  page.on("request", onTicket);
+  await context.setOffline(true);
+  // 3000: an application close, standing in for the 1006 a network drop gives (a page can't send it); the contract's
+  // "any other close" (review C4).
+  await sockets.at(-1)!.close({ code: 3000, reason: "network lost" });
+  await expect(banner).toBeVisible({ timeout: 10_000 });
+  // Meanwhile the rival bids (the account led): the server takes it; the room can't know it yet.
+  const rivalState = (await (
+    await request.get(`${API}/drops/${dropId}/me`, { headers: run.rival!.headers })
+  ).json()) as { nextBidNumber: number };
+  const rivalBid = await request.post(`${API}/drops/${dropId}/bids`, {
+    headers: { ...run.rival!.headers, "Idempotency-Key": randomUUID() },
+    data: { expectedBidNumber: rivalState.nextBidNumber, useFreeToken: false },
+  });
+  expect(rivalBid.status(), await rivalBid.text()).toBe(201);
+  await page.waitForTimeout(1_500);
+  // Cut off: the banner, Bid locked as Reconnecting…, the room's last word held (the account's row on top), and no
+  // attempt to reconnect while offline (review L1, L2).
+  await expect(banner).toBeVisible();
+  await expect(button).toHaveAttribute("data-state", "off");
+  await expect(button).toHaveText(live.offBtn);
+  await expect(feedRows(page).first()).toHaveAttribute("data-you", "true");
+  expect(tickets).toBe(0);
+  // Back online: the client's own retry (a new ticket), a new socket through the route, the server's fresh snapshot.
+  const cut = sockets.length;
+  await context.setOffline(false);
+  await expect.poll(() => tickets, { timeout: 25_000 }).toBeGreaterThan(0);
+  await expect.poll(() => sockets.length, { timeout: 25_000 }).toBeGreaterThan(cut);
+  page.off("request", onTicket);
+  await expect(banner).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator('[data-tone="outbid"]')).toBeVisible();
+  await expect(feedRows(page).first()).toContainText(run.rival!.handle);
+  // And the account bids back in the room, to lead to the close.
+  const back = await bidInTheRoom(page, request, dropId, "back");
+  console.log(
+    `F44 room: the socket cut while offline — Reconnecting… shown; ${run.rival!.handle} bid meanwhile; back online the fresh snapshot had it; bid ${back.body.bidNumber} back in the room, leading`,
+  );
 });
 
 test("F30c: a rename while in a live drop is HANDLE_LOCKED_LIVE, ahead of too soon (the contract's order)", async ({
@@ -1684,10 +2180,22 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   await expect
     .poll(() => statusOf(request, dropId), { timeout: wait, intervals: [5_000] })
     .toBe("AWARDED");
+  // F44: the room, open since the account's bids, leaves for the result on the server's close.
+  if (room) {
+    await expect(room.page).toHaveURL(new RegExp(`/drop/result/\\?code=${run.liveDropCode}`), {
+      timeout: 30_000,
+    });
+    console.log(
+      `F44 room: ${run.liveDropCode} closed on the server's clock; the room went to its result`,
+    );
+    await room.context.close();
+    room = undefined;
+  }
   await refreshTokens(request); // and after it: the claim's screens and calls follow
   const award = await request.get(`${API}/awards/${dropId}`, { headers: auth() });
   expect(award.status(), await award.text()).toBe(200);
-  expect(await award.json()).toMatchObject({
+  const awardBefore = await award.json();
+  expect(awardBefore).toMatchObject({
     nameEditable: true,
     detailsEditable: true,
     recipientName: null,
@@ -1699,9 +2207,10 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   });
   expect(unnamed.status(), await unnamed.text()).toBe(422);
   expect(await unnamed.json()).toMatchObject({ code: "NAME_REQUIRED" });
-  expect(
-    await (await request.get(`${API}/awards/${dropId}`, { headers: auth() })).json(),
-  ).toMatchObject({ recipientName: null, detailsEditable: true });
+  // The award read again is the same, field for field (F12f money N1).
+  expect(await (await request.get(`${API}/awards/${dropId}`, { headers: auth() })).json()).toEqual(
+    awardBefore,
+  );
   // F45 (0.13.27, B22f): no CLAIM_UPDATE row for this prize before the claim (the refused one changed nothing).
   const claimUpdates = (inbox: { items: InboxRow[] }) =>
     inbox.items.filter((item) => item.type === "CLAIM_UPDATE" && item.dropId === dropId);
