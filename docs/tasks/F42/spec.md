@@ -1,7 +1,7 @@
 ---
 id: F42
 title: "Release polish: a strict style CSP, the last busy resends, the States board's leftovers, test fixes"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # the PM, 30 Nov 2026 (mini-app first)
 depends_on: [F39, F41]
 frames: ["States", "F3HowItWorks", "E1Confirm", "G7Unreachable"]
