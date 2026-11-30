@@ -192,6 +192,34 @@ for (const locale of LOCALES) {
   });
 }
 
+// F50 (0.13.30, request 022's B: "DELIVERED only"): Recent winners' card with the Delivered pill over its photo (top-left,
+// V2Home), both mock winners' drops FULFILLED while `/winners` is held.
+for (const locale of LOCALES) {
+  test.describe(`V2 Home's delivered winner in ${locale} (F50)`, () => {
+    test.use(screenUse(locale));
+    test(`home-winner-delivered-${locale}`, async ({ page, request }, testInfo) => {
+      const copy = MESSAGES[locale];
+      await liveLobby(page, request, testInfo);
+      await presetLocale(page, locale);
+      const held = await holdRequests(page, "/winners");
+      await page.goto("/");
+      await held.held();
+      await page.waitForFunction(() => window.__dropMocks?.ready === true);
+      await page.evaluate((ids) => {
+        const db = window.__dropMocks!.db;
+        db.results[ids.lost]!.status = "FULFILLED";
+        db.results[ids.won]!.status = "FULFILLED";
+      }, FIXTURE_IDS);
+      await held.release();
+      const region = page.getByRole("region", { name: copy.home.winners });
+      await expect(region.locator("[data-delivered]").first()).toHaveText(copy.home.delivered);
+      await region.scrollIntoViewIfNeeded();
+      await settled(page, locale);
+      await checkScreen(page, testInfo, { name: "home-winner-delivered", locale });
+    });
+  });
+}
+
 test("AC5: a live card's clock matches deadlineAt − serverNow within 1 s with the phone 5 minutes fast", async ({
   page,
   request,
