@@ -1,7 +1,7 @@
 ---
 id: F43
 title: "Every connection-loss scenario in the live room, end to end: what it shows while cut off and how it catches up"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 30 Nov 2026 (the owner: "we have to think every scenarios")
 depends_on: [F12f]
 frames: ["V2Live", "States"] # the other screens are F43b's (split at the plan, 30 Nov 2026)

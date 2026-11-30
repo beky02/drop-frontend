@@ -51,3 +51,10 @@ Collateral reds (a break that also hits another test's path) are named in the ro
 - **Copy:** no new string; the busy state reuses `common.busy` ("Please wait…") through `States` and `GenericError`.
 - **Screens:** the two new states have en and am screenshots with `checkScreen()`: connection-room-offline-retrying and connection-room-replaced-retrying.
 - **Docs:** the plan's Files list and the spec's owns match the code: `e2e/connection-room.spec.ts`, `e2e/live-room.ts` (`alignMock` exported), and `room-screen.tsx` with `room.test.tsx`.
+
+## Automated gate (lean, HEAD 313663a2)
+| check | result |
+|---|---|
+| `pnpm check` | PASS (turbo 30/30; miniapp 1,842, ui 485, practice 137, root 248). The first run failed on R3, which pinned the old do-nothing tap; R3 was updated to the new rule. |
+| `pnpm build` + `pnpm size` | PASS: largest `/drop/live` 284.64, `/drop` 284.36, `/` 282.65 kB gzipped (limit 290; +0.13 kB on the room) |
+| `pnpm build:mock` + `playwright test --project=static e2e/connection-room.spec.ts e2e/live-room.spec.ts e2e/live-socket.spec.ts` | PASS, 80 |
