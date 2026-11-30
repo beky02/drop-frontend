@@ -22,6 +22,9 @@
     "check-changed": "turbo run typecheck lint --affected",
     "verify": "pnpm run check && pnpm run build && pnpm run size && playwright test --project=live && pnpm run build:mock && playwright test --project=static && E2E_DEV=1 playwright test --project=dev",
     "smoke": "pnpm run build && playwright test -c playwright.smoke.config.ts",
+    "budgets": "pnpm run budgets:pages && pnpm run budgets:room",
+    "budgets:pages": "pnpm run build && playwright test -c playwright.budgets.config.ts",
+    "budgets:room": "pnpm run build:mock && playwright test --project=lowend",
     "screens": "pnpm run build:mock && playwright test --project=static",
     "size": "size-limit",
     "contract:sync": "node scripts/sync-contracts.mjs"
