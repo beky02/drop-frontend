@@ -32,6 +32,8 @@
 | bids.test "a fixture's bids below its log window…" (C2, M2, L2, Q2, Q3) | fill times before the start; then fills inside the window | red, both |
 | bids.test "a cancelled drop…" (the whole not-registered answer; C3, M3, Q4) | only `bids: []` on a registered answer | red |
 | bid-log.test "an API before 0.13.31…" waiting on `/me`'s answer (Q5) | a fallback by handle | red |
+| smoke "F51: the account's receipts on drop-backend…" | a live build whose bid log never marks (you) | red: the receipts' rows expected, none had (you) |
+| smoke "F34c: I5 Help…" (the sheet's count and the replay with the receipts' `bidIds`) | a live build whose report sends no receipts | red: "3 bids attached" never shown |
 
 ## Self-review
 - **Server is right:** no receipt is made locally; the room's 201 refetches `/me`; the report quotes the server's ids only.
@@ -49,14 +51,14 @@
 | `pnpm check` | turbo 30/30 (api 1,708, miniapp 1,908), root 251, i18n, generated types, format, static export |
 | `pnpm build` + `pnpm size` | PASS: largest `/drop/live` 284.70, `/drop` 284.40 kB gzipped (limit 290) |
 | `pnpm build:mock` + e2e (bid-log, info, live-room, acceptance) | PASS, 112 |
-| the smoke on drop-backend | waits for lane B's F49 (the PM's order) |
+| the smoke on drop-backend (after F49; `DEV_TLS=1`, `make seed-drop`, `DROP_PORT_BASE=4173`, no `--grep-invert`) | PASS: 31 passed, 3 skipped (the admin-token steps); F51's receipts step (3 for 3 bids, spend = entry + fees, (you) on their rows) and F34c (the replay with the receipts' ids is the stored 201) |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1: VERSION 0.13.31; `--check` clean; `pnpm check` green | MET | 5a0530ba; in sync with drop-backend 0ff8aea; the marks test pins B23b's marks gone |
 | 2: a test per reader (bid log, report, the room's refetch), each seen failing first; the FREE_TOKEN case | MET | bid-log.test (3), help.test (2 new + the older-API one), room-bid.test (1), bids.test (the mock's receipts); each red under its break |
-| 3: the smoke step passes on drop-backend | WAITING | on lane B's F49 (the PM's order): the receipts step and F34c's replay with the receipts' ids |
+| 3: the smoke step passes on drop-backend | MET | the full smoke green with F34c; each new check red on its broken live build (Tests proven) |
 | 4: `pnpm verify` green; no BLOCKER or MAJOR | after F49 | the panel: contract-keeper, money, live-clock, quality, spec all PASS; the final verify runs with main merged once F49 is in |
 
 ## Review findings
@@ -82,7 +84,6 @@ Notes:
 - contract-keeper: no contract request needed; a cancelled drop's `bidId`s for reports stay out of scope.
 
 ## Gaps
-- **The smoke on drop-backend** (receipts and F34c's replay) waits for F49.
 - **Help after a bid the room never confirmed** (L3): the report can carry the cached receipts for one round trip.
 
 ## What changed
@@ -99,4 +100,3 @@ None.
 
 ## Follow-ups
 - Help: wait for `/me` fetched after mount before quoting receipts (L3).
-- The smoke's receipts step and F34c's replay (this task's AC 3, after F49).
