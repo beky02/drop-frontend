@@ -322,7 +322,9 @@ export function createSession(options: SessionOptions): Session {
     } catch (error) {
       if (error instanceof TelebirrError && error.reason === "unavailable") return "anonymous";
       // The user who declined answered; a code that failed or never came is the network's while offline (F43c).
-      return error instanceof TelebirrError && error.reason === "cancelled" ? "failed" : noAnswerHere();
+      return error instanceof TelebirrError && error.reason === "cancelled"
+        ? "failed"
+        : noAnswerHere();
     }
     try {
       const answer = await within(

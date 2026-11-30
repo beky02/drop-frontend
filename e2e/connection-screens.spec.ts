@@ -416,7 +416,13 @@ test.describe("scenario 11b: the Drops page's live cards (F43c, F43b S6)", () =>
         page,
         request,
       }, testInfo) => {
-        const { live, liveDigits } = await openLiveCards(page, request, testInfo, locale, "/drops/");
+        const { live, liveDigits } = await openLiveCards(
+          page,
+          request,
+          testInfo,
+          locale,
+          "/drops/",
+        );
         await cut(page, live, galaxy);
         await live.reply(galaxy, [freshLobby(3420)]);
         await expect(page.locator("[data-stale]").first()).toBeVisible();
@@ -434,7 +440,13 @@ test.describe("scenario 11b: the Drops page's live cards (F43c, F43b S6)", () =>
         page,
         request,
       }, testInfo) => {
-        const { live, liveDigits } = await openLiveCards(page, request, testInfo, locale, "/drops/");
+        const { live, liveDigits } = await openLiveCards(
+          page,
+          request,
+          testInfo,
+          locale,
+          "/drops/",
+        );
         const banner = page.getByText(MESSAGES[locale].states.offTitle);
         await expect(banner).toHaveCount(0);
         await live.refuse(60_000);

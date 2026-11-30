@@ -1,7 +1,7 @@
 ---
 id: F43c
 title: "Connection loss, the last cases: the waiting room's 4409 Try again, sign-in while offline, the Drops page's live cards"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 30 Nov 2026: F43's and F43b's follow-ups, while drop-backend builds B22e
 depends_on: [F43, F43b, F46]
 frames: ["V2Waiting", "V2Auth", "V2Home", "States"]
