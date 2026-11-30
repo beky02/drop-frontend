@@ -1,7 +1,7 @@
 ---
 id: F51
 title: "Sync contract 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (the bid log's \"(you)\", Report a problem's bids)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F48b (the PM, 30 Nov 2026); syncs after F50 (0.13.30) merges: one sync at a time
 depends_on: [F48b, F50]
 backend: [B23b]
@@ -16,9 +16,12 @@ owns:
   - packages/api/src/schema.d.ts # generated
   - packages/live/src/ws-types.ts # generated (no WS change expected)
   - packages/api/src/mocks/** # `bids` on every MyDropState
-  - apps/miniapp/src/features/{bid-log,help,my-drops,live}/** # the receipts' readers only
+  - apps/miniapp/src/features/{bid-log,help,live}/** # the receipts' readers only (My drops isn't one: the lead at the plan)
+  - apps/miniapp/src/features/join/joined-screen.test.tsx # a MyDropState literal (the sync's fallout)
+  - scripts/sync-contracts.test.mjs # the marks test pins the contract
   - e2e/live-backend.smoke.ts # one step, after lane B's F49 merges (both edit the smoke)
-  - e2e/{bid-log,help}*.spec.ts
+  - e2e/{bid-log,info}.spec.ts # Help's e2e is in info.spec.ts
+  - e2e/bid-log.ts # its helper
   - docs/contract-requests/017-my-bid-receipts-and-ended-at.md # → synced
   - docs/tasks/F51/**
 ---
