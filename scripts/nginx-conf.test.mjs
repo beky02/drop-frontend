@@ -178,9 +178,9 @@ describe("the rendered conf", () => {
       "default-src": ["'self'"],
       // Same-origin chunks, and the page's own inline scripts by hash (nginx fills the map's value): no 'unsafe-inline'.
       "script-src": ["'self'", "$drop_script_hashes"],
-      "style-src": ["'self'", "'unsafe-inline'"], // the CSP 2 fallback
-      "style-src-elem": ["'self'"],
-      "style-src-attr": ["'unsafe-inline'"],
+      // Its own stylesheets only: no <style>, no style attribute (F42: the grids are classes now).
+      "style-src": ["'self'"],
+      "style-src-attr": ["'none'"],
       "img-src": ["'self'", "https://img.drop.et", "https://*.cdn.drop.et"],
       "font-src": ["'self'"],
       "connect-src": ["'self'", "https://api.drop.et", "wss://api.drop.et"],
@@ -191,7 +191,7 @@ describe("the rendered conf", () => {
       "form-action": ["'none'"], // every form is React's: a native post would put its fields in a URL
       "frame-ancestors": ["'none'"],
     });
-    expect(csp).not.toMatch(/unsafe-eval|strict-dynamic|\s\*(\s|;|$)/);
+    expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|strict-dynamic|\s\*(\s|;|$)/);
   });
 
   it("a mock build is refused: its worker, or a chunk with the mock's code (security review SEC4)", () => {

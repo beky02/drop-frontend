@@ -69,8 +69,8 @@ export function StoryScreen({ id }: { id: StoryId }) {
       <div className="px-s-6 pt-s-5">
         <div
           aria-hidden="true"
-          className="grid gap-s-1"
-          style={{ gridTemplateColumns: `repeat(${STORIES.length}, minmax(0, 1fr))` }}
+          // One row of equal columns, whatever the count: classes, never an inline style (the strict CSP, F42).
+          className="grid auto-cols-fr grid-flow-col gap-s-1"
         >
           {STORIES.map((story, i) => (
             <span
