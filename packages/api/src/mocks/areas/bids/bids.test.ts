@@ -5,6 +5,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { MOCK_BASE_URL, FIXTURE_IDS, createMockApi } from "../../index";
 import { deadlineAfterBid } from "./store";
 import { setupMockServer } from "../../node";
+import { createApiClient } from "../../../client";
+import { idempotencyHeader, newIdempotencyKey } from "../../../idempotency";
+import { unwrap } from "../../../problem";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -84,5 +87,40 @@ describe("deadlineAfterBid through core-ts newDeadline (F25b, live-clock L4)", (
     expect(deadlineAfterBid(at(galaxy(), 3605, -3), new Date(NOW))).toBe(
       new Date(NOW + 10_000).toISOString(),
     );
+  });
+});
+
+// F51 (0.13.31, B23b): `MyDropState.bids` are the caller's receipts as their 201s gave them (request 017).
+describe("the player's own receipts on GET /drops/{id}/me", () => {
+  const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-token" });
+  const { galaxy } = FIXTURE_IDS; // live, and the sample user is in it
+  const me = (dropId = galaxy) =>
+    unwrap(api.GET("/drops/{dropId}/me", { params: { path: { dropId } } }));
+
+  it("the 201's receipt is /me's own: the same bidId, seq, bidNumber, fee and time; every fee at least 1", async () => {
+    const before = await me();
+    const placed = await unwrap(
+      api.POST("/drops/{dropId}/bids", {
+        params: { path: { dropId: galaxy }, header: idempotencyHeader(newIdempotencyKey()) },
+        body: { expectedBidNumber: before.nextBidNumber!, useFreeToken: false },
+      }),
+    );
+    const after = await me();
+    expect(after.bids.at(-1)).toEqual({
+      bidId: placed.bidId,
+      seq: placed.seq,
+      bidNumber: placed.bidNumber,
+      feeSantim: placed.feeSantim,
+      paidWith: placed.paidWith,
+      acceptedAt: placed.acceptedAt,
+    });
+    expect(after.bids).toHaveLength(after.bidsUsed);
+    expect(after.bids.every((receipt) => receipt.feeSantim >= 1)).toBe(true);
+    expect(new Set(after.bids.map((receipt) => receipt.bidId)).size).toBe(after.bids.length);
+  });
+
+  it("a cancelled drop: no receipts (its refund ended the registration's bids; the wallet keeps each reference)", async () => {
+    mock.db.drops[galaxy]!.status = "CANCELLED";
+    expect((await me()).bids).toEqual([]);
   });
 });

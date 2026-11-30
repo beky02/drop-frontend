@@ -8,6 +8,45 @@ export const createStore = () => ({});
 
 export const createCounters = () => ({});
 
+/**
+ * A bid's receipt id: the drop's id prefix and the bid's seq, so the 201 and `GET /drops/{id}/me` name the same bid
+ * (0.13.31, B23b; F51) and no two drops' bids share one.
+ */
+export const receiptIdOf = (dropId: string, seq: number) =>
+  `${dropId.slice(0, 24)}${String(seq).padStart(12, "0")}`;
+
+/**
+ * The user's receipts in a drop: her rows in its log, and any of her bid numbers the log doesn't hold (a fixture's log is a
+ * window: the live sample's starts at seq 301, after her first three bids) just below its first seq, a row no one sees, so
+ * the list holds `bidsUsed` items as the server's does (F51).
+ */
+function ownReceipts(
+  db: MockDb,
+  dropId: string,
+  bidsUsed: number,
+  registeredAt: string,
+): S["MyBidReceipt"][] {
+  const drop = db.drops[dropId]!;
+  const feed = db.bids[dropId] ?? [];
+  const own = feed.filter((bid) => bid.handle === db.me.handle);
+  const logged = new Set(own.map((bid) => bid.bidNumber));
+  const missing = Array.from({ length: bidsUsed }, (_, i) => i + 1).filter((n) => !logged.has(n));
+  const firstSeq = feed[0]?.seq ?? (drop.bidCount ?? 0) + 1;
+  const earlier = missing.map((bidNumber, i) => ({
+    seq: Math.max(1, firstSeq - missing.length + i),
+    bidNumber,
+    acceptedAt: new Date(Date.parse(registeredAt) + (i + 1) * 1000).toISOString(),
+  }));
+  return [...earlier, ...own].slice(-10).map((bid) => ({
+    bidId: receiptIdOf(dropId, bid.seq),
+    seq: bid.seq,
+    bidNumber: bid.bidNumber,
+    feeSantim: drop.ladderSantim[bid.bidNumber - 1]!,
+    paidWith: "BALANCE" as const,
+    acceptedAt: bid.acceptedAt,
+  }));
+}
+
 /** MyDropState from what the user did and the drop's ladder (the server's numbers, never the UI's). */
 export function myDropState(db: MockDb, dropId: string): S["MyDropState"] {
   const drop = db.drops[dropId];
@@ -39,17 +78,9 @@ export function myDropState(db: MockDb, dropId: string): S["MyDropState"] {
     nextFeeSantim: next === null ? null : (drop.ladderSantim[next - 1] ?? null),
     // 0.5.0: nobody leads a cancelled drop.
     isLeader: drop.status !== "CANCELLED" && db.leaders[dropId] === db.me.handle,
-    // B23b (`x-implemented: false`): the user's own bids from the public log, oldest first — the mock sends them so the
-    // bid log's "(you)" can be seen before the server does (F31a).
-    bids: (db.bids[dropId] ?? [])
-      .filter((bid) => bid.handle === db.me.handle)
-      .map((bid) => ({
-        bidId: `00000000-0000-4000-8000-${String(bid.seq).padStart(12, "0")}`,
-        seq: bid.seq,
-        bidNumber: bid.bidNumber,
-        feeSantim: drop.ladderSantim[bid.bidNumber - 1] ?? 0,
-        paidWith: "BALANCE" as const,
-        acceptedAt: bid.acceptedAt,
-      })),
+    // 0.13.31 (B23b): the user's own bids, oldest first, as their 201s gave them (the same id, the ladder's fee), `bidsUsed`
+    // of them, the last 10; none once a cancel refunded the drop (the wallet keeps each bid's reference).
+    bids:
+      drop.status === "CANCELLED" ? [] : ownReceipts(db, dropId, mine.bidsUsed, mine.registeredAt),
   };
 }

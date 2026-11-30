@@ -2,7 +2,8 @@ import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
 import { publicBid } from "../../chain";
 import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
-import { mockUuid, unknownDrop, type HandlerKit } from "../kit";
+import { unknownDrop, type HandlerKit } from "../kit";
+import { receiptIdOf } from "../join/store";
 import { book } from "../wallet/store";
 import type { OPERATIONS } from "./operations";
 import { deadlineAfterBid } from "./store";
@@ -62,7 +63,7 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         drop.deadlineAt = deadlineAfterBid(drop, now());
         state.leaders[dropId] = state.me.handle;
         return info.response(201).json({
-          bidId: mockUuid("c", ++state.counters.bid),
+          bidId: receiptIdOf(dropId, seq), // the same receipt `GET /drops/{id}/me` lists (F51)
           seq,
           bidNumber,
           feeSantim: fee,
