@@ -90,8 +90,8 @@ function lastCallRoom(options: Parameters<typeof demoRoom>[1]): DemoRoom {
 }
 
 /**
- * An event in the Last call room keeps its phase (review C1/L3/Q1): the stories' events know four phases, so a bid
- * would put the room back in FINAL at 0:30. Each bid there stays in LAST and puts the clock back to 0:10.
+ * An event in the Last call room keeps its phase (review C1/L3/Q1): the stories' events put LAST at 3600 s, after this
+ * room's own LAST, so a bid would put the room back in FINAL at 0:30. Each bid there stays in LAST and puts the clock back to 0:10.
  */
 function inLastCall(messages: DropMessage[], nowMs: number): DropMessage[] {
   return messages.map((message) =>
