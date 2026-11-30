@@ -95,6 +95,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F44 | security, live-clock, money, quality, spec, contract | MAJOR Q1/SEC1 (the dev CA's trust leaked into the budgets config through its import) | `a5358b19`, `7ce32ccc` on `task/F44-room-over-wss` (merged 172c7d2), each proven red then green; not re-reviewed. Re-review: security on `e2e/smoke-dev-ca.setup.ts` and `e2e/dev-ca-scope.test.ts` (the CA's scope, loopback-only names), money on the smoke's room bids |
 | F47 | spec, quality, contract, design-match, security | MINORs only (SEC1 the consent rule pinned for the checklist, C1/C2, Q1/Q2/Q4/Q5, S1/S2) | `15e33b42`, `8a3985c8`, `f8a5d457` on `task/F47-sync-0-13-29` (merged c79bf75), each proven red then green; not re-reviewed. Re-review: security on "Don't show"'s consent path, contract on the mock's stats and onboarding |
 | F48 | security, quality, spec, contract, design-match | MINORs only (Q1 MAJOR rejected with its contract source: the 503 voids the last code) | `9966a1e2` on `task/F48-sms-long-wait` (merged 5e42d03), each proven red then green; not re-reviewed. Re-review: security on A2/A3's 503 waits (no tap loop on the SMS budget) |
+| F47b | spec, quality, contract, security | quality MAJORs Q1 (step B's absence check before the page's `/me` answered), Q2 (no monthWins case across the Addis/UTC month) | `5329712e`, `60819528` on `task/F47b-smoke-0-13-29` (merged 8695f7c), each proven red then green; not re-reviewed. Re-review: quality on the smoke's 0.13.29 steps, contract on the mock's monthWins and onboarding |
 
 ## 2. Waiting on someone outside this repo
 
@@ -685,6 +686,9 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F47b's follow-ups (30 Nov 2026, `docs/tasks/F47b/report.md`):** one API sign-up helper for step C and F31b's rival
+  (Q6); `e2e/pages.lowend.ts`'s SMS sink reader, the same full-sink fix; the mock's own drop closes counting a win in
+  `stats` (C1); `StoredMe` without `onboarding.dropJoined` (Q7); one Addis-offset helper in the mocks (Q9).
 - [ ] **F48's follow-ups (30 Nov 2026, `docs/tasks/F48/report.md`):** copy for the owner: a minutes form for long waits
   (Amharic "በ1:00:00" reads as a time of day: Ethiopian 1:00 is 7 am), and a line for a code that may still arrive
   (needs drop-backend to tell the 503's meanings apart); A3 after its code request's 503 clears the boxes and the verify
