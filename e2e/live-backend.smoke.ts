@@ -367,18 +367,40 @@ test.beforeAll(async ({ request }) => {
 });
 
 /** The code drop-backend's dev SMS sink got for `phone` after `since` messages (never a real SMS until B16b). */
-async function codeFor(request: APIRequestContext, phone: string, since: number): Promise<string> {
+type SinkMessage = { to: string; text: string };
+
+/** The SMS sink's messages now: the mark that `codeFor` reads what came after from. */
+const sinkMessages = async (request: APIRequestContext) =>
+  (await (await request.get(`${SMS_SINK}/messages`)).json()) as SinkMessage[];
+
+/**
+ * The messages that reached the sink after `before` was read. The sink keeps its last 200, so once full a count stops
+ * moving (F47b): the old window is found again at the start of `after`, shifted by as many as were dropped.
+ */
+function arrivedSince(before: SinkMessage[], after: SinkMessage[]): SinkMessage[] {
+  const was = before.map((message) => JSON.stringify(message));
+  const now = after.map((message) => JSON.stringify(message));
+  for (let dropped = 0; dropped <= was.length; dropped++) {
+    const kept = was.length - dropped;
+    if (kept <= now.length && was.slice(dropped).every((message, i) => now[i] === message)) {
+      return after.slice(kept);
+    }
+  }
+  return after;
+}
+
+async function codeFor(
+  request: APIRequestContext,
+  phone: string,
+  since: SinkMessage[],
+): Promise<string> {
   let code: string | undefined;
   await expect
     .poll(
       async () => {
-        const messages = (await (await request.get(`${SMS_SINK}/messages`)).json()) as {
-          to: string;
-          text: string;
-        }[];
-        const mine = messages
-          .slice(since)
-          .filter((m) => m.to.replace(/\D/g, "").endsWith(phone.slice(-9)));
+        const mine = arrivedSince(since, await sinkMessages(request)).filter((m) =>
+          m.to.replace(/\D/g, "").endsWith(phone.slice(-9)),
+        );
         code = mine.at(-1)?.text.match(/\b(\d{6})\b/)?.[1];
         return code;
       },
@@ -391,9 +413,6 @@ async function codeFor(request: APIRequestContext, phone: string, since: number)
   return code!;
 }
 
-const sinkCount = async (request: APIRequestContext) =>
-  ((await (await request.get(`${SMS_SINK}/messages`)).json()) as unknown[]).length;
-
 /**
  * Asks for a code and verifies it, as F33's screens will: one v4 key per verify. `skipWhenCapped`: a number past
  * drop-backend's daily code cap (429) skips the step instead of failing it (the seed winner's, shared by every run and
@@ -404,7 +423,7 @@ async function verifyByPhone(
   phone = PHONE,
   { skipWhenCapped = false }: { skipWhenCapped?: boolean } = {},
 ) {
-  const since = await sinkCount(request);
+  const since = await sinkMessages(request);
   const asked = await request.post(`${API}/auth/otp/request`, {
     data: { phone, channel: "sms", locale: "en" },
   });
@@ -627,7 +646,7 @@ async function logInInTheApp(
   phone = PHONE,
 ) {
   const copy = MESSAGES.en.auth;
-  const since = await sinkCount(request);
+  const since = await sinkMessages(request);
   await page.goto("/login/");
   await page.getByRole("textbox", { name: copy.phLabel }).fill(phone.slice(4));
   await page.getByRole("button", { name: copy.send }).click();

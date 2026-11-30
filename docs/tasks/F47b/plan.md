@@ -24,6 +24,8 @@ F47 wired Me's stats and Home's Get started to drop-backend 0.13.29 (B22e). Its 
   1. Get started shown only when `dropJoined` (inverted);
   2. the drops tile reading `wins`;
   3. `hidden` never true.
+- **The SMS sink holds its last 200 messages (found running the proofs).** The smoke marked "since" by a count, so once the sink was full no new code was ever found ("no code reached the SMS sink"). The shared helpers (`sinkCount` → `sinkMessages`, `codeFor`) now find the old window again in the new list and read what follows. This is smoke code outside "the steps only"; nothing else in the smoke runs without it.
+- **Step C's guard:** the card goes on the server's 200 (`hidden`) and also on `/me`'s refetch (`checklistHidden`). A build with `hidden` never true still passes C, so C's red proof is the app sending `homeChecklistHidden: false`, which the server's answer catches.
 - **Left in the backlog:** C4's wording request; the Amharic SMS lines' native review; F44's Q9 and Q5 (smoke code outside these steps).
 
 ## Design
@@ -40,7 +42,7 @@ F47 wired Me's stats and Home's Get started to drop-backend 0.13.29 (B22e). Its 
 None new (no UI change). The smoke drives the existing Home, Me and Get started on the live build.
 
 ## Files
-- `e2e/live-backend.smoke.ts`: steps A, B and C.
+- `e2e/live-backend.smoke.ts`: steps A, B and C; the SMS sink helpers (a full sink).
 - `packages/api/src/mocks/areas/me/{handlers,fixtures}.ts` (+ `handlers.test.ts`): the derivation and `monthWins`.
 - `packages/api/src/mocks/areas/join/handlers.ts`: the counter, `stats` only.
 - `apps/miniapp/src/features/home/{get-started,home-checklist,home-screen}.test.tsx`, `e2e/home.spec.ts`: first-visit seeds with `dropsJoined` 0.
