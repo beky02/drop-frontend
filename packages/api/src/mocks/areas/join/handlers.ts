@@ -43,7 +43,10 @@ async function bodyOf(
  * `Me.stats.dropsJoined` counts each registration and `Me.onboarding.dropJoined` is "> 0" (0.13.29, B22e): a join adds
  * one, leaving before the start takes it back (a refunded drop stays counted).
  */
-function countRegistration(me: { stats: S["Me"]["stats"]; onboarding: S["Me"]["onboarding"] }, by: 1 | -1) {
+function countRegistration(
+  me: { stats: S["Me"]["stats"]; onboarding: S["Me"]["onboarding"] },
+  by: 1 | -1,
+) {
   const dropsJoined = Math.max(0, me.stats.dropsJoined + by);
   me.stats = { ...me.stats, dropsJoined };
   me.onboarding = { ...me.onboarding, dropJoined: dropsJoined > 0 };
