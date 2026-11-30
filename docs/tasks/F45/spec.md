@@ -1,7 +1,7 @@
 ---
 id: F45
 title: "The inbox's CLAIM_UPDATE and DEMO_CREDIT rows on the real server (drop-backend B22f, 0.13.27; the sync is F46's)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F43b (the PM, 30 Nov 2026)
 depends_on: [F43b] # the lane's order only; drop-backend main a9e0d75 serves 0.13.27
 backend: [B22f]

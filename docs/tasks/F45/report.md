@@ -30,13 +30,13 @@
 | unit + lint + types + golden + i18n | `pnpm check` | PASS (miniapp 1,848, packages 248, practice 137) |
 | live build | `pnpm build` | PASS |
 | size | `pnpm size` | PASS, the largest route 284.72 kB of 290 (no app code changed) |
-| final | `pnpm verify` | (after review) |
+| final | `pnpm verify` (under the lock, after merging main f2dc5f4 with F46's 0.13.28 sync) | PASS: e2e live 67, static 951, dev 2 (none failed or flaky); unit miniapp 1,856, api 1,691, packages 248; build; size, the largest route 284.71 kB |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | done | DEMO_CREDIT: red alone with a wrong amount (the server said 100,000), then green in the full run ("signed up Smoke55015…: one TEST_CREDIT entry, one DEMO_CREDIT row"). CLAIM_UPDATE: none before the claim, exactly one after, in the full run ("won DR-BCAJB and claimed it in the app: DETAILS_CONFIRMED, H5 and H6 shown, one CLAIM_UPDATE row") (plan D6) |
-| 2 | pending | the final `pnpm verify`; the panel |
+| 2 | done | the final `pnpm verify` green; the panel (spec, quality, money, contract-keeper, live-clock) all PASS, no BLOCKER or MAJOR; every MINOR fixed (Review findings) |
 
 ## Tests proven
 | test | how it went red |
