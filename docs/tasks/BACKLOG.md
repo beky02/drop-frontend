@@ -90,6 +90,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F43 | spec, quality, live-clock, money, design-match | MAJORs L1 (a reconnect moving the deadline after 0:00 while cut off: one render of "ended" — a real bug), S1 (the clock rule), S2 (scenario 1's rows), Q1 (8c's A3 wait) | `d6127803`, `addb05b8` on `task/F43-connection-scenarios` (merged d028611), each proven red then green (Q1's guard not made red); not re-reviewed. Re-review: live-clock on `EndWatch`'s deadline and the room's Retry hooks, quality on `e2e/connection-room.spec.ts` |
 | F43b | live-clock, quality, spec, design-match | MAJOR S1 (Home's offline banner over loaded cards untested) | `6ecf038` and the review fixes on `task/F43b-connection-screens` (merged 8337991), each proven red then green; not re-reviewed. Re-review: live-clock on the cards' and Detail's frozen clocks, quality on `e2e/connection-screens.spec.ts` |
 | F46 | spec, quality, live-clock, design-match, contract | MINORs only (C1/C2 tests on drops the contract allows, D1 the lone clause's capital, Q2 the guard's positive control, Q3 null kinds where an index would name them, Q5 the marks pinned) | `5acb1247`, `168b19a8` on `task/F46-sync-0-13-28` (merged 323ad5f), each proven red then green; not re-reviewed. Re-review: live-clock on `phaseKindOf` and `cardPhase`'s null and missing branches |
+| F45 | spec, quality, money, contract, live-clock | MINORs only (the bell from Home's own read, ticket answers only, F32b skips on RATE_LIMITED only, honest wss comments, H2's entry) | `d0c893f` on `task/F45-inbox-rows` (merged 4421514), each proven red then green; not re-reviewed. Re-review: quality on `e2e/live-backend.smoke.ts`'s inbox and F29b steps |
 
 ## 2. Waiting on someone outside this repo
 
@@ -263,6 +264,10 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
+- [ ] **→ [F47](F47/spec.md): sync 0.13.29** (drop-backend main ee72fc5, B22e): `Me.stats {dropsJoined, wins, monthWins}` and
+  `Me.onboarding {dropJoined, checklistHidden}` required; `Preferences.homeChecklistHidden` (patch needs consent: 403
+  `CONSENT_REQUIRED`); `smsReminders` on by default for accounts not made by phone sign-up. Not breaking. Next on
+  drop-backend: B22g (AckTrue, gross spend; probably no bump), then B23b, B23c, B25; B16b (the real SMS adapter) alongside.
 - [x] **→ [F46](F46/spec.md): sync 0.13.27 + 0.13.28** (done, merged 323ad5f) (drop-backend main b85a3b8; B22f: the inbox's CLAIM_UPDATE `{status}`
   and DEMO_CREDIT `{amountSantim}` rows, proven on the real server by [F45](F45/spec.md); B26b part 1: `kind` required and
   nullable on `Phase`, the WS snapshot's phases and the lobby's phase, null only for a 6–8-phase drop or missing during a
@@ -672,6 +677,9 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F45's follow-ups (30 Nov 2026, `docs/tasks/F45/report.md`):** the mock's handlers write DEMO_CREDIT at sign-up and
+  CLAIM_UPDATE on a claim's change, as the server does; an instant bell after the user's own claim (today the 60 s poll or
+  coming back; B22f promises only "refetching shows it").
 - [ ] **F46's follow-ups (30 Nov 2026, `docs/tasks/F46/report.md`):** the V1 index-name guard as an ESLint
   `no-restricted-imports` rule (Q2); `liveStory` takes `phases` (L1); a dev build against a backend mid-deploy drops a
   message without `kind` (the validator; production has none: L2).
