@@ -42,3 +42,17 @@
 - **Boundaries, privacy, static export:** unchanged; the tiles are the user's own counts.
 - **Copy:** the English by script from money-copy §9; the Amharic drafted, in money-copy with TODO(am-review), none in the messages; `check-i18n` OK.
 - **Docs:** the plan's Files (with `e2e/me.spec.ts` outside owns) and AC→tests match.
+
+## Automated gate (lean, HEAD b0a61ef8)
+| check | result |
+|---|---|
+| `pnpm check` | turbo 30/30 (miniapp 1,878), root 248, i18n and generated types OK. Prettier flagged the script-edited join handlers: formatted in b0a61ef8, then `prettier --check .` and the static-export check pass |
+| `pnpm build` + `pnpm size` | PASS: largest `/drop/live` 284.77, `/drop` 284.47, `/` 282.67 kB gzipped (limit 290; F43c's 284.81) |
+| `pnpm build:mock` + e2e (home, me, welcome, auth, acceptance, messages, routes, session) | PASS, 278 |
+
+## Screens
+| frame | state | am | en | matches? |
+|---|---|---|---|---|
+| V2Me | the tiles from `stats` (7 joined, 3 wins) | `me-stats-am.png` | `me-stats-en.png` | yes: the server's counts in the two tiles, the balance tile as before |
+| V2Auth (A4) | the SMS switch's approved lines | `signup-default-am.png` | `signup-default-en.png` | yes: "SMS notices" and its sub, wrapping beside the switch; the Amharic draft for review |
+| V2HomeFirst | Get started from `onboarding` | the existing `home-*` screens | the existing `home-*` screens | unchanged (no code change in the card's look) |
