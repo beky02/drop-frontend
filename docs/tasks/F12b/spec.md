@@ -2,7 +2,7 @@
 id: F12b
 title: "Devices, telebirr UAT and the real-backend journeys"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
-depends_on: [F12a, F12c, F12e] # not F11: the mini-app ships first (the owner, 29 Nov 2026); drops come from drop-backend's seed, not the admin
+depends_on: [F12a, F12c, F12e, F12f] # not F11: the mini-app ships first (the owner, 29 Nov 2026); drops come from drop-backend's seed, not the admin
 frames: ["all"]
 touches_money: true
 touches_live: true

@@ -80,6 +80,7 @@ F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-re
 | F30e | security, contract, spec, quality | quality MAJOR (the rename sheet judged "allowed now" by the phone's clock) | the commits after the panel on `task/F30e-me-live` (to d0e5c32), each proven red then green; not re-reviewed. Re-review: quality on `features/me/components/handle-sheet*`, contract on the mock "me" area |
 | F41 | live-clock, quality, security, money, contract | MAJORs L1/Q1 (every exit took the code from the drop's read only: a pending or failed read left the room with no exit, You're in sent a failed read Home) | `a199017` and after on `task/F41-code-links` (to c227c11, merged f30f06b), each proven red then green; not re-reviewed. Re-review: live-clock on the exits by the page's own code (`useDropId()`, room, waiting room, You're in, bid log, claim), security on the old-link redirect (`e2e/old-links.spec.ts`), money on `resendKeyedWrite` callers |
 | F39 | design-match, quality, security, spec | MAJORs D1 (G4 off the board), D2 (G5 unscreened: not routed), Q1 (the two-line limit never proven) | `418a058` on `task/F39-release-gaps` (merged 4fbbfe6), each proven red then green; not re-reviewed. Re-review: design on G4/G6 and the kit's Skeleton, security on `deploy/nginx/render.mjs` (wildcards, `form-action`, mock-build refusal), quality on `checkScreen()`'s `centred()` and cut-off rules |
+| F42 | spec, quality, security, design-match, money, contract | MINORs only (money M1: G5's "nothing was charged" unvouched; security: a styled page through `render.mjs`) | `6ec97db` on `task/F42-release-polish` (merged 0d0a993), each proven red then green; not re-reviewed. Re-review: money on G5's vouched body and My drops' plurals, security on `render.mjs`'s style refusal and the CSP's `style-src-attr 'none'`, quality on `checkScreen()`'s containing-block rule |
 
 ## 2. Waiting on someone outside this repo
 
@@ -629,18 +630,23 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **F30e's follow-ups (30 Nov 2026, `docs/tasks/F30e/report.md`):** the mock's reused-key check comes before the body
   and the consent (`respond.ts` `serve()`), where the server checks the key last (C1); `e2e/acceptance.spec.ts` still sets
   `me.displayName = null` (now the default, harmless).
-- [ ] **F41's follow-ups (30 Nov 2026, `docs/tasks/F41/report.md`):** `dropHref` still takes `id` and `dropFromParams`
+- [ ] **F41's follow-ups (30 Nov 2026, `docs/tasks/F41/report.md`; Q5 and Q9 done by F42):** `dropHref` still takes `id` and `dropFromParams`
   returns `id` for `?id=` until V1's `useV1DropId` goes with the unrouted V1 Detail (Q4, F04g); the older `codeOf` copies
   in `e2e/share.ts` and `e2e/bid-log.ts` onto `e2e/codes.ts` (Q5); Home's "Don't show", the language change and SMS
   reminders (`PATCH /me/preferences`) resend a 429 only, not a busy 503, through `resendKeyedWrite` (Q9); a note for
   drop-backend: the join declares `Busy`, not `KeyBusy` (C1, same 503); F32b's claim step in the smoke has no seeded award.
-- [ ] **F39's follow-ups (30 Nov 2026, `docs/tasks/F39/report.md`):** `states.closedBody` still holds the removed "you can
+- [x] **F39's follow-ups (30 Nov 2026, `docs/tasks/F39/report.md`)** (done by F42, merged 0d0a993, except F12b's `nginx -t`: F12e): `states.closedBody` still holds the removed "you can
   watch…" line (only V1's unrouted G5 reads it; the board's replacement is approved); SEC3: the four grid `style` props
   to classes (`how-screen.tsx`, `otp-input.tsx`, `story-screen.tsx`), then `style-src-attr 'none'`; D5: G7 centred in
   H6's body; D6: an indigo text-button tone for G4's and G7's secondary actions; Q4: `escapes()` for absolute and
   transformed descendants, nested clips; Q11: GenericError on a shared state frame; F12b: `nginx -t` on `render.mjs`'s
   output; `wallet.spec` "transactions-open": pin its fixture's bid times to one day; My drops' en "1 bids" (no
   singular); sizes +0.2 kB per route (largest 284.41 kB, under 290: accepted by the PM).
+- [ ] **F42's follow-ups (30 Nov 2026, `docs/tasks/F42/report.md`):** the stuck room's error centred like G7 (design D2);
+  the waiting room's am title on one line at 360 px (D3); the mock answers a same-key repeat in flight 503 at once on the
+  routes that don't wait (contract C1), a non-JSON preferences body keeps its own detail (C2); `use-mark-read` and
+  `use-photo-consent` resend a busy 503 too, if wanted; V1's G5 still offers "Watch live" (rule 11: goes with F04g);
+  `/practice/live` +2.24 kB since F39's figures, not attributed; the build machine's disk at 99% (ENOSPC flakes).
 - [ ] **F12d's follow-ups (29 Nov 2026, `docs/tasks/F12d/report.md`):** `useV1DropId` goes with the unrouted V1 Detail
   (F04g); a screenshot state for the room's Try again; the no-break space in the shared date formatter; Detail's clock
   from the drop read before the first pong; re-run the new sign-up contract check after the 0.13.26 sync (F30e).
