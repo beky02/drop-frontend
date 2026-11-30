@@ -78,6 +78,8 @@ F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-re
 | F12c | the free-entry pass (design, money) | money MAJOR (the result screen still showed "ETB 0") | the free-entry lines across detail, join, wait, result (merged 2099150), each proven red then green; not re-reviewed. Re-review: money on the free-entry branches |
 | F12d | spec, quality, live-clock, contract | MINORs only | `task/F12d-minors` (merged 7e66987), each proven red then green; not re-reviewed. Re-review: live-clock on the silent-socket "ended" latch, quality on the per-part room boundaries |
 | F30e | security, contract, spec, quality | quality MAJOR (the rename sheet judged "allowed now" by the phone's clock) | the commits after the panel on `task/F30e-me-live` (to d0e5c32), each proven red then green; not re-reviewed. Re-review: quality on `features/me/components/handle-sheet*`, contract on the mock "me" area |
+| F41 | live-clock, quality, security, money, contract | MAJORs L1/Q1 (every exit took the code from the drop's read only: a pending or failed read left the room with no exit, You're in sent a failed read Home) | `a199017` and after on `task/F41-code-links` (to c227c11, merged f30f06b), each proven red then green; not re-reviewed. Re-review: live-clock on the exits by the page's own code (`useDropId()`, room, waiting room, You're in, bid log, claim), security on the old-link redirect (`e2e/old-links.spec.ts`), money on `resendKeyedWrite` callers |
+| F39 | design-match, quality, security, spec | MAJORs D1 (G4 off the board), D2 (G5 unscreened: not routed), Q1 (the two-line limit never proven) | `418a058` on `task/F39-release-gaps` (merged 4fbbfe6), each proven red then green; not re-reviewed. Re-review: design on G4/G6 and the kit's Skeleton, security on `deploy/nginx/render.mjs` (wildcards, `form-action`, mock-build refusal), quality on `checkScreen()`'s `centred()` and cut-off rules |
 
 ## 2. Waiting on someone outside this repo
 
@@ -611,17 +613,30 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   money-actions 29, detail 22, refresh-handover 7: the top-up-then-join with the original key, rule 5) move to V2's
   top-up path; with it go the 8 V1 ui components only it keeps (ActionBar, FeeTable, PhaseBadge, ProductPhoto,
   Toast/ToastSlot, Switch, buttonClass). The PM, 29 Nov 2026 (F36 part 2, option a; F27b D4's two readings).
-- [ ] **F36's acceptance §8 → `checkScreen()`'s next edit:** no cut-off text and labels ≤ 2 lines; `checkScreen()`
+- [x] **F36's acceptance §8 → `checkScreen()`'s next edit** (done by F39, merged 4fbbfe6): no cut-off text and labels ≤ 2 lines; `checkScreen()`
   checks width only today.
 - [x] **06-acceptance §3's 1-minute reminder:** out (the owner, 29 Nov 2026); the contract has one in-app DROP_STARTING
   at 15–10 min and one SMS at T−15.
 - [ ] **F30e's follow-ups (30 Nov 2026, `docs/tasks/F30e/report.md`):** the mock's reused-key check comes before the body
   and the consent (`respond.ts` `serve()`), where the server checks the key last (C1); `e2e/acceptance.spec.ts` still sets
   `me.displayName = null` (now the default, harmless).
+- [ ] **F41's follow-ups (30 Nov 2026, `docs/tasks/F41/report.md`):** `dropHref` still takes `id` and `dropFromParams`
+  returns `id` for `?id=` until V1's `useV1DropId` goes with the unrouted V1 Detail (Q4, F04g); the older `codeOf` copies
+  in `e2e/share.ts` and `e2e/bid-log.ts` onto `e2e/codes.ts` (Q5); Home's "Don't show", the language change and SMS
+  reminders (`PATCH /me/preferences`) resend a 429 only, not a busy 503, through `resendKeyedWrite` (Q9); a note for
+  drop-backend: the join declares `Busy`, not `KeyBusy` (C1, same 503); F32b's claim step in the smoke has no seeded award.
+- [ ] **F39's follow-ups (30 Nov 2026, `docs/tasks/F39/report.md`):** `states.closedBody` still holds the removed "you can
+  watch…" line (only V1's unrouted G5 reads it; the board's replacement is approved); SEC3: the four grid `style` props
+  to classes (`how-screen.tsx`, `otp-input.tsx`, `story-screen.tsx`), then `style-src-attr 'none'`; D5: G7 centred in
+  H6's body; D6: an indigo text-button tone for G4's and G7's secondary actions; Q4: `escapes()` for absolute and
+  transformed descendants, nested clips; Q11: GenericError on a shared state frame; F12b: `nginx -t` on `render.mjs`'s
+  output; `wallet.spec` "transactions-open": pin its fixture's bid times to one day; My drops' en "1 bids" (no
+  singular); sizes +0.2 kB per route (largest 284.41 kB, under 290: accepted by the PM).
 - [ ] **F12d's follow-ups (29 Nov 2026, `docs/tasks/F12d/report.md`):** `useV1DropId` goes with the unrouted V1 Detail
   (F04g); a screenshot state for the room's Try again; the no-break space in the shared date formatter; Detail's clock
   from the drop read before the first pong; re-run the new sign-up contract check after the 0.13.26 sync (F30e).
-- [ ] **F36's follow-ups (29 Nov 2026, `docs/tasks/F36/report.md` "For the PM"):** the `?id=` fallback's removal (`code`
+- [ ] **F36's follow-ups (29 Nov 2026, `docs/tasks/F36/report.md` "For the PM"; the `?id=` removal done by F41, the
+  CSP and the G-states by F39):** the `?id=` fallback's removal (`code`
   required since 0.13.23; rooms' links, ~40 e2e and already-shared links still use `?id=`, over an hour); the nginx CSP
   (SEC1); one sign-in-and-back link helper (Q7); the mock join setting `onboarding.dropJoined` (C5); the join sheet's
   cost card padding (D2); `my-drops-tabs.tsx`'s comment on the deleted V1 `Tabs`; the G-states against

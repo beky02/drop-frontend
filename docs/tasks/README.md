@@ -23,35 +23,36 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 26 Nov 2026, main `c3b004f` ([F20c](F20c/spec.md) merged into local main; not pushed).
+Updated 30 Nov 2026, main `4fbbfe6` ([F41](F41/spec.md) and [F39](F39/spec.md) merged into local main; not pushed).
+Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
+is finished** (the owner, 29 Nov 2026).
 
-- **In flight:** lane A [F21d](F21d/spec.md) — verifying on `task/F21d-with-messages` (report written; lean gate, size
-  table, tests proven).
-- **Next:** lane B [F20e](F20e/spec.md) — one e2e spec per area, each state ending in `checkScreen()`, `routes.spec.ts`,
-  F20b D1's home race (M, ~1.5–2 h). Lane B's only ready task; F23 and F21c's verify wait on it.
-- **Then:** lane B [F23](F23/spec.md) (0.13.2) → [F25](F25/spec.md); lane A F21d's merge →
-  [F21c](F21c/spec.md) (its verify after F20e) → [F24](F24/spec.md) → [F26](F26/spec.md), after F25.
-- **Alongside, own session:** F20e beside F21d: no `owns` overlap (F21d: `packages/i18n`, pages, layouts, providers,
-  `not-found.tsx`, `packages/ui` mounts, `e2e/messages.spec.ts`; F20e: area specs, helpers). F24 never beside F20e.
-- **Lanes:** one final `pnpm verify` at a time. F20e merges main after F21d lands, before its final verify.
-- **Your asks:** OK F23's draft ADR superseding ADR-F10's postponed-join and funding-gate points (O6; before F25, F27,
-  F29); axe's best-practice rules in `checkScreen()`, take or leave (BACKLOG §2, `F20c A9`).
-- **Your asks, also:** money-copy.md's Home rows (§11, before F26); `APP_BUILD` (F25's gate); `contracts/SYNC.md:9`;
-  the `.claude/` lines; design before F24: the 5 canvas contradictions (O41), F21a's three contrast calls (§2).
-- **Pre-approved (the owner, 25 Nov 2026):** the 0.13.0 sync (F23) and B26's golden patch (F37).
-- **Waiting on others:** drop-backend B19, B21–B23 unbuilt at 0.13.1 (assumed still at 0.13.2) → [F26](F26/spec.md)
-  live mode (mocks meanwhile); B26's golden patch (clock, phase and resume CSVs) → [F37](F37/spec.md).
-- **Before real users:** BACKLOG §1's combined pass (F20a–F21b's fixes, and F20c's `2f724a5`: V2's first MAJOR fixes,
-  Q1–Q3 and A2, merged without re-review; e2e code only), proposed for F12.
-- **Deferred:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md) superseded by V2
-  (plan §1); [F04f](F04f/spec.md) folded, closes with F33; [F06i](F06i/spec.md) with safer play (P5);
-  [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md), [F12](F12/spec.md) after F36.
+- **Next:** lane A [F12e](F12e/spec.md): F12b's part without a device, the real-backend journeys (the claim on a real
+  award, joining while live, a cancelled drop's refunds), the budgets under a low-end profile, `nginx -t` and the
+  release checks in scripts (M, ~2.5–3 h). Lane B [F42](F42/spec.md): release polish, a strict style CSP, the last
+  busy resends, the States board's leftovers, clock-free tests, My drops' singular (M, ~2–3 h).
+- **Alongside:** F12e and F42 share no files (F42 owns `deploy/nginx/**`; F12e only runs `nginx -t` on its output).
+  One final `pnpm verify` at a time (the lock); one contract sync at a time.
+- **Then:** the second combined re-review of BACKLOG §1's rows after F12a's note (F12a, F12c, F12d, F30e, F41, F39, and
+  F12e's and F42's fixes): the last pass before real users. Then [F12b](F12b/spec.md) on the owner's phone and telebirr.
+- **Your asks:** My drops' singular lines (F42 drafts them); the native Amharic review (about 50 lines); the pending
+  copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
+  `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
+- **Waiting on others:** drop-backend B22e, B22f, B23, B25 (BACKLOG §2); contract request 014 → [F04g](F04g/spec.md)
+  (phase 2 top-ups), 015 → [F06i](F06i/spec.md) (safer play).
+- **Deferred:** [F04g](F04g/spec.md) phase 2 (top-ups; the V1 Detail goes with it); [F06i](F06i/spec.md) with safer
+  play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) on hold until the mini-app is finished.
 
 Owner's notes:
 - **Owner's notes, speed-up (26 Nov 2026):** V2 UI and integration first, quality through tests ([plan §2](../v2/plan.md)):
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
+- **PM, 30 Nov 2026 (F41, F39):** both merged into local main (F41 f30f06b, F39 4fbbfe6; not pushed); no file in
+  common; `pnpm check` green after `next typegen`. F41's final verify passed at c227c11 with the smoke 19 + 1 skipped
+  (F32b: no seeded award); F39's at 418a058 (live 65, static 915). Sizes +0.2 kB per route, largest 284.41 kB, under
+  290: accepted. Main's full verify with both runs next. F12b split: F12e (lane A) takes what a laptop can prove;
+  lane B takes F42 (release polish).
 - **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
 - **Owner's notes (29 Nov 2026, F31b):** Share only on a scheduled drop (Detail, You're in); hidden live, paused, ended and on
@@ -263,11 +264,11 @@ Owner's notes:
 | [F10c](F10c/spec.md) | Split from F10: the wallet (F1) (superseded by F34, V2 wallet) | F1 | F07b, F10a | superseded |
 | [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem (superseded by F34, V2 help) | F6 | F10b | superseded |
 | [F11](F11/spec.md) | Admin app (**on hold until the mini-app is finished**, the owner; its split F11a–F11f and drafts in `F11/parked/`) | — | F01, F03a | blocked |
-| [F12](F12/spec.md) | Hardening (split: F12a done, F12c, F12b) | all | all | in_progress |
+| [F12](F12/spec.md) | Hardening (split: F12a, F12c, F12d done; F12e, F12b) | all | all | in_progress |
 | [F12a](F12a/spec.md) | The combined re-review of BACKLOG §1's BLOCKER fixes (all still hold; two new MAJORs fixed) | — | F36 | done |
 | [F12c](F12c/spec.md) | The re-review's later pass (28 §1 rows hold) and "Free" for a free entry everywhere | — | F12a | done |
 | [F12d](F12d/spec.md) | The re-review's MINORs (F12a, F12c and the free-entry pass) | — | F12c | done |
-| [F12b](F12b/spec.md) | Devices, telebirr UAT and the real-backend journeys (the owner's phone and telebirr) | all | F12a, F12c | todo |
+| [F12b](F12b/spec.md) | Devices and telebirr UAT (the owner's phone and telebirr; the laptop part is F12e) | all | F12a, F12c, F12e | todo |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |
 | [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe (F20a–F20e done; F20f dropped) | — | — | done |
@@ -332,9 +333,11 @@ Owner's notes:
 | [F36](F36/spec.md) | V2 acceptance pass and V1 removal (V1 Detail stays unrouted until F04g) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | done |
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
 | [F38](F38/spec.md) | Storybook out, its 119 story states as component tests (am, en) | — | F35 | done |
-| [F39](F39/spec.md) | Release gaps: no cut-off text (§8), the web server's security headers, the states against the States board (lane B) | States | F36 | in_progress |
+| [F39](F39/spec.md) | Release gaps: no cut-off text (§8), the web server's security headers, the states against the States board (lane B) | States | F36 | done |
 | [F40](F40/spec.md) | Back goes where you came from (the owner's bug; checked in the browser after the merge) | — | F36 | done |
-| [F41](F41/spec.md) | Links by code only (old `?id=` links still land) and one busy-retry helper (lane A) | — | F12d, F40 | in_progress |
+| [F41](F41/spec.md) | Links by code only (old `?id=` links still land) and one busy-retry helper (lane A) | — | F12d, F40 | done |
+| [F12e](F12e/spec.md) | F12b's part without a device: the real-backend journeys, the budgets under a low-end profile, release checks in scripts (lane A) | — | F12d, F39, F41 | todo |
+| [F42](F42/spec.md) | Release polish: a strict style CSP, the last busy resends, the States board's leftovers, clock-free tests (lane B) | States, F3HowItWorks, E1Confirm, G7Unreachable | F39, F41 | todo |
 
 ## Backlog
 

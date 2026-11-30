@@ -2,7 +2,7 @@
 id: F12b
 title: "Devices, telebirr UAT and the real-backend journeys"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
-depends_on: [F12a, F12c] # not F11: the mini-app ships first (the owner, 29 Nov 2026); drops come from drop-backend's seed, not the admin
+depends_on: [F12a, F12c, F12e] # not F11: the mini-app ships first (the owner, 29 Nov 2026); drops come from drop-backend's seed, not the admin
 frames: ["all"]
 touches_money: true
 touches_live: true
@@ -35,4 +35,7 @@ reduced motion, the 290 KB size-limit, `e2e/acceptance.spec.ts` on the fake serv
 3. Each device note answered (fixed, or recorded as the device's behaviour).
 
 ## Notes
+- **Split again (the PM, 30 Nov 2026):** F12e takes what a laptop can prove (the real-backend journeys, the budgets
+  under a low-end profile, `nginx -t` and the release checks in scripts); F12b keeps what needs a real device or
+  telebirr, and F12e trims this scope when it lands.
 - Split from F12 at its plan (29 Nov 2026). F14 left out of `depends_on`: deferred and superseded by V2.
