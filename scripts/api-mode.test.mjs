@@ -6,12 +6,15 @@ import {
   DEMO_MARKER,
   LIVE_DEV_MARKERS,
   MOCK_MARKERS,
+  SIM_MARKER,
   checkApiMode,
   fakeLiveAddress,
   findLiveDevCode,
   finishBuild,
   findMockCode,
   liveDevMarkers,
+  LOCAL_API_BASE,
+  resolveApiBase,
   resolveApiMode,
   resolveFakeLivePort,
   syncDevWorker,
@@ -358,6 +361,66 @@ describe("checkApiMode", () => {
 
   it("a missing out/ fails either way", () => {
     expect(checkApiMode(app(), "live")).toEqual([expect.stringMatching(/out\/ is missing/)]);
+  });
+
+  it("the live demo's sim switch (F12e, BACKLOG F22a): its sessionStorage key in a live build fails it", () => {
+    expect(MOCK_MARKERS).toContain(SIM_MARKER);
+    const sim = { "out/_next/static/chunks/sim.js": 'sessionStorage.getItem("drop.mocks.sim")' };
+    expect(checkApiMode(app({ ...CLEAN, ...sim }), "live")).toEqual([
+      expect.stringContaining("out/_next/static/chunks/sim.js: MSW or mock code"),
+    ]);
+    expect(checkApiMode(app(CLEAN), "live")).toEqual([]);
+  });
+});
+
+describe("checkApiMode --release (F12e review SEC2)", () => {
+  it("a release check fails on the local API base a build without NEXT_PUBLIC_API_BASE_URL inlines", () => {
+    const local = { "out/_next/static/chunks/api.js": `var b="${LOCAL_API_BASE}";` };
+    expect(checkApiMode(app({ ...CLEAN, ...local }), "live")).toEqual([]);
+    expect(
+      checkApiMode(app({ ...CLEAN, ...local }), "live", portsFor(), { release: true }),
+    ).toEqual([expect.stringContaining("out/_next/static/chunks/api.js: the API base is")]);
+    expect(checkApiMode(app(CLEAN), "live", portsFor(), { release: true })).toEqual([]);
+  });
+});
+
+describe("resolveApiBase (F12e, F01d Q8/SEC4)", () => {
+  const LOCAL = "http://localhost:8000/v1";
+  it("unset is the contract's local server, for a build on this machine", () => {
+    expect(resolveApiBase(undefined, { release: false })).toBe(LOCAL);
+    expect(resolveApiBase("", { release: false })).toBe(LOCAL);
+  });
+
+  it("https anywhere; plain http only to this machine (render.mjs's rule)", () => {
+    expect(resolveApiBase("https://api.drop.et/v1", { release: false })).toBe(
+      "https://api.drop.et/v1",
+    );
+    for (const local of [LOCAL, "http://127.0.0.1:8000/v1", "http://[::1]:8000/v1"]) {
+      expect(resolveApiBase(local, { release: false })).toBe(local);
+    }
+    for (const off of [
+      "http://api.drop.et/v1",
+      "http://10.0.0.5:8000/v1",
+      "http://localhost.evil.et/v1",
+    ]) {
+      expect(() => resolveApiBase(off, { release: false })).toThrow(/https:/);
+    }
+  });
+
+  it("a release build: set, and https only (an unset base's local default can't ship)", () => {
+    expect(resolveApiBase("https://api.drop.et/v1", { release: true })).toBe(
+      "https://api.drop.et/v1",
+    );
+    expect(() => resolveApiBase(undefined, { release: true })).toThrow(
+      /NEXT_PUBLIC_API_BASE_URL must be set/,
+    );
+    expect(() => resolveApiBase(LOCAL, { release: true })).toThrow(/https:/);
+  });
+
+  it("not a URL, or another scheme, fails", () => {
+    for (const bad of ["api.drop.et/v1", "ftp://api.drop.et/v1", "wss://api.drop.et/v1"]) {
+      expect(() => resolveApiBase(bad, { release: false })).toThrow(/NEXT_PUBLIC_API_BASE_URL/);
+    }
   });
 });
 

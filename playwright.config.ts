@@ -50,6 +50,14 @@ export default defineConfig({
     // The live build, served before `pnpm verify` builds mock: boots with no mocks at all.
     { name: "live", testMatch: LIVE_BUILD, use: { ...phone, baseURL: STATIC_URL } },
     { name: "dev", testMatch: DEV, use: { ...phone } },
+    // F12e: the room's low-end budgets on the mock build (`pnpm budgets:room`); never part of `pnpm verify`. No retry
+    // (a number, not a pass), no trace.
+    {
+      name: "lowend",
+      testMatch: /room\.lowend\.ts$/,
+      retries: 0,
+      use: { ...phone, baseURL: STATIC_URL, trace: "off" },
+    },
   ],
   webServer: [
     {

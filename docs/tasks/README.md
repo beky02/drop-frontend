@@ -82,7 +82,7 @@ Owner's notes:
 - **Owner's notes (29 Nov 2026, F30e):** the terms screen stays before Me even though drop-backend now allows the
   opt-outs without consent (no gate change). PM: the mock's sample user is a phone account (`SMS`, no KYC name).
 - **PM, 29 Nov 2026 (F12c):** merged into local main 2099150 (not pushed), `pnpm check` green; its final verify passed with
-  F40 in (static 910, live 31, no flaky; largest route 284 kB). §1 is re-reviewed through F40 (note at its top). A free
+  F40 in (static 910, live 31, no flaky; largest route 284 kB). §1 is re-reviewed through F40 except F40's own row (corrected 30 Nov: F12f takes it). A free
   entry says "Free" everywhere (12 owner-approved lines). Lane A goes on to F12d (the MINORs), then F12b (the owner's
   phone and telebirr).
 - **PM, 29 Nov 2026 (F40):** merged into local main 3cb9e54 (not pushed), `pnpm check` green; its final verify passed

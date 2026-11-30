@@ -5,7 +5,8 @@
 //
 //   node scripts/api-mode.mjs dev <app>                       before `next dev`: worker into public/ (mock) or out (live)
 //   node scripts/api-mode.mjs finish-build <app>              after `next build`: out/ gets the worker iff it has MSW code
-//   node scripts/api-mode.mjs check <app> --expect live|mock  the built out/ is mock-free (live) or complete (mock)
+//   node scripts/api-mode.mjs check <app> --expect live|mock [--release]  out/ is mock-free (live) or complete (mock);
+//                                                            --release: and not on the local API base (predeploy)
 //   node scripts/api-mode.mjs build live|mock                 clean out/, build with the mode set, check it
 import { spawnSync } from "node:child_process";
 import {
@@ -34,6 +35,12 @@ export const WORKER = "mockServiceWorker.js";
 export const DEMO_MARKER = "__dropLiveDemo__";
 
 /**
+ * The live demo's sim switch (src/lib/live-demo/flag.ts, its sessionStorage key): only the mock build's demo panel and
+ * mocks read it, so a live build may not contain it (F12e, BACKLOG F22a; a fresh live build had none, 30 Nov 2026).
+ */
+export const SIM_MARKER = "drop.mocks.sim";
+
+/**
  * Strings that survive minification in MSW's browser code (its messages to the worker and its default worker
  * URL) and in ours (the Playwright handle). A live build may contain none of them.
  */
@@ -54,7 +61,50 @@ export const MOCK_MARKERS = [
   "__dropLive",
   // The live room's demo panel (F06e, src/lib/live-demo/panel.tsx).
   DEMO_MARKER,
+  // Its sim switch (F12e).
+  SIM_MARKER,
 ];
+
+/** The contract's local server: the API base of a build that doesn't set NEXT_PUBLIC_API_BASE_URL (src/lib/api.ts). */
+export const LOCAL_API_BASE = "http://localhost:8000/v1";
+const THIS_MACHINE = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * NEXT_PUBLIC_API_BASE_URL for a live build (F12e, F01d Q8/SEC4), checked before the build starts. `https:` anywhere;
+ * plain `http:` only to this machine (a smoke or e2e run, as deploy/nginx/render.mjs allows). A release build
+ * (`pnpm build:release`, DROP_RELEASE=1) must set it, and to `https:`: an unset base would ship pointing at localhost.
+ * Returns the base the build will use; throws otherwise.
+ */
+export function resolveApiBase(value, { release }) {
+  if (value === undefined || value === "") {
+    if (release) {
+      throw new Error(
+        "NEXT_PUBLIC_API_BASE_URL must be set for a release build (an https: URL): unset, the app would talk to " +
+          `${LOCAL_API_BASE}.`,
+      );
+    }
+    return LOCAL_API_BASE;
+  }
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`NEXT_PUBLIC_API_BASE_URL is ${JSON.stringify(value)}: not a URL.`);
+  }
+  if (url.protocol === "https:") return value;
+  if (url.protocol !== "http:") {
+    throw new Error(
+      `NEXT_PUBLIC_API_BASE_URL is ${JSON.stringify(value)}: the API is https: (or http: to this machine).`,
+    );
+  }
+  if (release || !THIS_MACHINE.has(url.hostname)) {
+    throw new Error(
+      `NEXT_PUBLIC_API_BASE_URL is ${JSON.stringify(value)}: a live build talks to the API over https: ` +
+        `${release ? "in a release build" : "(plain http: only to this machine: localhost, 127.0.0.1, [::1])"}.`,
+    );
+  }
+  return value;
+}
 
 /** The local fake live server's address in a build for these ports (F20a: each checkout has its own). */
 export const fakeLiveAddress = (ports = portsFor()) => `127.0.0.1:${ports.fakeLive}`;
@@ -175,14 +225,23 @@ function texts(out) {
     .map((file) => ({ file, text: readFileSync(join(out, file), "utf8") }));
 }
 
-/** Problems with a built app for the expected mode, for a checkout's ports; empty when it is right. */
-export function checkApiMode(appDir, expected, ports = portsFor()) {
+/**
+ * Problems with a built app for the expected mode, for a checkout's ports; empty when it is right. `release` (the
+ * predeploy step, F12e review SEC2): a live build that ships must not hold the local API base an unset
+ * NEXT_PUBLIC_API_BASE_URL inlines, so it was built by `pnpm build:release`.
+ */
+export function checkApiMode(appDir, expected, ports = portsFor(), { release = false } = {}) {
   const out = join(appDir, "out");
   if (!existsSync(out)) return ["out/ is missing: build the app first."];
   const { workers, markers } = findMockCode(out);
   const live = findLiveDevCode(out, liveDevMarkers(ports));
   if (expected === "live") {
+    const local = release ? texts(out).filter(({ text }) => text.includes(LOCAL_API_BASE)) : [];
     return [
+      ...local.map(
+        ({ file }) =>
+          `out/${file}: the API base is ${LOCAL_API_BASE} (NEXT_PUBLIC_API_BASE_URL unset): a release is built by \`pnpm build:release\` with its https: base.`,
+      ),
       ...workers.map((file) => `out/${file}: the MSW worker must not ship in a live build.`),
       ...markers.map((file) => `out/${file}: MSW or mock code must not ship in a live build.`),
       ...live.files.map(
@@ -294,6 +353,14 @@ const OK = {
 /** Clean build of the mini-app in a mode (live builds every app), then the static-export and api-mode checks. */
 async function build(mode) {
   const appDir = join(ROOT, "apps/miniapp");
+  // F12e: here, in the shell's own process and before turbo, so a cache hit can't skip it (turbo passes a task only the
+  // variables it declares, and DROP_RELEASE isn't one).
+  if (mode === "live") {
+    const base = resolveApiBase(process.env.NEXT_PUBLIC_API_BASE_URL, {
+      release: process.env.DROP_RELEASE === "1",
+    });
+    console.log(`api base: ${base}${process.env.DROP_RELEASE === "1" ? " (release build)" : ""}`);
+  }
   rmSync(join(appDir, "out"), { recursive: true, force: true }); // a Turbo cache hit restores over what's there
   const args = ["run", "build", ...(mode === "mock" ? ["--filter=miniapp"] : [])];
   // The fake live port is in the env so it is in the build's cache key: turbo shares its cache between worktrees, and
@@ -339,10 +406,12 @@ async function main([command, ...args]) {
   if (command === "check") {
     const expected = args[args.indexOf("--expect") + 1];
     if (!MODES.includes(expected)) throw new Error("check needs --expect live|mock");
+    // --release (the predeploy step): also the API base a release needs (review SEC2).
+    const release = args.includes("--release");
     return report(
       expected,
-      checkApiMode(resolve(args[0] ?? "apps/miniapp"), expected),
-      OK[expected],
+      checkApiMode(resolve(args[0] ?? "apps/miniapp"), expected, portsFor(), { release }),
+      release ? `${OK[expected]} The API base isn't the local one.` : OK[expected],
     );
   }
   if (command === "build") {

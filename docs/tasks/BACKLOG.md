@@ -14,12 +14,14 @@ passes after it. Not reviewed again is not the same as passed review. Before rea
 **one combined review pass** over these areas: money, live-clock and security reviewers on the files these fixes
 touch. Proposed for F12. Not decided yet.
 
-**Re-reviewed (29 Nov 2026): F12a and F12c.** Every row above, through F40, was re-reviewed on main's code by the
+**Re-reviewed (29 Nov 2026): F12a and F12c.** Every row below up to F40, except F40's own (corrected 30 Nov 2026 by F12f's
+spec verifier: F12c's scope left F40's back controls out and its review commit 2edc59c predates F40's merge; F12f
+re-reviews F40's row), was re-reviewed on main's code by the
 money, live-clock, quality, security, contract (and design) reviewers: each original BLOCKER and MAJOR still holds, no
 longer applies, or its code is gone; 10 rows closed on proof; none regressed. The verdicts, file:line and guarding test
 per row are in `docs/tasks/F12a/report.md` and `docs/tasks/F12c/report.md`; their MINORs are F12d. Drift corrected by
 F12a: F32a's 298e81a changed app files too (not mock-sample only); F29b's fix is 51f2c6d (01690dd is the report);
-F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-reviewed: the rows after this note.**
+F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-reviewed: F40's row and every row after it (F12a to F42, then F12e): F12f's pass.**
 
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |

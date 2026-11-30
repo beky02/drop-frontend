@@ -11,6 +11,8 @@
     "fake-live": "jiti e2e/fake-live-server.ts --listen",
     "build": "node scripts/api-mode.mjs build live",
     "build:mock": "node scripts/api-mode.mjs build mock",
+    "build:release": "DROP_RELEASE=1 node scripts/api-mode.mjs build live",
+    "predeploy": "node scripts/api-mode.mjs check apps/miniapp --expect live --release && node scripts/nginx-syntax.mjs test --require",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "vitest run",
@@ -20,6 +22,9 @@
     "check-changed": "turbo run typecheck lint --affected",
     "verify": "pnpm run check && pnpm run build && pnpm run size && playwright test --project=live && pnpm run build:mock && playwright test --project=static && E2E_DEV=1 playwright test --project=dev",
     "smoke": "pnpm run build && playwright test -c playwright.smoke.config.ts",
+    "budgets": "pnpm run budgets:pages; pages=$?; pnpm run budgets:room; room=$?; [ $pages -eq 0 ] && [ $room -eq 0 ]",
+    "budgets:pages": "pnpm run build && playwright test -c playwright.budgets.config.ts",
+    "budgets:room": "pnpm run build:mock && playwright test --project=lowend",
     "screens": "pnpm run build:mock && playwright test --project=static",
     "size": "size-limit",
     "contract:sync": "node scripts/sync-contracts.mjs"
