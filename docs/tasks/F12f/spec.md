@@ -1,7 +1,7 @@
 ---
 id: F12f
 title: "The second combined re-review: BACKLOG §1's rows after F40 (F12a to F42, then F12e), the last pass before real users"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # the PM, 30 Nov 2026 (mini-app first)
 depends_on: [F42] # F12e's row joins when F12e merges (below)
 frames: []

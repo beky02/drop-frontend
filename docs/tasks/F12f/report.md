@@ -115,3 +115,47 @@ not re-reviewed (one pass), each proven red then green.
 | back.test (the drop-then-replace case: F40 N1) | see above |
 | e2e/local-backend.test.ts "… checks the backend before it signs anyone up" (both specs) | written red first: neither spec used the guard; green with it in both |
 | scripts/nginx-syntax.test.mjs the CLI cases, run without Docker (`PATH` without it) | red before (Q5's and Q6's cases); green after, with and without Docker |
+
+## Automated gate
+| check | result |
+|---|---|
+| `pnpm check` (after the fixes) | PASS (the root vitest includes `scripts/nginx-conf.test.mjs` and `scripts/nginx-syntax.test.mjs`, re-run on the merged main as the PM asked) |
+| the nginx tests with and without Docker | PASS: 38 with it; 6 passed + 2 skipped (the Docker-only `nginx -t` cases) without it |
+| e2e on the fixes before the final verify | PASS: `back.spec`, `live-room.spec` (84); `check-screen.spec` (51) |
+| **final `pnpm verify`** (main 8657fb54 merged: F12e in, under the lock; 27 GB free) | **PASS** at 5d711d31: check, build, size, live 67, static 919, dev 2; no flake |
+| size-limit vs F42's verify | every route under 290 kB; +0.01–0.04 kB; the largest `/drop/live` 284.55 kB |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 | MET | "Every row": each §1 row after F40 (F12a, F12c, F12d, F30e, F41, F39, F42), F40's own (never re-reviewed before: plan D5) and F12e's, with verdict, file:line, guarding test and reviewer |
+| 2 | MET | no BLOCKER or MAJOR open: the spec's S1 (F40's row) covered; F12e's N1 fixed; the final verify green |
+| 3 | MET | F12e merged during the pass; its row reviewed on 01d7300 (main merged first) |
+
+## What changed
+- Every fix nobody had re-reviewed since F40 has had its second look; F40's own row, missed by F12c's scope, too.
+- Two earlier fixes were incomplete and are now whole: F40's SEC1 (a silently dropped push no longer lets Back leave
+  the app) and F12e's SEC3 (the page budgets sign up random numbers only on this machine, as the smoke does).
+- The room's resync ladder starts again with each lobby spell (the PM's call on live-clock L1).
+- F12e's nginx syntax tests prove their rules without Docker, so `pnpm check` holds on any machine.
+- `checkScreen()`'s self-tests now pin the grid branch, Tailwind's rotate/scale/backdrop-filter and the innermost clip.
+
+## Deviations from the design
+None (no screen changed).
+
+## Contract requests
+None.
+
+## Follow-ups (for the backlog)
+- live-clock: L2 (a test for the stuck room's busy Try again).
+- quality: You're in's refused-lookup test; the busy tests on fake timers; the rename's busy tests at a 3 s Retry-After;
+  the wallet chip's boundary keyed by the balance; one sign-in set for `back.tsx` and `session-gate.tsx`.
+- security: bid-log's `inApp()` via `isInAppPath`; image wildcards over two-label public suffixes (`*.com.et`); predeploy
+  `--release` on any loopback base and `--require` on https/wss only (F12e SEC1-N1); a redacting request helper in the
+  smoke (F12e SEC1).
+- design: G4's cross in `red-text`; the 14 px corners; the waiting room's am title on one line.
+- contract: the phone-account sample at `kycLevel: 0`.
+- money: a test title ("Join drop · Free"); the free won result's other rows; the smoke's C5 "changes nothing" check;
+  a stale smoke comment; H1's balance by its row.
+- F12e: the admin tokens' expiry across the cancel wait; the ticket wait set up before the Pay tap; Home's budget check
+  signed in; Q13's shared session helpers.
