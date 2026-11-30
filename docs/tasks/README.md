@@ -63,6 +63,9 @@ Owner's notes:
   CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
+- **Owner's notes (30 Nov 2026, F47):** "Yes, use it": the SMS switch reads "SMS notices" / "A reminder before a drop you
+  joined starts, and its result or any change to its time. Wins and money always come by SMS." (drop-backend B22e: what
+  `smsReminders` covers). In `docs/v2/money-copy.md` §9; Amharic drafted by F47, to the native review.
 - **PM, 30 Nov 2026 (F45):** merged into local main 4421514 (not pushed), `pnpm check` green; its final verify passed with
   main f2dc5f4 (0.13.28) in. The smoke proves both inbox rows on drop-backend (21 passed, 2 skipped by seed conditions);
   F29b now follows `wss:` tickets. MINORs only. Lane B goes on to F44.

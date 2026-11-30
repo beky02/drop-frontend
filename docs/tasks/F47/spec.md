@@ -8,7 +8,7 @@ backend: [B22e]
 frames: ["V2Home", "V2HomeFirst", "V2Me", "V2Auth"]
 touches_money: false
 touches_live: false
-touches_ui: true # Home's checklist and Me's tiles from the server; the SMS switch's copy if the owner approves it
+touches_ui: true # Home's checklist and Me's tiles from the server; the SMS switch's approved copy
 touches_api: true
 touches_security: false
 owns:
@@ -18,6 +18,7 @@ owns:
   - packages/api/src/mocks/** # `stats`, `onboarding`, `homeChecklistHidden` on every Me and Preferences; the marks
   - apps/miniapp/src/features/{home,me,auth}/** # the checklist, the tiles, the SMS switch's copy (if approved)
   - packages/i18n/src/messages/{auth,me}/{en,am}.json # only the owner-approved SMS switch lines
+  - docs/v2/money-copy.md # the two SMS rows' Amharic draft
   - e2e/live-backend.smoke.ts # one step, after F44 merges
   - e2e/{home,me}.ts # helpers
   - docs/tasks/F47/**
@@ -52,8 +53,11 @@ mocks:
    do, and the checklist stays until the patch succeeds. One key per tap; a busy 503 resends with the same key
    (`resendKeyedWrite`, F42).
 4. Mocks, fixtures and samples: `stats` and `onboarding` on every `Me`, `homeChecklistHidden` on every `Preferences`.
-5. **The SMS switch's copy (A4, and Settings' switch if it has one): only if the owner approves new lines through the
-   PM.** Otherwise unchanged.
+5. **The SMS switch's copy (A4, and Settings' switch if it has one), approved by the owner (30 Nov 2026, "Yes, use it"):**
+   `auth.smsLabel` "SMS notices"; `auth.smsSub` "A reminder before a drop you joined starts, and its result or any change
+   to its time. Wins and money always come by SMS." Copy the English by script from `docs/v2/money-copy.md` §9, never
+   retyped; draft the Amharic (no `TODO(am)` in shipped messages), put it in those two rows and mark it for the native
+   review.
 6. **The smoke (after F44 merges):** a fresh account's `stats` 0/0/0 and the checklist shown; after its join,
    `dropsJoined` 1 and the checklist's join step ticked; "Don't show" closes it and `GET /me` agrees.
 
