@@ -159,5 +159,33 @@ describe("Don't show on Home (F26a AC2)", () => {
     await waitFor(() => expect(session.getSnapshot().consentRequired).toBe(true));
     expect(mock.db.me.onboarding).toMatchObject({ checklistHidden: false });
     expect(mock.db.me.preferences.homeChecklistHidden).not.toBe(true);
+    // A1 answers it, as join and bid: on the way back the card is as it was, no error line, no Try again (F47).
+    act(() => session.markConsented());
+    expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Don't show on Home" })).toBeInTheDocument();
+  });
+
+  it("a replay's 200 without homeChecklistHidden (a patch first sent before 0.13.29) is not hidden: the card stays, and the next tap is a new action (F47)", async () => {
+    let replays = 1;
+    const { sent } = await open({
+      answer: (path) => {
+        if (path !== "/me/preferences" || replays-- <= 0) return undefined;
+        // The stored answer of a patch the server took before the field existed: the preferences without it.
+        const { homeChecklistHidden: _omitted, ...before } = mock.db.me.preferences;
+        return Response.json(before);
+      },
+    });
+    hide();
+    await waitFor(() => expect(keysSent(sent)).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50));
+    expect(card()).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => screen.getByRole("button", { name: "Don't show on Home" }).click());
+    await waitFor(() => expect(card()).toBeNull());
+    const keys = keysSent(sent);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+    expect(mock.db.me.onboarding).toMatchObject({ checklistHidden: true });
   });
 });

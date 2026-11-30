@@ -23,7 +23,7 @@ drop-backend 0.13.29 (B22e) serves what Home's "Get started" and Me's tiles drew
 - **Scope 2's "local fallback" doesn't exist.** F26a hides the card only on the server's answer. Nothing to keep or remove, and no device-only flag is added for a deploy window: a 422 shows the error line and Try again, as today. The server is right (CLAUDE.md rule 2).
 - **Scope 3's resend:** the hook uses `resendAfterWait` (a 429 or a busy 503 goes again once with the same key after its wait), as Me's switches do (F41, F42). Resending a lost answer is left to the user's Try again with the same key. Kept; the spec's `resendKeyedWrite` wording means this.
 - **A replay without the field (the contract):** today any 200 hides the card. Now the card goes only when the answer says `homeChecklistHidden: true`. A 200 without it (or false) leaves the card, drops the key (the next tap is a new action) and lets `/me`'s refetch decide.
-- **A 403 `CONSENT_REQUIRED`:** A1 by the app QueryClient, as join and bid. The card stays, with no error line and no Try again on return (today it shows "Something went wrong"). The key is dropped (a definite refusal).
+- **A 403 `CONSENT_REQUIRED`:** A1 by the app QueryClient, as join and bid; the key is dropped (a definite refusal). **No code change** (found while testing): SessionGate unmounts the route while it sends the user to A1, so on the way back the card mounts fresh, with no error line and no Try again. A test walks that return trip (red with the gate keeping the route mounted).
 - **The tiles and the card during a deploy:** a `/me` without `stats` or `onboarding` (an older API) shows no tiles and no card, as today. The runtime guards stay though the types say required.
 - **The SMS lines:**
   - The English is copied by script from `docs/v2/money-copy.md` §9 (`auth.smsLabel`, `auth.smsSub`).
@@ -47,10 +47,8 @@ drop-backend 0.13.29 (B22e) serves what Home's "Get started" and Me's tiles drew
   - a new registration adds 1 to `stats.dropsJoined` and sets `onboarding.dropJoined`; leaving takes it back (`dropJoined = dropsJoined > 0`);
   - `hideChecklist` also sets the preference;
   - every `Me` has `stats` and `onboarding`, every `Preferences` `homeChecklistHidden`.
-- **`features/home/home-data.ts` `useHideChecklist`:**
-  - `hidden` = the 200's `homeChecklistHidden === true`. On a 200 without it, the key is dropped and `/me` refetched.
-  - `consent` = the error is `CONSENT_REQUIRED`: the key is dropped, and the error line isn't shown.
-- **`features/home/get-started.tsx`:** `if (hide.hidden) return null`; the error line only for an error that isn't consent's.
+- **`features/home/home-data.ts` `useHideChecklist`:** `hidden` = the 200's `homeChecklistHidden === true` (replacing `isSuccess`). On a 200 without it, the key is dropped (as on every 200) and `/me` refetched.
+- **`features/home/get-started.tsx`:** `if (hide.hidden) return null`.
 - **i18n:** `auth.smsLabel` and `auth.smsSub`, en (approved, by script) and am (drafted).
 - No ETB amount, live code or new endpoint.
 
