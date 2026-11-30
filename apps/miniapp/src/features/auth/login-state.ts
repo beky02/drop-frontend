@@ -2,6 +2,7 @@
 // (the tab store: never the URL, cleared once signed in), the sign-up token in memory only (a reload on /signup starts
 // again at /login). Times are the server's: each wait is kept as an instant on the server's clock with the offset
 // taken from the same answer (`X-Server-Time`), so a device clock set wrong changes nothing (rule 4).
+import { formatCountdown } from "@drop/core-ts";
 import { useMemo, useSyncExternalStore } from "react";
 import { createTabStore, tabStorage } from "../../lib/tab-store";
 
@@ -80,6 +81,16 @@ export function serverOffsetMs(response: Response, sentAtMs: number, receivedAtM
 export function instantOf(iso: string, offsetMs: number): ServerInstant {
   const atMs = Date.parse(iso);
   return { atMs: Number.isNaN(atMs) ? 0 : atMs, offsetMs };
+}
+
+/**
+ * How a sign-in wait reads (F48b; the owner, 30 Nov 2026: "Yes, use minutes"): a minute or more in whole minutes, rounded
+ * up ("Try again in 40 minutes": "በ1:00:00" reads as a time of day in Amharic), under a minute the countdown ("0:45").
+ * On whole seconds, as `formatCountdown` rounds them up, so the countdown never shows "1:00".
+ */
+export function signInWait(ms: number): { minutes: number } | { time: string } {
+  const seconds = ms <= 0 ? 0 : Math.ceil(ms / 1000);
+  return seconds >= 60 ? { minutes: Math.ceil(seconds / 60) } : { time: formatCountdown(ms) };
 }
 
 /** A wait of `seconds` from now (a `Retry-After`), as an instant on the server's clock. */

@@ -16,6 +16,7 @@ owns:
   - packages/i18n/src/messages/auth/{en,am}.json # the three approved lines
   - docs/v2/money-copy.md # the three rows' Amharic draft
   - e2e/auth*.spec.ts
+  - e2e/auth.ts # the `locked` reacher's wait (the lead at the plan: the glob above doesn't match it)
   - docs/tasks/F48b/**
 ---
 # F48b — Sign-in waits in minutes
@@ -41,7 +42,8 @@ Out: the "a code may still arrive" line (needs drop-backend to tell the 503's me
 other copy; speed work.
 
 ## Acceptance criteria
-1. A test per line: 40 min reads "40 minutes" (en) and its Amharic, 1 min "1 minute", 59 s the countdown; the minutes
+1. A test per line: 40 min reads "40 minutes" (en) and its Amharic, 1 min "1 minute", 59 s the countdown (on whole
+   seconds, as `formatCountdown` rounds them: 60 s is "1 minute", 59 s "0:59", "1:00" never shows); the minutes
    tick down; each seen failing first; `checkScreen()` on A2's and A3's long waits in en and am.
 2. `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: design-match, quality, spec.
 

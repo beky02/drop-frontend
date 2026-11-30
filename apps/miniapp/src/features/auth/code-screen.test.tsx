@@ -3,6 +3,7 @@ import { MOCK_OTP_CODE, OWN_PHONE } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { messages as authCopy } from "@drop/i18n/messages/auth";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
 import { CodeScreen } from "./code-screen";
@@ -228,11 +229,27 @@ describe("A3 (F33 AC 4)", () => {
     });
     type("000000");
     expect(
-      await screen.findByText(/^Too many wrong codes\. Try again in (2:00|1:59)\.$/),
+      await screen.findByText(/^Too many wrong codes\. Try again in 2 minutes\.$/),
     ).toBeInTheDocument();
     expect(input()).toBeDisabled();
     await act(() => vi.advanceTimersByTimeAsync(120_000));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+  });
+
+  it("the lock in Amharic reads in minutes (ደቂቃ), from the messages' own plural (F48b)", async () => {
+    await open(OWN_PHONE, { locale: "am" });
+    // Each wrong code answered before the next, as the English lock test waits for its lines.
+    const verifies = () => mock.log.filter((entry) => entry.op === "POST /auth/otp/verify").length;
+    for (const [index, code] of ["000000", "000001", "000002"].entries()) {
+      type(code);
+      await waitFor(() => expect(verifies()).toBe(index + 1));
+    }
+    const inMinutes = authCopy.am.otpLocked.replace(
+      /\{minutes, plural, one \{[^}]*\} other \{([^}]*)\}\}/,
+      (_, other: string) => other.replace("#", "10"),
+    );
+    expect(inMinutes).not.toContain("{");
+    expect(await screen.findByText(inMinutes)).toBeInTheDocument();
   });
 
   it("the mock's own lock after the last wrong try", async () => {
@@ -243,15 +260,18 @@ describe("A3 (F33 AC 4)", () => {
     await screen.findByText(/1 try left/);
     type("000002");
     expect(
-      await screen.findByText(/^Too many wrong codes\. Try again in (10:00|9:59)\.$/),
+      await screen.findByText(/^Too many wrong codes\. Try again in 10 minutes\.$/),
     ).toBeInTheDocument();
   });
 
   it("resend only after resendAvailableAt; then Send SMS again asks for a new code; no Call me while voice is off", async () => {
     await open();
-    expect(screen.getByText(/^You can ask for a new code in (1:00|0:59)$/)).toBeInTheDocument();
+    expect(screen.getByText(/^You can ask for a new code in 1 minute$/)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    // Under a minute: the countdown (F48b).
+    expect(screen.getByText(/^You can ask for a new code in 0:59$/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Send SMS again/ })).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    await act(() => vi.advanceTimersByTimeAsync(59_000));
     const again = await screen.findByRole("button", { name: /Send SMS again/ });
     expect(screen.queryByRole("button", { name: /Call me/ })).toBeNull();
     expect(
@@ -271,7 +291,7 @@ describe("A3 (F33 AC 4)", () => {
     mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 });
     fireEvent.click(await screen.findByRole("button", { name: /Send SMS again/ }));
     expect(
-      await screen.findByText(/^Too many codes for now\. Try again in (40:00|39:59)\.$/),
+      await screen.findByText(/^Too many codes for now\. Try again in 40 minutes\.$/),
     ).toBeInTheDocument();
     expect(input()).toBeDisabled();
     expect(screen.getByRole("button", { name: /Verify/ })).toHaveAttribute("aria-disabled", "true");

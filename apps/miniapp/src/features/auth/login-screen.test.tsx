@@ -183,31 +183,47 @@ describe("A2 (F33 AC 2)", () => {
     fireEvent.change(field(), { target: { value: "911234142" } });
     fireEvent.click(send());
     expect(
-      await screen.findByText(/^Too many codes for now\. Try again in (40:00|39:59)\.$/),
+      await screen.findByText(/^Too many codes for now\. Try again in 40 minutes\.$/),
     ).toBeInTheDocument();
     expect(send()).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(send());
     await act(() => vi.advanceTimersByTimeAsync(600_000));
     expect(requests().map((entry) => entry.status)).toEqual([503]);
     expect(
-      screen.getByText(/^Too many codes for now\. Try again in (30:00|29:59)\.$/),
+      screen.getByText(/^Too many codes for now\. Try again in 30 minutes\.$/), // ticking down (F48b)
     ).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(1_800_000));
     await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
     expect(requests()).toHaveLength(1);
   });
 
-  it("503 with an hour's Retry-After: 1:00:00 (core-ts's clock), never a resend on its own", async () => {
+  it("503 with an hour's Retry-After: 60 minutes, never a clock (in Amharic 1:00:00 reads as a time of day; F48b), never a resend on its own", async () => {
     mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 3600 });
     await open();
     fireEvent.change(field(), { target: { value: "911234142" } });
     fireEvent.click(send());
     expect(
-      await screen.findByText(/^Too many codes for now\. Try again in (1:00:00|59:59)\.$/),
+      await screen.findByText(/^Too many codes for now\. Try again in 60 minutes\.$/),
     ).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(3_600_000));
     await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
     expect(requests()).toHaveLength(1);
+  });
+
+  it("a 90 s wait: 2 minutes, then 1 minute at 60 s left, then the countdown under a minute (F48b, on whole seconds)", async () => {
+    mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 90 });
+    await open();
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    expect(
+      await screen.findByText(/^Too many codes for now\. Try again in 2 minutes\.$/),
+    ).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(
+      screen.getByText(/^Too many codes for now\. Try again in 1 minute\.$/),
+    ).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByText(/^Too many codes for now\. Try again in 0:59\.$/)).toBeInTheDocument();
   });
 
   it("503 with a 1 s Retry-After (a send refused, or timed out and perhaps gone): the wait, and no resend by itself", async () => {
@@ -267,7 +283,7 @@ describe("A2 (F33 AC 2)", () => {
     fireEvent.change(field(), { target: { value: "911234142" } });
     fireEvent.click(send());
     expect(
-      await screen.findByText(/^Too many wrong codes\. Try again in (10:00|9:59)\.$/),
+      await screen.findByText(/^Too many wrong codes\. Try again in 10 minutes\.$/),
     ).toBeInTheDocument();
   });
 });
