@@ -260,6 +260,126 @@ describe("a sign-in that fails", () => {
     expect(session.getSnapshot()).toMatchObject({ status: "error", error: "offline" });
   });
 
+  describe("with no answer while the device is offline (F43c AC 2)", () => {
+    let online = true;
+    const deviceOnline = (value: boolean) => {
+      online = value;
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => online });
+    };
+    afterEach(() => {
+      delete (navigator as { onLine?: boolean }).onLine;
+    });
+    const chunkFailed = () => new TypeError("Failed to fetch dynamically imported module");
+    /**
+     * The app as a mock build loads it: the bridge, and the mocks the requests wait for, each failing the first
+     * `failures` times (their lazy chunk, offline).
+     */
+    const bootWithBridge = (failures: number, { mocks = 0 }: { mocks?: number } = {}) => {
+      let loads = 0;
+      let starts = 0;
+      return createAppApi({
+        baseUrl: MOCK_BASE_URL,
+        loadBridge: async () => {
+          if (loads++ < failures) throw chunkFailed();
+          return createMockTelebirr();
+        },
+        startMocks: async () => {
+          if (starts++ < mocks) throw chunkFailed();
+        },
+        storage: () => memoryStorage(),
+        send: (request) => globalThis.fetch(request),
+        insideTelebirr: true,
+      });
+    };
+
+    it("the bridge that didn't load: the offline state, and the retry signs in once it loads", async () => {
+      deviceOnline(false);
+      const { session } = bootWithBridge(1);
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "offline" });
+      deviceOnline(true);
+      await session.retry();
+      expect(session.getSnapshot().status).toBe("signed-in");
+    });
+
+    it("the mocks the sign-in's request waits for didn't start (no request sent): the offline state, then a retry signs in", async () => {
+      deviceOnline(false);
+      const { session } = bootWithBridge(0, { mocks: 1 });
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "offline" });
+      deviceOnline(true);
+      await session.retry();
+      expect(session.getSnapshot().status).toBe("signed-in");
+    });
+
+    it("the same while online: still the sign-in error", async () => {
+      deviceOnline(true);
+      const { session } = bootWithBridge(0, { mocks: 1 });
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "failed" });
+    });
+
+    it("Try again while still offline: the offline state again, never the sign-in error", async () => {
+      deviceOnline(false);
+      const { session } = bootWithBridge(2);
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "offline" });
+      await session.retry();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "offline" });
+    });
+
+    it("the bridge that didn't load while online: still the sign-in error", async () => {
+      deviceOnline(true);
+      const { session } = bootWithBridge(1);
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "failed" });
+    });
+
+    it("telebirr's code that failed: the offline state", async () => {
+      deviceOnline(false);
+      const { session } = boot({ bridge: createMockTelebirr({ authOutcome: "failed" }) });
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "offline" });
+    });
+
+    it("telebirr's code that failed while online: still the sign-in error", async () => {
+      deviceOnline(true);
+      const { session } = boot({ bridge: createMockTelebirr({ authOutcome: "failed" }) });
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "failed" });
+    });
+
+    it("the user declining in telebirr: still the sign-in error (the user's answer, not the network's)", async () => {
+      deviceOnline(false);
+      const { session } = boot({ bridge: createMockTelebirr({ authOutcome: "cancelled" }) });
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "failed" });
+    });
+
+    it("a gateway's page with no contract code (an answer, its status): still the sign-in error", async () => {
+      deviceOnline(false);
+      const { session } = boot({
+        answer: (path) =>
+          path === "/auth/telebirr"
+            ? new Response("<html>Bad gateway</html>", {
+                status: 502,
+                headers: { "Content-Type": "text/html" },
+              })
+            : undefined,
+      });
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "failed" });
+    });
+
+    it("the server's refusal: still the sign-in error, whatever the device says (an answer came)", async () => {
+      deviceOnline(false);
+      mock.use("auth:UNAUTHENTICATED", { once: true });
+      const { session } = boot();
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ status: "error", error: "failed" });
+    });
+  });
+
   it("when the user declines in telebirr is an error too, with the same retry", async () => {
     const bridge = createMockTelebirr({ authOutcome: "cancelled" });
     const { session } = boot({ bridge });

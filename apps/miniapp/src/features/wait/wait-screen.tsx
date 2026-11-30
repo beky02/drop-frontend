@@ -39,6 +39,7 @@ import { dropHref } from "../../lib/links";
 import { reloadPage } from "../../lib/reload";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
+import { useRetryWhenOnline } from "../../lib/use-retry-when-online";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
@@ -259,13 +260,7 @@ function WaitGate({
     return (
       <Shell>
         <Gutter>
-          <GenericError
-            busy={false}
-            focusTitle
-            onRetry={() => {
-              if (navigator.onLine) reloadPage();
-            }}
-          />
+          <WaitReplaced />
         </Gutter>
       </Shell>
     );
@@ -370,6 +365,15 @@ function Leaving({ toLive }: { toLive: boolean }) {
       </div>
     </main>
   );
+}
+
+/**
+ * 4409: the server replaced this connection and the contract says not to reconnect, so "Try again" is the user's tap: a
+ * reload online; offline it is heard (busy) and carried out once the device is back (F43c, the room's hook).
+ */
+function WaitReplaced() {
+  const { waiting, retry } = useRetryWhenOnline(reloadPage);
+  return <GenericError busy={waiting} focusTitle onRetry={retry} />;
 }
 
 /**
