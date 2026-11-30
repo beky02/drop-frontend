@@ -37,8 +37,7 @@ is finished** (the owner, 29 Nov 2026).
   offline Retry (M, ~2.5–3 h). Lane B: waits for drop-backend's next contract.
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
-- **Your asks:** an outbid alert on every screen, or the bell and the room as today (F43's open question); the native
-  Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
+- **Your asks:** the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
 - **Waiting on others:** drop-backend B22e, B22f, B23, B25, B27c (a dev gateway over wss) (BACKLOG §2); drop-backend's
   `.env` line for the dev admin key (yours); contract request 014 → [F04g](F04g/spec.md)
@@ -61,8 +60,8 @@ Owner's notes:
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
 - **Owner's notes (30 Nov 2026, F43):** "we have to think every scenarios" (connection loss), then "Yes, start it": lane A
-  takes F43. Open for the owner: an alert on every screen when the user is outbid elsewhere in the app (today the bell,
-  every 60 s and on focus, and the room's "outbid while away" toast).
+  takes F43. The owner, on an outbid alert on every screen: "Bell and room only": no app-wide alert; the bell (focus and
+  every 60 s) and the room's "outbid while away" toast stay as they are.
 - **Owner's notes (30 Nov 2026, B26b):** "Yes, add B26b": relayed to drop-backend's PM; it runs right after B22f (phase
   names on real drops: `Phase.kind` in `DropDetail`, the snapshot and the lobby; today a real drop shows only the reset
   clause, no "Hot" or red "Last call").

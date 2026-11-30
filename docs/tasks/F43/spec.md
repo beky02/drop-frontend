@@ -62,8 +62,8 @@ tests (a dropped socket goes stale, then live; leading → outbid → reconnecti
 Each scenario that finds a real bug gets its fix in the owning screen, proven red then green, listed in `plan.md`.
 
 Out (do not build here):
-- An alert on every screen when the user is outbid elsewhere in the app: an open product question for the owner (gap 1
-  of the PM's walk-through). Today: the bell (focus and every 60 s) and the room's "outbid while away" toast.
+- An alert on every screen when the user is outbid elsewhere in the app: the owner said no ("Bell and room only",
+  30 Nov 2026). The bell (focus and every 60 s) and the room's "outbid while away" toast stay as they are.
 - The same scenarios on drop-backend: after B27c (a dev gateway over wss), a follow-up adds them to the real-backend
   smoke.
 - Speed work (deferred by the owner); `packages/live/src/client.ts`'s timings and rules unless a scenario proves a bug
