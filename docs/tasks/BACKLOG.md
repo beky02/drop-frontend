@@ -92,6 +92,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F46 | spec, quality, live-clock, design-match, contract | MINORs only (C1/C2 tests on drops the contract allows, D1 the lone clause's capital, Q2 the guard's positive control, Q3 null kinds where an index would name them, Q5 the marks pinned) | `5acb1247`, `168b19a8` on `task/F46-sync-0-13-28` (merged 323ad5f), each proven red then green; not re-reviewed. Re-review: live-clock on `phaseKindOf` and `cardPhase`'s null and missing branches |
 | F45 | spec, quality, money, contract, live-clock | MINORs only (the bell from Home's own read, ticket answers only, F32b skips on RATE_LIMITED only, honest wss comments, H2's entry) | `d0c893f` on `task/F45-inbox-rows` (merged 4421514), each proven red then green; not re-reviewed. Re-review: quality on `e2e/live-backend.smoke.ts`'s inbox and F29b steps |
 | F43c | spec, quality, live-clock, design-match, security | MINORs only (Q1 a retry still offline, Q2 the bridge hold, Q5 scenario 11 in one loop) | `6389e9f4` on `task/F43c-connection-last` (merged 720aa06), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts`'s offline classification, quality on `lib/use-retry-when-online.ts` |
+| F44 | security, live-clock, money, quality, spec, contract | MAJOR Q1/SEC1 (the dev CA's trust leaked into the budgets config through its import) | `a5358b19`, `7ce32ccc` on `task/F44-room-over-wss` (merged 172c7d2), each proven red then green; not re-reviewed. Re-review: security on `e2e/smoke-dev-ca.setup.ts` and `e2e/dev-ca-scope.test.ts` (the CA's scope, loopback-only names), money on the smoke's room bids |
 
 ## 2. Waiting on someone outside this repo
 
@@ -99,7 +100,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
   6–8-phase drop (admin create allows 8 until B26c caps it at five); the contract suggests "a neutral phase, its number"
   (a new "Phase {n}" line); F46 shows the reset clause alone (no new copy). Decide only if such drops will exist.
 - [x] **drop-backend B27c, a dev gateway over wss (F12e, 30 Nov 2026)** (merged on drop-backend d121b8d, no contract bump;
-  the room on the real server → [F44](F44/spec.md)): the dev gateway hands out `ws://localhost:8001`
+  the room on the real server proven by [F44](F44/spec.md), merged 172c7d2; its hand proof sent to drop-backend): the dev gateway hands out `ws://localhost:8001`
   tickets and the live client refuses any ticket that isn't `wss:` (F12d SEC2, kept), so a laptop can't prove the live
   room on the real backend; F12e drives the room's bids through the API and measures its budgets on the fake live
   server. B27c (proposed, beside B22f): an opt-in `DEV_TLS=1 make dev`, the gateway over TLS with a small dev CA and a
@@ -678,6 +679,10 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F44's follow-ups (30 Nov 2026, `docs/tasks/F44/report.md`):** the smoke's room and API bid paths behind one
+  `placeBid` (Q9); one `dropBackendDir` shared by `scripts/sync-contracts.mjs` and the smoke's setup (Q5); F43's other
+  connection scenarios on the real server (4409, offline before the first snapshot, the Drops page's live cards); the
+  `ws:` skip branch read, not run (switching drop-backend back to `ws:` means restarting its stack).
 - [ ] **F43c's follow-ups (30 Nov 2026, `docs/tasks/F43c/report.md`):** SessionGate's sign-in error drawn as G3 (StateFrame,
   the icon, the shared Button's busy label: D1, with F43 D2's centring); classify the mock gate's failure in
   `lib/api.ts`'s `ready()` (Q3); a mock build's Try again after a failed bridge chunk could reload (mock only; the PM's

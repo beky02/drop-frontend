@@ -23,7 +23,7 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `720aa06` ([F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md), [F12f](F12f/spec.md), [F43](F43/spec.md), [F43b](F43b/spec.md), [F46](F46/spec.md), [F45](F45/spec.md) and [F43c](F43c/spec.md) merged into local main; not pushed). Contract **0.13.28**.
+Updated 30 Nov 2026, main `172c7d2` ([F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md), [F12f](F12f/spec.md), [F43](F43/spec.md), [F43b](F43b/spec.md), [F46](F46/spec.md), [F45](F45/spec.md), [F43c](F43c/spec.md) and [F44](F44/spec.md) merged into local main; not pushed). Contract **0.13.28**.
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
@@ -36,8 +36,7 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Now:** lane A [F47](F47/spec.md) (sync 0.13.29: Me's stats, Home's checklist, the SMS switch's copy; M ~2 h); lane B [F44](F44/spec.md) (the live room on drop-backend over wss, S–M ~1.5–2 h).
-  Then lane B → [F48](F48/spec.md) (real SMS: the code request's long wait, S ~1 h).
+- **Now:** lane A [F47](F47/spec.md) (sync 0.13.29: Me's stats, Home's checklist, the SMS switch's copy; M ~2 h); lane B [F48](F48/spec.md) (real SMS: the code request's long wait, S ~1 h).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** drop-backend's staging for real SMS (the AfroMessage token, the two hourly SMS budgets; the sender name
@@ -64,6 +63,11 @@ Owner's notes:
   CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
+- **PM, 30 Nov 2026 (F44):** merged into local main 172c7d2 (not pushed), `pnpm check` green; its final verify passed on
+  attempt 2 (attempt 1 failed on machine load: load average 50, Spotlight indexing and Docker, e2e 54 min). **The live
+  room runs on drop-backend over wss:** the server's snapshot with the phase word, Bid locked until the 201, leading
+  from the server, a rival's outbid live, a reconnect with the bid made meanwhile, the close to the result (smoke 24
+  passed, 2 skipped). The dev CA is trusted by the smoke only. B27c's hand proof sent to drop-backend. Lane B → F48.
 - **PM, 30 Nov 2026 (F43c):** merged into local main 720aa06 (not pushed), `pnpm check` green; its final verify passed
   (live 67, static 959, dev 2, no flaky). The waiting room's 4409 Try again answers offline (one `useRetryWhenOnline` in
   `lib/`), sign-in with no answer while offline shows the offline state, the Drops page's cards cut off and offline.
@@ -399,7 +403,7 @@ Owner's notes:
 | [F12f](F12f/spec.md) | The second combined re-review: BACKLOG §1's rows after F40, the last pass before real users (lane B) | — | F42 | done |
 | [F43](F43/spec.md) | Connection loss in the live room, end to end (scenarios 1–8) and the offline and 4409 Retry (lane A; split at its plan) | V2Live, States | F12f | done |
 | [F43b](F43b/spec.md) | Connection loss on the other live screens: the waiting room, Detail, Home's cards, You're in (F43's 9–12; lane B) | V2Waiting, V2Detail, V2Home, V2Joined | F12f | done |
-| [F44](F44/spec.md) | The live room on drop-backend over wss: the smoke's bids through the room, its states on the real server (after F45 and F46) | V2Live | F12e, F45, F46 | todo |
+| [F44](F44/spec.md) | The live room on drop-backend over wss: the smoke's bids through the room, its states on the real server (after F45 and F46) | V2Live | F12e, F45, F46 | done |
 | [F45](F45/spec.md) | The inbox's CLAIM_UPDATE and DEMO_CREDIT rows on the real server (drop-backend B22f; no sync: F46's) (lane B, after F43b) | V2Notifications | F43b | done |
 | [F46](F46/spec.md) | Sync 0.13.27 + 0.13.28 (drop-backend B22f, B26b part 1): the phase names on real drops (lane A, after F43) | V2Live, V2Home, V2Detail, V2HowItWorks | F43 | done |
 | [F43c](F43c/spec.md) | Connection loss, the last cases: the waiting room's 4409 Try again, sign-in while offline, the Drops page's live cards (lane A) | V2Waiting, V2Auth, V2Home, States | F43, F43b, F46 | done |
