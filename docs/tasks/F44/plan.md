@@ -27,14 +27,17 @@ Without `DEV_TLS=1` the room steps skip with the reason, and the journeys keep t
   - **`context.setOffline(true)` does not close an open WebSocket.** It was still open and answering 6 s later. So the
     reconnect case cuts the socket itself (D5).
 - **D2 Where the CA is trusted (AC 2; spec fix):**
-  - **Node:** `playwright.smoke.config.ts` sets `NODE_EXTRA_CA_CERTS` in `process.env` before the workers start (Node
-    reads it only at a process's start). It's the dev CA at `SMOKE_DEV_CA`, by default drop-backend's
-    `tools/keys/dev_tls_ca.pem` next to the main checkout (found the way `scripts/sync-contracts.mjs` finds
-    drop-backend), and only when the file exists and nothing else set the variable.
-  - **The browser:** one context made in the smoke with `ignoreHTTPSErrors: true`, the room's. Never in a config's
-    `use`, never in the app.
-  - **Enforced:** a Vitest grep test (`e2e/dev-ca-scope.test.ts`) allows the two names only in those two files (and
-    itself).
+  - **Node:** the smoke's global setup, `e2e/smoke-dev-ca.setup.ts`, sets `NODE_EXTRA_CA_CERTS` before the workers
+    start (Node reads it only at a process's start). Only `playwright.smoke.config.ts` names it, so a config importing
+    the smoke config's constants (the page budgets) trusts nothing (review Q1/SEC1). It's the dev CA at `SMOKE_DEV_CA`,
+    by default drop-backend's `tools/keys/dev_tls_ca.pem` next to the main checkout (found the way
+    `scripts/sync-contracts.mjs` finds drop-backend). It's set only when nothing else set the variable, and only for a CA
+    whose critical name constraints permit localhost and loopback alone (review SEC4).
+  - **The browser:** one context made in the smoke with `ignoreHTTPSErrors: true`, the room's. Never in a config, a
+    `test.use` or the app. In that context, only the gated gateway's sockets and this machine's https get through
+    (review SEC3).
+  - **Enforced:** a Vitest grep test (`e2e/dev-ca-scope.test.ts`): each name only where it may be, no other certificate
+    switch anywhere (CI workflows included), and the smoke's one `ignoreHTTPSErrors` in the room's `newContext`.
 - **D3 "Without `DEV_TLS=1`" (AC 3; spec fix):** the smoke can't read drop-backend's env. A gate step asks the server
   for a ticket:
   - A `ws:` ticket, a missing CA file, or a gateway whose certificate fails the Node probe → the room steps skip with
@@ -49,7 +52,7 @@ Without `DEV_TLS=1` the room steps skip with the reason, and the journeys keep t
 - **D5 The reconnect (scope 3):**
   - **The cut:** the room's page routes the gateway's socket straight through to the real server
     (`page.routeWebSocket`, `connectToServer`; spiked). The test takes the context offline (no new ticket can be
-    fetched), then closes the socket with 4000, as a network drop would.
+    fetched), then closes the socket with 3000, standing in for the 1006 a network drop gives (review C4).
   - **During the outage:** "Reconnecting… your bids are safe" shows, and the rival bids (API).
   - **Back online:** the client's `online` retry fetches a ticket, the route passes the new socket through, and the
     fresh snapshot shows the rival's bid. Then the room bids back.
@@ -97,8 +100,8 @@ Without `DEV_TLS=1` the room steps skip with the reason, and the journeys keep t
    - Bid shows the server's next fee ("Bid · ETB 2"). The request is held: locked, "Placing bid…", no leading line.
      Released: the 201 (bid 1, the fee, the balance after), then "You're leading" and the account's row in the feed.
    - The replay with the tap's key is the stored 201, and nothing more is charged.
-4. **F31b:** its rival bids as today. With the room: the feed has no rival row before; after the bid, "You've been
-   outbid by {handle}", "Bid back · {next fee}", and the rival's row at the top. The rival's handle and token are kept
+4. **F31b:** its rival bids as today. With the room: the feed has no rival row before; after the bid, the outbid line
+   ("You were outbid. Bid back to lead."), "Bid back · {next fee}", and the rival's row at the top. The rival's handle and token are kept
    for the reconnect.
 5. **The bid back (F12e):** with the room, the room's Bid back at the server's next fee, its 201, then leading. Without
    it, the API as today.
