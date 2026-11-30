@@ -5,7 +5,7 @@ status: verifying # todo → in_progress → planned → verifying → done | bl
 lane: A # after F48b (the PM, 30 Nov 2026); syncs after F50 (0.13.30) merges: one sync at a time
 depends_on: [F48b, F50]
 backend: [B23b]
-frames: ["V2BidLog", "V2Help", "V2MyDrops"]
+frames: ["V2BidLog", "V2Help"] # My drops isn't a reader (the lead at the plan)
 touches_money: true # the receipts' fees and spent; the report's bid references
 touches_live: true # the room's own 201s vs `you.bidsUsed`
 touches_ui: false # no new copy expected
@@ -47,7 +47,9 @@ again when `you.bidsUsed` is ahead. Request 017 is answered in full.
    room where they read the user's bids. A `FREE_TOKEN` receipt (test data before 0.13.2) moved no money: never counted
    as spent.
 3. The room: after its own 201 the user's receipts are refetched (or the 201 added), and a `you.bidsUsed` ahead of the
-   receipts triggers one fresh read; never a receipt invented locally (rule 2).
+   receipts triggers one fresh read; never a receipt invented locally (rule 2). *(At the plan: no "ahead" read is added —
+   nothing in the room draws receipts, and the bid log and Help read `/me` fresh when they open; the room's own 201 already
+   refetches it. Review S1.)*
 4. While an API without 0.13.31 can answer, a `MyDropState` without `bids` keeps today's fallback.
 5. Mocks: `bids` on every `MyDropState` (`[]` where none).
 6. **The smoke (after lane B's F49 merges):** after the account's bids in the room, `GET /drops/{id}/me`'s receipts match
@@ -59,7 +61,8 @@ Out: a cancelled drop's `bidId`s for the report (a new contract request through 
 
 ## Acceptance criteria
 1. `contracts/VERSION` 0.13.31; `pnpm contract:sync --check` clean; `pnpm check` green.
-2. A test per reader (bid log, report, My drops, the room's refetch), each seen failing first; the FREE_TOKEN case.
+2. A test per reader (bid log, report, the room's refetch), each seen failing first; the FREE_TOKEN case. *(At the plan: My
+   drops reads `GET /me/drops` and the live `you`, not the receipts: not a reader. Review S1.)*
 3. The smoke step passes on drop-backend.
 4. `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: contract-keeper, money, live-clock, quality, spec.
 

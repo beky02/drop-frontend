@@ -75,7 +75,7 @@ None new (no UI change). The e2e that draw the bid log and Help run as before.
 |---|---|---|
 | 1 | VERSION 0.13.31; `--check`; `pnpm check` (the marks test) | the sync |
 | 2 (bid log) | bid-log test: "(you)" on exactly the receipts' seqs; a FREE_TOKEN receipt too; none without `bids` | red with "(you)" from another source |
-| 2 (report) | help test: the last 10 receipts' ids; a FREE_TOKEN receipt's id; a cancelled drop (`[]`) sends the drop alone | red with the ids dropped or not limited |
+| 2 (report) | help test: the last 10 receipts' ids; a FREE_TOKEN receipt's id; a cancelled drop (`[]`) sends the drop alone | red with `[]` sent as `bidIds` and with FREE_TOKEN ids left out (the 10-receipt limit is the contract's `maxItems`; no test sends 11: review S2) |
 | 2 (room) | room test: after the room's own 201, `/me` is read again (its receipts) | red without use-bid's invalidation |
 | 2 (mock) | the 201's `bidId` is `/me`'s receipt id; fees ≥ 1; a cancelled drop's `bids` `[]` | red before |
 | 3 | the smoke step on drop-backend (after F49) | — |

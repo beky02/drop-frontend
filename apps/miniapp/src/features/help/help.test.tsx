@@ -87,7 +87,8 @@ const myState =
           isRegistered: true,
           entryPaidSantim: 1000,
           bidsUsed: 2,
-          spentSantim: 1500,
+          // Entry + the BALANCE fees (200 + 300); a FREE_TOKEN receipt moved no money (review M4).
+          spentSantim: paidWith === "BALANCE" ? 1500 : 1000,
           nextBidNumber: 3,
           nextFeeSantim: 500,
           isLeader: false,
@@ -322,7 +323,22 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
   });
 
   it("no receipts (a cancelled drop: its refund ended the registration; or no bid yet): the drop goes alone (0.13.31; F51)", async () => {
-    await open(galaxy().code!, { answer: myState([]) });
+    // A cancelled drop's /me as 0.13.31 answers it: not registered, zero counts, no receipts (review C4).
+    const cancelled = (path: string) =>
+      /^\/drops\/[^/]+\/me$/.test(path)
+        ? Response.json({
+            isRegistered: false,
+            entryPaidSantim: 0,
+            bidsUsed: 0,
+            maxBids: 10,
+            bids: [],
+            spentSantim: 0,
+            nextBidNumber: null,
+            nextFeeSantim: null,
+            isLeader: false,
+          } satisfies Schemas["MyDropState"])
+        : undefined;
+    await open(galaxy().code!, { answer: cancelled });
     await waitFor(() => expect(text(reportRow())).toContain(galaxy().product.name));
     expect(text(reportRow())).not.toContain("your bids attached");
     await fill();

@@ -1,6 +1,7 @@
 // G5 the bid log (F31a), on the app's real wiring (openScreen: the session through the mock telebirr bridge, the app's
 // QueryClient, SessionGate) against the shared mock server. Sample drops: D2 "lost" (412 bids, Abel_77 won with seq 412,
 // Selam_42 — the user — bid once), the live Galaxy A17 (Selam_42 registered), the no-winner drop (no bids).
+import type { Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { createMockTelebirr } from "@drop/telebirr/mock";
@@ -143,33 +144,37 @@ describe("G5 the bid log (F31a AC1)", () => {
   });
 
   /** `/me` answered with these receipts (or, `null`, an API before 0.13.31 without `bids`): F51. */
-  const meWith = (receipts: { seq: number; paidWith?: "BALANCE" | "FREE_TOKEN" }[] | null) => ({
-    answer: (path: string) =>
-      /^\/drops\/[^/]+\/me$/.test(path)
-        ? Response.json({
-            isRegistered: true,
-            entryPaidSantim: 1000,
-            bidsUsed: receipts?.length ?? 2,
-            maxBids: 10,
-            spentSantim: 1500,
-            nextBidNumber: null,
-            nextFeeSantim: null,
-            isLeader: false,
-            ...(receipts === null
-              ? {}
-              : {
-                  bids: receipts.map(({ seq, paidWith = "BALANCE" }, i) => ({
-                    bidId: `00000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
-                    seq,
-                    bidNumber: i + 1,
-                    feeSantim: 200,
-                    paidWith,
-                    acceptedAt: "2026-11-27T09:00:00.000Z",
-                  })),
-                }),
-          })
-        : undefined,
-  });
+  const LADDER = [200, 300, 500, 800, 1000, 1500, 2000, 2500, 3000, 4000];
+  const meWith = (receipts: { seq: number; paidWith?: "BALANCE" | "FREE_TOKEN" }[] | null) => {
+    const bids = (receipts ?? []).map(
+      ({ seq, paidWith = "BALANCE" }, i): Schemas["MyBidReceipt"] => ({
+        bidId: `00000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
+        seq,
+        bidNumber: i + 1,
+        feeSantim: LADDER[i]!,
+        paidWith,
+        acceptedAt: "2026-11-27T09:00:00.000Z",
+      }),
+    );
+    const state = {
+      isRegistered: true,
+      entryPaidSantim: 1000,
+      bidsUsed: bids.length,
+      maxBids: 10,
+      // Entry + the BALANCE receipts' fees: a FREE_TOKEN one moved no money (review M4).
+      spentSantim:
+        1000 +
+        bids.filter((b) => b.paidWith === "BALANCE").reduce((sum, b) => sum + b.feeSantim, 0),
+      nextBidNumber: null,
+      nextFeeSantim: null,
+      isLeader: false,
+      ...(receipts === null ? {} : { bids }),
+    } satisfies Omit<Schemas["MyDropState"], "bids"> & { bids?: Schemas["MyBidReceipt"][] };
+    return {
+      answer: (path: string) =>
+        /^\/drops\/[^/]+\/me$/.test(path) ? Response.json(state) : undefined,
+    };
+  };
   const youSeqs = () =>
     rows()
       .filter((row) => /\(you\)/.test(row.textContent ?? ""))
@@ -196,11 +201,10 @@ describe("G5 the bid log (F31a AC1)", () => {
     // One of the user's own rows in view: still no (you) without the server's receipts (no guess by handle).
     const feed = mock.db.bids[LOST]!;
     feed[feed.length - 2]!.handle = mock.db.me.handle;
-    const { sent } = await open(LOST, meWith(null));
+    const { client } = await open(LOST, meWith(null));
     await waitFor(() => expect(rows()).toHaveLength(50));
-    // /me has been asked and answered (the rows come from the log, /me in parallel): then no (you) anywhere.
-    await waitFor(() => expect(sent.some((r) => /^\/drops\/[^/]+\/me$/.test(r.path))).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // /me answered (in the cache, not only asked; review Q5): then no (you) anywhere.
+    await waitFor(() => expect(client.getQueryState(["drop", LOST, "me"])?.status).toBe("success"));
     expect(youSeqs()).toEqual([]);
   });
 

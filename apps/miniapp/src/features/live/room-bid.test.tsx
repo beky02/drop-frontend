@@ -204,7 +204,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(toast()).toBeNull(); // …then gone
   });
 
-  it("after its own 201 the room reads /me again: the user's receipts are the server's, never one made here (0.13.31; F51)", async () => {
+  it("after its own 201 the room reads /me again, for the server's receipts (0.13.31; F51)", async () => {
     const room = await open();
     const ops = () => room.mock.log.map((entry) => entry.op);
     await tap();
@@ -213,7 +213,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     const placed = ops().lastIndexOf("POST /drops/{dropId}/bids");
     expect(placed).toBeGreaterThanOrEqual(0);
     await run(100);
-    // `/me` again after the 201: its receipts now hold the bid the 201 gave (the mock's, as the server's).
+    // `/me` again after the 201 (the receipts a reader opens on are the server's; reviews L4, Q8: the order is what's pinned).
     expect(ops().slice(placed + 1)).toContain("GET /drops/{dropId}/me");
   });
 
