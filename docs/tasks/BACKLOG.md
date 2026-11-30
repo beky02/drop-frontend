@@ -264,6 +264,10 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
+- [ ] **→ [F47](F47/spec.md): sync 0.13.29** (drop-backend main ee72fc5, B22e): `Me.stats {dropsJoined, wins, monthWins}` and
+  `Me.onboarding {dropJoined, checklistHidden}` required; `Preferences.homeChecklistHidden` (patch needs consent: 403
+  `CONSENT_REQUIRED`); `smsReminders` on by default for accounts not made by phone sign-up. Not breaking. Next on
+  drop-backend: B22g (AckTrue, gross spend; probably no bump), then B23b, B23c, B25; B16b (the real SMS adapter) alongside.
 - [x] **→ [F46](F46/spec.md): sync 0.13.27 + 0.13.28** (done, merged 323ad5f) (drop-backend main b85a3b8; B22f: the inbox's CLAIM_UPDATE `{status}`
   and DEMO_CREDIT `{amountSantim}` rows, proven on the real server by [F45](F45/spec.md); B26b part 1: `kind` required and
   nullable on `Phase`, the WS snapshot's phases and the lobby's phase, null only for a 6–8-phase drop or missing during a

@@ -37,13 +37,13 @@ is finished** (the owner, 29 Nov 2026).
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
 - **Now:** lane A [F43c](F43c/spec.md) (the last connection cases, S–M ~1.5 h); lane B [F44](F44/spec.md) (the live room on drop-backend over wss, S–M ~1.5–2 h).
-  Next contract: drop-backend B22e (Me's stats and onboarding) → a sync task.
+  Then lane A → [F47](F47/spec.md) (sync 0.13.29, drop-backend B22e: Me's stats, Home's checklist; M ~2 h).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
-- **Waiting on others:** drop-backend B22e, B23b, B23c, B25 (BACKLOG §2; merged: B27c d121b8d, B22f 0.13.27 a9e0d75, B26b part
-  1 0.13.28 b85a3b8; B26c held with the admin console); drop-backend's
+- **Waiting on others:** drop-backend B22g, B23b, B23c, B25 (BACKLOG §2; merged: B27c d121b8d, B22f 0.13.27 a9e0d75, B26b part
+  1 0.13.28 b85a3b8, B22e 0.13.29 ee72fc5; B26c held with the admin console); drop-backend's
   `.env` line for the dev admin key (yours); contract request 014 → [F04g](F04g/spec.md)
   (phase 2 top-ups), 015 → [F06i](F06i/spec.md) (safer play).
 - **Deferred:** [F04g](F04g/spec.md) phase 2 (top-ups; the V1 Detail goes with it); [F06i](F06i/spec.md) with safer
@@ -395,6 +395,7 @@ Owner's notes:
 | [F45](F45/spec.md) | The inbox's CLAIM_UPDATE and DEMO_CREDIT rows on the real server (drop-backend B22f; no sync: F46's) (lane B, after F43b) | V2Notifications | F43b | done |
 | [F46](F46/spec.md) | Sync 0.13.27 + 0.13.28 (drop-backend B22f, B26b part 1): the phase names on real drops (lane A, after F43) | V2Live, V2Home, V2Detail, V2HowItWorks | F43 | done |
 | [F43c](F43c/spec.md) | Connection loss, the last cases: the waiting room's 4409 Try again, sign-in while offline, the Drops page's live cards (lane A) | V2Waiting, V2Auth, V2Home, States | F43, F43b, F46 | todo |
+| [F47](F47/spec.md) | Sync 0.13.29 (drop-backend B22e): Me's stats, Home's Get started and its Don't show from the server (lane A, after F43c) | V2Home, V2HomeFirst, V2Me, V2Auth | F43c | todo |
 
 ## Backlog
 
