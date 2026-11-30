@@ -26,6 +26,13 @@ running clock, "started" or "ended" without the server's word, then catch up fro
 - **D6 Staging:** today's controls only (`reply` before `drop`, `refuse`, `context.setOffline` with `drop()`, the mock
   db); no new fake-server control (lane A's files untouched). My drops' helper stays inside the spec file
   (`e2e/my-drops.ts` is neither lane's).
+- **D7 The stale mini clock (found by `checkScreen`):** Your drops' mini card dimmed its stale clock with `opacity-60`,
+  which fails AA at its size (about 3.4:1); it dims with the caption colour `text-3` instead (about 7:1 on white). The
+  room's and the cards' ClockPanel keep their dim (indigo stays AA). First reached on a screen by this task.
+- **D8 Who else the cards' freeze reaches:** `useCardClock` also feeds Me's outbid smart button, which already shows
+  "–:––" for a stale value: it now does so while the socket is cut off too (TDD §9). No other change.
+- **D9 The waiting room's re-read** fires only for a move a fresh snapshot carries (`moved` null): a `postponed` the socket
+  heard shows the banner itself and reads nothing (F29b Q2, pinned by the existing unit test).
 - **Asked of the PM (not blocking):** F43's `owns:` still covers these files on paper; `e2e/my-drops.ts` is unowned.
 
 ## Design
@@ -34,8 +41,9 @@ running clock, "started" or "ended" without the server's word, then catch up fro
 - `features/drop/detail-stage.tsx`: the stage's ClockPanel reads `live.remainingMs` at the moment the connection left
   `live` (held in state, set only on that change) while not live, so it shows the last value, dimmed; `null` (–:––) if
   never live.
-- `features/wait/wait-screen.tsx`: re-read the drop (invalidate its query) when the socket's `startAt` differs from
-  REST's, so the moved banner and REST's `postponedFromStartAt` arrive after an outage.
+- `features/wait/wait-screen.tsx`: re-read the drop (invalidate its query) when the socket's SCHEDULED snapshot has
+  another `startAt` than REST's and no `postponed` was heard (D9), so the moved banner and REST's
+  `postponedFromStartAt` arrive after an outage.
 - Fixes only where a test goes red first; the rest pin today's behaviour (each proven red by breaking its rule).
 
 ## Screens and states
@@ -51,7 +59,9 @@ running clock, "started" or "ended" without the server's word, then catch up fro
 - `e2e/connection-screens.spec.ts` (new): the scenarios 9–12.
 - `e2e/{wait-room,detail,home}.ts`: helpers only, if a scenario needs one.
 - `apps/miniapp/src/features/drops/live-clock.tsx`, `features/drop/detail-stage.tsx`, `features/wait/wait-screen.tsx`:
-  the fixes the tests prove, with unit tests beside them where cheaper.
+  the fixes the tests prove, with unit tests beside them where cheaper (`features/wait/wait-room.test.tsx`: the move a
+  fresh snapshot carries).
+- `e2e/detail.ts`: `openDetail` exported (the spec opens a live Detail with it).
 
 ## Acceptance criteria → tests
 | AC | proof |

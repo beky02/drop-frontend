@@ -109,6 +109,8 @@ test.describe("scenario 9: the waiting room", () => {
     expect(await connection(page, WAIT_DROP)).not.toBe("live");
     expect(seen).toEqual([]); // never left, not even for a moment
     await expect(page.locator("[data-waiting]")).toBeVisible();
+    // The countdown reached 0:00 and stops there: the disabled button still says when it starts, nothing more.
+    await expect(page.getByRole("button", { name: "Starts in 0:00" })).toBeVisible();
     // On reconnect the server says LIVE: the room.
     await expect(page).toHaveURL(BY_CODE("/drop/live"), { timeout: 25_000 });
   });
@@ -195,6 +197,46 @@ test.describe("scenario 10: Detail", () => {
       });
     });
   }
+
+  test("a start during the outage is read fresh on reconnect: Join live comes with the server's word, never before", async ({
+    page,
+    request,
+  }, testInfo) => {
+    // The TV, not joined: Detail follows its lifecycle only. It starts 3 s from now.
+    await presetLocale(page, "en");
+    const scope = scopeFor(testInfo);
+    await useLiveScope(page, scope);
+    const live = fakeLive(request, scope);
+    await live.reset();
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 3_000 });
+    const held = await holdReads(page, [`/drops/${lgTv}`]);
+    await page.goto(`/drop/?code=${codeOf(lgTv)}`);
+    await held.held();
+    await page.evaluate(
+      ({ id, startAt }) => {
+        const tv = window.__dropMocks!.db.drops[id]!;
+        tv.startAt = startAt;
+        tv.registrationClosesAt = startAt;
+      },
+      { id: lgTv, startAt: new Date(story.startedAtMs).toISOString() },
+    );
+    await held.release();
+    const joinLive = page.getByRole("button", { name: /^Join live/ });
+    await expect(page.getByRole("button", { name: /^Join ·/ })).toBeVisible();
+    await backLive(page, lgTv);
+    await cut(page, live, lgTv, 14_000);
+    // Meanwhile it starts: the next `sub` gets its lobby, and REST says LIVE.
+    await live.reply(lgTv, [story.lobby(0, 6)]);
+    await page.evaluate((id) => {
+      window.__dropMocks!.db.drops[id]!.status = "LIVE";
+    }, lgTv);
+    // The start has passed while cut off: nothing says it is running yet.
+    await page.waitForTimeout(Math.max(0, story.startedAtMs - Date.now()) + 1_500);
+    expect(await connection(page, lgTv)).not.toBe("live");
+    await expect(joinLive).toHaveCount(0);
+    await backLive(page, lgTv);
+    await expect(joinLive).toBeVisible({ timeout: 10_000 });
+  });
 
   test("a pause and an end during the outage are read fresh on reconnect: the bar follows the server", async ({
     page,
