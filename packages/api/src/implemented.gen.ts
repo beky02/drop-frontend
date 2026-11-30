@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.28) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.29) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -35,12 +35,8 @@ export const NOT_IMPLEMENTED = {
     "AdminPhase.kind": "B26c",
     "Claim.showDeliveryPhoto": "B23c",
     "DropSummary.postponedFromStartAt": "B25",
-    "Me.onboarding": "B22e",
-    "Me.stats": "B22e",
     "MyDropState.bids": "B23b",
     "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "B23c",
-    "Preferences.homeChecklistHidden": "B22e",
-    "PreferencesPatch.homeChecklistHidden": "B22e",
   },
   /**
    * An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,
@@ -116,12 +112,6 @@ export const PENDING = [
     task: "B25",
     change:
       "publish no longer waits for a funding gate (start at least 30 minutes away stays B25's call)",
-  },
-  {
-    at: "Preferences",
-    task: "B22e",
-    change:
-      "smsReminders on by default for accounts not made by sign-up (sign-up sets it from its switch)",
   },
   {
     at: "Winner.deliveryPhotoUrl",

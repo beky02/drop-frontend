@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.28) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.29) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -484,7 +484,7 @@ export interface paths {
                         handle: string;
                         /** @enum {string} */
                         locale: "am" | "en" | "om";
-                        /** @description The A4 switch (O14): drop-start SMS reminders (one, 15 minutes before a drop you joined), on in the app by default. `newDropAlerts` (new drops announced) isn't asked here: it starts at the server's default (off) and Me changes it later. */
+                        /** @description The A4 switch (O14), on in the app by default: sets `Preferences.smsReminders`, the SMS notices (the drop-start reminder, and the result and cancel notices that aren't about money or a win: see there). `newDropAlerts` (new drops announced) isn't asked here: it starts at the server's default (off) and Me changes it later. */
                         smsReminders: boolean;
                         /** @constant */
                         isAdult: true;
@@ -735,7 +735,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Profile, limits, today's spend, preferences, break status */
+        /** Profile, limits, today's spend, preferences, break status, your stats, Home's Get started */
         get: {
             parameters: {
                 query?: never;
@@ -918,7 +918,7 @@ export interface paths {
         head?: never;
         /**
          * Update settings (F2)
-         * @description A patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` (one or more of them, each `false`, nothing else in the body) works without the current consent: withdrawing is never gated. Turning off one that is already off passes too. Any other patch (`locale`, or any of them `true`) needs the current consent, else 403 `CONSENT_REQUIRED` and nothing is changed. The order: the session (401, or 403 `FORBIDDEN` for a suspended or closed account), then the body and the Idempotency-Key header (an invalid one is 422 `VALIDATION` with or without the consent), then the consent (403 `CONSENT_REQUIRED`), then the rate limit (429, the `/me/*` writes' bucket, opt-outs too); a reused Idempotency-Key (422) is checked last, inside the write.
+         * @description A patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` (one or more of them, each `false`, nothing else in the body) works without the current consent: withdrawing is never gated. Turning off one that is already off passes too. Any other patch (`locale`, `homeChecklistHidden` either way, or any of them `true`) needs the current consent, else 403 `CONSENT_REQUIRED` and nothing is changed. The order: the session (401, or 403 `FORBIDDEN` for a suspended or closed account), then the body and the Idempotency-Key header (an invalid one is 422 `VALIDATION` with or without the consent), then the consent (403 `CONSENT_REQUIRED`), then the rate limit (429, the `/me/*` writes' bucket, opt-outs too); a reused Idempotency-Key (422) is checked last, inside the write.
          */
         patch: {
             parameters: {
@@ -945,7 +945,7 @@ export interface paths {
                     };
                 };
                 401: components["responses"]["Unauthenticated"];
-                /** @description CONSENT_REQUIRED: the patch isn't an opt-out only (`locale`, or a switch turned on) and the user hasn't accepted the current rules; checked after the body (an invalid body is 422 first), nothing changed. Show the rules screen as the consent gate says, then send it again. | FORBIDDEN: the account is suspended or closed (checked first). */
+                /** @description CONSENT_REQUIRED: the patch isn't an opt-out only (`locale`, `homeChecklistHidden`, or a switch turned on) and the user hasn't accepted the current rules; checked after the body (an invalid body is 422 first), nothing changed. Show the rules screen as the consent gate says, then send it again. | FORBIDDEN: the account is suspended or closed (checked first). */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4301,11 +4301,11 @@ export interface components {
             /** @description Opt-in; default false. On: others see the last 2 digits; off: "Verified · number hidden". */
             showMaskedPhone: boolean;
             remindersEnabled: boolean;
-            /** @description Drop-start SMS reminders (one, 15 minutes before a drop you joined): set by sign-up's switch, on by default for other new accounts (B22e) */
+            /** @description SMS notices: the drop-start reminder (one, 15 minutes before a drop you joined), and the result and cancel notices that aren't about money or a win (a drop you lost; a drop that ended without a winner; a drop postponed or cancelled with nothing to refund). Money and win notices go by SMS whatever it says; new-drop alerts follow `newDropAlerts`. Set by sign-up's switch; since 0.13.29 on by default for an account made any other way (the telebirr login). An account made before 0.13.29 keeps its value. */
             smsReminders: boolean;
             newDropAlerts: boolean;
-            /** @description The user closed Home's "Get started" checklist */
-            homeChecklistHidden?: boolean;
+            /** @description The user closed Home's "Get started" checklist (`Me.onboarding.checklistHidden`). false for a new account. Changing it needs the current consent, like `locale`: it isn't an opt-out. */
+            homeChecklistHidden: boolean;
         };
         PreferencesPatch: {
             /** @enum {string} */
@@ -4371,14 +4371,18 @@ export interface components {
              * @description Deprecated (0.13.0, paid bids only): always 0 (0.13.2)
              */
             freeTokens: number;
-            stats?: {
+            /** @description Your own counts (the Me tab), read with the rest of this answer. Never another player's. */
+            stats: {
+                /** @description Drops you joined: each registration, a refunded one included (the drop was cancelled or postponed). Leaving a drop before it starts removes it. */
                 dropsJoined: number;
+                /** @description Prizes you won, a forfeited one included (as `GET /winners` lists them) */
                 wins: number;
-                /** @description This Addis Ababa month */
+                /** @description Of `wins`, those whose drop closed in this Addis Ababa calendar month (UTC+3), by the server's clock at this answer */
                 monthWins: number;
             };
             /** @description Home's 2-step "Get started" (O42) */
-            onboarding?: {
+            onboarding: {
+                /** @description You joined a drop: `stats.dropsJoined` > 0 */
                 dropJoined: boolean;
                 /** @description = preferences.homeChecklistHidden */
                 checklistHidden: boolean;
