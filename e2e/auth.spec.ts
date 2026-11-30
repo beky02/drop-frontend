@@ -10,6 +10,7 @@ import {
   reachCodeState,
   reachLoginState,
   reachSignupState,
+  inMinutes,
 } from "./auth";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
@@ -145,10 +146,8 @@ for (const locale of LOCALES) {
         window.__dropMocks!.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 }),
       );
       await page.getByRole("button", { name: copy.send }).click();
-      const [before, after] = copy.phRateLimited.split("{time}") as [string, string];
-      await expect(
-        page.getByText(`${before}40:00${after}`).or(page.getByText(`${before}39:59${after}`)),
-      ).toBeVisible();
+      // 40 minutes (F48b: the owner's "use minutes"), never a clock.
+      await expect(page.getByText(inMinutes(copy.phRateLimited, 40))).toBeVisible();
       await expect(page.getByRole("button", { name: copy.send })).toHaveAttribute(
         "aria-disabled",
         "true",
