@@ -1,7 +1,7 @@
 ---
 id: F47b
 title: "The real-backend smoke for 0.13.29: Me's stats, Home's Get started and Don't show on drop-backend"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 30 Nov 2026: F47's smoke step, after F44 (both edit the smoke)
 depends_on: [F47, F44]
 backend: [B22e]
