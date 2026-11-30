@@ -95,7 +95,8 @@ async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
   const copy = MESSAGES[locale];
   // The page's clock at noon Addis (F42; F39's midnight flake): the fixture's rows are placed relative to now, so just
   // after midnight the live drop's bids #1–4 fell on both sides of it and H2 folded them as two days.
-  await page.clock.setFixedTime(ADDIS_NOON());
+  const noon = ADDIS_NOON(); // once, for the clock and the rows alike (review Q10)
+  await page.clock.setFixedTime(noon);
   await prepare(page, locale, state === "offline" ? "ledger:NETWORK" : null);
   const query =
     state === "entry"
@@ -113,7 +114,7 @@ async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
   await page.goto(`/me/transactions/${query}`);
   await held.held();
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
-  const rows = state === "empty" ? [] : refunds(8500, ADDIS_NOON());
+  const rows = state === "empty" ? [] : refunds(8500, noon);
   await page.evaluate(
     ({ rows, empty }) => {
       const db = window.__dropMocks!.db;

@@ -506,8 +506,9 @@ describe("Me on 0.13.26 (B22d; F30e)", () => {
       expect(bad.response.status).toBe(422);
       expect(bad.error).toMatchObject({ code: "VALIDATION" });
       expect(JSON.stringify(bad.error)).not.toMatch(/already used/);
-      // A good body still replays the stored answer.
+      // A good body still replays the stored answer (review Q6: the log says it was a replay, not a fresh run).
       expect((await send({ newDropAlerts: true })).response.status).toBe(200);
+      expect(mock.log.at(-1)).toMatchObject({ op: "PATCH /me/preferences", replayed: true });
     });
 
     it("an invalid body is 422 VALIDATION with or without the consent (the body is checked first)", async () => {

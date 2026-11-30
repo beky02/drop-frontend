@@ -278,6 +278,61 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     expect(card('LG 55" TV').textContent).toContain(`1 ${after}`);
   });
 
+  // F42 (spec S5, money M3): every line takes the singular, and Amharic's count reads the approved words at 2 and on a
+  // cancelled row too.
+  it("won and forfeited rows say 1 bid; in Amharic 2 bids and a cancelled row read the approved words", async () => {
+    const won1 = await open("tab=finished", (mock) => {
+      mock.db.myDrops[won]!.bidsUsed = 1;
+    });
+    expect(within(card("Galaxy A17")).getByText(/^Won with 1 bid ·/)).toBeInTheDocument();
+    won1.view.unmount();
+    const forfeit1 = await open("tab=finished", (mock) => {
+      mock.db.drops[won]!.status = "FORFEITED";
+      mock.db.myDrops[won]!.bidsUsed = 1;
+    });
+    expect(within(card("Galaxy A17")).getByText(/^You made 1 bid ·/)).toBeInTheDocument();
+    forfeit1.view.unmount();
+    // The words after the count, as the approved am lines write them (read, never retyped).
+    const lostWords = /\{bids, plural, other \{#\}\} ([^·]+?) ·/.exec(myDropsCopy.am.lostLine)![1]!;
+    const backWords = /\{bids, plural, other \{#\}\} (\S+ \S+)/.exec(
+      myDropsCopy.am.cancelledLine,
+    )![1]!;
+    const lost2 = await open(
+      "tab=finished",
+      (mock) => {
+        mock.db.myDrops[lost]!.bidsUsed = 2;
+      },
+      undefined,
+      true,
+      0,
+      "am",
+    );
+    expect(card('LG 55" TV').textContent).toContain(`2 ${lostWords}`);
+    lost2.view.unmount();
+    await open(
+      "tab=finished",
+      (mock) => {
+        delete mock.db.myDrops[won];
+        delete mock.db.myDrops[lost];
+        const cancelled = FIXTURE_IDS.cancelled;
+        mock.db.myDrops[cancelled] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: 1000,
+          bidsUsed: 1,
+          spentSantim: 1200,
+        };
+        mock.db.results[cancelled]!.refundedSantim = 1500;
+      },
+      undefined,
+      true,
+      0,
+      "am",
+    );
+    expect(document.body.textContent).toContain(`1 ${backWords}`);
+    // The owner's change: the cancelled line's noun is the lost line's singular one (no plural after a count).
+    expect(backWords.split(" ")[0]).toBe(lostWords.split(" ")[0]);
+  });
+
   it("the amounts are the row's: a different spend is on the line", async () => {
     await open("tab=finished", (mock) => {
       mock.db.myDrops[won]!.spentSantim = 4100;

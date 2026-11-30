@@ -207,14 +207,18 @@ describe("changing the locale (AC 5)", () => {
   it("a busy 503 is sent again once with the same key after its Retry-After", async () => {
     await open();
     await meAnswered();
-    mock.use("preferences:INTERNAL", { once: true, retryAfterS: 1 });
+    // 3 s: longer than TanStack's own first retry delay (1 s), so only the Retry-After explains the wait (review Q5).
+    mock.use("preferences:INTERNAL", { once: true, retryAfterS: 3 });
     fireEvent.click(screen.getByRole("button", { name: "en" }));
-    await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 4000 });
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    expect(patches()).toHaveLength(1);
+    await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 6000 });
     const [first, second] = patches();
     expect(first?.status).toBe(503);
     expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
     expect(mock.db.me.preferences.locale).toBe("en");
-  });
+  }, 15_000);
 
   it("survives a reload: the next page load paints it from the cache and /me confirms it", async () => {
     const storage = memoryStorage();

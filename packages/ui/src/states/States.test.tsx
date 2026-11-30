@@ -18,7 +18,8 @@ function closedRow(): { en: string; am: string } {
   const row = doc
     .split("\n")
     .find((line) => line.startsWith("| `states.closedBody` (States board) |"));
-  const [, en, am] = row!
+  if (!row) throw new Error("docs/v2/money-copy.md has no `states.closedBody` (States board) row");
+  const [, en, am] = row
     .split("|")
     .slice(1)
     .map((cell) => cell.trim());
@@ -268,7 +269,9 @@ describe("States", () => {
     it("its title and body; Watch live and See upcoming drops call back", () => {
       const onWatch = vi.fn();
       const onUpcoming = vi.fn();
-      renderIntl(<States state="joinClosed" onWatch={onWatch} onUpcoming={onUpcoming} />);
+      renderIntl(
+        <States state="joinClosed" nothingCharged onWatch={onWatch} onUpcoming={onUpcoming} />,
+      );
       expect(screen.getByRole("heading", { name: "Joining has closed" })).toBeInTheDocument();
       expect(screen.getByText(closedRow().en)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Watch live" }));
@@ -281,12 +284,24 @@ describe("States", () => {
   it("G5's body is money-copy.md's approved line, en and am, as written there (F42; never \"you can watch\")", () => {
     const { en, am } = closedRow();
     expect(en).toBe("This drop ended before you joined, so nothing was charged.");
-    const view = renderIntl(<States state="joinClosed" onWatch={() => {}} onUpcoming={() => {}} />);
+    const view = renderIntl(
+      <States state="joinClosed" nothingCharged onWatch={() => {}} onUpcoming={() => {}} />,
+    );
     expect(screen.getByText(en)).toBeInTheDocument();
     view.unmount();
-    renderIntl(<States state="joinClosed" onWatch={() => {}} onUpcoming={() => {}} />, "am");
+    renderIntl(
+      <States state="joinClosed" nothingCharged onWatch={() => {}} onUpcoming={() => {}} />,
+      "am",
+    );
     expect(screen.getByText(am)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/መመልከት ይችላሉ/);
+  });
+
+  it("G5 without the caller's word on the charge says nothing about it: no body (F42, money review M1)", () => {
+    renderIntl(<States state="joinClosed" onWatch={() => {}} onUpcoming={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Joining has closed" })).toBeInTheDocument();
+    expect(screen.queryByText(closedRow().en)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/charged/);
   });
 
   describe("G6 on a break", () => {

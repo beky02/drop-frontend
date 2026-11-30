@@ -109,6 +109,11 @@ luck, jackpot, win big.
   phase 1's empty history reads `transactions.emptyBodyDemo` "Entry fees, bids and refunds will show up here." (Amharic
   derived by script from the existing line, to the native review); H1 shows `money.demoLow` on the same condition as Me's
   `meSmartButton.demoLow` (no new rule).
+- **30 Nov 2026, the owner (F42, via the PM):** the singular of `myDrops.wonLine`, `lostLine`, `cancelledLine` and
+  `forfeitLine`: en "1 bid" / "2 bids" (an ICU plural, the rows' words otherwise unchanged); am keeps the noun singular
+  after any count, so only `cancelledLine`'s noun changes (to `lostLine`'s, copied by script; checked by machine), and
+  the count takes the plural placeholder (am to the native review). `states.closedBody` takes its row's existing line
+  (the States board's), shown only when the caller vouches that nothing was charged.
 
 ## 1. Join sheet (C2) and You're in (C4)
 

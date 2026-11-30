@@ -15,8 +15,8 @@ order, and My drops' singular lines once the owner approves them.
 ## Doc conflicts and decisions
 - **D1 The resend (spec vs code, the lead):** the spec says "through `resendKeyedWrite`, like Me's preferences"; Me
   uses `resendAfterWait` + `keyedWriteResendDelayMs` (`retry.ts`: a preference's lost answer is the user's to resend).
-  The three callers follow Me. Home's error path also keeps the key after a busy 503 (its `onError` reset used the
-  429-only predicate: a Try again after a busy 503 would have sent a new key, rule 5).
+  The three callers follow Me. Home's error path keeps the key for any unknown outcome: its old second clause (the
+  429-only predicate) was redundant with `isOutcomeUnknown`, so it is simplified, behaviour unchanged (money review M2).
 - **D2 The red case for the style CSP (the lead):** React writes styles after load through the CSSOM, which
   `style-src-attr` doesn't govern; only an attribute in the exported HTML is blocked. So the proof is (a) no ` style=`
   in any page of the fresh live `out/`, and (b) a page served with a `style` attribute put into its HTML reports a
@@ -82,7 +82,9 @@ order, and My drops' singular lines once the owner approves them.
 - **Outside the spec's `owns`:** `apps/miniapp/src/features/home/home-data.ts` and `home-checklist.test.tsx` (Home's
   "Don't show" lives there, not in `get-started.tsx`); `apps/miniapp/src/features/locale/locale.test.tsx` and the
   SMS-reminders test (each caller's busy test); `apps/miniapp/src/lib/public-links.test.ts` (removed with it);
-  `packages/api/src/mocks/areas/me/handlers.ts` and its test (registers the preferences checks); `e2e/live-room.ts`
+  `packages/api/src/mocks/areas/me/handlers.ts` and its test (registers the preferences checks);
+  `packages/api/src/mocks/index.ts` and `areas/areas.test.ts` (the context's new `before` map: spec review S3);
+  `packages/i18n/src/date-line.test.tsx` (the no-break's expectations); `e2e/live-room.ts`
   (the stuck state); `packages/i18n` tests and feature tests whose date text gains the no-break (if any).
 
 ## Acceptance criteria → tests

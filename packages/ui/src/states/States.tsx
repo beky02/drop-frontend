@@ -57,8 +57,12 @@ export type StatesProps =
       /** Where focus goes on close when what opened the sheet is gone (`Sheet`'s `returnFocus`). */
       returnFocus?: () => HTMLElement | null | undefined;
     }
-  /** G5: joining closed — watch instead, or other drops. */
-  | { state: "joinClosed"; onWatch: () => void; onUpcoming: () => void }
+  /**
+   * G5: joining closed — watch instead, or other drops. Its body says nothing was charged (money-copy.md's line), so it
+   * shows only when the caller vouches for it (`nothingCharged`: no earlier send of the same tap may have charged, as
+   * V2 Detail's `saysNothingCharged`; F42, money review M1); otherwise the state has no body.
+   */
+  | { state: "joinClosed"; onWatch: () => void; onUpcoming: () => void; nothingCharged?: boolean }
   /**
    * G6: on a break until `breakUntil` (ISO): `/me.breakUntil` or the `ON_BREAK` problem's; for `EXCLUDED`,
    * `/me.excludedUntil`. `null` (or a date that doesn't parse) shows the state without its end. With a server clock
@@ -154,7 +158,8 @@ export function StateFrame({
   icon: ReactNode;
   tone: keyof typeof TONES;
   title: ReactNode;
-  body: ReactNode;
+  /** Left out, the state has no body line (G5 without its caller's word on the charge). */
+  body?: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
   /** Take focus on the title when mounted (a state that replaces what had focus). */
@@ -176,7 +181,9 @@ export function StateFrame({
       >
         {title}
       </h2>
-      <p className="mt-3 text-v2-para text-balance text-text-2">{body}</p>
+      {body === undefined ? null : (
+        <p className="mt-3 text-v2-para text-balance text-text-2">{body}</p>
+      )}
       {children}
       {actions ? (
         <div className={cx("flex w-full flex-col gap-1", children ? "mt-3" : "mt-5")}>
@@ -341,14 +348,14 @@ function PaymentFailed({
   );
 }
 
-function JoinClosed({ onWatch, onUpcoming }: Props<"joinClosed">) {
+function JoinClosed({ onWatch, onUpcoming, nothingCharged = false }: Props<"joinClosed">) {
   const t = useT("states");
   return (
     <StateFrame
       icon={<LockIcon className={BIG_ICON} />}
       tone="neutral"
       title={t("closedTitle")}
-      body={t("closedBody")}
+      body={nothingCharged ? t("closedBody") : undefined}
       actions={
         <>
           <Button onClick={onWatch}>{t("watch")}</Button>

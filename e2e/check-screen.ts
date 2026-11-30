@@ -271,10 +271,15 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
   /** A box a fixed descendant is positioned in, as it is in the viewport otherwise (transform, filter, contain…). */
   const holdsFixed = (s: CSSStyleDeclaration) =>
     s.transform !== "none" ||
+    // Tailwind v4 writes its transforms as the separate properties: each holds a fixed descendant too (review Q1).
+    s.translate !== "none" ||
+    s.rotate !== "none" ||
+    s.scale !== "none" ||
     s.filter !== "none" ||
+    s.backdropFilter !== "none" ||
     s.perspective !== "none" ||
     /paint|layout|strict|content/.test(s.contain) ||
-    /transform|perspective|filter/.test(s.willChange);
+    /transform|translate|rotate|scale|perspective|filter/.test(s.willChange);
   /**
    * Whether `box`'s clip reaches a positioned element (absolute or fixed): it does only when `box` or a box inside it is
    * the element's containing block (an absolute one's nearest positioned ancestor; a fixed one's transformed one).
@@ -291,7 +296,8 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
     return false;
   };
   const reported = new Set<Text | Element>();
-  for (const box of seen) {
+  // Innermost clips first, so a text is named with the box that cuts it, not the page's outer clip (review Q4).
+  for (const box of [...seen].reverse()) {
     const style = getComputedStyle(box);
     const [clipX, clipY] = [clips(style.overflowX), clips(style.overflowY)];
     // `overflow` doesn't apply to an inline box (its computed value still says hidden, and its client box is 0 wide).
@@ -312,12 +318,14 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
      * positioned where the box's clip doesn't reach (F42, F39 review Q4).
      */
     const judged = (node: Text): Element | Text | null => {
+      let scroller: Element | null = null;
       for (let up = node.parentElement; up && up !== box; up = up.parentElement) {
         const s = getComputedStyle(up);
+        // Anything positioned out of the box's reach takes the text (and a scroller inside it) along (review Q2).
         if (/absolute|fixed/.test(s.position) && !clippedBy(up, box)) return null;
-        if (/auto|scroll/.test(s.overflowX + s.overflowY)) return up;
+        if (!scroller && /auto|scroll/.test(s.overflowX + s.overflowY)) scroller = up;
       }
-      return node;
+      return scroller ?? node;
     };
     for (const node of textNodes(box)) {
       const subject = judged(node);

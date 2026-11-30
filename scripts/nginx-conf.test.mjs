@@ -8,6 +8,7 @@ import {
   checkEnv,
   hashSource,
   inlineScripts,
+  inlineStyled,
   mapLines,
   render,
   scriptHashes,
@@ -207,6 +208,26 @@ describe("the rendered conf", () => {
       }
     }
     expect(() => conf()).not.toThrow();
+  });
+
+  it("a page with an inline style (a style attribute or a <style>) is refused: the CSP would block it (F42 SEC1)", () => {
+    for (const [file, html] of [
+      [
+        join("drop", "index.html"),
+        '<div style="color:red"><script>self.__next_f.push([1])</script></div>',
+      ],
+      ["404.html", "<style>p{}</style><p>Not found</p>"],
+    ]) {
+      const before = readFileSync(join(out, file), "utf8");
+      writeFileSync(join(out, file), html);
+      try {
+        expect(inlineStyled(out), file).toEqual([`/${file.split("\\").join("/")}`]);
+        expect(() => conf(), file).toThrow("carry an inline style");
+      } finally {
+        writeFileSync(join(out, file), before);
+      }
+    }
+    expect(inlineStyled(out)).toEqual([]);
   });
 
   it("a page name nginx can't key (a quote, a space or a `$`) is refused, never written into the map", () => {

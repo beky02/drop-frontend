@@ -829,14 +829,19 @@ describe("the Joined sheet", () => {
   // F42 (F41 Q9): the busy answer (503 INTERNAL + Retry-After) goes again once with the tap's key.
   it("a busy 503 on the SMS switch goes again once after its Retry-After, with the same key, and lands", async () => {
     const { joined } = await joinLgTv();
-    mock.use("preferences:INTERNAL", { once: true, retryAfterS: 1 });
+    // 3 s: longer than TanStack's own first retry delay (1 s), so only the Retry-After explains the wait (review Q5).
+    mock.use("preferences:INTERNAL", { once: true, retryAfterS: 3 });
     const sms = await within(joined).findByRole("switch", { name: "Also remind me by SMS" });
+    const sent = () => mock.log.filter((entry) => entry.op === "PATCH /me/preferences");
     fireEvent.click(sms);
-    await waitFor(() => expect(sms).toHaveAttribute("aria-checked", "true"), { timeout: 4000 });
-    const patches = mock.log.filter((entry) => entry.op === "PATCH /me/preferences");
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    expect(sent()).toHaveLength(1);
+    await waitFor(() => expect(sms).toHaveAttribute("aria-checked", "true"), { timeout: 6000 });
+    const patches = sent();
     expect(patches.map((entry) => entry.status)).toEqual([503, 200]);
     expect(patches[1]!.idempotencyKey).toBe(patches[0]!.idempotencyKey);
-  });
+  }, 15_000);
 
   it("the switch shows the saved value until the server answers (busy meanwhile)", async () => {
     let release!: () => void;
