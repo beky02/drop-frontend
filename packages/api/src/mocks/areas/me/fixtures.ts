@@ -43,6 +43,7 @@ export function createFixtures(sample: Sample) {
       remindersEnabled: true,
       smsReminders: false,
       newDropAlerts: false,
+      homeChecklistHidden: false, // 0.13.29 (B22e): required
     },
     limits: {
       dailyLimitSantim: ETB(300),

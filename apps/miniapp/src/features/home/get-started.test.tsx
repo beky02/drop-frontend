@@ -99,8 +99,8 @@ describe("Get started (F26a)", () => {
     expect(card()).toBeNull();
   });
 
-  it("no onboarding from the server (before B22): no card", async () => {
-    delete mock.db.me.onboarding;
+  it("no onboarding from the server (an API before 0.13.29, during a deploy): no card", async () => {
+    delete (mock.db.me as Partial<typeof mock.db.me>).onboarding;
     await open();
     await waitFor(() => expect(screen.getByText("no card")).toBeInTheDocument());
     expect(card()).toBeNull();

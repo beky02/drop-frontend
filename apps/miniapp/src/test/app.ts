@@ -50,7 +50,7 @@ export function bootApp({
   answer?: (path: string, request: Request) => Response | undefined;
   /**
    * The app as the mock build runs it (F26a): what drop-backend hasn't built yet (the contract's marks: `/me/drops`,
-   * `/winners`, `homeChecklistHidden`…) is sent to the mock instead of refused as NOT_AVAILABLE_YET (live mode).
+   * `/winners`…) is sent to the mock instead of refused as NOT_AVAILABLE_YET (live mode).
    */
   mocked?: boolean;
   /**

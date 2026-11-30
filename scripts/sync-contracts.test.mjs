@@ -656,13 +656,20 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
       expect(tables.wsProperties).not.toHaveProperty(key);
     expect(tables.properties).toMatchObject({ "AdminPhase.kind": "B26c" });
     expect(pending.filter((entry) => entry.task === "B26b")).toEqual([]);
-    // 0.13.26 served Me's four fields (B22d part 1): their marks are gone; stats and onboarding read B22e.
-    for (const field of ["phoneMaskedOwn", "verification", "pendingClaim", "handleChangeableAt"])
+    // 0.13.26 served Me's four fields (B22d part 1) and 0.13.29 the rest (B22e: stats, onboarding, the checklist's
+    // preference, the smsReminders default): their marks and pendings are gone (F47).
+    for (const field of [
+      "phoneMaskedOwn",
+      "verification",
+      "pendingClaim",
+      "handleChangeableAt",
+      "stats",
+      "onboarding",
+    ])
       expect(tables.properties).not.toHaveProperty(`Me.${field}`);
-    expect(tables.properties).toMatchObject({ "Me.stats": "B22e", "Me.onboarding": "B22e" });
-    // Its two pendings went (the opt-outs without consent); `Preferences`' smsReminders default reads B22e (review C3).
-    expect(pending.filter((entry) => entry.task === "B22d")).toEqual([]);
-    expect(pending).toContainEqual(expect.objectContaining({ at: "Preferences", task: "B22e" }));
+    for (const key of ["Preferences.homeChecklistHidden", "PreferencesPatch.homeChecklistHidden"])
+      expect(tables.properties).not.toHaveProperty(key);
+    expect(pending.filter((entry) => ["B22d", "B22e"].includes(entry.task))).toEqual([]);
     expect(tables.operations).not.toHaveProperty("PATCH /me/handle");
     expect(tables.operations).not.toHaveProperty("GET /winners");
     // 0.13.15 served the lobby (B21a): no WS message is marked. 0.13.17 served the pause's fields (B21b) and 0.13.18
@@ -677,7 +684,7 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     const generated = evaluate(committed);
     expect(generated.NOT_IMPLEMENTED).toEqual(tables);
     expect(generated.PENDING).toEqual(pending);
-    // F22c C1: a `$ref`'d body's component, so its marked fields gate the operation (PreferencesPatch, B22e).
+    // F22c C1: a `$ref`'d body's component, so its marked fields would gate the operation (none since 0.13.29).
     expect(generated.REQUEST_BODY_SCHEMAS).toMatchObject({
       "PATCH /me/preferences": "PreferencesPatch",
     });
