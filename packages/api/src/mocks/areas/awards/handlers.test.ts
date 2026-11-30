@@ -128,4 +128,28 @@ describe("PUT /awards/{dropId}/photo-consent (mock, B23c)", () => {
     }
     expect((await read()).showDeliveryPhoto).toBe(false);
   });
+
+  // 0.13.30 (B23c): the server's order ahead of the key: the body, then the consent for `show: true` only.
+  const refusal = (body: unknown) =>
+    put(body).then(
+      () => null,
+      (error: unknown) => toProblem(error).code,
+    );
+
+  it("show: true while the rules wait is 403 CONSENT_REQUIRED, and nothing changes (0.13.30)", async () => {
+    mock.db.me.consentVersion = null;
+    expect(await refusal({ show: true })).toBe("CONSENT_REQUIRED");
+    expect((await read()).showDeliveryPhoto).toBe(false);
+  });
+
+  it("show: false is never gated behind the consent: the withdrawal goes through (0.13.30)", async () => {
+    expect((await put({ show: true })).showDeliveryPhoto).toBe(true);
+    mock.db.me.consentVersion = null;
+    expect((await put({ show: false })).showDeliveryPhoto).toBe(false);
+  });
+
+  it("a bad body is 422 before the consent: the body first, as the server orders them (0.13.30)", async () => {
+    mock.db.me.consentVersion = null;
+    expect(await refusal({ show: "yes" })).toBe("VALIDATION");
+  });
 });

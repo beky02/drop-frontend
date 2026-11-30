@@ -95,6 +95,8 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F44 | security, live-clock, money, quality, spec, contract | MAJOR Q1/SEC1 (the dev CA's trust leaked into the budgets config through its import) | `a5358b19`, `7ce32ccc` on `task/F44-room-over-wss` (merged 172c7d2), each proven red then green; not re-reviewed. Re-review: security on `e2e/smoke-dev-ca.setup.ts` and `e2e/dev-ca-scope.test.ts` (the CA's scope, loopback-only names), money on the smoke's room bids |
 | F47 | spec, quality, contract, design-match, security | MINORs only (SEC1 the consent rule pinned for the checklist, C1/C2, Q1/Q2/Q4/Q5, S1/S2) | `15e33b42`, `8a3985c8`, `f8a5d457` on `task/F47-sync-0-13-29` (merged c79bf75), each proven red then green; not re-reviewed. Re-review: security on "Don't show"'s consent path, contract on the mock's stats and onboarding |
 | F48 | security, quality, spec, contract, design-match | MINORs only (Q1 MAJOR rejected with its contract source: the 503 voids the last code) | `9966a1e2` on `task/F48-sms-long-wait` (merged 5e42d03), each proven red then green; not re-reviewed. Re-review: security on A2/A3's 503 waits (no tap loop on the SMS budget) |
+| F47b | spec, quality, contract, security | quality MAJORs Q1 (step B's absence check before the page's `/me` answered), Q2 (no monthWins case across the Addis/UTC month) | `5329712e`, `60819528` on `task/F47b-smoke-0-13-29` (merged 8695f7c), each proven red then green; not re-reviewed. Re-review: quality on the smoke's 0.13.29 steps, contract on the mock's monthWins and onboarding |
+| F50 | contract, security, quality, spec, design-match | MINORs only | `83336a34` on `task/F50-sync-0-13-30` (merged 678bd45), each proven red then green; not re-reviewed. Re-review: security on H6's switch (consent on, never on off) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -268,6 +270,13 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
+- [ ] **→ [F51](F51/spec.md): sync 0.13.31** (drop-backend main daffd9f, B23b, no migration): `MyDropState.bids` required (the
+  caller's own receipts, oldest first, at most 10; `[]` when not registered); request 017 answered in full. After F50's
+  0.13.30. Next on drop-backend: B25 (admin postpone, no funding gate, migration 0023; the owner has a policy question).
+- [x] **→ [F50](F50/spec.md): sync 0.13.30** (done, merged 678bd45) (drop-backend main fce2cd9, B23c part 1, migration 0022): `PUT /awards/{dropId}/photo-consent
+  {show}` built (show: true needs consent, false never); `Claim.showDeliveryPhoto` and `Winner.deliveryStatus`
+  (`DELIVERED | null`) required; request 022 answered "B: DELIVERED only"; `deliveryPhotoUrl` null until B23f (the
+  owner's answer on where DROP's media lives). Next on drop-backend: B23b (bid receipts), then B25.
 - [x] **→ [F47](F47/spec.md): sync 0.13.29** (done, merged c79bf75; the smoke step → [F47b](F47b/spec.md)) (drop-backend main ee72fc5, B22e): `Me.stats {dropsJoined, wins, monthWins}` and
   `Me.onboarding {dropJoined, checklistHidden}` required; `Preferences.homeChecklistHidden` (patch needs consent: 403
   `CONSENT_REQUIRED`); `smsReminders` on by default for accounts not made by phone sign-up. Not breaking. Next on
@@ -681,6 +690,15 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F50's follow-ups (30 Nov 2026, `docs/tasks/F50/report.md`):** SEC1, the owner's call: the withdrawal controls (H6
+  off, the masked-phone opt-out) reachable while the rules wait, before B23f; the mock's claim routes replay the
+  personal fields and `showDeliveryPhoto` as they are now (C1); the mock answers a same-key request in flight with 503
+  at once; retire the two 0.13.30 fallbacks once every API runs 0.13.30 (Q4); the pill unproven on drop-backend while
+  its dev `PRIZE_FULFILLMENT_ENABLED` is off (drop-backend's call); **the smoke's F34c fails on any drop-backend at
+  0.13.31** (Help's report replay without the receipts' ids: F51 fixes it; run the smoke with `--grep-invert F34c` until).
+- [ ] **F47b's follow-ups (30 Nov 2026, `docs/tasks/F47b/report.md`):** one API sign-up helper for step C and F31b's rival
+  (Q6); `e2e/pages.lowend.ts`'s SMS sink reader, the same full-sink fix; the mock's own drop closes counting a win in
+  `stats` (C1); `StoredMe` without `onboarding.dropJoined` (Q7); one Addis-offset helper in the mocks (Q9).
 - [ ] **F48's follow-ups (30 Nov 2026, `docs/tasks/F48/report.md`):** copy for the owner: a minutes form for long waits
   (Amharic "በ1:00:00" reads as a time of day: Ethiopian 1:00 is 7 am), and a line for a code that may still arrive
   (needs drop-backend to tell the 503's meanings apart); A3 after its code request's 503 clears the boxes and the verify

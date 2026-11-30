@@ -637,9 +637,14 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     const { tables, pending } = readMarks(parse(openapi), JSON.parse(ws));
     expect(Object.keys(tables).sort()).toEqual(Object.keys(EMPTY_TABLES).sort());
     // 0.13.8 served the handle rename (B16e): its mark, the last of B16's, is gone. 0.13.10 served GET /winners
-    // (B23a) and 0.13.24 My drops (B22b part 1): their marks are gone too; B23c's photo consent is still marked.
+    // (B23a), 0.13.24 My drops (B22b part 1) and 0.13.30 the photo consent (B23c): their marks are gone too; B25's
+    // postpone is still marked (F50).
     expect(tables.operations).not.toHaveProperty("GET /me/drops");
-    expect(tables.operations).toMatchObject({ "PUT /awards/{dropId}/photo-consent": "B23c" });
+    expect(tables.operations).not.toHaveProperty("PUT /awards/{dropId}/photo-consent");
+    expect(tables.properties).not.toHaveProperty(
+      "PATCH /admin/claims/{dropId} body.publicPhotoUrl",
+    );
+    expect(tables.operations).toMatchObject({ "POST /admin/drops/{dropId}/postpone": "B25" });
     expect(tables.operations).not.toHaveProperty("GET /me/notifications");
     expect(tables.properties).not.toHaveProperty("Me.unreadNotifications");
     // 0.13.21 wrote DROP_STARTING (B22c) and 0.13.27 the inbox's last two (B22f: CLAIM_UPDATE, DEMO_CREDIT): their value

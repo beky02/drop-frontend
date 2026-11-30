@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.29) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.30) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -10,7 +10,6 @@ export const NOT_IMPLEMENTED = {
   /** An operation: `GET /drops/{dropId}/bids`. */
   operations: {
     "POST /admin/drops/{dropId}/postpone": "B25",
-    "PUT /awards/{dropId}/photo-consent": "B23c",
   },
   /** A response: `GET /drops/{dropId}/bids 401`, or a component one: `#/components/responses/Name`. */
   responses: {},
@@ -33,10 +32,8 @@ export const NOT_IMPLEMENTED = {
     "AdminApproval.startAt": "B25",
     "AdminDropRow.postponedFromStartAt": "B25",
     "AdminPhase.kind": "B26c",
-    "Claim.showDeliveryPhoto": "B23c",
     "DropSummary.postponedFromStartAt": "B25",
     "MyDropState.bids": "B23b",
-    "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "B23c",
   },
   /**
    * An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,
@@ -115,7 +112,7 @@ export const PENDING = [
   },
   {
     at: "Winner.deliveryPhotoUrl",
-    task: "B23c",
+    task: "B23f",
     change: "set while the winner consents (PUT /awards/{dropId}/photo-consent)",
   },
   {

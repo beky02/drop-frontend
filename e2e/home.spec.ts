@@ -104,6 +104,7 @@ async function reach(
       if (first) {
         // A first visit: no drop joined yet (review D2), so no Your drops and every card offers to join.
         db.me.onboarding = { dropJoined: false, checklistHidden: false };
+        db.me.stats = { ...db.me.stats, dropsJoined: 0 }; // GET /me derives dropJoined from it (0.13.29; F47b)
         for (const id of Object.keys(db.myDrops)) delete db.myDrops[id];
       }
       if (returning) {
@@ -189,6 +190,34 @@ for (const locale of LOCALES) {
         await checkScreen(page, testInfo, { name: `home-${state}`, locale });
       });
     }
+  });
+}
+
+// F50 (0.13.30, request 022's B: "DELIVERED only"): Recent winners' card with the Delivered pill over its photo (top-left,
+// V2Home), both mock winners' drops FULFILLED while `/winners` is held.
+for (const locale of LOCALES) {
+  test.describe(`V2 Home's delivered winner in ${locale} (F50)`, () => {
+    test.use(screenUse(locale));
+    test(`home-winner-delivered-${locale}`, async ({ page, request }, testInfo) => {
+      const copy = MESSAGES[locale];
+      await liveLobby(page, request, testInfo);
+      await presetLocale(page, locale);
+      const held = await holdRequests(page, "/winners");
+      await page.goto("/");
+      await held.held();
+      await page.waitForFunction(() => window.__dropMocks?.ready === true);
+      await page.evaluate((ids) => {
+        const db = window.__dropMocks!.db;
+        db.results[ids.lost]!.status = "FULFILLED";
+        db.results[ids.won]!.status = "FULFILLED";
+      }, FIXTURE_IDS);
+      await held.release();
+      const region = page.getByRole("region", { name: copy.home.winners });
+      await expect(region.locator("[data-delivered]").first()).toHaveText(copy.home.delivered);
+      await region.scrollIntoViewIfNeeded();
+      await settled(page, locale);
+      await checkScreen(page, testInfo, { name: "home-winner-delivered", locale });
+    });
   });
 }
 

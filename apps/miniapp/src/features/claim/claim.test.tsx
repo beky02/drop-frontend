@@ -3,7 +3,7 @@
 // kept after no answer for the same details. "Change name or phone" shows only while `detailsEditable`. H6's photo switch
 // shows the server's value after the PUT. Each page sends a claim in another status to its own page (plan D1). The full
 // own number shows on H4 and H5 only (rule 9).
-import type { ApiClient } from "@drop/api";
+import type { ApiClient, Schemas } from "@drop/api";
 import { createMockApi, FIXTURE_IDS, OWN_PHONE } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen } from "@testing-library/react";
@@ -406,10 +406,11 @@ describe("H6: the delivery photo (F32b AC 1; plan D7)", () => {
     expect(put[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("live mode before B23c (no showDeliveryPhoto): Coming soon instead of the switch", async () => {
+  it("an API before 0.13.30 (no showDeliveryPhoto): Coming soon instead of the switch (the fallback stays, F50)", async () => {
     await open("/claim/status", (mock) => {
       confirmed("CALLING")(mock);
-      delete mock.db.claims[won]!.showDeliveryPhoto;
+      // Required since 0.13.30; an older API still answers without it (the deploy order).
+      delete (mock.db.claims[won] as Partial<Schemas["Claim"]>).showDeliveryPhoto;
     });
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
@@ -547,6 +548,50 @@ describe("review fixes (F32b)", () => {
       .map((request) => request.idempotencyKey);
     // The failed tap (sent and resent once) and the next one: two keys.
     expect(new Set(keys).size).toBe(2);
+  });
+});
+
+describe("H6's switch on the server (0.13.30, B23c; F50)", () => {
+  const toggle = () => screen.getByRole("switch", { name: /Show my delivery photo/ });
+  const keysSent = (page: Awaited<ReturnType<typeof open>>) =>
+    page.sent
+      .filter((request) => request.path === `/awards/${won}/photo-consent`)
+      .map((request) => request.idempotencyKey);
+
+  it("on while the rules wait: 403 CONSENT_REQUIRED asks for the consent (A1 takes the page, so nothing under the switch), sent once", async () => {
+    const page = await open("/claim/status", confirmed("CALLING"));
+    page.mock.db.me.consentVersion = null; // new rules came out meanwhile
+    fireEvent.click(toggle());
+    await run(1500);
+    expect(page.session.getSnapshot().consentRequired).toBe(true);
+    // The session gate hands the page to A1 (with the way back) and draws nothing meanwhile: no switch, no error line.
+    expect(replace).toHaveBeenCalledWith(expect.stringMatching(/^\/welcome\/?\?next=/));
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(keysSent(page)).toHaveLength(1); // a refusal, never resent
+  });
+
+  it("off while the rules wait: the withdrawal is never gated behind the consent screen", async () => {
+    const page = await open("/claim/status", confirmed("CALLING", { showDeliveryPhoto: true }));
+    page.mock.db.me.consentVersion = null;
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(toggle());
+    await run(1500);
+    expect(page.claim().showDeliveryPhoto).toBe(false);
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+    expect(page.session.getSnapshot().consentRequired).toBe(false);
+  });
+
+  it("a KeyBusy 503 (the same key's first request still running): resent once with the same key, then on", async () => {
+    const page = await open("/claim/status", confirmed("CALLING"));
+    page.use("photoConsent:INTERNAL", { status: 503, retryAfterS: 1, once: true });
+    fireEvent.click(toggle());
+    await run(3000);
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    const keys = keysSent(page);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

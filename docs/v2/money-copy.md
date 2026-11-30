@@ -64,6 +64,11 @@ luck, jackpot, win big.
   any) says what it now covers: `auth.smsLabel` "SMS notices", `auth.smsSub` "A reminder before a drop you joined starts,
   and its result or any change to its time. Wins and money always come by SMS." Amharic drafted by the lane, to the
   native review.
+- **30 Nov 2026, the owner (F48b):** "Yes, use minutes": a sign-in wait of a minute or more reads in minutes, never a
+  clock ("በ1:00:00" read as a time of day: Ethiopian 1:00 is 7 am). `auth.phRateLimited` "Too many codes for now. Try
+  again in {minutes, plural, one {# minute} other {# minutes}}.", `auth.otpLocked` "Too many wrong codes. Try again in
+  {minutes, …}.", `auth.resendIn` "You can ask for a new code in {minutes, …}" (minutes rounded up); under a minute the
+  live countdown stays ("0:45"). Amharic drafted by the lane, to the native review.
 - **29 Nov 2026, the owner (F12c, free entry):** a free entry shows "Free" (`ነፃ`) wherever its fee shows, built by script
   from approved lines (checked by machine): Detail "Join · Free" (`home.joinFree`) and "Join live · Free"
   (`dropCard.joinLive` with `{entry}` → Free), "Joining is free" (`detail.rulesFree`), the cost card "Entry Free · bids …"
