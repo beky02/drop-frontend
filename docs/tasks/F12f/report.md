@@ -62,8 +62,18 @@
 | F40 | S1 (README row), S2 (report sections) | moot (docs; the PM keeps the table) | — | — | quality |
 | F30e | Q6: an unknown claim status degrades to the claim's line; Q7: a claim waiting on DROP outranks Bid back | still fixed | `me/components/smart-button-link.tsx:125-127`; `me/smart-button.ts:75-84` | `me.test.tsx:223`; `smart-button.test.ts:142` | quality |
 
-F12e's row: open (lane A, not merged on 7e10cb4). It joins when F12e merges: main merged first, its reviewers then
-(AC 3). F30e's smoke fixes (SEC1, S2, in `e2e/live-backend.smoke.ts`) are covered there.
+| F12e | Q1 MAJOR: the page budgets check they landed on Home or Detail | still fixed (Home's check also passes signed out: follow-up) | `e2e/pages.lowend.ts:90-108`, `:139` | the budgets run | quality |
+| F12e | Q2 MAJOR (+ live-clock L1, contract C3): the smoke refreshes the token before and after the long waits | still fixed | `e2e/live-backend.smoke.ts:86-110`, `:1365`, `:1404`, `:1587`, `:1602` | the smoke | quality |
+| F12e | Q3 MAJOR: Lighthouse mobile's DevTools throttling figures | still fixed | `e2e/lowend.ts:17-24` | `e2e/lowend.test.ts:8-14` | quality |
+| F12e | Q4, Q7–Q11, Q14; L2–L6 | still fixed (Q9 holds as decided) | `package.json:25`; `scripts/nginx-syntax.mjs:45-53`; `e2e/lowend.ts:50-51`; `e2e/tti.ts:38`, `:53`; `e2e/room.lowend.ts:25-120`; `e2e/live-backend.smoke.ts:1596-1597` | `scripts/nginx-syntax.test.mjs:87-93`; `e2e/tti.test.ts:67-73` | quality |
+| F12e | Q5 (`--require` refuses the test origins), Q6 (no temp dir after a failed render) | code still fixed; **their tests needed Docker → fixed** (this pass, N1: the render and origins check before the Docker check) | `scripts/nginx-syntax.mjs:122-145` | `scripts/nginx-syntax.test.mjs` the CLI cases (red without Docker before, green with and without after) | quality |
+| F12e | Q13: the page budgets re-implement the smoke's session helpers | still open, as decided (follow-up) | `e2e/pages.lowend.ts:26-74` | — | quality |
+| F12e | M1 (exact Join and entry rows, anchored refunds), M2 (the bid back against the ladder, the balance after, spent), M3 (the live join's title; the room beyond its URL), M4/C4 (one body for the bid and its replay) | still fixed | `e2e/live-backend.smoke.ts:600-605`, `:815`, `:860-946`, `:1098-1120`, `:1462-1476` | the smoke | money |
+| F12e | C1 (`GET /admin/drops` without the query), C5 (a nameless claim is 422 NAME_REQUIRED and changes nothing) | still fixed (C5's "changes nothing" check is loose: follow-up) | `e2e/live-backend.smoke.ts:1367`, `:1610-1619` | the smoke | money (contract) |
+| F12e | SEC1 (headers in a failed call's log), SEC2 (predeploy `--release` fails on the local base), SEC3 (random numbers signed up only on this machine), Q5–Q7, the render through `render.mjs` | SEC1, SEC2 (the exact default only: follow-up), Q5–Q7, the render still fixed; **SEC3 held in the smoke only → fixed** (this pass, SEC1-N2: the page budgets lacked the guard its report claimed) | `e2e/local-backend.ts`; `e2e/live-backend.smoke.ts:118`; `e2e/pages.lowend.ts:79`; `scripts/api-mode.mjs:239-244`; `scripts/nginx-syntax.mjs:41-128` | `e2e/local-backend.test.ts` (red before: neither spec used the guard); `scripts/api-mode.test.mjs:376-384`; `scripts/nginx-syntax.test.mjs` | security |
+
+F12e merged on main 4f3bb7b (after this pass began); its row was reviewed on 01d7300 (main merged), as the PM asked
+(AC 3: covered). F30e's smoke fixes (SEC1, S2) hold there too (the smoke's full-number check and the wallet step).
 
 ## Findings (new, from this pass)
 | id | reviewer | severity | summary | decision |
@@ -85,6 +95,11 @@ F12e's row: open (lane A, not merged on 7e10cb4). It joins when F12e merges: mai
 | C1 | contract | MINOR | the phone-account sample keeps `kycLevel: 1` (drop-backend: 0) | follow-up |
 | M1, M2 | money | MINOR | a test title says "Join drop · Free"; the free won result's other rows unpinned | follow-up |
 | S8 | spec | MINOR | the README row's status | the PM's (lane mode) |
+| N1 (F12e) | quality | MAJOR | `nginx-syntax test` skipped before its render: Q5's and Q6's tests passed empty or failed without Docker (`pnpm check` red there) | fixed, 9c4105cb: the render and origins check before the Docker check, the dir removed on the skip; the CLI tests red without Docker before, green with and without after |
+| SEC1-N2 (F12e) | security | MINOR | F12e's SEC3 (sign up only on this machine) was missing from the page budgets, though its report said fixed | fixed, 90adf077: one shared guard (`e2e/local-backend.ts`) in both specs; `local-backend.test.ts` red before |
+| SEC1-N1 (F12e) | security | MINOR | predeploy's `--release` matches only the exact default base; `--require` takes local origins | follow-up |
+| N2–N4 (F12e) | quality | MINOR | the admin tokens can expire during the cancel wait; the ticket wait set up after the URL check; Home's budget check passes signed out | follow-up |
+| N1–N3 (F12e) | money | MINOR | C5's "changes nothing" check loose; a stale comment; H1's balance matched by any text ending in it | follow-up |
 
 Notes: every verdict ran on a7494d2 (main 7e10cb4 + docs); F40's on the same. The fixes (L1, N1, the self-tests) were
 not re-reviewed (one pass), each proven red then green.
@@ -97,3 +112,6 @@ not re-reviewed (one pass), each proven red then green.
 | check-screen.spec "fixed under Tailwind's separate rotate / scale", "fixed under a backdrop filter" | each property's check removed: red |
 | check-screen.spec "a grid-centred button" | the grid branch removed: red (with `text-align:start`; without it the browser's own centring hid it) |
 | check-screen.spec "nested clips: the inner one named" | `.reverse()` removed: red |
+| back.test (the drop-then-replace case: F40 N1) | see above |
+| e2e/local-backend.test.ts "… checks the backend before it signs anyone up" (both specs) | written red first: neither spec used the guard; green with it in both |
+| scripts/nginx-syntax.test.mjs the CLI cases, run without Docker (`PATH` without it) | red before (Q5's and Q6's cases); green after, with and without Docker |
