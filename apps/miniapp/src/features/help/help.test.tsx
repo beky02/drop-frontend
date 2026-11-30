@@ -102,7 +102,8 @@ const myState = (bids: string[] | null) => (path: string) =>
                 acceptedAt: "2026-11-28T09:00:00.000Z",
               })),
             }),
-      } satisfies Schemas["MyDropState"])
+        // `bids: null` is an API before 0.13.31 (a deploy): the shape without the field (F51).
+      } satisfies Omit<Schemas["MyDropState"], "bids"> & { bids?: Schemas["MyBidReceipt"][] })
     : undefined;
 
 describe("I5 Help & support (F34c AC 1)", () => {
