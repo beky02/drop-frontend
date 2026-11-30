@@ -3,6 +3,7 @@ import { MOCK_OTP_CODE, OWN_PHONE } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { messages as authCopy } from "@drop/i18n/messages/auth";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
 import { CodeScreen } from "./code-screen";
@@ -228,11 +229,36 @@ describe("A3 (F33 AC 4)", () => {
     });
     type("000000");
     expect(
-      await screen.findByText(/^Too many wrong codes\. Try again in (2:00|1:59)\.$/),
+      await screen.findByText(/^Too many wrong codes\. Try again in 2 minutes\.$/),
     ).toBeInTheDocument();
     expect(input()).toBeDisabled();
-    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    // Ticking down: its last minute, then the countdown under a minute (F48b, review S1).
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(
+      screen.getByText(/^Too many wrong codes\. Try again in 1 minute\.$/),
+    ).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByText(/^Too many wrong codes\. Try again in 0:59\.$/)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(59_000));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+  });
+
+  it("the lock in Amharic reads in minutes (ደቂቃ), from the messages' own plural (F48b)", async () => {
+    await open(OWN_PHONE, { locale: "am" });
+    // Each wrong code answered by A3 before the next (it clears the field on the 400; review Q4: the screen's answer,
+    // not the mock's log).
+    // The third locks the number and keeps its code on screen: its answer is the lock line below.
+    for (const code of ["000000", "000001"]) {
+      type(code);
+      await waitFor(() => expect(input()).toHaveValue(""));
+    }
+    type("000002");
+    const inMinutes = authCopy.am.otpLocked.replace(
+      /\{minutes, plural, one \{[^}]*\} other \{([^}]*)\}\}/,
+      (_, other: string) => other.replace("#", "10"),
+    );
+    expect(inMinutes).not.toContain("{");
+    expect(await screen.findByText(inMinutes)).toBeInTheDocument();
   });
 
   it("the mock's own lock after the last wrong try", async () => {
@@ -243,15 +269,18 @@ describe("A3 (F33 AC 4)", () => {
     await screen.findByText(/1 try left/);
     type("000002");
     expect(
-      await screen.findByText(/^Too many wrong codes\. Try again in (10:00|9:59)\.$/),
+      await screen.findByText(/^Too many wrong codes\. Try again in 10 minutes\.$/),
     ).toBeInTheDocument();
   });
 
   it("resend only after resendAvailableAt; then Send SMS again asks for a new code; no Call me while voice is off", async () => {
     await open();
-    expect(screen.getByText(/^You can ask for a new code in (1:00|0:59)$/)).toBeInTheDocument();
+    expect(screen.getByText(/^You can ask for a new code in 1 minute$/)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    // Under a minute: the countdown (F48b).
+    expect(screen.getByText(/^You can ask for a new code in 0:59$/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Send SMS again/ })).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    await act(() => vi.advanceTimersByTimeAsync(59_000));
     const again = await screen.findByRole("button", { name: /Send SMS again/ });
     expect(screen.queryByRole("button", { name: /Call me/ })).toBeNull();
     expect(
@@ -271,7 +300,7 @@ describe("A3 (F33 AC 4)", () => {
     mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 });
     fireEvent.click(await screen.findByRole("button", { name: /Send SMS again/ }));
     expect(
-      await screen.findByText(/^Too many codes for now\. Try again in (40:00|39:59)\.$/),
+      await screen.findByText(/^Too many codes for now\. Try again in 40 minutes\.$/),
     ).toBeInTheDocument();
     expect(input()).toBeDisabled();
     expect(screen.getByRole("button", { name: /Verify/ })).toHaveAttribute("aria-disabled", "true");

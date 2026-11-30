@@ -57,6 +57,19 @@ export type SignupStateName = (typeof SIGNUP_STATES)[number];
 export const NEW_NUMBER = "911234567";
 const RIGHT_CODE = "123456";
 
+/**
+ * A sign-in wait's line in whole minutes (F48b), from the message's own ICU plural: never retyped, so the Amharic is
+ * the messages' ("በ10 ደቂቃ").
+ */
+export function inMinutes(message: string, minutes: number): string {
+  const line = message.replace(
+    /\{minutes, plural, one \{([^}]*)\} other \{([^}]*)\}\}/,
+    (_, one: string, other: string) => (minutes === 1 ? one : other).replace("#", String(minutes)),
+  );
+  if (line === message) throw new Error(`no {minutes} plural in "${message}"`);
+  return line;
+}
+
 const phoneField = (page: Page, locale: Locale) =>
   page.getByRole("textbox", { name: MESSAGES[locale].auth.phLabel });
 const codeField = (page: Page) => page.getByRole("textbox");
@@ -101,6 +114,13 @@ export async function reachCodeState(page: Page, locale: Locale, state: CodeStat
   const copy = MESSAGES[locale].auth;
   const hold = state === "filled" ? await holdRequests(page, "/auth/otp/verify") : null;
   await openCode(page, locale);
+  // The resend wait starts at 60 s: "1 minute" for its first second, then the countdown the user sees for the rest
+  // (F48b, review D1). The screens show the countdown.
+  const [before, after] = copy.resendInSeconds.split("{time}") as [string, string];
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await expect(
+    page.getByText(new RegExp(`^${escape(before)}0:5\\d${escape(after)}$`)),
+  ).toBeVisible();
   if (state === "typing") {
     await codeField(page).fill("123");
     return;
@@ -128,7 +148,10 @@ export async function reachCodeState(page: Page, locale: Locale, state: CodeStat
       );
   }
   if (state === "locked")
-    await expect(page.getByRole("status").filter({ hasText: /10:00|9:5\d/ })).toBeVisible();
+    // The mock's lockout (600 s): ten minutes, a line that holds for the whole minute (F48b).
+    await expect(
+      page.getByRole("status").filter({ hasText: inMinutes(copy.otpLocked, 10) }),
+    ).toBeVisible();
 }
 
 export async function reachSignupState(page: Page, locale: Locale, state: SignupStateName) {

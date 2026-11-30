@@ -35,6 +35,7 @@ import {
   signupTokenHolder,
   useLoginState,
   type ServerInstant,
+  useSignInWaitLine,
 } from "./login-state";
 import { offsetOf, timed } from "./timed";
 import { useCountdown } from "./use-countdown";
@@ -88,6 +89,7 @@ export function CodeScreen(deps: LocaleDeps) {
   const api = deps.api ?? appApi;
   const session = deps.session ?? appSession;
   const t = useT("auth");
+  const waitLine = useSignInWaitLine();
   const tt = useT();
   const locale = useLocale() as Locale;
   const router = useRouter();
@@ -204,9 +206,9 @@ export function CodeScreen(deps: LocaleDeps) {
     outcome?.kind === "wrong"
       ? t("cdHelpBad", { triesLeft: outcome.triesLeft })
       : locked
-        ? t("otpLocked", { time: lock.text })
+        ? waitLine("otpLocked", lock.ms)
         : limited
-          ? t("phRateLimited", { time: wait.text })
+          ? waitLine("phRateLimited", wait.ms)
           : expired
             ? t("cdHelpResend")
             : outcome?.kind === "offline"
@@ -306,7 +308,7 @@ export function CodeScreen(deps: LocaleDeps) {
             </>
           ) : !locked && !limited && resend.ms !== null ? (
             <p className="text-body-s text-text-3 tabular-nums">
-              {t("resendIn", { time: resend.text })}
+              {waitLine("resendIn", resend.ms)}
             </p>
           ) : null}
         </div>
