@@ -188,6 +188,13 @@ async function within<T>(
 const noAnswer = () => new ApiError({ code: "NETWORK" });
 
 /**
+ * A sign-in step that got no answer at all: the network's when the device says it is offline (G3, F43c), else the
+ * sign-in error. Only where nothing answered: a server's or the user's answer is never the network's.
+ */
+const noAnswerHere = (): "offline" | "failed" =>
+  typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "failed";
+
+/**
  * The only failed refreshes that didn't use the token, by status, code and media type: the API's own problem+json 429
  * RATE_LIMITED and 503 INTERNAL with Retry-After (contract Sessions).
  */
@@ -302,7 +309,7 @@ export function createSession(options: SessionOptions): Session {
     try {
       bridge = await loadBridge();
     } catch {
-      return "failed";
+      return noAnswerHere(); // a mock build's lazy chunk that didn't load (F43c)
     }
     if (!bridge.isInTelebirr()) return "anonymous";
     let authCode: string;
@@ -313,9 +320,9 @@ export function createSession(options: SessionOptions): Session {
         () => new TelebirrError("failed"), // a code that comes later is dropped, never sent
       );
     } catch (error) {
-      return error instanceof TelebirrError && error.reason === "unavailable"
-        ? "anonymous"
-        : "failed";
+      if (error instanceof TelebirrError && error.reason === "unavailable") return "anonymous";
+      // The user who declined answered; a code that failed or never came is the network's while offline (F43c).
+      return error instanceof TelebirrError && error.reason === "cancelled" ? "failed" : noAnswerHere();
     }
     try {
       const answer = await within(
