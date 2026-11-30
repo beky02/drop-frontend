@@ -163,9 +163,15 @@ for (const locale of LOCALES) {
       });
       await held.release();
       const tile = (href: string) => page.locator(`a[href="${href}"]:has(.tabular-nums)`);
-      await expect(tile("/me/drops/")).toContainText("7");
+      // Exact values and labels (review Q4): "17" or "37" wouldn't pass.
+      await expect(tile("/me/drops/").locator(".tabular-nums")).toHaveText("7");
       await expect(tile("/me/drops/")).toContainText(MESSAGES[locale].me.sDrops);
-      await expect(tile("/me/drops/?tab=finished")).toContainText("3");
+      await expect(tile("/me/drops/?tab=finished").locator(".tabular-nums")).toHaveText("3");
+      const wins =
+        locale === "en"
+          ? "Wins"
+          : MESSAGES[locale].me.sWins.replace(/^.*other \{([^}]*)\}.*$/, "$1");
+      await expect(tile("/me/drops/?tab=finished")).toContainText(wins);
       await checkScreen(page, testInfo, { name: "me-stats", locale });
     });
   });

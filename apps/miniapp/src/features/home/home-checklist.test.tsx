@@ -49,7 +49,8 @@ const keysSent = (sent: { path: string; headers: string }[]) =>
 
 async function open(options: Parameters<typeof openScreen>[1] = {}) {
   mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
-  const screenOpen = await openScreen((deps) => <Slot {...deps} />, { mocked: true, ...options });
+  // As the live build runs it (no mock-build gate): since 0.13.29 nothing marks the patch's field (F47, review Q2).
+  const screenOpen = await openScreen((deps) => <Slot {...deps} />, options);
   expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();
   return screenOpen;
 }
@@ -178,7 +179,14 @@ describe("Don't show on Home (F26a AC2)", () => {
     });
     hide();
     await waitFor(() => expect(keysSent(sent)).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50));
+    // The replayed 200 has landed: the button is no longer busy (review Q1).
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Don't show on Home" })).not.toHaveAttribute(
+        "aria-busy",
+        "true",
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50)); // the tap latch only
     expect(card()).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     act(() => screen.getByRole("button", { name: "Don't show on Home" }).click());

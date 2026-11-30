@@ -199,7 +199,7 @@ describe("Me.stats and Me.onboarding follow the registrations (0.13.29, B22e; F4
       params: { path: { dropId }, header: idempotencyHeader(newIdempotencyKey()) },
     });
 
-  it("a first join counts and ticks onboarding; its replay counts nothing; leaving before the start takes it back", async () => {
+  it("a first join counts and ticks onboarding; joining again (another key) counts nothing; leaving before the start takes it back", async () => {
     for (const id of Object.keys(mock.db.myDrops)) delete mock.db.myDrops[id];
     mock.db.me.stats = { dropsJoined: 0, wins: 0, monthWins: 0 };
     mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
@@ -213,6 +213,16 @@ describe("Me.stats and Me.onboarding follow the registrations (0.13.29, B22e; F4
     expect((await leave(lgTv)).response.status).toBe(204);
     expect((await me()).stats.dropsJoined).toBe(0);
     expect((await me()).onboarding.dropJoined).toBe(false);
+  });
+
+  it("a paid join counts too (the entry booked, then the count)", async () => {
+    for (const id of Object.keys(mock.db.myDrops)) delete mock.db.myDrops[id];
+    mock.db.me.stats = { dropsJoined: 0, wins: 0, monthWins: 0 };
+    mock.db.me.entryFeeAcknowledged = true;
+    expect(mock.db.drops[lgTv]!.entryFeeSantim).toBeGreaterThan(0);
+    expect((await join(lgTv)).status).toBe(201);
+    expect((await me()).stats.dropsJoined).toBe(1);
+    expect((await me()).onboarding.dropJoined).toBe(true);
   });
 
   it("a refused join counts nothing", async () => {
