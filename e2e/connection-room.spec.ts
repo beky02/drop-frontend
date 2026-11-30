@@ -309,20 +309,34 @@ test.describe("the live room loses its connection (F43)", () => {
     await expect(bar(page)).toHaveAttribute("data-state", "back");
     // The server carries the bid out; its answer never reaches the phone (rule 5), and the socket drops with it.
     await page.evaluate(() => window.__dropMocks!.use("bid:LOST", { once: true }));
+    const balance = () => page.evaluate(() => window.__dropMocks!.db.wallet.balanceSantim);
+    const before = await balance();
     await live.refuse(4_000);
     await bar(page).click();
     await live.drop();
-    // The resend's stored 201: placed (#5), never a second bid.
-    await expect(page.getByRole("status").filter({ hasText: /#5/ }).first()).toBeVisible({
+    // The resend's stored 201: "Bid #5 placed." from the server's bidNumber, never a second bid.
+    await expect(
+      page.getByText(copy.live.placedTitle.replace("{n}", "5"), { exact: true }),
+    ).toBeVisible({
       timeout: 20_000,
     });
     const sent = await page.evaluate(() =>
       window
         .__dropMocks!.log.filter((entry) => entry.op === "POST /drops/{dropId}/bids")
-        .map((entry) => ({ key: entry.idempotencyKey, status: entry.status })),
+        .map((entry) => ({
+          key: entry.idempotencyKey,
+          status: entry.status,
+          replayed: entry.replayed,
+        })),
     );
-    expect(sent).toHaveLength(2); // the lost try and its one resend
+    // The lost try (carried out, its 201 stored), then its one resend: the same key, the stored 201 replayed.
+    expect(sent).toMatchObject([
+      { status: 201, replayed: false },
+      { status: 201, replayed: true },
+    ]);
     expect(new Set(sent.map((entry) => entry.key)).size).toBe(1);
+    // One charge: the balance down by bid #5's fee once (the ladder's 1000 santim), and 5 bids used.
+    expect(await balance()).toBe(before - 1000);
     expect(
       await page.evaluate((drop) => window.__dropMocks!.db.myDrops[drop]!.bidsUsed, LIVE_DROP),
     ).toBe(5);
@@ -361,8 +375,14 @@ test.describe("the live room loses its connection (F43)", () => {
     await live.refuse(30_000);
     await bar(page).click();
     await live.drop();
-    // Locked while it waits (never a second tap's worth), then the tap's 15 s window ends with no answer.
+    // Locked while it waits: a second tap sends nothing, and nothing claims placed or the lead (review M2).
+    await page.waitForTimeout(2_000);
+    await bar(page).click({ force: true });
+    await expect(page.getByText(copy.live.placedTitle.replace("{n}", "5"))).toHaveCount(0);
+    await expect(page.locator('[data-tone="leading"]')).toHaveCount(0);
+    // Then the tap's 15 s window ends with no answer.
     await expect(page.getByText(copy.live.unknownTitle)).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByText(copy.live.placedTitle.replace("{n}", "5"))).toHaveCount(0);
     const keys = await page.evaluate(
       () => (window as unknown as { __bidKeys: string[] }).__bidKeys,
     );

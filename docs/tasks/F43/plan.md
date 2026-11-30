@@ -31,9 +31,9 @@ The one fix known before starting is that the room's offline Retry does nothing 
 | frame | route | state | how a test reaches it | screenshot |
 |---|---|---|---|---|
 | States G3 (V2Live) | /drop/live | offline, Retry tapped while offline (busy) | `setOffline(true)` before the first snapshot, tap Try again | connection-room-offline-retrying-{en,am} |
-| V2Live | /drop/live | reconnecting (banner, clock dimmed, Bid off) | `live.drop()` / `setOffline(true)` with the room shown | (exists: live-room-reconnecting) |
-| V2Live | /drop/live | paused during the outage | `reply` a paused snapshot, reconnect | (exists: live-room-paused) |
-| V2Live | /drop/live | replaced (4409) | `live.drop(4409)` | (exists: live-room-replaced) |
+| V2Live | /drop/live | reconnecting (banner, clock dimmed, Bid off) | `live.drop()` / `setOffline(true)` with the room shown | (exists: live-reconnecting) |
+| V2Live | /drop/live | paused during the outage | `reply` a paused snapshot, reconnect | (exists: live-paused) |
+| V2Live | /drop/live | replaced (4409) | `live.drop(4409)` | (exists: live-replaced) |
 | G1 (V2Live) | /drop/live | replaced (4409), Retry tapped while offline (busy) | `live.drop(4409)`, `setOffline(true)`, tap Try again | connection-room-replaced-retrying-{en,am} |
 
 ## Files

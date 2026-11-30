@@ -32,7 +32,7 @@ Each test was run against a mock build with one rule broken, in batches of break
 | room 4b (cancelled during the outage) | batch A: CANCELLED not over for the room (no result page) | red |
 | room 4c (paused during the outage) | batch B: a paused drop's bar isn't paused | red (4d also red: it starts paused) |
 | room 4d (resumed during the outage) | batch D, alone: a fresh LIVE snapshot doesn't clear a held pause | red, the only test red |
-| room 5a (the answer lost) and 5b (no answer at all) | batch A: the resend goes with a new key | red, both (5a: two bids in the mock; 5b: two keys) |
+| room 5a (the answer lost) and 5b (no answer at all) | batch A: the resend goes with a new key | red, both (two keys; 5a's toast or key check, since a second key's bid is refused ALREADY_LEADING in the mock) |
 | room 6a (hidden over 30 s) | batch A: no "outbid while away" toast | red |
 | room 6b (hidden under 30 s) | batch B: hiding closes the socket at once, not after 30 s | red |
 | room 7 en, am (4409) | batch A: 4409 isn't final (the client reconnects by itself); batch C: the offline Try again does nothing | red in both batches |
