@@ -36,8 +36,8 @@
 | AC 1, red | the same subset with the room's fee + 1 ETB | FAIL as meant: "Expected: Bid · ETB 3, Received: Bid · ETB 2", after the gate, the room's socket, the snapshot, the phase word and the leader passed |
 | AC 2 | `pnpm vitest run e2e/dev-ca-scope.test.ts` | PASS (3); red with `ignoreHTTPSErrors` planted in `playwright.config.ts`'s `use` (2 failed) |
 | smoke, full | `make seed-drop`, then `DROP_PORT_BASE=4173 pnpm smoke` (drop-backend main 3b4d352, DEV_TLS=1, at 30cc78b) | PASS: 24 passed, 2 skipped by their existing conditions (the cancel step: no `SMOKE_ADMIN_TOKENS`; F32b: no Seed_05 award on the first page), 5.4 min. Every room step passed (below) |
-| unit + lint + types + golden + i18n | `pnpm check` | (pending) |
-| live build, size | `pnpm build`, `pnpm size` | (pending) |
+| unit + lint + types + golden + i18n | `pnpm check` | PASS (miniapp 1,856, live 237, practice 137, root 251 with `e2e/dev-ca-scope.test.ts`) |
+| live build, size | `pnpm build`, `pnpm size` | PASS, the largest route 284.71 kB (no app code changed) |
 | final | `pnpm verify` | (after review) |
 
 ## Acceptance criteria
