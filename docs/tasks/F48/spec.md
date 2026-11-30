@@ -1,7 +1,7 @@
 ---
 id: F48
 title: "Real SMS (drop-backend B16b): the code request's 503 with a long Retry-After shows the wait on A2 and A3, never a blind retry"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F44 (the PM, 30 Nov 2026)
 depends_on: [F44] # the lane's order only
 backend: [B16b]

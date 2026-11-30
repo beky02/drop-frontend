@@ -173,6 +173,73 @@ describe("A2 (F33 AC 2)", () => {
     await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
   });
 
+  // F48 (drop-backend B16b): real SMS. A spent hourly SMS budget answers the code request's documented 503 with the
+  // rest of its window as Retry-After (up to an hour; nothing sent); a refused send or one with no answer, with 1 s (a
+  // timeout's SMS may still arrive). The code request has no key and is never sent again by itself: the wait shows, Send
+  // code off until it ends.
+  it("503 with a long Retry-After (the SMS budget spent, B16b): the wait, Send code off, nothing sent again meanwhile", async () => {
+    mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 });
+    await open();
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    expect(
+      await screen.findByText(/^Too many codes for now\. Try again in (40:00|39:59)\.$/),
+    ).toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(send());
+    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    expect(requests().map((entry) => entry.status)).toEqual([503]);
+    expect(
+      screen.getByText(/^Too many codes for now\. Try again in (30:00|29:59)\.$/),
+    ).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_800_000));
+    await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
+    expect(requests()).toHaveLength(1);
+  });
+
+  it("503 with an hour's Retry-After: 1:00:00 (core-ts's clock), never a resend on its own", async () => {
+    mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 3600 });
+    await open();
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    expect(
+      await screen.findByText(/^Too many codes for now\. Try again in (1:00:00|59:59)\.$/),
+    ).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(3_600_000));
+    await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
+    expect(requests()).toHaveLength(1);
+  });
+
+  it("503 with a 1 s Retry-After (a send refused, or timed out and perhaps gone): the wait, and no resend by itself", async () => {
+    mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 1 });
+    await open();
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    expect(
+      await screen.findByText(/^Too many codes for now\. Try again in 0:0[01]\.$/),
+    ).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
+    expect(requests()).toHaveLength(1);
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it("503 without Retry-After (not the contract's answer): the generic error, never a wait made up", async () => {
+    await open({
+      answer: (path) =>
+        path === "/auth/otp/request"
+          ? Response.json(
+              { type: "about:blank", title: "Service Unavailable", status: 503, code: "INTERNAL" },
+              { status: 503, headers: { "Content-Type": "application/problem+json" } },
+            )
+          : undefined,
+    });
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    expect(await screen.findByText(/^Something went wrong/)).toBeInTheDocument();
+    expect(screen.queryByText(/Too many codes/)).toBeNull();
+  });
+
   it("429 OTP_LOCKED: the time to lockedUntil on the server's clock, though the phone's is an hour off", async () => {
     const serverNow = Date.now() + 60 * 60_000; // the device runs an hour behind
     await open({
