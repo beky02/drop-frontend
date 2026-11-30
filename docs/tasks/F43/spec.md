@@ -1,23 +1,22 @@
 ---
 id: F43
-title: "Every connection-loss scenario, end to end: what each live screen shows while cut off and how it catches up"
+title: "Every connection-loss scenario in the live room, end to end: what it shows while cut off and how it catches up"
 status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 30 Nov 2026 (the owner: "we have to think every scenarios")
 depends_on: [F12f]
-frames: ["V2Live", "V2Waiting", "V2Detail", "V2Home", "States"]
+frames: ["V2Live", "States"] # the other screens are F43b's (split at the plan, 30 Nov 2026)
 touches_money: true # a bid in flight when the network drops: one key, never charged twice
 touches_live: true
 touches_ui: true # the room's offline Retry feedback; any state a scenario finds missing
 touches_api: false
 touches_security: false
 owns:
-  - e2e/connection*.spec.ts # new: one spec per screen or one file with a describe per screen (the plan picks)
-  - e2e/{live,live-room,wait-room,detail,my-drops}.ts # helpers only (the lead's fix: live-socket.ts and home.ts don't exist)
+  - e2e/connection-room*.spec.ts # new (F43b has e2e/connection-screens.spec.ts)
+  - e2e/{live,live-room}.ts # helpers only (the lead's fix: live-socket.ts doesn't exist)
   - e2e/fake-live-server.test.ts
   - e2e/fake-live-server.ts # new controls the scenarios need (drop, offline, 4409, scripted events during an outage)
   - packages/live/src/testing/** # the fake server's controls, if the e2e server needs them there
-  - apps/miniapp/src/features/live/room-screen.tsx # RoomOffline's Retry, and a scenario's fix only
-  - apps/miniapp/src/features/{wait,drop,drops,join,my-drops}/** # a scenario's fix only, listed in plan.md
+  - apps/miniapp/src/features/live/{room-screen.tsx,room.test.tsx} # RoomOffline's and RoomReplaced's Retry, and a scenario's fix only
   - docs/tasks/F43/**
 ---
 # F43 — Every connection-loss scenario, end to end
@@ -53,12 +52,7 @@ tests (a dropped socket goes stale, then live; leading → outbid → reconnecti
 8. The session expires during a reconnect: the ticket waits for the refresh, then connects; a session that ends → the
    room's sign-in state.
 
-**Other live screens**
-9. Waiting room: the start time passes while cut off → the room once the status is LIVE; a start moved during the
-   outage → the moved banner and the new time.
-10. Detail: the lobby goes stale → the clock dims; a start, pause or end during the outage → a fresh read on reconnect.
-11. Home and Drops cards: each live clock freezes and dims, then resumes; the offline banner.
-12. You're in: the drop starts during the outage → the room (or the waiting room) on reconnect.
+**The other live screens** (scenarios 9–12): [F43b](../F43b/spec.md).
 
 Each scenario that finds a real bug gets its fix in the owning screen, proven red then green, listed in `plan.md`.
 
@@ -71,11 +65,11 @@ Out (do not build here):
   (then the PM's word first); `packages/core-ts`; contract syncs; `apps/admin`.
 
 ## Acceptance criteria
-1. One e2e test per scenario 1–12, each seen failing first where it guards a fix, and the rest proven to fail when the
+1. One e2e test per scenario 1–8, each seen failing first where it guards a fix, and the rest proven to fail when the
    rule it pins is broken (a note per test in `report.md`).
-2. The room's offline Retry gives visible feedback while offline (no new copy unless approved: reuse the existing
-   busy state or `states` lines).
-3. No screen shows "You're leading", "ended" or a running clock without the server's word in any scenario.
+2. The room's offline Retry gives visible feedback while offline, on RoomOffline and RoomReplaced (4409; closes
+   BACKLOG F05g A3), with no new copy unless approved: reuse the existing busy state or `states` lines.
+3. The room never shows "You're leading", "ended" or a running clock without the server's word in any scenario.
 4. `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: live-clock, money (scenario 5), quality, spec,
    design-match for any state that changed.
 

@@ -1,7 +1,7 @@
 # F43 — report (every connection-loss scenario in the live room)
 
 ## Review brief
-- **Split at the plan** (the PM's rule, told 30 Nov). Scenarios 1–8, the room, are here; 9–12 (the waiting room, Detail, the cards, You're in) are F43b (`docs/tasks/F43b/spec.md`, for the PM's board).
+- **Split at the plan** (the PM's rule, told 30 Nov). Scenarios 1–8, the room, are here; 9–12 (the waiting room, Detail, the cards, You're in) are F43b (`docs/tasks/F43b/spec.md`, the PM's, on main).
 - **The fix** (`apps/miniapp/src/features/live/room-screen.tsx`): `useRetryWhenOnline`. Online, the offline screen's and the 4409 screen's "Try again" reload as before. Offline, the tap is heard: the existing busy state ("Please wait…") until `online`. Before, it did nothing (BACKLOG F05g A3). No new copy. Covered by room.test.tsx (both screens, red on main).
 - **The scenarios** (`e2e/connection-room.spec.ts`, 17 tests on the fake live server):
   - 1: the socket drops;
