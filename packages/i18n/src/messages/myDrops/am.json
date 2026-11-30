@@ -25,12 +25,12 @@
   "joinLive": "ቀጥታውን ይቀላቀሉ · {entry}",
   "joinFree": "ይቀላቀሉ · ነፃ",
   "soonH": "የሚመጡ · መግቢያ ተከፍሏል",
-  "wonLine": "በ{bids} ቢድ አሸንፈዋል · ወጪ {spent}",
-  "lostLine": "አሸናፊ፦ {winner} · {bids} ቢድ አድርገዋል · ወጪ {spent}",
+  "wonLine": "በ{bids, plural, other {#}} ቢድ አሸንፈዋል · ወጪ {spent}",
+  "lostLine": "አሸናፊ፦ {winner} · {bids, plural, other {#}} ቢድ አድርገዋል · ወጪ {spent}",
   "cancelledChip": "ተሰርዟል · ተመልሷል",
-  "cancelledLine": "መግቢያና {bids} ቢዶች ተመልሰዋል፦ {refund}",
+  "cancelledLine": "መግቢያና {bids, plural, other {#}} ቢድ ተመልሰዋል፦ {refund}",
   "noWinnerChip": "አሸናፊ የለም",
-  "forfeitLine": "{bids} ቢድ አድርገዋል · ወጪ {spent}",
+  "forfeitLine": "{bids, plural, other {#}} ቢድ አድርገዋል · ወጪ {spent}",
   "more": "ተጨማሪ አሳይ",
   "resultComing": "ጨረታው አልቋል · ውጤቱ በመምጣት ላይ ነው"
 }

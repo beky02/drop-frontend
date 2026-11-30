@@ -38,8 +38,8 @@ On every location (nginx drops inherited `add_header` where a location sets its 
 - `Content-Security-Policy`: `default-src 'self'`; `script-src 'self'` plus the page's own inline scripts as sha256
   hashes (the export inlines up to 9 Next.js scripts per page, new with every build: `render.mjs` reads them from
   `out/` into the conf's `map $uri` block, keyed by the file nginx serves), never `'unsafe-inline'` or
-  `'unsafe-eval'`; `style-src-elem 'self'` and `style-src-attr 'unsafe-inline'` (two pages carry one inline `style`
-  attribute; `style-src 'self' 'unsafe-inline'` is the fallback for a WebView without CSP 3); `img-src 'self'` and the
+  `'unsafe-eval'`; `style-src 'self'` and `style-src-attr 'none'` (its own stylesheets only: no `<style>`, no
+  `style` attribute in any page, F42; React's later style writes go through the CSSOM, which no CSP governs); `img-src 'self'` and the
   image origins; `font-src 'self'` (Inter is self-hosted); `connect-src 'self'` (the route payloads) with the API and
   the socket; `object-src`, `worker-src` and `frame-src 'none'` (no plugin, worker or frame); `base-uri 'none'`;
   `form-action 'none'` (every form is React's: a native post would put its fields in a URL); `frame-ancestors` as

@@ -4,11 +4,11 @@ import {
   idempotencyHeader,
   newIdempotencyKey,
   queryKeys,
-  rateLimitDelayMs,
-  shouldRetryRateLimited,
   unwrap,
   type ApiClient,
   type IdempotencyKey,
+  keyedWriteResendDelayMs,
+  resendAfterWait,
 } from "@drop/api";
 import { localeStore, toAppLocale, type Locale, type LocaleStore } from "@drop/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -58,9 +58,9 @@ export function useChangeLocale({
     // One change at a time: a quick second choice waits for the first to settle, so the server's last write is the
     // user's last tap (review Q5/L6).
     scope: { id: "me-locale" },
-    // A short 429 is sent again with the same key after `Retry-After`, as the switches (review C2).
-    retry: shouldRetryRateLimited,
-    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
+    // A short 429 or the busy 503 goes again once with the same key after its Retry-After, as Me's switches (F41, F42).
+    retry: resendAfterWait,
+    retryDelay: keyedWriteResendDelayMs,
     onSuccess: (preferences, { as, key }) => {
       if (as.current() && latest.current === key) store.setLocale(toAppLocale(preferences.locale));
     },

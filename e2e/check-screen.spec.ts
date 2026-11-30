@@ -175,6 +175,38 @@ test.describe("en (motion on)", () => {
       await page.setContent(html(`<p style="${style}">${LONG}</p>`));
       expect(await failures(page, testInfo), why).toEqual(only("cutoff", `"${LONG.slice(0, 40)}"`));
     }
+    // Positioned text is cut when the clip reaches it (F42, F39 review Q4): an absolute one in a positioned clip, a
+    // fixed one held by a transformed box inside the clip; nested clips report it once.
+    for (const [body, why] of [
+      [
+        `<div style="position:relative;overflow:hidden;width:100px;height:30px"><p style="position:absolute;top:0;left:0;margin:0;white-space:nowrap">${LONG}</p></div>`,
+        "absolute in a positioned clip",
+      ],
+      [
+        `<div style="overflow:hidden;width:100px;height:30px"><div style="transform:translateX(0)"><p style="position:fixed;top:0;left:0;margin:0;white-space:nowrap">${LONG}</p></div></div>`,
+        "fixed under a transform inside the clip",
+      ],
+      [
+        `<div style="overflow:hidden;width:100px;height:30px"><div style="translate:0 0"><p style="position:fixed;top:0;left:0;margin:0;white-space:nowrap">${LONG}</p></div></div>`,
+        "fixed under Tailwind's separate translate inside the clip",
+      ],
+      [
+        `<div style="overflow:hidden;width:120px"><div style="overflow:hidden;width:100px"><p style="white-space:nowrap">${LONG}</p></div></div>`,
+        "nested clips: once",
+      ],
+    ]) {
+      await page.setContent(html(body));
+      expect(await failures(page, testInfo), why).toEqual(only("cutoff", `"${LONG.slice(0, 40)}"`));
+    }
+    // A scroller is the text's to scroll, but the scroller itself can be cut.
+    await page.setContent(
+      html(
+        `<div style="overflow:hidden;width:100px;height:80px"><div tabindex="0" role="region" aria-label="Scroller" style="overflow-x:auto;width:300px;min-height:48px"><p>Fits</p></div></div>`,
+      ),
+    );
+    expect(await failures(page, testInfo), "a scroller wider than its clip").toEqual(
+      only("cutoff", 'aria-label="Scroller"'),
+    );
     for (const [body, why] of [
       [`<p style="width:340px;overflow:hidden;white-space:nowrap">Fits</p>`, "fits"],
       [
@@ -184,6 +216,26 @@ test.describe("en (motion on)", () => {
       [
         `<div style="overflow:hidden;width:100px;height:30px"><p style="position:fixed;top:300px;left:0;white-space:nowrap">${LONG}</p></div>`,
         "fixed",
+      ],
+      // An absolute text in a clip that isn't positioned: positioned by a box outside the clip, which doesn't reach it.
+      [
+        `<div style="overflow:hidden;width:100px;height:30px"><p style="position:absolute;top:300px;left:0;white-space:nowrap">${LONG}</p></div>`,
+        "absolute, held outside the clip",
+      ],
+      // A fixed text whose holder (a transform) is above the clip: the clip doesn't reach it.
+      [
+        `<div style="transform:translateX(0)"><div style="overflow:hidden;width:100px;height:30px"><p style="position:fixed;top:300px;left:0;white-space:nowrap">${LONG}</p></div></div>`,
+        "fixed, held above the clip",
+      ],
+      // An absolute text held by an absolute box inside the clip, itself held outside it: out of reach too.
+      [
+        `<div style="overflow:hidden;width:100px;height:30px"><div style="position:absolute;top:300px;left:0"><p style="position:absolute;top:0;left:0;margin:0;white-space:nowrap">${LONG}</p></div></div>`,
+        "absolute in an absolute box held outside the clip",
+      ],
+      // A scroller inside a fixed panel in a clip: the panel takes it out of the clip's reach (review Q2).
+      [
+        `<div style="overflow:hidden;width:100px;height:30px"><div style="position:fixed;top:300px;left:0;width:300px"><div tabindex="0" role="region" aria-label="Panel list" style="overflow-x:auto;min-height:48px"><p>Fits</p></div></div></div>`,
+        "a scroller in a fixed panel",
       ],
       // `overflow` doesn't apply to an inline box: it cuts nothing (the bid log's "Verified · number hidden").
       [

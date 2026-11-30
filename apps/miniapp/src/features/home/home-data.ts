@@ -8,11 +8,11 @@ import {
   newIdempotencyKey,
   patchPreferences,
   queryKeys,
-  rateLimitDelayMs,
-  shouldRetryRateLimited,
   winnersQuery,
   type ApiClient,
   type IdempotencyKey,
+  keyedWriteResendDelayMs,
+  resendAfterWait,
 } from "@drop/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
@@ -61,16 +61,18 @@ export function useHideChecklist({ api = appApi, session = appSession }: HomeDep
         body: { homeChecklistHidden: true },
         middleware: as.middleware,
       }),
-    retry: shouldRetryRateLimited,
-    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
+    // A short 429 or the busy 503 goes again once with the same key after its Retry-After, as Me's switches (F41, F42).
+    retry: resendAfterWait,
+    retryDelay: keyedWriteResendDelayMs,
     onSuccess: () => {
       key.current = null;
       // Not awaited: the card goes on the 200, not after `/me`'s refetch (review Q5).
       void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     },
     onError: (error) => {
-      // A definite refusal: the next tap is a new action with a new key (review Q6). Unknown outcome or 429: the same.
-      if (!isOutcomeUnknown(error) && !shouldRetryRateLimited(0, error)) key.current = null;
+      // A definite refusal: the next tap is a new action with a new key (review Q6). No answer, a 429 or the busy 503
+      // (any wait): the outcome is unknown, so Try again keeps the key (rule 5).
+      if (!isOutcomeUnknown(error)) key.current = null;
     },
   });
   const hide = () => {

@@ -10,6 +10,7 @@ import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messages as myDropsCopy } from "@drop/i18n/messages/myDrops";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { MyDropsRoute } from "./my-drops-screen";
@@ -56,6 +57,7 @@ async function open(
   api?: (real: ApiClient) => ApiClient,
   mocked = true,
   serverAheadMs = 0,
+  locale: "en" | "am" = "en",
 ) {
   search = new URLSearchParams(query);
   // The server's clock (its `X-Server-Time`) may differ from the phone's.
@@ -68,6 +70,7 @@ async function open(
     mock,
     mocked,
     copy: PAGE_MESSAGES.myDrops,
+    locale,
     route: (deps) => <MyDropsRoute api={api ? api(deps.api) : deps.api} session={deps.session} />,
   });
   await run(300);
@@ -254,8 +257,80 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     expect(within(lostCard).getByRole("link", { name: "See the result ›" })).toBeInTheDocument();
     // The lost row: the winner is the row's leader; 1 bid, ETB 22 spent.
     expect(
-      within(lostCard).getByText("Abel_77 won · you made 1 bids · spent ETB 22"),
+      within(lostCard).getByText("Abel_77 won · you made 1 bid · spent ETB 22"),
     ).toBeInTheDocument();
+  });
+
+  // F42: the owner's singular (30 Nov 2026): one bid reads "bid", two "bids"; Amharic keeps the noun singular after a count.
+  it("one bid is singular, two are plural (en); Amharic says ቢድ after any count", async () => {
+    const lostRow = (bidsUsed: number) => (mock: Mock) => {
+      mock.db.myDrops[lost]!.bidsUsed = bidsUsed;
+    };
+    const first = await open("tab=finished", lostRow(1));
+    expect(within(card('LG 55" TV')).getByText(/you made 1 bid ·/)).toBeInTheDocument();
+    first.view.unmount();
+    const second = await open("tab=finished", lostRow(2));
+    expect(within(card('LG 55" TV')).getByText(/you made 2 bids ·/)).toBeInTheDocument();
+    second.view.unmount();
+    await open("tab=finished", lostRow(1), undefined, true, 0, "am");
+    // The words after the count, as the approved am line writes them (read, never retyped).
+    const after = /\{bids, plural, other \{#\}\} ([^·]+?) ·/.exec(myDropsCopy.am.lostLine)![1]!;
+    expect(card('LG 55" TV').textContent).toContain(`1 ${after}`);
+  });
+
+  // F42 (spec S5, money M3): every line takes the singular, and Amharic's count reads the approved words at 2 and on a
+  // cancelled row too.
+  it("won and forfeited rows say 1 bid; in Amharic 2 bids and a cancelled row read the approved words", async () => {
+    const won1 = await open("tab=finished", (mock) => {
+      mock.db.myDrops[won]!.bidsUsed = 1;
+    });
+    expect(within(card("Galaxy A17")).getByText(/^Won with 1 bid ·/)).toBeInTheDocument();
+    won1.view.unmount();
+    const forfeit1 = await open("tab=finished", (mock) => {
+      mock.db.drops[won]!.status = "FORFEITED";
+      mock.db.myDrops[won]!.bidsUsed = 1;
+    });
+    expect(within(card("Galaxy A17")).getByText(/^You made 1 bid ·/)).toBeInTheDocument();
+    forfeit1.view.unmount();
+    // The words after the count, as the approved am lines write them (read, never retyped).
+    const lostWords = /\{bids, plural, other \{#\}\} ([^·]+?) ·/.exec(myDropsCopy.am.lostLine)![1]!;
+    const backWords = /\{bids, plural, other \{#\}\} (\S+ \S+)/.exec(
+      myDropsCopy.am.cancelledLine,
+    )![1]!;
+    const lost2 = await open(
+      "tab=finished",
+      (mock) => {
+        mock.db.myDrops[lost]!.bidsUsed = 2;
+      },
+      undefined,
+      true,
+      0,
+      "am",
+    );
+    expect(card('LG 55" TV').textContent).toContain(`2 ${lostWords}`);
+    lost2.view.unmount();
+    await open(
+      "tab=finished",
+      (mock) => {
+        delete mock.db.myDrops[won];
+        delete mock.db.myDrops[lost];
+        const cancelled = FIXTURE_IDS.cancelled;
+        mock.db.myDrops[cancelled] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: 1000,
+          bidsUsed: 1,
+          spentSantim: 1200,
+        };
+        mock.db.results[cancelled]!.refundedSantim = 1500;
+      },
+      undefined,
+      true,
+      0,
+      "am",
+    );
+    expect(document.body.textContent).toContain(`1 ${backWords}`);
+    // The owner's change: the cancelled line's noun is the lost line's singular one (no plural after a count).
+    expect(backWords.split(" ")[0]).toBe(lostWords.split(" ")[0]);
   });
 
   it("the amounts are the row's: a different spend is on the line", async () => {
@@ -304,7 +379,7 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
       mock.db.results[cancelled]!.refundedSantim = 1500;
     });
     expect(screen.getByText("Cancelled · refunded")).toBeInTheDocument();
-    expect(screen.getByText("Entry and 1 bids came back: ETB 15")).toBeInTheDocument();
+    expect(screen.getByText("Entry and 1 bid came back: ETB 15")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See it in transactions ›" })).toHaveAttribute(
       "href",
       "/me/transactions/?group=REFUND",

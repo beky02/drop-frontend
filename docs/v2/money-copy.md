@@ -109,6 +109,11 @@ luck, jackpot, win big.
   phase 1's empty history reads `transactions.emptyBodyDemo` "Entry fees, bids and refunds will show up here." (Amharic
   derived by script from the existing line, to the native review); H1 shows `money.demoLow` on the same condition as Me's
   `meSmartButton.demoLow` (no new rule).
+- **30 Nov 2026, the owner (F42, via the PM):** the singular of `myDrops.wonLine`, `lostLine`, `cancelledLine` and
+  `forfeitLine`: en "1 bid" / "2 bids" (an ICU plural, the rows' words otherwise unchanged); am keeps the noun singular
+  after any count, so only `cancelledLine`'s noun changes (to `lostLine`'s, copied by script; checked by machine), and
+  the count takes the plural placeholder (am to the native review). `states.closedBody` takes its row's existing line
+  (the States board's), shown only when the caller vouches that nothing was charged.
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -216,15 +221,15 @@ luck, jackpot, win big.
 | `resultStates.noBody` (handoff) | So there's no winner. This product will drop again soon. | ስለዚህ አሸናፊ የለም። ይህ ዕቃ በቅርቡ እንደገና ይቀርባል። | removed | silent about the entry (O7); no decision says the product drops again |
 | `resultStates.month` · `resultStates.limits` | This month: ETB {spent} spent · My limits | በዚህ ወር ETB {spent} አውጥተዋል · ገደቦቼ | hidden | safer play: hidden in phase 1 (O20) |
 | `result.postponedTitle` · `result.postponedBody` (today's app) | This drop was postponed · It won't take place as planned. | ይህ ጨረታ ተራዝሟል · እንደታቀደው አይካሄድም። | removed | POSTPONED is no longer produced; the drop stays scheduled (O6) |
-| `myDrops.wonLine` | Won with {bids} bids · spent ETB {spent} | በ{bids} ቢድ አሸንፈዋል · ወጪ ETB {spent} | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | F30b, V2MyDrops; `{spent}` includes the entry, from the API; Amharic drafted by the lane |
-| `myDrops.lostLine` | {winner} won · you made {bids} bids · spent ETB {spent} | አሸናፊ፦ {winner} · {bids} ቢድ አድርገዋል · ወጪ ETB {spent} | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | F30b; Amharic drafted by the lane |
+| `myDrops.wonLine` | Won with {bids, plural, one {# bid} other {# bids}} · spent ETB {spent} | በ{bids, plural, other {#}} ቢድ አሸንፈዋል · ወጪ ETB {spent} | approved (the owner, 30 Nov 2026, F42: the singular; am keeps TODO(am-review)) | F30b, V2MyDrops; `{spent}` includes the entry, from the API; Amharic drafted by the lane |
+| `myDrops.lostLine` | {winner} won · you made {bids, plural, one {# bid} other {# bids}} · spent ETB {spent} | አሸናፊ፦ {winner} · {bids, plural, other {#}} ቢድ አድርገዋል · ወጪ ETB {spent} | approved (the owner, 30 Nov 2026, F42: the singular; am keeps TODO(am-review)) | F30b; Amharic drafted by the lane |
 | `myDrops.cancelledChip` | Cancelled · refunded | ተሰርዟል · ተመልሷል | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | F30b |
-| `myDrops.cancelledLine` | Entry and {bids} bids came back: ETB {refund} | መግቢያና {bids} ቢዶች ተመልሰዋል፦ ETB {refund} | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | F30b, the board's line (the owner chose it over "Refunded ETB {refund}") |
+| `myDrops.cancelledLine` | Entry and {bids, plural, one {# bid} other {# bids}} came back: ETB {refund} | መግቢያና {bids, plural, other {#}} ቢድ ተመልሰዋል፦ ETB {refund} | approved (the owner, 30 Nov 2026, F42: the singular; am keeps TODO(am-review)) | F30b, the board's line (the owner chose it over "Refunded ETB {refund}") |
 | `myDrops.cancelledLineNoBids` | The entry came back: ETB {refund} | TODO(am) | pending | F30b: waits for the Amharic (the owner, 28 Nov 2026) |
 | `myDrops.noWinnerChip` | No winner | አሸናፊ የለም | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | F30b |
 | `myDrops.noWinnerLine` | No bids were placed · spent ETB {spent} | TODO(am) | pending | F30b: waits for the Amharic (the owner, 28 Nov 2026) |
 | `myDrops.soonH` | Upcoming · entry paid | የሚመጡ · መግቢያ ተከፍሏል | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | F30b, the handoff's `myDrops.soonH` |
-| `myDrops.forfeitLine` | You made {bids} bids · spent ETB {spent} | {bids} ቢድ አድርገዋል · ወጪ ETB {spent} | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | F30b: a won row on a FORFEITED drop: an Ended chip, no Claim, "See the result ›" |
+| `myDrops.forfeitLine` | You made {bids, plural, one {# bid} other {# bids}} · spent ETB {spent} | {bids, plural, other {#}} ቢድ አድርገዋል · ወጪ ETB {spent} | approved (the owner, 30 Nov 2026, F42: the singular; am keeps TODO(am-review)) | F30b: a won row on a FORFEITED drop: an Ended chip, no Claim, "See the result ›" |
 
 ## 6. Wallet (H1) and Transactions (H2)
 

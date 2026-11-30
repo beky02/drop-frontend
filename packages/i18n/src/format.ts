@@ -108,10 +108,12 @@ export function useDateLine(): (
             : diff === -1
               ? t("dateYesterday")
               : formatter.dateTime(at, DATE_FORMATS.day);
+      // The time never leaves its AM/PM (or ከሰዓት) at a line's end: a no-break space after its digits (F42, F12d Q5:
+      // the inbox's fix, for every date line).
       const line = t("dateLine", {
         day: word,
         time: formatter.dateTime(at, { hour: "numeric", minute: "2-digit", hour12: true }),
-      });
+      }).replace(/(\d{1,2}:\d{2}) /g, "$1\u00a0");
       if (!ethiopian) return line;
       const eth = toEthiopian(day);
       // Day and year as written, never grouped ("2019", not "2,019").

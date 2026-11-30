@@ -4,11 +4,11 @@ import {
   idempotencyHeader,
   newIdempotencyKey,
   queryKeys,
-  rateLimitDelayMs,
-  shouldRetryRateLimited,
   unwrap,
   type ApiClient,
   type IdempotencyKey,
+  keyedWriteResendDelayMs,
+  resendAfterWait,
 } from "@drop/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -18,7 +18,7 @@ import type { Session } from "../../lib/session";
 
 /**
  * The Joined sheet's "Also remind me by SMS": `PATCH /me/preferences {smsReminders}`. Each tap is one action with a
- * new Idempotency-Key (nothing is charged); a 429 is resent once with the same key after `Retry-After`, busy
+ * new Idempotency-Key (nothing is charged); a 429 or the busy 503 is resent once with the same key after `Retry-After` (F42), busy
  * throughout. The switch shows the server's value: this answer once it lands, else `/me` — which is invalidated, never
  * patched (Home's `useDropAlerts` pattern). Sent only as the identity that tapped, the resend included (F04c K1).
  */
@@ -37,8 +37,9 @@ export function useSmsReminders({
           middleware: as.middleware,
         }),
       ),
-    retry: shouldRetryRateLimited,
-    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
+    // A short 429 or the busy 503 goes again once with the same key after its Retry-After, as Me's switches (F41, F42).
+    retry: resendAfterWait,
+    retryDelay: keyedWriteResendDelayMs,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.me }),
   });
   const { mutate, isPending } = mutation;

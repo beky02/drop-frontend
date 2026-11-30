@@ -90,6 +90,14 @@ export function scriptHashes(outDir) {
   return pages;
 }
 
+/** The pages of `out/` with a `style` attribute or a `<style>` element, which `style-src-attr 'none'` blocks. */
+export function inlineStyled(outDir) {
+  return htmlFiles(outDir)
+    .filter((file) => /<style[\s>]|\sstyle=/i.test(readFileSync(file, "utf8")))
+    .map((file) => `/${relative(outDir, file).split(sep).join("/")}`)
+    .sort();
+}
+
 /** The map's lines for `scriptHashes`' result. */
 export function mapLines(pages, indent = "    ") {
   return Object.entries(pages).map(([uri, hashes]) => {
@@ -128,6 +136,12 @@ export function render({ template = readFileSync(TEMPLATE, "utf8"), env, outDir 
   if (mock.workers.length > 0 || mock.markers.length > 0)
     throw new Error(
       `render.mjs: ${outDir} is a mock build (${[...mock.workers, ...mock.markers].slice(0, 3).join(", ")}): build it live`,
+    );
+  // Never a page with an inline style: the CSP sends `style-src-attr 'none'`, so it would ship broken (F42, review SEC1).
+  const styled = inlineStyled(outDir);
+  if (styled.length > 0)
+    throw new Error(
+      `render.mjs: ${styled.slice(0, 3).join(", ")} carry an inline style (a style attribute or <style>): the CSP refuses it`,
     );
   const pages = scriptHashes(outDir);
   if (!pages["/index.html"])

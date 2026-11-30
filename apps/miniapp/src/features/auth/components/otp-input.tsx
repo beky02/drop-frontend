@@ -75,8 +75,8 @@ export const OtpInput = forwardRef(function OtpInput(
     <div role="group" aria-label={label} className="relative">
       <div
         aria-hidden="true"
-        className="grid gap-s-3"
-        style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 1fr))` }}
+        // One row of equal boxes, whatever the length: classes, never an inline style (the strict CSP, F42).
+        className="grid auto-cols-fr grid-flow-col gap-s-3"
       >
         {Array.from({ length }, (_, index) => {
           const digit = value[index] ?? "";

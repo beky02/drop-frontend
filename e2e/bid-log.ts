@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
+import { codeOf } from "./codes";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
@@ -133,7 +134,7 @@ export async function reachBidLogState(page: Page, locale: Locale, state: BidLog
   const held = setup.db || state === "loading" ? await holdRequests(page, "/bids") : null;
   const target = setup.drop(FIXTURE_IDS);
   // By the drop's code, as the app links it (the mock's drops all have one).
-  const query = "code" in target ? `code=${target.code}` : `code=${await codeOf(page, target.id)}`;
+  const query = "code" in target ? `code=${target.code}` : `code=${codeOf(target.id)}`;
   await page.goto(`/drop/bids/?${query}`);
   if (state === "loading") {
     await held!.held();
@@ -150,10 +151,4 @@ export async function reachBidLogState(page: Page, locale: Locale, state: BidLog
   await expect(page.getByRole("heading", { level: 1, name: copy.bidLog.title })).toBeVisible();
   await setup.ready(page, copy);
   await photosLoaded(page);
-}
-
-/** The sample drop's code, read from the mock's fixtures in Node (the browser's db has the same). */
-async function codeOf(_page: Page, id: string): Promise<string> {
-  const { createMockApi } = await import("../packages/api/src/mocks/index");
-  return createMockApi().db.drops[id]!.code;
 }

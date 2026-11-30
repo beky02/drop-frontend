@@ -85,6 +85,35 @@ describe("Don't show on Home (F26a AC2)", () => {
     expect(new Set(keys).size).toBe(1);
   });
 
+  // F42 (F41 Q9): a preference is a keyed write; the busy answer (503 INTERNAL + Retry-After) goes again once with its key.
+  it("a busy 503 goes again once after its Retry-After, with the same key, and the card goes on its answer", async () => {
+    // 3 s: longer than TanStack's own first retry delay (1 s), so only the Retry-After explains the wait (review Q5).
+    mock.use("preferences:INTERNAL", { once: true, retryAfterS: 3 });
+    const { sent } = await open();
+    hide();
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    expect(patches()).toHaveLength(1);
+    await waitFor(() => expect(card()).toBeNull(), { timeout: 6000 });
+    const keys = keysSent(sent);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
+  }, 15_000);
+
+  it("a busy 503 too long to wait through: the error line; Try again keeps the key (rule 5)", async () => {
+    mock.use("preferences:INTERNAL", { once: true, retryAfterS: 30 });
+    const { sent } = await open();
+    hide();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(keysSent(sent)).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50));
+    act(() => screen.getByRole("button", { name: "Try again" }).click());
+    await waitFor(() => expect(card()).toBeNull());
+    const keys = keysSent(sent);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
+  });
+
   it("the network fails: the card stays with the error line; Try again sends the same key", async () => {
     mock.use("preferences:NETWORK", { once: true });
     const { sent } = await open();

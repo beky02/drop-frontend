@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
+import { codeOf } from "./codes";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
@@ -50,18 +51,12 @@ async function photosLoaded(page: Page) {
   );
 }
 
-/** The sample drop's code, read from the mock's fixtures in Node (the browser's db has the same). */
-async function codeOf(id: string): Promise<string> {
-  const { createMockApi } = await import("../packages/api/src/mocks/index");
-  return createMockApi().db.drops[id]!.code;
-}
-
 export async function reachShareState(page: Page, locale: Locale, state: ShareState) {
   const copy = MESSAGES[locale];
   await presetLocale(page, locale);
   if (state === "signed-out") await outsideTelebirr(page);
   if (state === "copied" || state === "copy-failed") await clipboard(page, state === "copied");
-  const code = await codeOf(lgTv);
+  const code = codeOf(lgTv);
   const read = state === "joined" ? await holdRequests(page, `/drops/${lgTv}/me`) : null;
   await page.goto(
     state === "joined"

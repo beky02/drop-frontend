@@ -19,6 +19,11 @@ export interface MockContext {
   readonly inFlight: Map<string, Promise<StoredAnswer | null>>;
   /** The writes whose repeat isn't the stored answer, set by their area's handlers (verify and sign-up, 0.13.25). */
   readonly repeats: Map<UserOperation, MintingWrite>;
+  /**
+   * A write's checks the server makes before it looks at the key (the body's rules, the consent), set by its area's
+   * handlers: a refusal answers ahead of any replay and is never stored, as the server orders them (F42, F30e C1).
+   */
+  readonly before: Map<UserOperation, (body: unknown) => Response | null>;
   /** `<alias>:LOST` scenarios waiting for their request: the server acts, then the answer is dropped. */
   readonly lost: Map<UserOperation, string[]>;
   /** Called after the user's consent or preferences changed (the browser keeps them across reloads, F02b). */
@@ -266,6 +271,9 @@ async function answer(
   if (refused) return refused;
   const limited = minting?.check?.(body);
   if (limited) return limited;
+  // The body and the consent before the key: a reused key with a bad body is the body's 422, not a replay (F42).
+  const early = ctx.before.get(op)?.(body);
+  if (early) return early;
 
   const scope = `${entry.method} ${entry.path} ${entry.idempotencyKey}`;
   const pending = ctx.inFlight.get(scope);
