@@ -268,6 +268,10 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
+- [ ] **→ [F50](F50/spec.md): sync 0.13.30** (drop-backend main fce2cd9, B23c part 1, migration 0022): `PUT /awards/{dropId}/photo-consent
+  {show}` built (show: true needs consent, false never); `Claim.showDeliveryPhoto` and `Winner.deliveryStatus`
+  (`DELIVERED | null`) required; request 022 answered "B: DELIVERED only"; `deliveryPhotoUrl` null until B23f (the
+  owner's answer on where DROP's media lives). Next on drop-backend: B23b (bid receipts), then B25.
 - [x] **→ [F47](F47/spec.md): sync 0.13.29** (done, merged c79bf75; the smoke step → [F47b](F47b/spec.md)) (drop-backend main ee72fc5, B22e): `Me.stats {dropsJoined, wins, monthWins}` and
   `Me.onboarding {dropJoined, checklistHidden}` required; `Preferences.homeChecklistHidden` (patch needs consent: 403
   `CONSENT_REQUIRED`); `smsReminders` on by default for accounts not made by phone sign-up. Not breaking. Next on
