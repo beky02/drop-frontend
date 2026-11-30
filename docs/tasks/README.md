@@ -34,12 +34,16 @@ is finished** (the owner, 29 Nov 2026).
   Each version → a lane syncs, wires the screen from mocks to the server, extends the smoke.
 - **Now, lane A:** [F43](F43/spec.md): every connection-loss scenario end to end on the fake live server (the room,
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
-  offline Retry (M, ~2.5–3 h). Lane B: waits for drop-backend's next contract.
+  offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
+  Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
+- **Queued:** lane B after F43b → [F45](F45/spec.md) (sync 0.13.27, drop-backend B22f: the inbox's CLAIM_UPDATE and
+  DEMO_CREDIT rows, S ~1 h) → [F44](F44/spec.md) (the live room on drop-backend over wss, B27c; S–M ~1.5–2 h). Lane A
+  after F43 → B26b's sync (phase names) when it lands.
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
-- **Waiting on others:** drop-backend B22e, B22f, B23, B25, B27c (a dev gateway over wss) (BACKLOG §2); drop-backend's
+- **Waiting on others:** drop-backend B26b, B22e, B23b, B23c, B25 (BACKLOG §2; B27c merged d121b8d, B22f 0.13.27 a9e0d75); drop-backend's
   `.env` line for the dev admin key (yours); contract request 014 → [F04g](F04g/spec.md)
   (phase 2 top-ups), 015 → [F06i](F06i/spec.md) (safer play).
 - **Deferred:** [F04g](F04g/spec.md) phase 2 (top-ups; the V1 Detail goes with it); [F06i](F06i/spec.md) with safer
@@ -369,7 +373,10 @@ Owner's notes:
 | [F12e](F12e/spec.md) | F12b's part without a device: the real-backend journeys, the budgets under a low-end profile, release checks in scripts (lane A) | — | F12d, F39, F41 | done |
 | [F42](F42/spec.md) | Release polish: a strict style CSP, the last busy resends, the States board's leftovers, clock-free tests (lane B) | States, F3HowItWorks, E1Confirm, G7Unreachable | F39, F41 | done |
 | [F12f](F12f/spec.md) | The second combined re-review: BACKLOG §1's rows after F40, the last pass before real users (lane B) | — | F42 | done |
-| [F43](F43/spec.md) | Every connection-loss scenario, end to end: what each live screen shows while cut off and how it catches up (lane A) | V2Live, V2Waiting, V2Detail, V2Home, States | F12f | todo |
+| [F43](F43/spec.md) | Connection loss in the live room, end to end (scenarios 1–8) and the offline and 4409 Retry (lane A; split at its plan) | V2Live, States | F12f | in_progress |
+| [F43b](F43b/spec.md) | Connection loss on the other live screens: the waiting room, Detail, Home's cards, You're in (F43's 9–12; lane B) | V2Waiting, V2Detail, V2Home, V2Joined | F12f | todo |
+| [F44](F44/spec.md) | The live room on drop-backend over wss: the smoke's bids through the room, its states on the real server (after F45: both edit the smoke) | V2Live | F12e, F45 | todo |
+| [F45](F45/spec.md) | Sync 0.13.27 (drop-backend B22f): the inbox's CLAIM_UPDATE and DEMO_CREDIT rows on the real server (lane B, after F43b) | V2Notifications | F43b | todo |
 
 ## Backlog
 

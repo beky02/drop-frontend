@@ -90,7 +90,8 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 2. Waiting on someone outside this repo
 
-- [ ] **drop-backend B27c, a dev gateway over wss (F12e, 30 Nov 2026):** the dev gateway hands out `ws://localhost:8001`
+- [x] **drop-backend B27c, a dev gateway over wss (F12e, 30 Nov 2026)** (merged on drop-backend d121b8d, no contract bump;
+  the room on the real server → [F44](F44/spec.md)): the dev gateway hands out `ws://localhost:8001`
   tickets and the live client refuses any ticket that isn't `wss:` (F12d SEC2, kept), so a laptop can't prove the live
   room on the real backend; F12e drives the room's bids through the API and measures its budgets on the fake live
   server. B27c (proposed, beside B22f): an opt-in `DEV_TLS=1 make dev`, the gateway over TLS with a small dev CA and a
@@ -256,6 +257,8 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
+- [ ] **→ [F45](F45/spec.md): sync 0.13.27** (drop-backend main a9e0d75, B22f): the inbox's CLAIM_UPDATE `{status}` and
+  DEMO_CREDIT `{amountSantim}` rows are served (not breaking; the marks table keeps only DROP_POSTPONED for B25).
 - [x] **→ F30e: sync 0.13.26** (done, merged 6774cc2) (drop-backend main 1cfb168, B22d part 1): `Me` gains `phoneMaskedOwn`, `verification`,
   `pendingClaim`, `handleChangeableAt` (required); `PATCH /me/preferences` opt-outs without consent, order 422 → 403 →
   429. B22e (stats, onboarding, homeChecklistHidden) and B22f (CLAIM_UPDATE, DEMO_CREDIT) still to come.
