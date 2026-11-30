@@ -28,6 +28,10 @@
 | help.test "no receipts (a cancelled drop…): the drop goes alone" | `[]` sent as `bidIds: []` | red |
 | help.test "a FREE_TOKEN receipt… its id goes" | FREE_TOKEN receipts left out | red |
 | room-bid.test "after its own 201 the room reads /me again…" | `/me` dropped from use-bid's invalidation | red |
+| bids.test "receipt ids are unique across drops" (C1, M1, L1, Q1) | the id from the drop id's shared prefix | red |
+| bids.test "a fixture's bids below its log window…" (C2, M2, L2, Q2, Q3) | fill times before the start; then fills inside the window | red, both |
+| bids.test "a cancelled drop…" (the whole not-registered answer; C3, M3, Q4) | only `bids: []` on a registered answer | red |
+| bid-log.test "an API before 0.13.31…" waiting on `/me`'s answer (Q5) | a fallback by handle | red |
 
 ## Self-review
 - **Server is right:** no receipt is made locally; the room's 201 refetches `/me`; the report quotes the server's ids only.
@@ -46,3 +50,53 @@
 | `pnpm build` + `pnpm size` | PASS: largest `/drop/live` 284.70, `/drop` 284.40 kB gzipped (limit 290) |
 | `pnpm build:mock` + e2e (bid-log, info, live-room, acceptance) | PASS, 112 |
 | the smoke on drop-backend | waits for lane B's F49 (the PM's order) |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1: VERSION 0.13.31; `--check` clean; `pnpm check` green | MET | 5a0530ba; in sync with drop-backend 0ff8aea; the marks test pins B23b's marks gone |
+| 2: a test per reader (bid log, report, the room's refetch), each seen failing first; the FREE_TOKEN case | MET | bid-log.test (3), help.test (2 new + the older-API one), room-bid.test (1), bids.test (the mock's receipts); each red under its break |
+| 3: the smoke step passes on drop-backend | WAITING | on lane B's F49 (the PM's order): the receipts step and F34c's replay with the receipts' ids |
+| 4: `pnpm verify` green; no BLOCKER or MAJOR | after F49 | the panel: contract-keeper, money, live-clock, quality, spec all PASS; the final verify runs with main merged once F49 is in |
+
+## Review findings
+Panel: contract-keeper, money, live-clock, quality, spec: all PASS, no BLOCKER or MAJOR. Several found the same mock issues; one row each. The MINOR fixes are proven red then green and not re-reviewed.
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| C1 | contract-keeper (money M1, live-clock L1, quality Q1) | MINOR | receipt ids built from the drop id's prefix, which every fixture shares: the same seq, the same id in two drops | fixed in 23c6d335: the id's last 12 hex digits; a cross-drop test |
+| C2 | contract-keeper (money M2, live-clock L2, quality Q2, Q3) | MINOR | the fill: times before the drop's start; a clamp to seq 1 could repeat ids or mark another's row; fills above a logged number broke oldest-first; nothing pinned the window | fixed in 23c6d335: only free seqs below the log, only numbers below her lowest logged, after the start; tests for numbers, order and no other's seq |
+| C3 | contract-keeper (money M3, quality Q4) | MINOR | a cancelled drop answered registered with old counts and `bids: []` | fixed in 23c6d335: not registered, zero counts (B22b), no app test moved |
+| C4 | contract-keeper | MINOR | the help test's cancelled stub was a shape the contract rules out | fixed in 4894083b |
+| M4 | money | MINOR | test stubs' `spentSantim` counted fees a FREE_TOKEN receipt never paid | fixed in 4894083b: entry + BALANCE fees |
+| Q5 | quality | MINOR | the older-API absence waited for `/me` to be asked, then slept | fixed in 4894083b: waits for the answer in the cache (red with a handle fallback) |
+| Q6 | quality | MINOR | the bid counter was dead | fixed in 23c6d335 |
+| Q7 | quality | MINOR | `meWith` untyped | fixed in 4894083b |
+| L4 | live-clock (quality Q8) | MINOR | the room test's title claimed more than it checks | fixed in 4894083b: the title says what it pins |
+| S1 | spec | MINOR | the spec still named My drops and the "ahead" read | fixed in 4894083b: frames, AC 2 and scope 3 record the plan's decisions |
+| S2 | spec | MINOR | the plan claimed a "last 10" proof no test makes | fixed in 4894083b: the row says what's proven (the limit is the contract's `maxItems`) |
+| L3 | live-clock | MINOR | Help builds the report from a cached `/me` while its mount refetch runs; a send inside that round trip can miss the newest receipt | follow-up: treat the receipts as ready once fetched after mount |
+
+Notes:
+- live-clock: the decision against the "ahead" read holds (no consumer in the room; it would risk loops on an older API or a cancel).
+- money: the fixtures' spend equals entry + BALANCE fees for every sample drop (worked).
+- contract-keeper: no contract request needed; a cancelled drop's `bidId`s for reports stay out of scope.
+
+## Gaps
+- **The smoke on drop-backend** (receipts and F34c's replay) waits for F49.
+- **Help after a bid the room never confirmed** (L3): the report can carry the cached receipts for one round trip.
+
+## What changed
+- Contract 0.13.31: the player's own receipts on `GET /drops/{id}/me`.
+- The bid log's "(you)" and Report a problem's bids are pinned to the server's receipts (FREE_TOKEN and cancelled cases included); the room's own 201 reads `/me` again.
+- The mock's receipts are the 201s' own, `bidsUsed` of them, and a cancelled drop answers not registered.
+- Request 017 synced.
+
+## Deviations from the design
+None (no UI change).
+
+## Contract requests
+None.
+
+## Follow-ups
+- Help: wait for `/me` fetched after mount before quoting receipts (L3).
+- The smoke's receipts step and F34c's replay (this task's AC 3, after F49).
