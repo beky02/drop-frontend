@@ -142,6 +142,68 @@ describe("G5 the bid log (F31a AC1)", () => {
     expect(screen.getAllByText(/\(you\)/)).toHaveLength(1);
   });
 
+  /** `/me` answered with these receipts (or, `null`, an API before 0.13.31 without `bids`): F51. */
+  const meWith = (receipts: { seq: number; paidWith?: "BALANCE" | "FREE_TOKEN" }[] | null) => ({
+    answer: (path: string) =>
+      /^\/drops\/[^/]+\/me$/.test(path)
+        ? Response.json({
+            isRegistered: true,
+            entryPaidSantim: 1000,
+            bidsUsed: receipts?.length ?? 2,
+            maxBids: 10,
+            spentSantim: 1500,
+            nextBidNumber: null,
+            nextFeeSantim: null,
+            isLeader: false,
+            ...(receipts === null
+              ? {}
+              : {
+                  bids: receipts.map(({ seq, paidWith = "BALANCE" }, i) => ({
+                    bidId: `00000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
+                    seq,
+                    bidNumber: i + 1,
+                    feeSantim: 200,
+                    paidWith,
+                    acceptedAt: "2026-11-27T09:00:00.000Z",
+                  })),
+                }),
+          })
+        : undefined,
+  });
+  const youSeqs = () =>
+    rows()
+      .filter((row) => /\(you\)/.test(row.textContent ?? ""))
+      .map((row) => Number(row.getAttribute("data-seq")));
+
+  it("(you) on exactly the receipts' seqs, never by handle (0.13.31: the server's receipts; F51)", async () => {
+    const feed = mock.db.bids[LOST]!;
+    const [a, b] = [feed.at(-3)!.seq, feed.at(-5)!.seq]; // other bidders' rows, by handle
+    feed[feed.length - 2]!.handle = mock.db.me.handle; // her handle on a row with no receipt: no (you) there
+    await open(LOST, meWith([{ seq: b }, { seq: a }]));
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    await waitFor(() => expect(youSeqs().sort()).toEqual([a, b].sort()));
+  });
+
+  it("a FREE_TOKEN receipt (test data before 0.13.2, no money moved) is still the user's bid: (you) (F51)", async () => {
+    const feed = mock.db.bids[LOST]!;
+    const seq = feed.at(-4)!.seq;
+    await open(LOST, meWith([{ seq, paidWith: "FREE_TOKEN" }]));
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    await waitFor(() => expect(youSeqs()).toEqual([seq]));
+  });
+
+  it("an API before 0.13.31 (no `bids`): no row says (you), as before (F51)", async () => {
+    // One of the user's own rows in view: still no (you) without the server's receipts (no guess by handle).
+    const feed = mock.db.bids[LOST]!;
+    feed[feed.length - 2]!.handle = mock.db.me.handle;
+    const { sent } = await open(LOST, meWith(null));
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    // /me has been asked and answered (the rows come from the log, /me in parallel): then no (you) anywhere.
+    await waitFor(() => expect(sent.some((r) => /^\/drops\/[^/]+\/me$/.test(r.path))).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(youSeqs()).toEqual([]);
+  });
+
   it("no winner: no Winner card and no end note; no bids: Nobody bid in this drop", async () => {
     await open(NO_WINNER);
     expect(await screen.findByText("Nobody bid in this drop.")).toBeInTheDocument();
