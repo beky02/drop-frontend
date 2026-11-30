@@ -88,6 +88,30 @@ describe("Recent winners (F26a AC6)", () => {
     expect(selam).not.toHaveTextContent(/\+251/);
   });
 
+  it("the Delivered pill when the server says DELIVERED, none for null or a field an older API leaves out (0.13.30, F50)", async () => {
+    const old = winner({ dropId: FIXTURE_IDS.won, code: "DR-7K2Q9", winnerHandle: "Selam_42" });
+    delete (old as Partial<Schemas["Winner"]>).deliveryStatus;
+    await open({
+      answer: (path) =>
+        path === "/winners"
+          ? Response.json({
+              items: [
+                winner({ deliveryStatus: "DELIVERED" }),
+                old,
+                winner({ dropId: FIXTURE_IDS.lost, winnerHandle: "Meron_19" }),
+              ],
+              nextCursor: null,
+            })
+          : undefined,
+    });
+    const section = await screen.findByRole("region", { name: "Recent winners" });
+    const [delivered, older, pending] = within(section).getAllByRole("listitem");
+    expect(delivered!.querySelector("[data-delivered]")).toHaveTextContent(/^Delivered$/);
+    expect(older!.querySelector("[data-delivered]")).toBeNull();
+    expect(pending!.querySelector("[data-delivered]")).toBeNull();
+    expect(section).not.toHaveTextContent(/Delivery booked/);
+  });
+
   it("each winner links to its result and says what they spent, with the words read", async () => {
     await open();
     const section = await screen.findByRole("region", { name: "Recent winners" });

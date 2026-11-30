@@ -9,5 +9,6 @@
   "fairSub": "No house bidding, no bots in real drops, every bid on record.",
   "search": "Search by prize or code",
   "noResults": "No winners match \"{q}\".",
-  "empty": "No winners yet. The first one will show here."
+  "empty": "No winners yet. The first one will show here.",
+  "delivered": "Delivered"
 }

@@ -32,5 +32,6 @@
   "winners": "Recent winners",
   "wonFor": "Won for",
   "mOut": "Outbid · bid back {fee}",
-  "mEnded": "Drop ended · result coming"
+  "mEnded": "Drop ended · result coming",
+  "delivered": "Delivered"
 }
