@@ -7,6 +7,7 @@
 // (scripts/api-mode.mjs looks for DEMO_MARKER). English only: dev tooling, not user copy (plan).
 // Styled inline with the theme's variables, never with Tailwind classes: app/globals.css keeps this folder out of
 // Tailwind's scan, so the live build's stylesheet has nothing of it (review P1).
+import { normalizeDropCode } from "@drop/api";
 import type { MockControls } from "@drop/api/mocks/browser";
 import { DEMO_EVENTS, type DemoEventName } from "@drop/live/testing";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -163,14 +164,18 @@ const choiceStyle = (pressed: boolean, disabled: boolean): CSSProperties => ({
   ...SMALL,
 });
 
-// The page's mock and drop (its `?id=`, read at each use: the panel outlives a navigation between drops).
+// The page's mock and drop (its `?code=`, F41; read at each use: the panel outlives a navigation between drops).
 const pageDrop = async () => {
   await apiReady();
   const mocks = window.__dropMocks;
   if (!mocks) throw new DemoError("The browser mock isn't running.");
-  const dropId = new URLSearchParams(window.location.search).get("id") ?? "";
+  const code = normalizeDropCode(new URLSearchParams(window.location.search).get("code") ?? "");
+  const dropId =
+    Object.entries(mocks.db.drops).find(
+      ([, drop]) => code !== null && drop.code && normalizeDropCode(drop.code) === code,
+    )?.[0] ?? "";
   if (!Object.hasOwn(mocks.db.drops, dropId)) {
-    throw new DemoError("No drop in the mock for this ?id=.");
+    throw new DemoError("No drop in the mock for this ?code=.");
   }
   return { mocks, dropId };
 };

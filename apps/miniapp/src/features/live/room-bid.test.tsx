@@ -2,7 +2,7 @@
 // F05a's in-memory fake live server, and the shared mock API (its POST /bids: ladder fee from the balance, the stored
 // 201/409 replayed to a repeated key). Fake timers drive the socket, the retries and the toasts.
 import { isIdempotencyKey } from "@drop/api";
-import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
+import { FIXTURE_IDS, createMockApi, type MockApi, dropCode } from "@drop/api/mocks";
 import {
   FAKE_LIVE_URL,
   createFakeLive,
@@ -60,7 +60,7 @@ beforeEach(() => {
   navigation.replace.mockReset();
   navigation.push.mockReset();
   useToasts.setState(useToasts.getInitialState(), true);
-  navigation.setUrl(`/drop/live/?id=${DROP}`);
+  navigation.setUrl(`/drop/live/?code=${dropCode(DROP)}`);
   vibrate.mockReset();
   Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
   fake = createFakeLive();
@@ -267,7 +267,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(navigation.replace).not.toHaveBeenCalled(); // C8's toast is read first (B8)
     await run(3_100);
     expect(navigation.replace).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+      expect.stringMatching(/^\/drop\/result\/\?code=/),
     );
   });
 
@@ -463,7 +463,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(navigation.replace).not.toHaveBeenCalled(); // the money toast is read first (8 s, A3)
       await run(1_100);
       expect(navigation.replace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+        expect.stringMatching(/^\/drop\/result\/\?code=/),
       );
     });
 

@@ -1,7 +1,7 @@
 // The live room (F06a) on the app's real wiring: the session, the QueryClient, the live store and its refetch after
 // snapshots, F05a's in-memory fake live server and the shared mock API. Fake timers drive the socket, the ticker and
 // the 3 s rules.
-import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
+import { FIXTURE_IDS, createMockApi, dropCode } from "@drop/api/mocks";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import {
   FAKE_LIVE_URL,
@@ -60,7 +60,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 23, 17, 36, 40));
   navigation.replace.mockReset();
-  navigation.setUrl(`/drop/live/?id=${DROP}`);
+  navigation.setUrl(`/drop/live/?code=${dropCode(DROP)}`);
   vibrate.mockReset();
   Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
 });
@@ -454,7 +454,7 @@ describe("the live room from the server's state (F06a)", () => {
     expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
     expect(screen.queryByText(/Meron_19|Selam_42/)).toBeNull();
     expect(navigation.replace).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/drop\/\?(code|id)=[^&]+&sheet=join$/),
+      expect.stringMatching(/^\/drop\/\?code=[^&]+&sheet=join$/),
     );
   });
 
@@ -466,7 +466,7 @@ describe("the live room from the server's state (F06a)", () => {
     delete mock.db.myDrops[DROP];
     await open({ mock });
     expect(navigation.replace).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/drop\/\?(code|id)=[^&]+$/),
+      expect.stringMatching(/^\/drop\/\?code=[^&]+$/),
     );
   });
 
@@ -627,8 +627,21 @@ describe("the live room from the server's state (F06a)", () => {
       act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));
       await run(0);
       expect(navigation.replace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+        expect.stringMatching(/^\/drop\/result\/\?code=/),
       );
+    });
+    // F41 review L1: the exits are by the page's own code, so a drop read that failed never leaves the room without one.
+    it("the drop's read failed: closed → still the result, by the page's code (F41 L1)", async () => {
+      world();
+      serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+      const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+      mock.handlers.unshift(mock.scenario("drop:FORBIDDEN"));
+      await open({ mock });
+      await run(500); // a refused read (a coded answer) isn't retried
+      expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}")).toBe(true);
+      act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));
+      await run(0);
+      expect(navigation.replace).toHaveBeenCalledWith(`/drop/result/?code=${dropCode(DROP)}`);
     });
     it("cancelled → the result", async () => {
       world();
@@ -637,7 +650,7 @@ describe("the live room from the server's state (F06a)", () => {
       act(() => fake.push(story.cancelled(3412, AT + 5)));
       await run(0);
       expect(navigation.replace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+        expect.stringMatching(/^\/drop\/result\/\?code=/),
       );
     });
     for (const status of ["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED"] as const) {
@@ -646,7 +659,7 @@ describe("the live room from the server's state (F06a)", () => {
         serve(fake, DROP, [story.snapshot(3412, AT, { status })]);
         await open();
         expect(navigation.replace).toHaveBeenCalledWith(
-          expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+          expect.stringMatching(/^\/drop\/result\/\?code=/),
         );
       });
     }
@@ -657,7 +670,7 @@ describe("the live room from the server's state (F06a)", () => {
       act(() => fake.push(story.postponed(3412, AT + 1)));
       await run(0);
       expect(navigation.replace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/drop\/\?(code|id)=[^&]+$/),
+        expect.stringMatching(/^\/drop\/\?code=[^&]+$/),
       );
     });
     it("opened on a postponed drop → its detail", async () => {
@@ -673,7 +686,7 @@ describe("the live room from the server's state (F06a)", () => {
       ]);
       await open();
       expect(navigation.replace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/drop\/\?(code|id)=[^&]+$/),
+        expect.stringMatching(/^\/drop\/\?code=[^&]+$/),
       );
     });
     it("not started yet → the waiting room", async () => {
@@ -689,7 +702,7 @@ describe("the live room from the server's state (F06a)", () => {
       ]);
       await open();
       expect(navigation.replace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/drop\/wait\/\?(code|id)=/),
+        expect.stringMatching(/^\/drop\/wait\/\?code=/),
       );
     });
   });

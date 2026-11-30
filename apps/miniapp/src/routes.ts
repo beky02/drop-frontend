@@ -1,6 +1,6 @@
 /**
  * Every mini-app route (KICKOFF §3, design-spec §4; V2: docs/v2/routes.md, F21c). Static export: one HTML file per
- * route, and drops are picked with `?id=` instead of a dynamic segment. e2e, axe and screenshots loop over this list;
+ * route, and drops are picked with `?code=` instead of a dynamic segment. e2e, axe and screenshots loop over this list;
  * the static-export guard and the size budget read the page files, and a test keeps the two in step.
  */
 export type MiniappRoute = {
@@ -39,7 +39,7 @@ export const ROUTES = [
   {
     path: "/drop",
     titleKey: "drop",
-    // The sr-only h1 while a drop loads, in the exported HTML and in the read states (`?id=demo-drop` is "not
+    // The sr-only h1 while a drop loads, in the exported HTML and in the read states (`?code=DR-ZZZZZ` is "not
     // available"); a loaded drop's h1 is its product name (F04b).
     headingKey: "detail.title",
     frames: [
@@ -174,7 +174,7 @@ export const ROUTES = [
   {
     path: "/drop/joined",
     titleKey: "dropJoined",
-    // The sr-only h1 while it loads or can't show the drop (`?id=demo-drop`): never "You're in!" before the server
+    // The sr-only h1 while it loads or can't show the drop (`?code=DR-ZZZZZ`): never "You're in!" before the server
     // says so (F27c plan D4). Loaded, the h1 is "You're in!".
     headingKey: "detail.title",
     frames: ["V2Joined"],

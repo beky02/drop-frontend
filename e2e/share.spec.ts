@@ -1,3 +1,4 @@
+import { codeOf } from "./codes";
 import { expect } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { checkScreen } from "./check-screen";
@@ -26,7 +27,7 @@ test.describe("share sheet: open and close", () => {
   }) => {
     const copy = MESSAGES.en;
     await presetLocale(page, "en");
-    await page.goto(`/drop/?id=${FIXTURE_IDS.lgTv}`);
+    await page.goto(`/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}`);
     const share = page.getByRole("button", { name: copy.detail.share });
     await share.click();
     const sheet = page.getByRole("dialog", { name: copy.share.title });

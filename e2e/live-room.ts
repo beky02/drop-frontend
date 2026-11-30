@@ -1,3 +1,4 @@
+import { codeOf } from "./codes";
 import { expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import type { DropMessage } from "../packages/live/src/drop-state";
@@ -94,7 +95,7 @@ export async function openRoom(
     : notJoined
       ? await holdRequests(page, `/drops/${LIVE_DROP}`)
       : null;
-  await page.goto(`/drop/live/?id=${LIVE_DROP}`);
+  await page.goto(`/drop/live/?code=${codeOf(LIVE_DROP)}`);
   if (held && notJoined) {
     await held.held();
     await page.waitForFunction(() => window.__dropMocks?.ready === true);
@@ -243,7 +244,7 @@ export async function reachLiveState(
       const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - AT * 1000 });
       await live.reply(LIVE_DROP, [story.lobby(3411, AT)]);
       const held = await holdRequests(page, `/drops/${LIVE_DROP}`);
-      await page.goto(`/drop/?id=${LIVE_DROP}&sheet=join`);
+      await page.goto(`/drop/?code=${codeOf(LIVE_DROP)}&sheet=join`);
       await held.held();
       await page.waitForFunction(() => window.__dropMocks?.ready === true);
       await page.evaluate((drop) => {
@@ -523,7 +524,7 @@ export async function openDemoRoom(
   await useLiveScope(page, scope);
   const live = fakeLive(request, scope);
   await live.reset();
-  await page.goto(`/drop/live/?id=${LIVE_DROP}`);
+  await page.goto(`/drop/live/?code=${codeOf(LIVE_DROP)}`);
   await chooseDemoRoom(page, live, room);
   return live;
 }

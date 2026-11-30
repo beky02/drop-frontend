@@ -46,7 +46,7 @@ export interface BidLogDeps {
 }
 type Deps = Required<BidLogDeps>;
 
-/** `/drop/bids?code=` or `?id=` (static export: read with `useSearchParams` inside `<Suspense>`). */
+/** `/drop/bids?code=`, an old `?id=` sent on to it (F41; static export: read with `useSearchParams` inside `<Suspense>`). */
 export function BidLogRoute(deps: BidLogDeps) {
   return (
     <Suspense
@@ -78,7 +78,7 @@ function BidLogFromUrl({ api = appApi, session = appSession }: BidLogDeps) {
     );
   }
   if (drop.kind !== "id") return <NotFound />;
-  return <BidLog key={drop.id} dropId={drop.id} api={api} session={session} />;
+  return <BidLog key={drop.id} dropId={drop.id} code={drop.code} api={api} session={session} />;
 }
 
 /** The page around every state: BackBar "Every bid" ← the drop's result (plan D1), the page's gutter. */
@@ -125,7 +125,7 @@ function NotFound() {
 const inApp = (href: string | null, fallback: `/${string}`): `/${string}` =>
   href !== null && href.startsWith("/") ? (href as `/${string}`) : fallback;
 
-function BidLog({ dropId, api, session }: { dropId: string } & Deps) {
+function BidLog({ dropId, code, api, session }: { dropId: string; code: string | null } & Deps) {
   const t = useT("bidLog");
   const { settled, signedIn } = useSettledSession(session);
   const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
@@ -134,7 +134,7 @@ function BidLog({ dropId, api, session }: { dropId: string } & Deps) {
   const mine = useQuery({ ...dropMeQuery(api, dropId), enabled: settled && signedIn });
   const log = useInfiniteQuery({ ...bidPagesQuery(api, dropId, signedIn), enabled: settled });
   const back = inApp(
-    dropHref("/drop/result", { id: dropId, code: drop.data?.code ?? null }),
+    dropHref("/drop/result", { id: dropId, code: drop.data?.code ?? code }), // the page's code until the read (F41 L1)
     "/drops/",
   );
 

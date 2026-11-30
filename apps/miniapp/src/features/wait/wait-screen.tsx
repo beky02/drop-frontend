@@ -67,11 +67,11 @@ type Deps = Required<Omit<WaitDeps, "topup">> & Pick<WaitDeps, "topup">;
 
 /** Back goes to My drops, where the drop is listed (the board). */
 const BACK = "/me/drops/";
-/** The page part of a link, so the same way out by id and then by code isn't a second one. */
+/** The page part of a link: the same page again (another query) isn't a second way out. */
 const pageOf = (href: string): string => href.split("?")[0] ?? href;
 
 /**
- * `/drop/wait?code=` or `?id=` (static export: read with `useSearchParams` inside `<Suspense>`). The exported HTML shows
+ * `/drop/wait?code=`, an old `?id=` sent on to it (F41; static export: read with `useSearchParams` inside `<Suspense>`). The exported HTML shows
  * the loading state with the page's heading until the script runs.
  */
 export function WaitRoute(deps: WaitDeps) {
@@ -118,7 +118,16 @@ function WaitFromUrl({ api = appApi, session = appSession, topup }: WaitDeps) {
     );
   }
   // Another drop is another waiting room: nothing of this one's state carries over.
-  return <WaitGate key={drop.id} dropId={drop.id} api={api} session={session} topup={topup} />;
+  return (
+    <WaitGate
+      key={drop.id}
+      dropId={drop.id}
+      code={drop.code}
+      api={api}
+      session={session}
+      topup={topup}
+    />
+  );
 }
 
 /**
@@ -135,7 +144,13 @@ function useAnsweredHere(queryKey: QueryKey): boolean {
  * Decides what shows: the waiting room, a read state, or nothing but the way out (F07a D3, D4). Once it leaves it never
  * shows the waiting room again, whatever arrives before the next page.
  */
-function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
+function WaitGate({
+  dropId,
+  code,
+  api,
+  session,
+  topup,
+}: { dropId: string; code: string | null } & Deps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
@@ -163,8 +178,8 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
   const restSaysNot = signedIn ? registeredNow === false : settled;
   const notRegistered =
     status !== null && restSaysNot && (snapshot === null || !snapshot.isRegistered);
-  // Every way out by the drop's code once it is known (F29b D2a), else its id.
-  const links = { id: dropId, code: drop.data?.code ?? null };
+  // Every way out by the drop's code: its read's, else the page's own (F41 L1: never by id, never stuck on the read).
+  const links = { id: dropId, code: drop.data?.code ?? code };
   const target =
     waitLeaveFor({ status, end: live.end }, links) ??
     (notRegistered ? dropHref("/drop", links) : null);
@@ -176,7 +191,7 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
       : null;
 
   // Sticky: from the render that decides to leave, the waiting room is gone for good (F07a AC 2's "no flash"). The same
-  // page by id and then by code isn't a second way out.
+  // page again (another query) isn't a second way out.
   const [leaving, setLeaving] = useState<string | null>(null);
   if (target !== null && (leaving === null || pageOf(target) !== pageOf(leaving))) {
     setLeaving(target);

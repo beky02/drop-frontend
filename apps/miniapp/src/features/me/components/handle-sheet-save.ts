@@ -8,32 +8,21 @@
 // rename may have landed: when `/me` then has the nickname sent, it is saved.
 import {
   ApiError,
-  RATE_LIMIT_MAX_WAIT_S,
   isOutcomeUnknown,
   newIdempotencyKey,
   patchHandle,
   queryKeys,
-  rateLimitDelayMs,
-  shouldRetryMutation,
   toProblem,
   type ApiClient,
   type IdempotencyKey,
   type Schemas,
+  resendKeyedWrite,
+  keyedWriteResendDelayMs,
 } from "@drop/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
 import { useActingAs, type Acting } from "../../../lib/acting-as";
 import type { Session } from "../../../lib/session";
-
-/** The busy answer's wait (503 `INTERNAL` with `Retry-After`: nothing changed), when short enough to wait through. */
-function busyDelayMs(error: unknown): number | null {
-  const problem = toProblem(error);
-  const seconds =
-    error instanceof ApiError && problem.code === "UNKNOWN" ? problem.retryAfterS : undefined;
-  return seconds !== undefined && seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
-}
-
-const resendDelayMs = (error: unknown) => rateLimitDelayMs(error) ?? busyDelayMs(error);
 
 /** A 429 or the busy 503: the server asked to come back (nothing was changed). */
 export function isBusy(error: unknown): boolean {
@@ -63,9 +52,8 @@ export function useHandleSave({
     mutationFn: ({ handle, key, as }: Vars) =>
       patchHandle(api, { key, handle, middleware: as.middleware }),
     // Once, with the same variables (the same key): no answer, or a short 429 / busy 503 after its wait.
-    retry: (failures, error) =>
-      failures < 1 && (shouldRetryMutation(failures, error) || resendDelayMs(error) !== null),
-    retryDelay: (_failures, error) => resendDelayMs(error) ?? 0,
+    retry: resendKeyedWrite,
+    retryDelay: keyedWriteResendDelayMs,
     onSuccess: async (_answer, { as }) => {
       kept.current = null;
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });

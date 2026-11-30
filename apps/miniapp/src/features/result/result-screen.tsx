@@ -62,7 +62,7 @@ const PENDING_FAST_FOR_MS = 30_000;
 const inApp = (href: string | null): `/${string}` =>
   href !== null && href.startsWith("/") ? (href as `/${string}`) : "/drops/";
 
-/** `/drop/result?code=` or `?id=` (static export: read with `useSearchParams` inside `<Suspense>`). */
+/** `/drop/result?code=`, an old `?id=` sent on to it (F41; static export: read with `useSearchParams` inside `<Suspense>`). */
 export function ResultRoute(deps: ResultDeps) {
   return (
     <Suspense fallback={<ResultShell>{<ResultLoading />}</ResultShell>}>
@@ -492,9 +492,7 @@ function WonBody({
   const mine = result.mine!;
   const bidSpend = bidSpendSantim(mine.spentSantim, drop.entryFeeSantim);
   const claimHref = inApp(
-    view.next === "claim"
-      ? dropHref("/claim", { id: drop.id, code: null })
-      : dropHref("/claim/status", { id: drop.id, code: null }),
+    view.next === "claim" ? dropHref("/claim", drop) : dropHref("/claim/status", drop),
   );
   const rows: [string, string, string?][] = [
     [

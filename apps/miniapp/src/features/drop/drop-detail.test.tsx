@@ -2,7 +2,7 @@
 // server — the tick gates Pay and its body reaches the server, a live join lands in the room with the 201's amount in
 // the toast and no sheet, the limit meter only with safer play on, each refusal's view with no "not charged" line, and
 // the links by `?code=`.
-import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
+import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import { messages as dropDetailCopy } from "@drop/i18n/messages/dropDetail";
 import { messages as joinCopy } from "@drop/i18n/messages/join";
 import { createTelebirrBridge } from "@drop/telebirr";
@@ -80,7 +80,7 @@ const joins = (mock: ReturnType<typeof createMockApi>) =>
 
 describe("a signed-out visitor (the owner, 29 Nov 2026; F36)", () => {
   it("the bar's one button is Log in or sign up, to A1 with the way back to this drop", async () => {
-    search = new URLSearchParams(`id=${lgTv}`);
+    search = new URLSearchParams(`code=${dropCode(lgTv)}`);
     const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
     await renderLiveRoom(fake, {
       mock,
@@ -103,7 +103,7 @@ describe("a signed-out visitor (the owner, 29 Nov 2026; F36)", () => {
 
 describe("Detail's join sheet (F27b)", () => {
   it("the tick gates Pay; ticked, the body reaches the server and a pay join lands on You're in (C4, F27c)", async () => {
-    const { mock } = await open(`id=${lgTv}&sheet=join`, (mock) => {
+    const { mock } = await open(`code=${dropCode(lgTv)}&sheet=join`, (mock) => {
       mock.db.me.entryFeeAcknowledged = false;
     });
     const pay = within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" });
@@ -120,7 +120,7 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("acknowledged once: no tick, Pay at once", async () => {
-    await open(`id=${lgTv}&sheet=join`);
+    await open(`code=${dropCode(lgTv)}&sheet=join`);
     expect(within(sheet()).queryByRole("checkbox")).toBeNull();
     expect(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" })).not.toHaveAttribute(
       "aria-disabled",
@@ -129,7 +129,7 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("a live join lands in the room with the 201's amount in the toast, and no sheet (F27 AC 7)", async () => {
-    const { mock } = await open(`id=${galaxy}&sheet=join`, (mock) => {
+    const { mock } = await open(`code=${dropCode(galaxy)}&sheet=join`, (mock) => {
       delete mock.db.myDrops[galaxy];
       mock.db.drops[galaxy]!.entryFeeSantim = 2000;
       mock.db.drops[galaxy]!.maxSpendSantim += 1000;
@@ -143,7 +143,7 @@ describe("Detail's join sheet (F27b)", () => {
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 20 & enter" }));
     await run(300);
     expect(joins(mock)).toHaveLength(1);
-    expect(push).toHaveBeenCalledWith(`/drop/live/?id=${galaxy}`);
+    expect(push).toHaveBeenCalledWith(`/drop/live/?code=${dropCode(galaxy)}`);
     expect(useToasts.getState().toasts).toEqual([
       expect.objectContaining({
         title: "You're in.",
@@ -156,7 +156,7 @@ describe("Detail's join sheet (F27b)", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     const room = await open(
-      `id=${galaxy}&sheet=join`,
+      `code=${dropCode(galaxy)}&sheet=join`,
       (mock) => {
         delete mock.db.myDrops[galaxy];
       },
@@ -177,7 +177,7 @@ describe("Detail's join sheet (F27b)", () => {
     room.mock.db.myDrops[galaxy]!.entryPaidSantim = 1500;
     act(() => release());
     await run(300);
-    expect(push.mock.calls).toEqual([[`/drop/live/?id=${galaxy}`]]);
+    expect(push.mock.calls).toEqual([[`/drop/live/?code=${dropCode(galaxy)}`]]);
     expect(useToasts.getState().toasts).toEqual([
       expect.objectContaining({
         title: "You're in.",
@@ -201,7 +201,7 @@ describe("Detail's join sheet (F27b)", () => {
     let releaseSend!: () => void;
     const send = new Promise<void>((resolve) => (releaseSend = resolve));
     const room = await open(
-      `id=${galaxy}&sheet=join`,
+      `code=${dropCode(galaxy)}&sheet=join`,
       (mock) => {
         delete mock.db.myDrops[galaxy];
       },
@@ -228,7 +228,7 @@ describe("Detail's join sheet (F27b)", () => {
     await run(1000);
     act(() => releaseSend()); // then the second tap's 201
     await run(1000);
-    expect(push.mock.calls).toEqual([[`/drop/live/?id=${galaxy}`]]);
+    expect(push.mock.calls).toEqual([[`/drop/live/?code=${dropCode(galaxy)}`]]);
     expect(useToasts.getState().toasts).toHaveLength(1);
     const keys = joins(room.mock).map((entry) => entry.idempotencyKey);
     expect(keys).toHaveLength(3);
@@ -240,7 +240,7 @@ describe("Detail's join sheet (F27b)", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     const room = await open(
-      `id=${galaxy}&sheet=join`,
+      `code=${dropCode(galaxy)}&sheet=join`,
       (mock) => {
         delete mock.db.myDrops[galaxy];
       },
@@ -260,7 +260,7 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("a refusal that charged nothing never goes on, even when the drop reads registered (joined elsewhere; M3)", async () => {
-    const room = await open(`id=${galaxy}&sheet=join`, (mock) => {
+    const room = await open(`code=${dropCode(galaxy)}&sheet=join`, (mock) => {
       delete mock.db.myDrops[galaxy];
     });
     room.use("join:INSUFFICIENT_FUNDS", { once: true });
@@ -278,7 +278,7 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("a scheduled join confirmed only by the re-read: You're in (C4), as a 201 (F28b AC5)", async () => {
-    const room = await open(`id=${lgTv}&sheet=join`);
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
     room.use("join:LOST", { once: true });
     room.use("join:NETWORK", { once: true });
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
@@ -289,7 +289,7 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("no answer and the re-read says not in: Detail stays, no toast, the offline line (F28b AC5)", async () => {
-    const room = await open(`id=${lgTv}&sheet=join`);
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
     room.use("join:NETWORK", { once: true });
     room.use("join:NETWORK", { once: true });
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
@@ -300,10 +300,10 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("no limit meter while safer play is off; the meter with it on (F27 AC 8)", async () => {
-    const off = await open(`id=${lgTv}&sheet=join`);
+    const off = await open(`code=${dropCode(lgTv)}&sheet=join`);
     expect(screen.queryByTestId("limit-meter")).toBeNull();
     off.view.unmount();
-    await open(`id=${lgTv}&sheet=join`, (mock) => {
+    await open(`code=${dropCode(lgTv)}&sheet=join`, (mock) => {
       mock.db.config.flags.saferPlay = true;
     });
     expect(screen.getByTestId("limit-meter")).toHaveTextContent("Today's spending limit");
@@ -316,7 +316,7 @@ describe("Detail's join sheet (F27b)", () => {
   ] as const)(
     "%s: its line, and no 'not charged' line (the owner, 27 Nov)",
     async (_, scenario, line) => {
-      const room = await open(`id=${lgTv}&sheet=join`);
+      const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
       room.use(scenario);
       fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
       await run(2000);
@@ -327,7 +327,7 @@ describe("Detail's join sheet (F27b)", () => {
   );
 
   it("ENTRY_FEE_ACK_REQUIRED: the tick shows (the server decides, whatever /me said), Pay waits for it", async () => {
-    const room = await open(`id=${lgTv}&sheet=join`);
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
     room.use("join:ENTRY_FEE_ACK_REQUIRED", { once: true });
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(500);
@@ -341,7 +341,7 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("INSUFFICIENT_FUNDS in phase 1: the demo line, no Pay", async () => {
-    const room = await open(`id=${lgTv}&sheet=join`);
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
     room.use("join:INSUFFICIENT_FUNDS");
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(500);
@@ -352,7 +352,7 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("JOIN_CLOSED: the sheet closes (the page follows the drop read again)", async () => {
-    const room = await open(`id=${lgTv}&sheet=join`);
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
     room.use("join:JOIN_CLOSED", { once: true });
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(500);
@@ -362,7 +362,7 @@ describe("Detail's join sheet (F27b)", () => {
 
 describe("review fixes (F27b)", () => {
   it("a balance below the fee never shows a negative 'after' (review M1)", async () => {
-    await open(`id=${lgTv}&sheet=join`, (mock) => {
+    await open(`code=${dropCode(lgTv)}&sheet=join`, (mock) => {
       mock.db.wallet.balanceSantim = 600;
     });
     expect(sheet().textContent).not.toMatch(/−|-ETB/);
@@ -371,7 +371,7 @@ describe("review fixes (F27b)", () => {
   });
 
   it("the limit meter claims 'plenty left' only when the day's limit covers the max spend (review M2)", async () => {
-    await open(`id=${lgTv}&sheet=join`, (mock) => {
+    await open(`code=${dropCode(lgTv)}&sheet=join`, (mock) => {
       mock.db.config.flags.saferPlay = true;
       mock.db.me.limits.dailyLimitSantim = 30_000;
       mock.db.me.limits.todaySpentSantim = 29_000; // ETB 10 left, the drop can cost ETB 168
@@ -382,7 +382,7 @@ describe("review fixes (F27b)", () => {
   });
 
   it("the limit meter says 'plenty left', with the max spend, when the day's limit covers it (F12a M2)", async () => {
-    const { mock } = await open(`id=${lgTv}&sheet=join`, (mock) => {
+    const { mock } = await open(`code=${dropCode(lgTv)}&sheet=join`, (mock) => {
       mock.db.config.flags.saferPlay = true;
       mock.db.me.limits.dailyLimitSantim = 50_000;
       mock.db.me.limits.todaySpentSantim = 0; // ETB 500 left, the drop can cost ETB 168
@@ -396,7 +396,7 @@ describe("review fixes (F27b)", () => {
   });
 
   it("JOIN_CLOSED and the drop read again as ended: the bar says nothing was charged (review S2/M3)", async () => {
-    const room = await open(`id=${lgTv}&sheet=join`);
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
     room.mock.db.drops[lgTv]!.status = "AWARDED"; // it ended before the tap reached the server
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(1000);
@@ -406,7 +406,7 @@ describe("review fixes (F27b)", () => {
   });
 
   it("JOIN_CLOSED after a send that may have charged: no 'nothing was charged' (review S2/M3)", async () => {
-    const room = await open(`id=${lgTv}&sheet=join`);
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
     room.use("join:NETWORK", { once: true }); // the first send got no answer, the resend is refused
     room.mock.db.drops[lgTv]!.status = "AWARDED";
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
@@ -415,7 +415,7 @@ describe("review fixes (F27b)", () => {
   });
 
   it("JOIN_CLOSED on a drop that stopped taking joins: the bar shows why, not Join again (review S1)", async () => {
-    const room = await open(`id=${lgTv}&sheet=join`);
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
     room.mock.db.drops[lgTv]!.status = "PAUSED";
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(1000);
@@ -426,7 +426,7 @@ describe("review fixes (F27b)", () => {
 
 describe("Detail on the server's clock and the drop's socket (F27b review)", () => {
   it("JOIN_CLOSED while the drop still reads open: the bar says joining has closed, not Join again (review S1/D3)", async () => {
-    const room = await open(`id=${lgTv}&sheet=join`);
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
     room.use("join:JOIN_CLOSED");
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(1000);
@@ -439,11 +439,13 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
   it("the start countdown is on the server's clock: the pong's offset, not the phone's (review L4)", async () => {
     fake = createFakeLive({ serverOffsetMs: 90_000 }); // the server is 90 s ahead of the phone
     const startMs = Date.now() + 7_530_000; // 2 h 5 min 30 s on the phone's clock: 2 h 4 min 0 s on the server's
-    await open(`id=${lgTv}`, (mock) => {
+    await open(`code=${dropCode(lgTv)}`, (mock) => {
       mock.db.drops[lgTv]!.startAt = new Date(startMs).toISOString();
     });
-    await run(1700); // 2 s in all since the page opened
-    expect(Date.now() - (startMs - 7_530_000)).toBe(2000);
+    // 2.5 s in all since the page opened: mid-second, so the shown second doesn't depend on the ticker's phase (the page
+    // mounts after its ?code= lookup, F41).
+    await run(2200);
+    expect(Date.now() - (startMs - 7_530_000)).toBe(2500);
     expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 58 sec"); // the phone's: 2 hrs 5 min 28 sec
   });
 
@@ -452,7 +454,7 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     // a second off, it turns at …500 ms: the 250 ms ticker shows it then, a 1 s one only at the next whole second.
     fake = createFakeLive({ serverOffsetMs: 90_000 });
     const startMs = Date.now() + 7_530_500;
-    await open(`id=${lgTv}`, (mock) => {
+    await open(`code=${dropCode(lgTv)}`, (mock) => {
       mock.db.drops[lgTv]!.startAt = new Date(startMs).toISOString();
     });
     await run(1700); // 2 s in all since the page opened: 7,438.5 s left on the server's clock
@@ -465,7 +467,7 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
   it("the drop starts while the page is open: the socket's start reads it again, the stage shows it live (review L2)", async () => {
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);
-    const room = await open(`id=${lgTv}`);
+    const room = await open(`code=${dropCode(lgTv)}`);
     const reads = () => room.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
     expect(screen.getByText("UPCOMING")).toBeInTheDocument();
     const before = reads();
@@ -487,18 +489,18 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
       mock.db.me.preferences.smsReminders = true;
       mock.db.drops[lgTv]!.startAt = new Date(Date.now() + minutes * 60_000).toISOString();
     };
-    const first = await open(`id=${lgTv}`, joined(120));
+    const first = await open(`code=${dropCode(lgTv)}`, joined(120));
     await run(300);
     expect(screen.getByText(/^Entry paid · starts .+ · we'll remind you$/)).toBeInTheDocument();
     first.view.unmount();
-    await open(`id=${lgTv}`, joined(10));
+    await open(`code=${dropCode(lgTv)}`, joined(10));
     await run(300);
     expect(screen.getByText(/^Entry paid · starts /)).toBeInTheDocument();
     expect(screen.queryByText(/we'll remind you/)).toBeNull();
   });
 
   it("a paused drop shows no LIVE pill (review D2)", async () => {
-    await open(`id=${galaxy}`, (mock) => {
+    await open(`code=${dropCode(galaxy)}`, (mock) => {
       mock.db.drops[galaxy]!.status = "PAUSED";
     });
     expect(screen.getByText("The drop is paused. The clock stands still.")).toBeInTheDocument();
@@ -519,12 +521,12 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
 });
 
 describe("dropHref by code (F27b)", () => {
-  it("a drop with a code links by ?code=, else by ?id=; the query can't add another", () => {
+  it("a drop links by its ?code= only (F41), none without one; the query can't add another", () => {
     expect(dropHref("/drop", { id: lgTv, code: "dr-0am00" }, { sheet: "join", code: "x" })).toBe(
       "/drop/?code=DR-0AM00&sheet=join",
     );
-    expect(dropHref("/drop", { id: lgTv })).toBe(`/drop/?id=${lgTv}`);
-    expect(dropHref("/drop", { id: lgTv, code: null })).toBe(`/drop/?id=${lgTv}`);
+    expect(dropHref("/drop", { id: lgTv })).toBeNull();
+    expect(dropHref("/drop", { id: lgTv, code: null })).toBeNull();
     expect(dropHref("/drop", { id: "nope", code: "nope" })).toBeNull();
   });
 });
@@ -545,7 +547,7 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
     "Detail before the drop (%s): Join · Free, Joining is free under it, the cost line's entry Free",
     async (locale) => {
       const dd = dropDetailCopy[locale];
-      await open(`id=${lgTv}`, (mock) => freeOf(mock, lgTv), locale);
+      await open(`code=${dropCode(lgTv)}`, (mock) => freeOf(mock, lgTv), locale);
       expect(
         screen.getByRole("button", { name: dd.join.replace("{entry}", dd.free) }),
       ).toBeInTheDocument();
@@ -562,7 +564,7 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
   it.each(["en", "am"] as const)("Detail, live (%s): Join live · Free", async (locale) => {
     const dd = dropDetailCopy[locale];
     await open(
-      `id=${galaxy}`,
+      `code=${dropCode(galaxy)}`,
       (mock) => {
         delete mock.db.myDrops[galaxy];
         freeOf(mock, galaxy);
@@ -579,7 +581,7 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
     "the join sheet (%s): the entry row Free, Join drop · Free, no before → after row, no Paid-from foot",
     async (locale) => {
       const j = joinCopy[locale].sheet;
-      await open(`id=${lgTv}&sheet=join`, (mock) => freeOf(mock, lgTv), locale);
+      await open(`code=${dropCode(lgTv)}&sheet=join`, (mock) => freeOf(mock, lgTv), locale);
       const dialog = sheet();
       expect(within(dialog).getByText(j.entry).parentElement).toHaveTextContent(
         new RegExp(`^${j.entry}${j.free}$`),
@@ -596,7 +598,7 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
     async (locale) => {
       const j = joinCopy[locale].sheet;
       const { mock } = await open(
-        `id=${galaxy}&sheet=join`,
+        `code=${dropCode(galaxy)}&sheet=join`,
         (mock) => {
           delete mock.db.myDrops[galaxy];
           freeOf(mock, galaxy);
@@ -622,7 +624,7 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
         .split(/[\s\u00a0]\{maxSpend\}/)[0]!
         .split(" ")
         .pop()!;
-      await open(`id=${lgTv}&sheet=join`, () => {}, locale);
+      await open(`code=${dropCode(lgTv)}&sheet=join`, () => {}, locale);
       const raw = document.body.textContent!;
       expect(raw.split(`${word}\u00a0ETB`).length - 1).toBe(2); // the cost card and the sheet's row
       expect(raw).not.toContain(`${word} ETB`);
@@ -641,7 +643,7 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
   });
 
   it("a paid entry keeps its lines (ETB 10 on Join, the sheet's Pay and its foot)", async () => {
-    await open(`id=${lgTv}&sheet=join`);
+    await open(`code=${dropCode(lgTv)}&sheet=join`);
     expect(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" })).toBeInTheDocument();
     expect(within(sheet()).getByText(joinCopy.en.sheet.footPay)).toBeInTheDocument();
   });

@@ -1,7 +1,7 @@
 // G4, the result V2 (F29a), on the app's real wiring: the session, the QueryClient, SessionGate and the shared mock
 // API with its sample results (FIXTURE_IDS.won/lost/cancelled/noWinner). The user is Selam_42. Every amount on screen
 // is the server's: the test reads what the mock serves and checks the screen says it.
-import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
+import { FIXTURE_IDS, createMockApi, type MockApi, dropCode } from "@drop/api/mocks";
 import { messages as resultCopy } from "@drop/i18n/messages/result";
 import { messages as resultStatesCopy } from "@drop/i18n/messages/resultStates";
 import { createMockTelebirr } from "@drop/telebirr/mock";
@@ -83,7 +83,7 @@ async function open(
   prepare: (mock: MockApi) => void = () => {},
   { search, signedOut = false, delay, locale }: OpenOptions = {},
 ) {
-  navigation.setUrl(`/drop/result/${search ?? `?id=${id}`}`);
+  navigation.setUrl(`/drop/result/${search ?? `?code=${dropCode(id)}`}`);
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
   prepare(mock);
   const room = await renderLiveRoom(createFakeLive(), {
@@ -236,7 +236,7 @@ describe("G4 the result V2 (F29a)", () => {
     expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/bids")).toBe(false);
     expect(screen.getByRole("link", { name: "Claim my prize" })).toHaveAttribute(
       "href",
-      `/claim/?id=${WON}`,
+      `/claim/?code=${dropCode(WON)}`,
     );
   });
 
@@ -246,7 +246,7 @@ describe("G4 the result V2 (F29a)", () => {
     });
     expect(screen.getByRole("link", { name: "See prize status" })).toHaveAttribute(
       "href",
-      `/claim/status/?id=${WON}`,
+      `/claim/status/?code=${dropCode(WON)}`,
     );
   });
 

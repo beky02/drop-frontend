@@ -7,32 +7,19 @@
 // busy 503 is matched on its status and code (`UNKNOWN` from `INTERNAL`, with `Retry-After`), never on `detail`
 // (contract 0.13.22). Nothing is shown as sent before the 201 (rule 2), and no read lists cases, so nothing to refresh.
 import {
-  ApiError,
-  RATE_LIMIT_MAX_WAIT_S,
   isOutcomeUnknown,
   newIdempotencyKey,
   postSupportCase,
-  rateLimitDelayMs,
-  shouldRetryMutation,
-  toProblem,
   type ApiClient,
   type IdempotencyKey,
   type SupportCaseBody,
+  keyedWriteResendDelayMs,
+  resendKeyedWrite,
 } from "@drop/api";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
 import type { Session } from "../../lib/session";
-
-/** The busy answer's wait (503 `INTERNAL` with `Retry-After`: nothing changed), when short enough to wait through. */
-function busyDelayMs(error: unknown): number | null {
-  const problem = toProblem(error);
-  const seconds =
-    error instanceof ApiError && problem.code === "UNKNOWN" ? problem.retryAfterS : undefined;
-  return seconds !== undefined && seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
-}
-
-const resendDelayMs = (error: unknown) => rateLimitDelayMs(error) ?? busyDelayMs(error);
 
 type Vars = { body: SupportCaseBody; key: IdempotencyKey; as: Acting };
 
@@ -43,9 +30,8 @@ export function useReport({ api, session }: { api: ApiClient; session: Session }
     mutationFn: ({ body, key, as }: Vars) =>
       postSupportCase(api, { key, body, middleware: as.middleware }),
     // Once, with the same variables (the same key): no answer, or a short 429 / busy 503 after its wait.
-    retry: (failures, error) =>
-      failures < 1 && (shouldRetryMutation(failures, error) || resendDelayMs(error) !== null),
-    retryDelay: (_failures, error) => resendDelayMs(error) ?? 0,
+    retry: resendKeyedWrite,
+    retryDelay: keyedWriteResendDelayMs,
     onSuccess: () => {
       kept.current = null;
     },

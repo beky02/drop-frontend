@@ -1,3 +1,4 @@
+import { codeOf } from "./codes";
 import type { Page, TestInfo } from "@playwright/test";
 import type {} from "../apps/miniapp/src/lib/mocks";
 import { FIXTURE_IDS, OWN_PHONE } from "../packages/api/src/mocks/fixtures";
@@ -71,7 +72,7 @@ test.describe("Back goes where you came from (F40)", () => {
   }
 
   test("Detail → Live room → Back → Detail; Detail → Help → Back → Detail", async ({ page }) => {
-    await page.goto(`/drop/?id=${LIVE}`);
+    await page.goto(`/drop/?code=${codeOf(LIVE)}`);
     await at(page, "/drop/");
     await go(page, "/drop/live/", "/drop/live/");
     await back(page);
@@ -79,7 +80,7 @@ test.describe("Back goes where you came from (F40)", () => {
     await go(page, "/help/", "/help/");
     await back(page);
     await at(page, "/drop/");
-    expect(new URL(page.url()).search).toContain(LIVE);
+    expect(new URL(page.url()).search).toContain(codeOf(LIVE)); // by its code (F41)
   });
 
   test("Home → story → Close → Home", async ({ page }) => {
@@ -109,10 +110,10 @@ test.describe("opened first: Back goes to the page's fallback, in its place (F40
   });
 
   const FALLBACKS: [string, string, string, string?][] = [
-    ["Detail", `/drop/?id=${FIXTURE_IDS.lgTv}`, "/", copy.dropDetail.back],
-    ["the live room", `/drop/live/?id=${LIVE}`, "/me/drops/"],
+    ["Detail", `/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}`, "/", copy.dropDetail.back],
+    ["the live room", `/drop/live/?code=${codeOf(LIVE)}`, "/me/drops/"],
     ["Help", "/help/", "/me/"],
-    ["Result", `/drop/result/?id=${FIXTURE_IDS.lost}`, "/me/drops/"],
+    ["Result", `/drop/result/?code=${codeOf(FIXTURE_IDS.lost)}`, "/me/drops/"],
     ["Transactions", "/me/transactions/", "/me/wallet/"],
   ];
   for (const [name, url, fallback, control] of FALLBACKS) {
@@ -143,7 +144,7 @@ test("after a join, Back from You're in lands on Detail without the join sheet (
   request,
 }, testInfo) => {
   await start(page, request, testInfo);
-  await page.goto(`/drop/?id=${FIXTURE_IDS.lgTv}`);
+  await page.goto(`/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}`);
   await at(page, "/drop/");
   // The bar's "Join · ETB 10" (its price on the button, rule 7).
   await page
@@ -203,7 +204,7 @@ test("signed out, a link to the room, sign in: one Back goes to the room's fallb
   await live.reset();
   const story = liveStory({ dropId: LIVE, startedAtMs: Date.now() - 2_200_000 });
   await live.reply(LIVE, [story.snapshot(3412, 2200), story.you(3412, 2200)]);
-  await page.goto(`/drop/live/?id=${LIVE}`);
+  await page.goto(`/drop/live/?code=${codeOf(LIVE)}`);
   await at(page, "/welcome/");
   await page.getByRole("link", { name: copy.auth.phone }).click();
   await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(OWN_PHONE.slice(4));

@@ -40,7 +40,7 @@ test.describe("mock mode", () => {
     await page.addInitScript(() =>
       window.sessionStorage.setItem("drop.mocks", JSON.stringify(["drop:NOT_FOUND"])),
     );
-    await open(page, "/drop/?id=demo-drop");
+    await open(page, "/drop/?code=DR-ZZZZZ");
     const detail = await call(page, "GET", `/drops/${FIXTURE_IDS.galaxy}`);
     expect([detail.status, detail.type, detail.body?.code]).toEqual([
       404,

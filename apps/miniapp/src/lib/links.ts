@@ -1,6 +1,6 @@
-// Every drop link is built here, and every drop page reads its drop here (F21c). A drop the API sends with its `code`
-// (0.13, B19) is linked by `?code=` (routes.md, Appendix A3; F27b), else by `?id=`; `useDropId()` reads both. V1 screens
-// keep their own links until they're deleted.
+// Every drop link is built here, and every drop page reads its drop here (F21c). A drop is linked by its public `code`
+// only (routes.md, Appendix A3; required since contract 0.13.23, F41); an old shared `?id=` link is sent on to its
+// `?code=` by `useDropId()`. The unrouted V1 Detail keeps its own links until it goes.
 import type { ROUTES } from "../routes";
 import { normalizeDropCode } from "@drop/api";
 import { isDropId } from "./drop-id";
@@ -9,18 +9,18 @@ import { isDropId } from "./drop-id";
 export type DropPath = Extract<(typeof ROUTES)[number], { needsDrop: true }>["path"];
 
 /**
- * The link to a drop's page: `/drop/joined/?code=DR-7K2Q9` when the drop has a code, else `?id=<id>` (the trailing slash
- * the export writes pages with), then `query`, encoded. `null` for a drop with neither a code nor a drop id: it is never
- * linked (V1's rule, F09 Q8). The drop always comes first and once: `query` can't carry another `id` or `code`.
+ * The link to a drop's page: `/drop/joined/?code=DR-7K2Q9` (the trailing slash the export writes pages with), then
+ * `query`, encoded. `null` for a drop without a code: never linked by its id (F41). The drop always comes first and once:
+ * `query` can't carry an `id` or another `code`.
  */
 export function dropHref(
   path: DropPath,
-  drop: { id: string; code?: string | null },
+  drop: { id?: string; code?: string | null },
   query: Record<string, string> = {},
 ): string | null {
   const code = drop.code ? normalizeDropCode(drop.code) : null;
-  if (!code && !isDropId(drop.id)) return null;
-  const params = new URLSearchParams(code ? { code } : { id: drop.id });
+  if (!code) return null;
+  const params = new URLSearchParams({ code });
   for (const [name, value] of Object.entries(query)) {
     if (name !== "id" && name !== "code") params.append(name, value);
   }
@@ -33,7 +33,7 @@ export function helpHref(code: string | null | undefined): `/${string}` {
   return normal ? `/help/?${new URLSearchParams({ code: normal })}` : "/help/";
 }
 
-/** The drop a page's URL names: `{ id }` for a drop id, else `null` (garbage, a `?code=` until F25, nothing). */
+/** An old shared link's drop (`?id=`): `{ id }` for a drop id, else `null`; `useDropId()` sends it on to its `?code=`. */
 export function readDropRef(params: Pick<URLSearchParams, "get">): { id: string } | null {
   const id = params.get("id");
   return isDropId(id) ? { id } : null;

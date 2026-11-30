@@ -54,7 +54,7 @@ beforeEach(() => {
     },
   };
   window.__dropMocks = mocks;
-  window.history.replaceState({}, "", `/drop/live/?id=${DROP}`);
+  window.history.replaceState({}, "", `/drop/live/?code=${createMockApi().db.drops[DROP]!.code}`); // by its code (F41)
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
@@ -364,12 +364,12 @@ describe("F06e — the live room's demo panel", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Room: as it opened");
   });
 
-  it("a page whose ?id= the mock doesn't have says so and sends nothing", async () => {
-    window.history.replaceState({}, "", "/drop/live/?id=nope");
+  it("a page whose ?code= the mock doesn't have says so and sends nothing", async () => {
+    window.history.replaceState({}, "", "/drop/live/?code=DR-ZZZZZ");
     renderPanel();
     await choose("outbid");
     expect(sent).toEqual([]);
-    expect(screen.getByRole("status")).toHaveTextContent("No drop in the mock for this ?id=.");
+    expect(screen.getByRole("status")).toHaveTextContent("No drop in the mock for this ?code=.");
   });
 });
 

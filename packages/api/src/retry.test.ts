@@ -4,6 +4,9 @@ import {
   RATE_LIMIT_MAX_WAIT_S,
   busyDelayMs,
   isOutcomeUnknown,
+  keyedWriteResendDelayMs,
+  resendAfterWait,
+  resendKeyedWrite,
   rateLimitDelayMs,
   shouldRetryMutation,
   shouldRetryQuery,
@@ -141,5 +144,55 @@ describe("RATE_LIMITED (contract 0.4.0: nothing was stored, resend after Retry-A
       expect(rateLimitDelayMs(other)).toBeNull();
       expect(shouldRetryRateLimited(0, other)).toBe(false);
     }
+  });
+});
+
+// F41: one resend rule for the keyed writes (join, limits/break, support, preferences, the rename, the claim): the
+// same variables, so the same Idempotency-Key, once; never for verify and sign-up (0.13.25's own rule).
+describe("resendKeyedWrite / keyedWriteResendDelayMs (F41)", () => {
+  const busy = (retryAfterS?: number) =>
+    error({
+      code: "UNKNOWN",
+      status: 503,
+      rawCode: "INTERNAL",
+      ...(retryAfterS ? { retryAfterS } : {}),
+    });
+  const limited = (retryAfterS?: number) =>
+    error({ code: "RATE_LIMITED", status: 429, ...(retryAfterS ? { retryAfterS } : {}) });
+
+  it("resends once after no answer, a short 429 or the busy 503, each after its wait", () => {
+    for (const [answer, waitMs] of [
+      [network, 0],
+      [limited(3), 3000],
+      [limited(), 1000],
+      [busy(2), 2000],
+    ] as const) {
+      expect(resendKeyedWrite(0, answer)).toBe(true);
+      expect(resendKeyedWrite(1, answer)).toBe(false); // bounded: one resend
+      expect(keyedWriteResendDelayMs(0, answer)).toBe(waitMs);
+    }
+  });
+
+  it("never resends a definitive answer, a gateway's 503 (no Retry-After), a long wait or a bug", () => {
+    for (const answer of [
+      error({ code: "INSUFFICIENT_FUNDS", status: 409 } as ApiProblem),
+      error({ code: "VALIDATION", status: 422 } as ApiProblem),
+      error({ code: "UNKNOWN", status: 503 }), // no contract body: it may have acted
+      busy(), // no Retry-After
+      busy(RATE_LIMIT_MAX_WAIT_S + 1),
+      limited(RATE_LIMIT_MAX_WAIT_S + 1),
+      error({ code: "UNKNOWN", status: 500, rawCode: "INTERNAL" }),
+      new Error("bug"),
+    ]) {
+      expect(resendKeyedWrite(0, answer)).toBe(false);
+    }
+  });
+
+  it("resendAfterWait: the 429 and busy 503 part only — a lost answer is the user's to resend", () => {
+    expect(resendAfterWait(0, busy(2))).toBe(true);
+    expect(resendAfterWait(0, limited(3))).toBe(true);
+    expect(resendAfterWait(1, busy(2))).toBe(false);
+    expect(resendAfterWait(0, network)).toBe(false);
+    expect(resendKeyedWrite(0, network)).toBe(true);
   });
 });

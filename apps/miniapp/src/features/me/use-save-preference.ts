@@ -4,12 +4,12 @@ import {
   idempotencyHeader,
   newIdempotencyKey,
   queryKeys,
-  rateLimitDelayMs,
-  shouldRetryRateLimited,
   unwrap,
   type ApiClient,
   type IdempotencyKey,
   type Schemas,
+  resendAfterWait,
+  keyedWriteResendDelayMs,
 } from "@drop/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -25,8 +25,8 @@ const bodyOf = (field: SwitchPreference, value: boolean): Schemas["PreferencesPa
 
 /**
  * One switch's save (moved from V1 Settings, F10a; F30a): `PATCH /me/preferences` with only that field and a new
- * Idempotency-Key per tap, sent as the identity that tapped. A short 429 is sent again with the same key after
- * `Retry-After`. Nothing is patched from the answer: `/me` is read again, and the save stays pending until that read
+ * Idempotency-Key per tap, sent as the identity that tapped. A short 429 or the busy 503 is sent again once with the same key
+ * after its `Retry-After` (`resendAfterWait`, F41). Nothing is patched from the answer: `/me` is read again, and the save stays pending until that read
  * lands, so the switch keeps showing the server's value (busy) and never the old one for a frame after the answer
  * (rule 2). A failure calls `onError` (Me toasts, one per switch: F10a Q5); the switch still shows the server's value.
  * Setting a boolean twice is harmless, so after a failure the next tap is a new action with a new key.
@@ -46,8 +46,9 @@ export function useSavePreference(
           middleware: as.middleware,
         }),
       ),
-    retry: shouldRetryRateLimited,
-    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
+    // F41's rule, the "come back" part: once, with the same key, after a short 429 or the busy 503.
+    retry: resendAfterWait,
+    retryDelay: keyedWriteResendDelayMs,
     onError: (_error, { as }) => {
       if (as.current()) onError?.();
     },

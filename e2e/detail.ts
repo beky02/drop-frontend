@@ -1,3 +1,4 @@
+import { codeOf } from "./codes";
 import { expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
@@ -79,7 +80,7 @@ async function scriptSocket(page: Page, ctx: Ctx, socket: Socket) {
   ]);
 }
 
-/** Opens `/drop/?id=…[&sheet=…]` as Selam_42 in `locale`, the mock set up while the drop's read is held. */
+/** Opens `/drop/?code=…[&sheet=…]` as Selam_42 in `locale`, the mock set up while the drop's read is held. */
 async function openDetail(
   page: Page,
   locale: Locale,
@@ -109,7 +110,7 @@ async function openDetail(
     );
   }
   const read = hold ? await holdRequests(page, `/drops/${id}`) : null;
-  await page.goto(`/drop/?id=${id}${query}`);
+  await page.goto(`/drop/?code=${codeOf(id)}${query}`);
   if (!read) return;
   await read.held();
   await page.evaluate(
@@ -162,7 +163,7 @@ export async function reachDetailState(page: Page, locale: Locale, state: Detail
     case "loading":
       await presetLocale(page, locale);
       await holdRequests(page, `/drops/${lgTv}`);
-      await page.goto(`/drop/?id=${lgTv}`);
+      await page.goto(`/drop/?code=${codeOf(lgTv)}`);
       await expect(page.locator("[aria-busy=true]")).toBeVisible();
       return;
     case "notfound":

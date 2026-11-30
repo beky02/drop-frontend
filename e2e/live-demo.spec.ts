@@ -3,6 +3,7 @@
 // fake live server from the page (CORS) in the test's scope. On the V2 room since F28a: its markers are the bid button's
 // `data-state`, the leader block's `data-tone`, the phase line's `data-phase` and the today line's `data-today`; no
 // sheet opens in the room (O38), so a first bid goes on its tap.
+import { codeOf } from "./codes";
 import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 import { DEMO_ROOMS, demoRoom, type DemoRoomName } from "../packages/live/src/testing/index";
 import { dropCode } from "../packages/api/src/mocks/areas/drops/fixtures";
@@ -307,7 +308,7 @@ test("every event from the panel reaches the room, at the room's seq (AC 1)", as
   await demo(page, "Closed");
   await expect(page).toHaveURL(/\/drop\/result\//);
 
-  await page.goto(`/drop/live/?id=${LIVE_DROP}`);
+  await page.goto(`/drop/live/?code=${codeOf(LIVE_DROP)}`);
   await chooseDemoRoom(page, live, "outbid");
   await tone(page, "outbid");
   await demo(page, "Cancelled");
@@ -397,7 +398,7 @@ test("the demo journey: Home → join → waiting room → live → result → H
   await page.getByRole("link", { name: "Go to waiting room" }).click();
 
   // C5 counts down to the start; Get ready shows the balance after the fee (ETB 85 − 10) in "covers N of M" (F29b).
-  await expect(page).toHaveURL(new RegExp(`/drop/wait/\\?id=${LIVE_DROP}`));
+  await expect(page).toHaveURL(new RegExp(`/drop/wait/\\?code=${codeOf(LIVE_DROP)}`));
   await expect(page.getByRole("heading", { level: 1, name: "Waiting room" })).toBeVisible();
   await expect(page.locator("[data-get-ready]")).toContainText(/ETB\s75(?!\d)/); // Get ready's cover line
   expect(await walletSantim(page)).toBe(7500);
@@ -447,7 +448,7 @@ test("the demo journey: Home → join → waiting room → live → result → H
   await page.waitForTimeout(3_000); // no bounce back to the room
   await expect(page).toHaveURL(RESULT_URL);
   await page.getByRole("link", { name: "Claim my prize" }).click();
-  await expect(page).toHaveURL(new RegExp(`/claim/\\?id=${LIVE_DROP}`));
+  await expect(page).toHaveURL(new RegExp(`/claim/\\?code=${codeOf(LIVE_DROP)}`));
   // H4 (F32b): the claim on the kit.
   await expect(page.getByRole("heading", { name: "Check your name and phone" })).toBeVisible();
   await page.goBack();
@@ -523,7 +524,7 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
   // No bot's handle on the card (Recent winners may name a past winner: that's a finished drop's public record).
   await expect(lobby.getByText(/(Meron_19|Abel_77|Hana_8)/)).toHaveCount(0);
   // The room by its link (a reload there below resets the mock to its fixture anyway).
-  await page.goto(`/drop/live/?id=${LIVE_DROP}`);
+  await page.goto(`/drop/live/?code=${codeOf(LIVE_DROP)}`);
 
   // A reload mid-drop: the mock is back to its fixture, and so is the fake server (the tab's alignment).
   const roomShowsTheFixture = async () => {
@@ -537,7 +538,7 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
       await page.evaluate((drop) => window.__dropMocks!.db.drops[drop]!.status, LIVE_DROP),
     ).toBe("LIVE");
     await page.waitForTimeout(3_000);
-    await expect(page).toHaveURL(new RegExp(`/drop/live/\\?id=${LIVE_DROP}`)); // no bounce
+    await expect(page).toHaveURL(new RegExp(`/drop/live/\\?code=${codeOf(LIVE_DROP)}`)); // no bounce
   };
   await page.reload();
   await roomShowsTheFixture();

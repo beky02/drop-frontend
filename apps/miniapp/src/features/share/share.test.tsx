@@ -4,7 +4,7 @@
 // line, and no request to the deprecated `GET /drops/{id}/share`. The sample's LG 55" TV: SCHEDULED, ETB 10 to join,
 // worth ETB 150,000; the share host is the mock config's `drop.test`.
 import { TIME_ZONE } from "@drop/i18n";
-import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
+import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { act, fireEvent, screen, within } from "@testing-library/react";
@@ -94,7 +94,7 @@ const startsAt = (iso: string) =>
 
 describe("G6 the share sheet (F31 AC 4)", () => {
   it("signed in: the preview from the API, the approved message prefilled, four targets carrying the encoded link; the handle in neither", async () => {
-    const { mock } = await open(`id=${lgTv}&sheet=share`);
+    const { mock } = await open(`code=${dropCode(lgTv)}&sheet=share`);
     const link = linkOf(mock);
     const drop = mock.db.drops[lgTv]!;
     const preview = within(sheet()).getByText('LG 55" TV').closest("[data-share-preview]")!;
@@ -132,14 +132,14 @@ describe("G6 the share sheet (F31 AC 4)", () => {
       mock.db.drops[lgTv]!.entryFeeSantim = 2500;
       mock.db.drops[lgTv]!.product.referencePriceSantim = null;
     };
-    const en = await open(`id=${lgTv}&sheet=share`, prepare);
+    const en = await open(`code=${dropCode(lgTv)}&sheet=share`, prepare);
     const message = () => (within(sheet()).getByRole("textbox") as HTMLTextAreaElement).value;
     expect(text(sheet().querySelector("[data-when]"))).toMatch(/ · entry ETB 25$/);
     expect(message()).toMatch(/\. Entry is ETB 25\.$/);
     expect(sheet().querySelector("[data-worth]")).toBeNull();
     expect(text(sheet().querySelector("[data-share-preview]"))).not.toMatch(/worth|ETB 0/);
     en.view.unmount();
-    await open(`id=${lgTv}&sheet=share`, prepare, false, { locale: "am" });
+    await open(`code=${dropCode(lgTv)}&sheet=share`, prepare, false, { locale: "am" });
     const am = screen.getByRole("dialog", { name: "ይህን ጨረታ ያጋሩ" });
     expect(text(am.querySelector("[data-when]"))).toMatch(/ · መግቢያ ETB 25$/);
     expect((within(am).getByRole("textbox") as HTMLTextAreaElement).value).toMatch(
@@ -150,7 +150,7 @@ describe("G6 the share sheet (F31 AC 4)", () => {
   it("no Share until /config answers: the fallback's example host never builds a link (review C1)", async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await open(`id=${lgTv}`, () => {}, false, {
+    await open(`code=${dropCode(lgTv)}`, () => {}, false, {
       delay: (path) => (path.endsWith("/config") ? held : undefined),
     });
     expect(screen.getByRole("heading", { level: 1, name: 'LG 55" TV' })).toBeInTheDocument();
@@ -161,7 +161,7 @@ describe("G6 the share sheet (F31 AC 4)", () => {
   });
 
   it("an edited message goes into the targets; emptied, the link alone", async () => {
-    const { mock } = await open(`id=${lgTv}&sheet=share`);
+    const { mock } = await open(`code=${dropCode(lgTv)}&sheet=share`);
     const link = linkOf(mock);
     const message = within(sheet()).getByRole("textbox", { name: "Message" });
     fireEvent.change(message, { target: { value: "Come bid with me" } });
@@ -176,7 +176,7 @@ describe("G6 the share sheet (F31 AC 4)", () => {
   it("Copy link: the link alone to the clipboard, 'Link copied' said inside the sheet; a failed copy says so", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const { mock } = await open(`id=${lgTv}&sheet=share`);
+    const { mock } = await open(`code=${dropCode(lgTv)}&sheet=share`);
     fireEvent.click(within(sheet()).getByRole("button", { name: "Copy link" }));
     await run(0);
     expect(writeText).toHaveBeenCalledWith(linkOf(mock));
@@ -190,13 +190,15 @@ describe("G6 the share sheet (F31 AC 4)", () => {
   });
 
   it("signed out: the Share button and the sheet work, without the sharer line; no share read", async () => {
-    const { mock, view } = await open(`id=${lgTv}`, () => {}, true);
+    const { mock, view } = await open(`code=${dropCode(lgTv)}`, () => {}, true);
     const button = shareButton();
     expect(button).not.toBeNull();
     fireEvent.click(button!);
-    expect(replace).toHaveBeenLastCalledWith(`/drop/?id=${lgTv}&sheet=share`, { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith(`/drop/?code=${dropCode(lgTv)}&sheet=share`, {
+      scroll: false,
+    });
     view.unmount();
-    const signedOutOpen = await open(`id=${lgTv}&sheet=share`, () => {}, true);
+    const signedOutOpen = await open(`code=${dropCode(lgTv)}&sheet=share`, () => {}, true);
     expect(sheet().querySelector("[data-sharer]")).toBeNull();
     expect(within(sheet()).getByText("Opens in telebirr · DROP")).toBeInTheDocument();
     for (const log of [mock.log, signedOutOpen.mock.log]) {
@@ -204,15 +206,14 @@ describe("G6 the share sheet (F31 AC 4)", () => {
     }
   });
 
-  it("no link, no Share: a drop that has started, a free entry, no code, or a share host that isn't bare", async () => {
+  it("no link, no Share: a drop that has started, a free entry, or a share host that isn't bare", async () => {
     const cases: [string, string, (mock: Mock) => void][] = [
       ["live", galaxy, () => {}],
       ["free", lgTv, (mock) => void (mock.db.drops[lgTv]!.entryFeeSantim = 0)],
-      ["no code", lgTv, (mock) => void (mock.db.drops[lgTv]!.code = null as unknown as string)],
       ["bad host", lgTv, (mock) => void (mock.db.config.links.shareHost = "evil.example/x")],
     ];
     for (const [name, id, prepare] of cases) {
-      const { view, mock } = await open(`id=${id}&sheet=share`, prepare);
+      const { view, mock } = await open(`code=${dropCode(id)}&sheet=share`, prepare);
       await run(300);
       // Detail itself is there (its title), so the absences below mean something (review Q2).
       expect(

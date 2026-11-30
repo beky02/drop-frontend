@@ -15,17 +15,13 @@ export type CardAction =
   | { kind: "inSoon"; href: string }
   | { kind: "join"; href: string; feeSantim: number };
 
-/** `path?code=…` (or `?id=…` before the API sends codes), with extra query params after it. */
+/** `path?code=…`, with extra query params after it; `null` without a code (F41: never by id). */
 export function cardHref(
   path: DropPath,
   drop: Pick<Drop, "id" | "code">,
   query: Record<string, string> = {},
 ) {
-  if (drop.code) {
-    const params = new URLSearchParams({ code: drop.code, ...query });
-    return `${path}/?${params.toString()}`;
-  }
-  return dropHref(path, drop, query);
+  return dropHref(path, drop, query); // the one link builder: the code normalised, never overridden by the query
 }
 
 const isRunning = (drop: Drop) => drop.status === "LIVE" || drop.status === "PAUSED";

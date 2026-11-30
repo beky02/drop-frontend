@@ -2,7 +2,7 @@
 // join (the join's refetches go out fire and forget), so the balance is the wallet read made here, the entry paid is
 // `GET /drops/{id}/me`'s, the SMS line shows only with drop alerts on, and a player the server doesn't list as joined
 // goes back to Detail — never on the cache's word.
-import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
+import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import { queryKeys, type Schemas } from "@drop/api";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { messages as joinCopy } from "@drop/i18n/messages/join";
@@ -96,7 +96,7 @@ async function open(
     signedOut?: boolean;
   } = {},
 ) {
-  search = new URLSearchParams({ id });
+  search = new URLSearchParams({ code: dropCode(id) });
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
   prepare(mock);
   const held = new Map<string, () => void>();
@@ -219,11 +219,11 @@ describe("You're in (C4, F27c AC 2)", () => {
     const first = await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
     fireEvent.click(screen.getByRole("button", { name: "Invite a friend" }));
     expect(replace).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^\/drop\/joined\/\?(code|id)=[^&]+&sheet=share$/),
+      expect.stringMatching(/^\/drop\/joined\/\?code=[^&]+&sheet=share$/),
       { scroll: false },
     );
     // The URL now says so: the sheet opens over You're in.
-    search = new URLSearchParams({ id: lgTv, sheet: "share" });
+    search = new URLSearchParams({ code: dropCode(lgTv), sheet: "share" });
     first.remount();
     await run(300);
     const { mock } = first;
@@ -257,7 +257,7 @@ describe("You're in (C4, F27c AC 2)", () => {
 
   it("a drop that is already running goes to the room", async () => {
     await open(galaxy, { prepare: (mock) => joinedIn(mock, galaxy) });
-    expect(replace).toHaveBeenCalledWith(`/drop/live/?id=${galaxy}`);
+    expect(replace).toHaveBeenCalledWith(`/drop/live/?code=${dropCode(galaxy)}`);
     expect(title()).toBeNull();
   });
 
@@ -313,6 +313,12 @@ describe("You're in (C4, F27c AC 2)", () => {
     expect(title()).toBeNull();
   });
 
+  it("the drop's read fails and the server doesn't list the user: Detail by the page's code, never Home (F41 Q1)", async () => {
+    await open(lgTv, { prepare: (mock) => void failing(mock, "drop:FORBIDDEN") });
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenLastCalledWith(`/drop/?code=${dropCode(lgTv)}`);
+  });
+
   it("a drop that has ended → Detail, whose bar has the result (review Q3)", async () => {
     const { mock } = await open(won, { prepare: (mock) => joinedIn(mock, won) });
     expect(replace).toHaveBeenCalledTimes(1);
@@ -355,8 +361,10 @@ describe("You're in (C4, F27c AC 2)", () => {
         mock.db.drops[lgTv]!.startAt = new Date(startMs).toISOString();
       },
     });
-    await run(1700); // 2 s in all since the page opened
-    expect(Date.now() - (startMs - 7_530_000)).toBe(2000);
+    // 2.5 s in all since the page opened: mid-second, so the shown second doesn't depend on the ticker's phase (the page
+    // mounts after its ?code= lookup, F41).
+    await run(2200);
+    expect(Date.now() - (startMs - 7_530_000)).toBe(2500);
     expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 58 sec"); // the phone's: 2 hrs 5 min 28 sec
   });
 
@@ -371,6 +379,6 @@ describe("You're in (C4, F27c AC 2)", () => {
     fake.push(story.started()); // REST still says SCHEDULED (a lagging read)
     await run(1000);
     expect(reads()).toBeGreaterThan(before); // the socket's start reads the drop again
-    expect(replace).toHaveBeenCalledWith(`/drop/live/?id=${lgTv}`);
+    expect(replace).toHaveBeenCalledWith(`/drop/live/?code=${dropCode(lgTv)}`);
   });
 });

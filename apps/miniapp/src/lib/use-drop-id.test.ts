@@ -10,11 +10,21 @@ import { bootApp } from "../test/app";
 import { dropFromParams, useDropId, useV1DropId } from "./use-drop-id";
 
 let search = new URLSearchParams();
-vi.mock("next/navigation", () => ({ useSearchParams: () => search }));
+const replace = vi.fn();
+let pathname = "/drop/";
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => search,
+  usePathname: () => pathname,
+  useRouter: () => ({ replace }),
+}));
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
-afterEach(() => mock.reset());
+afterEach(() => {
+  mock.reset();
+  replace.mockReset();
+  pathname = "/drop/";
+});
 afterAll(() => mock.close());
 
 const ID = "0b7a1c2e-4d5f-4a6b-8c9d-0e1f2a3b4c5d";
@@ -50,14 +60,53 @@ function setup() {
 }
 
 describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
-  it("?id= resolves to the drop, with no request", () => {
+  // F41: links are by code only; an old shared ?id= link reads the drop, then is the same page by its ?code=.
+  it("an old ?id= link: the drop is read, then the same page by its ?code= (other params kept, no id)", async () => {
     const { app, wrapper, byCode } = setup();
-    at(`id=${ID}`);
-    expect(renderHook(() => useDropId(app.api), { wrapper }).result.current).toEqual({
-      kind: "id",
-      id: ID,
-    });
+    pathname = "/drop/live/";
+    at(`id=${FIXTURE_IDS.galaxy}&sheet=join`);
+    const { result, rerender } = renderHook(() => useDropId(app.api), { wrapper });
+    expect(result.current).toEqual({ kind: "resolving" });
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(`/drop/live/?code=${galaxyCode()}&sheet=join`),
+    );
+    expect(result.current).toEqual({ kind: "resolving" }); // never the page by its id
     expect(byCode()).toHaveLength(0);
+    rerender(); // a render more replaces nothing again (review Q7)
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  // F41 security SEC1: the new URL is a path of the app's own, whatever the router says the path is.
+  it("an old ?id= link on a path that would leave the app (//host): not available, no request, no redirect", async () => {
+    for (const path of ["//evil.example/drop/live/", "/\\evil.example/drop/live/"]) {
+      const { app, wrapper } = setup();
+      replace.mockReset();
+      pathname = path;
+      at(`id=${FIXTURE_IDS.galaxy}`);
+      const { result } = renderHook(() => useDropId(app.api), { wrapper });
+      expect(result.current).toEqual({ kind: "unavailable" });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(result.current).toEqual({ kind: "unavailable" });
+      expect(replace).not.toHaveBeenCalled();
+    }
+  });
+
+  it("an old ?id= link to no drop: not found, no redirect", async () => {
+    const { app, wrapper } = setup();
+    at(`id=${ID}`);
+    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    await waitFor(() => expect(result.current).toEqual({ kind: "unavailable" }));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("an old ?id= link while offline: the lookup's offline error, which reads it again", async () => {
+    const { app, wrapper } = setup();
+    mock.use("drop:NETWORK", { once: true });
+    at(`id=${FIXTURE_IDS.galaxy}`);
+    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    await waitFor(() => expect(result.current).toMatchObject({ kind: "error", offline: true }));
+    act(() => (result.current as { retry: () => void }).retry());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/drop/?code=${galaxyCode()}`));
   });
 
   it("no ?id= and no ?code= is no drop", () => {
@@ -84,7 +133,9 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     at(`code=${encodeURIComponent(spell(galaxyCode()))}`);
     const { result } = renderHook(() => useDropId(app.api), { wrapper });
     expect(result.current).toEqual({ kind: "resolving" });
-    await waitFor(() => expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy }));
+    await waitFor(() =>
+      expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy, code: galaxyCode() }),
+    );
     // Asked once, by the code the API keys (upper case, with DR-), without a token.
     expect(byCode().map((s) => [s.path, s.authorization])).toEqual([
       [`/drops/by-code/${galaxyCode()}`, null],
@@ -118,7 +169,9 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     expect(result.current).toMatchObject({ kind: "error", offline: true });
     // Back online: Try again looks it up once more and opens the drop.
     act(() => (result.current as { retry: () => void }).retry());
-    await waitFor(() => expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy }));
+    await waitFor(() =>
+      expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy, code: galaxyCode() }),
+    );
     expect(byCode()).toHaveLength(2);
   });
 
@@ -165,7 +218,9 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     const code = galaxyCode();
     at(`code=${encodeURIComponent(` ${code.slice(3).toLowerCase()} `)}`);
     const { result } = renderHook(() => useDropId(live.api), { wrapper });
-    await waitFor(() => expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy }));
+    await waitFor(() =>
+      expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy, code: galaxyCode() }),
+    );
     expect(byCodeSent(live.sent)).toEqual([
       expect.stringMatching(new RegExp(`/drops/by-code/${code}$`)),
     ]);
@@ -184,6 +239,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     expect(dropFromParams(new URLSearchParams(`code=DR-7KQ2M&id=${ID}`))).toEqual({
       kind: "id",
       id: ID,
+      code: null,
     });
     const { app, wrapper, byCode } = setup();
     at(`code=${galaxyCode()}&id=demo-drop`);

@@ -1,3 +1,4 @@
+import { codeOf } from "./codes";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES } from "./routes";
@@ -114,7 +115,7 @@ test("not registered: the waiting room sends the user to Detail, by the drop's c
   const scope = scopeFor(testInfo);
   await useLiveScope(page, scope);
   await fakeLive(request, scope).reset();
-  await page.goto(`/drop/wait/?id=${FIXTURE_IDS.lgTv}`); // the mock has Selam_42 in no drop of it
+  await page.goto(`/drop/wait/?code=${codeOf(FIXTURE_IDS.lgTv)}`); // the mock has Selam_42 in no drop of it
   await expect(page).toHaveURL(BY_CODE("/drop"));
 });
 

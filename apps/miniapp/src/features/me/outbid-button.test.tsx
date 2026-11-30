@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom } from "../../test/live-room";
 import { MeScreen } from "./me-screen";
+/** A fixture drop's code, as the mock gives it: links are by code (F41). */
+const codeOf = (id: string) => createMockApi().db.drops[id]!.code;
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/me/",
@@ -76,7 +78,7 @@ describe("the outbid smart button (F30a)", () => {
   it("follows the drop: the room's time left on the server's clock, to the live room", async () => {
     await openOutbid();
     const button = outbid()!;
-    expect(button).toHaveAttribute("href", `/drop/live/?id=${galaxy}`);
+    expect(button).toHaveAttribute("href", `/drop/live/?code=${codeOf(galaxy)}`);
     expect(button).toHaveTextContent("Galaxy A17 · you were outbid · 0:52");
     await run(1000);
     expect(button).toHaveTextContent("you were outbid · 0:51");

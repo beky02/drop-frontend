@@ -1,17 +1,15 @@
 "use client";
 
 import {
-  ApiError,
-  RATE_LIMIT_MAX_WAIT_S,
   idempotencyHeader,
   isOutcomeUnknown,
   newIdempotencyKey,
   queryKeys,
-  rateLimitDelayMs,
-  shouldRetryRateLimited,
   unwrap,
   type ApiClient,
   type IdempotencyKey,
+  keyedWriteResendDelayMs,
+  resendAfterWait,
 } from "@drop/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
@@ -25,17 +23,6 @@ export type LimitAction = { kind: LimitKind; valueSantim: number };
 interface Deps {
   api: ApiClient;
   session: Session;
-}
-
-/**
- * The busy answer's wait (503 `INTERNAL` with `Retry-After`: a request with this key is still running, nothing
- * changed), when short enough to wait through. Matched on the status and code, never the `detail` text.
- */
-function busyDelayMs(error: unknown): number | null {
-  if (!(error instanceof ApiError)) return null;
-  const { problem } = error;
-  const seconds = problem.code === "UNKNOWN" ? problem.retryAfterS : undefined;
-  return seconds !== undefined && seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
 }
 
 /**
@@ -59,9 +46,10 @@ function useKeyedWrite<A, R>(
   const mutation = useMutation({
     mutationFn: ({ action, key, as }: { action: A; key: IdempotencyKey; as: Acting }) =>
       send(action, key, as),
-    retry: (failures, error) =>
-      shouldRetryRateLimited(failures, error) || (failures < 1 && busyDelayMs(error) !== null),
-    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? busyDelayMs(error) ?? 0,
+    // F41's rule, the "come back" part: once, with the same key, after a short 429 or the busy 503 (a lost answer is
+    // the next confirm's, with the kept key).
+    retry: resendAfterWait,
+    retryDelay: keyedWriteResendDelayMs,
     onSettled: (_data, error, { key }) => {
       if (open.current?.key === key && !(error && isOutcomeUnknown(error))) open.current = null;
       return queryClient.invalidateQueries({ queryKey: queryKeys.me });

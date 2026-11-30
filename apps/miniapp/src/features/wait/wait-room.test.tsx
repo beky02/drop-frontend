@@ -2,7 +2,7 @@
 // after snapshots, F05a's in-memory fake live server and the shared mock API. Fake timers drive the socket and the
 // ticker. The user (Selam_42) joined the LG 55" TV, which starts 5:14:30 after the test's clock.
 import { MOCK_BASE_URL, queryKeys } from "@drop/api";
-import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
+import { FIXTURE_IDS, createMockApi, type MockApi, dropCode } from "@drop/api/mocks";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import {
   FAKE_LIVE_URL,
@@ -81,7 +81,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 23, 17, 36, 40));
   navigation.replace.mockReset();
-  navigation.setUrl(`/drop/wait/?id=${TV}`);
+  navigation.setUrl(`/drop/wait/?code=${dropCode(TV)}`);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -362,7 +362,7 @@ describe("C5 — the waiting room from the server's state", () => {
       ...(await app.mock.fetch(new Request(`${MOCK_BASE}/wallet`)).then((r) => r.json())),
       balanceSantim: 8500,
     });
-    act(() => navigation.setUrl(`/drop/wait/?id=${TV}`));
+    act(() => navigation.setUrl(`/drop/wait/?code=${dropCode(TV)}`));
     await run(50);
     expect(cardLine()).toBe("Checking your balance…");
     expect(rowText("entry")).toBeNull(); // not the cached ETB 0 entry either
@@ -665,7 +665,7 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     expect(app.client.getQueryState(queryKeys.drop(TV, true))?.isInvalidated).toBe(true);
   });
 
-  it("the socket says LIVE before the drop's read answers: the room by id once, and not again by code once it does (review L3)", async () => {
+  it("the socket says LIVE before the drop's read answers: the room by the page's code once, and not again once it does (review L3, F41 L2)", async () => {
     world();
     serve(fake, TV, [liveRoom(0, 1), youBefore()]);
     vi.setSystemTime(story.startedAtMs + 1_000);
@@ -673,10 +673,10 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     const held = new Promise<void>((resolve) => (release = resolve));
     await open({ delay: (path) => (path === `/drops/${TV}` ? held : undefined) });
     await run(50);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${dropCode(TV)}`]]); // the page's code, never the id
     release();
     await run(100);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${dropCode(TV)}`]]);
   });
 
   it("numbers outside the contract cost Get ready only: the countdown and the bar stay, and started still moves on (review Q1)", async () => {
@@ -778,7 +778,7 @@ describe("registration (plan D4, D5)", () => {
     });
     // What the live room (watching, before the join) left in the cache; the join's refetch is still on its way.
     app.client.setQueryData(queryKeys.dropMe(TV), PRE_JOIN);
-    act(() => navigation.setUrl(`/drop/wait/?id=${TV}`));
+    act(() => navigation.setUrl(`/drop/wait/?code=${dropCode(TV)}`));
     await run(50);
     release();
     await run(100);
@@ -799,7 +799,7 @@ describe("registration (plan D4, D5)", () => {
     const app = await open({ mock, route: (deps) => <Router {...deps} />, copy: "all" });
     app.client.setQueryData(queryKeys.dropMe(TV), PRE_JOIN);
     mock.handlers.unshift(mock.scenario("myDrop:NETWORK"));
-    act(() => navigation.setUrl(`/drop/wait/?id=${TV}`));
+    act(() => navigation.setUrl(`/drop/wait/?code=${dropCode(TV)}`));
     await run(10_000); // the refetch and its retries all fail
     expect(navigation.replace).not.toHaveBeenCalled();
     expect(document.querySelector("[data-waiting]")).not.toBeNull();

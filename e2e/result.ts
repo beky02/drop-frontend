@@ -1,3 +1,4 @@
+import { codeOf } from "./codes";
 import { expect, type Page } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
@@ -237,7 +238,7 @@ export async function reachResultState(page: Page, locale: Locale, state: Result
     setup.db || state === "loading"
       ? await holdRequests(page, setup.hold?.(FIXTURE_IDS) ?? "/result")
       : null;
-  await page.goto(`/drop/result/?id=${setup.id(FIXTURE_IDS)}`);
+  await page.goto(`/drop/result/?code=${codeOf(setup.id(FIXTURE_IDS))}`);
   if (state === "loading") {
     await held!.held();
     await expect(page.getByRole("heading", { level: 1, name: copy.result.title })).toBeVisible();

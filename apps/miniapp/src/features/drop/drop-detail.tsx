@@ -1,6 +1,6 @@
 "use client";
 
-// C1 Detail (`/drop?code=`, else `?id=`; the boards V2Detail, V2DetailLow, V2DetailJoined, A3cLive; F27b), with C1b
+// C1 Detail (`/drop?code=`; the boards V2Detail, V2DetailLow, V2DetailJoined, A3cLive; F27b), with C1b
 // (`?sheet=prices`) and C2 (`?sheet=join`) over it. What the drop can cost comes before anything else; the sticky bar is
 // F27a's `detailBar` on the server's now; the join is F27a's `useJoin`, owned here so its key and its Retry-After hold
 // outlive the sheet. A pay join lands on You're in (C4, F27c); a live join lands in the room with the toast and no extra
@@ -61,7 +61,7 @@ export interface DropDetailDeps {
 type Sheet = "join" | "prices" | "share" | null;
 const SHEETS: readonly NonNullable<Sheet>[] = ["join", "prices", "share"];
 
-/** The route: the drop from the URL (`?code=` or `?id=`), read inside `<Suspense>` (static export). */
+/** The route: the drop from the URL (`?code=`; an old `?id=` link is sent on to it, F41), read inside `<Suspense>` (static export). */
 export function DropDetailRoute(deps: DropDetailDeps) {
   return (
     <Suspense fallback={<DetailLoading />}>
@@ -208,9 +208,9 @@ function Detail({
   const joinable = bar.kind === "join" || bar.kind === "joinLive" || bar.kind === "low";
   const links = useMemo(
     () => ({
-      // The V1 waiting room and live room read `?id=` until F29 and F28 (the PM's call, 27 Nov 2026).
-      wait: dropHref("/drop/wait", { id: drop.id }) ?? "/",
-      live: dropHref("/drop/live", { id: drop.id }) ?? "/",
+      // Every link by the drop's code (F41).
+      wait: dropHref("/drop/wait", drop) ?? "/",
+      live: dropHref("/drop/live", drop) ?? "/",
       joined: dropHref("/drop/joined", drop) ?? "/",
       result: dropHref("/drop/result", drop) ?? "/",
       // A1, then back to this drop once signed in (F33's `next`; F36).

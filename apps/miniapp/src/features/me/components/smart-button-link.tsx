@@ -73,7 +73,15 @@ function Shape({
   );
 }
 
-function OutbidButton({ dropId, productName }: { dropId: string; productName: string }) {
+function OutbidButton({
+  dropId,
+  code,
+  productName,
+}: {
+  dropId: string;
+  code: string;
+  productName: string;
+}) {
   const t = useT("meSmartButton");
   const queryClient = useQueryClient();
   const { ref, live, followed } = useFollowedDrop(dropId);
@@ -88,7 +96,7 @@ function OutbidButton({ dropId, productName }: { dropId: string; productName: st
   return (
     <div ref={ref}>
       <Shape
-        href={dropHref("/drop/live", { id: dropId }) ?? "/drops/"}
+        href={dropHref("/drop/live", { id: dropId, code }) ?? "/drops/"}
         tone="mint"
         icon={<ArrowUpIcon size={20} />}
         title={t("outbid")}
@@ -132,7 +140,9 @@ function ClaimButton({ button }: { button: Extract<SmartButton, { kind: "claim" 
   const { title, sub } = useClaimLine(button);
   return (
     <Shape
-      href={dropHref("/claim", { id: button.dropId }) ?? "/me/drops/?tab=finished"}
+      href={
+        dropHref("/claim", { id: button.dropId, code: button.code }) ?? "/me/drops/?tab=finished"
+      }
       tone="claim"
       icon={<TrophyIcon size={20} />}
       title={title}
@@ -148,7 +158,9 @@ export function SmartButtonLink({ button }: { button: SmartButton }) {
     case "claim":
       return <ClaimButton button={button} />;
     case "outbid":
-      return <OutbidButton dropId={button.dropId} productName={button.productName} />;
+      return (
+        <OutbidButton dropId={button.dropId} code={button.code} productName={button.productName} />
+      );
     case "demoLow":
       return (
         <Shape
