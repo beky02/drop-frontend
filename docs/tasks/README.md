@@ -23,7 +23,7 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `8695f7c` (15 tasks today: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b merged into local main; not pushed). Contract **0.13.29**.
+Updated 30 Nov 2026, main `678bd45` (16 tasks today: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50 merged into local main; not pushed). Contract **0.13.30** (drop-backend at 0.13.31: F51).
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
@@ -37,8 +37,7 @@ is finished** (the owner, 29 Nov 2026).
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
 - **Now:** lane A [F48b](F48b/spec.md) (sign-in waits in minutes, S ~45 min) → [F51](F51/spec.md) (sync 0.13.31: bid
-  receipts, after F50; M ~1.5–2 h); lane B [F50](F50/spec.md) (sync 0.13.30: the photo consent, the Delivered pill; M ~1.5–2 h) → [F49](F49/spec.md)
-  (connection loss on drop-backend, M ~1.5 h). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
+  receipts, after F50; M ~1.5–2 h); lane B [F49](F49/spec.md) (connection loss on drop-backend, M ~1.5 h). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** drop-backend's staging for real SMS (the AfroMessage token, the two hourly SMS budgets; the sender name
@@ -70,6 +69,10 @@ Owner's notes:
 - **Owner's notes (30 Nov 2026, F48b):** "Yes, use minutes": a sign-in wait of a minute or more reads "Try again in 40
   minutes", never a clock (Amharic "በ1:00:00" reads as a time of day). Three lines approved in English (money-copy.md);
   lane A builds F48b after F47b.
+- **PM, 30 Nov 2026 (F50):** merged into local main 678bd45 (not pushed), contract **0.13.30**, `pnpm check` green; its final
+  verify passed (static 967, no flaky); the smoke on drop-backend 27 passed, the photo switch on and off with the server's
+  Claim; the Delivered pill skips while drop-backend's dev fulfilment flag is off. **The smoke's F34c fails on any
+  drop-backend at 0.13.31** until F51 (lane A). Lane B → F49.
 - **PM, 30 Nov 2026 (F47b):** merged into local main 8695f7c (not pushed), `pnpm check` green; its final verify passed (live
   67, static 963, dev 2, no flaky); the smoke on drop-backend 27 passed, 2 admin-token skips. Me's stats, Get started and
   Don't show proven on the real server; the smoke reads SMS codes by the sink's window (the sink keeps its last 200).
@@ -429,7 +432,7 @@ Owner's notes:
 | [F47](F47/spec.md) | Sync 0.13.29 (drop-backend B22e): Me's stats, Home's Get started and its Don't show from the server (lane A, after F43c) | V2Home, V2HomeFirst, V2Me, V2Auth | F43c | done |
 | [F47b](F47b/spec.md) | The real-backend smoke for 0.13.29: Me's stats, Home's Get started and Don't show on drop-backend (lane A) | V2Home, V2HomeFirst, V2Me | F47, F44 | done |
 | [F48](F48/spec.md) | Real SMS (drop-backend B16b): the code request's 503 with a long Retry-After shows the wait on A2 and A3 (lane B, after F44) | V2Auth | F44 | done |
-| [F50](F50/spec.md) | Sync 0.13.30 (drop-backend B23c): the delivery-photo consent on the server, the winners' "Delivered" pill (lane B, before F49) | V2Claim, V2Winners, V2Home | F48 | todo |
+| [F50](F50/spec.md) | Sync 0.13.30 (drop-backend B23c): the delivery-photo consent on the server, the winners' "Delivered" pill (lane B, before F49) | V2Claim, V2Winners, V2Home | F48 | done |
 | [F49](F49/spec.md) | Connection loss on drop-backend: 4409, offline before the first snapshot, the live cards, a close during an outage (lane B) | V2Live, V2Home, States | F44, F43c | todo |
 | [F51](F51/spec.md) | Sync 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (lane A, after F48b and F50) | V2BidLog, V2Help, V2MyDrops | F48b, F50 | todo |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | todo |
