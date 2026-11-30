@@ -2,7 +2,7 @@
 
 /**
  * The design system's switch (05 §4: 52 × 32, indigo when on, a white knob) in a 48 px target, named and described by
- * the row's ids. A4's SMS reminders (F33).
+ * the row's ids. A4's SMS notices (F33; F47's lines).
  */
 export function Switch({
   checked,

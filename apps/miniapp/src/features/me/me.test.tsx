@@ -264,6 +264,51 @@ const quiet = (m: Mock) => {
   m.db.leaders[GALAXY] = m.db.me.handle; // the user leads the live drop: not outbid
 };
 
+describe("Me's tiles from the server's stats (0.13.29, B22e; F47 AC 2)", () => {
+  const tile = (name: RegExp) => screen.getByRole("link", { name });
+
+  it("drops joined and wins are `Me.stats`' own counts, each to its list", async () => {
+    await openMe({
+      prepare: (m) => {
+        m.db.me.stats = { dropsJoined: 7, wins: 3, monthWins: 1 };
+      },
+    });
+    expect(tile(/^7\s*Drops joined$/)).toHaveAttribute("href", "/me/drops/");
+    expect(tile(/^3\s*Wins$/)).toHaveAttribute("href", "/me/drops/?tab=finished");
+  });
+
+  it("one win reads Win", async () => {
+    await openMe({
+      prepare: (m) => {
+        m.db.me.stats = { dropsJoined: 1, wins: 1, monthWins: 0 };
+      },
+    });
+    expect(tile(/^1\s*Drops joined$/)).toBeInTheDocument();
+    expect(tile(/^1\s*Win$/)).toBeInTheDocument();
+  });
+
+  it("a new account reads 0 and 0 (review C1: a state the contract can give)", async () => {
+    await openMe({
+      prepare: (m) => {
+        m.db.me.stats = { dropsJoined: 0, wins: 0, monthWins: 0 };
+        m.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+      },
+    });
+    expect(tile(/^0\s*Drops joined$/)).toBeInTheDocument();
+    expect(tile(/^0\s*Wins$/)).toBeInTheDocument();
+  });
+
+  it("a /me without stats (an API before 0.13.29, during a deploy): no counts invented, the balance tile still there", async () => {
+    await openMe({
+      prepare: (m) => {
+        delete (m.db.me as Partial<typeof m.db.me>).stats;
+      },
+    });
+    await waitFor(() => expect(rowText(/Demo money/)).toBe("ETB 85Demo money"));
+    expect(screen.queryByRole("link", { name: /Drops joined|Wins?$/ })).toBeNull();
+  });
+});
+
 describe("Log out (F33a AC 5)", () => {
   it("signs out at once — nothing of the user left in this tab — and revokes the session with POST /auth/logout", async () => {
     const { session, mock, storage } = await openMe();

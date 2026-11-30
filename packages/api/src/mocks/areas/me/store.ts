@@ -89,7 +89,8 @@ export function applyMockUser(db: MockDb, user: MockUser | undefined): MockDb {
 
 /** `Me.onboarding.checklistHidden` = `preferences.homeChecklistHidden` (the contract, B22; F26a). */
 export function hideChecklist(db: MockDb, hidden: boolean) {
-  db.me.onboarding = { dropJoined: db.me.onboarding?.dropJoined ?? false, checklistHidden: hidden };
+  // `dropJoined` is `stats.dropsJoined` > 0 (0.13.29), never a remembered value (review C2).
+  db.me.onboarding = { dropJoined: db.me.stats.dropsJoined > 0, checklistHidden: hidden };
 }
 
 const RUNNING: readonly S["DropStatus"][] = ["LIVE", "PAUSED"];

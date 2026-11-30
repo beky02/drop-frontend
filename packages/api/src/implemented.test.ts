@@ -8,7 +8,8 @@ import { ApiError } from "./problem";
 // in mock mode the same requests are sent.
 
 // 0.13.12 (B24) left no marked query parameter in the contract, so the gate's query case reads one synthetic mark
-// added to the real table (F37; the changelog: "needs a synthetic fixture, or goes"). Every other mark is the
+// added to the real table (F37; the changelog: "needs a synthetic fixture, or goes"). 0.13.29 (B22e) served the last
+// marked field of a `$ref`'d body, so the refField case reads a synthetic one too (F47). Every other mark is the
 // contract's own.
 vi.mock("./implemented.gen", async (importOriginal) => {
   const real = await importOriginal<typeof import("./implemented.gen")>();
@@ -17,6 +18,10 @@ vi.mock("./implemented.gen", async (importOriginal) => {
     NOT_IMPLEMENTED: {
       ...real.NOT_IMPLEMENTED,
       parameters: { ...real.NOT_IMPLEMENTED.parameters, "GET /wallet/ledger?group": "SYNTHETIC" },
+      properties: {
+        ...real.NOT_IMPLEMENTED.properties,
+        "PreferencesPatch.homeChecklistHidden": "SYNTHETIC",
+      },
     },
   };
 });
@@ -58,7 +63,7 @@ const MARKED = {
       params: { path: { dropId: DROP }, header: { "Idempotency-Key": crypto.randomUUID() } },
       body: { status: "DELIVERED", publicPhotoUrl: "https://cdn.drop.example/p.webp" },
     }),
-  // A marked field of a `$ref`'d body schema (F22c C1: PreferencesPatch.homeChecklistHidden, B22e since 0.13.26).
+  // A marked field of a `$ref`'d body schema (F22c C1): the synthetic mark above (0.13.29 built B22e's, the last).
   refField: (api: ReturnType<typeof clientFor>["api"]) =>
     api.PATCH("/me/preferences", {
       params: { header: { "Idempotency-Key": crypto.randomUUID() } },
@@ -73,7 +78,7 @@ describe("the live-mode gate (F23 AC 2)", () => {
   it.each([
     ["operation", "PUT /awards/{dropId}/photo-consent", "B23c"],
     ["body", "PATCH /admin/claims/{dropId} body.publicPhotoUrl", "B23c"],
-    ["refField", "PreferencesPatch.homeChecklistHidden", "B22e"],
+    ["refField", "PreferencesPatch.homeChecklistHidden", "SYNTHETIC"],
     ["query", "GET /wallet/ledger?group", "SYNTHETIC"],
   ] as const)(
     "live: a marked %s is refused with NOT_AVAILABLE_YET and never reaches fetch",
