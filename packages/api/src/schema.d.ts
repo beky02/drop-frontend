@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.29) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.30) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -2522,7 +2522,7 @@ export interface paths {
         get?: never;
         /**
          * Show or hide your delivery photo on the winners page (O24)
-         * @description The winner's opt-in for the publishable delivery photo (a second photo, never the ID check's). Changeable any time; `show: false` withdraws it: within a minute it is gone from `GET /winners` and its public URL stops resolving (the object is deleted or moved, cached at most 60 s). `show: false` needs no current consent. A retry with the same Idempotency-Key returns the stored response.
+         * @description The winner's opt-in for the publishable delivery photo (a second photo, never the ID check's), answered with the claim (`Claim.showDeliveryPhoto`). **The photo itself is published from B23f**: until then the consent is recorded and `GET /winners` shows no photo, whatever it says (`Winner.deliveryPhotoUrl`). Only the winner of the drop (403 for anyone else, also for an unknown drop id or a drop without an award). Changeable any time: while UNCLAIMED, after `claimDeadline`, and for a forfeited win, which never shows a photo. Once photos are published (B23f), `show: false` takes it down: within a minute it is gone from `GET /winners` and its public URL stops resolving (the object is deleted or moved, cached at most 60 s). `show: false` needs no current consent; `show: true` does. Sending the value it already has changes nothing (200). A retry with the same Idempotency-Key returns the stored response, with the personal fields (see `…/claim`) and `showDeliveryPhoto` as they are now.
          */
         put: {
             parameters: {
@@ -2591,7 +2591,7 @@ export interface paths {
         };
         /**
          * Recent winners (the Winners tab), newest first
-         * @description Public (an Authorization header is ignored, even one that doesn't verify). Drops won (AWARDED, FULFILLED, and FORFEITED: forfeited wins are listed, without a photo), newest `closedAt` first, ties by `dropId` descending, pages of 20: pass `nextCursor` back as `cursor` with the same `q` (null: the last page). `q` (trimmed) matches the product name (case-insensitive, any part of it; `%` and `_` match themselves) or the drop's code exactly, read as `GET /drops/by-code/{code}` reads it (`dr-7k2q9` and `7K2Q9` find `DR-7K2Q9`); it never searches a phone number or anything else about the winner (don't send one: it finds nothing). Omit an empty `q` (`?q=` is 422). `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while the winner consents (`PUT /awards/{dropId}/photo-consent`: B23c; null until then). A per-process cap of reads in flight and a time limit on the read: over either, 503 at once, nothing changed.
+         * @description Public (an Authorization header is ignored, even one that doesn't verify). Drops won (AWARDED, FULFILLED, and FORFEITED: forfeited wins are listed, without a photo), newest `closedAt` first, ties by `dropId` descending, pages of 20: pass `nextCursor` back as `cursor` with the same `q` (null: the last page). `q` (trimmed) matches the product name (case-insensitive, any part of it; `%` and `_` match themselves) or the drop's code exactly, read as `GET /drops/by-code/{code}` reads it (`dr-7k2q9` and `7K2Q9` find `DR-7K2Q9`); it never searches a phone number or anything else about the winner (don't send one: it finds nothing). Omit an empty `q` (`?q=` is 422). `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while the winner consents (`PUT /awards/{dropId}/photo-consent`; null until B23f publishes photos), `deliveryStatus` DELIVERED once the prize was handed over. A per-process cap of reads in flight and a time limit on the read: over either, 503 at once, nothing changed.
          */
         get: {
             parameters: {
@@ -3641,7 +3641,7 @@ export interface paths {
                         };
                         /**
                          * Format: uri
-                         * @description A second, publishable delivery photo (O24), separate from `proof.photoUrl` (the ID check's, never published): the same URL as any proof photo of the claim → 422, and only DROP's media host is taken. Before it is public the server re-encodes it without its metadata (no EXIF or XMP, so no GPS position). Shown on `GET /winners` only while the winner consents. B23c says with which status it is sent.
+                         * @description A second, publishable delivery photo (O24), separate from `proof.photoUrl` (the ID check's, never published). Optional, and only with `status: DELIVERED` (beside `proof`): it is set once, when the delivery is recorded; a later PATCH can't add or change it (DELIVERED is final: 409 INVALID_STATE). A plain path on DROP's media host (the deployment's `MEDIA_HOST`, its host and port exactly): segments of ASCII letters, digits and `_ ~ - .`, none empty or starting with a dot, no percent-encoding, user info, query or fragment. Never an ID-check photo: not this request's `proof.photoUrl` nor any claim's recorded one, however spelled (the host's case or `:443`, percent-encoding, the path's case, `..`, a query) → 422. Before it is public the server re-encodes it without its metadata (no EXIF or XMP, so no GPS position). Shown on `GET /winners` only while the winner consents (`PUT /awards/{dropId}/photo-consent`), from B23f; until then it is stored, not shown.
                          */
                         publicPhotoUrl?: string;
                         /** @description Only with FORFEITED. Audited; no phone numbers or other personal data (→ 422). */
@@ -3687,7 +3687,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description VALIDATION (dropId is not a UUID, a field missing for the status or sent with another one, `idChecked` false, a photo URL that isn't https, a place with control or formatting characters, a reason that is too short or holds personal data, a missing or malformed Idempotency-Key, or the key was used for a different request) */
+                /** @description VALIDATION (dropId is not a UUID, a field missing for the status or sent with another one, `idChecked` false, a photo URL that isn't https, a `publicPhotoUrl` with another status than DELIVERED, off DROP's media host, not a plain path (see the field), or naming an ID-check photo (this request's proof or any claim's), a place with control or formatting characters, a reason that is too short or holds personal data, a missing or malformed Idempotency-Key, or the key was used for a different request) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -4780,8 +4780,8 @@ export interface components {
              * @description When the details were first confirmed (the first `POST …/claim`); null while UNCLAIMED and for an award forfeited unclaimed
              */
             confirmedAt: string | null;
-            /** @description The winner lets `GET /winners` show the delivery photo (`PUT /awards/{dropId}/photo-consent`) */
-            showDeliveryPhoto?: boolean;
+            /** @description The winner lets `GET /winners` show the delivery photo (`PUT /awards/{dropId}/photo-consent`); false until they say so. The photo is shown from B23f, only while true, and never for a forfeited win. A replay of any claim route's Idempotency-Key reads it as it is now */
+            showDeliveryPhoto: boolean;
             /** @description The number the call desk calls (E.164). While UNCLAIMED, the account's own number (the prefill for E1). Null once deleted, 90 days after the claim ended (DELIVERED or FORFEITED), and for an award forfeited before anyone confirmed it. */
             contactPhone: string | null;
             /** @description Calls the call desk has logged */
@@ -5273,9 +5273,14 @@ export interface components {
             closedAt: string;
             /**
              * Format: uri
-             * @description The publishable delivery photo, only while the winner consents (never for a forfeited win). Until B23c it is always null
+             * @description The publishable delivery photo, only while the winner consents (never for a forfeited win). Until B23f it is always null (the consent is recorded since 0.13.30; the photo isn't published yet)
              */
             deliveryPhotoUrl: string | null;
+            /**
+             * @description DELIVERED once the prize was handed over to the winner (the drop is FULFILLED), else null: not delivered yet, and always for a forfeited win (request 022, the owner's call: no "booked" state is published, and never an address, a date or a phone)
+             * @enum {string|null}
+             */
+            deliveryStatus: "DELIVERED" | null;
         };
     };
     responses: {

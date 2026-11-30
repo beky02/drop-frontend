@@ -269,6 +269,9 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
+- [ ] **→ [F51](F51/spec.md): sync 0.13.31** (drop-backend main daffd9f, B23b, no migration): `MyDropState.bids` required (the
+  caller's own receipts, oldest first, at most 10; `[]` when not registered); request 017 answered in full. After F50's
+  0.13.30. Next on drop-backend: B25 (admin postpone, no funding gate, migration 0023; the owner has a policy question).
 - [ ] **→ [F50](F50/spec.md): sync 0.13.30** (drop-backend main fce2cd9, B23c part 1, migration 0022): `PUT /awards/{dropId}/photo-consent
   {show}` built (show: true needs consent, false never); `Claim.showDeliveryPhoto` and `Winner.deliveryStatus`
   (`DELIVERED | null`) required; request 022 answered "B: DELIVERED only"; `deliveryPhotoUrl` null until B23f (the

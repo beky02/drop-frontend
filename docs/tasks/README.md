@@ -36,15 +36,16 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Now:** lane A [F48b](F48b/spec.md) (sign-in waits in minutes, S ~45 min); lane B [F50](F50/spec.md) (sync 0.13.30: the photo consent, the Delivered pill; M ~1.5–2 h) → [F49](F49/spec.md)
-  (connection loss on drop-backend, M ~1.5 h). Next contracts: drop-backend B23b, B25.
+- **Now:** lane A [F48b](F48b/spec.md) (sign-in waits in minutes, S ~45 min) → [F51](F51/spec.md) (sync 0.13.31: bid
+  receipts, after F50; M ~1.5–2 h); lane B [F50](F50/spec.md) (sync 0.13.30: the photo consent, the Delivered pill; M ~1.5–2 h) → [F49](F49/spec.md)
+  (connection loss on drop-backend, M ~1.5 h). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** drop-backend's staging for real SMS (the AfroMessage token, the two hourly SMS budgets; the sender name
   with AfroMessage); the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
-- **Waiting on others:** drop-backend B23b, B25, B23f (the photo's publishing: the owner's answer on media) (BACKLOG §2; merged: B27c d121b8d, B22f 0.13.27 a9e0d75, B26b part
-  1 0.13.28 b85a3b8, B22e 0.13.29 ee72fc5, B16b real SMS 1d7fe15 (no contract change), B22g (no bump), B23c 0.13.30 fce2cd9; B26c held with the admin console); drop-backend's
+- **Waiting on others:** drop-backend B25, B23f (the photo's publishing: the owner's answer on media) (BACKLOG §2; merged: B27c d121b8d, B22f 0.13.27 a9e0d75, B26b part
+  1 0.13.28 b85a3b8, B22e 0.13.29 ee72fc5, B16b real SMS 1d7fe15 (no contract change), B22g (no bump), B23c 0.13.30 fce2cd9, B23b 0.13.31 daffd9f; B26c held with the admin console); drop-backend's
   `.env` line for the dev admin key (yours); contract request 014 → [F04g](F04g/spec.md)
   (phase 2 top-ups), 015 → [F06i](F06i/spec.md) (safer play).
 - **Deferred:** [F04g](F04g/spec.md) phase 2 (top-ups; the V1 Detail goes with it); [F06i](F06i/spec.md) with safer
@@ -430,6 +431,7 @@ Owner's notes:
 | [F48](F48/spec.md) | Real SMS (drop-backend B16b): the code request's 503 with a long Retry-After shows the wait on A2 and A3 (lane B, after F44) | V2Auth | F44 | done |
 | [F50](F50/spec.md) | Sync 0.13.30 (drop-backend B23c): the delivery-photo consent on the server, the winners' "Delivered" pill (lane B, before F49) | V2Claim, V2Winners, V2Home | F48 | todo |
 | [F49](F49/spec.md) | Connection loss on drop-backend: 4409, offline before the first snapshot, the live cards, a close during an outage (lane B) | V2Live, V2Home, States | F44, F43c | todo |
+| [F51](F51/spec.md) | Sync 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (lane A, after F48b and F50) | V2BidLog, V2Help, V2MyDrops | F48b, F50 | todo |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | todo |
 
 ## Backlog

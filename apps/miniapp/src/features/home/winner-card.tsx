@@ -2,14 +2,15 @@
 
 // A winner on Home's strip (the boards' V2Home, F26a): the prize's photo, the product, what it was worth when the
 // API says, and the winner — Avatar, handle, the phone mask only if they opted in (else "Verified · number hidden",
-// design-spec §2.12) and what they spent ("Won for ETB 38", the words read, the board's crown pill shown). No
-// Delivered pill: the contract's Winner has no delivery status (plan D3).
+// design-spec §2.12) and what they spent ("Won for ETB 38", the words read, the board's crown pill shown). The
+// Delivered pill over the photo when the server says so (0.13.30, F50).
 import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { Avatar, MaskedPhone, safePhoto } from "@drop/ui/kit";
 import Image from "next/image";
 import { ShellLink } from "../../shell/shell-link";
 import { dropHref } from "../../lib/links";
+import { DeliveredPill } from "../winners/delivered-pill";
 
 function CrownIcon() {
   return (
@@ -52,6 +53,11 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
             className="object-contain p-s-3"
           />
         ) : null}
+        <DeliveredPill
+          winner={winner}
+          label={t("delivered")}
+          className="absolute top-2.5 left-2.5"
+        />
       </span>
       <span className="flex flex-col p-s-5">
         <span className="truncate text-v2-body font-bold">{winner.productName}</span>

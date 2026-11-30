@@ -60,6 +60,8 @@ const run: {
   /** F31b's rival, for F44's reconnect (its bid while the room is cut off). */
   rival?: { headers: { Authorization: string }; handle: string };
   leads?: boolean;
+  /** F12e's claim of the account's own award went through (F50's delivered step reads it). */
+  claimed?: boolean;
   /** The app's join (F27c): the drop, the key its tap sent and the 201's body. */
   join?: {
     dropId: string;
@@ -2142,6 +2144,59 @@ test("F12e: a cancelled drop — the entry and the bid come back at once; the re
   );
 });
 
+/**
+ * F50 (0.13.30, B23c): H6's switch on drop-backend, for a consented winner on `/claim/status`. On and off both go
+ * through: one PUT per tap, each with its own key, the server's Claim on the switch, GET /awards agreeing; the last
+ * key's replay is the stored 200. An API not restarted onto drop-backend fce2cd9 sends no value: "Coming soon".
+ */
+async function photoSwitchOnServer(
+  page: Page,
+  request: APIRequestContext,
+  dropId: string,
+  headers: { Authorization: string },
+) {
+  const copy = MESSAGES.en;
+  const served = (await (await request.get(`${API}/awards/${dropId}`, { headers })).json()) as {
+    showDeliveryPhoto?: boolean;
+  };
+  if (served.showDeliveryPhoto === undefined) {
+    await expect(page.getByText(copy.claimStatus.soon)).toBeVisible();
+    console.log("F50: drop-backend before 0.13.30 (no showDeliveryPhoto): H6 says Coming soon");
+    return;
+  }
+  const photo = page.getByRole("switch", { name: copy.claimStatus.share });
+  await expect(photo).toHaveAttribute("aria-checked", String(served.showDeliveryPhoto));
+  const keys: string[] = [];
+  for (const show of [!served.showDeliveryPhoto, served.showDeliveryPhoto]) {
+    const put = page.waitForRequest(
+      (r) => r.method() === "PUT" && r.url() === `${API}/awards/${dropId}/photo-consent`,
+    );
+    await photo.click();
+    const answer = await (await put).response();
+    expect(answer?.status(), await answer?.text()).toBe(200);
+    expect(await answer!.json()).toMatchObject({ showDeliveryPhoto: show });
+    const key = (await put).headers()["idempotency-key"]!;
+    expect(key).toMatch(UUID_V4);
+    keys.push(key);
+    await expect(photo).toHaveAttribute("aria-checked", String(show));
+    await expect(photo).not.toHaveAttribute("aria-busy", "true");
+    const read = (await (await request.get(`${API}/awards/${dropId}`, { headers })).json()) as {
+      showDeliveryPhoto: boolean;
+    };
+    expect(read.showDeliveryPhoto).toBe(show);
+  }
+  expect(new Set(keys).size).toBe(2);
+  const replay = await request.put(`${API}/awards/${dropId}/photo-consent`, {
+    headers: { ...headers, "Idempotency-Key": keys[1]! },
+    data: { show: served.showDeliveryPhoto },
+  });
+  expect(replay.status(), await replay.text()).toBe(200);
+  expect(await replay.json()).toMatchObject({ showDeliveryPhoto: served.showDeliveryPhoto });
+  console.log(
+    `F50: H6's switch on drop-backend — on and off, two keys, the server's Claim and GET /awards agreeing, the replay stored`,
+  );
+}
+
 test("F32b: the seed's winner claims the prize in the app — H4 with the KYC name read-only, the claim's 200, H5 with the own number, H6 with the mask; a sent name is NAME_LOCKED", async ({
   page,
   request,
@@ -2230,8 +2285,8 @@ test("F32b: the seed's winner claims the prize in the app — H4 with the KYC na
   await expect(page).toHaveURL(new RegExp(`/claim/status/\\?code=${win!.code}`));
   await expect(page.getByText("+251 9•• ••• •05").first()).toBeVisible();
   await expect(page.locator("main")).not.toContainText("900 000 005");
-  // B23c isn't built: the photo switch is "Coming soon" (the gate refuses the write; the claim carries no value).
-  await expect(page.getByText(copy.claimStatus.soon)).toBeVisible();
+  // F50 (0.13.30, B23c): H6's switch on drop-backend (the seed's winner has consented, above).
+  await photoSwitchOnServer(page, request, win!.dropId, headers);
   console.log(
     `claimed the seeded award ${win!.code} as ${WINNER.handle}: DETAILS_CONFIRMED, H5 and H6 shown`,
   );
@@ -2393,6 +2448,10 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   await claimRow.click();
   await expect(page).toHaveURL(new RegExp(`/claim/status/\\?code=${run.liveDropCode}`));
   expect((await awardRead).status()).toBe(200);
+  // F50: H6's switch on the account's own award (it ticked the rules at sign-up), fresh each run: F32b's seeded award
+  // falls off GET /winners' first page as smoke wins pile up.
+  await photoSwitchOnServer(page, request, dropId, auth());
+  run.claimed = true;
   console.log(
     `won ${run.liveDropCode} and claimed it in the app: DETAILS_CONFIRMED, H5 and H6 shown, one CLAIM_UPDATE row`,
   );
@@ -2454,5 +2513,71 @@ test("F47b: Don't show on Home on drop-backend (0.13.29) — the patch with its 
   expect(me.consentRequired).toBe(false);
   console.log(
     "Don't show on Home: the server's 200, the card gone, GET /me's onboarding and preference agree",
+  );
+});
+
+// F50 (0.13.30, request 022's B: "DELIVERED only"): the account's own award (fresh each run; the seed's stays
+// editable) taken to DELIVERED by a dev OPS admin — a REACHED call, an agreed slot, out for delivery, delivered with the
+// ID check — is DELIVERED on GET /winners, with no photo until B23f, and Winners shows the pill on its card. Last, so a
+// failure here never skips another step.
+test("F50: the account's win delivered on drop-backend — the dev admin's claim steps, GET /winners' deliveryStatus DELIVERED, the Delivered pill on Winners", async ({
+  page,
+  request,
+}) => {
+  test.skip(!run.claimed, "the account's win wasn't claimed (F12e's step was skipped)");
+  test.skip(
+    ADMIN_TOKENS.length < 1,
+    "SMOKE_ADMIN_TOKENS needs a dev OPS admin's token (README § Real-backend smoke)",
+  );
+  const dropId = run.liveDropId!;
+  const ops = { Authorization: `Bearer ${ADMIN_TOKENS[0]}` };
+  const send = (method: "post" | "patch", path: string, data: object) =>
+    request[method](`${API}/admin/claims/${dropId}${path}`, {
+      headers: { ...ops, "Idempotency-Key": randomUUID() },
+      data,
+    });
+  const reached = await send("post", "/attempts", { outcome: "REACHED" });
+  test.skip(
+    reached.status() === 401,
+    "drop-backend refuses the dev admin token (401): its running `make dev` must load the dev admin key (ADMIN_JWT_PUBLIC_KEY_PATH), or the token is past its 15 minutes",
+  );
+  expect(reached.status(), await reached.text()).toBe(200);
+  expect(await reached.json()).toMatchObject({ status: "CALLING" });
+  const agreed = await send("patch", "", {
+    status: "DELIVERY_AGREED",
+    agreedSlot: { at: new Date(Date.now() + 86_400_000).toISOString(), place: "Bole, Addis Ababa" },
+  });
+  expect(agreed.status(), await agreed.text()).toBe(200);
+  const out = await send("patch", "", { status: "OUT_FOR_DELIVERY" });
+  test.skip(
+    out.status() === 409,
+    `PRIZE_FULFILLMENT_ENABLED is off on drop-backend (\`make flags-on\` in dev): ${await out.text()}`,
+  );
+  expect(out.status(), await out.text()).toBe(200);
+  const delivered = await send("patch", "", {
+    status: "DELIVERED",
+    proof: { photoUrl: "https://media.drop.test/proof/smoke.jpg", idChecked: true },
+  });
+  expect(delivered.status(), await delivered.text()).toBe(200);
+  expect(await delivered.json()).toMatchObject({ status: "DELIVERED" });
+  const listed = (await (
+    await request.get(`${API}/winners`, { params: { q: run.liveDropCode! } })
+  ).json()) as {
+    items: { dropId: string; deliveryStatus: string | null; deliveryPhotoUrl: string | null }[];
+  };
+  // DELIVERED, and no photo: the public one waits on B23f (and none was sent).
+  expect(listed.items.find((item) => item.dropId === dropId)).toMatchObject({
+    deliveryStatus: "DELIVERED",
+    deliveryPhotoUrl: null,
+  });
+  const copy = MESSAGES.en;
+  await page.goto("/winners/");
+  await page.getByRole("searchbox", { name: copy.winners.search }).fill(run.liveDropCode!);
+  const hero = page.locator("[data-hero]");
+  await expect(hero).toContainText(run.liveDropCode!, { timeout: 15_000 });
+  await expect(hero.locator("[data-delivered]")).toHaveText(copy.winners.delivered);
+  await expect(page.getByText(/Delivery booked/)).toHaveCount(0);
+  console.log(
+    `F50: ${run.liveDropCode} delivered on drop-backend — GET /winners DELIVERED (no photo), the pill on Winners' hero`,
   );
 });

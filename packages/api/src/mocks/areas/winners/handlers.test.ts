@@ -118,6 +118,18 @@ describe("GET /winners (mock)", () => {
     ).toBeNull();
   });
 
+  it("deliveryStatus is DELIVERED for a FULFILLED drop only: null while AWARDED, always null when forfeited (0.13.30, F50)", async () => {
+    const statusOf = async (dropId: string) =>
+      (await unwrap(anonymous.GET("/winners", { params: { query: {} } }))).items.find(
+        (row) => row.dropId === dropId,
+      )!.deliveryStatus;
+    expect(await statusOf(FIXTURE_IDS.lost)).toBeNull(); // AWARDED
+    mock.db.results[FIXTURE_IDS.lost]!.status = "FULFILLED";
+    expect(await statusOf(FIXTURE_IDS.lost)).toBe("DELIVERED");
+    mock.db.results[FIXTURE_IDS.lost]!.status = "FORFEITED";
+    expect(await statusOf(FIXTURE_IDS.lost)).toBeNull();
+  });
+
   it("pages of 20 by nextCursor, the same q each time; the last page's cursor is null (F31a)", async () => {
     // 45 awarded drops: the sample's two and 43 copies of the lost one, a minute apart.
     const lost = mock.db.results[FIXTURE_IDS.lost]!;

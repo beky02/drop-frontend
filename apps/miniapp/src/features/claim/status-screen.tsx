@@ -124,14 +124,15 @@ function Timeline({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
 
 /**
  * "Show my delivery photo in Recent winners" (plan D7): the server's value, a tap asks for the other one and the switch
- * stays busy until the claim is read again. Live mode before B23c has no value (the gate refuses the write): "Coming
- * soon" stands in for the switch.
+ * stays busy until the claim is read again. An API before 0.13.30 has no value: "Coming soon" stands in for the switch.
  */
 function PhotoSwitch({ claim, api, session }: Pick<ClaimScreenProps, "claim" | "api" | "session">) {
   const t = useT("claimStatus");
   const id = useId();
   const consent = usePhotoConsent({ api, session, dropId: claim.dropId });
-  const checked = claim.showDeliveryPhoto;
+  // Required since 0.13.30, but an API before it answers without it (the deploy order): "Coming soon" then, nothing
+  // sent. Retires once every API runs 0.13.30 (F50).
+  const checked = (claim as Partial<typeof claim>).showDeliveryPhoto;
   return (
     <div className="flex flex-col gap-s-2 rounded-v2-card bg-white px-s-6 py-s-4 inset-shadow-ring-1">
       <div className="flex min-h-12 items-center gap-s-5">
