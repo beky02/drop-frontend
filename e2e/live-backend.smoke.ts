@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { cumulativeSpend, formatEtb } from "../packages/core-ts/src/index";
 import { SMOKE_ORIGIN } from "../playwright.smoke.config";
 import { MESSAGES } from "./routes";
+import { isLocalBackend } from "./local-backend";
 
 // F25's real-backend smoke (`pnpm smoke`, README § "Real-backend smoke"): the mini-app's live build against
 // drop-backend running locally (contract 0.13.5, seeded with `make seed`). It proves the wiring the mocks can't: the
@@ -114,9 +115,7 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
   // It signs up random +2519… numbers: only ever against a drop-backend on this machine, never one that sends real SMS
   // (review SEC3).
-  expect(["localhost", "127.0.0.1"], `SMOKE_API_BASE_URL must be this machine's: ${API}`).toContain(
-    new URL(API).hostname,
-  );
+  expect(isLocalBackend(API), `SMOKE_API_BASE_URL must be this machine's: ${API}`).toBe(true);
   const health = await request.get(`${API.replace(/\/v1$/, "")}/healthz`).catch(() => null);
   expect(
     health?.ok(),

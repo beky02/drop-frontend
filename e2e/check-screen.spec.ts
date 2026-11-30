@@ -191,6 +191,18 @@ test.describe("en (motion on)", () => {
         "fixed under Tailwind's separate translate inside the clip",
       ],
       [
+        `<div style="overflow:hidden;width:100px;height:30px"><div style="rotate:0deg"><p style="position:fixed;top:0;left:0;margin:0;white-space:nowrap">${LONG}</p></div></div>`,
+        "fixed under Tailwind's separate rotate inside the clip",
+      ],
+      [
+        `<div style="overflow:hidden;width:100px;height:30px"><div style="scale:1"><p style="position:fixed;top:0;left:0;margin:0;white-space:nowrap">${LONG}</p></div></div>`,
+        "fixed under Tailwind's separate scale inside the clip",
+      ],
+      [
+        `<div style="overflow:hidden;width:100px;height:30px"><div style="backdrop-filter:blur(1px)"><p style="position:fixed;top:0;left:0;margin:0;white-space:nowrap">${LONG}</p></div></div>`,
+        "fixed under a backdrop filter inside the clip",
+      ],
+      [
         `<div style="overflow:hidden;width:120px"><div style="overflow:hidden;width:100px"><p style="white-space:nowrap">${LONG}</p></div></div>`,
         "nested clips: once",
       ],
@@ -198,6 +210,15 @@ test.describe("en (motion on)", () => {
       await page.setContent(html(body));
       expect(await failures(page, testInfo), why).toEqual(only("cutoff", `"${LONG.slice(0, 40)}"`));
     }
+    // Nested clips name the box that cuts the text, the innermost (F12f, quality Q5 on F42 Q4).
+    await page.setContent(
+      html(
+        `<div style="overflow:hidden;width:120px"><div data-inner style="overflow:hidden;width:100px"><p style="white-space:nowrap">${LONG}</p></div></div>`,
+      ),
+    );
+    expect(await failures(page, testInfo), "nested clips: the inner one named").toEqual(
+      only("cutoff", '" in <div data-inner'),
+    );
     // A scroller is the text's to scroll, but the scroller itself can be cut.
     await page.setContent(
       html(
@@ -265,6 +286,10 @@ test.describe("en (motion on)", () => {
       [
         `<label style="display:inline-flex;justify-content:center;width:80px;min-height:48px"><input type="radio" name="c" style="width:1px;height:1px;opacity:0">${LONG}</label>`,
         "a radio chip",
+      ],
+      [
+        `<button style="display:grid;place-items:center;text-align:start;width:80px;min-height:48px">${LONG}</button>`,
+        "a grid-centred button",
       ],
       [
         `<a href="/x" style="display:flex;justify-content:center;width:80px;min-height:48px">${LONG}</a>`,

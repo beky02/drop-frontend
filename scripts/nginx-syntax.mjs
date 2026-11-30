@@ -130,13 +130,15 @@ function rendered(args, label) {
 
 function main([command, ...args]) {
   if (command === "test") {
-    const ready = dockerReady();
-    if (!ready.ok) {
-      console.log(`nginx -t SKIPPED: ${ready.reason}.`);
-      return args.includes("--require") ? 1 : 0;
-    }
+    // The render and its origins check first: they need no Docker, so they're proven on every machine (F12f, quality
+    // N1: a skip before them left Q5 and Q6 unproven and `pnpm check` red without Docker).
     const { out, conf, dir } = rendered(args, "nginx -t");
     try {
+      const ready = dockerReady();
+      if (!ready.ok) {
+        console.log(`nginx -t SKIPPED: ${ready.reason}.`);
+        return args.includes("--require") ? 1 : 0;
+      }
       const result = nginxTest({ conf, out });
       console.log(result.output);
       console.log(`nginx -t ${result.ok ? "OK" : "FAILED"} (${IMAGE}, ${conf})`);

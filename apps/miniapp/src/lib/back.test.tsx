@@ -90,6 +90,10 @@ describe("the record", () => {
       refuse = "drop";
       window.history.pushState({ __NA: true }, "", "/drops/");
       expect(record.canGoBack()).toBe(false);
+      // A later replace the browser does take (a sheet opened) must not stamp the first page as if one were behind it
+      // (F12f, security N1: the counter, not the browser, moved on after the dropped push).
+      window.history.replaceState({ __NA: true }, "", "/?sheet=join");
+      expect(record.canGoBack()).toBe(false);
     } finally {
       record?.dispose();
       record = null;
