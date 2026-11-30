@@ -80,11 +80,11 @@ Panel: spec-verifier, quality-reviewer, contract-keeper, design-match, security-
 | C4 | contract-keeper | MINOR | "a replay's 200 may lack homeChecklistHidden" is only in drop-backend's CHANGELOG, not openapi.yaml | follow-up: an optional wording request for drop-backend (the app already reads `=== true`) |
 | S1 | spec | MINOR | the plan said `hideChecklist` sets the preference | fixed in 8a3985c8: its callers do; C5's half already held |
 | S2 | spec | MINOR | scope 2's "local fallback" dropped without a note in the spec | fixed in 8a3985c8: the spec's scope 2 says why it is moot |
-| Q1 | quality | MINOR | the replay test asserted before its answer landed | fixed in this round's commit: waits for the button not busy |
-| Q2 | quality | MINOR | the checklist tests ran the mock build's gate, so the live build's patch was unproven | fixed: the suite runs the live gate (red, 9 of 9, with the mark back) |
+| Q1 | quality | MINOR | the replay test asserted before its answer landed | fixed in f8a5d457: waits for the button not busy |
+| Q2 | quality | MINOR | the checklist tests ran the mock build's gate, so the live build's patch was unproven | fixed in f8a5d457: the suite runs the live gate (red, 9 of 9, with the mark back) |
 | Q3 | quality | MINOR | the mock derives `dropJoined` on writes; ~8 test seeds serve `dropJoined: false` with `dropsJoined` > 0 | follow-up: derive it in `GET /me` and re-seed those tests (over 5 minutes, several files) |
-| Q4 | quality | MINOR | the e2e tiles checked substrings | fixed: exact values, both labels |
-| Q5 | quality | MINOR | "its replay" was a second key; a paid join's count unchecked | fixed: retitled; a paid join test |
+| Q4 | quality | MINOR | the e2e tiles checked substrings | fixed in f8a5d457: exact values, both labels |
+| Q5 | quality | MINOR | "its replay" was a second key; a paid join's count unchecked | fixed in f8a5d457: retitled; a paid join test |
 | D1 | design-match | MINOR | the approved SMS sub wraps to 4 lines on A4 (fits at 360×800 in every state) | no change: the owner's copy; for the native review or the designer |
 
 Notes:
