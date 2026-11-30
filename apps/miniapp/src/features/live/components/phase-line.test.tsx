@@ -3,6 +3,7 @@
 // read once (as announced), gone after 3 s.
 import { I18nProvider } from "@drop/i18n";
 import { act, render, screen } from "@testing-library/react";
+import type { Snapshot } from "@drop/live";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../../lib/page-messages";
@@ -44,11 +45,26 @@ describe("PhaseLine (F28a AC5)", () => {
 
   it("the kind: the snapshot's, else the drop's own at the same index, else none", () => {
     const withKind = { phases: [{ fromS: 0, resetS: 60, kind: "HOT" as const }] };
-    const without = { phases: [{ fromS: 0, resetS: 60 }] };
+    // During a deploy a phase may come without `kind` (0.13.28): read like null.
+    const missing = { phases: [{ fromS: 0, resetS: 60 }] } as unknown as Pick<Snapshot, "phases">;
+    const unnamed = { phases: [{ fromS: 0, resetS: 60, kind: null }] };
     expect(phaseKindOf(withKind, 0)).toBe("HOT");
-    expect(phaseKindOf(without, 0, [{ kind: "FINAL" }])).toBe("FINAL");
-    expect(phaseKindOf(without, 0)).toBeNull();
+    expect(phaseKindOf(missing, 0, [{ kind: "FINAL" }])).toBe("FINAL");
+    expect(phaseKindOf(missing, 0)).toBeNull();
+    expect(phaseKindOf(unnamed, 0)).toBeNull(); // a 6–8-phase drop: no word
     expect(phaseKindOf(withKind, null)).toBeNull();
+  });
+
+  it("the word is the kind's, never the index's: a drop whose kinds don't follow the index (F46 AC 2)", () => {
+    // Phase 0 named LAST (a one-phase drop's kind would be FINAL; here the server says LAST): the kind wins.
+    const odd = {
+      phases: [
+        { fromS: 0, resetS: 10, kind: "LAST" as const },
+        { fromS: 60, resetS: 10, kind: "WARMUP" as const },
+      ],
+    };
+    expect(phaseKindOf(odd, 0)).toBe("LAST");
+    expect(phaseKindOf(odd, 1)).toBe("WARMUP");
   });
 });
 

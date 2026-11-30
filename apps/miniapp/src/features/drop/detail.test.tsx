@@ -159,10 +159,10 @@ describe("A3: the drop", () => {
 
   it("the phases and the rule about them come from the API, not the design's numbers", async () => {
     mock.db.drops[lgTv]!.phases = [
-      { fromS: 0, resetS: 240 },
-      { fromS: 900, resetS: 120 },
-      { fromS: 1800, resetS: 45 },
-      { fromS: 2400, resetS: 20 },
+      { fromS: 0, resetS: 240, kind: "WARMUP" },
+      { fromS: 900, resetS: 120, kind: "HEATING" },
+      { fromS: 1800, resetS: 45, kind: "HOT" },
+      { fromS: 2400, resetS: 20, kind: "FINAL" },
     ];
     await openLgTv();
     expect(screen.getByText("The clock shrinks from 4:00 to 0:20")).toBeInTheDocument();

@@ -16,7 +16,8 @@ export type PhaseKind = "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
 export interface Phase {
   readonly fromS: number;
   readonly resetS: number;
-  readonly kind?: PhaseKind;
+  /** The contract's `kind` (0.13.28: required and nullable; null for a 6–8-phase drop, missing during a deploy). */
+  readonly kind?: PhaseKind | null;
 }
 
 export interface RunningClock {

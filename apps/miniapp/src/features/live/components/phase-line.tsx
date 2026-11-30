@@ -24,7 +24,7 @@ const WORDS = {
 export function phaseKindOf(
   snapshot: Pick<Snapshot, "phases"> | null,
   index: number | null,
-  dropPhases: readonly { kind?: PhaseKind }[] | null = null,
+  dropPhases: readonly { kind?: PhaseKind | null }[] | null = null,
 ): PhaseKind | null {
   if (index === null) return null;
   return snapshot?.phases[index]?.kind ?? dropPhases?.[index]?.kind ?? null;

@@ -15,11 +15,12 @@ export type CardPhase = { phaseKind: PhaseKind; resetS: number };
 
 /**
  * The phase a card shows, keyed on its kind: the lobby's (`lobby.phase`), or for a drop the user is in the room
- * snapshot's (`phases[phaseIndex].kind`). Null while there is none, or the server sent no kind (before B26).
+ * snapshot's (`phases[phaseIndex].kind`). Null while there is none, or the kind is null or missing (0.13.28: a 6–8-phase
+ * drop has no phase word, and during a deploy a phase may come without one).
  */
 export function cardPhase(live: LiveDrop): CardPhase | null {
   if (live.lobby !== null) {
-    // 0.13.16: the lobby's phase has no kind until B26b, as the snapshot's phases.
+    // The lobby's own kind (0.13.28; null or missing: no word).
     const { kind, resetS } = live.lobby.phase;
     return kind ? { phaseKind: kind, resetS } : null;
   }
@@ -46,10 +47,8 @@ export function useCardClock(dropId: string, live: LiveDrop, followed: boolean) 
   const now = useNow();
   const remainingMs = followed && now !== null ? live.remainingMs(now) : null;
   const recalled = slots.recall(dropId);
-  const current =
-    remainingMs === null
-      ? null
-      : { remainingMs, phase: cardPhase(live) ?? recalled?.phase ?? null };
+  // A live clock's phase is the server's alone: a tick with no kind shows none, never the last word seen (F46).
+  const current = remainingMs === null ? null : { remainingMs, phase: cardPhase(live) };
   const offsetMs = live.serverOffsetMs;
   useEffect(() => {
     if (current !== null) slots.remember(dropId, current);

@@ -23,7 +23,6 @@ import {
   type SimulatedDrop,
 } from "./sim";
 import { liveStory } from "@drop/live/testing";
-import { demoKindAt, withKinds } from "./phase-kinds";
 
 const DROP = FIXTURE_IDS.galaxy;
 /** The fast drop's start: "Run a drop" is tapped the lead before it. */
@@ -364,7 +363,7 @@ describe("the simulated drop (F06g, F06h)", () => {
   });
 
   it("the fast drop: five phases, resets never increasing and at least 10 s, the last a LAST at 0:10; no hard stop (F25b)", () => {
-    const phases = withKinds(SIM_PHASES.fast);
+    const phases = SIM_PHASES.fast; // each with its kind (0.13.28)
     expect(phases.map((phase) => phase.kind)).toEqual([
       "WARMUP",
       "HEATING",
@@ -692,26 +691,20 @@ describe("the sim for a user who hasn't joined (F23a)", () => {
     );
   });
 
-  it("the lobby keeps a phase's own kind, and five phases without kinds never repeat one (review C1/L6)", () => {
+  it("the lobby keeps a phase's own kind, and a null kind stays null, never a name from the index (review C1/L6; 0.13.28)", () => {
     const named = {
       ...viewAt("LIVE"),
       phases: SIM_PHASES.fast.map((p) => ({ ...p, kind: "HOT" as const })),
     };
     const [lobby] = replyOf(freshDb(), DROP, named, T);
     expect(lobby?.type === "lobby" && lobby.phase.kind).toBe("HOT");
-    expect([0, 1, 2, 3, 4].map((i) => demoKindAt(i, 5))).toEqual([
-      "WARMUP",
-      "HEATING",
-      "HOT",
-      "FINAL",
-      "LAST",
-    ]);
-    expect([0, 1, 2, 3].map((i) => demoKindAt(i, 4))).toEqual([
-      "WARMUP",
-      "HEATING",
-      "HOT",
-      "FINAL",
-    ]);
+    // A drop whose phases have no kind (6–8 phases, 0.13.28): its lobby has none either, never a name from the index.
+    const unnamed = {
+      ...viewAt("LIVE"),
+      phases: [...SIM_PHASES.fast, { fromS: 110, resetS: 10 }].map((p) => ({ ...p, kind: null })),
+    };
+    const [none] = replyOf(freshDb(), DROP, unnamed, T);
+    expect(none?.type === "lobby" && none.phase.kind).toBeNull();
   });
 
   it("a push: lifecycle messages pass, bids never; a lobby after started; ticks at most once a second", () => {

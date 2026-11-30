@@ -7,7 +7,13 @@ export {
   type FakeLive,
   type FakeLiveOptions,
 } from "./fake-live";
-export { SAMPLE_LADDER_SANTIM, SAMPLE_PHASES, liveStory, type LiveStory } from "./samples";
+export {
+  SAMPLE_LADDER_SANTIM,
+  SAMPLE_PHASES,
+  SAMPLE_PHASES_UNNAMED,
+  liveStory,
+  type LiveStory,
+} from "./samples";
 export {
   disconnectScript,
   duplicateScript,
