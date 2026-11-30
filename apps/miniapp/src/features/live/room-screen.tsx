@@ -155,6 +155,14 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
   const resync = useLiveResync(dropId);
   const refetchDrop = drop.refetch;
   const [asked, setAsked] = useState(0);
+  // A lobby spell that ends (the room came, or REST disagrees) puts the ladder back at its start, so a later spell (a
+  // reconnect answered by a lagging replica) asks at once and gets every wait again (F12f, live-clock L1). Adjusted
+  // while rendering, never from an effect.
+  const [wasAsking, setWasAsking] = useState(askAgain);
+  if (askAgain !== wasAsking) {
+    setWasAsking(askAgain);
+    if (!askAgain) setAsked(0);
+  }
   const gaveUp = askAgain && asked > RESYNC_WAITS_MS.length;
   useEffect(() => {
     if (!askAgain || asked > RESYNC_WAITS_MS.length) return;

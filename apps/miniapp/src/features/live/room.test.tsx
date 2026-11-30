@@ -567,6 +567,38 @@ describe("the live room from the server's state (F06a)", () => {
     expect(document.querySelector("button[data-state]")).not.toBeNull();
   });
 
+  // F12f (live-clock L1 on F12a's ladder): a later lobby spell (a reconnect answered by a lagging replica) gets the whole
+  // ladder again, asked at once, never the old spell's leftover step.
+  it("a second lobby spell after the room opened asks again at once, then after 1 s, and opens (F12f L1)", async () => {
+    world();
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.lobby(3412, AT)] },
+        { messages: [story.lobby(3412, AT)] },
+        { messages: [story.lobby(3412, AT)] },
+        { messages: [story.snapshot(3412, AT), story.you(3412, AT)] },
+        { messages: [story.lobby(3412, AT)] },
+        { messages: [story.lobby(3412, AT)] },
+        { messages: [story.snapshot(3412, AT), story.you(3412, AT)] },
+      ],
+      steps: [],
+    });
+    await open();
+    await run(500 + 1_000 + 2_000);
+    expect(fake.subs(DROP)).toBe(4);
+    expect(document.querySelector("button[data-state]")).not.toBeNull(); // the room, on the third ask
+    // The connection drops; the reconnect's sub is answered by the lobby while REST still says joined.
+    act(() => fake.drop());
+    // The reconnect (0.5–2 s), its lobby, an ask at once and one more after 1 s: the room again. The old spell's
+    // leftover step would have waited 4 s before asking anything.
+    await run(4_000);
+    expect(fake.subs(DROP)).toBe(7);
+    expect(document.querySelector("button[data-state]")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+  });
+
   it("the lobby every time while REST says joined: no endless spinner — after the tries, Try again, which asks again (F12a L1)", async () => {
     world();
     fake.play({

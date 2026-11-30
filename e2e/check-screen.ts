@@ -290,7 +290,9 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
       const s = getComputedStyle(up);
       const holds = fixed ? holdsFixed(s) : s.position !== "static" || holdsFixed(s);
       if (up === box) return holds;
-      // A holder inside the box: clipped with it, unless it is itself positioned out of the box.
+      // A holder inside the box: clipped with it, unless it is itself positioned out of the box. (`judged` already
+      // asks this of every positioned ancestor on its way up, so the recursion is a second guard, not tested alone:
+      // F12f, quality Q4.)
       if (holds) return /absolute|fixed/.test(s.position) ? clippedBy(up, box) : true;
     }
     return false;
