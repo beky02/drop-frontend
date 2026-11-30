@@ -94,6 +94,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F43c | spec, quality, live-clock, design-match, security | MINORs only (Q1 a retry still offline, Q2 the bridge hold, Q5 scenario 11 in one loop) | `6389e9f4` on `task/F43c-connection-last` (merged 720aa06), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts`'s offline classification, quality on `lib/use-retry-when-online.ts` |
 | F44 | security, live-clock, money, quality, spec, contract | MAJOR Q1/SEC1 (the dev CA's trust leaked into the budgets config through its import) | `a5358b19`, `7ce32ccc` on `task/F44-room-over-wss` (merged 172c7d2), each proven red then green; not re-reviewed. Re-review: security on `e2e/smoke-dev-ca.setup.ts` and `e2e/dev-ca-scope.test.ts` (the CA's scope, loopback-only names), money on the smoke's room bids |
 | F47 | spec, quality, contract, design-match, security | MINORs only (SEC1 the consent rule pinned for the checklist, C1/C2, Q1/Q2/Q4/Q5, S1/S2) | `15e33b42`, `8a3985c8`, `f8a5d457` on `task/F47-sync-0-13-29` (merged c79bf75), each proven red then green; not re-reviewed. Re-review: security on "Don't show"'s consent path, contract on the mock's stats and onboarding |
+| F48 | security, quality, spec, contract, design-match | MINORs only (Q1 MAJOR rejected with its contract source: the 503 voids the last code) | `9966a1e2` on `task/F48-sms-long-wait` (merged 5e42d03), each proven red then green; not re-reviewed. Re-review: security on A2/A3's 503 waits (no tap loop on the SMS budget) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -680,6 +681,11 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F48's follow-ups (30 Nov 2026, `docs/tasks/F48/report.md`):** copy for the owner: a minutes form for long waits
+  (Amharic "በ1:00:00" reads as a time of day: Ethiopian 1:00 is 7 am), and a line for a code that may still arrive
+  (needs drop-backend to tell the 503's meanings apart); A3 after its code request's 503 clears the boxes and the verify
+  key (C1); one `codeRequestWaitOf` for A2 and A3 (Q3); `packages/api`'s Retry-After comments (C2). Flaky once in its
+  verify: `connection-screens.spec.ts` "conn-wait-replaced-retrying-en" (F43c's; for flake-triager if it repeats).
 - [ ] **F47's follow-ups (30 Nov 2026, `docs/tasks/F47/report.md`):** the smoke step and the mock's Q3/C3 → F47b; the native
   review of the two Amharic SMS lines (they wrap to four lines on A4 at 360 px: design D1, fits).
 - [ ] **F44's follow-ups (30 Nov 2026, `docs/tasks/F44/report.md`):** the smoke's room and API bid paths behind one

@@ -23,7 +23,7 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `c79bf75` ([F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md), [F12f](F12f/spec.md), [F43](F43/spec.md), [F43b](F43b/spec.md), [F46](F46/spec.md), [F45](F45/spec.md), [F43c](F43c/spec.md), [F44](F44/spec.md) and [F47](F47/spec.md) merged into local main; not pushed). Contract **0.13.29**.
+Updated 30 Nov 2026, main `5e42d03` ([F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md), [F12f](F12f/spec.md), [F43](F43/spec.md), [F43b](F43b/spec.md), [F46](F46/spec.md), [F45](F45/spec.md), [F43c](F43c/spec.md), [F44](F44/spec.md), [F47](F47/spec.md) and [F48](F48/spec.md) merged into local main; not pushed). Contract **0.13.29**.
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
@@ -36,7 +36,8 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Now:** lane A [F47b](F47b/spec.md) (the real-backend smoke for 0.13.29, S ~1 h); lane B [F48](F48/spec.md) (real SMS: the code request's long wait, S ~1 h).
+- **Now:** lane A [F47b](F47b/spec.md) (the real-backend smoke for 0.13.29, S ~1 h); lane B [F49](F49/spec.md) (connection loss on drop-backend, M ~1.5 h; its smoke edits after F47b).
+  Next contracts: drop-backend B23c (0.13.30, the delivery photo; request 022, the owner's call there), then B23b, B25.
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** drop-backend's staging for real SMS (the AfroMessage token, the two hourly SMS budgets; the sender name
@@ -63,6 +64,10 @@ Owner's notes:
   CLAIM_UPDATE and DEMO_CREDIT, B22e Me's stats and onboarding, B23b bid receipts, B23c the delivery photo and photo
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
+- **PM, 30 Nov 2026 (F48):** merged into local main 5e42d03 (not pushed), `pnpm check` green; its final verify passed with
+  F47 in (live 67, static 962, dev 2; 1 flaky: F43c's `conn-wait-replaced-retrying-en`, passed on retry). The code
+  request's 503 shows its wait on A2 and A3 (up to an hour) and is never sent again by itself. Copy notes for the owner
+  (a minutes form; the Amharic reading). Lane B → F49.
 - **PM, 30 Nov 2026 (F47):** merged into local main c79bf75 (not pushed), contract **0.13.29**, `pnpm check` green,
   `contract:sync --check` clean; its final verify passed with main 786db85 in (live 67, static 961, dev 2, no flaky). Me's
   tiles and Home's Get started from the server; "Don't show" needs consent; the SMS switch reads "SMS notices".
@@ -413,7 +418,8 @@ Owner's notes:
 | [F43c](F43c/spec.md) | Connection loss, the last cases: the waiting room's 4409 Try again, sign-in while offline, the Drops page's live cards (lane A) | V2Waiting, V2Auth, V2Home, States | F43, F43b, F46 | done |
 | [F47](F47/spec.md) | Sync 0.13.29 (drop-backend B22e): Me's stats, Home's Get started and its Don't show from the server (lane A, after F43c) | V2Home, V2HomeFirst, V2Me, V2Auth | F43c | done |
 | [F47b](F47b/spec.md) | The real-backend smoke for 0.13.29: Me's stats, Home's Get started and Don't show on drop-backend (lane A) | V2Home, V2HomeFirst, V2Me | F47, F44 | todo |
-| [F48](F48/spec.md) | Real SMS (drop-backend B16b): the code request's 503 with a long Retry-After shows the wait on A2 and A3 (lane B, after F44) | V2Auth | F44 | todo |
+| [F48](F48/spec.md) | Real SMS (drop-backend B16b): the code request's 503 with a long Retry-After shows the wait on A2 and A3 (lane B, after F44) | V2Auth | F44 | done |
+| [F49](F49/spec.md) | Connection loss on drop-backend: 4409, offline before the first snapshot, the live cards, a close during an outage (lane B) | V2Live, V2Home, States | F44, F43c | todo |
 
 ## Backlog
 
