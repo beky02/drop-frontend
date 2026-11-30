@@ -65,7 +65,9 @@ Owner's notes:
   consent, B25 postpone, B27c the room over wss in dev); our screens for them run on mocks until each lands, then a
   sync and the smoke.
 - **PM, 30 Nov 2026 (F43b):** merged into local main 8337991 (not pushed), `pnpm check` green; its final verify passed (931
-  e2e, no flaky) with main fcc73e2 in, before F43; main's full verify with both runs next. One MAJOR (Home's offline
+  e2e, no flaky) with main fcc73e2 in, before F43; main's full verify with both (8337991) passed: live 67, static 942, dev 2, **7 flaky** (acceptance en/am, 5 Detail states), each green
+  on retry: timeouts while lane A's checks and lane B's smoke build ran at the same time (static took 13 min, usually 5; one
+  test hung 6 min), not the code. One MAJOR (Home's offline
   banner over loaded cards untested) fixed. Lane B goes on to F45 (no sync), then F44 after F46.
 - **PM, 30 Nov 2026 (F43):** merged into local main d028611 (not pushed), `pnpm check` green; its final verify passed at
   ac5e9f9 (live 67, static 937, dev 2, no flaky). 18 room scenarios; the offline and 4409 Try again answer while offline;
