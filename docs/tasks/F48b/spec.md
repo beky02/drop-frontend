@@ -1,7 +1,7 @@
 ---
 id: F48b
 title: "Sign-in waits in minutes: a wait of a minute or more reads \"Try again in 40 minutes\", never a clock (the owner's call)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F47b (the PM, 30 Nov 2026)
 depends_on: [F47b, F48]
 frames: ["V2Auth"]
