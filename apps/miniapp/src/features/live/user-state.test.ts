@@ -9,6 +9,15 @@ const dropMe: Schemas["MyDropState"] = {
   isRegistered: true,
   entryPaidSantim: 1000,
   bidsUsed: 3,
+  // 0.13.31: the three receipts, their fees the rest of `spentSantim` (1000 + 200 + 300 + 500).
+  bids: [200, 300, 500].map((feeSantim, i) => ({
+    bidId: `00000000-0000-4000-8000-00000000000${i + 1}`,
+    seq: 100 + i,
+    bidNumber: i + 1,
+    feeSantim,
+    paidWith: "BALANCE" as const,
+    acceptedAt: "2026-11-28T09:00:00.000Z",
+  })),
   maxBids: 10,
   spentSantim: 2000,
   nextBidNumber: 4,

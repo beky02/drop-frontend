@@ -76,34 +76,38 @@ async function fill(category = "A bid", message = "My bid didn't show up.") {
  * own; the test's `answer` hook stages both servers, with them and without the field, in place of the mock.
  */
 const RECEIPTS = ["3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601", "3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f602"];
-/** `GET /drops/{dropId}/me` answered with these receipts, or without the field (`null`: today's server). */
-const myState = (bids: string[] | null) => (path: string) =>
-  /^\/drops\/[^/]+\/me$/.test(path)
-    ? Response.json({
-        // Typed (contract review C1): `MyBidReceipt` holds exactly these fields. The receipt's own type is on the map's
-        // callback: `satisfies` on the outer object doesn't check a literal built inside `.map()` (F12a C1).
-        isRegistered: true,
-        entryPaidSantim: 1000,
-        bidsUsed: 2,
-        spentSantim: 1500,
-        nextBidNumber: 3,
-        nextFeeSantim: 500,
-        isLeader: false,
-        maxBids: 10,
-        ...(bids === null
-          ? {}
-          : {
-              bids: bids.map((bidId, i): Schemas["MyBidReceipt"] => ({
-                bidId,
-                seq: 10 + i,
-                bidNumber: i + 1,
-                feeSantim: i === 0 ? 200 : 300,
-                paidWith: "BALANCE",
-                acceptedAt: "2026-11-28T09:00:00.000Z",
-              })),
-            }),
-      } satisfies Schemas["MyDropState"])
-    : undefined;
+/** `GET /drops/{dropId}/me` answered with these receipts, or without the field (`null`: an API before 0.13.31). */
+const myState =
+  (bids: string[] | null, paidWith: Schemas["MyBidReceipt"]["paidWith"] = "BALANCE") =>
+  (path: string) =>
+    /^\/drops\/[^/]+\/me$/.test(path)
+      ? Response.json({
+          // Typed (contract review C1): `MyBidReceipt` holds exactly these fields. The receipt's own type is on the map's
+          // callback: `satisfies` on the outer object doesn't check a literal built inside `.map()` (F12a C1).
+          isRegistered: true,
+          entryPaidSantim: 1000,
+          bidsUsed: 2,
+          // Entry + the BALANCE fees (200 + 300); a FREE_TOKEN receipt moved no money (review M4).
+          spentSantim: paidWith === "BALANCE" ? 1500 : 1000,
+          nextBidNumber: 3,
+          nextFeeSantim: 500,
+          isLeader: false,
+          maxBids: 10,
+          ...(bids === null
+            ? {}
+            : {
+                bids: bids.map((bidId, i): Schemas["MyBidReceipt"] => ({
+                  bidId,
+                  seq: 10 + i,
+                  bidNumber: i + 1,
+                  feeSantim: i === 0 ? 200 : 300,
+                  paidWith,
+                  acceptedAt: "2026-11-28T09:00:00.000Z",
+                })),
+              }),
+          // `bids: null` is an API before 0.13.31 (a deploy): the shape without the field (F51).
+        } satisfies Omit<Schemas["MyDropState"], "bids"> & { bids?: Schemas["MyBidReceipt"][] })
+      : undefined;
 
 describe("I5 Help & support (F34c AC 1)", () => {
   it("the page: the report row, Call us from /config, Common questions with the first answer open", async () => {
@@ -303,7 +307,7 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
     });
   });
 
-  it("receipts not served (today's server): the drop goes alone, and no bids are said to be attached", async () => {
+  it("receipts not served (an API before 0.13.31): the drop goes alone, and no bids are said to be attached", async () => {
     await open(galaxy().code!.toLowerCase(), { answer: myState(null) });
     await waitFor(() => expect(text(reportRow())).toContain(galaxy().product.name));
     expect(text(reportRow())).not.toContain("your bids attached");
@@ -316,6 +320,45 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
       message: "My bid didn't show up.",
       dropId: FIXTURE_IDS.galaxy,
     });
+  });
+
+  it("no receipts (a cancelled drop: its refund ended the registration; or no bid yet): the drop goes alone (0.13.31; F51)", async () => {
+    // A cancelled drop's /me as 0.13.31 answers it: not registered, zero counts, no receipts (review C4).
+    const cancelled = (path: string) =>
+      /^\/drops\/[^/]+\/me$/.test(path)
+        ? Response.json({
+            isRegistered: false,
+            entryPaidSantim: 0,
+            bidsUsed: 0,
+            maxBids: 10,
+            bids: [],
+            spentSantim: 0,
+            nextBidNumber: null,
+            nextFeeSantim: null,
+            isLeader: false,
+          } satisfies Schemas["MyDropState"])
+        : undefined;
+    await open(galaxy().code!, { answer: cancelled });
+    await waitFor(() => expect(text(reportRow())).toContain(galaxy().product.name));
+    expect(text(reportRow())).not.toContain("your bids attached");
+    await fill();
+    expect(within(dialog()).queryByText(/bids? attached/)).toBeNull();
+    fireEvent.click(primary());
+    await within(dialog()).findByText("Our team will look into it and may call you.");
+    expect(posts()[0]!.body).toEqual({
+      category: "BID",
+      message: "My bid didn't show up.",
+      dropId: FIXTURE_IDS.galaxy,
+    });
+  });
+
+  it("a FREE_TOKEN receipt (test data before 0.13.2, no money moved) is still a bid to quote: its id goes (F51)", async () => {
+    await open(galaxy().code!, { answer: myState(RECEIPTS, "FREE_TOKEN") });
+    await waitFor(() => expect(text(reportRow())).toContain("your bids attached"));
+    await fill();
+    fireEvent.click(primary());
+    await within(dialog()).findByText("Our team will look into it and may call you.");
+    expect(posts()[0]!.body).toMatchObject({ dropId: FIXTURE_IDS.galaxy, bidIds: RECEIPTS });
   });
 
   it("the row names the drop's day: a past day as the day (D10)", async () => {

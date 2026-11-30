@@ -1,8 +1,9 @@
 "use client";
 
 // The drop a report is about (I5, F34c; D5): `?code=` → the drop (`GET /drops/by-code/{code}`, public) → the user's
-// own state in it (`GET /drops/{dropId}/me`, signed in) → the bid receipts' ids once the server sends them (B23b:
-// `MyDropState.bids`, not served yet, so absent today). An unknown or unreadable code is a report without a drop; a
+// own state in it (`GET /drops/{dropId}/me`, signed in) → the bid receipts' ids (`MyDropState.bids`, 0.13.31: the last
+// 10, a FREE_TOKEN one too; none for a cancelled drop or before a bid, or from an API before 0.13.31: then the drop goes
+// alone, F10d's fallback; F51). An unknown or unreadable code is a report without a drop; a
 // read that failed (no answer, a 5xx, after the client's retries) is `failed`, never quietly a report without it
 // (quality review Q2).
 import { dropByCodeQuery, dropMeQuery, normalizeDropCode, type ApiClient } from "@drop/api";
@@ -13,7 +14,7 @@ export type ReportDrop = {
   code: string;
   product: string;
   startAt: string;
-  /** The user's bid receipts in the drop (at most 10, the contract's limit); `null` while the server sends none. */
+  /** The user's bid receipts in the drop (at most 10, the contract's limit); `null` when there are none. */
   bidIds: string[] | null;
 };
 

@@ -6,8 +6,8 @@ type S = components["schemas"];
 
 export const createStore = () => ({});
 
-/** The bids accepted so far (their `bidId`s). */
-export const createCounters = () => ({ bid: 0 });
+/** None: a bid's `bidId` is its receipt's (join/store.ts `receiptIdOf`, F51). */
+export const createCounters = () => ({});
 
 /**
  * The deadline after an accepted bid, through core-ts `newDeadline` (F25b, live-clock L4: one source for the reset of

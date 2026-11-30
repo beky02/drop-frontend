@@ -99,6 +99,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F50 | contract, security, quality, spec, design-match | MINORs only | `83336a34` on `task/F50-sync-0-13-30` (merged 678bd45), each proven red then green; not re-reviewed. Re-review: security on H6's switch (consent on, never on off) |
 | F48b | design-match, quality, spec | MINORs only | `d95926d2` on `task/F48b-waits-in-minutes` (merged fa35942), each proven red then green; not re-reviewed. Re-review: quality on `signInWait` and the minutes' rounding |
 | F49 | live-clock, security, quality, spec | MINORs only (L2 the 4409 read from the gateway, Q1 a wrong premise in the report corrected) | `88656b8c` on `task/F49-connection-real-backend` (merged 60375d3), each proven red then green; not re-reviewed. Re-review: quality on the smoke's four connection steps |
+| F51 | contract, money, live-clock, quality, spec | MINORs only (the mock's receipts: unique ids, the window, a cancelled drop; the tests' stubs) | `23c6d335`, `4894083b` on `task/F51-sync-0-13-31` (merged ff4c644), each proven red then green; not re-reviewed. Re-review: money on the receipts' spend, contract on the mock's receipts |
 
 ## 2. Waiting on someone outside this repo
 
@@ -272,7 +273,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
-- [ ] **→ [F51](F51/spec.md): sync 0.13.31** (drop-backend main daffd9f, B23b, no migration): `MyDropState.bids` required (the
+- [x] **→ [F51](F51/spec.md): sync 0.13.31** (done, merged ff4c644) (drop-backend main daffd9f, B23b, no migration): `MyDropState.bids` required (the
   caller's own receipts, oldest first, at most 10; `[]` when not registered); request 017 answered in full. After F50's
   0.13.30. Next on drop-backend: B25 (admin postpone, no funding gate, migration 0023; the owner has a policy question).
 - [x] **→ [F50](F50/spec.md): sync 0.13.30** (done, merged 678bd45) (drop-backend main fce2cd9, B23c part 1, migration 0022): `PUT /awards/{dropId}/photo-consent
@@ -692,6 +693,8 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F51's follow-ups (30 Nov 2026, `docs/tasks/F51/report.md`):** Help waits for a `/me` fetched after mount before
+  quoting receipts (L3: it can miss the newest while a cached `/me` refetches).
 - [ ] **F49's follow-ups (30 Nov 2026, `docs/tasks/F49/report.md`):** the 4409 count is right (drop-backend's PM read
   `hub.py`: `release` drops a socket as soon as the server sees it end; the 8, not 5, means 3 had ended; a reconnect
   evicts the half-open oldest, never the new one). Its one rule for clients: ignore a 4409 on a socket already treated as
