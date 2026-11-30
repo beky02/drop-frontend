@@ -48,6 +48,8 @@ Owner's notes:
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
+- **Owner's notes (30 Nov 2026, F42):** "Approve all": My drops' four lines say "1 bid" for one, "bids" for more; in
+  Amharic only the refund line changes (ቢዶች → ቢድ: a noun stays singular after a number); am keeps TODO(am-review).
 - **PM, 30 Nov 2026 (F41, F39):** both merged into local main (F41 f30f06b, F39 4fbbfe6; not pushed); no file in
   common; `pnpm check` green after `next typegen`. F41's final verify passed at c227c11 with the smoke 19 + 1 skipped
   (F32b: no seeded award); F39's at 418a058 (live 65, static 915). Sizes +0.2 kB per route, largest 284.41 kB, under
