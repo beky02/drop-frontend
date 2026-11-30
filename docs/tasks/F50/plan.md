@@ -78,7 +78,8 @@ This task:
 - **Outside `owns`:** `packages/api/src/implemented.test.ts`, the sync's fallout (as F47's). Its live-mode gate used
   B23c's photo consent and `publicPhotoUrl` as its examples of marked things, and 0.13.30 built both. The operation
   case now uses B25's postpone, and the inline-body case keeps its request on a synthetic mark (no inline body field is
-  marked any more). Lane A doesn't own it.
+  marked any more). `scripts/sync-contracts.test.mjs` (the same): its marks test pinned B23c's mark as present; it now
+  pins its absence and B25's postpone. Lane A owns neither.
 
 ## Acceptance criteria → tests
 | AC | proof |
