@@ -692,9 +692,11 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
-- [ ] **F49's follow-ups (30 Nov 2026, `docs/tasks/F49/report.md`):** drop-backend, for a look: its dev gateway counted ~3
-  connections the smoke had closed while offline toward the 5-per-user limit (a user back online could meet 4409
-  sooner; raised with drop-backend's PM); tickets are limited to 30 a minute per user (the smoke waits out a 429); L5:
+- [ ] **F49's follow-ups (30 Nov 2026, `docs/tasks/F49/report.md`):** the 4409 count is right (drop-backend's PM read
+  `hub.py`: `release` drops a socket as soon as the server sees it end; the 8, not 5, means 3 had ended; a reconnect
+  evicts the half-open oldest, never the new one). Its one rule for clients: ignore a 4409 on a socket already treated as
+  dead. Our client does (`client.ts` `onclose`: `if (gen !== generation) return`), but no test pins it: add one (a 4409
+  on the replaced socket after a replace leaves the client connected, not `replaced`); tickets are limited to 30 a minute per user (the smoke waits out a 429); L5:
   a resumed card's clock against the server's deadline.
 - [ ] **F48b's follow-ups (30 Nov 2026, `docs/tasks/F48b/report.md`):** a `countdownMinutes(ms)` in core-ts beside
   `countdownParts` (Q2, the PM's word for core-ts); one ICU plural helper for tests and e2e (Q6); the three Amharic
