@@ -83,6 +83,15 @@ F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-re
 
 ## 2. Waiting on someone outside this repo
 
+- [ ] **drop-backend B27c, a dev gateway over wss (F12e, 30 Nov 2026):** the dev gateway hands out `ws://localhost:8001`
+  tickets and the live client refuses any ticket that isn't `wss:` (F12d SEC2, kept), so a laptop can't prove the live
+  room on the real backend; F12e drives the room's bids through the API and measures its budgets on the fake live
+  server. B27c (proposed, beside B22f): an opt-in `DEV_TLS=1 make dev`, the gateway over TLS with a small dev CA and a
+  localhost leaf (our answer to its D2), tickets as `wss://`; no contract change. Once merged: the room's journey and
+  budgets on the real backend.
+- [ ] **The owner, drop-backend's `.env`:** add `ADMIN_JWT_PUBLIC_KEY_PATH=./tools/keys/admin_dev_es256.pub` (it's in
+  `.env.example`); without it a restarted `make dev` answers 401 to every dev admin token and F12e's cancelled-drop
+  journey can't cancel (drop-backend's PM set it in the running stack only, 30 Nov 2026).
 - [ ] **drop-backend, the smoke's seed winner:** F32b's claim test gets 429 RATE_LIMITED ("too many codes for this
   number") on the seed winner's SMS code request, since every lane's smoke uses that one number (F34a's smoke, 29 Nov
   2026). Needs a dev-only exemption or a per-run seed number from drop-backend; until then that one smoke test can fail.
