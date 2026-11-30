@@ -66,6 +66,18 @@ F49 room: cut off before the server's close — still the room while it ended (B
 | F49 4409's close code (review L2) | expected 1000: red, the gateway's code was 4409 |
 | F49 offline first, no reload (review L4) | expected one reload: red, none |
 
+## F50's Delivered pill on drop-backend (the proof F50 couldn't get)
+drop-backend switched `PRIZE_FULFILLMENT_ENABLED` on in its dev database (that flag only). F50's last smoke step then
+passed in both of F49's full runs. Each time, the account's own fresh award went through the dev OPS admin's claim
+steps (REACHED, DELIVERY_AGREED, OUT_FOR_DELIVERY, DELIVERED with the ID check). `GET /winners?q=` read it
+`deliveryStatus: "DELIVERED"` with `deliveryPhotoUrl: null` (B23f), and Winners' hero showed the Delivered pill:
+```
+F50: DR-PEX27 delivered on drop-backend — GET /winners DELIVERED (no photo), the pill on Winners' hero   (run 1, before the review)
+F50: DR-ZV9CJ delivered on drop-backend — GET /winners DELIVERED (no photo), the pill on Winners' hero   (run 2, after its fixes)
+```
+H6's switch (F50) passed in both runs too. The two older awards left at DELIVERY_AGREED by F50's skipped runs weren't
+touched: the step works on each run's own award.
+
 ## What the runs found (no app finding)
 - **The room's socket closed after 8 extras, not 5, in every full run.** The dev gateway runs one serving process
   (8001's second PID is uvicorn's reloader parent), with its per-user list in `hub.py` (`_by_user`, the oldest closed
