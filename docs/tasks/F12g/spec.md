@@ -1,7 +1,7 @@
 ---
 id: F12g
 title: "The third combined re-review: BACKLOG §1's rows after F12f (F12f's own, F43 to F52), before real users"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 1 Dec 2026 (the owner: "Yes, start F12g")
 depends_on: [F52]
 frames: []
