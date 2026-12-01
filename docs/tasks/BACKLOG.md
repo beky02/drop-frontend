@@ -23,7 +23,7 @@ per row are in `docs/tasks/F12a/report.md` and `docs/tasks/F12c/report.md`; thei
 F12a: F32a's 298e81a changed app files too (not mock-sample only); F29b's fix is 51f2c6d (01690dd is the report);
 F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Re-reviewed (30 Nov 2026): F12f**, every row from F40 through F12e, F40's own included (verdicts, file:line, guarding
 tests and reviewers in `docs/tasks/F12f/report.md`): every original BLOCKER and MAJOR still holds; two earlier fixes were
-incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed: only F12f's own row (the last one).**
+incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed: F12f's own row and every row after it (F43 to F52): F12g's pass.**
 
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |
