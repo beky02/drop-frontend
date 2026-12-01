@@ -100,6 +100,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F48b | design-match, quality, spec | MINORs only | `d95926d2` on `task/F48b-waits-in-minutes` (merged fa35942), each proven red then green; not re-reviewed. Re-review: quality on `signInWait` and the minutes' rounding |
 | F49 | live-clock, security, quality, spec | MINORs only (L2 the 4409 read from the gateway, Q1 a wrong premise in the report corrected) | `88656b8c` on `task/F49-connection-real-backend` (merged 60375d3), each proven red then green; not re-reviewed. Re-review: quality on the smoke's four connection steps |
 | F51 | contract, money, live-clock, quality, spec | MINORs only (the mock's receipts: unique ids, the window, a cancelled drop; the tests' stubs) | `23c6d335`, `4894083b` on `task/F51-sync-0-13-31` (merged ff4c644), each proven red then green; not re-reviewed. Re-review: money on the receipts' spend, contract on the mock's receipts |
+| F52 | money, live-clock, quality, spec | quality MAJOR Q1 (phase 1's absence checks could pass before `/config` answered) | `403c1474` on `task/F52-real-backend-coverage` (merged 242fda3), proven red then green; not re-reviewed. Re-review: quality on the smoke's F52 steps, live-clock on the pause/resume and lobby checks |
 
 ## 2. Waiting on someone outside this repo
 
@@ -693,6 +694,9 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F52's follow-ups (1 Dec 2026, `docs/tasks/F52/report.md`):** the pause reason (the owner's call; the smoke's step
+  flips with it); `wallet-screen.tsx`'s header comment describes top-up controls it doesn't draw (M1, a one-line fix);
+  the Drops tab's results list and the low-balance lines not reachable on the dev stack (named).
 - [ ] **F51's follow-ups (30 Nov 2026, `docs/tasks/F51/report.md`):** Help waits for a `/me` fetched after mount before
   quoting receipts (L3: it can miss the newest while a cached `/me` refetches).
 - [ ] **F49's follow-ups (30 Nov 2026, `docs/tasks/F49/report.md`):** the 4409 count is right (drop-backend's PM read

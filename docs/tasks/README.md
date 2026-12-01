@@ -23,7 +23,7 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `ff4c644` (19 tasks today: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50, F48b, F49, F51 merged into local main; not pushed). Contract **0.13.31**, in sync with drop-backend.
+Updated 30 Nov 2026, main `242fda3` (30 Nov–1 Dec: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50, F48b, F49, F51, F52 merged into local main; not pushed). Contract **0.13.31**, in sync with drop-backend.
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
@@ -36,7 +36,8 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Now:** lane A free; lane B [F52](F52/spec.md) (real-backend coverage from the integration audit, M ~2 h; smoke edits after F51). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
+- **Now:** both lanes free. Proposed: lane A F12g (the third combined re-review of yesterday's 13 merges, ~2–3 h), then a
+  small cleanup task; the B25 sync when drop-backend delivers (it waits on the owner's policy answer). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** drop-backend's staging for real SMS (the AfroMessage token, the two hourly SMS budgets; the sender name
@@ -68,6 +69,9 @@ Owner's notes:
 - **Owner's notes (30 Nov 2026, F48b):** "Yes, use minutes": a sign-in wait of a minute or more reads "Try again in 40
   minutes", never a clock (Amharic "በ1:00:00" reads as a time of day). Three lines approved in English (money-copy.md);
   lane A builds F48b after F47b.
+- **PM, 1 Dec 2026 (F52):** merged into local main 242fda3 (not pushed), `pnpm check` green; its final verify passed (static
+  967, no flaky). **The full real-backend smoke: 39 passed, none skipped** (every F52 step, F34c, F32b by paging, F49's
+  four, F50's pill). One quality MAJOR fixed, not re-reviewed. Both lanes free.
 - **Owner's notes (30 Nov – 1 Dec 2026, F53):** a winner moment when a live drop ends (the room, Home's card): "when live
   ended … should see the live is ended and know the winner". Two mockups turned down (falling drops: "not premium"; a
   calm reveal: "i don't like it"); **the owner will provide a design**. F53 is blocked until it arrives.
@@ -454,7 +458,7 @@ Owner's notes:
 | [F50](F50/spec.md) | Sync 0.13.30 (drop-backend B23c): the delivery-photo consent on the server, the winners' "Delivered" pill (lane B, before F49) | V2Claim, V2Winners, V2Home | F48 | done |
 | [F49](F49/spec.md) | Connection loss on drop-backend: 4409, offline before the first snapshot, the live cards, a close during an outage (lane B) | V2Live, V2Home, States | F44, F43c | done |
 | [F51](F51/spec.md) | Sync 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (lane A, after F48b and F50) | V2BidLog, V2Help, V2MyDrops | F48b, F50 | done |
-| [F52](F52/spec.md) | Real-backend coverage: every screen drop-backend serves but no smoke step proves yet (the integration audit's list) (lane B) | many | F49 | todo |
+| [F52](F52/spec.md) | Real-backend coverage: every screen drop-backend serves but no smoke step proves yet (the integration audit's list) (lane B) | many | F49 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 
