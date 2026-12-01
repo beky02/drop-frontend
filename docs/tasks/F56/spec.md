@@ -1,7 +1,7 @@
 ---
 id: F56
 title: "The mini-app's staging deploy on Vercel: a generated Build Output config (per-page CSP, security headers, /d/<code> to the API's share page) behind a thin vercel.json, the release build, the checks"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F55 (the PM, 1 Dec 2026)
 depends_on: [F55]
 frames: []

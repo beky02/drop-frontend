@@ -84,3 +84,44 @@ green (Tests proven, below), not re-reviewed.
   header precedence, case-sensitivity, `/drop` without its slash, and the 404 route are read from Vercel's docs and its
   framework adapters' practice. The README's post-deploy check names each thing to look at; until the owner deploys,
   the unit tests and the live project prove the config against the build, not against Vercel.
+
+## Final verify (HEAD 5878a775 + docs; main 34f8dbe1 already in, under the lock; 17 GB free)
+| check | result |
+|---|---|
+| `pnpm verify` | PASS (exit 0), no flaky test; kept awake with `caffeinate -i` on battery |
+| `pnpm check` | turbo, root 385 (the Vercel, nginx and api-mode tests among them), i18n, generated types, format, static export |
+| size-limit | PASS: every route under 290 kB; the largest 284.67 kB gzipped (unchanged: no app code) |
+| Playwright | live 100 (67 + the 33 Vercel checks), static 967, dev 2 |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1: the Build Output config from a release build carries each page's own hashes; a test fails on a wrong or missing hash; the mock-build and origin refusals each proven | MET | `vercel-config.test.mjs` (each page's hashes on `/x`, `/x/`, `/x/index.html`; the 404's for the rest; header parity with nginx; one header route per path; the share route; every refusal; the Build Output), `nginx-conf.test.mjs`, `api-mode.test.mjs`; each red under its break (Tests proven); a real `pnpm build:vercel` dry run (34 pages, 39 routes) |
+| 2: a local check serves `out/` with the generated headers: every route, no CSP violation | MET | `e2e/live-build.spec.ts` "live build under the Vercel config (F56)": every route, the not-found page, a negative control; red with the wrong hashes. That Vercel applies the routes as read is the Gap above |
+| 3: `pnpm verify` green; no BLOCKER or MAJOR; security, quality, spec | MET | the panel: all PASS, no BLOCKER or MAJOR; the final verify below |
+
+## What changed
+- `pnpm build:vercel` builds the release, checks it, and writes Vercel's Build Output: each page's own CSP (its inline
+  scripts by hash) on every path that serves it, the nginx template's own security headers, caching as nginx does, the
+  404 page, and `/d/<code>` to the API's share page (GET and HEAD only).
+- A thin `vercel.json` holds the build settings; `deploy/vercel/README.md` tells the owner the project settings, the
+  variables, what drop-backend needs back, and the checks to run after the first deploy.
+- The shared checks are stricter for both hosts: no image wildcard over a public suffix (Render, Vercel, the usual
+  image stores, every AWS name, Ethiopia's second levels), and no API base on this machine in a release.
+- The live project proves every route of the build under the generated routes, as it does for nginx.
+
+## Deviations from the design
+None (no screen changed).
+
+## Contract requests
+None. For drop-backend (B28): `WEB_HOST`, `SHARE_HOST`, `CORS_ORIGINS` = the Vercel host; staging's image hosts; the
+Render API serving `/v1/share/<code>` with the query passed on and Vercel's addresses (README).
+
+## Follow-ups (for the backlog)
+- security: the release check's loopback pattern from parsed hosts (127/8, 0.0.0.0, other spellings, any path), for
+  nginx's predeploy (SEC4).
+- After the owner's first deploy: run the README's check; if `/drop?code=…` without its slash is a 404, add a route.
+- Backlog rows this closes (spec review S5): the F12-hardening row "`node scripts/api-mode.mjs check apps/miniapp
+  --expect live` right before any deploy (`F01d`)" (`build:vercel` runs it with `--release`); in F12f's follow-ups'
+  security clause, "image wildcards over two-label public suffixes (`*.com.et`)" and "predeploy `--release` on any
+  loopback base" (as far as the literal `/v1` base goes; SEC4 above); "`--require` on https/wss only" stays open.
