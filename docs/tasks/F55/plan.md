@@ -60,7 +60,7 @@ None changed (`touches_ui: false`): the room's states and Help's loading line ar
 | 1 | `client.test.ts` "R3: a 4409 on a socket the client already replaced is ignored…" | red with `gen !== generation` removed (`stopped` "replaced") |
 | 1 | `room.test.tsx` "a reconnect whose snapshot carries another deadline that has passed too: ended in its first render, never Bid" | red on main's code (one committed "back") |
 | 1 | `room.test.tsx` "a reconnect whose snapshot moved the deadline on…: never one render of ended (F43's rule, kept)" | red with "over" latched once true |
-| 1 | `use-now.test.tsx` "useNowSelect": flips only; right in the render with new inputs; `select(null)` in the HTML | red with a stale `select` |
+| 1 | `use-now.test.tsx` "useNowSelect": flips only; right in the render with new inputs; `select(null)` in the HTML | red: a stale `select` (the new-inputs case), a select re-rendering every tick (the flip count), the ticker's time as the server snapshot (`select(null)`) |
 | 1 | `help.test.tsx` "a cached /me is never quoted: Send waits for the read made after Help opened…" | red with the old `pending` (the cached receipt said, Send live) |
 | 1 | `e2e/connection-room.spec.ts` room 1: the feed's three rows exactly, newest first | the old loop could never fail (QA1); red with the feed's three rows in reverse order (the old checks pass there) |
 | 2 | the lean gate, the panel (live-clock, money, quality, spec), the final `pnpm verify` | — |

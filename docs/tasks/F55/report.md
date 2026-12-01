@@ -22,6 +22,8 @@
 | `room.test.tsx` "a reconnect whose snapshot carries another deadline that has passed too: ended in its first render, never Bid" | main's code (`EndWatch`'s per-deadline report) | red: one committed "back" |
 | `room.test.tsx` "a reconnect whose snapshot moved the deadline on…: never one render of ended (F43's rule, kept)" | "over" latched once true | red: "ended" after the reconnect |
 | `use-now.test.tsx` "is right in the render that brings new inputs…" | a stale `select` (memoised on the interval) | red |
+| `use-now.test.tsx` "re-renders only when the value flips…" | a select that re-renders every tick (`select(useNow(…))`) | red: 2 commits, not 1 |
+| `use-now.test.tsx` "is select(null) in the exported HTML" | the ticker's time as the server snapshot | red: "time", not "none" |
 | `help.test.tsx` "a cached /me is never quoted: Send waits for the read made after Help opened…" | the old `pending` (`mine.isPending` only) | red: the cached receipt said, Send live |
 | `e2e/connection-room.spec.ts` room 1 (the feed's rows exactly) | the feed's three rows reversed (the old absence loop passes there) | red |
 
