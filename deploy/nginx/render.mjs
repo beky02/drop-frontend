@@ -23,13 +23,56 @@ const LABELS = String.raw`[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:\d{1,5})?`;
 /** A wildcard covers subdomains of a name with at least two labels (`*.cdn.drop.et`, never `*.et`). */
 const WILDCARD = String.raw`\*\.[A-Za-z0-9-]+\.[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:\d{1,5})?`;
 const LOCAL = /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+/**
+ * Public suffixes of two labels or more, where anyone can own a name: a wildcard right over one would allow strangers'
+ * hosts (F12f SEC-N1; F56: staging runs on Render and Vercel). Not the whole Public Suffix List: Ethiopia's second
+ * levels and the hosting platforms this project may meet. A wildcard under a name below one (`*.cdn.drop.com.et`) stays.
+ */
+export const PUBLIC_SUFFIXES = new Set([
+  ...["com", "gov", "org", "edu", "net", "biz", "name", "info"].map((level) => `${level}.et`),
+  "onrender.com",
+  "vercel.app",
+  "now.sh",
+  "netlify.app",
+  "herokuapp.com",
+  "github.io",
+  "githubusercontent.com",
+  "pages.dev",
+  "workers.dev",
+  "r2.dev",
+  "web.app",
+  "firebaseapp.com",
+  "appspot.com",
+  "cloudfront.net",
+  "amazonaws.com",
+  "s3.amazonaws.com",
+  "azurewebsites.net",
+  "azureedge.net",
+  "blob.core.windows.net",
+  "fly.dev",
+  "railway.app",
+  "up.railway.app",
+  "deno.dev",
+  "ngrok.io",
+  "ngrok-free.app",
+  "trycloudflare.com",
+  "co.uk",
+  "com.au",
+]);
+/** A wildcard host right over a public suffix (`*.onrender.com`), port and case aside. */
+const overPublicSuffix = (host) =>
+  host.startsWith("*.") && PUBLIC_SUFFIXES.has(host.slice(2).replace(/:\d+$/, "").toLowerCase());
 /** Plain http and ws only to this machine (a test run); a deployment is https and wss. */
 const origin =
   (schemes, insecure, { wildcard = false } = {}) =>
   (value) => {
     const host = wildcard ? `${WILDCARD}|${LABELS}` : LABELS;
     const match = new RegExp(String.raw`^(${schemes}|${insecure})://(${host})$`).exec(value);
-    return Boolean(match) && (match[1] === schemes || LOCAL.test(match[2]));
+    return (
+      Boolean(match) &&
+      (match[1] === schemes || LOCAL.test(match[2])) &&
+      !overPublicSuffix(match[2])
+    );
   };
 const list = (one) => (value) => value.split(" ").every(one);
 

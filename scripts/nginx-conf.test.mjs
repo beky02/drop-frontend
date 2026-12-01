@@ -80,6 +80,15 @@ const HEADERS = {
 };
 
 describe("the four origins (no defaults: the deploy fails if one is unset)", () => {
+  it("a wildcard under the owner's own name below a public suffix is kept (F56)", () => {
+    for (const value of [
+      "https://*.cdn.drop.et",
+      "https://*.drop.com.et",
+      "https://*.img.drop-staging.onrender.com",
+    ])
+      expect(() => checkEnv({ ...EXAMPLE, DROP_IMAGE_ORIGINS: value })).not.toThrow();
+  });
+
   it("takes the README's examples, local http for a test run, and a wildcard image host", () => {
     expect(checkEnv(EXAMPLE)).toEqual(EXAMPLE);
     expect(() =>
@@ -115,6 +124,12 @@ describe("the four origins (no defaults: the deploy fails if one is unset)", () 
     ["DROP_API_ORIGIN", "https://*.drop.et"],
     ["DROP_WS_ORIGIN", "wss://*.drop.et"],
     ["DROP_IMAGE_ORIGINS", "https://*.et"],
+    // Nor over a public suffix of two labels, where anyone can own a name (F12f SEC-N1; F56: staging's hosts).
+    ["DROP_IMAGE_ORIGINS", "https://*.com.et"],
+    ["DROP_IMAGE_ORIGINS", "https://*.onrender.com"],
+    ["DROP_IMAGE_ORIGINS", "https://img.drop.et https://*.vercel.app"],
+    ["DROP_IMAGE_ORIGINS", "https://*.s3.amazonaws.com"],
+    ["DROP_IMAGE_ORIGINS", "https://*.ONRENDER.COM"],
   ])("%s = %s is refused", (name, value) => {
     expect(() => checkEnv({ ...EXAMPLE, [name]: value })).toThrow(name);
   });
