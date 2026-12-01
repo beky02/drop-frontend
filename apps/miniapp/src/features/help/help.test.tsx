@@ -323,9 +323,12 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
           myStateBody(RECEIPTS.slice(0, 1)) as Schemas["MyDropState"], // with its receipt, as 0.13.31 sends
         ),
     });
+    // The drop itself is read (its own answer draws the entry-fee question): only the held /me is still out (review M1).
+    await screen.findByRole("button", { name: "Why is there an entry fee?" });
     await fill();
     // While the fresh read is out, the sheet says nothing about bids and can't send.
     expect(within(dialog()).queryByText(/bids? attached/)).toBeNull();
+    expect(primary()).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(primary());
     await latch();
     expect(posts()).toHaveLength(0);
@@ -334,6 +337,36 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
     fireEvent.click(primary());
     await within(dialog()).findByText("Our team will look into it and may call you.");
     expect(posts()).toHaveLength(1);
+    expect(posts()[0]!.body).toMatchObject({ dropId: FIXTURE_IDS.galaxy, bidIds: RECEIPTS });
+  });
+
+  it("the fresh /me read fails while an older one is cached: the failed line and Try again, never the cached receipt (F55, review M3)", async () => {
+    // The first /me read after Help opened gets no answer (a network error); the next one, both receipts.
+    let reads = 0;
+    const fresh = myState(RECEIPTS);
+    await open(galaxy().code!, {
+      answer: (path) => {
+        if (!/^\/drops\/[^/]+\/me$/.test(path)) return undefined;
+        reads += 1;
+        return reads === 1 ? Response.error() : fresh(path);
+      },
+      prepare: (client) => {
+        client.setDefaultOptions({ queries: { retry: false } });
+        client.setQueryData(
+          dropMeQuery({} as ApiClient, FIXTURE_IDS.galaxy).queryKey,
+          myStateBody(RECEIPTS.slice(0, 1)) as Schemas["MyDropState"],
+        );
+      },
+    });
+    await waitFor(() => expect(text(reportRow())).toContain("Something went wrong"));
+    await fill();
+    expect(within(dialog()).queryByText(/bids? attached/)).toBeNull();
+    expect(primary()).toHaveAttribute("aria-disabled", "true");
+    // Try again reads it afresh: both receipts, and they go.
+    fireEvent.click(within(dialog()).getAllByRole("button", { name: "Try again" })[0]!);
+    expect(await within(dialog()).findByText("2 bids attached")).toBeInTheDocument();
+    fireEvent.click(primary());
+    await within(dialog()).findByText("Our team will look into it and may call you.");
     expect(posts()[0]!.body).toMatchObject({ dropId: FIXTURE_IDS.galaxy, bidIds: RECEIPTS });
   });
 
