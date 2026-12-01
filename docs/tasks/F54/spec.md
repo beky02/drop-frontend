@@ -1,7 +1,7 @@
 ---
 id: F54
 title: "Sync contract 0.13.32 (drop-backend B25 part 1): postponed drops on the server — \"Moved to …\", the waiting room's new countdown, the DROP_POSTPONED row"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # the PM, 1 Dec 2026; the only lane syncing
 depends_on: [F52]
 backend: [B25]

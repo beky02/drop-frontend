@@ -17,6 +17,12 @@ vi.mock("./implemented.gen", async (importOriginal) => {
     ...real,
     NOT_IMPLEMENTED: {
       ...real.NOT_IMPLEMENTED,
+      // 0.13.32 (B25) served the postpone, the last marked operation and WS property (F54): both cases synthetic too.
+      operations: {
+        ...real.NOT_IMPLEMENTED.operations,
+        "POST /admin/drops/{dropId}/postpone": "SYNTHETIC",
+      },
+      wsProperties: { ...real.NOT_IMPLEMENTED.wsProperties, "ws:postponed.startAt": "SYNTHETIC" },
       parameters: { ...real.NOT_IMPLEMENTED.parameters, "GET /wallet/ledger?group": "SYNTHETIC" },
       properties: {
         ...real.NOT_IMPLEMENTED.properties,
@@ -50,7 +56,7 @@ const refusal = async (send: Promise<unknown>) => {
 
 /** One marked thing of each kind the gate reads, each as a real request (the query's mark is the synthetic one). */
 const MARKED = {
-  // A marked operation (B25's postpone; 0.13.30 built B23c's photo consent, 0.13.24 `GET /me/drops`, and 0.13.10
+  // A marked operation: the synthetic mark above (0.13.32 built B25's postpone, 0.13.30 B23c's photo consent, 0.13.24 `GET /me/drops`, and 0.13.10
   // `GET /winners`, which this used to be).
   operation: (api: ReturnType<typeof clientFor>["api"]) =>
     api.POST("/admin/drops/{dropId}/postpone", {
@@ -77,7 +83,7 @@ const MARKED = {
 
 describe("the live-mode gate (F23 AC 2)", () => {
   it.each([
-    ["operation", "POST /admin/drops/{dropId}/postpone", "B25"],
+    ["operation", "POST /admin/drops/{dropId}/postpone", "SYNTHETIC"],
     ["body", "PATCH /admin/claims/{dropId} body.publicPhotoUrl", "SYNTHETIC"],
     ["refField", "PreferencesPatch.homeChecklistHidden", "SYNTHETIC"],
     ["query", "GET /wallet/ledger?group", "SYNTHETIC"],
@@ -115,14 +121,14 @@ describe("the live-mode gate (F23 AC 2)", () => {
   });
 
   it("isImplemented reads the kind as well as the key (a WS message and a property may share one)", () => {
-    expect(isImplemented("operations", "POST /admin/drops/{dropId}/postpone")).toBe(false); // B25
+    expect(isImplemented("operations", "POST /admin/drops/{dropId}/postpone")).toBe(false); // synthetic (0.13.32 built it)
     expect(isImplemented("operations", "PUT /awards/{dropId}/photo-consent")).toBe(true); // 0.13.30 (B23c)
     expect(isImplemented("operations", "GET /me/drops")).toBe(true); // 0.13.24 (B22b)
     expect(isImplemented("operations", "GET /winners")).toBe(true); // 0.13.10 (B23a)
     expect(isImplemented("operations", "GET /drops")).toBe(true);
     expect(isImplemented("wsMessages", "ws:lobby")).toBe(true); // 0.13.15 (B21a)
     expect(isImplemented("wsProperties", "ws:paused.pausedAt")).toBe(true); // 0.13.17 (B21b)
-    expect(isImplemented("wsProperties", "ws:postponed.startAt")).toBe(false); // B25
+    expect(isImplemented("wsProperties", "ws:postponed.startAt")).toBe(false); // synthetic (0.13.32 built it)
     expect(isImplemented("wsMessages", "ws:postponed.startAt")).toBe(true);
   });
 });
