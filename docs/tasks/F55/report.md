@@ -38,3 +38,10 @@
 - **Static export, boundaries, privacy, copy:** unchanged; no copy.
 - **Screens:** none changed.
 - **Docs:** the plan's Files and AC→tests match (D1's files named in the spec's owns).
+
+## Automated gate (lean, HEAD after the typecheck and lint fixes)
+| check | result |
+|---|---|
+| `pnpm check` | PASS (first run: one typecheck error in the new 4409 test's `onclose` call and one lint error in the hook's test; both fixed, each test still red under its break) |
+| `pnpm build` + `pnpm size` | PASS: every route under 290 kB |
+| `pnpm build:mock` + e2e (connection-room, connection-screens, live-room, info, wallet) | PASS, 155 |
