@@ -36,6 +36,12 @@
 | "… isn't a code: never sent to the API" | the share rewrite as `^/d/(.+)$` | red, 4 |
 | `e2e/live-build.spec.ts` "/drops boots with no CSP violation (Vercel)" | each page given the 404 page's hashes | red (the page's inline scripts blocked) |
 | `e2e/live-build.spec.ts` "the check catches a violation…" (Vercel) | (a negative control: Home's hashes taken away) | the violation reported |
+| `vercel-config.test.mjs` "the template's headers: a commented-out line…, a variable with no value…" (Q1) | before the fix | red |
+| "after the filesystem, a miss is the 404 page…" (no-cache, its hashes; Q3) | before the fix | red |
+| "replaces a Build Output it wrote before; refuses a folder holding anything else" (Q4) | before the fix | red |
+| `nginx-conf.test.mjs` the image stores (SEC1) and "an image wildcard right over %s" (Q6) | before the fix; a `Pages.Dev` entry | red, 9; red |
+| "… matches exactly one header route" for `/a\nb`, `/_next/static/a\nb` (SEC2) | before the fix (`.*`) | red, 4 |
+| "only GET and HEAD go to the API" (SEC3) | before the fix | red |
 
 ## Self-review
 - **Security:** no `'unsafe-inline'`/`'unsafe-eval'`; each page only its own hashes; every path one header route; the
@@ -53,3 +59,28 @@
 | `pnpm build` + `pnpm size` | PASS: the largest route 284.67 kB (unchanged: no app code) |
 | `playwright test --project=live` | PASS, 100 (67 before + the 33 Vercel checks) |
 | `pnpm build:vercel` dry run (staging's placeholders) | PASS: the release check quiet on the https base, 34 pages, 39 routes |
+
+## Review findings
+Panel: security, quality, spec: all PASS, no BLOCKER or MAJOR. The MINOR fixes are in 7f2036b8, each proven red then
+green (Tests proven, below), not re-reviewed.
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MINOR | the template parse read commented-out headers, dropped a fifth server header, and let an unknown `${…}` through as "undefined" | fixed: directives only, every server header sent, an unknown variable refused; a full header-parity test with nginx's server block (red: the commented line, the unknown variable) |
+| Q3 | quality | MINOR | a missing chunk's 404 kept the assets' year-long cache | fixed: the 404 route carries the 404 page's headers with `no-cache` (red before); plan D3 says it is the one header two routes set, failing closed |
+| Q4 | quality | MINOR | `writeOutput` kept anything else in the folder (a `vercel build`'s functions, an old config through a failed copy) | fixed: refuses a folder holding anything but its own; config.json removed first, written last (red before) |
+| Q6, SEC1 | quality, security | MINOR | the public-suffix list was untested per entry and missed the likely image stores (regional S3, Vercel Blob, Supabase, R2, Spaces, Bunny, GCS, imgix) | fixed: those added, every `*.amazonaws.com` name refused, each entry tested and its form checked (red: the stores; a `Pages.Dev` entry) |
+| Q7 | quality | MINOR | the loopback hosts written twice; stale CLI wording | fixed: the pattern from `THIS_MACHINE`; the wording (the four loopback tests the check) |
+| SEC2 | security | MINOR | a path with a decoded newline matched no header route (`.` stops at it) | fixed: `[\s\S]` in the default and assets' routes, `^/` for the 404 (red before) |
+| SEC3 | security | MINOR | the share route proxied every method; the query and Vercel's addresses reach the API | fixed: GET and HEAD only (red before); the README tells drop-backend about the query and the shared-address limits |
+| Q5, S3 | quality, spec | MINOR | nothing checks `/drop?code=` (no slash) or that a deploy ignoring the Build Output doesn't serve the repo | fixed (README): both in the post-deploy check; the report's fail-closed claim restated as part of D1's Gap |
+| Q8 | quality | MINOR | the CLI's page count, a test title's promise, stale e2e comments | fixed: the count from the pages, the 404 asserted on non-codes, the comments |
+| S1, S2, S4 | spec | MINOR | the spec's title/scope 3/AC 1 said `vercel.json`; plan D4 described another regex; share answers' headers unexplained | fixed (spec, plan D4) |
+| S5 | spec | MINOR | the backlog rows this task closes not named | fixed (Follow-ups, below) |
+| Q2 | quality | MINOR | the model matches routes case-sensitively; Vercel may not | Gap: security's Perl check shows exclusivity holds case-insensitively too; a mixed-case miss can only draw the 404 page under a page's CSP (blank, failing closed); `caseSensitive` isn't added (unverified in Build Output) |
+| SEC4 | security | MINOR | the release check's loopback pattern misses 127/8, 0.0.0.0, other spellings, a base not ending in `/v1` | follow-up (nginx's predeploy only: `build:vercel` refuses `http:` before the build and ties the base to `DROP_API_ORIGIN`) |
+
+## Gaps
+- **Vercel runs none of this here** (D1): that a Git build's `.vercel/output` is deployed as written, the routes'
+  header precedence, case-sensitivity, `/drop` without its slash, and the 404 route are read from Vercel's docs and its
+  framework adapters' practice. The README's post-deploy check names each thing to look at; until the owner deploys,
+  the unit tests and the live project prove the config against the build, not against Vercel.
