@@ -36,6 +36,7 @@ meanwhile. Review L9 turned up the check's own share of the failure: it ignored 
 |---|---|---|
 | reds | subset runs (`-g`), each after `make seed-drop` with fresh admin tokens | every one red as meant (Tests proven) |
 | smoke, full (first) | `make seed-drop`; `DROP_PORT_BASE=4173 SMOKE_ADMIN_TOKENS=… pnpm smoke` (no `--grep-invert`) | 35 passed, 1 failed (the rival's H3, fixed after), 3 not run after it |
+| final | `pnpm verify` under the lock, after merging main 8c9ba94 (dfe473e) | PASS: e2e live 67, static 967, dev 2, no flakes; unit miniapp 1,902, root 251; build; size, the largest route 284.72 kB. The smoke isn't in it (its full run is the next row) |
 | smoke, full (after the review fixes, 403c147) | the same, drop-backend 4005a55 (0.13.31, `DEV_TLS=1`) | **39 passed, none skipped**: every F52 step, F34c, F32b (the seed's award found by paging), F49's four including the outage case, F50's pill |
 
 ## Acceptance criteria
@@ -43,7 +44,7 @@ meanwhile. Review L9 turned up the check's own share of the failure: it ignored 
 |---|---|---|
 | 1 | done | every step and extension green on drop-backend (the full run's lines below), each red first (Tests proven); D7's results list and D9's low balance named as not reachable |
 | 2 | done | the full run with no `--grep-invert`: 39 passed, none skipped |
-| 3 | pending | the final `pnpm verify` (below); the panel: money and live-clock PASS, spec and quality fixed (Review findings) |
+| 3 | done | the final `pnpm verify` green (gate); the panel: money and live-clock PASS, quality's MAJOR fixed, spec's only failure the then-pending runs; no BLOCKER or MAJOR open |
 
 The full run's F52 lines:
 ```
@@ -99,3 +100,10 @@ Panel: money PASS, live-clock PASS, spec FAIL only on the pending runs (known), 
 
 ## Gaps
 - Not reachable here: the Drops tab's results list (D7) and the low-balance lines (D9).
+- The review fixes (403c147) weren't re-reviewed; each new check is green in the full run, and the reds above cover the
+  pause, the refund, WINNER_ANNOUNCED and the Finished card.
+
+## Follow-ups (for the PM)
+- The pause reason (D4): the owner's call; the step flips with it.
+- wallet-screen.tsx's header comment describes top-up controls the screen doesn't draw (review M1): app code, a
+  one-line comment fix.

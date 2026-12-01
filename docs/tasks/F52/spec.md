@@ -1,7 +1,7 @@
 ---
 id: F52
 title: "Real-backend coverage: every screen drop-backend serves but no smoke step proves yet (the integration audit's list)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # the PM, 30 Nov 2026: from the integration-auditor's report; its smoke edits after F51 merges
 depends_on: [F49] # the smoke's edits wait for F51 (lane A edits the smoke now)
 frames: ["V2Home", "V2Drops", "V2Detail", "V2Live", "V2MyDrops", "V2Notifications", "V2Claim", "V2Result"]
