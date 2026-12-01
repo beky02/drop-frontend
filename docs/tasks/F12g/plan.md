@@ -13,8 +13,8 @@ and the fixes after its panel are re-read on main's current code by the reviewer
 finding raised now is fixed only in its row's files, proven red then green.
 
 ## Doc conflicts and decisions
-- **D1 The review commit** is this branch's plan commit (main 7798206 + docs). The spec's "main 242fda3 or later" holds:
-  7798206 is later (F51 and F52 merged).
+- **D1 The review commit** is 9d51035f (main 7798206 + this plan). Only docs changed on main since 242fda3 (the spec's
+  earlier anchor), so the code is the same (D8).
 - **D2 The table** follows F12f's columns: row | finding | verdict | file:line | guarding test | reviewer.
 - **D3 Quality splits in two** (the smoke is 3,447 lines): quality A takes the app code and the mock-build e2e (F43,
   F43b, F43c, F48b, F12f's nginx syntax fix); quality B takes `e2e/live-backend.smoke.ts`'s steps (F45, F47b, F49, F52).
@@ -33,8 +33,13 @@ finding raised now is fixed only in its row's files, proven red then green.
   one break.
 - **D8 Spec fixes (the lead):** main 7798206 (only docs since 242fda3); §1's note quoted as it reads now; fourteen tasks,
   not thirteen; the uncovered commits in the scope lines; `scripts/nginx-syntax*` in owns.
-- **D9 More than two new MAJORs** → their fixes go to a follow-up (F12h, the PM's), not stretched into this task (the
-  lead). Design-match stays out: 46839684's dimmed mini clock is a MINOR (the lead's recommendation).
+- **D9 More than two new MAJORs** (the lead) → stop and ask the PM whether their fixes go to a follow-up (F12h); none is
+  deferred quietly, and the task merges only with no BLOCKER or MAJOR open (AC 2; spec review S3). Design-match stays
+  out: 46839684's dimmed mini clock is a MINOR (the lead's recommendation).
+- **D10 Spec review (S1, S2, S4):** F49's original MAJOR Q1/L3 (the 4409 loop's cap, "fixed differently" in 88656b8c;
+  §1's F49 row says "MINORs only") gets a verdict from quality B and live-clock (which raised L3); 863154e's other half
+  (F12f's `checkScreen()` self-tests for F42 Q2–Q5) goes to quality A at a glance; F50's second catch-up merge e6a870d4
+  has no combined hunks. Only 2aca23b5 has one across all fifteen merges.
 
 ## Design
 One read-only pass on the review commit, seven reviewers in parallel, each on its rows' files:
@@ -42,19 +47,20 @@ One read-only pass on the review commit, seven reviewers in parallel, each on it
   phase?); F12f 863154e (the room's resync ladder restarts per lobby spell: `features/live/room-screen.tsx`); F43
   addb05b8 (`EndWatch`'s deadline — no committed "ended" when a reconnect moves it — and the room's Retry hooks, 4409
   reload once online); F43b f4611aa4/46839684/6ecf038 (the cards' and Detail's frozen clocks and phase, 46839684 included); F46
-  6208c1f8/5acb1247/168b19a8 (`phaseKindOf`, `cardPhase`'s null and missing branches); F52 403c1474 (the smoke's pause
+  6208c1f8/5acb1247/168b19a8 (`phaseKindOf`, `cardPhase`'s null and missing branches); F49 88656b8c (the 4409 loop, its MAJOR Q1/L3, D10); F52 403c1474 (the smoke's pause
   and resume, Detail's lobby checks, F44's clock offset L9).
 - **security:** F12f bd867f4 (`lib/back*`: a dropped push never advances the place) and 90adf077 (`e2e/local-backend.ts`,
   the page budgets' guard, D7); F43c 6389e9f4/bc9ff81f/9ea6071e (`lib/session.ts`'s offline classification); F44 a5358b19
   (`e2e/smoke-dev-ca.setup.ts`, `e2e/dev-ca-scope.test.ts`, the CA's scope, loopback-only names); F47 (the "Don't show"
   consent path: `features/home/home-data.ts`, the mock's consent rule); F48 1b794e47/9966a1e2 (A2/A3's 503 waits, no tap
   loop on the SMS budget); F50 ab9676db/83336a34 (H6's switch: consent on, never on off) and 5ebbbe42 (the smoke's
-  `photoSwitchOnServer`: H6 on and off on drop-backend, D7).
+  `photoSwitchOnServer`: H6 on and off on drop-backend; the Delivered pill step, D7).
 - **quality A:** F43 (`e2e/connection-room.spec.ts`), F43b (`e2e/connection-screens.spec.ts`), F43c
   (`lib/use-retry-when-online.ts`), F48b (`signInWait`, `useSignInWaitLine`, the minutes' rounding), F12f 9c4105cb
-  (`scripts/nginx-syntax*` without Docker); F43's Q1 guard: one break tried (D7); F50's 7dc6c107 at a glance.
+  (`scripts/nginx-syntax*` without Docker); F43's Q1 guard: one break tried (D7); F50's 7dc6c107 at a glance;
+  863154e's `checkScreen()` self-tests (D10).
 - **quality B:** the smoke (`e2e/live-backend.smoke.ts`): F45 (inbox and F29b steps), F47b (the 0.13.29 steps and
-  `arrivedSince`), F49 (the four connection steps), F52 (the F52 steps; Q1 phase 1 after `/config`); F50 5ebbbe42 (H6's
+  `arrivedSince`), F49 (the four connection steps; its MAJOR Q1/L3, D10), F52 (the F52 steps; Q1 phase 1 after `/config`); F50 5ebbbe42 (H6's
   and the Delivered pill's steps) and F51 bc39a691 (the receipts step, F34c's replay), both after their panels (D7).
 - **money:** F44 (the smoke's room bids against the ladder, the 201's balance and `/wallet`), F51 (the receipts' spend:
   the bid log's "(you)", Report a problem's ids, the mock's `ownReceipts`/`receiptIdOf`, FREE_TOKEN not spent;
