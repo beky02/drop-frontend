@@ -105,6 +105,7 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 | F51 | contract, money, live-clock, quality, spec | MINORs only (the mock's receipts: unique ids, the window, a cancelled drop; the tests' stubs) | `23c6d335`, `4894083b` on `task/F51-sync-0-13-31` (merged ff4c644), each proven red then green; not re-reviewed. Re-review: money on the receipts' spend, contract on the mock's receipts |
 | F52 | money, live-clock, quality, spec | quality MAJOR Q1 (phase 1's absence checks could pass before `/config` answered) | `403c1474` on `task/F52-real-backend-coverage` (merged 242fda3), proven red then green; not re-reviewed. Re-review: quality on the smoke's F52 steps, live-clock on the pause/resume and lobby checks |
 | F12g | the re-review itself | none new above MINOR; F44 SEC4 incomplete → SEC2, F47b's step order regressed → QB1 | `101be689` (SEC2: a multi-certificate dev CA refused), `e71f24ed` (C1: mock receipts spaced), `2cf9c8d9` (QA3–QA5), `7b771501` (QB1: Don't show last, pinned by `e2e/smoke-order.test.ts`) (merged cdfe836), each proven red then green; not re-reviewed |
+| F55 | live-clock, money, quality, spec | MINORs only (12 fixed, 1 rejected unreachable, 2 follow-ups) | the review fixes on `task/F55-live-help-cleanup` (merged e197de8), each proven red then green; not re-reviewed. Re-review: live-clock on the room's "over" off the shared ticker, money on Help's fresh receipts |
 
 ## 2. Waiting on someone outside this repo
 
@@ -702,7 +703,10 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
-- [ ] **F12g's follow-ups (1 Dec 2026, `docs/tasks/F12g/report.md`):** live-clock L1 (the room's "over" off the shared
+- [ ] **F55's follow-ups (1 Dec 2026, `docs/tasks/F55/report.md`):** hold the room's "over" per deadline, so a lower-RTT pong
+  just after 0:00 can't reopen Bid before the server's word (L4, on main before F55), with a test; `packages/ui/README.md`'s
+  hooks table and frontend-patterns' "Live room" name `useNowSelect` (Q6; the skill asks first).
+- [ ] **F12g's follow-ups (1 Dec 2026, `docs/tasks/F12g/report.md`; L1, QA1 done by F55):** live-clock L1 (the room's "over" off the shared
   ticker: no render without "ended" after a reconnect to a passed deadline), L2 (a test for Detail's and a card's held
   phase); security SEC1 (the smoke checks the served build's API base before an in-app sign-up); quality QA1, QA2 and the
   smoke's QB2–QB8; money M1, M2; contract C2 (one consistent first-visit seed), C3 (the mock's wins from the results).
