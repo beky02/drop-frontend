@@ -17,13 +17,17 @@ faked. No app code: a bug becomes a finding with steps.
   - welcome (signed out) has no "Continue with telebirr";
   - Me has no safer-play group or limits row;
   - `/me/limits/` sends to Me (routes.ts, F34b);
-  - transactions have no Top-ups chip;
-  - the wallet has no top-up controls.
+  - transactions have no Top-ups chip.
+
+  Each screen is read only once the app holds the server's `/config`: the app's fallback config is phase 1 too, so an
+  absence read before the answer proves nothing (review Q1). The wallet isn't checked: it draws no top-up control in
+  any phase (review M1).
 
   If a flag ever reads true, the step names it and skips.
 - **D2 The win step's rows (item 2):** after AWARDED, `GET /me/notifications` holds the account's PRIZE_WAITING for the
   drop, and H3 shows "Your {product} is waiting for you". The rival's inbox (F31b's second account, `run.rival`) holds
-  WINNER_ANNOUNCED with the account's handle; a page signed in as the rival shows "{handle} won the {product}". The
+  WINNER_ANNOUNCED with the winner's handle (the result's `winnerHandle`); a page signed in as the rival shows
+  "{handle} won the {product}". The rival's tokens are refreshed first (review L4). The
   server writes both a few seconds after the close: polled, never assumed.
 - **D3 The cancel step's row (item 3):** after the two admins' cancel, the account's DROP_CANCELLED for the drop carries
   `params.amountSantim` equal to what came back (`spent`), and H3 shows "{product} drop was cancelled · ETB … is back in
@@ -43,8 +47,10 @@ faked. No app code: a bug becomes a finding with steps.
   lists the rows `GET /me/drops?tab=finished` gives, the won drop and the cancelled one among them, by product name.
 - **D6 Detail's lobby before the live join (item 5):** a new step before F12e's live join, on a page in the room's
   context (the lobby comes over wss). It opens the same live drop the join picks. It checks:
-  - the players count and the phase word (`data-phase`) are the gateway's lobby's, read once through the account's own
-    socket (`serverLobby`, a twin of `serverSnapshot` that expects a lobby);
+  - the stage's clock runs and isn't stale (it needs the socket's lobby, not REST alone: review L3);
+  - the players count and the phase word (`data-phase`) are the gateway's lobby's, read through the account's own socket
+    (`serverLobby`, a twin of `serverSnapshot` that expects a lobby), re-read up to three times when a phase boundary
+    falls between the reads (review L7);
   - no Bid bar and no Latest bids before joining (rule 11);
   - "Join live" at the server's entry fee.
 - **D7 The Drops tab (item 7):** the "Starting soon" list is `GET /drops?status=upcoming`'s drops, by name, in the
@@ -53,10 +59,11 @@ faked. No app code: a bug becomes a finding with steps.
     app code reads `?status=results`. Ended drops show on Winners (F31a proves them) and on each drop's result page.
 - **D8 F32b by code (item 8):** page through `GET /winners` by its cursor until the seed winner's award, then
   `GET /winners?q=<its code>` must find it (the search's own proof). Still skipped on the seed number's daily code cap.
-- **D9 Low balance (item 9): not reachable here.** A fresh account starts with ETB 1,000 of demo money, the seed's
-  live drops include free ones (entry ETB 0) and the paid ones cost ETB 10. Me's rule (`isDemoLow`: the balance under
-  the cheapest open fee) can't hold while a free drop is open. Draining ETB 1,000 isn't a smoke step. The mock's e2e
-  pins the lines (F30a, F34a).
+- **D9 Low balance (item 9): not reachable here.** Detail's and the room's low lines need the balance under that drop's
+  entry or next fee (cta.ts, room-state.ts). A fresh account starts with ETB 1,000 of demo money and the seed's fees
+  are ETB 10 to 40, so it would mean ~ETB 990 of spending: about six full ladders, each needing a rival. drop-backend
+  has no debit route. (Me's and the wallet's line can't hold either while a free drop is open.) The mock's e2e pins
+  the lines (F30a, F34a). Review M2/S2 corrected the reason.
 - **D10 NO_WINNER (item 10):** drop-backend has NO_WINNER results already (46 on 30 Nov: seeded drops nobody bid in).
   A new step after F29a opens the first one from `GET /drops?status=results` on its public result page: "No bids were
   placed, so there's no winner. Entry fees aren't refunded." and no winner card. If none is listed, it skips with that
@@ -68,8 +75,8 @@ faked. No app code: a bug becomes a finding with steps.
   `--grep-invert` (AC 2), once F51's receipts make F34c pass.
 
 ## Design
-`e2e/live-backend.smoke.ts` only: three new steps (flags, Detail's lobby, NO_WINNER), one new step after the win
-(Finished tab), extensions to F32b, the cancel step and the win step. Helpers: `serverLobby` (with `serverSnapshot`),
+`e2e/live-backend.smoke.ts` only: four new steps (the Drops tab, NO_WINNER, flags, Detail's lobby), one new step after
+the win (Finished tab), extensions to F32b, the cancel step and the win step. Helpers: `serverLobby` (with `serverSnapshot`),
 and an inbox poll (`rowOf(request, headers, type, dropId)`). Drafts stay in the session's scratchpad until F51 merges.
 No app code, no mocks, no copy.
 
@@ -85,13 +92,14 @@ No app code, no mocks, no copy.
 | V2Result | `/drop/result/?code=` | NO_WINNER | D10 | — |
 
 ## Files
-- `e2e/live-backend.smoke.ts`: the steps and extensions above.
+- `e2e/live-backend.smoke.ts`: the steps and extensions above. One change to F44's existing room step (the PM's OK,
+  1 Dec): its clock check takes the server's offset from the snapshot's `serverTime` (review L9), as the app does.
 - `docs/tasks/F52/{spec,plan,report}.md`.
 
 ## Acceptance criteria → tests
 | AC | proof |
 |---|---|
-| 1 | Each step or extension green on drop-backend, red first (D12): "F52: phase-1 flags…", "F52: Detail's lobby…", "F52: a NO_WINNER result…", "F52: My drops' Finished…", and the F32b, cancel (pause, resume, DROP_CANCELLED) and win (PRIZE_WAITING, WINNER_ANNOUNCED) extensions. D7's results list and D9's low balance named as not reachable. |
+| 1 | Each step or extension green on drop-backend, red first (D12): "F52: the Drops tab…", "F52: phase 1…", "F52: Detail of a live drop not joined…", "F52: a NO_WINNER result…", "F52: My drops' Finished…", and the F32b, cancel (pause, resume, DROP_CANCELLED) and win (PRIZE_WAITING, WINNER_ANNOUNCED) extensions. D7's results list and D9's low balance named as not reachable. |
 | 2 | A full smoke run with no `--grep-invert`, after F51: every step green or skipped by its own condition |
 | 3 | `pnpm verify` green; the panel (money, live-clock, quality, spec) |
 

@@ -12,7 +12,7 @@ import {
 } from "@playwright/test";
 import type { Schemas } from "../packages/api/src";
 import { cumulativeSpend, formatEtb } from "../packages/core-ts/src/index";
-import type { Snapshot } from "../packages/live/src/ws-types";
+import type { Lobby, Snapshot } from "../packages/live/src/ws-types";
 import { SMOKE_ORIGIN } from "../playwright.smoke.config";
 import { MESSAGES } from "./routes";
 import { isLocalBackend } from "./local-backend";
@@ -67,8 +67,9 @@ const run: {
   leads?: boolean;
   /** F12e's claim of the account's own award went through (F50's delivered step reads it). */
   claimed?: boolean;
-  /** F12e's cancelled drop (F52's Finished tab reads it). */
+  /** F12e's cancelled drop and what came back for it (F52's Finished tab reads both). */
   cancelledDropId?: string;
+  cancelledRefundSantim?: number;
   /** The app's join (F27c): the drop, the key its tap sent and the 201's body. */
   join?: {
     dropId: string;
@@ -174,7 +175,10 @@ async function roomGate(ticketUrl: string): Promise<string | null> {
  * wss: socket (Node trusts the dev CA: e2e/smoke-dev-ca.setup.ts). What the room shows is compared with it. A close, an
  * `error` or a `lobby` (not registered) rejects at once, saying which (review C1, L6).
  */
-async function serverSnapshot(request: APIRequestContext, dropId: string): Promise<Snapshot> {
+async function serverSnapshot(
+  request: APIRequestContext,
+  dropId: string,
+): Promise<Snapshot & { arrivedAtMs: number }> {
   const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
   expect(ticket.status(), await ticket.text()).toBe(200);
   const { url } = (await ticket.json()) as { url: string };
@@ -208,7 +212,8 @@ async function serverSnapshot(request: APIRequestContext, dropId: string): Promi
           reject(new Error("the gateway sent a lobby: the account isn't registered in the drop")),
         );
       } else if (message.type === "snapshot" && message.dropId === dropId) {
-        done(() => resolve(message as Snapshot));
+        // When it arrived, on this machine's clock: with its serverTime, the server's offset (F52 review L9).
+        done(() => resolve({ ...(message as Snapshot), arrivedAtMs: Date.now() }));
       }
     };
   });
@@ -219,34 +224,38 @@ async function serverLobby(request: APIRequestContext, dropId: string) {
   const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
   expect(ticket.status(), await ticket.text()).toBe(200);
   const { url } = (await ticket.json()) as { url: string };
-  return new Promise<{ registeredCount: number; phase: { kind: string | null } | null }>(
-    (resolve, reject) => {
-      const socket = new WebSocket(url);
-      const done = (outcome: () => void) => {
-        clearTimeout(timer);
-        socket.onclose = null;
-        socket.close();
-        outcome();
-      };
-      const timer = setTimeout(
-        () => done(() => reject(new Error("no lobby from drop-backend's gateway within 10 s"))),
-        10_000,
+  return new Promise<Lobby>((resolve, reject) => {
+    const socket = new WebSocket(url);
+    const done = (outcome: () => void) => {
+      clearTimeout(timer);
+      socket.onclose = null;
+      socket.close();
+      outcome();
+    };
+    const timer = setTimeout(
+      () => done(() => reject(new Error("no lobby from drop-backend's gateway within 10 s"))),
+      10_000,
+    );
+    socket.onopen = () => socket.send(JSON.stringify({ type: "sub", dropId }));
+    socket.onclose = (event) =>
+      done(() =>
+        reject(new Error(`the gateway closed the smoke's socket: ${event.code} ${event.reason}`)),
       );
-      socket.onopen = () => socket.send(JSON.stringify({ type: "sub", dropId }));
-      socket.onclose = (event) =>
-        done(() =>
-          reject(new Error(`the gateway closed the smoke's socket: ${event.code} ${event.reason}`)),
-        );
-      socket.onmessage = (event) => {
-        const message = JSON.parse(String(event.data)) as { type: string; dropId?: string };
-        if (message.type === "snapshot" && message.dropId === dropId) {
-          done(() => reject(new Error("the gateway sent a snapshot: the account is in the drop")));
-        } else if (message.type === "lobby" && message.dropId === dropId) {
-          done(() => resolve(message as never));
-        }
+    socket.onmessage = (event) => {
+      const message = JSON.parse(String(event.data)) as {
+        type: string;
+        dropId?: string;
+        code?: string;
       };
-    },
-  );
+      if (message.type === "error") {
+        done(() => reject(new Error(`the gateway refused the sub: ${message.code}`)));
+      } else if (message.type === "snapshot" && message.dropId === dropId) {
+        done(() => reject(new Error("the gateway sent a snapshot: the account is in the drop")));
+      } else if (message.type === "lobby" && message.dropId === dropId) {
+        done(() => resolve(message as Lobby));
+      }
+    };
+  });
 }
 
 /** The room's latest bids, newest first (its "Latest bids" section). */
@@ -713,7 +722,8 @@ test("F52: a NO_WINNER result on drop-backend, public — nobody bid: no winner,
   );
   await page.goto(`/drop/result/?code=${none!.code}`);
   await expect(page.getByText(copy.resultStates.noBody)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(copy.resultStates.noTitle).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: copy.resultStates.noTitle })).toBeVisible();
+  await expect(page.locator("[data-refund]")).toHaveCount(0); // no refund: entry fees stay paid
   await expect(page.getByText(copy.resultStates.winnerBadge, { exact: true })).toHaveCount(0);
   console.log(
     `F52 result: ${none!.code} (${none!.product.name}) ended NO_WINNER — nobody bid, no winner shown`,
@@ -958,30 +968,37 @@ test("F52: phase 1 on drop-backend — /config's telebirr login, top-ups and saf
     on.length > 0,
     `drop-backend's /config has phase 2 on (${on.join(", ")}): this step pins phase 1`,
   );
+  // Each screen is read only once the app holds the server's /config: its built-in fallback is phase 1 too, so an absence
+  // read before the answer would prove nothing (review Q1).
+  const open = async (path: string) => {
+    const read = page.waitForResponse(
+      (answer) =>
+        answer.url() === `${API}/config` && answer.request().method() === "GET" && answer.ok(),
+    );
+    await page.goto(path);
+    await read;
+  };
   // Welcome, signed out: the phone login, never telebirr's.
-  await page.goto("/welcome/");
+  await open("/welcome/");
   await expect(page.getByText(copy.auth.phone).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: copy.auth.telebirr })).toHaveCount(0);
   // Signed in: Me without "Play safe" or My limits, and the limits route back to Me (F34b).
   await signedIn(page);
-  await page.goto("/me/");
+  await open("/me/");
   await expect(page.getByText(copy.wallet.demo).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(copy.me.gSafe)).toHaveCount(0);
   await expect(page.getByRole("link", { name: new RegExp(copy.me.limits) })).toHaveCount(0);
   await page.goto("/me/limits/");
   await expect(page).toHaveURL(/\/me\/$/, { timeout: 10_000 });
-  // The wallet in demo money, with no top-up; transactions with no Top-ups chip, a `?group=TOPUP` link falling back to
-  // All (F34a review S5).
-  await page.goto("/me/wallet/");
-  await expect(page.getByText(copy.wallet.demoNote)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: copy.wallet.topup })).toHaveCount(0);
-  await page.goto("/me/transactions/?group=TOPUP");
+  // Transactions with no Top-ups chip, a `?group=TOPUP` link falling back to All (F34a review S5). The wallet isn't read:
+  // it draws no top-up control in any phase (wallet-screen.tsx), so there is nothing there to pin (review M1).
+  await open("/me/transactions/?group=TOPUP");
   const all = page.getByRole("button", { name: copy.transactions.chipAll });
   await expect(all).toBeVisible({ timeout: 15_000 });
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: copy.transactions.chipTopup })).toHaveCount(0);
   console.log(
-    "F52 flags: phase 1 — no telebirr login, no safer play (the limits route goes to Me), no top-ups on the wallet or in transactions",
+    "F52 flags: phase 1 on the server's /config — no telebirr login, no safer play (the limits route goes to Me), no Top-ups in transactions",
   );
 });
 
@@ -1534,16 +1551,41 @@ test("F52: Detail of a live drop not joined, on drop-backend — the gateway's l
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(open!.product.name, {
       timeout: 15_000,
     });
-    // The lobby's numbers, read once from the gateway (each read is a ticket: 30 a minute per user).
-    const lobby = await serverLobby(request, open!.id);
+    // The lobby is on the page: the stage's clock runs, not stale (it needs the socket's lobby, never REST alone).
+    const stage = page.locator("[data-testid='stage']");
+    const digits = stage.locator("[data-digits]").first();
+    await expect(digits).toHaveText(/^\d+:\d\d$/, { timeout: 15_000 });
+    const first = await digits.textContent();
+    await expect.poll(() => digits.textContent(), { timeout: 5_000 }).not.toBe(first);
+    await expect(stage.locator("[data-stale]")).toHaveCount(0);
+    // The lobby's numbers from the gateway: re-read when a phase boundary falls between the two reads (each read is a
+    // ticket: 30 a minute per user, so at most three).
+    const phase = stage.locator("[data-phase]");
+    let lobby!: Lobby;
+    await expect
+      .poll(
+        async () => {
+          lobby = await serverLobby(request, open!.id);
+          const shown = await phase
+            .getAttribute("data-phase", { timeout: 1_000 })
+            .catch(() => null);
+          return (shown ?? null) === (lobby.phase.kind ?? null);
+        },
+        {
+          timeout: 12_000,
+          intervals: [3_000],
+          message: "Detail's phase isn't the gateway lobby's",
+        },
+      )
+      .toBe(true);
+    const kind = lobby.phase.kind ?? null;
     await expect(
-      page.getByText(copy.dropDetail.players.replace("{count}", String(lobby.registeredCount))),
+      page.getByText(copy.dropDetail.players.replace("{count}", String(lobby.registeredCount)), {
+        exact: true,
+      }),
     ).toBeVisible({ timeout: 10_000 });
-    const kind = lobby.phase?.kind ?? null;
-    const phase = page.locator("[data-testid='stage'] [data-phase]");
-    if (kind === null) await expect(phase).toHaveCount(0);
-    else await expect(phase).toHaveAttribute("data-phase", kind, { timeout: 10_000 });
-    // Not joined: no Bid bar and no Latest bids (rule 11); the join at the server's entry.
+    // Not joined (rule 11): no Bid bar and no Latest bids. Guards against a change: Detail draws neither today. The join
+    // at the server's entry.
     await expect(page.locator("button[data-state]")).toHaveCount(0);
     await expect(page.getByRole("region", { name: copy.live.feedTitle })).toHaveCount(0);
     const entry =
@@ -1555,7 +1597,7 @@ test("F52: Detail of a live drop not joined, on drop-backend — the gateway's l
       }),
     ).toBeVisible();
     console.log(
-      `F52 detail: ${open!.code} live, not joined — ${lobby.registeredCount} players and phase ${kind ?? "none"} from the gateway's lobby; Join live at ${entry}, no Bid, no feed`,
+      `F52 detail: ${open!.code} live, not joined — the lobby's clock running, ${lobby.registeredCount} players and phase ${kind ?? "none"} as the gateway's lobby; Join live at ${entry}`,
     );
   } finally {
     await page.close();
@@ -1815,7 +1857,7 @@ test("F44: the room on drop-backend — the server's snapshot with the phase wor
   type Kind = Snapshot["phases"][number]["kind"];
   const kindOf = (snapshot: Snapshot): Kind =>
     snapshot.phaseIndex === null ? null : (snapshot.phases[snapshot.phaseIndex]?.kind ?? null);
-  let server!: Snapshot;
+  let server!: Awaited<ReturnType<typeof serverSnapshot>>;
   await expect
     .poll(
       async () => {
@@ -1844,15 +1886,17 @@ test("F44: the room on drop-backend — the server's snapshot with the phase wor
     } as const;
     await expect(phaseLine).toContainText(WORDS[kind]);
   }
-  // The clock is the server's: its deadline less now (the gateway is on this machine: no offset to speak of), within 2 s
-  // (TDD §6.3; review L3, S4).
+  // The clock is the server's: its deadline less the server's now (this machine's clock plus the offset the snapshot's
+  // serverTime gives, as the app's pong does), within 2 s. A Docker VM's clock can lag this Mac's after a sleep; the room
+  // rightly follows the server, so the check must too (F52 review L9).
   await expect
     .poll(
       async () => {
         const [minutes, seconds] = ((await page.getByRole("timer").first().textContent()) ?? "")
           .split(":")
           .map(Number);
-        const left = Math.max(0, Date.parse(server.deadlineAt!) - Date.now()) / 1000;
+        const offsetMs = Date.parse(server.serverTime) - server.arrivedAtMs;
+        const left = Math.max(0, Date.parse(server.deadlineAt!) - (Date.now() + offsetMs)) / 1000;
         return Math.abs(minutes! * 60 + seconds! - left) <= 2;
       },
       { timeout: 5_000, message: "the room's clock isn't the server's deadline" },
@@ -2624,7 +2668,7 @@ test("F12e: a cancelled drop — the entry and the bid come back at once; the re
     "no paid drop starting within 10 minutes: run `make seed-drop`, then `pnpm smoke`",
   );
   const toStart = Math.max(0, Date.parse(drop!.startAt) - Date.now());
-  test.setTimeout(toStart + 240_000);
+  test.setTimeout(toStart + 360_000); // F52: + the pause and resume, the notice's poll and H3
   if (!drop!.isRegistered) {
     const joined = await request.post(`${API}/drops/${drop!.id}/registrations`, {
       headers: { ...auth(), "Idempotency-Key": randomUUID() },
@@ -2668,41 +2712,70 @@ test("F12e: a cancelled drop — the entry and the bid come back at once; the re
       data: { reason: why, approvalId },
     });
     expect(second.status(), await second.text()).toBe(200);
+    return (await second.json()) as { status: string };
   };
-  const watch = room ? await roomPage() : null;
-  try {
-    const bar = watch?.page.locator("button[data-state]");
-    const timer = watch?.page.getByRole("timer").first();
-    if (watch) {
-      await watch.page.goto(`/drop/live/?code=${drop!.code}`);
-      await expect(bar!).toHaveAttribute("data-state", "leading", { timeout: 15_000 });
-    }
-    await twoAdmins("pause", "F52 smoke: a pause the room shows");
-    expect(await statusOf(request, drop!.id)).toBe("PAUSED");
-    if (watch) {
-      await expect(watch.page.getByText(copy.live.pausedStatus)).toBeVisible({ timeout: 10_000 });
-      await expect(bar!).toHaveText(copy.live.pausedBtn);
-      await expect(watch.page.getByText("F52 smoke: a pause the room shows")).toHaveCount(0);
-      const held = await timer!.textContent();
-      await watch.page.waitForTimeout(2_000);
-      await expect(timer!).toHaveText(held!);
-    }
-    await twoAdmins("resume", "F52 smoke: the room runs again");
-    expect(await statusOf(request, drop!.id)).toBe("LIVE");
-    if (watch) {
-      await expect(watch.page.getByText(copy.live.pausedStatus)).toHaveCount(0, {
-        timeout: 10_000,
-      });
-      await expect(bar!).toHaveAttribute("data-state", "leading");
-      const resumed = await timer!.textContent();
-      await expect.poll(() => timer!.textContent(), { timeout: 5_000 }).not.toBe(resumed);
-    }
-    console.log(
-      `F52 room: ${drop!.code} paused by two admins${watch ? " (the room's paused line, Bid off, the clock still)" : " (no room: " + roomSkipped + ")"}, resumed${watch ? " (running)" : ""}`,
-    );
-  } finally {
-    await watch?.page.close();
+  // Only with a minute left on the drop's clock: a close during the detour would make the account its winner.
+  const { deadlineAt } = (await (await request.get(`${API}/drops/${drop!.id}`)).json()) as {
+    deadlineAt: string | null;
+  };
+  const leftMs = deadlineAt === null ? 0 : Date.parse(deadlineAt) - Date.now();
+  const seconds = (text: string | null) => {
+    const [m, sec] = (text ?? "").split(":").map(Number);
+    return m! * 60 + sec!;
+  };
+  const pausing = leftMs > 60_000;
+  if (!pausing) {
+    test.info().annotations.push({
+      type: "F52: the pause and resume didn't run",
+      description: `the drop had ${leftMs} ms left: too little for the detour before the cancel`,
+    });
+    console.log(`F52 room: the pause and resume didn't run — ${leftMs} ms left on ${drop!.code}`);
   }
+  const watch = room && pausing ? await roomPage() : null;
+  if (pausing)
+    try {
+      const bar = watch?.page.locator("button[data-state]");
+      const timer = watch?.page.getByRole("timer").first();
+      if (watch) {
+        await watch.page.goto(`/drop/live/?code=${drop!.code}`);
+        await expect(bar!).toHaveAttribute("data-state", "leading", { timeout: 15_000 });
+      }
+      expect(await twoAdmins("pause", "F52 smoke: a pause the room shows")).toMatchObject({
+        status: "PAUSED",
+      });
+      let held: string | null = null;
+      if (watch) {
+        await expect(watch.page.getByText(copy.live.pausedStatus)).toBeVisible({ timeout: 10_000 });
+        await expect(bar!).toHaveText(copy.live.pausedBtn);
+        // No reason in the room: today's behaviour, with the owner (D4). This flips if the owner shows `paused.reason`.
+        await expect(watch.page.getByText("F52 smoke: a pause the room shows")).toHaveCount(0);
+        held = await timer!.textContent();
+        expect(held, "the paused room's clock shows no time").toMatch(/^\d+:\d\d$/);
+        await watch.page.waitForTimeout(2_000);
+        await expect(timer!).toHaveText(held!);
+      }
+      expect(await twoAdmins("resume", "F52 smoke: the room runs again")).toMatchObject({
+        status: "LIVE",
+      });
+      if (watch) {
+        await expect(watch.page.getByText(copy.live.pausedStatus)).toHaveCount(0, {
+          timeout: 10_000,
+        });
+        await expect(bar!).toHaveAttribute("data-state", "leading");
+        const resumed = await timer!.textContent();
+        await expect.poll(() => timer!.textContent(), { timeout: 5_000 }).not.toBe(resumed);
+        // From the server's new deadline (now + the longer of the time left and the reset): never behind the held clock,
+        // as a client keeping the old deadline would be, by the pause's length.
+        expect(seconds(resumed)).toBeGreaterThanOrEqual(seconds(held) - 1);
+      }
+      console.log(
+        `F52 room: ${drop!.code} paused by two admins${watch ? " (the room's paused line, Bid off, the clock still)" : " (no room: " + roomSkipped + ")"}, resumed${watch ? " (running)" : ""}`,
+      );
+    } finally {
+      await watch?.page.close();
+    }
+  // The main room's socket wasn't closed meanwhile (the account's sockets are counted: 4409 past five).
+  if (room) expect(room.serverCloses.get(room.sockets.at(-1)!)).toBeUndefined();
 
   // One admin asks (202, PENDING: nothing changes yet), another approves with its id (200: CANCELLED).
   const reason = "F12e smoke: a cancelled drop gives every fee back";
@@ -2740,6 +2813,7 @@ test("F12e: a cancelled drop — the entry and the bid come back at once; the re
 
   // F52: the account's DROP_CANCELLED for the drop carries what came back (its refund).
   run.cancelledDropId = drop!.id;
+  run.cancelledRefundSantim = spent;
   const cancelled = await rowOf(request, auth(), "DROP_CANCELLED", drop!.id);
   expect(cancelled.params).toMatchObject({ amountSantim: spent });
 
@@ -2839,18 +2913,22 @@ test("F32b: the seed's winner claims the prize in the app — H4 with the KYC na
   // F52: the seed's award by paging GET /winners (smoke wins push it off page 1), then by its code (`q`): alone.
   type WinnerRow = { dropId: string; code: string; winnerHandle: string };
   let win: WinnerRow | undefined;
-  for (let cursor: string | null = null, pages = 0; !win && pages < 20; pages += 1) {
-    const listed = (await (
-      await request.get(`${API}/winners`, { params: cursor ? { cursor } : {} })
-    ).json()) as { items: WinnerRow[]; nextCursor: string | null };
+  let pages = 0;
+  for (let cursor: string | null = null; !win && pages < 100; pages += 1) {
+    const answer = await request.get(`${API}/winners`, { params: cursor ? { cursor } : {} });
+    expect(answer.status(), await answer.text()).toBe(200);
+    const listed = (await answer.json()) as { items: WinnerRow[]; nextCursor: string | null };
     win = listed.items.find((item) => item.winnerHandle === WINNER.handle);
     cursor = listed.nextCursor;
     if (cursor === null) break;
   }
-  test.skip(!win, "no seeded award on drop-backend: `make seed` has one");
-  const byCode = (await (
-    await request.get(`${API}/winners`, { params: { q: win!.code } })
-  ).json()) as { items: WinnerRow[] };
+  test.skip(
+    !win,
+    `no seeded award in GET /winners's ${pages} page(s): \`make seed\` in ../drop-backend has one`,
+  );
+  const searched = await request.get(`${API}/winners`, { params: { q: win!.code } });
+  expect(searched.status(), await searched.text()).toBe(200);
+  const byCode = (await searched.json()) as { items: WinnerRow[] };
   expect(byCode.items.map((item) => item.dropId)).toEqual([win!.dropId]);
   const verified = await verifyByPhone(request, WINNER.phone, { skipWhenCapped: true });
   expect(verified.result).toBe("SIGNED_IN");
@@ -2958,7 +3036,7 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   // The server's deadline, never a fixed sleep: the close comes within a few seconds after it (none: closing now).
   const wait =
     (drop.deadlineAt === null ? 0 : Math.max(0, Date.parse(drop.deadlineAt) - Date.now())) + 90_000;
-  test.setTimeout(wait + 120_000);
+  test.setTimeout(wait + 210_000); // F52: + the two notices' polls and the rival's H3
   // F49 (F43's room 4a on drop-backend): the room cut off before the server's close (15 s ahead, or at once when it is
   // nearer), the drop ending meanwhile. While cut off: still the room, Bid off (Reconnecting…), never "Drop ended" nor
   // the result; back online, the result. A close too near to cut before it is said, and the room goes on as F44's.
@@ -3018,10 +3096,25 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   await refreshTokens(request); // and after it: the claim's screens and calls follow
   // F52: the server's notices of the win: PRIZE_WAITING to the account, WINNER_ANNOUNCED with the winner's handle to the
   // drop's other players (the rival from F31b), written a few seconds after the close; the rival's H3 shows it.
-  const { winnerHandle } = (await (await request.get(`${API}/drops/${dropId}/result`)).json()) as {
-    winnerHandle: string;
-  };
+  const resultRead = await request.get(`${API}/drops/${dropId}/result`);
+  expect(resultRead.status(), await resultRead.text()).toBe(200);
+  const { winnerHandle } = (await resultRead.json()) as { winnerHandle: string };
   await rowOf(request, auth(), "PRIZE_WAITING", dropId);
+  // The rival bid in this drop (F31b sets it with `rivalBid`, which `leads` needs). Its tokens are F31b's: refreshed
+  // first, as the run can be past an access token's 15 minutes by now.
+  expect(run.rival, "F31b's rival (it outbid the account in this drop)").toBeDefined();
+  {
+    const refreshed = await request.post(`${API}/auth/refresh`, {
+      data: { refreshToken: run.rival!.session.refreshToken },
+    });
+    expect(refreshed.status(), await refreshed.text()).toBe(200);
+    const session = (await refreshed.json()) as { accessToken: string; refreshToken: string };
+    run.rival = {
+      ...run.rival!,
+      headers: { Authorization: `Bearer ${session.accessToken}` },
+      session: { accessToken: session.accessToken, refreshToken: session.refreshToken },
+    };
+  }
   if (run.rival) {
     const announced = await rowOf(request, run.rival.headers, "WINNER_ANNOUNCED", dropId);
     expect(announced.params).toMatchObject({ handle: winnerHandle });
@@ -3238,8 +3331,8 @@ test("F47b: Don't show on Home on drop-backend (0.13.29) — the patch with its 
 
 // F50 (0.13.30, request 022's B: "DELIVERED only"): the account's own award (fresh each run; the seed's stays
 // editable) taken to DELIVERED by a dev OPS admin — a REACHED call, an agreed slot, out for delivery, delivered with the
-// ID check — is DELIVERED on GET /winners, with no photo until B23f, and Winners shows the pill on its card. Last, so a
-// failure here never skips another step.
+// ID check — is DELIVERED on GET /winners, with no photo until B23f, and Winners shows the pill on its card. Near the
+// end: a failure here skips only F52's Finished tab.
 test("F50: the account's win delivered on drop-backend — the dev admin's claim steps, GET /winners' deliveryStatus DELIVERED, the Delivered pill on Winners", async ({
   page,
   request,
@@ -3315,7 +3408,7 @@ test("F52: My drops' Finished tab on drop-backend — the won drop and the cance
   await refreshTokens(request);
   const answer = await request.get(`${API}/me/drops?tab=finished`, { headers: auth() });
   expect(answer.status(), await answer.text()).toBe(200);
-  const rows = (await answer.json()).items as { dropId: string; product: { name: string } }[];
+  const rows = (await answer.json()).items as { dropId: string; code: string }[];
   for (const dropId of ended) {
     expect(
       rows.map((row) => row.dropId),
@@ -3324,11 +3417,31 @@ test("F52: My drops' Finished tab on drop-backend — the won drop and the cance
   }
   await signedIn(page);
   await page.goto("/me/drops/?tab=finished");
-  for (const row of rows.filter((item) => ended.includes(item.dropId))) {
-    const name = new RegExp(row.product.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-    await expect(page.getByRole("link", { name }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("tab", { name: MESSAGES.en.myDrops.tabDone })).toHaveAttribute(
+    "aria-selected",
+    "true",
+    { timeout: 15_000 },
+  );
+  // Each card by what only it has (every seeded drop is a "Seed phone", so never by name): the won drop's claim link
+  // carries its code; the cancelled one (a fresh account has no other) shows its chip and the refund the server gave.
+  const panel = page.getByRole("tabpanel");
+  const copy = MESSAGES.en;
+  if (run.claimed) {
+    const won = rows.find((row) => row.dropId === run.liveDropId)!;
+    await expect(panel.locator(`a[href*="code=${won.code}"]`).first()).toBeVisible({
+      timeout: 15_000,
+    });
+  }
+  if (run.cancelledDropId) {
+    const refund = formatEtb(run.cancelledRefundSantim!, "en");
+    await expect(
+      panel
+        .getByRole("article")
+        .filter({ hasText: copy.myDrops.cancelledChip })
+        .filter({ hasText: `came back: ${refund}` }),
+    ).toHaveCount(1, { timeout: 15_000 });
   }
   console.log(
-    `F52 my drops: Finished has the server's ${rows.length} row(s), the won and the cancelled drop among them`,
+    `F52 my drops: the Finished tab shows the won drop (its claim by code) and the cancelled one (its refund) among the server's ${rows.length} finished row(s)`,
   );
 });
