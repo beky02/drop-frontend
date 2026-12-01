@@ -36,15 +36,15 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Now:** lane A [F12g](F12g/spec.md) (the third combined re-review, ~2–3 h; the owner's go). Lane B free: the B25 sync when
-  drop-backend delivers (it waits on the owner's policy answer). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
+- **Now:** lane A [F12g](F12g/spec.md) (the third combined re-review, ~2–3 h; the owner's go). Lane B [F54](F54/spec.md): sync 0.13.32
+  (drop-backend B25: postponed drops; the last task the mini-app's screens waited for; M ~2 h). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
 - **Your asks:** drop-backend's staging for real SMS (the AfroMessage token, the two hourly SMS budgets; the sender name
   with AfroMessage); the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
   `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
-- **Waiting on others:** drop-backend B25, B23f (the photo's publishing: the owner's answer on media) (BACKLOG §2; merged: B27c d121b8d, B22f 0.13.27 a9e0d75, B26b part
-  1 0.13.28 b85a3b8, B22e 0.13.29 ee72fc5, B16b real SMS 1d7fe15 (no contract change), B22g (no bump), B23c 0.13.30 fce2cd9, B23b 0.13.31 daffd9f; B26c held with the admin console); drop-backend's
+- **Waiting on others:** drop-backend B25a (the funding gate removed), B23f (the photo's publishing: the owner's answer on media) (BACKLOG §2; merged: B27c d121b8d, B22f 0.13.27 a9e0d75, B26b part
+  1 0.13.28 b85a3b8, B22e 0.13.29 ee72fc5, B16b real SMS 1d7fe15 (no contract change), B22g (no bump), B23c 0.13.30 fce2cd9, B23b 0.13.31 daffd9f, B25 0.13.32 c9de52b; B26c held with the admin console); drop-backend's
   `.env` line for the dev admin key (yours); contract request 014 → [F04g](F04g/spec.md)
   (phase 2 top-ups), 015 → [F06i](F06i/spec.md) (safer play).
 - **Deferred:** [F04g](F04g/spec.md) phase 2 (top-ups; the V1 Detail goes with it); [F06i](F06i/spec.md) with safer
@@ -69,6 +69,9 @@ Owner's notes:
 - **Owner's notes (30 Nov 2026, F48b):** "Yes, use minutes": a sign-in wait of a minute or more reads "Try again in 40
   minutes", never a clock (Amharic "በ1:00:00" reads as a time of day). Three lines approved in English (money-copy.md);
   lane A builds F48b after F47b.
+- **Owner's notes (1 Dec 2026, B25's gate, in drop-backend's session):** the cap "No cap"; cancel's creator rule "No, any
+  2nd admin (Recommended)"; the funding gate "Postponed drops skip it (Recommended)"; the SMS "Approve the draft
+  (Recommended)". B25 merged (0.13.32); F54 syncs it.
 - **Owner's notes (1 Dec 2026, F12g):** "Yes, start F12g": the third combined re-review of the rows after F12f.
 - **PM, 1 Dec 2026 (F52):** merged into local main 242fda3 (not pushed), `pnpm check` green; its final verify passed (static
   967, no flaky). **The full real-backend smoke: 39 passed, none skipped** (every F52 step, F34c, F32b by paging, F49's
@@ -461,6 +464,7 @@ Owner's notes:
 | [F51](F51/spec.md) | Sync 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (lane A, after F48b and F50) | V2BidLog, V2Help, V2MyDrops | F48b, F50 | done |
 | [F52](F52/spec.md) | Real-backend coverage: every screen drop-backend serves but no smoke step proves yet (the integration audit's list) (lane B) | many | F49 | done |
 | [F12g](F12g/spec.md) | The third combined re-review: BACKLOG §1's rows after F12f (F12f's own, F43 to F52), before real users (lane A) | — | F52 | todo |
+| [F54](F54/spec.md) | Sync 0.13.32 (drop-backend B25 part 1): postponed drops on the server — "Moved to …", the waiting room's new countdown, DROP_POSTPONED (lane B) | V2Home, V2Detail, V2Join, V2Waiting, V2MyDrops, V2Notifications | F52 | todo |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 

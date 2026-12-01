@@ -274,6 +274,10 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 
 ## 3. Contracts
 
+- [ ] **→ [F54](F54/spec.md): sync 0.13.32** (drop-backend main c9de52b, B25 part 1, migration 0023): the two-admin postpone;
+  `postponedFromStartAt` on DropSummary/DropDetail/MyDropRow; WS `postponed` with `startAt` (a move) vs without (the gate's
+  stop, until B25a); DROP_POSTPONED. The owner's answers at B25's gate: "No cap"; "No, any 2nd admin"; "Postponed drops
+  skip it"; "Approve the draft". Next on drop-backend: B25a (the funding gate removed), B28 (the Render deploy kit).
 - [x] **→ [F51](F51/spec.md): sync 0.13.31** (done, merged ff4c644) (drop-backend main daffd9f, B23b, no migration): `MyDropState.bids` required (the
   caller's own receipts, oldest first, at most 10; `[]` when not registered); request 017 answered in full. After F50's
   0.13.30. Next on drop-backend: B25 (admin postpone, no funding gate, migration 0023; the owner has a policy question).
