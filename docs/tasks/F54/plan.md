@@ -26,18 +26,23 @@ and proves the whole move on drop-backend in the smoke.
       `detail-moved*` screens exist);
     - the join sheet's "Moved from …": a unit test and a screen.
 - **D3 An API before 0.13.32** (scope 4): every reader tests the field for truthiness, so a missing field shows the
-  plain view. One test per new reader test sends the field absent, not null.
+  plain view. Detail and the join sheet get one test with the field absent (the mock's Detail passes the db's drop
+  through). The cards can't receive an absent field (the mock's summary sends null, as the contract requires), so null
+  stands in there (review S1/Q5).
 - **D4 Copy:** the approved §8 lines only (`dropCard.moved`, `dropCard.movedOpen`, `dropDetail.movedOpen`,
   `dropDetail.noteMoved`, `join.sheet.moved`, `waitingRoom.moved`, `notifications.moved`). No new copy.
-- **D5 The smoke** (scope 6): one step after F44's gate (the room's context, for the socket), on the scheduled drop the
-  account joined in the app (`run.join`, F27c).
-  - A page in the room's context opens its waiting room: the countdown runs.
-  - The two dev admins postpone it by two minutes (202 PENDING, then 200 with `postponedFromStartAt` = the first start).
-  - Without a reload: the moved banner, and the countdown about 120 s longer.
-  - Then, read fresh: Home's card ("Moved to … · your entry carries over…"), Detail's bar note, My drops' row, and H3's
-    DROP_POSTPONED row (`rowOf` for the API).
-  - It skips with its reason without admin tokens, the room's gate, or a join.
-  - The cancel step later takes the same drop (it starts within 10 minutes): it waits two minutes longer, nothing else.
+- **D5 The smoke** (scope 6, rewritten after the review's C1/L1/Q1): one step after F44's gate (the room's context).
+  - **Its own drop:** upcoming, never moved, at least 32 minutes out, from `make seed-drop MINUTES=45` run beside the
+    usual seed. The contract only takes a new start 30 minutes or more away, and the cancel step needs the soon drop.
+    The step joins it by API.
+  - **The move:** a page in the room's context opens its waiting room, counting to the first start (±3 s). The two dev
+    admins postpone it five minutes later (202 PENDING, then 200 with `postponedFromStartAt` = the first start).
+  - **The gateway's message:** read on a socket of the account's own: `postponed` with both starts.
+  - **Without a reload:** the moved banner, and the countdown at the new start (±3 s), still on the waiting room. The
+    balance doesn't move.
+  - **Then, read fresh:** Home's card ("Moved to … · your entry carries over…"), Detail's bar note, My drops' row, and
+    H3's DROP_POSTPONED row (`rowOf` for the API).
+  - **Skips** with its reason without the room's gate, admin tokens (or on a 401), or such a drop.
 - **D6 Not here:**
   - `drop-state.test.ts` gaps (the `startAt` form straight in the reducer; the no-`startAt` form outside the room): that
     file isn't in `owns`, so they become a follow-up, and `client.test.ts` covers both forms.
@@ -69,7 +74,8 @@ and proves the whole move on drop-backend in the smoke.
 ## Files
 - Done: `contracts/**`, `packages/api/src/{schema.d.ts,implemented.gen.ts,implemented.test.ts}`,
   `packages/live/src/ws-types.ts`, `scripts/sync-contracts.test.mjs`, `packages/api/src/mocks/areas/drops/handlers.ts`.
-- `apps/miniapp/src/features/{drops,drop,join}/*.test.tsx`: the readers' tests.
+- `apps/miniapp/src/features/drops/drops-screen.test.tsx`, `apps/miniapp/src/features/drop/drop-detail.test.tsx`: the
+  readers' tests (the join sheet's are in V2 Detail's test, which opens the sheet).
 - `e2e/home.spec.ts`, `e2e/detail.spec.ts`: the two screens.
 - `e2e/live-backend.smoke.ts`: D5.
 - `docs/tasks/F54/**`.
