@@ -36,7 +36,7 @@ meanwhile. Review L9 turned up the check's own share of the failure: it ignored 
 |---|---|---|
 | reds | subset runs (`-g`), each after `make seed-drop` with fresh admin tokens | every one red as meant (Tests proven) |
 | smoke, full (first) | `make seed-drop`; `DROP_PORT_BASE=4173 SMOKE_ADMIN_TOKENS=… pnpm smoke` (no `--grep-invert`) | 35 passed, 1 failed (the rival's H3, fixed after), 3 not run after it |
-| final | `pnpm verify` under the lock, after merging main 8c9ba94 (dfe473e) | PASS: e2e live 67, static 967, dev 2, no flakes; unit miniapp 1,902, root 251; build; size, the largest route 284.72 kB. The smoke isn't in it (its full run is the next row) |
+| final | `pnpm verify` under the lock, after merging main 8c9ba94 (dfe473e) | PASS: e2e live 67, static 967, dev 2, no flakes; unit miniapp 1,908, root 251; build; size, the largest route 284.7 kB. The smoke isn't in it (its full run is the next row) |
 | smoke, full (after the review fixes, 403c147) | the same, drop-backend 4005a55 (0.13.31, `DEV_TLS=1`) | **39 passed, none skipped**: every F52 step, F34c, F32b (the seed's award found by paging), F49's four including the outage case, F50's pill |
 
 ## Acceptance criteria
