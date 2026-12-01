@@ -23,7 +23,10 @@ per row are in `docs/tasks/F12a/report.md` and `docs/tasks/F12c/report.md`; thei
 F12a: F32a's 298e81a changed app files too (not mock-sample only); F29b's fix is 51f2c6d (01690dd is the report);
 F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Re-reviewed (30 Nov 2026): F12f**, every row from F40 through F12e, F40's own included (verdicts, file:line, guarding
 tests and reviewers in `docs/tasks/F12f/report.md`): every original BLOCKER and MAJOR still holds; two earlier fixes were
-incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed: F12f's own row and every row after it (F43 to F52): F12g's pass.**
+incomplete and are now whole (F40's SEC1, F12e's SEC3). **Re-reviewed (1 Dec 2026): F12g**, F12f's own row and every row from F43 through F52, plus five commits their lines
+missed (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12g/report.md`): every original BLOCKER and
+MAJOR still holds; F44's SEC4 was incomplete (a multi-certificate dev CA) and F47b's step order had regressed: both whole
+again. **Still not re-reviewed: only F12g's own row (the last one) and any row after it.**
 
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |
@@ -101,6 +104,7 @@ incomplete and are now whole (F40's SEC1, F12e's SEC3). **Still not re-reviewed:
 | F49 | live-clock, security, quality, spec | MINORs only (L2 the 4409 read from the gateway, Q1 a wrong premise in the report corrected) | `88656b8c` on `task/F49-connection-real-backend` (merged 60375d3), each proven red then green; not re-reviewed. Re-review: quality on the smoke's four connection steps |
 | F51 | contract, money, live-clock, quality, spec | MINORs only (the mock's receipts: unique ids, the window, a cancelled drop; the tests' stubs) | `23c6d335`, `4894083b` on `task/F51-sync-0-13-31` (merged ff4c644), each proven red then green; not re-reviewed. Re-review: money on the receipts' spend, contract on the mock's receipts |
 | F52 | money, live-clock, quality, spec | quality MAJOR Q1 (phase 1's absence checks could pass before `/config` answered) | `403c1474` on `task/F52-real-backend-coverage` (merged 242fda3), proven red then green; not re-reviewed. Re-review: quality on the smoke's F52 steps, live-clock on the pause/resume and lobby checks |
+| F12g | the re-review itself | none new above MINOR; F44 SEC4 incomplete → SEC2, F47b's step order regressed → QB1 | `101be689` (SEC2: a multi-certificate dev CA refused), `e71f24ed` (C1: mock receipts spaced), `2cf9c8d9` (QA3–QA5), `7b771501` (QB1: Don't show last, pinned by `e2e/smoke-order.test.ts`) (merged cdfe836), each proven red then green; not re-reviewed |
 
 ## 2. Waiting on someone outside this repo
 
@@ -698,6 +702,10 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
+- [ ] **F12g's follow-ups (1 Dec 2026, `docs/tasks/F12g/report.md`):** live-clock L1 (the room's "over" off the shared
+  ticker: no render without "ended" after a reconnect to a passed deadline), L2 (a test for Detail's and a card's held
+  phase); security SEC1 (the smoke checks the served build's API base before an in-app sign-up); quality QA1, QA2 and the
+  smoke's QB2–QB8; money M1, M2; contract C2 (one consistent first-visit seed), C3 (the mock's wins from the results).
 - [ ] **F52's follow-ups (1 Dec 2026, `docs/tasks/F52/report.md`):** **the smoke's pause step resumes in a cleanup (`finally` / `afterAll`)**: a failed run
   left DR-HK8QQ PAUSED on drop-backend from 07:27 to 12:3x UTC and blocked its B25 migration (lane B resumed it by hand); the pause reason (the owner's call; the smoke's step
   flips with it); `wallet-screen.tsx`'s header comment describes top-up controls it doesn't draw (M1, a one-line fix);
