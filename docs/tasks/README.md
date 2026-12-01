@@ -36,7 +36,7 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Now:** lane A free (F12g merged). Lane B [F54](F54/spec.md): sync 0.13.32
+- **Now:** lane A [F55](F55/spec.md) (live room and Help clean-up, S–M ~1–1.5 h). Lane B [F54](F54/spec.md): sync 0.13.32
   (drop-backend B25: postponed drops; the last task the mini-app's screens waited for; M ~2 h). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
@@ -469,6 +469,7 @@ Owner's notes:
 | [F52](F52/spec.md) | Real-backend coverage: every screen drop-backend serves but no smoke step proves yet (the integration audit's list) (lane B) | many | F49 | done |
 | [F12g](F12g/spec.md) | The third combined re-review: BACKLOG §1's rows after F12f (F12f's own, F43 to F52), before real users (lane A) | — | F52 | done |
 | [F54](F54/spec.md) | Sync 0.13.32 (drop-backend B25 part 1): postponed drops on the server — "Moved to …", the waiting room's new countdown, DROP_POSTPONED (lane B) | V2Home, V2Detail, V2Join, V2Waiting, V2MyDrops, V2Notifications | F52 | todo |
+| [F55](F55/spec.md) | Live room and Help clean-up: a 4409 on a dropped socket ignored, the room's "over" off the shared ticker, Help's fresh receipts (lane A) | V2Live, V2Help | F12g | todo |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 
