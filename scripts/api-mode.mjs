@@ -6,7 +6,8 @@
 //   node scripts/api-mode.mjs dev <app>                       before `next dev`: worker into public/ (mock) or out (live)
 //   node scripts/api-mode.mjs finish-build <app>              after `next build`: out/ gets the worker iff it has MSW code
 //   node scripts/api-mode.mjs check <app> --expect live|mock [--release]  out/ is mock-free (live) or complete (mock);
-//                                                            --release: and not on the local API base (predeploy)
+//                                                            --release: and no API base on this machine (predeploy,
+//                                                            build:vercel)
 //   node scripts/api-mode.mjs build live|mock                 clean out/, build with the mode set, check it
 import { spawnSync } from "node:child_process";
 import {
@@ -68,6 +69,10 @@ export const MOCK_MARKERS = [
 /** The contract's local server: the API base of a build that doesn't set NEXT_PUBLIC_API_BASE_URL (src/lib/api.ts). */
 export const LOCAL_API_BASE = "http://localhost:8000/v1";
 const THIS_MACHINE = new Set(["localhost", "127.0.0.1", "[::1]"]);
+/** An API base on this machine as a build inlines it (`http://localhost:8000/v1`, `http://127.0.0.1:8001/v1`, …). */
+const LOOPBACK_API_BASE = new RegExp(
+  String.raw`https?://(?:${[...THIS_MACHINE].map((host) => host.replace(/[.[\]]/g, "\\$&")).join("|")})(?::\d{1,5})?/v1\b`,
+);
 
 /**
  * NEXT_PUBLIC_API_BASE_URL for a live build (F12e, F01d Q8/SEC4), checked before the build starts. `https:` anywhere;
@@ -236,11 +241,17 @@ export function checkApiMode(appDir, expected, ports = portsFor(), { release = f
   const { workers, markers } = findMockCode(out);
   const live = findLiveDevCode(out, liveDevMarkers(ports));
   if (expected === "live") {
-    const local = release ? texts(out).filter(({ text }) => text.includes(LOCAL_API_BASE)) : [];
+    // Any API base on this machine, not only the unset default's (F56; F12e SEC1-N1): a release talks to its https: API.
+    const local = release
+      ? texts(out).flatMap(({ file, text }) => {
+          const found = LOOPBACK_API_BASE.exec(text);
+          return found ? [{ file, base: found[0] }] : [];
+        })
+      : [];
     return [
       ...local.map(
-        ({ file }) =>
-          `out/${file}: the API base is ${LOCAL_API_BASE} (NEXT_PUBLIC_API_BASE_URL unset): a release is built by \`pnpm build:release\` with its https: base.`,
+        ({ file, base }) =>
+          `out/${file}: the API base is ${base}, on this machine (NEXT_PUBLIC_API_BASE_URL unset or local): a release is built by \`pnpm build:release\` with its https: base.`,
       ),
       ...workers.map((file) => `out/${file}: the MSW worker must not ship in a live build.`),
       ...markers.map((file) => `out/${file}: MSW or mock code must not ship in a live build.`),
@@ -411,7 +422,7 @@ async function main([command, ...args]) {
     return report(
       expected,
       checkApiMode(resolve(args[0] ?? "apps/miniapp"), expected, portsFor(), { release }),
-      release ? `${OK[expected]} The API base isn't the local one.` : OK[expected],
+      release ? `${OK[expected]} No API base on this machine.` : OK[expected],
     );
   }
   if (command === "build") {

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { render } from "../deploy/nginx/render.mjs";
+import { headersFor, vercelConfig } from "../deploy/vercel/render-vercel.mjs";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
 import { defaultConfig } from "../packages/api/src/mocks/areas/config/fixtures";
 import { resolveRequest } from "../scripts/serve-static.mjs";
@@ -99,17 +100,17 @@ function htmlFiles(dir: string): string[] {
   });
 }
 
+/** This build's API as all four origins (no backend here): what both deploys are rendered with. */
+const DEPLOY_ENV = {
+  DROP_API_ORIGIN: API,
+  DROP_WS_ORIGIN: API.replace(/^http/, "ws"),
+  DROP_IMAGE_ORIGINS: API,
+  DROP_FRAME_ANCESTORS: "'none'",
+};
+
 /** The rendered conf's CSP for each file nginx serves: the server's header with that page's map value. */
 function deployCsp() {
-  const conf = render({
-    outDir: OUT,
-    env: {
-      DROP_API_ORIGIN: API,
-      DROP_WS_ORIGIN: API.replace(/^http/, "ws"),
-      DROP_IMAGE_ORIGINS: API,
-      DROP_FRAME_ANCESTORS: "'none'",
-    },
-  });
+  const conf = render({ outDir: OUT, env: DEPLOY_ENV });
   const header = /add_header Content-Security-Policy "([^"]+)" always;/.exec(conf)![1]!;
   const map = conf.slice(conf.indexOf("map $uri $drop_script_hashes {"), conf.indexOf("server {"));
   const pages = new Map(
@@ -119,9 +120,24 @@ function deployCsp() {
 }
 
 /** Serves each same-origin page with the CSP for the file nginx's try_files picks (`$uri` after it). */
-async function underDeployCsp(
+const underDeployCsp = (
   page: Page,
   cspFor: (uri: string) => string,
+  rewrite?: (html: string) => string,
+) =>
+  underCsp(
+    page,
+    (pathname) => {
+      const file = resolveRequest(OUT, pathname) ?? `${OUT}${sep}404.html`;
+      return cspFor(`/${relative(OUT, file).split(sep).join("/")}`);
+    },
+    rewrite,
+  );
+
+/** Serves each same-origin page with the CSP a deploy gives its request path, and collects the violations. */
+async function underCsp(
+  page: Page,
+  cspAt: (pathname: string) => string,
   /** The page's HTML as served, changed (a negative control's injected attribute). */
   rewrite?: (html: string) => string,
 ) {
@@ -129,14 +145,14 @@ async function underDeployCsp(
     (url) => url.origin === new URL(test.info().project.use.baseURL!).origin,
     async (route) => {
       if (route.request().resourceType() !== "document") return route.fallback();
-      const file =
-        resolveRequest(OUT, new URL(route.request().url()).pathname) ?? `${OUT}${sep}404.html`;
-      const uri = `/${relative(OUT, file).split(sep).join("/")}`;
       const response = await route.fetch();
       await route.fulfill({
         response,
         ...(rewrite ? { body: rewrite(await response.text()) } : {}),
-        headers: { ...response.headers(), "content-security-policy": cspFor(uri) },
+        headers: {
+          ...response.headers(),
+          "content-security-policy": cspAt(new URL(route.request().url()).pathname),
+        },
       });
     },
   );
@@ -154,6 +170,42 @@ async function underDeployCsp(
 /** The page's CSP violations, as the init script above collected them. */
 const violations = (page: Page) =>
   page.evaluate(() => (window as unknown as { __cspViolations: string[] }).__cspViolations);
+
+/**
+ * A route under a deploy's CSP (already installed): it boots signed out, lands where it should, and the browser reports
+ * no violation and no error. The public reads an empty backend answers; with the header the browser checks each
+ * against connect-src before Playwright answers it.
+ */
+async function bootsWithNoViolation(page: Page, route: (typeof ROUTES)[number]) {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  const empty = {
+    json: { items: [], nextCursor: null },
+    headers: { "Access-Control-Allow-Origin": "*" },
+  };
+  await page.route(/\/v1\/drops\?/, (api) => api.fulfill(empty));
+  await page.route(/\/v1\/winners(\?|$)/, (api) => api.fulfill(empty));
+  await page.route(/\/v1\/config$/, (api) =>
+    api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
+  );
+  const response = await page.goto(urlFor(route));
+  expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  const protectedRoute = isProtectedPath(route.path);
+  const lands = protectedRoute
+    ? welcome
+    : route.path === "/login/code" || route.path === "/signup"
+      ? login
+      : route;
+  // Hydrated: a protected route's redirect to A1 is the app's own script, after the inline ones ran.
+  if (protectedRoute) await expect(page).toHaveURL(/\/welcome\/\?next=/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
+  await page.waitForLoadState("networkidle");
+  expect(await violations(page)).toEqual([]);
+  expect(errors).toEqual([]);
+}
 
 test.describe("live build under the deploy's CSP (F39)", () => {
   // Rendered once the tests run, not while Playwright collects the file (a throw would take down the other tests).
@@ -227,37 +279,57 @@ test.describe("live build under the deploy's CSP (F39)", () => {
 
   for (const route of ROUTES) {
     test(`${route.path} boots with no CSP violation`, async ({ page }) => {
-      const errors: string[] = [];
-      page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text());
-      });
-      page.on("pageerror", (error) => errors.push(error.message));
       await underDeployCsp(page, cspFor);
-      // The public reads an empty backend answers (as above); with the header the browser checks each against
-      // connect-src before Playwright answers it.
-      const empty = {
-        json: { items: [], nextCursor: null },
-        headers: { "Access-Control-Allow-Origin": "*" },
-      };
-      await page.route(/\/v1\/drops\?/, (api) => api.fulfill(empty));
-      await page.route(/\/v1\/winners(\?|$)/, (api) => api.fulfill(empty));
-      await page.route(/\/v1\/config$/, (api) =>
-        api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
-      );
-      const response = await page.goto(urlFor(route));
-      expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
-      const protectedRoute = isProtectedPath(route.path);
-      const lands = protectedRoute
-        ? welcome
-        : route.path === "/login/code" || route.path === "/signup"
-          ? login
-          : route;
-      // Hydrated: a protected route's redirect to A1 is the app's own script, after the inline ones ran.
-      if (protectedRoute) await expect(page).toHaveURL(/\/welcome\/\?next=/);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
-      await page.waitForLoadState("networkidle");
-      expect(await violations(page)).toEqual([]);
-      expect(errors).toEqual([]);
+      await bootsWithNoViolation(page, route);
+    });
+  }
+});
+
+// F56 AC 2: the Vercel deploy's headers on the build it ships. The Build Output config is generated for this very `out/`
+// (deploy/vercel/render-vercel.mjs), and every page is served with the CSP its routes give the request path, as Vercel
+// matches them (headersFor: the routes in order, up to the filesystem). That Vercel applies the routes as read is the
+// README's post-deploy check (a Gap until the owner deploys).
+test.describe("live build under the Vercel config (F56)", () => {
+  let config: ReturnType<typeof vercelConfig>;
+  test.beforeAll(() => {
+    config = vercelConfig({ outDir: OUT, env: DEPLOY_ENV });
+  });
+  const cspAt = (pathname: string) => headersFor(config, pathname)["Content-Security-Policy"]!;
+
+  test("the check catches a violation: Home with its hashes taken away reports its blocked inline scripts", async ({
+    page,
+  }) => {
+    await underCsp(page, (pathname) => cspAt(pathname).replace(/ 'sha256-[^']+'/g, ""));
+    await page.goto("/");
+    await page.waitForLoadState("load");
+    expect((await violations(page)).some((line) => line.startsWith("script-src-elem inline"))).toBe(
+      true,
+    );
+  });
+
+  test("an unknown path is served the not-found page under the default route's CSP, with no violation", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && !/404 \(Not Found\)/.test(message.text()))
+        errors.push(message.text());
+    });
+    await underCsp(page, cspAt);
+    await page.route(/\/v1\/config$/, (api) =>
+      api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
+    );
+    await page.goto("/no-such-page/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await violations(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  for (const route of ROUTES) {
+    test(`${route.path} boots with no CSP violation (Vercel)`, async ({ page }) => {
+      await underCsp(page, cspAt);
+      await bootsWithNoViolation(page, route);
     });
   }
 });

@@ -382,6 +382,18 @@ describe("checkApiMode --release (F12e review SEC2)", () => {
     ).toEqual([expect.stringContaining("out/_next/static/chunks/api.js: the API base is")]);
     expect(checkApiMode(app(CLEAN), "live", portsFor(), { release: true })).toEqual([]);
   });
+
+  it.each([
+    "http://127.0.0.1:8000/v1",
+    "http://localhost:8001/v1",
+    "http://[::1]:8000/v1",
+    "https://localhost/v1",
+  ])("a release check fails on any base on this machine: %s (F56; F12e SEC1-N1)", (base) => {
+    const local = { "out/_next/static/chunks/api.js": `var b="${base}";` };
+    expect(
+      checkApiMode(app({ ...CLEAN, ...local }), "live", portsFor(), { release: true }),
+    ).toEqual([expect.stringContaining("out/_next/static/chunks/api.js: the API base is")]);
+  });
 });
 
 describe("resolveApiBase (F12e, F01d Q8/SEC4)", () => {
