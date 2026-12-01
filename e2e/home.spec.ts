@@ -245,7 +245,14 @@ for (const locale of LOCALES) {
         };
       }, FIXTURE_IDS);
       await held.release();
-      const moved = page.getByText(copy.dropCard.moved.split("{when}")[0]!).first();
+      // The LG card under Starting soon, by its line's tail (in Amharic the head is a lone "ወደ ", which a live card's
+      // phase pill shares: review D1).
+      const tail = copy.dropCard.moved.split("{when}")[1]!.trim();
+      const moved = page
+        .getByRole("article")
+        .filter({ hasText: 'LG 55" TV' })
+        .filter({ hasText: tail })
+        .first();
       await expect(moved).toBeVisible({ timeout: 15_000 });
       await moved.scrollIntoViewIfNeeded();
       await settled(page, locale);
