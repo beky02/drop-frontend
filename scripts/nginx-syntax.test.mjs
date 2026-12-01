@@ -111,12 +111,14 @@ describe("the CLI", () => {
   });
 
   it("a render that fails leaves no temp dir behind (review Q6)", () => {
-    const before = readdirSync(tmpdir()).filter((name) => name.startsWith("drop-nginx-")).length;
-    const run = cli(["test", "--out", join(tmp(), "missing-out")], TEST_ORIGINS);
+    // Its own TMPDIR, so another lane's run in the shared temp dir can't move the count (F12g, quality QA5).
+    const own = tmp();
+    const run = cli(["test", "--out", join(tmp(), "missing-out")], {
+      ...TEST_ORIGINS,
+      TMPDIR: own,
+    });
     expect(run.status).toBe(1);
-    expect(readdirSync(tmpdir()).filter((name) => name.startsWith("drop-nginx-")).length).toBe(
-      before,
-    );
+    expect(readdirSync(own).filter((name) => name.startsWith("drop-nginx-"))).toEqual([]);
   });
 });
 

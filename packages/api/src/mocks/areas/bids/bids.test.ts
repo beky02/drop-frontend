@@ -144,6 +144,8 @@ describe("the player's own receipts on GET /drops/{id}/me", () => {
     );
     expect(bids.filter((r) => r.seq < firstLogged)).toHaveLength(3);
     expect(bids.some((r) => others.has(r.seq))).toBe(false);
+    // Never two of hers in a row: the last bidder's next bid is 409 ALREADY_LEADING (F12g, contract C1).
+    expect(seqs.filter((seq, i) => i > 0 && seq - seqs[i - 1]! < 2)).toEqual([]);
   });
 
   it("a cancelled drop: no receipts (its refund ended the registration's bids; the wallet keeps each reference)", async () => {

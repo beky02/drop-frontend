@@ -24,12 +24,14 @@ const ROOT = join(import.meta.dirname, "..");
 const SELF = "e2e/dev-ca-scope.test.ts";
 const SMOKE = "e2e/live-backend.smoke.ts";
 const SETUP = "e2e/smoke-dev-ca.setup.ts";
+/** Its own test (F12g SEC2): imports `untrustable` only, never the setup that trusts the CA. */
+const SETUP_TEST = "e2e/smoke-dev-ca.setup.test.ts";
 
 /** Each name, and the only files it may be in. */
 const ALLOWED: Record<string, readonly string[]> = {
   NODE_EXTRA_CA_CERTS: [SETUP, SMOKE],
   ignoreHTTPSErrors: [SMOKE],
-  "smoke-dev-ca.setup": ["playwright.smoke.config.ts", SMOKE],
+  "smoke-dev-ca.setup": ["playwright.smoke.config.ts", SMOKE, SETUP_TEST],
   NODE_TLS_REJECT_UNAUTHORIZED: [],
   rejectUnauthorized: [],
   "ignore-certificate-errors": [],
