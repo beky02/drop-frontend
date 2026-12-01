@@ -728,3 +728,49 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
     expect(within(sheet()).getByText(joinCopy.en.sheet.footPay)).toBeInTheDocument();
   });
 });
+
+// F54 (0.13.32, B25): a drop an admin moved, on V2's Detail — the stage says where it moved for someone not in it, a
+// joiner reads it on the bar with the carry-over, and the join sheet says where it moved from (the approved §8 lines).
+describe("a moved drop on Detail and its join sheet (0.13.32, B25; F54)", () => {
+  const move = (mock: ReturnType<typeof createMockApi>) => {
+    const tv = mock.db.drops[lgTv]!;
+    tv.postponedFromStartAt = new Date(Date.parse(tv.startAt) - 86_400_000).toISOString();
+  };
+
+  it("not joined: the stage's moved line (dropDetail.movedOpen)", async () => {
+    await open(`code=${dropCode(lgTv)}`, (mock) => {
+      move(mock);
+      delete mock.db.myDrops[lgTv];
+    });
+    expect(screen.getByTestId("moved")).toHaveTextContent(/^Moved to \S/);
+  });
+
+  it("joined: the bar's note says it moved and the entry carries over (dropDetail.noteMoved), no stage line", async () => {
+    await open(`code=${dropCode(lgTv)}`, (mock) => {
+      move(mock);
+      mock.db.myDrops[lgTv] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+    });
+    expect(document.body).toHaveTextContent(
+      /Moved to .+ · your entry carries over and isn't refunded/,
+    );
+    expect(screen.queryByTestId("moved")).toBeNull();
+  });
+
+  it("the join sheet: Moved from its first start, and the carry-over if it moves again (join.sheet.moved)", async () => {
+    await open(`code=${dropCode(lgTv)}&sheet=join`, move);
+    expect(sheet()).toHaveTextContent(
+      /Moved from .+\. If it moves again, your entry carries over and isn't refunded\./,
+    );
+  });
+
+  it("not moved (null): no moved line on the stage, the bar or the sheet", async () => {
+    await open(`code=${dropCode(lgTv)}&sheet=join`);
+    expect(screen.queryByTestId("moved")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/Moved (to|from)/);
+  });
+});
