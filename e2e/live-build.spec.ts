@@ -182,8 +182,6 @@ async function bootsWithNoViolation(page: Page, route: (typeof ROUTES)[number]) 
     if (message.type() === "error") errors.push(message.text());
   });
   page.on("pageerror", (error) => errors.push(error.message));
-  // The public reads an empty backend answers (as above); with the header the browser checks each against
-  // connect-src before Playwright answers it.
   const empty = {
     json: { items: [], nextCursor: null },
     headers: { "Access-Control-Allow-Origin": "*" },

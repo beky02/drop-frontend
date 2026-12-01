@@ -13,7 +13,8 @@
   refuses any API base on this machine (F12e SEC1-N1). nginx's output for valid input is unchanged.
 - **The build:** `build:vercel` = `build:release` → `api-mode check --expect live --release` → the render. Root
   `vercel.json`: no framework, the install and build commands, no output directory (a deploy that ignored the Build
-  Output fails rather than shipping without headers). `.gitignore`: `.vercel`.
+  Output is expected to fail: the repo root has no `public/`, and Vercel's static build prefers `.vercel/output`; part of
+  D1's Gap, so the README's check also asks for `/package.json` to be 404). `.gitignore`: `.vercel`.
 - **README** (`deploy/vercel/README.md`): the project settings, the env vars (staging placeholders), what drop-backend
   needs back, the post-deploy check, the local dry run.
 - **Proof:** unit tests (`scripts/vercel-config.test.mjs`), the live project serving every route under the generated

@@ -57,7 +57,12 @@ None has a default: an unset one fails the build. `https`/`wss` only (plain `htt
   (`https://<SHARE_HOST>/d/<code>`) are served here and sent on to the API's `/v1/share/<code>`, which answers a
   link-preview crawler with its page and everyone else with a redirect to `https://<WEB_HOST>/drop?code=<code>`.
 - `CORS_ORIGINS`: `https://<name>.vercel.app` exactly (no patterns). Preview deployments have other hosts, so they can't
-  call the API unless their host is added; staging uses the production alias.
+  call the API unless their host is added; staging uses the production alias. Set the variables for Production only: a
+  preview build then fails for lack of them (on purpose), and keep Vercel's Deployment Protection on for previews.
+- Share links reach `/v1/share/<code>` from Vercel's servers: the query string is passed on (the contract's share host
+  drops it), only GET and HEAD go (any other method gets the 404 page here), and every visitor arrives from Vercel's
+  addresses, so a per-address limit or the crawler cap is one bucket on staging unless the API reads Vercel's
+  `X-Forwarded-For`. The contract says the production API host doesn't route `/v1/share/`; staging's Render API must.
 - `MEDIA_HOST` is drop-backend's own image host (not Vercel).
 
 ## After the first deploy: check it (Vercel's routes are read from its docs, not run here)
@@ -65,13 +70,18 @@ None has a default: an unset one fails the build. `https`/`wss` only (plain `htt
 ```bash
 curl -sI https://<host>/ | grep -i -E 'content-security-policy|x-content-type|referrer-policy|permissions-policy|cache-control'
 curl -sI https://<host>/drop/ | grep -i content-security-policy
+curl -sI 'https://<host>/drop?code=DR-7K2Q9' | grep -i -E '^HTTP|content-security-policy'
 curl -sI https://<host>/no-such-page/ | head -1
+curl -sI https://<host>/package.json | head -1
 curl -sI https://<host>/d/DR-7K2Q9 | head -3
 ```
 
 - `/` and `/drop/` each send a CSP with `'sha256-…'` sources (different ones), `nosniff`, the referrer and permissions
   policies, and `Cache-Control: no-cache`.
+- `/drop?code=…` (no slash: where a share link's redirect lands) answers 200 with the drop page's CSP, as `/drop/`
+  does. If it answers 404, Vercel doesn't serve a folder's page without its slash: tell the frontend (a route is needed).
 - An unknown path answers 404 with a CSP too, and draws the app's not-found page.
+- `/package.json` answers 404: the deploy serves the export, never the repo (else Vercel ignored the Build Output).
 - `/d/<code>` answers what the API's share page answers (a 302 to `/drop?code=…` for a browser).
 - In a browser, open the app and a drop: the console shows no "Content Security Policy" error.
 

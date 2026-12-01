@@ -1,6 +1,6 @@
 ---
 id: F56
-title: "The mini-app's staging deploy on Vercel: a generated vercel.json (per-page CSP, security headers, /d/<code> to the API's share page), the release build, the checks"
+title: "The mini-app's staging deploy on Vercel: a generated Build Output config (per-page CSP, security headers, /d/<code> to the API's share page) behind a thin vercel.json, the release build, the checks"
 status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F55 (the PM, 1 Dec 2026)
 depends_on: [F55]
@@ -44,7 +44,7 @@ deploys; this task makes the deploy correct and safe, with the same guarantees t
    Permissions-Policy on every path; `style-src-attr 'none'`; no `'unsafe-inline'`.
 2. **Share links:** a Vercel rewrite `/d/:code` → the API's `/v1/share/:code` (drop-backend's B28: staging has no share
    server), the API origin from the same variable.
-3. **The build on Vercel:** the monorepo settings (pnpm, the miniapp app, output `apps/miniapp/out`), `build:release`
+3. **The build on Vercel:** the monorepo settings (pnpm, the miniapp app, the Build Output `.vercel/output` from `apps/miniapp/out`), `build:release`
    with an `https:` `NEXT_PUBLIC_API_BASE_URL`, then the release checks (no MSW, no mock code, no sim) and the render; a
    mock build is refused.
 4. **README** (`deploy/vercel/README.md`): the Vercel project settings, the env vars to set, the four origins for staging
@@ -57,7 +57,7 @@ Out: deploying (the owner's); the production telebirr framing values (ops, BACKL
 later self-hosted deploy can still use it); the legal pages (the owner's answer pending); speed work.
 
 ## Acceptance criteria
-1. `vercel.json` generated from a release build carries each page's own hashes; a test fails when a hash is wrong or a
+1. The Build Output config (`.vercel/output/config.json`) generated from a release build carries each page's own hashes; a test fails when a hash is wrong or a
    page has none; the mock-build and origin refusals each proven.
 2. A local check that serves `out/` with the generated headers loads every route with no CSP violation (as the live
    project does for nginx), or the plan names how it's proven.

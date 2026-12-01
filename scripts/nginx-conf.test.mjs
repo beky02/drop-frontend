@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  PUBLIC_SUFFIXES,
   TEMPLATE,
   checkEnv,
   hashSource,
@@ -80,6 +81,16 @@ const HEADERS = {
 };
 
 describe("the four origins (no defaults: the deploy fails if one is unset)", () => {
+  it.each([...PUBLIC_SUFFIXES])(
+    "an image wildcard right over %s is refused (each listed suffix; F56 review Q6)",
+    (suffix) => {
+      expect(suffix).toMatch(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/); // lower case, no port, no `*.`: as overPublicSuffix compares
+      expect(() => checkEnv({ ...EXAMPLE, DROP_IMAGE_ORIGINS: `https://*.${suffix}` })).toThrow(
+        "DROP_IMAGE_ORIGINS",
+      );
+    },
+  );
+
   it("a wildcard under the owner's own name below a public suffix is kept (F56)", () => {
     for (const value of [
       "https://*.cdn.drop.et",
@@ -130,6 +141,16 @@ describe("the four origins (no defaults: the deploy fails if one is unset)", () 
     ["DROP_IMAGE_ORIGINS", "https://img.drop.et https://*.vercel.app"],
     ["DROP_IMAGE_ORIGINS", "https://*.s3.amazonaws.com"],
     ["DROP_IMAGE_ORIGINS", "https://*.ONRENDER.COM"],
+    // The image stores staging may meet (security review SEC1), every S3 region among them.
+    ["DROP_IMAGE_ORIGINS", "https://*.s3.eu-west-1.amazonaws.com"],
+    ["DROP_IMAGE_ORIGINS", "https://*.public.blob.vercel-storage.com"],
+    ["DROP_IMAGE_ORIGINS", "https://*.supabase.co"],
+    ["DROP_IMAGE_ORIGINS", "https://*.r2.cloudflarestorage.com"],
+    ["DROP_IMAGE_ORIGINS", "https://*.digitaloceanspaces.com"],
+    ["DROP_IMAGE_ORIGINS", "https://*.b-cdn.net"],
+    ["DROP_IMAGE_ORIGINS", "https://*.storage.googleapis.com"],
+    ["DROP_IMAGE_ORIGINS", "https://*.googleusercontent.com"],
+    ["DROP_IMAGE_ORIGINS", "https://*.imgix.net"],
   ])("%s = %s is refused", (name, value) => {
     expect(() => checkEnv({ ...EXAMPLE, [name]: value })).toThrow(name);
   });

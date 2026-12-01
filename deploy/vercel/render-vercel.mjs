@@ -14,7 +14,7 @@
 //    `/x`, `/x/` and `/x/index.html`; the rest one default route that carries the 404 page's hashes (an unknown path is
 //    served it). The header routes never overlap, so no header depends on which of two matching rules wins.
 // 4. `/d/<code>` goes to the API's share page (`GET /share/{code}`; drop-backend B28: staging has no share server).
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { findMockCode } from "../../scripts/api-mode.mjs";
@@ -31,7 +31,8 @@ export function templateHeaders(template = readFileSync(TEMPLATE, "utf8")) {
   const end = start + template.slice(start).search(/^\s*location\s/m);
   const server = template.slice(start, end);
   const headers = {};
-  for (const [, name, value] of server.matchAll(/add_header ([A-Za-z-]+) "([^"]*)" always;/g))
+  // Only directives: a commented-out `# add_header` is no header (review Q1).
+  for (const [, name, value] of server.matchAll(/^\s*add_header ([A-Za-z-]+) "([^"]*)" always;/gm))
     headers[name] = value;
   for (const name of [
     "Content-Security-Policy",
@@ -86,40 +87,56 @@ export function vercelConfig({ outDir, env, template }) {
   }
 
   const shared = templateHeaders(template);
-  const headers = (hashes, cache) => {
-    const policy = shared["Content-Security-Policy"]
-      .replace("$drop_script_hashes", hashes.join(" "))
-      .replace(/\$\{(DROP_[A-Z_]+)\}/g, (_, name) => values[name]);
-    if (policy.includes("$"))
-      throw new Error(`render-vercel.mjs: the CSP still holds a variable: ${policy}`);
-    return {
-      "Content-Security-Policy": policy,
-      "X-Content-Type-Options": shared["X-Content-Type-Options"],
-      "Referrer-Policy": shared["Referrer-Policy"],
-      "Permissions-Policy": shared["Permissions-Policy"],
-      "Cache-Control": cache,
-    };
+  /** A value with the four origins filled in; a `${…}` without one, or any nginx variable left, is refused (Q1). */
+  const fill = (value) => {
+    const filled = value.replace(/\$\{([A-Za-z_]+)\}/g, (_, name) => {
+      if (!(name in values))
+        throw new Error(
+          `render-vercel.mjs: the nginx template uses \${${name}}, which has no value here`,
+        );
+      return values[name];
+    });
+    if (filled.includes("$"))
+      throw new Error(`render-vercel.mjs: a header still holds a variable: ${filled}`);
+    return filled;
   };
+  /** Every header nginx's server block sends, its CSP with these hashes, and the path's Cache-Control (Q1). */
+  const headers = (hashes, cache) => ({
+    ...Object.fromEntries(
+      Object.entries(shared).map(([name, value]) => [
+        name,
+        fill(
+          name === "Content-Security-Policy"
+            ? value.replace("$drop_script_hashes", hashes.join(" "))
+            : value,
+        ),
+      ]),
+    ),
+    "Cache-Control": cache,
+  });
   const notFound = pages["/404.html"];
   const patterns = Object.keys(pages).map(pagePattern);
   return {
     version: 3,
     routes: [
       // First and final: the API's page keeps its own headers, never a page's CSP.
-      { src: SHARE, dest: `${values.DROP_API_ORIGIN}/v1/share/$1` },
+      // GET and HEAD only, as the contract's share host (any other method: the 404 page; security review SEC3).
+      { src: SHARE, methods: ["GET", "HEAD"], dest: `${values.DROP_API_ORIGIN}/v1/share/$1` },
       ...Object.entries(pages).map(([uri, hashes]) => ({
         src: `^${pagePattern(uri)}$`,
         headers: headers(hashes, "no-cache"),
         continue: true,
       })),
-      { src: "^/_next/static/.*$", headers: headers(notFound, IMMUTABLE), continue: true },
+      // `[\s\S]`, not `.`: a decoded %0A in a path still gets a header route (security review SEC2).
+      { src: "^/_next/static/[\\s\\S]*$", headers: headers(notFound, IMMUTABLE), continue: true },
       {
-        src: `^(?!(?:${patterns.join("|")})$)(?!/_next/static/).*$`,
+        src: `^(?!(?:${patterns.join("|")})$)(?!/_next/static/)[\\s\\S]*$`,
         headers: headers(notFound, "no-cache"),
         continue: true,
       },
       { handle: "filesystem" },
-      { src: "^/.*$", dest: "/404.html", status: 404 },
+      // The 404 page with its own headers, asked again: never a missing chunk's year-long cache (review Q3).
+      { src: "^/", dest: "/404.html", status: 404, headers: headers(notFound, "no-cache") },
     ],
   };
 }
@@ -146,10 +163,22 @@ export function routeFor(config, pathname) {
 /** The headers the routes give a request path. */
 export const headersFor = (config, pathname) => routeFor(config, pathname).headers;
 
-/** The Build Output: the config first (it throws before anything is written), then `static/` and `config.json`. */
+/** What a Build Output this script writes holds: anything else in `dest` (a `vercel build`'s functions) is refused. */
+const OURS = new Set(["static", "config.json"]);
+
+/**
+ * The Build Output: the config first (it throws before anything is written); then the old one's files go, the export is
+ * copied, and `config.json` is written last, so a copy that fails midway leaves no config to deploy (review Q4).
+ */
 export function writeOutput({ outDir, dest, env }) {
   const config = vercelConfig({ outDir, env });
   mkdirSync(dest, { recursive: true });
+  const foreign = readdirSync(dest).filter((name) => !OURS.has(name));
+  if (foreign.length > 0)
+    throw new Error(
+      `render-vercel.mjs: ${dest} holds ${foreign.join(", ")}, not this script's: clear it first`,
+    );
+  rmSync(join(dest, "config.json"), { force: true });
   rmSync(join(dest, "static"), { recursive: true, force: true });
   cpSync(outDir, join(dest, "static"), { recursive: true });
   writeFileSync(join(dest, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
@@ -165,11 +194,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     process.exit(2);
   }
   try {
-    const config = writeOutput({ outDir, dest, env: process.env });
-    const pages =
-      config.routes.filter(
-        (route) => route.headers && route.headers["Cache-Control"] === "no-cache",
-      ).length - 1;
+    writeOutput({ outDir, dest, env: process.env });
+    const pages = Object.keys(scriptHashes(outDir)).length;
     console.log(`render-vercel.mjs: wrote ${dest} (${pages} pages, each with its own CSP)`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

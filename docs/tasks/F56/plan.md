@@ -24,10 +24,15 @@ host is a variable, since the staging hosts are placeholders until the owner's B
   for Home) with its whole header set and `continue: true`; every other path gets one default route built as a negative
   lookahead over the pages, so no header key depends on precedence between matching routes (the docs don't define it).
 - **D3 The 404:** an unknown path is served `/404.html` (after the filesystem misses) under the default route, so the
-  default CSP carries `404.html`'s own hashes (nginx's `error_page` keys it by `/404.html`). A non-page file (a chunk, a
+  default CSP carries `404.html`'s own hashes (nginx's `error_page` keys it by `/404.html`). The 404 route also carries
+  the 404 page's headers with `no-cache` (quality review Q3: a missing chunk's 404 is never cached for a year). That is
+  the one header two routes set (a miss under a page's or the assets' path): if Vercel keeps the earlier route's, that
+  404 page draws under the page's CSP and stays blank, failing closed; the README's post-deploy check looks. A non-page file (a chunk, a
   payload) with those hashes allows nothing more: hashes only admit those exact inline scripts in an HTML document.
-- **D4 Share links:** `^/d/([A-Za-z0-9-]{1,32})/?$` → `${DROP_API_ORIGIN}/v1/share/$1`, first in the routes, so it is
-  final and none of the page headers land on the API's page. The code's characters are limited (no encoded slash).
+- **D4 Share links:** `^/d/((?:[Dd][Rr]-?)?[A-Za-z0-9]{5})/?$` (the contract's share-host code shape: `DR-`, `DR` or
+  nothing, then 5 letters or digits) → `${DROP_API_ORIGIN}/v1/share/$1`, first in the routes, so it is final: the share
+  answers carry the API's own headers (its HTML answers send a CSP that allows nothing), never a page's (spec review
+  S4). No encoded slash or traversal reaches the API; any other `/d/…` is the 404 page.
 - **D5 Shared checks (the lead):** the image wildcard refusal over public suffixes (F12f SEC-N1: `*.onrender.com`,
   `*.vercel.app`, `*.com.et`…, a curated list) goes into render.mjs's shared `VARIABLES`: it tightens the nginx kit's
   input only; its output for valid input is unchanged. The release check (`api-mode.mjs check --release`) refuses any
@@ -76,7 +81,7 @@ None (no screen changes; `touches_ui: false`).
 |---|---|---|
 | 1 | `vercel-config.test.mjs`: each page's CSP carries its own scripts' hashes on `/x`, `/x/`, `/x/index.html`; an unknown path gets 404.html's; none has `'unsafe-inline'`; the headers on every path | red with a page's hashes from another page, and with the 404 hashes left out |
 | 1 | `vercel-config.test.mjs`: the refusals: a missing origin, a mock build, an inline style, a wildcard over a public suffix, an API base on another origin | each red without its check |
-| 1 | `vercel-config.test.mjs`: the share rewrite first and final, the code's characters limited | red with the rewrite after the headers |
+| 1 | `vercel-config.test.mjs`: the share rewrite first and final, only the contract's code shape | red with the rewrite as `^/d/(.+)$` |
 | 1 | `nginx-conf.test.mjs`: `*.onrender.com`, `*.com.et` refused; `*.cdn.drop.et` kept | red before D5 |
 | 1 | `api-mode.test.mjs`: `--release` refuses a `http://127.0.0.1:8000/v1` base | red before D5 |
 | 2 | `e2e/live-build.spec.ts` "live build under the Vercel config (F56)": every route with no CSP violation; the 404; a negative control | the control's violation; in the live project of `pnpm verify` |

@@ -2,10 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { hashSource, render } from "../deploy/nginx/render.mjs";
+import { TEMPLATE, hashSource, render } from "../deploy/nginx/render.mjs";
 import {
   headersFor,
   routeFor,
+  templateHeaders,
   vercelConfig,
   writeOutput,
 } from "../deploy/vercel/render-vercel.mjs";
@@ -96,6 +97,41 @@ describe("each page's CSP: its own inline scripts by hash, on every path that se
       expect(csp(path)).toBe(header.replace("$drop_script_hashes", map[file]));
   });
 
+  it("sends every header nginx's server block sends, with the same values (review Q1)", () => {
+    const conf = render({ env: STAGING, outDir: out });
+    const server = conf.slice(conf.indexOf("server {"), conf.indexOf("    location "));
+    const nginx = Object.fromEntries(
+      [...server.matchAll(/^\s*add_header ([A-Za-z-]+) "([^"]*)" always;/gm)].map((m) => [
+        m[1],
+        m[2],
+      ]),
+    );
+    const vercel = { ...headersFor(config(), "/") };
+    delete vercel["Cache-Control"];
+    nginx["Content-Security-Policy"] = nginx["Content-Security-Policy"].replace(
+      "$drop_script_hashes",
+      [...new Set(HOME.map(hashSource))].join(" "),
+    );
+    expect(vercel).toEqual(nginx);
+  });
+
+  it("the template's headers: a commented-out line is no header, and a variable with no value is refused (review Q1)", () => {
+    const template = readFileSync(TEMPLATE, "utf8");
+    const commented = template.replace(
+      '    add_header X-Content-Type-Options "nosniff" always;',
+      '    # add_header X-Content-Type-Options "nosniff" always;',
+    );
+    expect(commented).not.toBe(template);
+    expect(() => templateHeaders(commented)).toThrow(/X-Content-Type-Options/);
+    const unknown = template.replace(
+      "form-action 'none';",
+      "form-action 'none'; report-uri ${DROP_REPORT_URI};",
+    );
+    expect(() => vercelConfig({ outDir: out, env: STAGING, template: unknown })).toThrow(
+      /DROP_REPORT_URI/,
+    );
+  });
+
   it("never 'unsafe-inline' or 'unsafe-eval'; no inline style; the four origins where nginx puts them", () => {
     for (const path of ["/", "/drop/", "/no-such-page/", "/_next/static/chunks/a.js"]) {
       const policy = csp(path);
@@ -122,6 +158,8 @@ describe("the headers on every path, one header route each", () => {
     "/no-such-page/",
     "/_next/static/chunks/a.js",
     "/index.txt",
+    "/a\nb", // a decoded %0A: `.` stops at a newline (security review SEC2)
+    "/_next/static/a\nb",
   ];
 
   it.each(PATHS)(
@@ -144,9 +182,13 @@ describe("the headers on every path, one header route each", () => {
   it.each(PATHS)(
     "%s matches exactly one header route (no header depends on which of two rules wins)",
     (path) => {
-      const matching = config().routes.filter(
-        (route) => route.headers && new RegExp(route.src).test(path),
+      const routes = config().routes;
+      // Before the files: the 404's own route runs only after they miss.
+      const before = routes.slice(
+        0,
+        routes.findIndex((route) => route.handle === "filesystem"),
       );
+      const matching = before.filter((route) => route.headers && new RegExp(route.src).test(path));
       expect(matching).toHaveLength(1);
     },
   );
@@ -164,8 +206,16 @@ describe("the headers on every path, one header route each", () => {
     const filesystem = routes.findIndex((route) => route.handle === "filesystem");
     expect(filesystem).toBeGreaterThan(0);
     expect(routes.slice(filesystem + 1)).toEqual([
-      { src: "^/.*$", dest: "/404.html", status: 404 },
+      {
+        src: "^/",
+        dest: "/404.html",
+        status: 404,
+        headers: headersFor(config(), "/no-such-page/"),
+      },
     ]);
+    // The 404 answer is asked again, whatever route ran before the files (a missing chunk: review Q3).
+    expect(routes.at(-1).headers["Cache-Control"]).toBe("no-cache");
+    expect(routes.at(-1).headers["Content-Security-Policy"]).toContain(hashSource(NOT_FOUND));
   });
 });
 
@@ -176,14 +226,18 @@ describe("share links: /d/<code> to the API's share page (drop-backend B28: stag
       const route = routeFor(config(), `/d/${code}`);
       expect(route.dest).toBe(`https://drop-staging-api.onrender.com/v1/share/${code}`);
       expect(route.headers).toEqual({});
-      expect(config().routes[0].dest).toMatch(/\/v1\/share\/\$1$/);
     },
   );
+
+  it("only GET and HEAD go to the API (the contract's share host answers any other method itself; security review SEC3)", () => {
+    expect(config().routes[0].methods).toEqual(["GET", "HEAD"]);
+  });
 
   it.each(["/d/", "/d/DR-7K2Q9/x", "/d/..%2F..%2Fadmin", "/d/DR-7K2Q9X12", "/d/DR-7K"])(
     "%s isn't a code: never sent to the API, the 404 page instead",
     (path) => {
       expect(routeFor(config(), path).dest).toBeUndefined();
+      expect(csp(path)).toContain(hashSource(NOT_FOUND)); // the 404 page's, which it is served (review Q8)
     },
   );
 });
@@ -254,6 +308,22 @@ describe("the Build Output (writeOutput)", () => {
       const written = JSON.parse(readFileSync(join(dest, "config.json"), "utf8"));
       expect(written).toEqual(config());
       expect(written.version).toBe(3);
+    } finally {
+      rmSync(dest, { recursive: true, force: true });
+    }
+  });
+
+  it("replaces a Build Output it wrote before; refuses a folder holding anything else (review Q4)", () => {
+    const dest = mkdtempSync(join(tmpdir(), "vercel-output-"));
+    try {
+      mkdirSync(join(dest, "static", "old"), { recursive: true });
+      writeFileSync(join(dest, "static", "old", "index.html"), "old");
+      writeFileSync(join(dest, "config.json"), "{}");
+      writeOutput({ outDir: out, dest, env: STAGING });
+      expect(existsSync(join(dest, "static", "old"))).toBe(false);
+      expect(JSON.parse(readFileSync(join(dest, "config.json"), "utf8"))).toEqual(config());
+      mkdirSync(join(dest, "functions", "x.func"), { recursive: true });
+      expect(() => writeOutput({ outDir: out, dest, env: STAGING })).toThrow(/functions/);
     } finally {
       rmSync(dest, { recursive: true, force: true });
     }

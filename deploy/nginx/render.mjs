@@ -27,6 +27,7 @@ const LOCAL = /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
  * Public suffixes of two labels or more, where anyone can own a name: a wildcard right over one would allow strangers'
  * hosts (F12f SEC-N1; F56: staging runs on Render and Vercel). Not the whole Public Suffix List: Ethiopia's second
  * levels and the hosting platforms this project may meet. A wildcard under a name below one (`*.cdn.drop.com.et`) stays.
+ * To add one: the platform's entry in the PSL's private section, lower case, without `*.` or a port (a test checks each).
  */
 export const PUBLIC_SUFFIXES = new Set([
   ...["com", "gov", "org", "edu", "net", "biz", "name", "info"].map((level) => `${level}.et`),
@@ -58,10 +59,24 @@ export const PUBLIC_SUFFIXES = new Set([
   "trycloudflare.com",
   "co.uk",
   "com.au",
+  // Image stores (security review SEC1).
+  "blob.vercel-storage.com",
+  "public.blob.vercel-storage.com",
+  "supabase.co",
+  "r2.cloudflarestorage.com",
+  "digitaloceanspaces.com",
+  "b-cdn.net",
+  "storage.googleapis.com",
+  "googleusercontent.com",
+  "imgix.net",
 ]);
 /** A wildcard host right over a public suffix (`*.onrender.com`), port and case aside. */
-const overPublicSuffix = (host) =>
-  host.startsWith("*.") && PUBLIC_SUFFIXES.has(host.slice(2).replace(/:\d+$/, "").toLowerCase());
+const overPublicSuffix = (host) => {
+  if (!host.startsWith("*.")) return false;
+  const base = host.slice(2).replace(/:\d+$/, "").toLowerCase();
+  // Every AWS name (S3's per-region hosts, `s3.eu-west-1.amazonaws.com`…) is someone else's to hand out.
+  return PUBLIC_SUFFIXES.has(base) || base.endsWith(".amazonaws.com");
+};
 /** Plain http and ws only to this machine (a test run); a deployment is https and wss. */
 const origin =
   (schemes, insecure, { wildcard = false } = {}) =>
