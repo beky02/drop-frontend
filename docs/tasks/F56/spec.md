@@ -1,7 +1,7 @@
 ---
 id: F56
 title: "The mini-app's staging deploy on Vercel: a generated vercel.json (per-page CSP, security headers, /d/<code> to the API's share page), the release build, the checks"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F55 (the PM, 1 Dec 2026)
 depends_on: [F55]
 frames: []
@@ -17,6 +17,10 @@ owns:
   - package.json # a `build:vercel` script only
   - vercel.json # generated or a thin root file, as the plan decides
   - scripts/*vercel*.test.mjs # new
+  - scripts/api-mode.test.mjs # the release check's loopback base (the lead, at the plan)
+  - scripts/nginx-conf.test.mjs # the shared origin check's public-suffix wildcards (the lead, at the plan)
+  - e2e/live-build.spec.ts # AC 2: a describe block under the Vercel config (the lead, at the plan)
+  - .gitignore # `.vercel` (the Build Output, plan D1)
   - docs/tasks/F56/**
 ---
 # F56 — The mini-app's staging deploy on Vercel
@@ -32,7 +36,9 @@ gateway on Render for a hosted staging (team testing, the demo); the mini-app's 
 deploys; this task makes the deploy correct and safe, with the same guarantees the nginx kit gives.
 
 ## Scope
-1. **A `vercel.json` generated after each build** (`deploy/vercel/render-vercel.mjs`, from `apps/miniapp/out`): per page,
+1. **The Vercel config generated after each build** (`deploy/vercel/render-vercel.mjs`, from `apps/miniapp/out`; Vercel's
+   Build Output API, `.vercel/output/{static,config.json}`, as a committed root `vercel.json` is read before the build
+   and holds only the build settings: plan D1): per page,
    the Content-Security-Policy with that page's own inline-script sha256 hashes (as the nginx kit's `map $uri`), the same
    four origins (API, live gateway, images, frame ancestors) required and checked, and nosniff, Referrer-Policy and
    Permissions-Policy on every path; `style-src-attr 'none'`; no `'unsafe-inline'`.
