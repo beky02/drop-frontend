@@ -70,3 +70,38 @@ Notes:
 - live-clock: the ticker's `now` can be up to 250 ms old (as before): a deadline that passed under a tick before the
   snapshot lands can show Bid for that tick; a tap sends nothing (B9).
 - money: a bid still in flight when the user opens Help could commit after Help's fresh read (practically unreachable).
+
+## Final verify (HEAD 43eab4d3 + docs: main de112b0a merged (its two board commits); under the lock; 17 GB free)
+| check | result |
+|---|---|
+| `pnpm verify` | PASS (exit 0), no flaky test; kept awake with `caffeinate -i` on battery |
+| `pnpm check` | turbo (api 1,710, miniapp 1,912, ui 488, live 238), root 258, i18n, generated types, format, static export |
+| size-limit | PASS: every route under 290 kB; the largest 284.67 kB gzipped (F51's `/drop/live` 284.70: −0.03 kB, `EndWatch` gone) |
+| Playwright | live 67, static 967, dev 2 |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1: each fix or test seen failing first | MET | Tests proven (above) and the review fixes' reds (findings table): the 4409 test, both room directions, the hook's three tests, both Help tests, room 1's rows; the wallet comment needs none |
+| 2: `pnpm verify` green; no BLOCKER or MAJOR; reviewers live-clock, money, quality, spec | MET | the panel: all PASS, no BLOCKER or MAJOR; the final verify below |
+
+## What changed
+- The room decides "ended" in the render, from the shared ticker and the snapshot it holds: a reconnect to a deadline
+  that passed too is ended at once (no flash of Bid), one that moved the deadline on is never ended (F43's rule).
+  `packages/ui` gains `useNowSelect`, the ticker's selector form.
+- Help's Report a problem quotes only the receipts read after Help opened; a failed read shows its line, never a
+  cached receipt.
+- A test pins that a 4409 on a socket the client already replaced is ignored.
+- F43's room 1 e2e checks the feed's three rows exactly; the wallet's header comment says what it draws.
+
+## Deviations from the design
+None (no screen changed).
+
+## Contract requests
+None (0.13.31's `GET /drops/{dropId}/me` and `SupportCaseBody.bidIds`; 0.13.32 is lane B's F54).
+
+## Follow-ups (for the backlog)
+- live-clock: hold the room's "over" per deadline, so a lower-RTT pong just after 0:00 can't reopen Bid before the
+  server's word (L4, on main before F55), with a test on that pong.
+- quality: `packages/ui/README.md`'s hooks table and frontend-patterns' "Live room" name `useNowSelect` and its rules
+  (Q6; outside owns, the skill asks first).

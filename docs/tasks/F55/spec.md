@@ -1,7 +1,7 @@
 ---
 id: F55
 title: "Live room and Help clean-up: a 4409 on a dropped socket is ignored, the room's \"over\" off the shared ticker, Help quotes fresh receipts"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the PM, 1 Dec 2026 (today's plan: after F12g)
 depends_on: [F12g]
 frames: ["V2Live", "V2Help"]
