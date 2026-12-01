@@ -23,7 +23,7 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `e197de8` (30 Nov–1 Dec: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50, F48b, F49, F51, F52, F12g, F55 merged into local main; not pushed). Contract **0.13.31**, in sync with drop-backend.
+Updated 30 Nov 2026, main `e9f33a0` (30 Nov–1 Dec: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50, F48b, F49, F51, F52, F12g, F55, F56 merged into local main; not pushed). Contract **0.13.31**, in sync with drop-backend.
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
@@ -36,7 +36,9 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Now:** lane A [F56](F56/spec.md) (the staging deploy on Vercel, M ~2 h). Lane B [F54](F54/spec.md): sync 0.13.32
+- **Stopped (the owner, 1 Dec 2026: "after merging lets stop any sessions"):** both lanes stand down after F56's merge.
+  **F54 is not merged**: its code is done on `task/F54-sync-0-13-32` (3a1e2e8, lane B's worktree), waiting for its smoke step
+  and final verify with the Mac on power. Resume it first next time.
   (drop-backend B25: postponed drops; the last task the mini-app's screens waited for; M ~2 h). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
@@ -76,6 +78,10 @@ Owner's notes:
 - **PM, 1 Dec 2026 (F55):** merged into local main e197de8 (not pushed), `pnpm check` green; its final verify passed. A 4409 on
   a dropped socket is ignored (pinned), the room's "over" comes off the shared ticker, Help quotes fresh receipts. MINORs
   only. Lane A → F56.
+- **PM, 1 Dec 2026 (F56):** merged into local main e9f33a0 (not pushed), `pnpm check` green; its final verify passed (live 100
+  with the 33 Vercel checks, static 967). `pnpm build:vercel` writes Vercel's Build Output with each page's own CSP, the
+  nginx headers and `/d/:code` → the API's share page; a mock build or a local API base is refused; the owner's README.
+  Unproven until the owner's first deploy. Then the owner stopped the sessions.
 - **Owner's notes (1 Dec 2026, staging):** "the web deployement will be handled on vercel": the mini-app's static export on
   Vercel; drop-backend's B28 (merged 40fe5cd) puts the API and the live gateway on Render. F56 makes the Vercel deploy
   (per-page CSP, headers, `/d/<code>` → the API's share page). Open for the owner: the Vercel host (or domain) and the
@@ -477,7 +483,7 @@ Owner's notes:
 | [F12g](F12g/spec.md) | The third combined re-review: BACKLOG §1's rows after F12f (F12f's own, F43 to F52), before real users (lane A) | — | F52 | done |
 | [F54](F54/spec.md) | Sync 0.13.32 (drop-backend B25 part 1): postponed drops on the server — "Moved to …", the waiting room's new countdown, DROP_POSTPONED (lane B) | V2Home, V2Detail, V2Join, V2Waiting, V2MyDrops, V2Notifications | F52 | todo |
 | [F55](F55/spec.md) | Live room and Help clean-up: a 4409 on a dropped socket ignored, the room's "over" off the shared ticker, Help's fresh receipts (lane A) | V2Live, V2Help | F12g | done |
-| [F56](F56/spec.md) | The mini-app's staging deploy on Vercel: a generated vercel.json (per-page CSP, headers, /d/<code> to the API), the release build, the checks (lane A, after F55) | — | F55 | todo |
+| [F56](F56/spec.md) | The mini-app's staging deploy on Vercel: a generated vercel.json (per-page CSP, headers, /d/<code> to the API), the release build, the checks (lane A, after F55) | — | F55 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 

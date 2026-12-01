@@ -106,6 +106,7 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 | F52 | money, live-clock, quality, spec | quality MAJOR Q1 (phase 1's absence checks could pass before `/config` answered) | `403c1474` on `task/F52-real-backend-coverage` (merged 242fda3), proven red then green; not re-reviewed. Re-review: quality on the smoke's F52 steps, live-clock on the pause/resume and lobby checks |
 | F12g | the re-review itself | none new above MINOR; F44 SEC4 incomplete → SEC2, F47b's step order regressed → QB1 | `101be689` (SEC2: a multi-certificate dev CA refused), `e71f24ed` (C1: mock receipts spaced), `2cf9c8d9` (QA3–QA5), `7b771501` (QB1: Don't show last, pinned by `e2e/smoke-order.test.ts`) (merged cdfe836), each proven red then green; not re-reviewed |
 | F55 | live-clock, money, quality, spec | MINORs only (12 fixed, 1 rejected unreachable, 2 follow-ups) | the review fixes on `task/F55-live-help-cleanup` (merged e197de8), each proven red then green; not re-reviewed. Re-review: live-clock on the room's "over" off the shared ticker, money on Help's fresh receipts |
+| F56 | security, quality, spec | MINORs only (SEC4 a follow-up, Q2 a gap) | the review fixes on `task/F56-vercel-deploy` (merged e9f33a0), each proven red then green; not re-reviewed. Re-review: security on `deploy/vercel/**` (the Build Output routes, the origin and mock refusals). **Unproven until the owner's first Vercel deploy** (the routes as Vercel applies them: the README's post-deploy check) |
 
 ## 2. Waiting on someone outside this repo
 
