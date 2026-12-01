@@ -62,7 +62,7 @@ None changed (`touches_ui: false`): the room's states and Help's loading line ar
 | 1 | `room.test.tsx` "a reconnect whose snapshot moved the deadline on…: never one render of ended (F43's rule, kept)" | red with "over" latched once true |
 | 1 | `use-now.test.tsx` "useNowSelect": flips only; right in the render with new inputs; `select(null)` in the HTML | red with a stale `select` |
 | 1 | `help.test.tsx` "a cached /me is never quoted: Send waits for the read made after Help opened…" | red with the old `pending` (the cached receipt said, Send live) |
-| 1 | `e2e/connection-room.spec.ts` room 1: the feed's three rows exactly, newest first | the old loop could never fail (QA1); red with the rows merged rather than replaced |
+| 1 | `e2e/connection-room.spec.ts` room 1: the feed's three rows exactly, newest first | the old loop could never fail (QA1); red with the feed's three rows in reverse order (the old checks pass there) |
 | 2 | the lean gate, the panel (live-clock, money, quality, spec), the final `pnpm verify` | — |
 
 ## Risks
