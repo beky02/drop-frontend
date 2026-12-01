@@ -1591,7 +1591,9 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
     expect(drop.view.connection).toBe("live");
     const tickets = post.mock.calls.length;
 
-    sockets[0]!.onclose?.({ code: 4409, reason: "", wasClean: true } as CloseEvent);
+    // As the browser calls it: on the socket itself (its handler's `this`).
+    const replaced = sockets[0]! as WebSocket;
+    replaced.onclose?.({ code: 4409, reason: "", wasClean: true } as CloseEvent);
     await run(30_000);
     expect(drop.view.stopped).toBeNull();
     expect(drop.view.connection).toBe("live");
