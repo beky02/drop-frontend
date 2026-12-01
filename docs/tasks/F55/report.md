@@ -47,3 +47,26 @@
 | `pnpm check` | PASS (first run: one typecheck error in the new 4409 test's `onclose` call and one lint error in the hook's test; both fixed, each test still red under its break) |
 | `pnpm build` + `pnpm size` | PASS: every route under 290 kB |
 | `pnpm build:mock` + e2e (connection-room, connection-screens, live-room, info, wallet) | PASS, 155 |
+
+## Review findings
+Panel: live-clock, money, quality, spec: all PASS, no BLOCKER or MAJOR. The MINOR fixes are proven red then green and
+not re-reviewed.
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| S1 | spec | MINOR | the hook's flip-count and `select(null)` tests had no recorded red | fixed in 0914e4d5: both run red and recorded (Tests proven) |
+| M1 | money | MINOR | the cached-`/me` test could pass on the old rule if the drop's own read was slow | fixed in 5e5bbfb8: waits for the drop's read (its entry-fee question), checks Send off; red with the old rule |
+| M3 | money | MINOR | no test of a failed fresh `/me` over a cached one | fixed in 5e5bbfb8: the failed line, no cached receipt, Send off; Try again sends both; red with `failed` keeping cached data |
+| M2 | money | MINOR | `receipts` read without `signedIn` | rejected: the report sheet is drawn only signed in (`help-screen.tsx:138`), so nothing signed out quotes receipts |
+| L1, Q2 | live-clock, quality | MINOR | the passed-deadline test ruled out Bid only, and nothing pinned that the new snapshot landed | fixed in 1ac102ec: each test pins its whole committed sequence (`off, ended`; `off, back`); main's code commits `off, back, ended` (red) |
+| L2 | live-clock | MINOR | the observer watched one `<main>`: a remount would leave nothing seen | fixed in 1ac102ec: the watched room must still be on screen |
+| Q1 | quality | MINOR | the hook's new-inputs test couldn't tell a value worked out in the render from one an effect corrects | fixed in 1ac102ec: every commit logged from a layout effect; red with an effect-corrected form (`[false, true]`) |
+| Q3 | quality | MINOR | the cache seed borrowed the key from `dropMeQuery` with a fake client | fixed in 1ac102ec: `queryKeys.dropMe` |
+| Q4 | quality | MINOR | Help's `pending` rule nested five deep | fixed in 1ac102ec: `readHere` named (a failure counts as read); the same in every state, the Help tests (68) the check |
+| L3, Q5 | live-clock, quality | MINOR | the 4409 test's second close event and a wrapper shadowing `WebSocket` | fixed in 1ac102ec: renamed; the comment says the late close stands in for the real race's one |
+| L4 | live-clock | MINOR (on main before F55) | "over" isn't held per deadline: a lower-RTT pong just after 0:00 can reopen Bid until the server's word (a tap is still refused, B9) | follow-up: hold it per deadline, with a test on a lower-RTT pong |
+| Q6 | quality | MINOR | `packages/ui/README.md`'s hooks table and frontend-patterns don't name `useNowSelect` | follow-up (outside owns; the skill asks first) |
+
+Notes:
+- live-clock: the ticker's `now` can be up to 250 ms old (as before): a deadline that passed under a tick before the
+  snapshot lands can show Bid for that tick; a tap sends nothing (B9).
+- money: a bid still in flight when the user opens Help could commit after Help's fresh read (practically unreachable).
