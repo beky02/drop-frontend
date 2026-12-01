@@ -66,7 +66,6 @@ None has a default: an unset one fails the build. `https`/`wss` only (plain `htt
 curl -sI https://<host>/ | grep -i -E 'content-security-policy|x-content-type|referrer-policy|permissions-policy|cache-control'
 curl -sI https://<host>/drop/ | grep -i content-security-policy
 curl -sI https://<host>/no-such-page/ | head -1
-curl -sI https://<host>/_next/static/ -o /dev/null -w '%{http_code}\n'
 curl -sI https://<host>/d/DR-7K2Q9 | head -3
 ```
 
