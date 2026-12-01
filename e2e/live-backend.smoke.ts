@@ -1523,6 +1523,126 @@ test("F49: Home's and Drops' live cards on drop-backend — cut off, every live 
   }
 });
 
+// F54 (0.13.32, B25): a postponed drop on drop-backend. Two dev admins move the start of the upcoming drop the account
+// joined in the app (F27c) by two minutes. Its waiting room, open in the room's context, shows the moved banner and
+// counts to the new start from the socket's `postponed`, with no reload; the balance doesn't move; then Home's card,
+// Detail's bar, My drops' row and H3's DROP_POSTPONED row say it moved (the approved §8 lines). The cancel step later
+// takes the same drop, two minutes later.
+test("F54: a postponed drop on drop-backend — two admins move the joined drop's start; the waiting room's banner and new countdown from the socket, no reload; Home's card, Detail's bar, My drops and H3's DROP_POSTPONED row", async ({
+  page,
+  request,
+}) => {
+  test.skip(!room, roomSkipped);
+  test.skip(!run.join, "the app's join didn't run (F27c)");
+  test.skip(
+    ADMIN_TOKENS.length < 2,
+    "SMOKE_ADMIN_TOKENS needs two dev admins' tokens (README § Real-backend smoke)",
+  );
+  test.setTimeout(150_000);
+  const copy = MESSAGES.en;
+  const dropId = run.join!.dropId;
+  const admin = (i: 0 | 1) => ({ Authorization: `Bearer ${ADMIN_TOKENS[i]}` });
+  const read = await request.get(`${API}/drops/${dropId}`);
+  expect(read.status(), await read.text()).toBe(200);
+  const drop = (await read.json()) as Schemas["DropDetail"];
+  const leftMs = Date.parse(drop.startAt) - Date.now();
+  test.skip(
+    drop.status !== "SCHEDULED" || leftMs < 90_000,
+    `the joined drop is ${drop.status}, ${leftMs} ms from its start: too late to move it first`,
+  );
+  await refreshTokens(request);
+  const before = await balanceOf(request);
+  const firstStart = drop.startAt;
+  const newStart = new Date(Date.parse(firstStart) + 120_000).toISOString();
+  const seconds = (clock: string | null) =>
+    (clock ?? "").split(":").reduce((total, part) => total * 60 + Number(part), 0);
+
+  // Its waiting room, live on the gateway (the room's context): counting to the first start.
+  const { page: wait } = await roomPage();
+  try {
+    let loads = 0;
+    wait.on("load", () => (loads += 1));
+    await wait.goto(`/drop/wait/?code=${drop.code}`);
+    const boxes = wait.locator("[data-start-boxes]");
+    await expect(boxes).not.toHaveAttribute("data-start-boxes", "placeholder", {
+      timeout: 15_000,
+    });
+    await expect(wait.locator("[data-moved]")).toHaveCount(0);
+    const loaded = loads;
+    const toFirst = seconds(await boxes.getAttribute("data-start-boxes"));
+
+    // Two admins: one asks (202, nothing moves yet), another approves with the same start (200: moved).
+    const reason = "F54 smoke: a postponed drop on every screen";
+    const asked = await request.post(`${API}/admin/drops/${dropId}/postpone`, {
+      headers: { ...admin(0), "Idempotency-Key": randomUUID() },
+      data: { startAt: newStart, reason },
+    });
+    expect(asked.status(), await asked.text()).toBe(202);
+    const { approvalId } = (await asked.json()) as { approvalId: string };
+    const applied = await request.post(`${API}/admin/drops/${dropId}/postpone`, {
+      headers: { ...admin(1), "Idempotency-Key": randomUUID() },
+      data: { startAt: newStart, reason, approvalId },
+    });
+    expect(applied.status(), await applied.text()).toBe(200);
+    const row = (await applied.json()) as {
+      status: string;
+      startAt: string;
+      postponedFromStartAt: string | null;
+    };
+    expect(row.status).toBe("SCHEDULED");
+    expect(Date.parse(row.startAt)).toBe(Date.parse(newStart));
+    expect(Date.parse(row.postponedFromStartAt!)).toBe(Date.parse(firstStart));
+
+    // The waiting room, from the socket's `postponed` (no reload): the moved banner, the countdown two minutes longer.
+    await expect(wait.locator("[data-moved]")).toContainText(
+      copy.waitingRoom.moved.split("{when}")[0]!.trim(),
+      { timeout: 15_000 },
+    );
+    await expect
+      .poll(async () => seconds(await boxes.getAttribute("data-start-boxes")) - toFirst, {
+        timeout: 10_000,
+        message: "the waiting room's countdown isn't the new start's",
+      })
+      .toBeGreaterThan(100);
+    expect(loads, "the waiting room reloaded").toBe(loaded);
+  } finally {
+    await wait.close();
+  }
+  // Nothing was charged or refunded: the entry carries over.
+  expect(await balanceOf(request)).toBe(before);
+
+  // The server's notice, then each screen read fresh.
+  const notice = await rowOf(request, auth(), "DROP_POSTPONED", dropId);
+  expect(Date.parse(String(notice.params.startAt))).toBe(Date.parse(newStart));
+  expect(Date.parse(String(notice.params.previousStartAt))).toBe(Date.parse(firstStart));
+  await signedIn(page);
+  const name = drop.product.name;
+  const carries = /Moved to .+ · your entry carries over and isn't refunded/;
+  await page.goto("/");
+  await expect(
+    page.getByRole("article").filter({ hasText: name }).filter({ hasText: carries }).first(),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.goto(`/drop/?code=${drop.code}`);
+  await expect(page.getByText(carries).first()).toBeVisible({ timeout: 15_000 }); // the bar's note
+  await page.goto("/me/drops/?tab=active");
+  await expect(
+    page
+      .getByRole("link")
+      .filter({ hasText: name })
+      .filter({ hasText: /Moved to / })
+      .first(),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.goto("/me/notifications/");
+  await expect(
+    page.getByRole("link").filter({
+      hasText: new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} moved to `),
+    }),
+  ).toHaveCount(1, { timeout: 15_000 });
+  console.log(
+    `F54 postpone: ${drop.code} moved by two admins to ${newStart} — the waiting room's banner and countdown from the socket (no reload), the balance unchanged; Home, Detail, My drops and H3 say it moved`,
+  );
+});
+
 // F52 (rule 11): Detail of a live drop the account isn't in, in the room's context (the lobby comes over wss): the players
 // and the phase word are the gateway's lobby's, Join live at the server's entry, and no Bid bar or Latest bids. The
 // same drop F12e's join picks next.
