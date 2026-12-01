@@ -93,12 +93,11 @@ test.describe("the live room loses its connection (F43)", () => {
     await expect(bar(page)).toHaveAttribute("data-state", "back");
     await expect(page.locator('[data-tone="outbid"]')).toBeVisible();
     await expect(page.locator('[data-phase="FINAL"]')).toBeVisible();
-    // The feed is the fresh snapshot's newest rows (the outage's), none of the rows from before it (review S2).
+    // The feed is the fresh snapshot's three newest rows (the outage's), newest first, and nothing else (review S2;
+    // F12g QA1: three rows exactly, so none of the rows from before it can be there).
     const feed = page.getByRole("region", { name: copy.live.feedTitle });
-    await expect(feed.getByText(seqText(seq), { exact: true })).toBeVisible();
-    for (const old of [3412, 3411, 3410]) {
-      await expect(feed.getByText(seqText(old), { exact: true })).toHaveCount(0);
-    }
+    await expect(feed.locator("li")).toHaveCount(3);
+    await expect(feed.locator("li")).toContainText([seq, seq - 1, seq - 2].map(seqText));
     // More than 20 bids happened: the room shows the newest, and the full log is REST's (the bid log page).
     await expect(feed.getByRole("link", { name: new RegExp(`^${copy.live.log}`) })).toHaveAttribute(
       "href",
