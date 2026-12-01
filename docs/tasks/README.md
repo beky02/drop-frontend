@@ -68,6 +68,11 @@ Owner's notes:
 - **Owner's notes (30 Nov 2026, F48b):** "Yes, use minutes": a sign-in wait of a minute or more reads "Try again in 40
   minutes", never a clock (Amharic "በ1:00:00" reads as a time of day). Three lines approved in English (money-copy.md);
   lane A builds F48b after F47b.
+- **Owner's notes (30 Nov – 1 Dec 2026, F53):** a winner moment when a live drop ends (the room, Home's card): "when live
+  ended … should see the live is ended and know the winner". Two mockups turned down (falling drops: "not premium"; a
+  calm reveal: "i don't like it"); **the owner will provide a design**. F53 is blocked until it arrives.
+- **Open for the owner (F52's finding):** the live room doesn't show the admin's public pause reason (`paused.reason`);
+  show it, or keep "paused" only.
 - **PM, 30 Nov 2026 (F51):** merged into local main ff4c644 (not pushed), contract **0.13.31** (in sync), `pnpm check` green;
   its final verify passed (static 967, no flaky); the full smoke on drop-backend 31 passed, 3 admin-token skips, **F34c
   green again**. The bid log's "(you)" and Report a problem's bids from the server's receipts. MINORs only.
@@ -450,6 +455,7 @@ Owner's notes:
 | [F49](F49/spec.md) | Connection loss on drop-backend: 4409, offline before the first snapshot, the live cards, a close during an outage (lane B) | V2Live, V2Home, States | F44, F43c | done |
 | [F51](F51/spec.md) | Sync 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (lane A, after F48b and F50) | V2BidLog, V2Help, V2MyDrops | F48b, F50 | done |
 | [F52](F52/spec.md) | Real-backend coverage: every screen drop-backend serves but no smoke step proves yet (the integration audit's list) (lane B) | many | F49 | todo |
+| [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 
 ## Backlog
