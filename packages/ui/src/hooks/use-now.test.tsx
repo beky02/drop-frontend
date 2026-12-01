@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
-import { Component, StrictMode, type ReactNode } from "react";
+import { Component, Profiler, StrictMode, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNow, useNowSelect } from "./use-now";
@@ -179,9 +179,8 @@ describe("useNowSelect (F55)", () => {
     vi.useRealTimers();
   });
 
-  /** "Passed" for a deadline, counting its own renders. */
-  function Passed({ deadline, renders }: { deadline: number; renders: { count: number } }) {
-    renders.count += 1;
+  /** "Passed" for a deadline. */
+  function Passed({ deadline }: { deadline: number }) {
     const passed = useNowSelect(250, (now) => now !== null && now >= deadline);
     return <p data-testid="passed">{String(passed)}</p>;
   }
@@ -189,10 +188,13 @@ describe("useNowSelect (F55)", () => {
   it("re-renders only when the value flips, not every tick, on the same ticker", () => {
     const set = vi.spyOn(globalThis, "setInterval");
     const renders = { count: 0 };
+    // Its commits, counted by a Profiler around it alone (the clock beside it commits every tick).
     render(
       <>
         <Clock label="clock" />
-        <Passed deadline={1_002_000} renders={renders} />
+        <Profiler id="passed" onRender={() => void (renders.count += 1)}>
+          <Passed deadline={1_002_000} />
+        </Profiler>
       </>,
     );
     expect(set).toHaveBeenCalledTimes(1); // one ticker for both
@@ -206,11 +208,10 @@ describe("useNowSelect (F55)", () => {
   });
 
   it("is right in the render that brings new inputs: a new deadline already passed reads true at once", () => {
-    const renders = { count: 0 };
-    const view = render(<Passed deadline={1_005_000} renders={renders} />);
+    const view = render(<Passed deadline={1_005_000} />);
     act(() => vi.advanceTimersByTime(1_000));
     expect(screen.getByTestId("passed").textContent).toBe("false");
-    view.rerender(<Passed deadline={1_000_500} renders={renders} />);
+    view.rerender(<Passed deadline={1_000_500} />);
     expect(screen.getByTestId("passed").textContent).toBe("true");
   });
 
