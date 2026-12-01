@@ -23,7 +23,7 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `242fda3` (30 Nov–1 Dec: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50, F48b, F49, F51, F52 merged into local main; not pushed). Contract **0.13.31**, in sync with drop-backend.
+Updated 30 Nov 2026, main `cdfe836` (30 Nov–1 Dec: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50, F48b, F49, F51, F52, F12g merged into local main; not pushed). Contract **0.13.31**, in sync with drop-backend.
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
@@ -36,7 +36,7 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Now:** lane A [F12g](F12g/spec.md) (the third combined re-review, ~2–3 h; the owner's go). Lane B [F54](F54/spec.md): sync 0.13.32
+- **Now:** lane A [F55](F55/spec.md) (live room and Help clean-up, S–M ~1–1.5 h). Lane B [F54](F54/spec.md): sync 0.13.32
   (drop-backend B25: postponed drops; the last task the mini-app's screens waited for; M ~2 h). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
 - **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
 - **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
@@ -73,6 +73,10 @@ Owner's notes:
   2nd admin (Recommended)"; the funding gate "Postponed drops skip it (Recommended)"; the SMS "Approve the draft
   (Recommended)". B25 merged (0.13.32); F54 syncs it.
 - **Owner's notes (1 Dec 2026, F12g):** "Yes, start F12g": the third combined re-review of the rows after F12f.
+- **PM, 1 Dec 2026 (F12g):** merged into local main cdfe836 (not pushed), `pnpm check` green; its final verify passed (static
+  967, no flaky) and the full smoke on drop-backend (37 passed, 2 admin-token skips). Every original BLOCKER and MAJOR of
+  F12f's row and F43–F52 still holds; two earlier fixes made whole (a multi-certificate dev CA; the smoke's step order);
+  four small fixes; none re-reviewed. Lane A free.
 - **PM, 1 Dec 2026 (F52):** merged into local main 242fda3 (not pushed), `pnpm check` green; its final verify passed (static
   967, no flaky). **The full real-backend smoke: 39 passed, none skipped** (every F52 step, F34c, F32b by paging, F49's
   four, F50's pill). One quality MAJOR fixed, not re-reviewed. Both lanes free.
@@ -375,7 +379,7 @@ Owner's notes:
 | [F10c](F10c/spec.md) | Split from F10: the wallet (F1) (superseded by F34, V2 wallet) | F1 | F07b, F10a | superseded |
 | [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem (superseded by F34, V2 help) | F6 | F10b | superseded |
 | [F11](F11/spec.md) | Admin app (**on hold until the mini-app is finished**, the owner; its split F11a–F11f and drafts in `F11/parked/`) | — | F01, F03a | blocked |
-| [F12](F12/spec.md) | Hardening (split: F12a, F12c, F12d, F12e, F12f done; F12g, F12b) | all | all | in_progress |
+| [F12](F12/spec.md) | Hardening (split: F12a, F12c, F12d, F12e, F12f, F12g done; F12b) | all | all | in_progress |
 | [F12a](F12a/spec.md) | The combined re-review of BACKLOG §1's BLOCKER fixes (all still hold; two new MAJORs fixed) | — | F36 | done |
 | [F12c](F12c/spec.md) | The re-review's later pass (28 §1 rows hold) and "Free" for a free entry everywhere | — | F12a | done |
 | [F12d](F12d/spec.md) | The re-review's MINORs (F12a, F12c and the free-entry pass) | — | F12c | done |
@@ -463,8 +467,9 @@ Owner's notes:
 | [F49](F49/spec.md) | Connection loss on drop-backend: 4409, offline before the first snapshot, the live cards, a close during an outage (lane B) | V2Live, V2Home, States | F44, F43c | done |
 | [F51](F51/spec.md) | Sync 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (lane A, after F48b and F50) | V2BidLog, V2Help, V2MyDrops | F48b, F50 | done |
 | [F52](F52/spec.md) | Real-backend coverage: every screen drop-backend serves but no smoke step proves yet (the integration audit's list) (lane B) | many | F49 | done |
-| [F12g](F12g/spec.md) | The third combined re-review: BACKLOG §1's rows after F12f (F12f's own, F43 to F52), before real users (lane A) | — | F52 | todo |
+| [F12g](F12g/spec.md) | The third combined re-review: BACKLOG §1's rows after F12f (F12f's own, F43 to F52), before real users (lane A) | — | F52 | done |
 | [F54](F54/spec.md) | Sync 0.13.32 (drop-backend B25 part 1): postponed drops on the server — "Moved to …", the waiting room's new countdown, DROP_POSTPONED (lane B) | V2Home, V2Detail, V2Join, V2Waiting, V2MyDrops, V2Notifications | F52 | todo |
+| [F55](F55/spec.md) | Live room and Help clean-up: a 4409 on a dropped socket ignored, the room's "over" off the shared ticker, Help's fresh receipts (lane A) | V2Live, V2Help | F12g | todo |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 

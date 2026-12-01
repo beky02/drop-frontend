@@ -98,7 +98,7 @@ const myState =
             : {
                 bids: bids.map((bidId, i): Schemas["MyBidReceipt"] => ({
                   bidId,
-                  seq: 10 + i,
+                  seq: 10 + 2 * i, // never two in a row (ALREADY_LEADING)
                   bidNumber: i + 1,
                   feeSantim: i === 0 ? 200 : 300,
                   paidWith,

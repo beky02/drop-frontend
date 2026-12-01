@@ -32,12 +32,13 @@ function ownReceipts(db: MockDb, dropId: string, bidsUsed: number): S["MyBidRece
   const missing = Array.from({ length: bidsUsed }, (_, i) => i + 1).filter(
     (n) => !logged.has(n) && n < lowest,
   );
-  // Consecutive seqs ending just below the log's first, each after the drop's start: unique, in order, and never a seq the
-  // log holds (no one else's row marked as hers). With no room below, only the latest that fit (reviews C2, M2, L2).
+  // Every other seq, ending two below the log's first, each after the drop's start: unique, in order, never a seq the log
+  // holds (no one else's row marked as hers), and never two of hers in a row, as the server's 409 ALREADY_LEADING rules
+  // out (F12g, contract C1). With no room below, only the latest that fit (reviews C2, M2, L2).
   const firstSeq = feed[0]?.seq ?? (drop.bidCount ?? 0) + 1;
-  const fit = missing.slice(Math.max(0, missing.length - (firstSeq - 1)));
+  const fit = missing.slice(Math.max(0, missing.length - Math.floor((firstSeq - 1) / 2)));
   const earlier = fit.map((bidNumber, i) => ({
-    seq: firstSeq - fit.length + i,
+    seq: firstSeq - 2 * (fit.length - i),
     bidNumber,
     acceptedAt: new Date(Date.parse(drop.startAt) + (i + 1) * 1000).toISOString(),
   }));

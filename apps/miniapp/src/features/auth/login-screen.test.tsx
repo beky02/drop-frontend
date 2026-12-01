@@ -219,7 +219,8 @@ describe("A2 (F33 AC 2)", () => {
     const reads = async () => (await screen.findByText(wait)).textContent!.replace(wait, "$1");
     // A second at a time from the answer, whatever the shared ticker's phase (review Q5): the lines in order.
     const seen = [await reads()];
-    for (let second = 0; second < 32; second++) {
+    // Until the fourth line, so a ticker a fraction of a second behind the answer still gets there (F12g, quality QA3).
+    for (let second = 0; seen.length < 4 && second < 40; second++) {
       await act(() => vi.advanceTimersByTimeAsync(1_000));
       const now = await reads();
       if (now !== seen.at(-1)) seen.push(now);

@@ -3390,69 +3390,10 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   );
 });
 
-// F47b: "Don't show on Home" on a second fresh account, whose card is up (the new account's goes at its join). Last,
-// so a failure here never skips the live steps (review Q6).
-test("F47b: Don't show on Home on drop-backend (0.13.29) — the patch with its key and the consent the account gave; the card goes on the server's 200; GET /me agrees", async ({
-  page,
-  request,
-}) => {
-  expect(run.consentVersion, "the /config step didn't run").toBeTruthy();
-  const copy = MESSAGES.en.home;
-  // A fresh number: no seed account's code limit to meet (drop-backend caps codes per number per day).
-  const phone = `+2519${String(randomInt(0, 100_000_000)).padStart(8, "0")}`;
-  const asked = await verifyByPhone(request, phone);
-  expect(asked.result).toBe("PROFILE_REQUIRED");
-  const signedUp = await request.post(`${API}/auth/signup`, {
-    headers: { "Idempotency-Key": randomUUID() },
-    data: {
-      signupToken: asked.signupToken,
-      handle: `Hide${String(randomInt(0, 100_000)).padStart(5, "0")}`,
-      locale: "en",
-      smsReminders: false,
-      isAdult: true,
-      consentVersion: run.consentVersion,
-    },
-  });
-  expect(signedUp.status(), await signedUp.text()).toBe(201);
-  const tokens = (await signedUp.json()) as Schemas["Session"];
-  // It signed up with the current rules (review SEC1): the session the page gets says no consent is owed.
-  expect(tokens.consentRequired).toBe(false);
-  await signedIn(page, tokens);
-  await page.goto("/");
-  const card = page.getByRole("heading", { name: copy.gsTitle });
-  await expect(card).toBeVisible({ timeout: 15_000 });
-  // The request as the app sent it (as the join and bid steps read theirs), then the server's answer to it.
-  const sent = page.waitForRequest(
-    (r) => r.url() === `${API}/me/preferences` && r.method() === "PATCH",
-  );
-  await page.getByRole("button", { name: copy.gsHide }).click();
-  const patch = await sent;
-  // Chromium doesn't report this request's body (as the join step finds for its own): the server's answer below, the
-  // preference true and GET /me agreeing, is what the patch carried.
-  expect(patch.headers()["idempotency-key"]).toMatch(UUID_V4);
-  const answer = (await patch.response())!;
-  expect(answer.status(), await answer.text()).toBe(200);
-  expect(((await answer.json()) as Schemas["Preferences"]).homeChecklistHidden).toBe(true);
-  await expect(card).toHaveCount(0);
-  const read = await request.get(`${API}/me`, {
-    headers: { Authorization: `Bearer ${tokens.accessToken}` },
-  });
-  expect(read.status()).toBe(200);
-  const me = (await read.json()) as Schemas["Me"];
-  expect(me.onboarding).toEqual({ dropJoined: false, checklistHidden: true });
-  expect(me.preferences.homeChecklistHidden).toBe(true);
-  // The patch went with the current consent (review SEC1): the account's own, as the server keeps it.
-  expect(me.consentVersion).toBe(run.consentVersion);
-  expect(me.consentRequired).toBe(false);
-  console.log(
-    "Don't show on Home: the server's 200, the card gone, GET /me's onboarding and preference agree",
-  );
-});
-
 // F50 (0.13.30, request 022's B: "DELIVERED only"): the account's own award (fresh each run; the seed's stays
 // editable) taken to DELIVERED by a dev OPS admin — a REACHED call, an agreed slot, out for delivery, delivered with the
 // ID check — is DELIVERED on GET /winners, with no photo until B23f, and Winners shows the pill on its card. Near the
-// end: a failure here skips only F52's Finished tab.
+// end: a failure here skips only F52's Finished tab and F47b's Don't show.
 test("F50: the account's win delivered on drop-backend — the dev admin's claim steps, GET /winners' deliveryStatus DELIVERED, the Delivered pill on Winners", async ({
   page,
   request,
@@ -3516,7 +3457,7 @@ test("F50: the account's win delivered on drop-backend — the dev admin's claim
 });
 
 // F52: My drops' Finished tab after the win and the cancel — the rows GET /me/drops?tab=finished gives, the won drop and
-// the cancelled one among them. Last, so a failure here skips nothing.
+// the cancelled one among them. Then only F47b's Don't show (its own account).
 test("F52: My drops' Finished tab on drop-backend — the won drop and the cancelled one, as GET /me/drops?tab=finished gives them", async ({
   page,
   request,
@@ -3563,5 +3504,65 @@ test("F52: My drops' Finished tab on drop-backend — the won drop and the cance
   }
   console.log(
     `F52 my drops: the Finished tab shows the won drop (its claim by code) and the cancelled one (its refund) among the server's ${rows.length} finished row(s)`,
+  );
+});
+
+// F47b: "Don't show on Home" on a second fresh account, whose card is up (the new account's goes at its join). Last,
+// after F50's and F52's steps on the live win, so a failure here skips nothing (review Q6; F12g QB1, pinned by
+// e2e/smoke-order.test.ts).
+test("F47b: Don't show on Home on drop-backend (0.13.29) — the patch with its key and the consent the account gave; the card goes on the server's 200; GET /me agrees", async ({
+  page,
+  request,
+}) => {
+  expect(run.consentVersion, "the /config step didn't run").toBeTruthy();
+  const copy = MESSAGES.en.home;
+  // A fresh number: no seed account's code limit to meet (drop-backend caps codes per number per day).
+  const phone = `+2519${String(randomInt(0, 100_000_000)).padStart(8, "0")}`;
+  const asked = await verifyByPhone(request, phone);
+  expect(asked.result).toBe("PROFILE_REQUIRED");
+  const signedUp = await request.post(`${API}/auth/signup`, {
+    headers: { "Idempotency-Key": randomUUID() },
+    data: {
+      signupToken: asked.signupToken,
+      handle: `Hide${String(randomInt(0, 100_000)).padStart(5, "0")}`,
+      locale: "en",
+      smsReminders: false,
+      isAdult: true,
+      consentVersion: run.consentVersion,
+    },
+  });
+  expect(signedUp.status(), await signedUp.text()).toBe(201);
+  const tokens = (await signedUp.json()) as Schemas["Session"];
+  // It signed up with the current rules (review SEC1): the session the page gets says no consent is owed.
+  expect(tokens.consentRequired).toBe(false);
+  await signedIn(page, tokens);
+  await page.goto("/");
+  const card = page.getByRole("heading", { name: copy.gsTitle });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  // The request as the app sent it (as the join and bid steps read theirs), then the server's answer to it.
+  const sent = page.waitForRequest(
+    (r) => r.url() === `${API}/me/preferences` && r.method() === "PATCH",
+  );
+  await page.getByRole("button", { name: copy.gsHide }).click();
+  const patch = await sent;
+  // Chromium doesn't report this request's body (as the join step finds for its own): the server's answer below, the
+  // preference true and GET /me agreeing, is what the patch carried.
+  expect(patch.headers()["idempotency-key"]).toMatch(UUID_V4);
+  const answer = (await patch.response())!;
+  expect(answer.status(), await answer.text()).toBe(200);
+  expect(((await answer.json()) as Schemas["Preferences"]).homeChecklistHidden).toBe(true);
+  await expect(card).toHaveCount(0);
+  const read = await request.get(`${API}/me`, {
+    headers: { Authorization: `Bearer ${tokens.accessToken}` },
+  });
+  expect(read.status()).toBe(200);
+  const me = (await read.json()) as Schemas["Me"];
+  expect(me.onboarding).toEqual({ dropJoined: false, checklistHidden: true });
+  expect(me.preferences.homeChecklistHidden).toBe(true);
+  // The patch went with the current consent (review SEC1): the account's own, as the server keeps it.
+  expect(me.consentVersion).toBe(run.consentVersion);
+  expect(me.consentRequired).toBe(false);
+  console.log(
+    "Don't show on Home: the server's 200, the card gone, GET /me's onboarding and preference agree",
   );
 });
