@@ -16,6 +16,7 @@ import {
   type FakeLiveOptions,
   type LiveScript,
 } from "./testing";
+import type { LiveSocket, LiveSocketConstructor } from "./socket";
 import { createSchemaValidator } from "./validate";
 import type { LiveDrop } from "./view";
 
@@ -1557,6 +1558,46 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
     await run(10_000);
     expect(fake.connections).toHaveLength(1);
     expect(other.view.stopped).toBe("replaced");
+  });
+
+  // drop-backend's one client rule (30 Nov): a 4409 can reach a socket this client already replaced (the server's close
+  // racing the client's own). That socket's handlers belong to an old generation: the client stays on its new socket.
+  it("R3: a 4409 on a socket the client already replaced is ignored: still connected, never replaced (F55)", async () => {
+    const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
+    const sockets: LiveSocket[] = [];
+    // The browser's constructor, keeping each socket so the test can deliver the old one's close as the browser would.
+    const WebSocket = function (url: string) {
+      const socket = new fake.WebSocket(url);
+      sockets.push(socket);
+      return socket;
+    } as unknown as LiveSocketConstructor;
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" });
+    const post = vi.spyOn(api, "POST");
+    const client = createLiveClient({
+      api,
+      WebSocket,
+      validate: createSchemaValidator(),
+      random: () => 0,
+    });
+    clients.push(client);
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    fake.play(silentScript(story));
+    const drop = follow(client);
+    await run(1000);
+    // The silent socket is replaced (two pings unanswered), and the new one is live.
+    await run(6_000 + LIVE_TIMING.backoffMs[0] + 100);
+    expect(fake.connections).toHaveLength(2);
+    expect(fake.connections[0]!.state).toBe("closed");
+    expect(drop.view.connection).toBe("live");
+    const tickets = post.mock.calls.length;
+
+    sockets[0]!.onclose?.({ code: 4409, reason: "", wasClean: true } as CloseEvent);
+    await run(30_000);
+    expect(drop.view.stopped).toBeNull();
+    expect(drop.view.connection).toBe("live");
+    expect(fake.connections).toHaveLength(2);
+    expect(fake.connections[1]!.state).toBe("open");
+    expect(post).toHaveBeenCalledTimes(tickets);
   });
 
   it.each([1000, 1006, 1008, 1011, 1012, 1013, 4401])(
