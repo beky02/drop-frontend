@@ -58,5 +58,11 @@ later self-hosted deploy can still use it); the legal pages (the owner's answer 
 3. `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: security, quality, spec.
 
 ## Notes
+- **Staging origins (drop-backend's PM, 1 Dec 2026; placeholders until the owner's Blueprint step confirms them: Render
+  adds a suffix when a name is taken):** API `https://drop-staging-api.onrender.com`; live gateway
+  `wss://drop-staging-gateway.onrender.com` (tickets `wss://drop-staging-gateway.onrender.com/v1/live?ticket=…`); images:
+  whatever hosts the API's product images use (ask drop-backend; `MEDIA_HOST` is its, for B23f). drop-backend's
+  `CORS_ORIGINS` takes exact origins only (no patterns, no local hosts): only the Vercel production alias; `WEB_HOST`
+  goes into the code SMS, whose length the API checks, so a short project name is better.
 - Size M (~2 h). The Vercel host name (and a custom domain later) is the owner's: until known, the README and the
   generator take it as a variable.
