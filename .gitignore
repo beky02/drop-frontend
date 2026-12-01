@@ -22,3 +22,6 @@ coverage/
 # local
 .DS_Store
 .claude/settings.local.json
+
+# Vercel: the Build Output `pnpm build:vercel` writes (deploy/vercel/README.md)
+.vercel
