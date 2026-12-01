@@ -27,12 +27,10 @@ export function useReportDrop(api: ApiClient, rawCode: string | null, signedIn: 
     ...dropMeQuery(api, found?.id ?? ""),
     enabled: signedIn && found !== null,
   });
-  const pending =
-    code !== null &&
-    (drop.isPending ||
-      (signedIn &&
-        found !== null &&
-        (mine.isPending || (!mine.isError && !mine.isFetchedAfterMount))));
+  // The user's state read since Help opened: an answer, or a failure (TanStack counts a failure as fetched too, and a
+  // failure shows as `failed`), never a cached `/me` alone.
+  const readHere = mine.isError || (mine.isSuccess && mine.isFetchedAfterMount);
+  const pending = code !== null && (drop.isPending || (signedIn && found !== null && !readHere));
   const failed = drop.isError || (signedIn && found !== null && mine.isError);
   const retry = () => {
     if (drop.isError) void drop.refetch();

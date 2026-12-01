@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
-import { Component, Profiler, StrictMode, type ReactNode } from "react";
+import { Component, Profiler, StrictMode, useLayoutEffect, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNow, useNowSelect } from "./use-now";
@@ -208,10 +208,19 @@ describe("useNowSelect (F55)", () => {
   });
 
   it("is right in the render that brings new inputs: a new deadline already passed reads true at once", () => {
-    const view = render(<Passed deadline={1_005_000} />);
+    // Every committed value, logged after each commit: one render behind (an effect correcting it) would log a false.
+    const log: boolean[] = [];
+    function Logged({ deadline }: { deadline: number }) {
+      const passed = useNowSelect(250, (now) => now !== null && now >= deadline);
+      useLayoutEffect(() => void log.push(passed));
+      return <p data-testid="passed">{String(passed)}</p>;
+    }
+    const view = render(<Logged deadline={1_005_000} />);
     act(() => vi.advanceTimersByTime(1_000));
     expect(screen.getByTestId("passed").textContent).toBe("false");
-    view.rerender(<Passed deadline={1_000_500} />);
+    const before = log.length;
+    view.rerender(<Logged deadline={1_000_500} />);
+    expect(log.slice(before)).toEqual([true]);
     expect(screen.getByTestId("passed").textContent).toBe("true");
   });
 

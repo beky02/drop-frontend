@@ -1086,7 +1086,8 @@ describe("live-room polish (F06f)", () => {
         record.addedNodes.forEach(take);
       }
     });
-    observer.observe(document.querySelector("main")!, {
+    const main = document.querySelector("main")!;
+    observer.observe(main, {
       subtree: true,
       childList: true,
       attributes: true,
@@ -1099,6 +1100,8 @@ describe("live-room polish (F06f)", () => {
         record.addedNodes.forEach(take);
       }
       observer.disconnect();
+      // The room watched is still the one on screen: a remount would leave nothing seen (review L2).
+      expect(main.isConnected).toBe(true);
       const now = document.querySelector("main button[data-state]")?.getAttribute("data-state");
       return now ? [...seen, now] : seen;
     };
@@ -1135,15 +1138,14 @@ describe("live-room polish (F06f)", () => {
 
   it("a reconnect whose snapshot carries another deadline that has passed too: ended in its first render, never Bid (F55, F12g L1)", async () => {
     const seen = await zeroWhileCutOff((serverNow) => new Date(serverNow - 100).toISOString());
-    expect(seen.at(-1)).toBe("ended");
-    expect(seen.filter((state) => state === "ready" || state === "back")).toEqual([]);
+    // Off while cut off, then ended: no other state is ever committed, Bid or anything else (reviews L1, Q2).
+    expect(seen).toEqual(["off", "ended"]);
     expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument();
   });
 
   it("a reconnect whose snapshot moved the deadline on (a bid while cut off): never one render of ended (F43's rule, kept)", async () => {
     const seen = await zeroWhileCutOff((serverNow) => new Date(serverNow + 30_000).toISOString());
-    expect(seen.at(-1)).toBe("back");
-    expect(seen).not.toContain("ended");
+    expect(seen).toEqual(["off", "back"]);
     expect(screen.queryByText("Drop ended · result coming")).toBeNull();
   });
 

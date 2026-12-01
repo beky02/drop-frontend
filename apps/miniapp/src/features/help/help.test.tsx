@@ -3,7 +3,7 @@
 // amounts), and the report: from `?code=` it names the drop and, once the server sends them, the bid receipts; one
 // Idempotency-Key per report, kept for Try again and for the busy 503's resend, new for a changed report; every answer
 // its own line; "Sent" with the server's case id.
-import { dropMeQuery, type ApiClient, type Schemas } from "@drop/api";
+import { queryKeys, type Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { createTelebirrBridge } from "@drop/telebirr";
@@ -319,7 +319,7 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
       delay: gate.delay,
       prepare: (client) =>
         client.setQueryData(
-          dropMeQuery({} as ApiClient, FIXTURE_IDS.galaxy).queryKey, // the key alone: nothing is fetched here
+          queryKeys.dropMe(FIXTURE_IDS.galaxy),
           myStateBody(RECEIPTS.slice(0, 1)) as Schemas["MyDropState"], // with its receipt, as 0.13.31 sends
         ),
     });
@@ -353,7 +353,7 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
       prepare: (client) => {
         client.setDefaultOptions({ queries: { retry: false } });
         client.setQueryData(
-          dropMeQuery({} as ApiClient, FIXTURE_IDS.galaxy).queryKey,
+          queryKeys.dropMe(FIXTURE_IDS.galaxy),
           myStateBody(RECEIPTS.slice(0, 1)) as Schemas["MyDropState"],
         );
       },

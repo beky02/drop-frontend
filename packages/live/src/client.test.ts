@@ -1565,8 +1565,8 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
   it("R3: a 4409 on a socket the client already replaced is ignored: still connected, never replaced (F55)", async () => {
     const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
     const sockets: LiveSocket[] = [];
-    // The browser's constructor, keeping each socket so the test can deliver the old one's close as the browser would.
-    const WebSocket = function (url: string) {
+    // The fake's constructor, keeping each socket so the test can deliver a late close to the replaced one (review Q5).
+    const KeepingWebSocket = function (url: string) {
       const socket = new fake.WebSocket(url);
       sockets.push(socket);
       return socket;
@@ -1575,7 +1575,7 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
     const post = vi.spyOn(api, "POST");
     const client = createLiveClient({
       api,
-      WebSocket,
+      WebSocket: KeepingWebSocket,
       validate: createSchemaValidator(),
       random: () => 0,
     });
@@ -1591,7 +1591,9 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
     expect(drop.view.connection).toBe("live");
     const tickets = post.mock.calls.length;
 
-    // As the browser calls it: on the socket itself (its handler's `this`).
+    // A late close on the replaced socket, called on the socket itself (its handler's `this`). The fake already closed it
+    // with the client's 4000; in the real race the server's 4409 is that socket's one close event, which this stands in
+    // for (reviews L3, Q5).
     const replaced = sockets[0]! as WebSocket;
     replaced.onclose?.({ code: 4409, reason: "", wasClean: true } as CloseEvent);
     await run(30_000);
