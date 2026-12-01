@@ -221,6 +221,39 @@ for (const locale of LOCALES) {
   });
 }
 
+// F54 (0.13.32, B25): Home with a joined upcoming drop an admin moved — its card says "Moved to … · your entry carries
+// over and isn't refunded" (`dropCard.moved`), the drop moved in the mock while the lists' reads are held.
+for (const locale of LOCALES) {
+  test.describe(`V2 Home's moved drop in ${locale} (F54)`, () => {
+    test.use(screenUse(locale));
+    test(`home-moved-${locale}`, async ({ page, request }, testInfo) => {
+      const copy = MESSAGES[locale];
+      await liveLobby(page, request, testInfo);
+      await presetLocale(page, locale);
+      const held = await holdRequests(page, "/drops");
+      await page.goto("/");
+      await held.held();
+      await page.evaluate((ids) => {
+        const db = window.__dropMocks!.db;
+        const tv = db.drops[ids.lgTv]!;
+        tv.postponedFromStartAt = new Date(Date.parse(tv.startAt) - 86_400_000).toISOString();
+        db.myDrops[ids.lgTv] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: tv.entryFeeSantim,
+          bidsUsed: 0,
+          spentSantim: tv.entryFeeSantim,
+        };
+      }, FIXTURE_IDS);
+      await held.release();
+      const moved = page.getByText(copy.dropCard.moved.split("{when}")[0]!).first();
+      await expect(moved).toBeVisible({ timeout: 15_000 });
+      await moved.scrollIntoViewIfNeeded();
+      await settled(page, locale);
+      await checkScreen(page, testInfo, { name: "home-moved", locale });
+    });
+  });
+}
+
 test("AC5: a live card's clock matches deadlineAt − serverNow within 1 s with the phone 5 minutes fast", async ({
   page,
   request,
