@@ -56,8 +56,8 @@ const refusal = async (send: Promise<unknown>) => {
 
 /** One marked thing of each kind the gate reads, each as a real request (the query's mark is the synthetic one). */
 const MARKED = {
-  // A marked operation: the synthetic mark above (0.13.32 built B25's postpone, 0.13.30 B23c's photo consent, 0.13.24 `GET /me/drops`, and 0.13.10
-  // `GET /winners`, which this used to be).
+  // A marked operation: the synthetic mark above (0.13.32 built B25's postpone, 0.13.30 B23c's photo consent,
+  // 0.13.24 `GET /me/drops`, and 0.13.10 `GET /winners`, which this used to be).
   operation: (api: ReturnType<typeof clientFor>["api"]) =>
     api.POST("/admin/drops/{dropId}/postpone", {
       params: { path: { dropId: DROP }, header: { "Idempotency-Key": crypto.randomUUID() } },

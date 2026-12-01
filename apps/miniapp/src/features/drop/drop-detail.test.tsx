@@ -2,6 +2,7 @@
 // server — the tick gates Pay and its body reaches the server, a live join lands in the room with the 201's amount in
 // the toast and no sheet, the limit meter only with safer play on, each refusal's view with no "not charged" line, and
 // the links by `?code=`.
+import type { Schemas } from "@drop/api";
 import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import { messages as dropDetailCopy } from "@drop/i18n/messages/dropDetail";
 import { messages as joinCopy } from "@drop/i18n/messages/join";
@@ -737,10 +738,20 @@ describe("a moved drop on Detail and its join sheet (0.13.32, B25; F54)", () => 
     tv.postponedFromStartAt = new Date(Date.parse(tv.startAt) - 86_400_000).toISOString();
   };
 
+  const note = () => document.querySelector("[data-sticky-action-bar] [data-note]");
+  const joinTv = (mock: ReturnType<typeof createMockApi>) => {
+    mock.db.myDrops[lgTv] = {
+      registeredAt: new Date().toISOString(),
+      entryPaidSantim: 1000,
+      bidsUsed: 0,
+      spentSantim: 1000,
+    };
+  };
+
   it("not joined: the stage's moved line (dropDetail.movedOpen)", async () => {
     await open(`code=${dropCode(lgTv)}`, (mock) => {
       move(mock);
-      delete mock.db.myDrops[lgTv];
+      delete mock.db.myDrops[lgTv]; // not joined in the fixture either: said for the reader
     });
     expect(screen.getByTestId("moved")).toHaveTextContent(/^Moved to \S/);
   });
@@ -748,16 +759,10 @@ describe("a moved drop on Detail and its join sheet (0.13.32, B25; F54)", () => 
   it("joined: the bar's note says it moved and the entry carries over (dropDetail.noteMoved), no stage line", async () => {
     await open(`code=${dropCode(lgTv)}`, (mock) => {
       move(mock);
-      mock.db.myDrops[lgTv] = {
-        registeredAt: new Date().toISOString(),
-        entryPaidSantim: 1000,
-        bidsUsed: 0,
-        spentSantim: 1000,
-      };
+      joinTv(mock);
     });
-    expect(document.body).toHaveTextContent(
-      /Moved to .+ · your entry carries over and isn't refunded/,
-    );
+    // On the pinned bar's own note (review Q4).
+    expect(note()).toHaveTextContent(/^Moved to .+ · your entry carries over and isn't refunded$/);
     expect(screen.queryByTestId("moved")).toBeNull();
   });
 
@@ -766,6 +771,22 @@ describe("a moved drop on Detail and its join sheet (0.13.32, B25; F54)", () => 
     expect(sheet()).toHaveTextContent(
       /Moved from .+\. If it moves again, your entry carries over and isn't refunded\./,
     );
+    // Still at the server's entry (review M1).
+    expect(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" })).toBeInTheDocument();
+  });
+
+  it("joined and not moved (null): the bar's usual note, never Moved (review Q3)", async () => {
+    await open(`code=${dropCode(lgTv)}`, joinTv);
+    expect(note()).not.toBeNull();
+    expect(note()).not.toHaveTextContent(/Moved/);
+  });
+
+  it("an API before 0.13.32 (the field absent, not null): no moved line on the stage, the bar or the sheet (D3)", async () => {
+    await open(`code=${dropCode(lgTv)}&sheet=join`, (mock) => {
+      delete (mock.db.drops[lgTv] as Partial<Schemas["DropDetail"]>).postponedFromStartAt;
+    });
+    expect(screen.queryByTestId("moved")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/Moved (to|from)/);
   });
 
   it("not moved (null): no moved line on the stage, the bar or the sheet", async () => {

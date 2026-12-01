@@ -1523,40 +1523,84 @@ test("F49: Home's and Drops' live cards on drop-backend — cut off, every live 
   }
 });
 
-// F54 (0.13.32, B25): a postponed drop on drop-backend. Two dev admins move the start of the upcoming drop the account
-// joined in the app (F27c) by two minutes. Its waiting room, open in the room's context, shows the moved banner and
-// counts to the new start from the socket's `postponed`, with no reload; the balance doesn't move; then Home's card,
-// Detail's bar, My drops' row and H3's DROP_POSTPONED row say it moved (the approved §8 lines). The cancel step later
-// takes the same drop, two minutes later.
-test("F54: a postponed drop on drop-backend — two admins move the joined drop's start; the waiting room's banner and new countdown from the socket, no reload; Home's card, Detail's bar, My drops and H3's DROP_POSTPONED row", async ({
+// F54 (0.13.32, B25): a postponed drop on drop-backend. Its own upcoming drop, at least 32 minutes out (the contract's
+// move must land 30 minutes or more away; `make seed-drop MINUTES=45` adds one), never the soon one the cancel step
+// takes: joined by API, then two dev admins move its start five minutes later. The gateway sends the move (`postponed`
+// with `startAt`, read on the account's own socket); its waiting room, open in the room's context, shows the moved
+// banner and counts to the new start with no reload; the balance doesn't move; then Home's card, Detail's bar, My drops'
+// row and H3's DROP_POSTPONED row say it moved (the approved §8 lines).
+test("F54: a postponed drop on drop-backend — two admins move a joined drop's start; the gateway's move, the waiting room's banner and new countdown with no reload; Home's card, Detail's bar, My drops and H3's DROP_POSTPONED row", async ({
   page,
   request,
 }) => {
   test.skip(!room, roomSkipped);
-  test.skip(!run.join, "the app's join didn't run (F27c)");
   test.skip(
     ADMIN_TOKENS.length < 2,
     "SMOKE_ADMIN_TOKENS needs two dev admins' tokens (README § Real-backend smoke)",
   );
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   const copy = MESSAGES.en;
-  const dropId = run.join!.dropId;
   const admin = (i: 0 | 1) => ({ Authorization: `Bearer ${ADMIN_TOKENS[i]}` });
+  await refreshTokens(request);
+  for (const i of [0, 1] as const) {
+    const probe = await request.get(`${API}/admin/drops`, { headers: admin(i) });
+    test.skip(
+      probe.status() === 401,
+      "drop-backend refuses the dev admin tokens (401): its running `make dev` must load the dev admin key, or the tokens are past their 15 minutes",
+    );
+    expect(probe.status(), await probe.text()).toBe(200);
+  }
+  // A drop of its own: upcoming, open, never moved, at least 32 minutes out.
+  const listed = await request.get(`${API}/drops?status=upcoming`, { headers: auth() });
+  expect(listed.status(), await listed.text()).toBe(200);
+  const found = (
+    (await listed.json()).items as (Listed & {
+      startAt: string;
+      postponedFromStartAt: string | null;
+    })[]
+  ).find(
+    (candidate) =>
+      candidate.status === "SCHEDULED" &&
+      candidate.postponedFromStartAt === null &&
+      Date.parse(candidate.registrationOpensAt) <= Date.now() &&
+      Date.parse(candidate.startAt) - Date.now() >= 32 * 60_000,
+  );
+  test.skip(
+    !found,
+    "no upcoming drop 32 minutes or more out, never moved: run `make seed-drop MINUTES=45` in ../drop-backend too",
+  );
+  const dropId = found!.id;
+  if (!found!.isRegistered) {
+    const joined = await request.post(`${API}/drops/${dropId}/registrations`, {
+      headers: { ...auth(), "Idempotency-Key": randomUUID() },
+      data: { acknowledgeNonRefundable: true },
+    });
+    expect(joined.status(), await joined.text()).toBe(201);
+  }
   const read = await request.get(`${API}/drops/${dropId}`);
   expect(read.status(), await read.text()).toBe(200);
   const drop = (await read.json()) as Schemas["DropDetail"];
-  const leftMs = Date.parse(drop.startAt) - Date.now();
-  test.skip(
-    drop.status !== "SCHEDULED" || leftMs < 90_000,
-    `the joined drop is ${drop.status}, ${leftMs} ms from its start: too late to move it first`,
-  );
-  await refreshTokens(request);
   const before = await balanceOf(request);
+  expect(Number.isInteger(before), "the wallet's balance wasn't read").toBe(true);
   const firstStart = drop.startAt;
-  const newStart = new Date(Date.parse(firstStart) + 120_000).toISOString();
+  // Later than now, and 30 minutes or more away when the second admin approves (the contract's rule): five minutes on.
+  const newStart = new Date(
+    Math.max(Date.parse(firstStart), Date.now() + 30 * 60_000) + 5 * 60_000,
+  ).toISOString();
   const seconds = (clock: string | null) =>
     (clock ?? "").split(":").reduce((total, part) => total * 60 + Number(part), 0);
+  const toStart = (iso: string) => (Date.parse(iso) - Date.now()) / 1000;
 
+  // The account's own socket on the drop (a room sub: it's registered): the gateway's `postponed`, as it sends it.
+  const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
+  expect(ticket.status(), await ticket.text()).toBe(200);
+  const listen = new WebSocket(((await ticket.json()) as { url: string }).url);
+  const heard: Record<string, unknown>[] = [];
+  listen.addEventListener("open", () => listen.send(JSON.stringify({ type: "sub", dropId })));
+  listen.addEventListener("message", (event) => {
+    const message = JSON.parse(String(event.data)) as Record<string, unknown>;
+    if (message.dropId === dropId) heard.push(message);
+  });
   // Its waiting room, live on the gateway (the room's context): counting to the first start.
   const { page: wait } = await roomPage();
   try {
@@ -1568,8 +1612,13 @@ test("F54: a postponed drop on drop-backend — two admins move the joined drop'
       timeout: 15_000,
     });
     await expect(wait.locator("[data-moved]")).toHaveCount(0);
+    expect(
+      Math.abs(seconds(await boxes.getAttribute("data-start-boxes")) - toStart(firstStart)),
+    ).toBeLessThanOrEqual(3);
+    await expect
+      .poll(() => heard.some((message) => message.type === "snapshot"), { timeout: 10_000 })
+      .toBe(true);
     const loaded = loads;
-    const toFirst = seconds(await boxes.getAttribute("data-start-boxes"));
 
     // Two admins: one asks (202, nothing moves yet), another approves with the same start (200: moved).
     const reason = "F54 smoke: a postponed drop on every screen";
@@ -1578,37 +1627,47 @@ test("F54: a postponed drop on drop-backend — two admins move the joined drop'
       data: { startAt: newStart, reason },
     });
     expect(asked.status(), await asked.text()).toBe(202);
-    const { approvalId } = (await asked.json()) as { approvalId: string };
+    const { approvalId } = (await asked.json()) as Schemas["AdminApproval"];
     const applied = await request.post(`${API}/admin/drops/${dropId}/postpone`, {
       headers: { ...admin(1), "Idempotency-Key": randomUUID() },
       data: { startAt: newStart, reason, approvalId },
     });
     expect(applied.status(), await applied.text()).toBe(200);
-    const row = (await applied.json()) as {
-      status: string;
-      startAt: string;
-      postponedFromStartAt: string | null;
-    };
+    const row = (await applied.json()) as Schemas["AdminDropRow"];
     expect(row.status).toBe("SCHEDULED");
     expect(Date.parse(row.startAt)).toBe(Date.parse(newStart));
     expect(Date.parse(row.postponedFromStartAt!)).toBe(Date.parse(firstStart));
 
-    // The waiting room, from the socket's `postponed` (no reload): the moved banner, the countdown two minutes longer.
+    // The gateway's move: `postponed` with the new start and the first one (never the funding gate's form, without).
+    await expect
+      .poll(() => heard.find((message) => message.type === "postponed"), {
+        timeout: 15_000,
+        message: "no postponed from the gateway",
+      })
+      .toBeTruthy();
+    const move = heard.find((message) => message.type === "postponed")!;
+    expect(Date.parse(String(move.startAt))).toBe(Date.parse(newStart));
+    expect(Date.parse(String(move.postponedFromStartAt))).toBe(Date.parse(firstStart));
+
+    // The waiting room, on the same page (no reload): the moved banner, the countdown to the new start.
     await expect(wait.locator("[data-moved]")).toContainText(
-      copy.waitingRoom.moved.split("{when}")[0]!.trim(),
+      copy.waitingRoom.moved.split("{when}")[1]!.trim().split(" ").slice(0, 4).join(" "),
       { timeout: 15_000 },
     );
     await expect
-      .poll(async () => seconds(await boxes.getAttribute("data-start-boxes")) - toFirst, {
-        timeout: 10_000,
-        message: "the waiting room's countdown isn't the new start's",
-      })
-      .toBeGreaterThan(100);
+      .poll(
+        async () =>
+          Math.abs(seconds(await boxes.getAttribute("data-start-boxes")) - toStart(newStart)),
+        { timeout: 10_000, message: "the waiting room doesn't count to the new start" },
+      )
+      .toBeLessThanOrEqual(3);
+    await expect(wait).toHaveURL(new RegExp(`/drop/wait/\\?code=${drop.code}`));
     expect(loads, "the waiting room reloaded").toBe(loaded);
   } finally {
+    listen.close();
     await wait.close();
   }
-  // Nothing was charged or refunded: the entry carries over.
+  // Nothing was charged or refunded by the move: the entry carries over.
   expect(await balanceOf(request)).toBe(before);
 
   // The server's notice, then each screen read fresh.
@@ -1639,7 +1698,7 @@ test("F54: a postponed drop on drop-backend — two admins move the joined drop'
     }),
   ).toHaveCount(1, { timeout: 15_000 });
   console.log(
-    `F54 postpone: ${drop.code} moved by two admins to ${newStart} — the waiting room's banner and countdown from the socket (no reload), the balance unchanged; Home, Detail, My drops and H3 say it moved`,
+    `F54 postpone: ${drop.code} moved by two admins from ${firstStart} to ${newStart} — the gateway's postponed with both starts, the waiting room's banner and countdown with no reload, the balance unchanged; Home, Detail, My drops and H3 say it moved`,
   );
 });
 

@@ -204,7 +204,7 @@ describe("a moved drop's card (0.13.32, B25; F54)", () => {
   it("not joined: Moved to its new time only (dropCard.movedOpen)", async () => {
     await openDrops((mock) => {
       moveTv(mock);
-      delete mock.db.myDrops[FIXTURE_IDS.lgTv];
+      delete mock.db.myDrops[FIXTURE_IDS.lgTv]; // not joined in the fixture either: said for the reader
     });
     expect(text(tvCard())).toMatch(/Moved to /);
     expect(text(tvCard())).not.toMatch(/carries over|Starts in/);

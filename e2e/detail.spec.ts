@@ -84,7 +84,10 @@ for (const locale of LOCALES) {
       }, lgTv);
       await read.release();
       const sheet = page.getByRole("dialog");
-      await expect(sheet).toContainText(MESSAGES[locale].join.sheet.moved.split("{from}")[0]!);
+      // By the line's tail, inside the sheet (in Amharic the head is one letter: review Q2).
+      await expect(sheet).toContainText(
+        MESSAGES[locale].join.sheet.moved.split("{from}")[1]!.trim(),
+      );
       await page.waitForFunction(() => [...document.images].every((image) => image.complete));
       await checkScreen(page, testInfo, { name: "join-moved", locale });
     });
