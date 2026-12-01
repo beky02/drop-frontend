@@ -29,6 +29,32 @@ export function useNow(intervalMs = 250): number | null {
   return useSyncExternalStore(subscribe, snapshot, serverSnapshot);
 }
 
+/**
+ * A value worked out from the same shared ticker's time, re-rendering only when it changes: "has this deadline passed"
+ * re-renders once, at the flip, never every tick, and it is right in the very render that brings new inputs (`select`
+ * is read with this render's props), never one render behind (F55, F12g L1). `select(null)` in the exported HTML. The
+ * value is compared with Object.is, so it must be a primitive (an object would re-render forever).
+ */
+export function useNowSelect<T extends boolean | number | string | null>(
+  intervalMs: number,
+  select: (now: number | null) => T,
+): T {
+  if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0) {
+    throw new RangeError(
+      `useNowSelect: intervalMs must be a positive whole number of ms, got ${intervalMs}`,
+    );
+  }
+  const subscribe = useCallback(
+    (listener: () => void) => watch(intervalMs, listener),
+    [intervalMs],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => select(ticker(intervalMs).now),
+    () => select(null),
+  );
+}
+
 type Ticker = { now: number; listeners: Set<() => void>; id?: ReturnType<typeof setInterval> };
 const tickers = new Map<number, Ticker>();
 

@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { Component, StrictMode, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useNow } from "./use-now";
+import { useNow, useNowSelect } from "./use-now";
 
 function Clock({ label, intervalMs = 250 }: { label: string; intervalMs?: number }) {
   return <p data-testid={label}>{useNow(intervalMs)}</p>;
@@ -168,5 +168,56 @@ describe("useNow", () => {
       expect(() => render(<Clock label="a" intervalMs={0} />)).toThrow(RangeError);
       expect(() => render(<Clock label="b" intervalMs={Number.NaN} />)).toThrow(RangeError);
     });
+  });
+});
+
+describe("useNowSelect (F55)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 1_000_000 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** "Passed" for a deadline, counting its own renders. */
+  function Passed({ deadline, renders }: { deadline: number; renders: { count: number } }) {
+    renders.count += 1;
+    const passed = useNowSelect(250, (now) => now !== null && now >= deadline);
+    return <p data-testid="passed">{String(passed)}</p>;
+  }
+
+  it("re-renders only when the value flips, not every tick, on the same ticker", () => {
+    const set = vi.spyOn(globalThis, "setInterval");
+    const renders = { count: 0 };
+    render(
+      <>
+        <Clock label="clock" />
+        <Passed deadline={1_002_000} renders={renders} />
+      </>,
+    );
+    expect(set).toHaveBeenCalledTimes(1); // one ticker for both
+    const first = renders.count;
+    act(() => vi.advanceTimersByTime(1_750));
+    expect(screen.getByTestId("passed").textContent).toBe("false");
+    expect(renders.count).toBe(first);
+    act(() => vi.advanceTimersByTime(250));
+    expect(screen.getByTestId("passed").textContent).toBe("true");
+    expect(renders.count).toBe(first + 1);
+  });
+
+  it("is right in the render that brings new inputs: a new deadline already passed reads true at once", () => {
+    const renders = { count: 0 };
+    const view = render(<Passed deadline={1_005_000} renders={renders} />);
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.getByTestId("passed").textContent).toBe("false");
+    view.rerender(<Passed deadline={1_000_500} renders={renders} />);
+    expect(screen.getByTestId("passed").textContent).toBe("true");
+  });
+
+  it("is select(null) in the exported HTML", () => {
+    function Raw() {
+      return <p>{useNowSelect(250, (now) => (now === null ? "none" : "time"))}</p>;
+    }
+    expect(renderToString(<Raw />)).toBe("<p>none</p>");
   });
 });

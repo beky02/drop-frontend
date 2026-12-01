@@ -7,7 +7,7 @@ export { Checkbox } from "./checkbox/Checkbox";
 export { AmountChips } from "./chip/Chip";
 export { FeeTable } from "./fee-table/FeeTable";
 export { haptic, type Haptic } from "./haptics";
-export { NO_TIME, useNow } from "./hooks/use-now";
+export { NO_TIME, useNow, useNowSelect } from "./hooks/use-now";
 export { useReducedMotion } from "./hooks/use-reduced-motion";
 export {
   AlertIcon,

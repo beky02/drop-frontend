@@ -1068,6 +1068,85 @@ describe("live-room polish (F06f)", () => {
     expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument();
   });
 
+  /**
+   * Every state the bar's button commits from now on, a replaced one too (each mutation's old value, then the last), so
+   * one render a later commit undoes is still seen.
+   */
+  function barStates() {
+    const seen: string[] = [];
+    const take = (node: Node) => {
+      if (!(node instanceof Element)) return;
+      for (const button of [node, ...node.querySelectorAll("button[data-state]")]) {
+        if (button.matches("button[data-state]")) seen.push(button.getAttribute("data-state")!);
+      }
+    };
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === "attributes" && record.oldValue !== null) seen.push(record.oldValue);
+        record.addedNodes.forEach(take);
+      }
+    });
+    observer.observe(document.querySelector("main")!, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-state"],
+      attributeOldValue: true,
+    });
+    return () => {
+      for (const record of observer.takeRecords()) {
+        if (record.type === "attributes" && record.oldValue !== null) seen.push(record.oldValue);
+        record.addedNodes.forEach(take);
+      }
+      observer.disconnect();
+      const now = document.querySelector("main button[data-state]")?.getAttribute("data-state");
+      return now ? [...seen, now] : seen;
+    };
+  }
+
+  /**
+   * 0:00 while cut off (the room already off: Bid locked, "Reconnecting…"), then the socket back with `next` as its
+   * snapshot (the room's clock: the shared ticker).
+   */
+  async function zeroWhileCutOff(next: (serverNow: number) => string) {
+    world();
+    serve(fake, DROP, [
+      story.snapshot(3412, AT, { deadlineAt: new Date(fake.serverNow() + 5_000).toISOString() }),
+      story.you(3412, AT),
+    ]);
+    await open();
+    act(() => {
+      fake.refuse(8_000);
+      fake.drop();
+    });
+    await run(5_300); // off at 3 s, then the old deadline passes while cut off
+    expect(document.querySelector("main button[data-state]")?.getAttribute("data-state")).toBe(
+      "off",
+    );
+    expect(digits()).toBe("0:00");
+    serve(fake, DROP, [
+      story.snapshot(3413, AT + 2, { deadlineAt: next(fake.serverNow()) }),
+      story.you(3413, AT + 2),
+    ]);
+    const states = barStates();
+    await run(20_000); // the refusal ends, the next attempt (backoff) connects and the snapshot lands
+    return states();
+  }
+
+  it("a reconnect whose snapshot carries another deadline that has passed too: ended in its first render, never Bid (F55, F12g L1)", async () => {
+    const seen = await zeroWhileCutOff((serverNow) => new Date(serverNow - 100).toISOString());
+    expect(seen.at(-1)).toBe("ended");
+    expect(seen.filter((state) => state === "ready" || state === "back")).toEqual([]);
+    expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument();
+  });
+
+  it("a reconnect whose snapshot moved the deadline on (a bid while cut off): never one render of ended (F43's rule, kept)", async () => {
+    const seen = await zeroWhileCutOff((serverNow) => new Date(serverNow + 30_000).toISOString());
+    expect(seen.at(-1)).toBe("back");
+    expect(seen).not.toContain("ended");
+    expect(screen.queryByText("Drop ended · result coming")).toBeNull();
+  });
+
   it("Amharic: the ended line is translated", async () => {
     world();
     serve(fake, DROP, [
