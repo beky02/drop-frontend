@@ -694,7 +694,8 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   `GET /drops/by-code`'s answer: one round trip before first paint); the room's first tap after a cold load (152/209 ms,
   later taps 57–58 ms); SEC1: a request helper that redacts Playwright's call log (bearer and admin tokens); Q13: a
   shared `e2e/backend-session.ts`; C2: optionally one line in `LedgerEntry.type` from drop-backend.
-- [ ] **F52's follow-ups (1 Dec 2026, `docs/tasks/F52/report.md`):** the pause reason (the owner's call; the smoke's step
+- [ ] **F52's follow-ups (1 Dec 2026, `docs/tasks/F52/report.md`):** **the smoke's pause step resumes in a cleanup (`finally` / `afterAll`)**: a failed run
+  left DR-HK8QQ PAUSED on drop-backend from 07:27 to 12:3x UTC and blocked its B25 migration (lane B resumed it by hand); the pause reason (the owner's call; the smoke's step
   flips with it); `wallet-screen.tsx`'s header comment describes top-up controls it doesn't draw (M1, a one-line fix);
   the Drops tab's results list and the low-balance lines not reachable on the dev stack (named).
 - [ ] **F51's follow-ups (30 Nov 2026, `docs/tasks/F51/report.md`):** Help waits for a `/me` fetched after mount before
