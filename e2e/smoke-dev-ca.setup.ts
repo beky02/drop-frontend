@@ -3,7 +3,7 @@
 // smoke config's constants (the page budgets) trusts nothing. It trusts only a CA whose critical name constraints permit
 // this machine alone (localhost and loopback), as drop-backend's does.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -39,6 +39,11 @@ const LOOPBACK = new Set([
 export function untrustable(ca: string): string | null {
   if (!existsSync(ca)) {
     return `no dev CA at ${ca} (set SMOKE_DEV_CA to drop-backend's tools/keys/dev_tls_ca.pem)`;
+  }
+  // openssl reads the file's first certificate only, while NODE_EXTRA_CA_CERTS trusts every one in it (F12g SEC2).
+  const certificates = readFileSync(ca, "utf8").match(/-----BEGIN CERTIFICATE-----/g)?.length ?? 0;
+  if (certificates > 1) {
+    return `the file at ${ca} holds ${certificates} certificates; the dev CA must be one certificate alone`;
   }
   const read = spawnSync("openssl", ["x509", "-in", ca, "-noout", "-ext", "nameConstraints"], {
     encoding: "utf8",
