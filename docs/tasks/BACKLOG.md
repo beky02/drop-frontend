@@ -110,6 +110,11 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 
 ## 2. Waiting on someone outside this repo
 
+- [ ] **drop-backend, the staging gateway stalls (the PM, 2 Dec 2026).** Around 23:20 EAT `drop-staging-gateway` accepted
+  sockets and sent nothing (no countdown anywhere, the room "offline") while `/healthz` and `/readyz` answered 200, so
+  Render didn't restart it; the owner's manual restart fixed it. During the live drop after it, about 6 sockets in 13
+  minutes were replaced (a 17-second frozen clock seen at 23:32:59). For drop-backend: the gateway's logs before the
+  restart, a readiness check that notices a stuck socket path, and why sockets drop on Render.
 - [ ] **The owner, low priority: a phase with no name (F46, 30 Nov 2026).** drop-backend 0.13.28 sends `kind: null` only for a
   6–8-phase drop (admin create allows 8 until B26c caps it at five); the contract suggests "a neutral phase, its number"
   (a new "Phase {n}" line); F46 shows the reset clause alone (no new copy). Decide only if such drops will exist.
@@ -370,6 +375,21 @@ V2 task, whose plan gate takes or leaves them:
   deprecated `GET /drops/{id}/share` mock while the contract lists it.
 - [ ] F28 or F29: if F23 kept `get("id")` in the V1 waiting room or live room (F21 hadn't merged), move them onto
   `useDropId()`.
+
+### From the staging walk-through (the owner and the PM, 2 Dec 2026)
+- [ ] Small fix (the owner: after the live test): Detail's players line says "1 players"; `dropDetail.players` (en) has no
+  plural (`dropCard.players` has); Detail passes a formatted string (`detail-stage.tsx:128`), so ICU can't choose.
+- [ ] Small fix (the owner: after the live test): no screen has a broken-image fallback; a photo the CSP blocks or a
+  dead link shows the browser's broken icon (seen in My drops → Finished, a `samsungplaza.com.np` photo). Show the
+  product placeholder on `onError`.
+- [ ] The owner: with the join sheet open, phone Back leaves Detail (the sheet uses `router.replace`, F40) instead of
+  closing the sheet. Close it instead?
+- [ ] The owner: Back from the waiting room returns to "You're in!" (history back after joining). Go to Detail or My
+  drops instead?
+- [ ] Ops: each product photo's host must be in `DROP_IMAGE_ORIGINS` (`cms.smcyberzone.com` added;
+  `www.samsungplaza.com.np` not); until B23f's media host, every new shop host needs a redeploy.
+- [ ] The funding gate's POSTPONED (until drop-backend B25a): My drops says "Ended", the result "This drop was cancelled ·
+  Refunded" (the refund is right). B25a removes the gate; nothing to do unless it stays.
 
 ### F06h, F14 — the 24 Nov 2026 product changes and walk-through
 Specs hold their scope. Rows here are the ones they should check at their plan gate:
