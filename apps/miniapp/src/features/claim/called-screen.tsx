@@ -6,7 +6,7 @@
 // the details can still change (plan D10).
 import { noBreak } from "@drop/ui";
 import { useT } from "@drop/i18n";
-import { Button } from "@drop/ui/kit";
+import { Button, CloseIcon } from "@drop/ui/kit";
 import { useConfig } from "../../config/use-config";
 import { ShellLink } from "../../shell/shell-link";
 import { ClaimPage, type ClaimDeps, type ClaimScreenProps } from "./claim-route";
@@ -19,11 +19,23 @@ export function spaced(e164: string) {
 
 export function CalledScreen({ claim, drop, linkTo, api }: ClaimScreenProps) {
   const t = useT("claimCallBack");
+  const common = useT("common");
   const { support } = useConfig(api);
   const steps = [t("s1"), t("s2"), t("s3")];
   return (
     <div className="flex flex-1 flex-col px-page-x pb-s-7">
-      <div className="flex flex-col items-center gap-s-5 pt-16 text-center">
+      {/* The way out once the claim is sent (the owner, 3 Dec 2026; E2 draws none): Home, as You're in's Close. The
+          bar's 52 px plus the 12 px below keep the icon where the board puts it (64 px down). */}
+      <div className="-mr-s-3 flex h-13 items-center justify-end">
+        <ShellLink
+          href="/"
+          aria-label={common("close")}
+          className="flex size-12 items-center justify-center rounded-full text-text focus-ring"
+        >
+          <CloseIcon className="size-5.5" />
+        </ShellLink>
+      </div>
+      <div className="flex flex-col items-center gap-s-5 pt-3 text-center">
         <span
           aria-hidden="true"
           className="flex size-19 items-center justify-center rounded-pill bg-green-tint text-green-text"
