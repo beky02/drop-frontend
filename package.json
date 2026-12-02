@@ -12,6 +12,7 @@
     "build": "node scripts/api-mode.mjs build live",
     "build:mock": "node scripts/api-mode.mjs build mock",
     "build:release": "DROP_RELEASE=1 node scripts/api-mode.mjs build live",
+    "build:vercel": "pnpm run build:release && node scripts/api-mode.mjs check apps/miniapp --expect live --release && node deploy/vercel/render-vercel.mjs apps/miniapp/out .vercel/output",
     "predeploy": "node scripts/api-mode.mjs check apps/miniapp --expect live --release && node scripts/nginx-syntax.mjs test --require",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",

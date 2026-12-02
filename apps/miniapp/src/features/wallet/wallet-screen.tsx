@@ -5,9 +5,9 @@
 // across a reload), History, the own masked number with "Verified by SMS" when `Me.verification` says SMS (as Me's
 // card), and the last 3 rows of the history (folded as on H2). No balance is drawn until the server sends one: signed
 // out, there is none to show (review M1). In phase 1 a balance that can't cover the cheapest open drop reads
-// `money.demoLow`, on Me's own rule (`isDemoLow`, the owner, 29 Nov 2026). Top-ups (the presets, Other amount, the button, the PIN line) render only with `flags.topup`, the limit note
-// only with `flags.saferPlay`: both off in phase 1, so neither is drawn here yet. A waiting top-up is never added to the
-// balance, and has no line in phase 1 (plan D10).
+// `money.demoLow`, on Me's own rule (`isDemoLow`, the owner, 29 Nov 2026). This screen draws no top-up controls and no
+// limit note in any phase: `flags.topup` only feeds that rule (F52 review M1; F55). A waiting top-up is never added to
+// the balance, and has no line in phase 1 (plan D10).
 import {
   dropsQuery,
   ledgerPagesQuery,

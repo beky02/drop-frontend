@@ -3,7 +3,7 @@
 // amounts), and the report: from `?code=` it names the drop and, once the server sends them, the bid receipts; one
 // Idempotency-Key per report, kept for Try again and for the busy 503's resend, new for a changed report; every answer
 // its own line; "Sent" with the server's case id.
-import type { Schemas } from "@drop/api";
+import { queryKeys, type Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { createTelebirrBridge } from "@drop/telebirr";
@@ -76,38 +76,42 @@ async function fill(category = "A bid", message = "My bid didn't show up.") {
  * own; the test's `answer` hook stages both servers, with them and without the field, in place of the mock.
  */
 const RECEIPTS = ["3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601", "3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f602"];
+/** `MyDropState` with these receipts, or without the field (`null`: an API before 0.13.31). */
+const myStateBody = (
+  bids: string[] | null,
+  paidWith: Schemas["MyBidReceipt"]["paidWith"] = "BALANCE",
+) =>
+  ({
+    // Typed (contract review C1): `MyBidReceipt` holds exactly these fields. The receipt's own type is on the map's
+    // callback: `satisfies` on the outer object doesn't check a literal built inside `.map()` (F12a C1).
+    isRegistered: true,
+    entryPaidSantim: 1000,
+    bidsUsed: 2,
+    // Entry + the BALANCE fees (200 + 300); a FREE_TOKEN receipt moved no money (review M4).
+    spentSantim: paidWith === "BALANCE" ? 1500 : 1000,
+    nextBidNumber: 3,
+    nextFeeSantim: 500,
+    isLeader: false,
+    maxBids: 10,
+    ...(bids === null
+      ? {}
+      : {
+          bids: bids.map((bidId, i): Schemas["MyBidReceipt"] => ({
+            bidId,
+            seq: 10 + 2 * i, // never two in a row (ALREADY_LEADING)
+            bidNumber: i + 1,
+            feeSantim: i === 0 ? 200 : 300,
+            paidWith,
+            acceptedAt: "2026-11-28T09:00:00.000Z",
+          })),
+        }),
+    // `bids: null` is an API before 0.13.31 (a deploy): the shape without the field (F51).
+  }) satisfies Omit<Schemas["MyDropState"], "bids"> & { bids?: Schemas["MyBidReceipt"][] };
 /** `GET /drops/{dropId}/me` answered with these receipts, or without the field (`null`: an API before 0.13.31). */
 const myState =
   (bids: string[] | null, paidWith: Schemas["MyBidReceipt"]["paidWith"] = "BALANCE") =>
   (path: string) =>
-    /^\/drops\/[^/]+\/me$/.test(path)
-      ? Response.json({
-          // Typed (contract review C1): `MyBidReceipt` holds exactly these fields. The receipt's own type is on the map's
-          // callback: `satisfies` on the outer object doesn't check a literal built inside `.map()` (F12a C1).
-          isRegistered: true,
-          entryPaidSantim: 1000,
-          bidsUsed: 2,
-          // Entry + the BALANCE fees (200 + 300); a FREE_TOKEN receipt moved no money (review M4).
-          spentSantim: paidWith === "BALANCE" ? 1500 : 1000,
-          nextBidNumber: 3,
-          nextFeeSantim: 500,
-          isLeader: false,
-          maxBids: 10,
-          ...(bids === null
-            ? {}
-            : {
-                bids: bids.map((bidId, i): Schemas["MyBidReceipt"] => ({
-                  bidId,
-                  seq: 10 + 2 * i, // never two in a row (ALREADY_LEADING)
-                  bidNumber: i + 1,
-                  feeSantim: i === 0 ? 200 : 300,
-                  paidWith,
-                  acceptedAt: "2026-11-28T09:00:00.000Z",
-                })),
-              }),
-          // `bids: null` is an API before 0.13.31 (a deploy): the shape without the field (F51).
-        } satisfies Omit<Schemas["MyDropState"], "bids"> & { bids?: Schemas["MyBidReceipt"][] })
-      : undefined;
+    /^\/drops\/[^/]+\/me$/.test(path) ? Response.json(myStateBody(bids, paidWith)) : undefined;
 
 describe("I5 Help & support (F34c AC 1)", () => {
   it("the page: the report row, Call us from /config, Common questions with the first answer open", async () => {
@@ -305,6 +309,65 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
       dropId: FIXTURE_IDS.galaxy,
       bidIds: RECEIPTS,
     });
+  });
+
+  it("a cached /me is never quoted: Send waits for the read made after Help opened, and the newest receipt goes (F55, F51 L3)", async () => {
+    // The room's /me from before the last bid (one receipt), still in the cache; the fresh read has both.
+    const gate = holdRequests(`/drops/${FIXTURE_IDS.galaxy}/me`);
+    await open(galaxy().code!, {
+      answer: myState(RECEIPTS),
+      delay: gate.delay,
+      prepare: (client) =>
+        client.setQueryData(
+          queryKeys.dropMe(FIXTURE_IDS.galaxy),
+          myStateBody(RECEIPTS.slice(0, 1)) as Schemas["MyDropState"], // with its receipt, as 0.13.31 sends
+        ),
+    });
+    // The drop itself is read (its own answer draws the entry-fee question): only the held /me is still out (review M1).
+    await screen.findByRole("button", { name: "Why is there an entry fee?" });
+    await fill();
+    // While the fresh read is out, the sheet says nothing about bids and can't send.
+    expect(within(dialog()).queryByText(/bids? attached/)).toBeNull();
+    expect(primary()).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(primary());
+    await latch();
+    expect(posts()).toHaveLength(0);
+    gate.release();
+    expect(await within(dialog()).findByText("2 bids attached")).toBeInTheDocument();
+    fireEvent.click(primary());
+    await within(dialog()).findByText("Our team will look into it and may call you.");
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0]!.body).toMatchObject({ dropId: FIXTURE_IDS.galaxy, bidIds: RECEIPTS });
+  });
+
+  it("the fresh /me read fails while an older one is cached: the failed line and Try again, never the cached receipt (F55, review M3)", async () => {
+    // The first /me read after Help opened gets no answer (a network error); the next one, both receipts.
+    let reads = 0;
+    const fresh = myState(RECEIPTS);
+    await open(galaxy().code!, {
+      answer: (path) => {
+        if (!/^\/drops\/[^/]+\/me$/.test(path)) return undefined;
+        reads += 1;
+        return reads === 1 ? Response.error() : fresh(path);
+      },
+      prepare: (client) => {
+        client.setDefaultOptions({ queries: { retry: false } });
+        client.setQueryData(
+          queryKeys.dropMe(FIXTURE_IDS.galaxy),
+          myStateBody(RECEIPTS.slice(0, 1)) as Schemas["MyDropState"],
+        );
+      },
+    });
+    await waitFor(() => expect(text(reportRow())).toContain("Something went wrong"));
+    await fill();
+    expect(within(dialog()).queryByText(/bids? attached/)).toBeNull();
+    expect(primary()).toHaveAttribute("aria-disabled", "true");
+    // Try again reads it afresh: both receipts, and they go.
+    fireEvent.click(within(dialog()).getAllByRole("button", { name: "Try again" })[0]!);
+    expect(await within(dialog()).findByText("2 bids attached")).toBeInTheDocument();
+    fireEvent.click(primary());
+    await within(dialog()).findByText("Our team will look into it and may call you.");
+    expect(posts()[0]!.body).toMatchObject({ dropId: FIXTURE_IDS.galaxy, bidIds: RECEIPTS });
   });
 
   it("receipts not served (an API before 0.13.31): the drop goes alone, and no bids are said to be attached", async () => {

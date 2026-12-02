@@ -14,7 +14,7 @@ import {
   type LiveDrop,
   type Snapshot,
 } from "@drop/live";
-import { ChevronLeftIcon, States, noBreak, useNow } from "@drop/ui";
+import { ChevronLeftIcon, States, noBreak, useNow, useNowSelect } from "@drop/ui";
 import { Banner, PrizeCard } from "@drop/ui/kit";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -240,24 +240,16 @@ function useRoomClock(live: LiveDrop, over: boolean): number | null {
 }
 
 /**
- * Reports the deadline the clock reached 0:00 on (null while it hasn't), on the shared ticker, so the room re-renders on
- * that change, not every tick. By deadline: a snapshot that moves it (a bid while the socket was cut off) reopens the
- * room in its own render, never one render of "ended" first (F43 room 4e, review L1).
+ * 0:00 on the shared ticker for the snapshot this render holds, re-rendering the room only when it flips, never every
+ * tick. Worked out in the render itself (F55, F12g L1): a reconnect's snapshot that moves the deadline on reopens the
+ * room in its own render, never one render of "ended" first (F43 room 4e, review L1), and one whose deadline has passed
+ * too is ended in its first render, never one render of Bid.
  */
-function EndWatch({
-  live,
-  deadlineAt,
-  onChange,
-}: {
-  live: LiveDrop;
-  deadlineAt: string | null;
-  onChange: (endedFor: string | null) => void;
-}) {
-  const now = useNow(250);
-  const left = now === null ? null : live.remainingMs(now);
-  const ended = left !== null && left <= 0;
-  useEffect(() => onChange(ended ? deadlineAt : null), [ended, deadlineAt, onChange]);
-  return null;
+function useClockAtZero(live: LiveDrop): boolean {
+  return useNowSelect(250, (now) => {
+    const left = now === null ? null : live.remainingMs(now);
+    return left !== null && left <= 0;
+  });
 }
 
 type Biddable = Extract<RoomButton, { state: "ready" | "back" }>;
@@ -336,8 +328,8 @@ const Room = memo(function Room({
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   const resync = useLiveResync(dropId);
   const bidding = useBid(dropId, { api, session });
-  /** The deadline the clock reached 0:00 on (EndWatch): ended only while it is still the snapshot's deadline. */
-  const [endedFor, setEndedFor] = useState<string | null>(null);
+  /** 0:00 for this render's snapshot (the shared ticker): its own deadline, never an earlier one's. */
+  const clockAtZero = useClockAtZero(live);
   /** The deadline a tap found passed (B9): a reset since (a bid accepted just before) reopens the room (L1). */
   const [tapEndedFor, setTapEndedFor] = useState<string | null>(null);
   const [topupFor, setTopupFor] = useState<number | null>(null);
@@ -350,7 +342,7 @@ const Room = memo(function Room({
   const settling =
     bidding.settling !== null && (user === null || user.bidsUsed < bidding.settling.bidNumber);
   const over =
-    (endedFor !== null && endedFor === snapshot.deadlineAt) ||
+    clockAtZero ||
     (tapEndedFor !== null && tapEndedFor === snapshot.deadlineAt) ||
     bidding.last?.answer.kind === "tooLate" ||
     !RUNNING.has(snapshot.status);
@@ -447,7 +439,6 @@ const Room = memo(function Room({
       onClickCapture={sound ? unlockSound : undefined}
       onPointerUpCapture={sound ? unlockSound : undefined}
     >
-      <EndWatch live={live} deadlineAt={snapshot.deadlineAt} onChange={setEndedFor} />
       {/* The bar's wallet chip and the prize go through the kit, which throws on input it refuses: that part alone, the
           bar's Back kept (F12c Q1). */}
       <RoomBar
