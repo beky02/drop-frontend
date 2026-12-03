@@ -39,6 +39,7 @@ import { rowState } from "../home/your-drops";
 import { useOverdue, type ReadAt } from "./use-overdue";
 import { MyDropsTabs } from "./components/my-drops-tabs";
 import { BackLink } from "../../lib/back";
+import { useJoined, useSelectJoined } from "../drops/use-joined";
 
 type Row = Schemas["MyDropRow"];
 
@@ -115,7 +116,12 @@ function MyDropsScreen({
   const { settled, signedIn } = useSettledSession(session);
   const pages = useInfiniteQuery({ ...myDropsPagesQuery(api, tab), enabled: signedIn });
   // The empty state's live row: the open live drops the drops list has (F26's query; rule 7 prices it from there).
-  const live = useQuery({ ...dropsQuery(api, "live"), enabled: settled });
+  // The list is token-less (B31): "joined" from the user's own active drops (F64). An empty Active tab says they are in
+  // none; an empty Finished tab doesn't, so there the row waits for that read and shows only once it knows them all.
+  const joined = useJoined({ api, session }, { read: tab === "finished" });
+  const select = useSelectJoined(joined);
+  const live = useQuery({ ...dropsQuery(api, "live"), enabled: settled, select });
+  const liveRow = tab === "active" || joined.known ? (live.data?.items ?? []) : [];
 
   let body: ReactNode;
   if (!settled || (signedIn && pages.isPending)) {
@@ -142,7 +148,7 @@ function MyDropsScreen({
     );
     body =
       rows.length === 0 ? (
-        <Empty live={live.data?.items ?? []} />
+        <Empty live={liveRow} />
       ) : (
         <>
           {tab === "active" ? (

@@ -19,10 +19,34 @@
 - **Not done:** a CDN (drop-backend's); F57c's join.
 
 ## Automated gate
-(filled after the lean gate)
+| check | command | result |
+|---|---|---|
+| contract | `pnpm contract:sync --check` | PASS: 0.13.35, no drift |
+| check | `pnpm check` | PASS after Prettier on five files (attempt 2): unit miniapp 1,978, api 1,737, live 240, ui 492, root 385; lint 0 errors; i18n and contract types OK |
+| live build, size | `pnpm build`, `pnpm size` | PASS; the largest route `/drop/live` 286.43 kB (F57b: 286.23 kB), `/drop` 286.31 kB, `/` 284.44 kB |
+| mock build | `pnpm build:mock` | PASS |
+| area e2e | `playwright test --project=static` api-calls, home, drops, detail, drop-code, me, wallet, shell, my-drops, live-room, wait-room, acceptance | (running) |
 
 ## Call budget (AC 3): the mock journeys
-(filled after the e2e run)
+`e2e/api-calls.spec.ts` on the mock build (`API-CALLS` lines):
+
+| journey | F57b | F64 | why |
+|---|---|---|---|
+| (a) cold Home, signed in | 9 | 9 | Your drops already read `/me/drops` |
+| (a) cold Home, signed out | 4 | 4 | |
+| (b) the tabs | 2 | 2 | |
+| (c) Detail → join → You're in → waiting room | 14 | 16 | +`GET /me/drops` ×2: Detail's cold open ("joined") and the join's re-read of it (the server's word that the user is in). F57c takes the join down |
+| (d) room, 3 bids | 3 | 3 | |
+| (e) hidden 20 s, Home / room | 1 / 0 | 1 / 0 | |
+| (e') hidden 40 s, Home | 2 | 2 | |
+| (f) socket cut | 1 | 1 | |
+| (g) settings switch | 1 | 1 | |
+| (h) Detail by its code | 6 | 7 | +`GET /me/drops` ("joined"; Home's own key, so 0 after a Home start) |
+| (i) claim open 35 s | 0 | 0 | |
+| **(j) Home, Drops, Winners, Me idle 2 min, visible (AC 3)** | the bell's `/me` every 60 s | **0 each** | B31: no interval |
+
+(j) answers the cards' socket as drop-backend does (the live drop's lobby): a `sub` the fake left unanswered made the
+live client replace its socket every ~12 s (10 tickets in 2 min), which the real server never leaves it.
 
 ## Tests proven
 | test | broken to see it fail |
@@ -35,6 +59,12 @@
 | `drop-detail.test.tsx` "while the user's own read is out, no Join: the page waits for it" | Detail without the `joined.pending` wait: Join shown, failed |
 | `room.test.tsx` "the lobby, and REST's word (the user's own /drops/{id}/me since B31) fails for good: Try again…" | `restFailed` without the `/me` read's failure: a spinner, failed |
 | `use-drop-id.test.ts` "a ?code= costs one call: by-code without the token…" | rewritten from F57b's (token, `isRegistered`); the token-less test above covers the middleware |
+| `bid-log.test.tsx` "signed in, the result (the winner, the totals) is read without the token" (review S1/C2) | `resultQuery(api, dropId, signedIn)` back: failed |
+| `my-drops.test.tsx` "Finished empty while the user is in the open live drop: no Join row for it…" (review C1/S2) | the live list without the `select` and the `known` wait: the Join row shown, failed |
+| `app-shell.test.tsx` "a drop the user is in… is never the cheapest open one…" (partial page step, review C3) | `complete` without the `nextCursor` check: amber stayed, failed |
+| `app-shell.test.tsx` "a failed read of the user's drops leaves the cheapest open fee unknown" (review Q1) | `known` true on an error: amber, failed |
+| `drop-detail.test.tsx` "the user's own read refused: the bar shows…", `home-screen.test.tsx` "the user's own /me/drops refused: the cards show…" (review Q3) | `pending` as "no data yet": the skeleton held, both failed |
+| `drop-detail.test.tsx` "the start's re-read is the shared copy from before it… read again past its age" (review L1) | the late look returning at once: UPCOMING stayed, failed |
 
 ## Self-review
 - **Server is right:** "joined" is the server's (`/me/drops`, the drop's `/me`); nothing shows joined before it; a
@@ -53,13 +83,36 @@
 (filled at the end)
 
 ## Review findings
-(filled after the panel)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| C1 | contract-keeper (spec S2) | MAJOR | My drops' empty row read `isRegistered` from the token-less live list: on an empty Finished tab, a priced Join for a drop the user is in | fixed: the list's `select` from `useJoined` (read on Finished), the row only once `known`; test |
+| S1 | spec-verifier (contract C2, quality Q5, security note) | MAJOR | the bid log sent the token on its result read (it needs no `mine`/refund): AC 2's first bullet | fixed: `resultQuery(api, dropId, false)`; test |
+| L1 | live-clock | MAJOR | Detail's one re-read after a socket event is B31's shared copy (≤ 5 s old): it can predate the event, and nothing reads again | fixed: while the socket still disagrees after an answer, one more read past `SHARED_DROP_AGE_MS` (6 s), at most twice; test |
+| C3 | contract-keeper | MINOR | `/me/drops` is one page of 20: unmatched drops were set "not joined" when it had more | fixed: `complete` (no `nextCursor`); unmatched stay unknown; the cheapest fee only when `known`; test |
+| Q1 | quality | MINOR | the WalletChip priced the cheapest fee when `/me/drops` failed (Me and Wallet didn't) | fixed: one `known` flag in all three; test |
+| Q2 | quality | MINOR | Detail's hold test didn't pin the loading state | fixed: asserts the drop answered and `aria-busy` |
+| Q3 | quality | MINOR | no test for a failed `/me/drops` on Home and Detail | fixed: two tests |
+| Q4 | quality | MINOR | `refetchDrop` re-reads `/me` now | fixed: `rereadJoined` |
+| Q6 | quality | MINOR | the Detail merge copied in two screens | fixed: `withJoinedDrop` |
+| Q7 | quality | MINOR | dead `signedIn` deps in the waiting room's effects | fixed |
+| Q8 | quality | MINOR | me-refetch's header and a const between imports | fixed |
+| L2 | live-clock | MINOR | a scheduled drop's room subscribed as a room sub while `/me` was out (a replace on a slow `/me`) | fixed: lifecycle-only until REST says joined (the room sends everyone to the waiting room for a scheduled drop) |
+| L3 | live-clock | MINOR | no test for a cached pre-join `/me {false}` invalidated by the join (the code is right: TanStack's refetch-on-mount state) | follow-up (below) |
+| SEC1 | security | MINOR | the smoke read `request.headers().authorization`, which may omit security headers | fixed: `allHeaders()`, with a positive control (`/me/drops` carries it) |
+| SEC2 | security | MINOR | the smoke's `isRegistered` contrast passed on an empty list | fixed: asserts items first |
+| S3–S5 | spec-verifier | MINOR | spec status; plan Design and AC row; a test outside `owns` unlisted | fixed (the README table is the PM's) |
+
+Notes: stale comments in `use-shell-data.ts` and `dropsPart` fixed (contract-keeper's note). The room's exit uses
+`joinOpen` from its first shared read (a pause since then sends the user to the join sheet, JOIN_CLOSED, nothing
+charged): as main.
 
 ## Gaps
-- My drops' active tab is read as one page (20): a user in more than 20 active drops would see the 21st's card as not
-  joined (the Join stays the server's word).
+- A user in more than 20 active drops: drops past `/me/drops`' first page are unknown (shown without "joined", the
+  Join the server's word; no cheapest fee).
+- Fixes after the panel (C1, S1, L1, C3, Q1–Q8, L2, SEC1–2) were not re-reviewed.
 
 ## Contract requests
 - 024 (bell on return, shared public reads): `synced` with 0.13.35.
 
 ## Follow-ups (for the PM)
+- L3: a room test for lobby → join sheet → 201 → room with a cached pre-join `/drops/{id}/me` (live-clock).

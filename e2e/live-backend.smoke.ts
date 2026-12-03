@@ -937,18 +937,38 @@ test("F64: B31's shared answers — a token-less list read is public (s-maxage),
   const own = await request.get(`${API}/drops?status=upcoming`, { headers: auth() });
   expect(own.status()).toBe(200);
   expect(own.headers()["cache-control"] ?? "").toMatch(/\bno-store\b/);
-  expect((await own.json()).items.every((drop: object) => "isRegistered" in drop)).toBe(true);
-  expect((await shared.json()).items.some((drop: object) => "isRegistered" in drop)).toBe(false);
+  const ownItems = (await own.json()).items as object[];
+  const sharedItems = (await shared.json()).items as object[];
+  // Only with a drop listed does the contrast say anything (review SEC2): seed-drop adds an upcoming one.
+  expect(ownItems.length, "no upcoming drop: `make seed-drop` first").toBeGreaterThan(0);
+  expect(sharedItems.length).toBeGreaterThan(0);
+  expect(ownItems.every((drop) => "isRegistered" in drop)).toBe(true);
+  expect(sharedItems.some((drop) => "isRegistered" in drop)).toBe(false);
 
-  const lists: (string | undefined)[] = [];
-  page.on("request", (sent) => {
-    if (sent.url().startsWith(`${API}/drops?`)) lists.push(sent.headers().authorization);
+  // Every header as sent (`allHeaders()`: `headers()` may leave security headers out, review SEC1).
+  const sent: Promise<{ url: string; authorization: string | undefined }>[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith(`${API}/drops?`) || request.url().startsWith(`${API}/me/drops`)) {
+      sent.push(
+        request.allHeaders().then((headers) => ({
+          url: request.url(),
+          authorization: headers.authorization,
+        })),
+      );
+    }
   });
   await signedIn(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeAttached();
-  await expect.poll(() => lists.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
-  expect(lists.every((authorization) => authorization === undefined)).toBe(true);
+  await expect.poll(() => sent.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+  const requests = await Promise.all(sent);
+  const lists = requests.filter((r) => r.url.startsWith(`${API}/drops?`));
+  const mine = requests.filter((r) => r.url.startsWith(`${API}/me/drops`));
+  expect(lists.length).toBeGreaterThanOrEqual(2);
+  expect(lists.every((r) => r.authorization === undefined)).toBe(true);
+  // The positive control: the user's own read carries the token, so the reading above can see one.
+  expect(mine.length).toBeGreaterThan(0);
+  expect(mine.every((r) => r.authorization?.startsWith("Bearer "))).toBe(true);
   console.log(`F64: shared ${sharedCache}; with a token ${own.headers()["cache-control"]}`);
 });
 

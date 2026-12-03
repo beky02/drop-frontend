@@ -118,6 +118,15 @@ describe("V2 Home (F26a)", () => {
     expect(room.mock.log.some((entry) => entry.op === "GET /me/drops")).toBe(true);
   });
 
+  it("the user's own /me/drops refused: the cards show without 'joined', never a held skeleton (F64 review Q3)", async () => {
+    await openHome((mock) => {
+      mock.handlers.unshift(mock.scenario("myDrops:FORBIDDEN"));
+    });
+    expect(screen.getByRole("region", { name: /Live now/ })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Starting soon/ })).toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
   it("live drops come before upcoming ones, and upcoming ones by their start, soonest first (06-acceptance §2; F36)", async () => {
     await openHome((mock) => {
       const lgTv = mock.db.drops[FIXTURE_IDS.lgTv]!;

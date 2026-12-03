@@ -57,15 +57,18 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
     ops: { "GET /winners": 1, "POST /live/ticket": 1 },
     due: [{ afterMs: 60_000, ops: { "GET /drops": 2 } }],
   },
-  // Before F57: 20; F57: 15; F57b: 14 (by-code seeds the drop). F57c takes the join to ≤ 2.
+  // Before F57: 20; F57: 15; F57b: 14 (by-code seeds the drop); F64: 16 ("joined" from the user's own /me/drops, B31:
+  // Detail's cold open reads it, and the join reads it again, the server's word that the user is in). F57c takes the
+  // join to ≤ 2.
   "c-join": {
-    total: 14,
+    total: 16,
     ops: {
       "GET /config": 1,
       "GET /drops/{dropId}": 1,
       "GET /drops/{dropId}/me": 2,
       "GET /drops/by-code/{code}": 1,
       "GET /me": 2,
+      "GET /me/drops": 2,
       "GET /wallet": 4,
       "POST /auth/telebirr": 1,
       "POST /drops/{dropId}/registrations": 1,
@@ -453,7 +456,12 @@ test.describe("the call budget per journey (F57)", () => {
     }, testInfo) => {
       test.setTimeout(180_000);
       await asUser(page, testInfo);
-      await fakeLive(request, scopeFor(testInfo)).reset();
+      const fake = fakeLive(request, scopeFor(testInfo));
+      await fake.reset();
+      // The cards' socket answered as drop-backend answers it (the live drop's lobby): a `sub` left unanswered is a
+      // socket the live client replaces (a ticket each time), which the real server never leaves it.
+      const story = liveStory({ dropId: FIXTURE_IDS.galaxy, startedAtMs: Date.now() - 2_200_000 });
+      await fake.reply(FIXTURE_IDS.galaxy, [story.lobby(100, 2200)]);
       await page.goto(path);
       await homeShown(page); // the shell's wallet chip: signed in, its reads in
       await settle(page);

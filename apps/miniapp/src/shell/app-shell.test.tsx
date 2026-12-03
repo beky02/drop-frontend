@@ -213,18 +213,58 @@ describe("AppShell (F24b)", () => {
       screen.getByRole("link", { name: /^Wallet ETB 85/ }).querySelector("[data-chip]");
     await screen.findByRole("link", { name: /^Wallet ETB 85/ });
     expect(chip()).not.toHaveClass("bg-amber-tint"); // "joined" unknown: no fee
-    const mine = (items: { dropId: string }[]) =>
+    const mine = (items: { dropId: string }[], nextCursor: string | null = null) =>
       act(() =>
         client.setQueryData(queryKeys.myDrops("active"), {
           items,
-          nextCursor: null,
+          nextCursor,
           readAtServerMs: null,
         }),
       );
     mine([]);
     await waitFor(() => expect(chip()).toHaveClass("bg-amber-tint")); // not in it: open, and ETB 85 can't cover 90
+    mine([], "c2"); // one page of more (review C3): the TV may be on the next, so unknown
+    await waitFor(() => expect(chip()).not.toHaveClass("bg-amber-tint"));
+    mine([]);
+    await waitFor(() => expect(chip()).toHaveClass("bg-amber-tint"));
     mine([{ dropId: "d1" }]);
     await waitFor(() => expect(chip()).not.toHaveClass("bg-amber-tint")); // in it: its fee is behind them
+  });
+
+  it("a failed read of the user's drops leaves the cheapest open fee unknown: not amber (F64 review Q1)", async () => {
+    const { client } = await open("/winners/", {
+      prepare: (client) =>
+        client.setQueryData(queryKeys.drops("upcoming"), {
+          items: [
+            {
+              id: "d1",
+              code: "DR-TV001",
+              status: "SCHEDULED",
+              startAt: "2026-11-28T17:00:00.000Z",
+              registrationOpensAt: "2026-11-27T00:00:00.000Z",
+              product: { name: "TV", image: "https://img.test/tv.png" },
+              entryFeeSantim: 9000,
+              registeredCount: 1,
+              joinOpen: true,
+            },
+          ],
+          nextCursor: null,
+        }),
+    });
+    await screen.findByRole("link", { name: /^Wallet ETB 85/ });
+    await act(() =>
+      client.prefetchQuery({
+        queryKey: queryKeys.myDrops("active"),
+        queryFn: () => Promise.reject(new Error("down")),
+        retry: false,
+      }),
+    );
+    expect(client.getQueryState(queryKeys.myDrops("active"))?.status).toBe("error");
+    // The chip has drawn the failed read's state (a render or two).
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(
+      screen.getByRole("link", { name: /^Wallet ETB 85/ }).querySelector("[data-chip]"),
+    ).not.toHaveClass("bg-amber-tint");
   });
 
   it("never amber while the balance is hidden (amber would hint at it)", async () => {

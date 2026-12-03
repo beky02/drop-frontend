@@ -130,7 +130,9 @@ function BidLog({ dropId, code, api, session }: { dropId: string; code: string |
   const t = useT("bidLog");
   const { settled, signedIn } = useSettledSession(session);
   const drop = useQuery({ ...dropQuery(api, dropId), enabled: settled });
-  const result = useQuery({ ...resultQuery(api, dropId, signedIn), enabled: settled });
+  // The winner and the totals only (no `mine`, no refund): the shared, token-less answer (B31; F64 D1). "(you)" comes
+  // from the user's own `GET /drops/{id}/me` below.
+  const result = useQuery({ ...resultQuery(api, dropId, false), enabled: settled });
   // "(you)": the user's own seqs, the server's receipts (`MyDropState.bids`, 0.13.31; F51), never a guess by handle; an
   // API before 0.13.31 sends none, so no row says it.
   const mine = useQuery({ ...dropMeQuery(api, dropId), enabled: settled && signedIn });

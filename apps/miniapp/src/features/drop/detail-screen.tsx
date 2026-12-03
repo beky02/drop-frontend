@@ -57,7 +57,7 @@ import {
 import { TOPUP_MAX_WAIT_MS, checkTopup, endsOrder, useTopup } from "../topup/use-topup";
 import { TOPUP_MAX_SANTIM, chipFor, chipsWithin, topupLimit } from "../topup/amounts";
 import { A4B_PRESETS_SANTIM } from "../join/preset";
-import { useJoined } from "../drops/use-joined";
+import { useJoined, withJoinedDrop } from "../drops/use-joined";
 import { detailCta, type DetailCta } from "./cta";
 import { DetailContent } from "./detail-content";
 import { useShareDrop } from "./use-share";
@@ -205,9 +205,10 @@ export function DropDetailScreen({ id, ...deps }: { id: string | null } & Detail
   const drop = useQuery({ ...dropQuery(api, id ?? ""), enabled: settled && valid });
   const joined = useJoined({ api, session });
   const data = drop.data;
+  const { ids, complete } = joined;
   const mine = useMemo(
-    () => (data && joined.ids !== null ? { ...data, isRegistered: joined.ids.has(data.id) } : data),
-    [data, joined.ids],
+    () => (data ? withJoinedDrop(data, { ids, complete }) : data),
+    [data, ids, complete],
   );
 
   if (!valid) {

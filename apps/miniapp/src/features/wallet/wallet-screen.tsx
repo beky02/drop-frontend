@@ -61,9 +61,9 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
   const low = isDemoLow({
     balanceSantim: wallet.data?.balanceSantim,
     cheapestFeeSantim:
-      live.isSuccess && upcoming.isSuccess && joined.ids !== null
+      live.isSuccess && upcoming.isSuccess && joined.known
         ? cheapestOpenFeeSantim(
-            withJoined({ items: merged(live.data.items, upcoming.data.items) }, joined.ids).items,
+            withJoined({ items: merged(live.data.items, upcoming.data.items) }, joined).items,
           )
         : undefined,
     topup: flags.topup,

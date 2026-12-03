@@ -50,11 +50,10 @@ export function useCheapestOpenFee({
   const joined = useJoined({ api, session }, { read: false });
   const live = useQuery({ ...dropsQuery(api, "live"), enabled: false });
   const upcoming = useQuery({ ...dropsQuery(api, "upcoming"), enabled: false });
-  if (joined.pending) return null;
+  // A failed or partial read of the user's drops leaves it unknown too (review Q1): never priced from a drop they're in.
+  if (!joined.known) return null;
   return cheapestOpenFeeSantim(
-    withJoined(
-      { items: [...(live.data?.items ?? []), ...(upcoming.data?.items ?? [])] },
-      joined.ids,
-    ).items,
+    withJoined({ items: [...(live.data?.items ?? []), ...(upcoming.data?.items ?? [])] }, joined)
+      .items,
   );
 }

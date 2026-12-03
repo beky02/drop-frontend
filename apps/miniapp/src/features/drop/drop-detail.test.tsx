@@ -15,7 +15,7 @@ import { dropHref } from "../../lib/links";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { useToasts } from "../../state/toasts";
 import { renderLiveRoom, serve } from "../../test/live-room";
-import { DropDetailRoute } from "./drop-detail";
+import { DropDetailRoute, SHARED_DROP_AGE_MS } from "./drop-detail";
 
 let search = new URLSearchParams();
 const push = vi.fn();
@@ -126,7 +126,7 @@ describe("joined from the user's own reads (B31; F64 AC 2)", () => {
   it("while the user's own read is out, no Join: the page waits for it (never a Join on a drop they are in)", async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await open(
+    const { mock } = await open(
       `code=${dropCode(lgTv)}`,
       (mock) => {
         mock.db.myDrops[lgTv] = {
@@ -140,11 +140,23 @@ describe("joined from the user's own reads (B31; F64 AC 2)", () => {
       (path) => (path === "/me/drops" ? held : undefined),
     );
     await run(1000);
+    // The drop is in (its one read, by code): the page waits on My drops alone, as Detail's loading (review Q2).
+    expect(mock.log.some((entry) => entry.op === "GET /drops/by-code/{code}")).toBe(true);
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.queryByRole("button", { name: /Join/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "Open waiting room" })).toBeNull();
     act(() => release());
     await run(500);
     expect(screen.getByRole("link", { name: "Open waiting room" })).toBeInTheDocument();
+  });
+
+  it("the user's own read refused: the bar shows without 'joined' (the Join stays the server's word), never a held page (review Q3)", async () => {
+    await open(`code=${dropCode(lgTv)}`, (mock) => {
+      mock.handlers.unshift(mock.scenario("myDrops:FORBIDDEN"));
+    });
+    await run(500);
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(screen.getByRole("button", { name: /Join/ })).toBeInTheDocument();
   });
 });
 
@@ -606,6 +618,25 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     fake.push(story.started());
     await run(1000);
     expect(reads()).toBeGreaterThan(before);
+    expect(screen.getByText("LIVE")).toBeInTheDocument();
+  });
+
+  it("the start's re-read is the shared copy from before it (B31: up to 5 s old): read again past its age, the stage shows it live (F64 review L1)", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    const room = await open(`code=${dropCode(lgTv)}`);
+    const reads = () => room.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    expect(screen.getByText("UPCOMING")).toBeInTheDocument();
+    const before = reads();
+    fake.push(story.started()); // the server's shared copy still says SCHEDULED
+    await run(1000);
+    expect(reads()).toBe(before + 1);
+    expect(screen.getByText("UPCOMING")).toBeInTheDocument();
+    room.mock.db.drops[lgTv]!.status = "LIVE"; // the copy's age passes
+    await run(SHARED_DROP_AGE_MS);
+    // Read again past the shared age (and once more for the room sub a LIVE drop gets, which the fake answers with its
+    // scheduled script): the stage follows the server.
+    expect(reads()).toBeGreaterThanOrEqual(before + 2);
     expect(screen.getByText("LIVE")).toBeInTheDocument();
   });
 

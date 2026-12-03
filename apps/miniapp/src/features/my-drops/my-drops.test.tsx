@@ -231,6 +231,22 @@ describe("My drops, empty (F30b AC 3)", () => {
     expect(screen.queryByText(/ETB 0/)).toBeNull();
   });
 
+  it("Finished empty while the user is in the open live drop: no Join row for it, by their own /me/drops (F64 review C1)", async () => {
+    await open("tab=finished", (mock) => {
+      for (const id of Object.keys(mock.db.myDrops)) if (id !== galaxy) delete mock.db.myDrops[id];
+    });
+    expect(screen.getByRole("heading", { name: "No drops yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Join live/ })).toBeNull();
+  });
+
+  it("Finished empty and in no drop: the open live drop's row, once their /me/drops says so (F64)", async () => {
+    await open("tab=finished", (mock) => {
+      for (const id of Object.keys(mock.db.myDrops)) delete mock.db.myDrops[id];
+    });
+    expect(screen.getByRole("heading", { name: "No drops yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Join live · ETB 10" })).toBeInTheDocument();
+  });
+
   it("no live row when no live drop is open", async () => {
     await open("tab=active", (mock) => {
       delete mock.db.myDrops[galaxy];

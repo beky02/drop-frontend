@@ -249,8 +249,10 @@ function Profile({ me, api, onEdit }: { me: Me; api: ApiClient; onEdit: () => vo
   const live = useQuery(dropsQuery(api, "live"));
   const upcoming = useQuery(dropsQuery(api, "upcoming"));
   // Both lists in: a failed one leaves the cheapest open fee unknown, never priced from the other alone (review M3).
-  // "Joined" from the user's own active drops (the lists are token-less, F64): without them, unknown too.
-  const listsKnown = live.isSuccess && upcoming.isSuccess && active.isSuccess;
+  // "Joined" from the user's own active drops (the lists are token-less, F64): without all of them (a failed read, or
+  // more than its one page), unknown too.
+  const listsKnown =
+    live.isSuccess && upcoming.isSuccess && active.isSuccess && active.data.nextCursor === null;
   const waitingOnYou = me.pendingClaim !== null && waitsOnWinner(me.pendingClaim.status);
   const button = smartButton({
     pendingClaim: me.pendingClaim,
@@ -261,7 +263,7 @@ function Profile({ me, api, onEdit }: { me: Me; api: ApiClient; onEdit: () => vo
       ? cheapestOpenFeeSantim(
           withJoined(
             { items: merged(live.data.items, upcoming.data.items) },
-            new Set(active.data.items.map((row) => row.dropId)),
+            { ids: new Set(active.data.items.map((row) => row.dropId)), complete: true },
           ).items,
         )
       : undefined,

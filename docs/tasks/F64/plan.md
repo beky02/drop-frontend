@@ -55,9 +55,13 @@ public answers' `isRegistered`, drops the bell's 60 s poll, and checks no clock 
 ## Design
 - `packages/api/src/queries/drops.ts`, `winners.ts` (unchanged), `me.ts` (the bell): D1, D2, D4.
 - `packages/api/src/client.ts`: unchanged (`asSpectator` already removes the token).
-- `features/drops/use-joined.ts` (new): `useJoined`, `withJoined`.
-- Call sites: every `dropsQuery`/`dropQuery`/`dropByCodeQuery`/`resultQuery` user drops the argument; the lists go
-  through `withJoined`; Detail reads `dropMe`; the room gate reads `dropMe`.
+- `features/drops/use-joined.ts` (new): `useJoined` (`ids`, `complete`, `known`, `pending`), `joinedOf`,
+  `withJoined`, `withJoinedDrop`, `useSelectJoined`.
+- Call sites: every `dropsQuery`/`dropQuery`/`dropByCodeQuery` user drops the argument; `resultQuery` keeps `mine`
+  for the result screen only (the bid log: `false`); the lists go through `withJoined` (Home, Drops, My drops' empty
+  row); Detail (V2, V1) through `withJoinedDrop`; the room gate reads `dropMe`; the cheapest open fee only when
+  `known`.
+- Detail's re-read after a socket event is read once more past B31's shared age while it still disagrees (review L1).
 - `lib/use-drop-id.ts`: seeds the public key.
 - e2e: the call budget's idle tab pages (AC 3) and the journeys' counts; the smoke: a token-less `GET /drops` answers
   `public, max-age=0, s-maxage=…`, one with a token `no-store`.
@@ -77,14 +81,15 @@ public answers' `isRegistered`, drops the bell's 60 s poll, and checks no clock 
   `app/providers.test.tsx`, `lib/{identity,use-drop-id,query-lifetimes}.test.*`, `shell/app-shell.test.tsx`,
   `features/live/room.test.tsx`, `features/join/money-actions.test.tsx` (J9: a suspended account's own reads are
   refused), `features/topup/kept-order.test.tsx` (N8: neither identity joined by their own reads),
-  `features/wait/wait-room.test.tsx`, `features/notifications/me-refetch.test.tsx`.
+  `features/wait/wait-room.test.tsx`, `features/notifications/me-refetch.test.tsx`,
+  `packages/api/src/mocks/areas/drops/drops.test.ts` (the signature), `features/bid-log/bid-log.test.tsx`.
 - `docs/contract-requests/024-…` (synced), `docs/tasks/F64/**`.
 
 ## Acceptance criteria → tests
 | AC | proof |
 |---|---|
 | 1 | `contracts/VERSION` 0.13.35; `pnpm contract:sync --check` clean |
-| 2 | `queries.test.ts` "the public reads go without the token…" (each of the five, the result's `mine` case); `me-refetch.test.tsx` "the bell never reads on an interval; a mark-read reads it"; `drops-screen.test.tsx`/`drop-detail.test.tsx` "joined from /me/drops" and "from /drops/{id}/me"; `queries.test.ts` "no public read carries a clock reading". Each red first |
+| 2 | `queries.test.ts` "the five public reads never send a token…" (the result's `mine` case), `bid-log.test.tsx` "signed in, the result… is read without the token"; `me-refetch.test.tsx` "never reads /me on an interval… a read call reads it"; `home-screen.test.tsx` "an upcoming card says You're in from the user's own /me/drops…", `drop-detail.test.tsx` "the bar says Open waiting room from the user's /me/drops…" (the room's REST word from the drop's `/me`: `room.test.tsx`); `queries.test.ts` "no clock reading comes from a shared answer…". Each red first (report) |
 | 3 | `e2e/api-calls.spec.ts` "(j) the tab pages idle 2 min while visible: no request" |
 | 4 | the smoke under smoke.lock (drop-backend's local main at B31) |
 | 5 | `pnpm verify`; the panel: contract-keeper, security, live-clock, quality, spec |

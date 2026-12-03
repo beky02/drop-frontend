@@ -1,11 +1,8 @@
 // F32a AC 3, F64: the bell follows the server without a socket. The shell's `/me` reader (`useShellAccount`, the one
 // that shows `unreadNotifications`; `meBellRefetch`) reads it again on a return to the app once its copy is 10 s old
-// (F57) and after the user's own actions, never on an interval (0.13.35, B31), and never while signed out. Only that reader polls: TanStack runs an interval per observer (review Q1). A read call
+// (F57) and after the user's own actions, never on an interval (0.13.35, B31), and never while signed out. A read call
 // invalidates `/me` too: notifications.test.tsx proves it for a row's tap and for Mark all read.
 import { ME_FOCUS_STALE_MS, meQuery, queryKeys, type ApiClient } from "@drop/api";
-
-/** A minute: the bell's old poll (before 0.13.35's B31), as a span of time the tests wait through. */
-const MINUTE = 60_000;
 import { createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { createMockTelebirr } from "@drop/telebirr/mock";
@@ -16,6 +13,9 @@ import type { Session } from "../../lib/session";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { useShellAccount } from "../../shell/use-shell-data";
 import { renderLiveRoom } from "../../test/live-room";
+
+/** A minute: the bell's old poll (before 0.13.35's B31), as a span of time the tests wait through. */
+const MINUTE = 60_000;
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",

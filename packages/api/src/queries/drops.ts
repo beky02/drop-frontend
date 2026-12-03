@@ -38,8 +38,8 @@ const keys = {
 };
 
 /**
- * `drops`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). A spectator holds the lists, the
- * detail and the result with `signedIn: false`.
+ * `drops`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). The public reads' keys (the lists, a
+ * drop, by-code, a result without the caller's part) end in `false`: every identity's alike (B31; F64).
  */
 export const dropsPart = {
   keys,

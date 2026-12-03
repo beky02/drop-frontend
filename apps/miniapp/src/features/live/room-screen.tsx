@@ -159,8 +159,10 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
   });
   /** REST's word on whether the user is in; undefined until it has answered (signed out: not in). */
   const restJoined = signedIn ? mine.data?.isRegistered : false;
-  // REST's word: SCHEDULED and not registered → the socket sends lifecycle messages only (0.13.0), no snapshot.
-  const lifecycleOnly = drop.data?.status === "SCHEDULED" && restJoined === false;
+  // REST's word: SCHEDULED and not registered → the socket sends lifecycle messages only (0.13.0), no snapshot. Until
+  // REST says joined, too (F64 review L2): a scheduled drop's room sends everyone to the waiting room, and a room sub
+  // left waiting for a snapshot that never comes would replace its socket (a ticket) on a slow `/me`.
+  const lifecycleOnly = drop.data?.status === "SCHEDULED" && restJoined !== true;
   const live = useLiveDrop(dropId, { lifecycleOnly });
   const router = useRouter();
   const { hold, onBreak } = useBidRoom(dropId, deps);
@@ -182,8 +184,9 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
     !(signedIn && mine.isFetching);
   const askAgain = lobby && restSaysJoined;
   const resync = useLiveResync(dropId);
-  // REST read again on each ask: the user's own state, which says whether they are in.
-  const refetchDrop = mine.refetch;
+  // REST read again on each ask: the user's own state, which says whether they are in (not the drop's status: the
+  // socket's, F64).
+  const rereadJoined = mine.refetch;
   const [asked, setAsked] = useState(0);
   // A lobby spell that ends (the room came, or REST disagrees) puts the ladder back at its start, so a later spell (a
   // reconnect answered by a lagging replica) asks at once and gets every wait again (F12f, live-clock L1). Adjusted
@@ -200,7 +203,7 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
     const last = asked === RESYNC_WAITS_MS.length;
     const step = () => {
       if (!last) {
-        if (asked > 0) void refetchDrop();
+        if (asked > 0) void rereadJoined();
         resync();
       }
       setAsked((n) => n + 1);
@@ -208,7 +211,7 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
     if (asked === 0) return step();
     const timer = setTimeout(step, RESYNC_WAITS_MS[asked - 1]);
     return () => clearTimeout(timer);
-  }, [askAgain, asked, resync, refetchDrop]);
+  }, [askAgain, asked, resync, rereadJoined]);
   const exit = hold
     ? null
     : roomExit({

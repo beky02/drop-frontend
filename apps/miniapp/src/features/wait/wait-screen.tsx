@@ -239,7 +239,7 @@ function WaitGate({
       queryKey: dropQuery(api, dropId).queryKey,
       refetchType: "none",
     });
-  }, [changed, queryClient, api, dropId, signedIn]);
+  }, [changed, queryClient, api, dropId]);
   // A move only a fresh snapshot carries (made while the socket was cut off: the snapshot that answers the new `sub` has
   // the new start, but no `postponed` came, so no `moved`, and no `postponedFromStartAt`): read the drop again, once
   // per change, for the moved banner (F43b). A `postponed` the socket heard shows the banner itself and reads nothing
@@ -250,7 +250,7 @@ function WaitGate({
   useEffect(() => {
     if (socketStart === null || restStart === null || socketStart === restStart) return;
     void queryClient.invalidateQueries({ queryKey: dropQuery(api, dropId).queryKey });
-  }, [socketStart, restStart, queryClient, api, dropId, signedIn]);
+  }, [socketStart, restStart, queryClient, api, dropId]);
 
   // D5: the socket gives the lobby (0.13.0), or a non-player's snapshot (before B21), while REST says joined (joined
   // meanwhile): ask it again for the room, once per visit.

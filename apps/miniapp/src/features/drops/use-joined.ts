@@ -11,6 +11,16 @@ export interface Joined {
   /** Their ids; null when unknown: signed out, or the read hasn't answered or failed. */
   readonly ids: ReadonlySet<string> | null;
   /**
+   * The read listed every drop the user is in (its one page had no `nextCursor`): a drop not in `ids` is one they are
+   * not in. Otherwise only the listed ones are known (a 21st active drop is unknown, never "not joined").
+   */
+  readonly complete: boolean;
+  /**
+   * Every drop's "joined" is known: signed out (in none), or the read answered with all of them (`complete`). A failed
+   * or partial read is not: what must never count a joined drop as open (the cheapest open fee) shows nothing then.
+   */
+  readonly known: boolean;
+  /**
    * The session hasn't settled, or a signed-in user's first read is still out: what "joined" decides waits (a card's
    * Join, the cheapest open fee), so nothing shows a drop the user is in as one to join.
    */
@@ -31,25 +41,49 @@ export function useJoined(
   const mine = useQuery({ ...myDropsQuery(api, "active"), enabled: read && signedIn });
   const data = signedIn ? mine.data : undefined;
   const ids = useMemo(() => (data ? new Set(data.items.map((row) => row.dropId)) : null), [data]);
-  return { ids, pending: !settled || (signedIn && mine.isPending) };
+  const complete = data !== undefined && data.nextCursor === null;
+  return {
+    ids,
+    complete,
+    known: settled && (!signedIn || complete),
+    pending: !settled || (signedIn && mine.isPending),
+  };
+}
+
+/** Whether the user is in `drop` by their own read: true or false when it says, else the drop's own (unknown). */
+export function joinedOf<D extends { id: string; isRegistered?: boolean }>(
+  drop: D,
+  { ids, complete }: Pick<Joined, "ids" | "complete">,
+): boolean | undefined {
+  if (ids === null) return drop.isRegistered;
+  if (ids.has(drop.id)) return true;
+  return complete ? false : drop.isRegistered;
 }
 
 /** A public list with each drop's `isRegistered` put back from the user's own read (unchanged while unknown). */
 export function withJoined<P extends { items: Schemas["DropSummary"][] }>(
   page: P,
-  ids: ReadonlySet<string> | null,
+  joined: Pick<Joined, "ids" | "complete">,
 ): P {
-  if (ids === null) return page;
+  if (joined.ids === null) return page;
   return {
     ...page,
-    items: page.items.map((drop) => ({ ...drop, isRegistered: ids.has(drop.id) })),
+    items: page.items.map((drop) => ({ ...drop, isRegistered: joinedOf(drop, joined) })),
   };
 }
 
+/** One drop (Detail's) with its `isRegistered` from the user's own read (unchanged while unknown). */
+export function withJoinedDrop<D extends { id: string; isRegistered?: boolean }>(
+  drop: D,
+  joined: Pick<Joined, "ids" | "complete">,
+): D {
+  return joined.ids === null ? drop : { ...drop, isRegistered: joinedOf(drop, joined) };
+}
+
 /** `withJoined` as a list query's `select`: the cards, chips and actions read `isRegistered` as before. */
-export function useSelectJoined({ ids }: Joined) {
+export function useSelectJoined({ ids, complete }: Joined) {
   return useCallback(
-    <P extends { items: Schemas["DropSummary"][] }>(page: P) => withJoined(page, ids),
-    [ids],
+    <P extends { items: Schemas["DropSummary"][] }>(page: P) => withJoined(page, { ids, complete }),
+    [ids, complete],
   );
 }
