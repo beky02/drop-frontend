@@ -646,14 +646,14 @@ function WaitingRoom({
         {moved ? <MovedBanner startAt={startAt} serverOffsetMs={live.serverOffsetMs} /> : null}
         <section
           aria-labelledby="starts-in"
-          // Dimmed while offline (F66a): the clock keeps counting on the server's time, but nothing is heard.
+          // Offline (F66a): the clock keeps counting on the server's time, its digits dimmed (F43b's way, not opacity).
           data-stale={online ? undefined : ""}
-          className={`flex flex-col items-center gap-s-3 rounded-v2-card bg-white p-s-5 text-center ${online ? "" : "opacity-60"}`}
+          className="flex flex-col items-center gap-s-3 rounded-v2-card bg-white p-s-5 text-center"
         >
           <h2 id="starts-in" className="text-caption font-bold text-text-3">
             {t("startsIn")}
           </h2>
-          <StartBoxes startAt={startAt} serverOffsetMs={live.serverOffsetMs} />
+          <StartBoxes startAt={startAt} serverOffsetMs={live.serverOffsetMs} stale={!online} />
           <WhenLine startAt={startAt} count={count} serverOffsetMs={live.serverOffsetMs} />
         </section>
         <RoomBoundary>

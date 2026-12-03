@@ -24,6 +24,8 @@ export const WAIT_STATES = [
   "ready-error",
   "loading",
   "offline",
+  // The room loaded, then the phone lost its network: the offline banner and the countdown dimmed (F66a).
+  "went-offline",
   "not-found",
   "error",
   "replaced",
@@ -322,6 +324,17 @@ export async function reachWaitState(
       await heading();
       await expect(page.getByRole("link", { name: copy.common.back })).toBeVisible();
       await expect(page.locator("[data-waiting]")).toHaveCount(0);
+      return opened;
+    }
+    case "went-offline": {
+      const opened = await open({
+        smsOn: true,
+        messages: room(TO_START_MS, { balanceSantim: 20000 }),
+      });
+      await expect(page.locator("[data-waiting]")).toBeVisible();
+      await page.context().setOffline(true);
+      await expect(page.getByText(copy.states.offTitle)).toBeVisible();
+      await expect(page.locator('[aria-labelledby="starts-in"]')).toHaveAttribute("data-stale", "");
       return opened;
     }
     case "offline": {
