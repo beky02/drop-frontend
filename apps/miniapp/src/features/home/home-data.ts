@@ -50,7 +50,7 @@ export function useWinners({ api = appApi, session = appSession }: HomeDeps = {}
 /**
  * "Don't show on Home" (F26a AC2): `PATCH /me/preferences {homeChecklistHidden: true}` with one Idempotency-Key per
  * action, kept until it succeeds (the rate-limit retry and the error line's Try again reuse it). The card goes on the
- * server's 200 that says it is hidden (`hidden`); `/me` is invalidated then, never patched. A 200 without the field
+ * server's 200 that says it is hidden (`hidden`); its answer, the saved preferences, is written into `/me` (F57b). A 200 without the field
  * is the stored answer of a patch first sent before 0.13.29, which didn't hide it (the contract): not hidden, and the
  * next tap is a new action (F47).
  */

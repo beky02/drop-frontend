@@ -160,9 +160,9 @@ function ClaimGate({
   const refused = useSearchParams().get("refused") === "1";
   const { settled, signedIn } = useSettledSession(session);
   const enabled = settled && signedIn;
-  // Read when a claim page opens, and on a return after 30 s away, past its 2-minute lifetime; never on an interval
-  // (the owner, 3 Dec 2026: "On open only"; F57b): the team's change shows the next time the page opens.
-  const award = useQuery({ ...awardQuery(api, dropId), enabled });
+  // Read when a claim page opens, and on a return after 30 s away past its 2-minute lifetime; never on an interval (the
+  // owner, 3 Dec 2026: "On open only"; F57b): the team's change shows the next time the page opens.
+  const award = useQuery({ ...awardQuery(api, dropId), enabled, refetchOnMount: "always" });
   // The product's name and photo: the claim has none, and they never change.
   const drop = useQuery({ ...dropQuery(api, dropId, true), enabled, staleTime: Infinity });
 

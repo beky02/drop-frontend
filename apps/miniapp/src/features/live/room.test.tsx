@@ -763,8 +763,9 @@ describe("the live room from the server's state (F06a)", () => {
       const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
       mock.handlers.unshift(mock.scenario("drop:FORBIDDEN"));
       const room = await open({ mock });
-      // F57b: the drop came with its code; its re-read (marked stale here, as the socket's disagreement would) is refused.
-      act(() => void room.client.invalidateQueries({ queryKey: queryKeys.dropAll(DROP) }));
+      // F57b: the drop came with its code; here it is gone from the cache (as after a hand-over) and its read is
+      // refused, so the room has no drop data and only the page's code to exit by (review Q2).
+      act(() => void room.client.resetQueries({ queryKey: queryKeys.dropAll(DROP) }));
       await run(500); // a refused read (a coded answer) isn't retried
       expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}")).toBe(true);
       act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));

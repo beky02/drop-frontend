@@ -910,14 +910,10 @@ describe("round 1 fixes", () => {
     fake.refuse(60_000); // no socket: REST alone
     const mock = joinedMock({ registered: false });
     mock.db.drops[TV]!.status = "LIVE";
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    // F57b: the drop's status comes with its id (by-code seeds the drop's read): held, nothing is decided yet.
-    await open({ mock, delay: (path) => (path.startsWith("/drops/by-code/") ? held : undefined) });
-    await run(100);
-    expect(navigation.replace).not.toHaveBeenCalled();
-    release();
-    await run(100);
+    // F57b: the drop's status comes with its id (by-code seeds the drop's read), so the race this guarded (registration
+    // "no" before the status) can't happen on opening; what stays is the order: the started drop's room first.
+    await open({ mock });
+    await run(200);
     expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${CODE}`]]);
   });
 
@@ -998,7 +994,6 @@ describe("edge states", () => {
   it("the drop can't be read: G3 offline", async () => {
     world();
     const mock = joinedMock();
-    mock.handlers.unshift(mock.scenario("drop:NETWORK"));
     mock.handlers.unshift(mock.scenario("dropByCode:NETWORK")); // F57b: the drop's one read, by its code
     await open({ mock });
     await run(10_000);

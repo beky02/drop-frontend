@@ -174,14 +174,14 @@ export async function reachDetailState(page: Page, locale: Locale, state: Detail
       return;
     case "error":
       await openDetail(page, locale, ctx, {
-        scenarios: ["dropByCode:FORBIDDEN", "drop:FORBIDDEN"],
+        scenarios: ["dropByCode:FORBIDDEN"],
         hold: false,
       });
       await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible();
       return;
     case "offline":
       await openDetail(page, locale, ctx, {
-        scenarios: ["dropByCode:NETWORK", "drop:NETWORK"],
+        scenarios: ["dropByCode:NETWORK"],
         hold: false,
       });
       await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible();

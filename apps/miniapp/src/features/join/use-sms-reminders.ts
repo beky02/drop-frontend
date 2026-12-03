@@ -11,6 +11,7 @@ import {
   resendAfterWait,
   PREFERENCES_SCOPE,
   writeSavedPreferences,
+  isOutcomeUnknown,
 } from "@drop/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -45,6 +46,11 @@ export function useSmsReminders({
     scope: PREFERENCES_SCOPE,
     onSuccess: (saved, { as }) => {
       if (as.current()) void writeSavedPreferences(queryClient, saved);
+    },
+    // An unknown outcome may have saved it: `/me` is read again (it lives 5 min, F57b review S3).
+    onError: (error, { as }) => {
+      if (as.current() && isOutcomeUnknown(error))
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     },
   });
   const { mutate, isPending } = mutation;

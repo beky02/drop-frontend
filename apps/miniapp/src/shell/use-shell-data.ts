@@ -26,13 +26,15 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
   const me = useQuery({ ...meQuery(api), ...meBellRefetch, enabled: signedIn });
   const unread = me.data?.unreadNotifications;
   // The inbox lives 2 min (F57b); a new notice shows in the bell's count first: the inbox is read again (if it is open)
-  // or marked stale (its next opening reads it).
+  // or marked stale (its next opening reads it). So is the wallet (5 min): a refund for a drop the app doesn't follow
+  // and a demo credit each come with a notice (DROP_CANCELLED, DROP_POSTPONED, DEMO_CREDIT; review M1).
   const queryClient = useQueryClient();
   const seenUnread = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (typeof unread !== "number") return;
     if (seenUnread.current !== undefined && seenUnread.current !== unread) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notificationsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
     }
     seenUnread.current = unread;
   }, [unread, queryClient]);

@@ -1,5 +1,6 @@
 // `queryKeys` and what a hand-over removes from the cache (F02d), composed from the 13 areas' parts (F22b). Keys hold
-// every input; after a write, invalidate the key, never patch the cache. A key is added in its area's file
+// every input; after a write, invalidate the key (F57b: a preferences PATCH's answer and the socket's `you` are the
+// server's numbers and stand in for a re-read). A key is added in its area's file
 // (`queries/<area>.ts`), never here.
 import { authPart } from "./auth";
 import { awardsPart } from "./awards";

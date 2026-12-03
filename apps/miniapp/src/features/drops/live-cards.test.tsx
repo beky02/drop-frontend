@@ -184,7 +184,7 @@ describe("live cards on one connection (F26a AC4)", () => {
     expect(followed()).toEqual(IDS.slice(4, 7));
   });
 
-  it("a page hidden under 30 s keeps its cards followed: back, nothing is sent again, no new socket (F57b); hidden longer, they let go with the socket and follow again on return", async () => {
+  it("a page hidden under 30 s keeps its cards followed: back, no sub is sent again (F57b); hidden longer, they let go with the socket and follow again on return", async () => {
     screenArea.show(IDS.slice(0, 3));
     await openCards();
     const subs = () => fake.received.filter((message) => message.type === "sub").length;

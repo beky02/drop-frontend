@@ -93,14 +93,17 @@ describe("the bell's refetch (F32a AC 3)", () => {
     expect(meReads()).toBe(before + 1);
   });
 
-  it("the bell's count changing marks the inbox stale (its 2 min lifetime aside, F57b)", async () => {
+  it("the bell's count changing marks the inbox stale and reads the wallet again: a refund or a demo credit comes with a notice (F57b, review M1)", async () => {
     const app = await open();
     app.client.setQueryData(queryKeys.notifications("all"), { cached: true });
+    const walletReads = () => mock.log.filter((entry) => entry.op === "GET /wallet").length;
+    const before = walletReads();
     mock.db.notifications.find((notice) => notice.readAt === null)!.readAt =
       new Date().toISOString();
     await run(ME_REFETCH_MS); // the bell's poll reads the new count
     expect(screen.getByText("bell 1")).toBeInTheDocument();
     expect(app.client.getQueryState(queryKeys.notifications("all"))?.isInvalidated).toBe(true);
+    expect(walletReads()).toBe(before + 1); // the header's balance, read again (its 5 min aside)
   });
 
   it("the header mounting again (back on a tab from a page without it) reads nothing within /me's lifetime (F57 review Q1)", async () => {

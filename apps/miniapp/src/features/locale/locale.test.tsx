@@ -90,8 +90,8 @@ const meAnswered = (times = 1) =>
     expect(mock.log.filter((e) => e.op === "GET /me" && e.status === 200)).toHaveLength(times),
   );
 const patches = () => mock.log.filter((e) => e.op === "PATCH /me/preferences");
-/** The `/me` reads answered so far. */
-const meReads = () => mock.log.filter((e) => e.op === "GET /me" && e.status === 200).length;
+/** The `/me` reads sent so far, answered or not (review Q4). */
+const meReads = () => mock.log.filter((e) => e.op === "GET /me").length;
 
 describe("the locale from /me", () => {
   it("the server's locale wins over the cache once /me answers", async () => {

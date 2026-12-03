@@ -120,23 +120,44 @@ export const PREFERENCES_SCOPE = { id: "me-preferences" } as const;
 
 /**
  * A preferences `PATCH`'s answer is the saved preferences (the contract): written into `/me`'s cache in place of reading
- * `/me` again (F57b, the owner's "use those numbers"). A `/me` read in flight is cancelled first, so an answer from
- * before the write can't land over it. Nothing else of `/me` changes. Only the tapping identity's answer: the caller
- * checks that it is still the one on screen (a hand-over removed its cache).
+ * `/me` again (F57b, the owner's "use those numbers"), with `onboarding.checklistHidden`, which the contract defines as
+ * `preferences.homeChecklistHidden` (review C1). Only those change: the rest of `/me` keeps its age, and a mark another
+ * write left on it stays (a join's or a close's for its next reader), as does a read another write started, which is
+ * started again after the cancel that keeps an older answer from landing over this one (review M2/Q1). Only the tapping
+ * identity's answer: the caller checks that it is still the one on screen (a hand-over removed its cache).
  */
 export async function writeSavedPreferences(
   queryClient: QueryClient,
   preferences: components["schemas"]["Preferences"],
 ) {
+  const before = queryClient.getQueryState(keys.me);
+  const marked = before?.isInvalidated ?? false;
+  const reading = before?.fetchStatus === "fetching";
   await queryClient.cancelQueries({ queryKey: keys.me, exact: true });
-  queryClient.setQueryData<components["schemas"]["Me"]>(keys.me, (me) =>
-    me ? { ...me, preferences } : me,
+  const held = queryClient.getQueryState(keys.me);
+  queryClient.setQueryData<components["schemas"]["Me"]>(
+    keys.me,
+    (me) =>
+      me && {
+        ...me,
+        preferences,
+        onboarding: { ...me.onboarding, checklistHidden: preferences.homeChecklistHidden },
+      },
+    held?.dataUpdatedAt ? { updatedAt: held.dataUpdatedAt } : undefined,
   );
+  if (marked || reading) {
+    void queryClient.invalidateQueries({
+      queryKey: keys.me,
+      exact: true,
+      refetchType: reading ? "active" : "none",
+    });
+  }
 }
 
 /**
  * `PATCH /me/preferences` (one `Idempotency-Key` per user action, reused on its retries): the answer is the saved
- * preferences. The caller invalidates `/me` after it (the server is right; never patch the cache).
+ * preferences, which the caller writes into `/me` (`writeSavedPreferences`, F57b); a refusal or an unknown outcome
+ * reads `/me` again.
  */
 export function patchPreferences(
   api: ApiClient,

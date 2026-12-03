@@ -147,7 +147,10 @@ export function LiveSlotsProvider({
     const sync = () => {
       clearTimeout(away);
       if (document.visibilityState !== "hidden") return slots.setHidden(false);
-      away = setTimeout(() => slots.setHidden(true), LIVE_TIMING.hiddenCloseAfterMs);
+      // Checked again when it fires: a WebView woken from a freeze runs overdue timers before it says it's visible.
+      away = setTimeout(() => {
+        if (document.visibilityState === "hidden") slots.setHidden(true);
+      }, LIVE_TIMING.hiddenCloseAfterMs);
     };
     sync();
     document.addEventListener("visibilitychange", sync);

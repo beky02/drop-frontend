@@ -18,8 +18,8 @@ import type { Session } from "./session";
  * hand-over is the previous identity's: it doesn't ask the next one for consent (F04c K6).
  */
 export function createAppQueryClient(session: Session = appSession): QueryClient {
-  focusManager.setEventListener(returnRule());
-  /** The client the caches' handlers act on, set once it exists. */
+  focusManager.setEventListener(returnRule(Date.now, () => resumePaused(self.client)));
+  /** The client the caches' handlers and the return rule act on, set once it exists. */
   const self: { client?: QueryClient } = {};
   const onError = (error: unknown) => {
     if (!(error instanceof ApiError)) return;
@@ -54,9 +54,10 @@ export const RETURN_AFTER_MS = 30_000;
 /**
  * TanStack's focus listener with the return rule (F57b): a return to the app refetches what is past its lifetime only
  * after the page was hidden `RETURN_AFTER_MS` or more. While hidden, intervals pause as before (TanStack reads the
- * page's visibility itself); a shorter absence tells it nothing. Installed by `createAppQueryClient`.
+ * page's visibility itself). A shorter absence refetches nothing, but `onShortReturn` resumes what paused while hidden
+ * (a retry falls due while the page is hidden waits for it to show, review L1). Installed by `createAppQueryClient`.
  */
-export function returnRule(now: () => number = Date.now) {
+export function returnRule(now: () => number = Date.now, onShortReturn: () => void = () => {}) {
   return (onFocus: (focused?: boolean) => void) => {
     if (typeof window === "undefined" || typeof document === "undefined") return undefined;
     let hiddenAt: number | null = null;
@@ -69,10 +70,24 @@ export function returnRule(now: () => number = Date.now) {
       const away = now() - hiddenAt;
       hiddenAt = null;
       if (away >= RETURN_AFTER_MS) onFocus();
+      else onShortReturn();
     };
     window.addEventListener("visibilitychange", listener, false);
     return () => window.removeEventListener("visibilitychange", listener);
   };
+}
+
+/**
+ * What paused while the page was hidden goes on, as TanStack's own focus signal would resume it, but without its
+ * refetches (F57b review L1): a bid's or a join's resend (same key), a read's retry. A query's `onOnline` continues its
+ * paused retry; its refetch-on-reconnect only joins that fetch.
+ */
+function resumePaused(client: QueryClient | undefined) {
+  if (!client) return;
+  void client.resumePausedMutations();
+  for (const query of client.getQueryCache().getAll()) {
+    if (query.state.fetchStatus === "paused") query.onOnline();
+  }
 }
 
 /**

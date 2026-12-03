@@ -52,7 +52,10 @@ beforeEach(() => {
   replace.mockReset();
   push.mockReset();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  focusManager.setFocused(undefined);
+  vi.useRealTimers();
+});
 
 const SCREENS = {
   "/claim": ConfirmScreen,

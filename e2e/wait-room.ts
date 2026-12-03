@@ -325,12 +325,12 @@ export async function reachWaitState(
       return opened;
     }
     case "offline": {
-      const opened = await open({ scenarios: ["dropByCode:NETWORK", "drop:NETWORK"] });
+      const opened = await open({ scenarios: ["dropByCode:NETWORK"] });
       await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible();
       return opened;
     }
     case "error": {
-      const opened = await open({ scenarios: ["dropByCode:FORBIDDEN", "drop:FORBIDDEN"] });
+      const opened = await open({ scenarios: ["dropByCode:FORBIDDEN"] });
       await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible();
       return opened;
     }

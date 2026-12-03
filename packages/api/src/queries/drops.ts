@@ -31,8 +31,8 @@ const keys = {
    */
   result: (id: string, signedIn: boolean) => ["result", id, signedIn] as const,
   /**
-   * `GET /drops/by-code/{code}` (F25), read without a token: only the drop's id is used (the page then reads it by id),
-   * so one answer serves everyone. `code` is normalised (`normalizeDropCode`).
+   * `GET /drops/by-code/{code}` (F25): with `signedIn` it carries the session's token and its answer seeds the drop's
+   * own read for that session (F57b); without, one answer serves everyone. `code` is normalised (`normalizeDropCode`).
    */
   byCode: (code: string, signedIn = false) => ["drop-code", code, signedIn] as const,
 };

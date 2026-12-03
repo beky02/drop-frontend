@@ -16,9 +16,10 @@ const keys = {
 };
 
 /**
- * The wallet's lifetime outside drops (F57b, the owner's stance: 5 min). Demo money moves only through the user's own
- * joins and bids or a cancel's refund, and each has an answer or a live event that invalidates it; inside a drop the
- * socket's `you` carries the balance.
+ * The wallet's lifetime outside drops (F57b, the owner's stance: 5 min). The user's own joins, bids and top-ups invalidate
+ * it with their answers; inside a drop the socket's `you` carries the balance, and a followed drop's cancel or postpone
+ * reads it. Money the app isn't watching (a refund for a drop it doesn't follow, a demo credit) comes with a notice:
+ * the bell's count changing reads it again (`useShellAccount`, review M1), so it shows within the bell's 60 s.
  */
 export const WALLET_STALE_MS = 5 * 60_000;
 
