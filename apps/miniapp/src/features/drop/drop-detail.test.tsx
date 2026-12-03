@@ -43,6 +43,8 @@ const { galaxy, lgTv } = FIXTURE_IDS;
 beforeEach(() => {
   // The join keys and their open sends live in sessionStorage (they outlive a reload): one test's must not reach the next.
   window.sessionStorage.clear();
+  // Nor a sheet's own history entry (F58): each test starts on an entry the app didn't stack.
+  window.history.replaceState(null, "", "/");
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 27, 9, 0, 0));
   fake = createFakeLive();
@@ -376,10 +378,12 @@ describe("Detail's join sheet (F27b)", () => {
 
   it("JOIN_CLOSED: the sheet closes (the page follows the drop read again)", async () => {
     const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
+    const closing = vi.spyOn(window.history, "replaceState");
     room.use("join:JOIN_CLOSED", { once: true });
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(500);
-    expect(replace).toHaveBeenCalledWith(expect.not.stringContaining("sheet="), { scroll: false });
+    // Closed as phone Back would (F58): here an entry nothing was stacked under, so the sheet leaves the URL in place.
+    expect(closing).toHaveBeenLastCalledWith({}, "", expect.not.stringContaining("sheet="));
   });
 });
 

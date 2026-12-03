@@ -49,7 +49,14 @@ import {
 } from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
-import { BackLink, dropSheetFromUrl } from "../../lib/back";
+import {
+  BackLink,
+  closeSheet,
+  dropSheetFromUrl,
+  onSheetEntry,
+  pushSheet,
+  stackSheet,
+} from "../../lib/back";
 import { isFreeEntry } from "../join/entry-label";
 import { DropLookupError } from "../../components/drop-lookup-error";
 
@@ -206,6 +213,37 @@ function Detail({
     joinClosed,
   });
   const joinable = bar.kind === "join" || bar.kind === "joinLive" || bar.kind === "low";
+  /** The sheet the page draws (`?sheet=join` on a drop you can't join, or share without a link, draws none). */
+  const drawn: Sheet =
+    sheet === "join"
+      ? joinable
+        ? sheet
+        : null
+      : sheet === "share"
+        ? shareLink
+          ? sheet
+          : null
+        : sheet;
+  // Whatever closed the sheet (✕, the backdrop, Escape, phone Back: a Back never calls onClose), an unconfirmed join no
+  // longer goes on by itself and its refusal goes with it (review Q6; F58). The URL's sheet, not the drawn one: a join
+  // the re-read confirms stops drawing the sheet (the drop is joined) and must still go on. Adjusted as the page renders,
+  // so no render shows a closed sheet over an unconfirmed join.
+  const [lastSheet, setLastSheet] = useState(sheet);
+  if (lastSheet !== sheet) {
+    setLastSheet(sheet);
+    if (sheet === null) {
+      setUnconfirmed(false);
+      setRefusal(null);
+    }
+  }
+  // A sheet that arrived in the URL (a card's Join link, the room's, a reload, a link opened first) is stacked over
+  // Detail without it, so phone Back closes it (F58). A tick later: on a first load Next patches the history in an
+  // ancestor's effect, after this one.
+  useEffect(() => {
+    if (drawn === null) return;
+    const timer = window.setTimeout(() => stackSheet(window), 0);
+    return () => window.clearTimeout(timer);
+  }, [drawn]);
   const links = useMemo(
     () => ({
       // Every link by the drop's code (F41).
@@ -219,22 +257,29 @@ function Detail({
     [drop],
   );
 
+  /**
+   * Opens a sheet as its own entry over Detail, or closes it as phone Back would (F58, the owner: "Yes, close the
+   * sheet"); the reset an unconfirmed join needs runs for any close (above).
+   */
   const setSheet = (next: Sheet) => {
-    // The sheet closed: an unconfirmed join no longer goes on by itself later (review Q6); the bar shows the drop.
-    if (!next) setUnconfirmed(false);
-    const query = new URLSearchParams(params.toString());
-    if (next) query.set("sheet", next);
-    else query.delete("sheet");
-    router.replace(`/drop/?${query.toString()}`, { scroll: false });
+    if (next) {
+      pushSheet(next);
+      return;
+    }
+    // At once on ✕ (review Q6), before the Back lands; a phone Back gets the same reset as the URL changes (above).
+    setUnconfirmed(false);
+    setRefusal(null);
+    closeSheet();
   };
 
   /**
-   * After the server said the user is in: a live drop's room with the join toast, else You're in (C4, F27c). The join
-   * sheet leaves the URL first, so Back from there lands on Detail without it (F40).
+   * After the server said the user is in: a live drop's room with the join toast, else You're in (C4, F27c). On the join
+   * sheet's own entry it is replaced, so Back from there lands on Detail without the sheet, never a second Detail (F40,
+   * F58); an answer that comes after a Back closed the sheet goes on from Detail (a push, as before).
    */
   const goOn = (entryPaidSantim: number) => {
-    dropSheetFromUrl();
-    if (drop.status === "LIVE") {
+    const target = drop.status === "LIVE" ? links.live : links.joined;
+    if (drop.status === "LIVE")
       push({
         title: join_("sheet.toastTitle"),
         body: isFreeEntry(entryPaidSantim)
@@ -242,9 +287,11 @@ function Detail({
           : join_("sheet.toastBody", { entry: etb(entryPaidSantim) }),
         tone: "success",
       });
-      router.push(links.live);
+    if (onSheetEntry()) {
+      router.replace(target);
     } else {
-      router.push(links.joined);
+      dropSheetFromUrl();
+      router.push(target);
     }
   };
 
@@ -406,10 +453,7 @@ function Detail({
       {joinable ? (
         <JoinSheet
           open={sheet === "join"}
-          onClose={() => {
-            setRefusal(null);
-            setSheet(null);
-          }}
+          onClose={() => setSheet(null)}
           drop={drop}
           mode={drop.status === "LIVE" ? "live" : "pay"}
           balanceSantim={balance}

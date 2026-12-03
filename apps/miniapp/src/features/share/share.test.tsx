@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { useToasts } from "../../state/toasts";
 import { renderLiveRoom, serve } from "../../test/live-room";
+import { onSheetEntry } from "../../lib/back";
 import { DropDetailRoute } from "../drop/drop-detail";
 
 let search = new URLSearchParams();
@@ -194,9 +195,9 @@ describe("G6 the share sheet (F31 AC 4)", () => {
     const button = shareButton();
     expect(button).not.toBeNull();
     fireEvent.click(button!);
-    expect(replace).toHaveBeenLastCalledWith(`/drop/?code=${dropCode(lgTv)}&sheet=share`, {
-      scroll: false,
-    });
+    // Its own history entry over Detail (F58): phone Back closes it.
+    expect(new URLSearchParams(window.location.search).get("sheet")).toBe("share");
+    expect(onSheetEntry()).toBe(true);
     view.unmount();
     const signedOutOpen = await open(`code=${dropCode(lgTv)}&sheet=share`, () => {}, true);
     expect(sheet().querySelector("[data-sharer]")).toBeNull();
