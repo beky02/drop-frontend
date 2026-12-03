@@ -44,10 +44,12 @@ export const MY_DROPS_STALE_MS = 30_000;
  * interval per observer, so a policy on `meQuery` itself would poll once per reader (review Q1). The cache is shared:
  * every other reader shows what the bell's reads bring. A return reads it again once it is older than 10 s (F57): a
  * copy younger than that is the answer a focus read would bring. The staleness is per reader, so screens keep 60 s.
+ * The header mounts again on every return to a tab: that reads nothing unless `/me` was marked stale (review Q1).
  */
 export const meBellRefetch = {
   staleTime: ME_FOCUS_STALE_MS,
   refetchOnWindowFocus: true,
+  refetchOnMount: (query: { state: { isInvalidated: boolean } }) => query.state.isInvalidated,
   refetchInterval: ME_REFETCH_MS,
 } as const;
 

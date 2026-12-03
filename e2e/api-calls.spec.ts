@@ -25,7 +25,13 @@ type Counts = Record<string, number>;
  * Each journey's budget: at most this many calls per operation (an operation not named: none), and in total. The
  * counts after F57's lifetimes, with no slack beyond what a journey's own timing can move.
  */
-const BUDGETS: Record<string, { total: number; ops: Counts }> = {
+/**
+ * A read that falls due by time alone during a slow run (its lifetime passed since the journey's reads were made) is
+ * allowed on top of the budget: the wallet after 10 s, the drop lists and My drops after 30 s (the plan's table).
+ */
+type Due = { afterMs: number; ops: Counts };
+
+const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
   // A cold start reads what Home shows, once each (main: the same 9; the session's sign-in and the cards' socket).
   "a-cold-home": {
     total: 9,
@@ -45,7 +51,11 @@ const BUDGETS: Record<string, { total: number; ops: Counts }> = {
     ops: { "GET /config": 1, "GET /drops": 2, "GET /winners": 1 },
   },
   // Main: 9. The tabs reuse Home's reads within their lifetimes; Winners' pages are their own key (plan D10).
-  "b-tabs": { total: 2, ops: { "GET /winners": 1, "POST /live/ticket": 1 } },
+  "b-tabs": {
+    total: 2,
+    ops: { "GET /winners": 1, "POST /live/ticket": 1 },
+    due: [{ afterMs: 10_000, ops: { "GET /wallet": 1 } }],
+  },
   // Main: 20. You're in and the waiting room each read the user's state once for themselves (money M1, plan D9).
   "c-join": {
     total: 15,
@@ -67,6 +77,7 @@ const BUDGETS: Record<string, { total: number; ops: Counts }> = {
   "e-hidden-home": {
     total: 3,
     ops: { "GET /me": 1, "GET /wallet": 1, "POST /live/ticket": 1 },
+    due: [{ afterMs: 30_000, ops: { "GET /drops": 2, "GET /me/drops": 1 } }],
   },
   // Main: 5. The socket stayed open (closed only after 30 s hidden) and owns the room's state.
   "e-hidden-room": { total: 0, ops: {} },
@@ -80,8 +91,15 @@ async function mark(page: Page) {
   return page.evaluate(() => window.__dropMocks!.log.length);
 }
 
-/** The page has settled: no API call for `quietMs` (the log's length unchanged), within `maxMs`. */
-async function settle(page: Page, quietMs = 1_500, maxMs = 20_000) {
+/** How long the page must make no API call to count as settled. */
+const QUIET_MS = 1_500;
+
+/**
+ * The page has settled: no API call for `quietMs` (the log's length unchanged). Returns when its last call was made
+ * (at least `quietMs` ago). A page that never goes quiet within `maxMs` fails the journey: a count over part of its
+ * activity would prove nothing.
+ */
+async function settle(page: Page, quietMs = QUIET_MS, maxMs = 20_000): Promise<number> {
   const start = Date.now();
   let length = await mark(page);
   let since = Date.now();
@@ -91,8 +109,9 @@ async function settle(page: Page, quietMs = 1_500, maxMs = 20_000) {
     if (now !== length) {
       length = now;
       since = Date.now();
-    } else if (Date.now() - since >= quietMs) return;
+    } else if (Date.now() - since >= quietMs) return since;
   }
+  throw new Error(`the page made API calls for ${maxMs} ms without a ${quietMs} ms pause`);
 }
 
 /** The calls since `from`, by operation. */
@@ -106,15 +125,28 @@ async function countsSince(page: Page, from: number): Promise<Counts> {
   return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-/** Logs the journey's counts (the report's table) and holds them to its budget. */
-function withinBudget(journey: string, counts: Counts) {
+/**
+ * Logs the journey's counts (the report's table) and holds them to its budget. `readsAt`: when the reads the journey
+ * relies on were made (its starting point's last call), for the reads that fall due by time (`Due`).
+ */
+function withinBudget(journey: string, counts: Counts, readsAt?: number) {
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   console.log(`API-CALLS ${journey} ${JSON.stringify({ total, ...counts })}`);
   const budget = BUDGETS[journey];
   if (!budget || process.env.API_CALLS_RECORD === "1") return;
-  const over = Object.entries(counts).filter(([op, n]) => n > (budget.ops[op] ?? 0));
-  expect(over, `${journey}: over budget per endpoint`).toEqual([]);
-  expect(total, `${journey}: total`).toBeLessThanOrEqual(budget.total);
+  const allowed: Counts = { ...budget.ops };
+  let allowedTotal = budget.total;
+  const elapsed = readsAt === undefined ? 0 : Date.now() - readsAt;
+  for (const due of budget.due ?? []) {
+    if (elapsed < due.afterMs) continue;
+    for (const [op, n] of Object.entries(due.ops)) {
+      allowed[op] = (allowed[op] ?? 0) + n;
+      allowedTotal += n;
+    }
+  }
+  const over = Object.entries(counts).filter(([op, n]) => n > (allowed[op] ?? 0));
+  expect(over, `${journey}: over budget per endpoint (${elapsed} ms since its reads)`).toEqual([]);
+  expect(total, `${journey}: total`).toBeLessThanOrEqual(allowedTotal);
 }
 
 /**
@@ -180,7 +212,7 @@ test.describe("the call budget per journey (F57)", () => {
     await fakeLive(request, scopeFor(testInfo)).reset();
     await page.goto("/");
     await homeShown(page);
-    await settle(page);
+    const readsAt = await settle(page);
     const from = await mark(page);
     for (const [label, path] of [
       [copy.common.navDrops, /\/drops\/$/],
@@ -192,7 +224,7 @@ test.describe("the call budget per journey (F57)", () => {
       await expect(page).toHaveURL(path);
       await settle(page, 1_000);
     }
-    withinBudget("b-tabs", await countsSince(page, from));
+    withinBudget("b-tabs", await countsSince(page, from), readsAt);
   });
 
   test("(c) Detail → join → You're in → waiting room", async ({ page, request }, testInfo) => {
@@ -255,12 +287,7 @@ test.describe("the call budget per journey (F57)", () => {
           ),
         )
         .toHaveLength(n - 4);
-      await expect(
-        page
-          .getByRole("status")
-          .filter({ hasText: `#${n}` })
-          .first(),
-      ).toBeVisible();
+      // The server's own messages for the bid, as soon as its 201 is out (within the app's ~1 s wait for the `you`).
       spent += ladder[n - 1]!;
       const at = (Date.now() - story.startedAtMs) / 1000;
       seq += 1; // the user's (even)
@@ -274,10 +301,25 @@ test.describe("the call budget per journey (F57)", () => {
           nextFeeSantim: ladder[n]!,
         }),
       );
+      await expect(
+        page
+          .getByRole("status")
+          .filter({ hasText: `#${n}` })
+          .first(),
+      ).toBeVisible();
       await expect(bar(page)).toHaveAttribute("data-state", "leading");
-      // Meron_19 bids back: the mock and the socket agree.
-      await page.evaluate((drop) => (window.__dropMocks!.db.leaders[drop] = "Meron_19"), LIVE_DROP);
+      // Meron_19 bids back: the mock and the socket agree, his bid in the mock's feed too, so the mock's next 201 has
+      // the socket's next seq (review Q4).
       seq += 1;
+      await page.evaluate(
+        ({ drop, seq }) => {
+          const db = window.__dropMocks!.db;
+          db.leaders[drop] = "Meron_19";
+          const feed = db.bids[drop]!;
+          feed.push({ ...feed.at(-1)!, seq, handle: "Meron_19" });
+        },
+        { drop: LIVE_DROP, seq },
+      );
       await live.push(
         story.bid(seq, at + 1, { handle: "Meron_19" }),
         story.you(seq, at + 1, {
@@ -300,13 +342,13 @@ test.describe("the call budget per journey (F57)", () => {
     await fakeLive(request, scopeFor(testInfo)).reset();
     await page.goto("/");
     await homeShown(page);
-    await settle(page);
+    const readsAt = await settle(page);
     const from = await mark(page);
     await setHidden(page, true);
     await page.waitForTimeout(20_000);
     await setHidden(page, false);
     await settle(page);
-    withinBudget("e-hidden-home", await countsSince(page, from));
+    withinBudget("e-hidden-home", await countsSince(page, from), readsAt);
   });
 
   test("(e) hidden 20 s and back, in the live room", async ({ page, request }, testInfo) => {

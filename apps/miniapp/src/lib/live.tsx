@@ -37,6 +37,16 @@ const loadValidator = DEV_TOOLS
   ? () => import("@drop/live/validate").then((m) => m.createSchemaValidator())
   : undefined;
 
+/**
+ * A read the live socket owns while a screen follows the drop (the room, the waiting room; F57, the PM's rule 1): not
+ * read again on a return or a reconnect, because the socket's snapshot and `you` bring the server's state then, and
+ * the store reads REST when no `you` comes.
+ */
+export const SOCKET_OWNED_READ = {
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+} as const;
+
 /** Per drop, at most one refetch of the user's state this often (D8): a hot final phase can resync ~5 times a second. */
 export const REFETCH_EVERY_MS = 2500;
 
@@ -46,6 +56,9 @@ export const REFETCH_EVERY_MS = 2500;
  * of the user's bids (it can even come first).
  */
 export const YOU_WAIT_MS = 1000;
+
+/** The statuses a closed drop's snapshot carries (ws `closed`'s ends). */
+const CLOSED_STATUSES: ReadonlySet<string> = new Set(["CLOSED", "AWARDED", "NO_WINNER"]);
 
 /** After a cancel or postpone, the refetch waits a random delay below this (contract 0.6.0: 0–2 s). */
 export const ENDED_REFETCH_SPREAD_MS = 2000;
@@ -114,6 +127,13 @@ export function createAppLive({
   const ended = new Set<string>();
   /** Drops the socket said the user is in (a snapshot's `isRegistered`): their close changes the user's lists (F57). */
   const joined = new Set<string>();
+  /** Joined drops whose close has marked the user's lists: once each, from the event or a resync's snapshot. */
+  const closed = new Set<string>();
+  function markClosed(dropId: string) {
+    if (closed.has(dropId)) return;
+    closed.add(dropId);
+    refetch(dropId, "closed");
+  }
   /** The waits for a `you`; a hand-over drops them (the next identity's own snapshots start their own). */
   const youTimers = new Set<ReturnType<typeof setTimeout>>();
   /** After `YOU_WAIT_MS`: whether the drop's `you` (at `seq` or later) is on the phone. */
@@ -182,6 +202,8 @@ export function createAppLive({
           return refetchEnded(dropId);
         }
         if (snapshot.isRegistered) joined.add(dropId);
+        // A close the event didn't bring (it came during a resync): the user's lists moved all the same (review L1).
+        if (snapshot.isRegistered && CLOSED_STATUSES.has(snapshot.status)) markClosed(dropId);
         // Only a drop the user is in: an ended drop's public snapshot (a card's, a result's) moves nothing of theirs (F57).
         if (!snapshot.isRegistered) return;
         // A `you` already here (it can overtake the snapshot) or one within `YOU_WAIT_MS`: the server's numbers.
@@ -194,7 +216,7 @@ export function createAppLive({
       },
       onEnd: (dropId, end) => {
         if (end.type === "cancelled" || end.type === "postponed") refetchEnded(dropId);
-        else if (end.type === "closed" && joined.has(dropId)) refetch(dropId, "closed");
+        else if (end.type === "closed" && joined.has(dropId)) markClosed(dropId);
       },
       // The session layer owns a refusal (D4): its fetch already refreshed a 401; there is no screen for a 403 yet.
       onTicketError: (problem: ApiProblem) =>
@@ -227,6 +249,7 @@ export function createAppLive({
     lastRefetch.clear();
     ended.clear();
     joined.clear();
+    closed.clear();
     for (const listener of [...listeners]) listener();
   }
 

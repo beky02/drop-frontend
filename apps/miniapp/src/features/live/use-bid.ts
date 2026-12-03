@@ -321,8 +321,13 @@ export function useBid(dropId: string, deps: BidDeps) {
     // anything else reads them now (F57). The rest is marked stale for when it next shows.
     onSettled: (result) => {
       const userState = [queryKeys.dropMe(dropId), queryKeys.wallet];
-      if (result && live) live.expectYou(dropId, result.accepted.seq);
-      else for (const queryKey of userState) void queryClient.invalidateQueries({ queryKey });
+      if (result && live) {
+        // The 201 says both changed: marked stale at once, so a screen that opens now reads them (review M1), while
+        // the room shows its `you` and nothing is read unless no `you` comes.
+        for (const queryKey of userState)
+          void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+        live.expectYou(dropId, result.accepted.seq);
+      } else for (const queryKey of userState) void queryClient.invalidateQueries({ queryKey });
       for (const queryKey of [queryKeys.myDropsRoot, queryKeys.bidPagesAll(dropId)]) {
         void queryClient.invalidateQueries({ queryKey });
       }

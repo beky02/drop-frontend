@@ -400,12 +400,15 @@ describe("each read's lifetime, in its own options (F57 AC 1: docs/tasks/F57/pla
     expect(staleTime).toBe(expected);
   });
 
-  it("the bell (the shell's /me reader): read on a return past 10 s, not always, and every 60 s", () => {
+  it("the bell (the shell's /me reader): read on a return past 10 s, not always, and every 60 s; its header mounting again reads only a /me marked stale", () => {
     expect(meBellRefetch).toEqual({
       staleTime: 10 * S,
       refetchOnWindowFocus: true,
+      refetchOnMount: expect.any(Function),
       refetchInterval: 60 * S,
     });
+    expect(meBellRefetch.refetchOnMount({ state: { isInvalidated: false } })).toBe(false);
+    expect(meBellRefetch.refetchOnMount({ state: { isInvalidated: true } })).toBe(true);
   });
 
   it('no read refetches on a return however fresh (no "always")', () => {

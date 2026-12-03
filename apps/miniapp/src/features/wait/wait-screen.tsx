@@ -39,6 +39,7 @@ import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import { reloadPage } from "../../lib/reload";
+import { SOCKET_OWNED_READ } from "../../lib/live";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useRetryWhenOnline } from "../../lib/use-retry-when-online";
@@ -162,7 +163,7 @@ function WaitGate({
   const drop = useQuery({
     ...dropQuery(api, dropId, signedIn),
     enabled: settled,
-    refetchOnWindowFocus: false,
+    ...SOCKET_OWNED_READ,
   });
   // Both read on opening, whatever the cache holds: REST's word counts only once it answered for this page (money M1
   // below), so their lifetimes (F57) count only from an answer read here. Not on a return: the socket's `you` owns the
@@ -173,14 +174,14 @@ function WaitGate({
     ...dropMeQuery(api, dropId),
     enabled: signedIn,
     staleTime: dropMeHereStale,
-    refetchOnWindowFocus: false,
+    ...SOCKET_OWNED_READ,
   });
   // The wallet goes out with the drop's read, not after it (perf P3); useRoomUser reads it from the cache.
   useQuery({
     ...walletQuery(api),
     enabled: signedIn,
     staleTime: walletHereStale,
-    refetchOnWindowFocus: false,
+    ...SOCKET_OWNED_READ,
   });
   // REST says SCHEDULED and not registered: that `sub` gets lifecycle messages only (0.13.0), no snapshot to wait for.
   const dropMeHere = useAnsweredHere(queryKeys.dropMe(dropId));

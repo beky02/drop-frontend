@@ -52,7 +52,7 @@ function PlainReader({ api }: { api: ApiClient }) {
 }
 
 async function open({ signedIn = true, bell = true } = {}) {
-  await renderLiveRoom(fake, {
+  const app = await renderLiveRoom(fake, {
     mock,
     mocked: true,
     copy: PAGE_MESSAGES.notifications,
@@ -62,6 +62,7 @@ async function open({ signedIn = true, bell = true } = {}) {
     route: (deps) => <Probe api={deps.api} session={deps.session} bell={bell} />,
   });
   await run(300);
+  return app;
 }
 
 describe("the bell's refetch (F32a AC 3)", () => {
@@ -90,6 +91,15 @@ describe("the bell's refetch (F32a AC 3)", () => {
     act(() => focusManager.setFocused(true));
     await run(300);
     expect(meReads()).toBe(before + 1);
+  });
+
+  it("the header mounting again (back on a tab from a page without it) reads nothing within /me's lifetime (F57 review Q1)", async () => {
+    const app = await open();
+    const before = meReads();
+    await run(15_000); // past the bell's 10 s, inside a screen's 60 s
+    app.remount();
+    await run(300);
+    expect(meReads()).toBe(before);
   });
 
   it("only the bell polls: a page without it (the live room, LocaleSync) reads /me once, never every minute (review Q1; a focus still reads a stale query, as every query does)", async () => {

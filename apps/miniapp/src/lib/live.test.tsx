@@ -266,8 +266,9 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     await run(500);
     second.session.publish("signing-in", { handOver: true });
     await run(5000);
-    // The cancel's, due at 2.1 s, went with the old identity (and so did the snapshot's wait for a `you`).
-    expect(second.refetch.mock.calls.filter(([, why]) => why === "ended")).toEqual([]);
+    // The cancel's, due at 2.1 s, went with the old identity, and so did the snapshot's wait for a `you` (due at 1 s):
+    // nothing at all for the next identity (review Q3).
+    expect(second.refetch).not.toHaveBeenCalled();
   });
 
   it("a postponed drop refetches at once too (review Q4)", async () => {
@@ -421,6 +422,76 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       [DROP, "closed"],
       [DROP, "you"],
     ]);
+  });
+
+  it("a close learned from a resync's snapshot (its event lost meanwhile) marks the lists too, once (review L1)", async () => {
+    const { live, refetch, story } = setup();
+    fake.play({
+      name: "closed during a resync",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200), story.you(3410, 2200)] },
+        {
+          delayMs: 300,
+          messages: [
+            story.snapshot(3415, 2215, {
+              status: "AWARDED",
+              deadlineAt: story.at(2215),
+              nextPhaseAt: null,
+            }),
+            story.you(3415, 2215),
+          ],
+        },
+      ],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.bid(3415, 2215)] }, // a gap: resubscribe
+        { afterMs: 100, do: "send", messages: [story.closed(3415, 2215, "Meron_19")] }, // ignored while resyncing
+      ],
+    });
+    const view = follow(live);
+    await run(YOU_WAIT_MS + 1000);
+    expect(view().status).toBe("AWARDED");
+    expect(view().end).toBeNull(); // the event never applied, so no onEnd
+    expect(refetch.mock.calls.filter(([, why]) => why === "closed")).toEqual([[DROP, "closed"]]);
+  });
+
+  it("expectYou after the user's 201: a you at its seq or later stands in; an older one or none reads; a hand-over drops the wait", async () => {
+    const session = fakeSession("signed-in");
+    const { live, refetch, story } = setup({ session });
+    fake.play({
+      name: "a you held",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200), story.you(3410, 2200)] }],
+      steps: [],
+    });
+    follow(live);
+    await run(YOU_WAIT_MS + 100);
+    refetch.mockClear();
+    live.expectYou(DROP, 3410); // the held `you` is at the 201's seq
+    live.expectYou(DROP, 3412); // a 201 the held `you` doesn't count yet, and no newer one comes
+    await run(YOU_WAIT_MS);
+    expect(refetch.mock.calls).toEqual([
+      [DROP, "you"],
+      [DROP, "noYou"],
+    ]);
+    refetch.mockClear();
+    live.expectYou(DROP, 3412);
+    await run(YOU_WAIT_MS / 2);
+    session.publish("signing-in", { handOver: true });
+    await run(YOU_WAIT_MS);
+    expect(refetch).not.toHaveBeenCalled();
+  });
+
+  it("refetchUserState after a you came: the drop's /me and the wallet only marked stale, nothing read or patched", () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const set = vi.spyOn(queryClient, "setQueryData");
+    refetchUserState(queryClient)(DROP, "you");
+    expect(invalidate.mock.calls).toEqual([
+      [{ queryKey: queryKeys.dropMe(DROP), refetchType: "none" }],
+      [{ queryKey: queryKeys.wallet, refetchType: "none" }],
+    ]);
+    expect(set).not.toHaveBeenCalled();
   });
 
   it("refetchUserState after a close: My drops invalidated, /me marked stale (read by its next reader), the money untouched", () => {

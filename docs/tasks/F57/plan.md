@@ -125,6 +125,7 @@ to visible), which reads only past the lifetime.
 | `GET /awards/{id}` | `award`,id | the call desk, the user's claim writes | the claim's poll; writes invalidate | 30 s `AWARD_STALE_MS` | past 30 s | was 0 |
 | `GET /public/hash/daily/{date}` | `dailyRoot`,date | never once published | — | ∞ once loaded | never | kept |
 | `GET /handles/check` | `handleCheck` | others take names | lifetime | 30 s | — | kept |
+| `GET /handles/suggest` | (a fetch on tap, sign-up) | — | the tap | — | — | kept |
 | `GET /wallet/topups/{orderId}` | (a fetch) | the payment | the order's poll (phase 2, hidden) | — | — | kept |
 | `GET /drops/{id}/share` | (a fetch on tap) | — | the tap | — | — | kept |
 | `POST /live/ticket` | (the live client) | per socket | a socket per page that follows a live drop | — | 30 s hidden closes it (client) | Detail of a final drop follows none (D9) |
@@ -161,8 +162,9 @@ None: nothing a user sees changes (`touches_ui: false`). The existing screens' e
 
 ## Files
 - `packages/api/src/query-client.ts`: the shared default.
-- `packages/api/src/queries/{config,me,wallet,drops,join,bids,winners,awards,notifications}.ts`: lifetimes, the bell,
-  the ledger key, `myDropsRoot`; `queries.test.ts` / area tests: their rows.
+- `packages/api/src/queries/{me,wallet,join,bids,winners,awards,notifications}.ts`: lifetimes, the bell, the ledger
+  key, `myDropsRoot`, `bidPagesAll` (`config.ts` and `drops.ts` unchanged: D8 keeps their lifetimes);
+  `packages/api/src/index.ts` (exports `DEFAULT_STALE_MS`); `queries.test.ts`: the lifetimes and the key rows.
 - `apps/miniapp/src/lib/live.tsx` (+ `live.test.tsx`): D5.
 - `apps/miniapp/src/shell/use-shell-data.ts`: the bell's own lifetime, no override.
 - `apps/miniapp/src/features/join/use-join.ts`, `features/live/use-bid.ts` (+ their tests): D6.
@@ -173,9 +175,14 @@ None: nothing a user sees changes (`touches_ui: false`). The existing screens' e
 - After F58 merged: `features/join/joined-screen.tsx`, `features/drop/drop-detail.tsx` (D9).
 - `features/live/use-room-user.ts`, `features/claim/use-claim-writes.ts`, `features/help/use-report-drop.ts` (owned
   `use-*.ts`): D13, D6, D9.
-- **Outside `owns`:** `apps/miniapp/src/lib/use-read-here.ts` (new, D9's lifetime that counts only answers read here)
-  and `apps/miniapp/src/test/live-room.tsx` (the test harness now wires the app's hand-over rule, as Providers does:
-  with lifetimes a remount no longer re-reads the previous identity's data on its own).
+- **Outside `owns`:** `apps/miniapp/src/lib/use-read-here.ts` (new, D9's lifetime that counts only answers read here);
+  `apps/miniapp/src/test/live-room.tsx` (the test harness now wires the app's hand-over rule, as Providers does: with
+  lifetimes a remount no longer re-reads the previous identity's data on its own); `features/drop/drop-detail.tsx`
+  (not a `*-screen.tsx`: which drops Detail follows, D9; F58's file, merged first); `e2e/me.spec.ts` (the demo-low
+  screen holds every request: the shell reads the wallet at boot) and `e2e/live-backend.smoke.ts` (F54's step finds
+  its moved card on the Drops tab: Home shows only the soonest few, and another run's drops filled them).
+- New tests: `lib/query-lifetimes.test.tsx`; additions in `lib/live.test.tsx`, `features/live/room-bid.test.tsx`,
+  `features/claim/claim.test.tsx`, `features/join/join.test.tsx`, `features/notifications/me-refetch.test.tsx`.
 - `e2e/api-calls.spec.ts` (new).
 - `docs/tasks/F57/{spec,plan,report}.md`.
 

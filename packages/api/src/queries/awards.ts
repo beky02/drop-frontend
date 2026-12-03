@@ -15,14 +15,14 @@ const keys = {
 /** `awards`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const awardsPart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
+/** A claim's lifetime (F57): the claim screen polls the call desk's changes, and the claim writes invalidate it. */
+export const AWARD_STALE_MS = 30_000;
+
 /**
  * H4–H6 and G7's claim (`GET /awards/{dropId}`, a session only): its status, the recipient's name, the contact phone, the calls,
  * the agreed slot and the deadline. Only the winner gets an answer; everyone else 403 FORBIDDEN (contract 0.11.0), also
  * for a drop without an award or an unknown id. After a claim or callback write, invalidate it: never patch it.
  */
-/** A claim's lifetime (F57): the claim screen polls the call desk's changes, and the claim writes invalidate it. */
-export const AWARD_STALE_MS = 30_000;
-
 export function awardQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: keys.award(id),

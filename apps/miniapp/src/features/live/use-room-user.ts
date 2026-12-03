@@ -4,6 +4,7 @@ import { dropMeQuery, meQuery, walletQuery, type ApiClient } from "@drop/api";
 import type { LiveDrop } from "@drop/live";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { SOCKET_OWNED_READ } from "../../lib/live";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { userStateOf, type LastYou, type RestUserState, type UserState } from "./user-state";
@@ -31,12 +32,8 @@ export function useRoomUser(
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
   // While the room (or the waiting room) follows the drop, the socket's `you` owns the user's state in it (F57, the
   // owner's yes): REST isn't read again on a return; the live store reads it when no `you` comes.
-  const dropMe = useQuery({
-    ...dropMeQuery(api, dropId),
-    enabled: signedIn,
-    refetchOnWindowFocus: false,
-  });
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, refetchOnWindowFocus: false });
+  const dropMe = useQuery({ ...dropMeQuery(api, dropId), enabled: signedIn, ...SOCKET_OWNED_READ });
+  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, ...SOCKET_OWNED_READ });
 
   // The last `you`, and the newest REST answer it has seen: only answers after it can be newer.
   const [last, setLast] = useState<LastYou | null>(null);
