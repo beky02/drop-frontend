@@ -56,6 +56,7 @@ import { GetReady, type CoverState } from "./components/get-ready";
 import { StartBoxes, useToStart } from "./components/start-boxes";
 import { waitLeaveFor } from "./leave-for";
 import { readiness } from "./readiness";
+import { useOnline, WaitOffline } from "./wait-offline";
 import { BackLink } from "../../lib/back";
 import { DropLookupError } from "../../components/drop-lookup-error";
 
@@ -480,8 +481,19 @@ function NotFound({ focusTitle = false }: { focusTitle?: boolean }) {
   );
 }
 
-/** "Starts in m:ss" on the disabled button, on the same countdown as the boxes (days first from one day). */
-function StartsIn({ startAt, serverOffsetMs }: { startAt: string; serverOffsetMs: number | null }) {
+/**
+ * "Starts in m:ss" on the disabled button, on the same countdown as the boxes (days first from one day). Offline it is
+ * dimmed as the boxes are, by weight: the disabled button keeps its colour (review D2).
+ */
+function StartsIn({
+  startAt,
+  serverOffsetMs,
+  stale = false,
+}: {
+  startAt: string;
+  serverOffsetMs: number | null;
+  stale?: boolean;
+}) {
   const t = useT("waitingRoom");
   const wait = useT("wait");
   const left = useToStart(startAt, serverOffsetMs);
@@ -491,7 +503,13 @@ function StartsIn({ startAt, serverOffsetMs }: { startAt: string; serverOffsetMs
       : left.days > 0
         ? `${wait("days", { days: left.days })} ${left.clock}`
         : left.clock;
-  return <>{t("btn", { clock })}</>;
+  return stale ? (
+    <span data-stale="" className="font-medium">
+      {t("btn", { clock })}
+    </span>
+  ) : (
+    <>{t("btn", { clock })}</>
+  );
 }
 
 /** The server's time for the day words ("Today", "Tomorrow"), the phone's until its offset is known (review L2). */
@@ -629,6 +647,7 @@ function WaitingRoom({
   userRetrying: boolean;
   onPaid: () => void;
 } & Deps) {
+  const online = useOnline(); // F66a: the offline sign
   const t = useT("waitingRoom");
   const router = useRouter();
   const { signedIn } = useSettledSession(session);
@@ -686,6 +705,8 @@ function WaitingRoom({
         data-waiting
         className={`flex flex-col gap-s-4 px-page-x pt-s-2 ${STICKY_ACTION_BAR_SPACE}`}
       >
+        {/* Home's place: under the app bar, before the prize (review D1). */}
+        <WaitOffline online={online} />
         {/* No prize line without the server's price: never an ETB 0 it didn't send (review M1, as the live room). */}
         {price !== null ? (
           <PrizeCard
@@ -702,7 +723,8 @@ function WaitingRoom({
           <h2 id="starts-in" className="text-caption font-bold text-text-3">
             {t("startsIn")}
           </h2>
-          <StartBoxes startAt={startAt} serverOffsetMs={live.serverOffsetMs} />
+          {/* Offline (F66a): the clock keeps counting on the server's time, its digits dimmed (F43b's way, not opacity). */}
+          <StartBoxes startAt={startAt} serverOffsetMs={live.serverOffsetMs} stale={!online} />
           <WhenLine startAt={startAt} count={count} serverOffsetMs={live.serverOffsetMs} />
         </section>
         <RoomBoundary>
@@ -722,7 +744,7 @@ function WaitingRoom({
       <StickyActionBar
         button={
           <Button disabled icon={<LockIcon className="size-4" />}>
-            <StartsIn startAt={startAt} serverOffsetMs={live.serverOffsetMs} />
+            <StartsIn startAt={startAt} serverOffsetMs={live.serverOffsetMs} stale={!online} />
           </Button>
         }
         note={t("btnNote")}

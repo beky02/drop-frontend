@@ -10,8 +10,9 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootApp, expireSessions, problem, refuseNextRefresh } from "../test/app";
+import { ROUTES } from "../routes";
 import { createAppQueryClient } from "./query-client";
-import { SessionGate } from "./session-gate";
+import { isProtected, logOut, SessionGate } from "./session-gate";
 
 const navigation = vi.hoisted(() => ({ pathname: "/wallet/", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -80,6 +81,22 @@ describe("consent routing (AC 4)", () => {
     },
   );
 
+  // Only the two pages, as typed (security review SEC1/SEC2, F61): a look-alike, another page under /legal/ or an encoded
+  // path a server may resolve elsewhere still goes to the consent view.
+  it.each([
+    "/legalx/",
+    "/legal-terms/",
+    "/legal/",
+    "/legal/other/",
+    "/legal/..%2fme/",
+    "/legal/terms/x/",
+  ])("a first-time user on %s is still sent to /welcome", async (pathname) => {
+    mock.db.me.consentVersion = null;
+    navigation.pathname = pathname;
+    renderGate();
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/welcome"));
+  });
+
   it("after consent (markConsented) nobody is sent to /welcome again", async () => {
     mock.db.me.consentVersion = null;
     const app = renderGate();
@@ -139,6 +156,104 @@ describe("/welcome is only for a user who hasn't consented (F02c AC 1)", () => {
     const app = renderGate();
     expect(app.session.getSnapshot().status).not.toBe("signed-in");
     expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+  });
+});
+
+// F33's list (F66a, from F60's review): only these need an account; every other route is open signed out.
+const PROTECTED_ROUTES = (path: string) =>
+  ["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"].includes(path) ||
+  ["/me", "/claim"].some((tree) => path === tree || path.startsWith(`${tree}/`));
+
+describe("Log out lands on plain Welcome (F66a, QA1: 03-flows §1b, the next sign-in goes Home)", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("the user's own Log out on Me: Welcome without next; an ended session elsewhere keeps its way back", async () => {
+    navigation.pathname = "/me/";
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    app.session.signIn({
+      accessToken: "phone-access",
+      refreshToken: "phone-refresh",
+      consentRequired: false,
+    });
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
+    await act(() => logOut(app.session));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(navigation.replace).toHaveBeenLastCalledWith("/welcome");
+  });
+
+  it("a Log out with no session to end leaves no mark: a later session that ends by itself keeps next (review SEC2, Q4)", async () => {
+    navigation.pathname = "/me/";
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("anonymous"));
+    await act(() => logOut(app.session)); // nothing to sign out of
+    app.session.signIn({
+      accessToken: "phone-access",
+      refreshToken: "phone-refresh",
+      consentRequired: false,
+    });
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
+    navigation.replace.mockClear();
+    await act(() => app.session.signOut()); // as a refused refresh ends it
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(navigation.replace).toHaveBeenLastCalledWith(
+      `/welcome?next=${encodeURIComponent("/me/")}`,
+    );
+  });
+
+  it("a session that ends without a Log out (signed out by another reason) still comes back with next", async () => {
+    navigation.pathname = "/me/";
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    app.session.signIn({
+      accessToken: "phone-access",
+      refreshToken: "phone-refresh",
+      consentRequired: false,
+    });
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
+    await act(() => app.session.signOut()); // not Log out: as a refused refresh ends it
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(navigation.replace).toHaveBeenLastCalledWith(
+      `/welcome?next=${encodeURIComponent("/me/")}`,
+    );
+  });
+});
+
+describe("which routes need an account (F66a)", () => {
+  it("every route in ROUTES is protected or open as F33's list says", () => {
+    expect(ROUTES.length).toBeGreaterThan(30);
+    for (const { path } of ROUTES) {
+      expect([path, isProtected(path)]).toEqual([path, PROTECTED_ROUTES(path)]);
+      expect([`${path}/`, isProtected(`${path}/`)]).toEqual([`${path}/`, PROTECTED_ROUTES(path)]);
+    }
+  });
+
+  it("an encoded or dot segment is protected: a web server may resolve it to /me (security review SEC1, F60)", () => {
+    for (const path of [
+      "/practice/..%2Fme/",
+      "/practice/%2e%2e/me/",
+      "/drops/..%2Fclaim/",
+      "/winners/../me/wallet/",
+      "/fairness/./x",
+      "/drop%2Flive/",
+    ]) {
+      expect([path, isProtected(path)]).toEqual([path, true]);
+    }
+  });
+
+  it("a protected page by its exported file or with a doubled slash is protected; an open one stays open (review SEC1)", () => {
+    for (const path of [
+      "/drop/live/index.html",
+      "/drop/wait/index.html",
+      "/drop/joined/index.html",
+      "/me/index.html",
+      "//me/",
+      "//claim/status/",
+      "/drop//live/",
+    ]) {
+      expect([path, isProtected(path)]).toEqual([path, true]);
+    }
+    for (const path of ["/index.html", "/drops/index.html", "//drops/", "/practice//live/"]) {
+      expect([path, isProtected(path)]).toEqual([path, false]);
+    }
   });
 });
 
@@ -210,6 +325,9 @@ describe("protected routes and next= (F33a AC 2)", () => {
     ["a protocol-relative URL", "//evil.example/me"],
     ["a backslash", "/\\evil.example/me"],
     ["a tab the parser drops", "/\t/evil.example/me"],
+    ["a newline the parser drops (F66a)", "/\n/evil.example/me"],
+    ["an encoded double slash (F66a)", "/%2F%2Fevil.example/me"],
+    ["a data: URL (F66a)", "data:text/html,<script>alert(1)</script>"],
     ["a script", "javascript:alert(1)"],
     ["a path outside routes.ts", "/admin"],
     ["a sign-in page (a loop)", "/login"],
@@ -253,6 +371,21 @@ describe("protected routes and next= (F33a AC 2)", () => {
 
   it.each(["/welcome/", "/login/", "/login/code/", "/signup/"])(
     "a sign-in error on %s stays there: the sign-in pages are where it's recovered (A1 shows it itself)",
+    async (pathname) => {
+      const bridge = createMockTelebirr();
+      bridge.authOutcome = "failed";
+      navigation.pathname = pathname;
+      const app = renderGate(bootApp({ bridge }));
+      await waitFor(() => expect(app.session.getSnapshot().status).toBe("error"));
+      expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    },
+  );
+
+  // F61 (quality review Q1): a legal link opens a new tab, whose launch may fail (a 429, offline, a refused telebirr
+  // prompt). The Terms and Privacy need nothing from the server, so they stay readable under a failed sign-in.
+  it.each(["/legal/terms/", "/legal/privacy/"])(
+    "a sign-in error on %s keeps the page: the text needs no session",
     async (pathname) => {
       const bridge = createMockTelebirr();
       bridge.authOutcome = "failed";

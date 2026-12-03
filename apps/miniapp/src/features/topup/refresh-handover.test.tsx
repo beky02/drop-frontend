@@ -146,9 +146,10 @@ async function openShort(boot: Boot) {
   return { app, a4b: await toA4b() };
 }
 
-/** A refresh that gets no answer: the token is spent. */
+/** A refresh that gets no answer, nor its one retry (0.13.37, F68): the token is spent. */
 async function spend(app: App, expire: () => void = () => expireSessions(mock)) {
   expire();
+  mock.use("refresh:NETWORK", { once: true });
   mock.use("refresh:NETWORK", { once: true });
   await act(async () => void (await app.api.GET("/me").catch(() => undefined)));
 }
@@ -227,6 +228,7 @@ describe("one order and one charge through a spent token's hand-over (F05e AC 6)
         if (first && path === JOIN) first = false;
         else if (path === JOIN && sent(app, JOIN).length === 2) {
           expireSessions(mock);
+          mock.use("refresh:NETWORK", { once: true }); // the refresh and its one retry (F68)
           mock.use("refresh:NETWORK", { once: true });
         }
         return undefined;

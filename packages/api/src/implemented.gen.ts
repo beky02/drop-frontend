@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.35) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.37) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -24,9 +24,7 @@ export const NOT_IMPLEMENTED = {
    * A property, at any depth: `DropSummary.code`, `DropSummary.product.imageSmall`, `Schema.list[].field`,
    * `POST /awards/{dropId}/claim body.recipientName`, `GET /path 200.field`.
    */
-  properties: {
-    "AdminPhase.kind": "B26c",
-  },
+  properties: {},
   /**
    * An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,
    * `GET /wallet/ledger?group.VALUE`.
@@ -44,32 +42,6 @@ export const NOT_IMPLEMENTED = {
 
 /** `x-pending`: served today, changing later (`at` is the key of where it sits). For docs only; never gate on it. */
 export const PENDING = [
-  {
-    at: "AdminDropCreate",
-    task: "B26c",
-    change:
-      "phases take a kind (1–5 phases, the last FINAL or LAST); fromS and resetS get upper caps",
-  },
-  {
-    at: "AdminDropCreate.maxDurationS",
-    task: "B26c",
-    change: "removed: admin create refuses maxDurationS",
-  },
-  {
-    at: "AdminDropCreate.minRegistrations",
-    task: "B25c",
-    change: "removed: admin create refuses minRegistrations",
-  },
-  {
-    at: "AdminDropRow.minRegistrations",
-    task: "B25c",
-    change: "no longer sent",
-  },
-  {
-    at: "DropDetail.maxDurationS",
-    task: "B26c",
-    change: "always null",
-  },
   {
     at: "Winner.deliveryPhotoUrl",
     task: "B23f",

@@ -165,6 +165,38 @@ test("after a join, Back from You're in lands on Detail without the join sheet (
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("a double-tapped Pay: You're in once, one registration; Back lands on Detail without the sheet (F66a, QA2)", async ({
+  page,
+  request,
+}, testInfo) => {
+  await start(page, request, testInfo);
+  // A card's Join link: the sheet on its own entry, as the QA opened it.
+  await page.goto(`/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}&sheet=join`);
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  const pay = sheet.getByRole("button", { name: /ETB/ }).last();
+  await expect(pay).toBeEnabled();
+  await pay.hover(); // the sheet has slid up: the spot is where Pay stays (review Q1)
+  const box = (await pay.boundingBox())!;
+  const joins = () =>
+    page.evaluate(
+      () =>
+        window.__dropMocks!.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations")
+          .length,
+    );
+  // Two touches at the same spot, as a finger's double tap (~150 ms apart): the second lands on whatever is there then —
+  // the busy sheet, or You're in's way on, disabled for the rest of the double tap's window (F66a, QA2).
+  await pay.click();
+  await page.waitForTimeout(150);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await at(page, "/drop/joined/");
+  expect(await joins()).toBe(1);
+  await page.goBack();
+  await at(page, "/drop/");
+  expect(new URL(page.url()).searchParams.get("sheet")).toBeNull();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("after a live join, the room's Back lands on Detail without the join sheet (F40; review Q4)", async ({
   page,
   request,
@@ -354,6 +386,7 @@ for (const [how, goBack] of [
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: /ETB/ }).last().click();
     await at(page, "/drop/joined/");
+    // The link once a double tap's window has passed (disabled until then, F66a): the locator waits for it.
     await page.getByRole("link", { name: copy.join.joined.toWaiting }).click();
     await at(page, "/drop/wait/");
     await goBack(page);

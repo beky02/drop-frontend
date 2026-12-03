@@ -50,6 +50,7 @@ import { shareLinkFor } from "../share/share-link";
 import { ShareSheet } from "../share/share-sheet";
 import { remindsBeforeStart } from "./sms-reminder";
 import { isFreeEntry } from "./entry-label";
+import { doubleTapLeft } from "./pay-tap";
 import { DropLookupError } from "../../components/drop-lookup-error";
 import type { Acting } from "../../lib/acting-as";
 import { joinMutationKey, type JoinAnswer, type JoinVariables } from "./use-join";
@@ -67,8 +68,22 @@ const SOON = new Set<Schemas["DropStatus"]>(["SCHEDULED", "DRAFT"]);
  * waiting room (phone Back and its own control agree) lands on Detail without the sheet (F58 scope 6, the owner: "Yes,
  * the drop page"). The waiting room's fallback (`/me/drops/`) stays for a visit with nothing behind it.
  */
-function HandOverLink({ href, ...props }: KitLinkProps) {
-  return <Link href={href} replace {...props} />;
+function HandOverLink(props: KitLinkProps) {
+  return <Link replace {...props} />;
+}
+
+/**
+ * Whether You're in's way on waits out a double tap's window after Pay (F66a, QA2): its second touch lands where Pay
+ * was, so for what is left of that window (at most `DOUBLE_TAP_MS`) the button shows disabled, never a silent dead tap.
+ */
+function useDoubleTapHeld(): boolean {
+  const [held, setHeld] = useState(() => doubleTapLeft() > 0);
+  useEffect(() => {
+    if (!held) return;
+    const id = window.setTimeout(() => setHeld(false), doubleTapLeft());
+    return () => window.clearTimeout(id);
+  }, [held]);
+  return held;
 }
 
 /** The route: the drop from the URL (`?code=`; an old `?id=` link is sent on to it, F41), read inside `<Suspense>` (static export). */
@@ -334,6 +349,7 @@ function Joined({
     router.replace(`/drop/joined/?${query.toString()}`, { scroll: false });
   };
   const wait = dropHref("/drop/wait", drop) ?? "/";
+  const held = useDoubleTapHeld();
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
@@ -393,9 +409,14 @@ function Joined({
         </section>
       </main>
       <div className="flex flex-col gap-s-2 px-s-7 pt-s-7 pb-[calc(18px+env(safe-area-inset-bottom))]">
-        <Button href={wait as `/${string}`} Link={HandOverLink}>
-          {t("joined.toWaiting")}
-        </Button>
+        {held ? (
+          // A double tap's second touch lands here, where Pay was: disabled for what is left of its window (F66a).
+          <Button disabled>{t("joined.toWaiting")}</Button>
+        ) : (
+          <Button href={wait as `/${string}`} Link={HandOverLink}>
+            {t("joined.toWaiting")}
+          </Button>
+        )}
         <div className="flex gap-s-3">
           <Button href="/drops/" Link={Link} variant="quiet">
             {t("joined.other")}

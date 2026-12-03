@@ -118,6 +118,8 @@ before real users: F12h, after F60, F63 and F64 merge.**
 | F63 | security (lead), quality, spec, contract-keeper | MAJORs Q1/C1 (a full or null localStorage counted as kept), Q2 (the smoke's kept shape) | `ee907b5f` on `task/F63-stay-signed-in` (merged c6997621), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts` (the kept token, the Web Lock, the revoke of a superseded token, telebirr never kept) |
 | F64 | contract-keeper, security, live-clock, quality, spec | MAJORs C1 (My drops' empty row), S1 (the bid log's token), L1 (Detail's re-read past the shared age) | `84832db3` on `task/F64-sync-0-13-35` (merged ccb7b322), each proven red then green; not re-reviewed. Re-review: security on which reads go token-less; live-clock on no clock from a shared answer |
 | F57c | money, live-clock, contract-keeper, quality, spec | **money BLOCKER M1** (a replayed join answer could write an old balance), live-clock L1 | `509dddb4` on `task/F57c-join-in-two-calls` (merged d9cf2555), each proven red then green (the replay test with the balance higher and lower); **a BLOCKER fix not re-reviewed**. Re-review: money on the join's answer standing in for re-reads |
+| F66a | money, live-clock, security, quality, spec, design-match | **money BLOCKER M1** (the held join sheet redrew the balance), the tap latch (400 ms from the Pay tap) | `the review fixes` and the later fixes on `task/F66a-qa-fixes` (merged c804f87e), each proven red then green; **a BLOCKER fix not re-reviewed**. Re-review: money on the held sheet's balance; security on the gate's encoded segments and the own-number masks |
+| F68 | security (lead), contract-keeper, quality, spec | quality MAJOR Q1 (no tests for the online wait or a logout mid-retry), spec MAJOR S1 (the 429 test couldn't tell Retry-After from the fallback) | `865ace58` on `task/F68-refresh-retry` (merged 28f01052), each proven red then green; not re-reviewed. Re-review: security on the refresh retry (`lib/session.ts`) |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -449,6 +451,18 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] Ops: drop the placeholder `https://cdn.drop.example` from `DROP_IMAGE_ORIGINS`.
 - [ ] Watch the bundle: 3.8 kB headroom under the limit. F62 must load its diagnostics only when opted in.
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
+
+### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
+- [ ] L1: dim the waiting room on a quiet socket, as Detail does (to F66b if small).
+- [ ] Q3: one shared `useOnline`. Q6: `maskedOwn` into `core-ts`.
+- [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
+- [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
+
+### From F61 (Terms and Privacy pages, 3 Dec 2026)
+- [ ] Small fix: sign up (A4) accepts "DROP's Terms and Privacy" in the checkbox's plain-text label with no links (as the
+  V2AuthProfile board draws it). Show the existing linked `LegalLine` (log in's Terms · Privacy line) **under** the
+  checkbox, not inside the label (a tap on an in-label link can tick the box). No new copy. A person should be able to
+  read what they accept.
 
 ### From F63 (stay signed in, merged c6997621, 3 Dec 2026)
 - [ ] C2: after a launch's 429, Try again should wait for `Retry-After`.

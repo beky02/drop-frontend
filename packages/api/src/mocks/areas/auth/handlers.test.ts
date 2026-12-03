@@ -298,3 +298,51 @@ describe("POST /auth/signup (mock)", () => {
     });
   });
 });
+
+describe("the lost-answer refresh retry (0.13.37, B16g; F68)", () => {
+  const signIn = async () => {
+    const { data } = await anon.POST("/auth/telebirr", {
+      body: { authCode: "test-+251912345142" },
+    });
+    return data!;
+  };
+  const status = async (refreshToken: string) => (await refresh(refreshToken)).response.status;
+
+  it("a used token again within 30 s, its issued token unused: a fresh pair; the replaced token is then reuse", async () => {
+    const first = await signIn();
+    const lost = (await refresh(first.refreshToken)).data!; // the answer the client never heard
+    clock.ms += 20_000;
+    const retried = await refresh(first.refreshToken);
+    expect(retried.response.status).toBe(200);
+    expect(retried.data!.refreshToken).not.toBe(lost.refreshToken);
+    expect(await status(lost.refreshToken)).toBe(401); // replaced: presenting it is reuse
+    expect(await status(retried.data!.refreshToken)).toBe(401); // and reuse revoked the session
+  });
+
+  it("once per rotation: a second retry is reuse (401)", async () => {
+    const first = await signIn();
+    await refresh(first.refreshToken);
+    expect(await status(first.refreshToken)).toBe(200);
+    expect(await status(first.refreshToken)).toBe(401);
+  });
+
+  it("after the window, or after the issued token was used: reuse (401)", async () => {
+    const late = await signIn();
+    await refresh(late.refreshToken);
+    clock.ms += 31_000;
+    expect(await status(late.refreshToken)).toBe(401);
+
+    const used = await signIn();
+    const next = (await refresh(used.refreshToken)).data!;
+    expect(await status(next.refreshToken)).toBe(200); // the issued token used
+    expect(await status(used.refreshToken)).toBe(401);
+  });
+
+  it("loseRefreshAnswers: the server rotates, the answer is lost (a network error), and the one retry answers", async () => {
+    const first = await signIn();
+    mock.db.auth.loseRefreshAnswers = 1;
+    await expect(refresh(first.refreshToken)).rejects.toThrow();
+    expect(mock.db.auth.usedRefreshTokens).toContain(first.refreshToken); // the server used it
+    expect(await status(first.refreshToken)).toBe(200);
+  });
+});

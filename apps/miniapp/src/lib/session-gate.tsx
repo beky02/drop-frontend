@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ROUTES } from "../routes";
 import { session as appSession } from "./api";
+import { SIGN_IN_PAGES } from "./sign-in-pages";
 import type { Session, SessionSnapshot } from "./session";
 
 const IDLE: SessionSnapshot = { status: "idle", consentRequired: false, identity: 0 };
@@ -21,8 +22,15 @@ const normalise = (path: string | null) => (path ?? "/").replace(/\/+$/, "") || 
 /** The routes only a signed-in user may open (F33): `/me` and `/claim` with everything under them, and these. */
 const PROTECTED_TREES = ["/me", "/claim"];
 const PROTECTED = new Set(["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"]);
+/** An encoded character or a `.`/`..` segment: no route has one, and a web server may resolve it to another page. */
+const UNRESOLVED = /%|(^|\/)\.\.?(\/|$)/;
 export const isProtected = (pathname: string): boolean => {
-  const path = normalise(pathname);
+  // `/practice/..%2Fme/` reaches Me through nginx's decoding, while the router's pathname keeps it as typed: such a
+  // path is protected (security review SEC1, F60; F66a).
+  if (UNRESOLVED.test(pathname)) return true;
+  // A static host serves a page by its exported file too (`/drop/live/index.html`), and nginx merges a doubled slash:
+  // read as the page they name (security review SEC1, F66a). An unknown path stays open: not-found (F34b AC 3).
+  const path = normalise(pathname.replace(/\/{2,}/g, "/").replace(/\/index\.html$/, "/"));
   return (
     PROTECTED.has(path) ||
     PROTECTED_TREES.some((tree) => path === tree || path.startsWith(`${tree}/`))
@@ -30,13 +38,14 @@ export const isProtected = (pathname: string): boolean => {
 };
 
 /**
- * The Terms and Privacy pages (F61): open to anyone, and a signed-in user who owes consent reads them in place: the
- * consent view links here, so its reader must be able to read the terms.
+ * The Terms and Privacy pages (F61): open to anyone, and a signed-in user who owes consent, or whose sign-in failed,
+ * reads them in place: the consent view links here, so its reader must be able to read the terms. Exactly these two
+ * paths, as typed: nothing else under `/legal/`, and no encoded or `..` path a server may resolve to another page
+ * (security review SEC1, F61).
  */
-const isLegal = (path: string) => path === "/legal" || path.startsWith("/legal/");
+const LEGAL_PAGES = new Set(["/legal/terms", "/legal/privacy"]);
+const isLegal = (path: string) => LEGAL_PAGES.has(path);
 
-/** A1 and the phone login's pages: a signed-in user who has consented leaves them for `next` (or Home). */
-const SIGN_IN_PAGES = new Set([WELCOME, "/login", "/login/code", "/signup"]);
 const ROUTE_PATHS = new Set<string>(ROUTES.map((route) => route.path));
 const BASE = "https://drop.invalid";
 
@@ -71,6 +80,18 @@ const here = (pathname: string | null) =>
 const welcomeFor = (pathname: string | null) => {
   const next = SIGN_IN_PAGES.has(normalise(pathname)) ? currentNext() : safeNext(here(pathname));
   return next ? `${WELCOME}?next=${encodeURIComponent(next)}` : WELCOME;
+};
+
+/** Set by Me's Log out just before it signs out: the gate's next trip to Welcome carries no `next` (F66a, QA1). */
+let loggingOut = false;
+/**
+ * Me's Log out: the user's own sign-out, so the gate's trip to Welcome carries no `next` (F66a, QA1). Marked only when
+ * there is a session to end (its sign-out publishes "anonymous" at once): a sign-out that does nothing leaves no mark
+ * for a later, unrelated end (review SEC2, Q4).
+ */
+export const logOut = (session: Session): Promise<void> => {
+  loggingOut = session.getSnapshot().status === "signed-in";
+  return session.signOut();
 };
 
 /** This page's `?next=` when it is safe (D6), else null. Read from the URL only in effects and handlers. */
@@ -125,12 +146,20 @@ export function SessionGate({
   const toNext = SIGN_IN_PAGES.has(path) && status === "signed-in" && !consentRequired;
   const redirect = toWelcome ? "welcome" : toNext ? "next" : null;
   useEffect(() => {
-    if (redirect) router.replace(redirect === "welcome" ? welcomeFor(pathname) : leaveSignIn());
-  }, [redirect, pathname, router]);
+    // The user's own Log out (Me, F66a QA1): plain Welcome, so the next sign-in goes Home (03-flows §1b); a session
+    // that ended by itself keeps the way back to the page it was on. The mark is spent on the first anonymous run.
+    const ownLogOut = status === "anonymous" && loggingOut;
+    if (status === "anonymous") loggingOut = false;
+    if (redirect)
+      router.replace(
+        redirect === "next" ? leaveSignIn() : ownLogOut ? WELCOME : welcomeFor(pathname),
+      );
+  }, [redirect, pathname, router, status]);
 
   const failed = status === "error" ? error : retrying && status === "signing-in" ? retrying : null;
-  // A1 and the login pages are where a failed sign-in is recovered from: they stay (A1 shows it itself).
-  const shown = SIGN_IN_PAGES.has(path) ? null : failed;
+  // A1 and the login pages are where a failed sign-in is recovered from: they stay (A1 shows it itself). The Terms and
+  // Privacy need no session: they stay readable (F61, quality review Q1).
+  const shown = SIGN_IN_PAGES.has(path) || isLegal(path) ? null : failed;
   if (shown) {
     return (
       <SignInError
