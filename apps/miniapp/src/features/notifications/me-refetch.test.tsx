@@ -1,8 +1,8 @@
 // F32a AC 3: the bell follows the server without a socket. The shell's `/me` reader (`useShellAccount`, the one that
-// shows `unreadNotifications`; `meBellRefetch`) reads it again on each return to the app and every 60 s while signed in,
-// and never while signed out. Only that reader polls: TanStack runs an interval per observer (review Q1). A read call
+// shows `unreadNotifications`; `meBellRefetch`) reads it again on a return to the app once its copy is 10 s old (F57)
+// and every 60 s while signed in, and never while signed out. Only that reader polls: TanStack runs an interval per observer (review Q1). A read call
 // invalidates `/me` too: notifications.test.tsx proves it for a row's tap and for Mark all read.
-import { ME_REFETCH_MS, meQuery, type ApiClient } from "@drop/api";
+import { ME_FOCUS_STALE_MS, ME_REFETCH_MS, meQuery, type ApiClient } from "@drop/api";
 import { createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { createMockTelebirr } from "@drop/telebirr/mock";
@@ -78,10 +78,15 @@ describe("the bell's refetch (F32a AC 3)", () => {
     expect(meReads()).toBe(before + 2);
   });
 
-  it("reads it again on each return to the app, though the shell's copy never goes stale", async () => {
+  it("reads it again on a return to the app once its copy is 10 s old; a return within that reads nothing (F57)", async () => {
     await open();
     const before = meReads();
     act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await run(300);
+    expect(meReads()).toBe(before); // a copy under 10 s old is the answer a focus read would bring
+    act(() => focusManager.setFocused(false));
+    await run(ME_FOCUS_STALE_MS);
     act(() => focusManager.setFocused(true));
     await run(300);
     expect(meReads()).toBe(before + 1);

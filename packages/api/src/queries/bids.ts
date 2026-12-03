@@ -10,12 +10,17 @@ const keys = {
    * 0.13.17), so the third part says whose answer it is — `false`: read without a token (a finished drop is public).
    */
   bidPages: (id: string, signedIn: boolean) => ["bidPages", id, signedIn] as const,
+  /** One drop's log, with or without a session: what the user's own bid marks stale (F57). */
+  bidPagesAll: (id: string) => ["bidPages", id] as const,
   /**
    * The newest few bids (`order=desc`), for the result's "How it was won" (F29a): public too. Its own root, so nothing
    * aimed at the paged log reaches this plain answer (review Q6).
    */
   latestBids: (id: string, limit: number) => ["latestBids", id, false, limit] as const,
 };
+
+/** The bid log's lifetime (F57). */
+export const BID_LOG_STALE_MS = 10_000;
 
 /** `bids`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`): the signed-out answers are nobody's. */
 export const bidsPart = { keys, spectatorRoots: ["bidPages", "latestBids"] } satisfies QueryPart;
@@ -31,6 +36,8 @@ export const BID_LOG_PAGE = 50;
 export function bidPagesQuery(api: ApiClient, id: string, signedIn: boolean) {
   return infiniteQueryOptions({
     queryKey: keys.bidPages(id, signedIn),
+    // The shared 10 s (F57): other players' bids grow a running drop's log; the user's own bid marks it stale.
+    staleTime: BID_LOG_STALE_MS,
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam, signal }) =>
       unwrap(

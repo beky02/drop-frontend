@@ -217,6 +217,54 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(ops().slice(placed + 1)).toContain("GET /drops/{dropId}/me");
   });
 
+  describe("one refresh per event (F57 AC 2)", () => {
+    /** The user's state and the wallet read since `from`. */
+    const userReads = (room: { mock: MockApi }, from: number) =>
+      room.mock.log
+        .slice(from)
+        .map((entry) => entry.op)
+        .filter((op) => op === "GET /wallet" || op === "GET /drops/{dropId}/me")
+        .sort();
+    const meReads = (room: { mock: MockApi }, from: number) =>
+      room.mock.log.slice(from).filter((entry) => entry.op === "GET /me").length;
+
+    it("a bid's answer, then a snapshot and a return within the window: the wallet and the drop's state read once", async () => {
+      const room = await open();
+      await run(3_000); // past the opening snapshot's refresh, as a bid a few seconds in
+      const from = room.mock.log.length;
+      await tap();
+      await run(100); // the 201, and the reads it starts
+      act(() => room.live.getClient().resync(DROP)); // a fresh snapshot (a gap, a re-sub)…
+      await run(100);
+      act(() => focusManager.setFocused(false)); // …and a return to the app, both within the window
+      act(() => focusManager.setFocused(true));
+      await run(300);
+      expect(userReads(room, from)).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]);
+    });
+
+    it("a bid doesn't read /me while safer play is off (phase 1: no limits shown)", async () => {
+      const room = await open();
+      await run(3_000);
+      const from = room.mock.log.length;
+      await tap();
+      await run(100);
+      expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+      expect(meReads(room, from)).toBe(0);
+    });
+
+    it("with safer play on, a bid reads /me again (today's spend for the limits)", async () => {
+      const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+      mock.db.config.flags.saferPlay = true;
+      const room = await open({ mock });
+      await run(3_000);
+      const from = room.mock.log.length;
+      await tap();
+      await run(100);
+      expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+      expect(meReads(room, from)).toBe(1);
+    });
+  });
+
   it("a newer bid while the toast shows: the toast (title and fee only, rule 2) stays as it came, not read again (A2)", async () => {
     await open();
     await tap();
@@ -506,9 +554,9 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       await run(100);
       expect(spoken(toast())).toBe("Bid not placed. You weren't charged.");
       const after = room.mock.log.slice(before).map((entry) => entry.op);
-      expect(after).toEqual(
-        expect.arrayContaining(["GET /drops/{dropId}/me", "GET /wallet", "GET /me"]),
-      );
+      // `/me` only while safer play shows the limits (F57: phase 1 has them off).
+      expect(after).toEqual(expect.arrayContaining(["GET /drops/{dropId}/me", "GET /wallet"]));
+      expect(after).not.toContain("GET /me");
     });
 
     it("ON_BREAK: G6 with the break's countdown in place of the room", async () => {

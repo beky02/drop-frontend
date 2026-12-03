@@ -221,7 +221,9 @@ function useMyBids(dropId: string, { api, session }: BidDeps) {
  * - One resend with the same key after no answer, a short 429 or the busy 503 (the server's first decision for a key
  *   is final, so a resend gets a stored 201/409 back), only within 15 s of the tap (B3).
  * - `haptic("placed")` on the 201 (in the mutation's own callback, so it buzzes even if the room remounted); the
- *   user's state, wallet and `/me` refetched after every answer, never patched (B12).
+ *   user's state and wallet refetched after every answer, never patched (B12); `/me` (today's spend, for the limits)
+ *   read only while safer play shows them, otherwise marked stale for its next reader (F57); My drops' rows and the
+ *   drop's bid log marked stale (not on screen in the room).
  * - `settling`: the 201's bid, for 3 s, so the bar stays `sending` until the user's state counts it (B6).
  */
 export function useBid(dropId: string, deps: BidDeps) {
@@ -230,7 +232,9 @@ export function useBid(dropId: string, deps: BidDeps) {
     dropId,
     deps,
   );
-  const ceilingMs = useConfig(api).bid.decisionCeilingMs;
+  const config = useConfig(api);
+  const ceilingMs = config.bid.decisionCeilingMs;
+  const saferPlay = config.flags.saferPlay;
   // "Placing bid…" until the ceiling + 1 s after the tap, then "Still checking your bid…" (still locked, O26).
   const checking = useAfter(
     pendingSince === null ? null : pendingSince + ceilingMs + CHECK_MARGIN_MS,
@@ -308,11 +312,21 @@ export function useBid(dropId: string, deps: BidDeps) {
     onSuccess: (_result, { as }) => {
       if (as.current()) haptic("placed");
     },
-    // Fire and forget: a returned promise would keep the bid pending until the refetches end (F04 review Q1).
+    // Fire and forget: a returned promise would keep the bid pending until the refetches end (F04 review Q1). What is on
+    // screen is read again at once (the user's state, the wallet and its ledger); the rest when it next shows (F57).
     onSettled: () => {
-      for (const queryKey of [queryKeys.dropMe(dropId), queryKeys.wallet, queryKeys.me]) {
+      for (const queryKey of [
+        queryKeys.dropMe(dropId),
+        queryKeys.wallet,
+        queryKeys.myDropsRoot,
+        queryKeys.bidPagesAll(dropId),
+      ]) {
         void queryClient.invalidateQueries({ queryKey });
       }
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.me,
+        refetchType: saferPlay ? "active" : "none",
+      });
     },
   });
 

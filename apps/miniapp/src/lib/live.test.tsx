@@ -9,7 +9,13 @@ import { createSchemaValidator } from "@drop/live/validate";
 import { QueryClient } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppLiveProvider, REFETCH_EVERY_MS, createAppLive, refetchUserState } from "./live";
+import {
+  AppLiveProvider,
+  REFETCH_EVERY_MS,
+  createAppLive,
+  refetchUserState,
+  type RefetchWhy,
+} from "./live";
 import type { SessionSnapshot, SessionStatus } from "./session";
 
 const DROP = "d0000000-0000-4000-8000-0000000a1700";
@@ -63,7 +69,7 @@ function setup({
   random?: () => number;
 } = {}) {
   const mock = createMockApi({ liveUrl });
-  const refetch = vi.fn<(dropId: string) => void>();
+  const refetch = vi.fn<(dropId: string, why: RefetchWhy) => void>();
   const made: LiveClientOptions[] = [];
   const live = createAppLive({
     api: createApiClient({
@@ -136,6 +142,12 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     // Snapshots at ≈0, 100, 500, 3500 ms: the first at once, 100 and 500 in one trailing call at 2.5 s, 3500 at 5 s.
     expect(REFETCH_EVERY_MS).toBe(2500);
     expect(calls(refetch, at, DROP)).toEqual([0, 2500, 5000]);
+    // The first may be answered by a read just made; the trailing ones always read (F57).
+    expect(refetch.mock.calls.filter(([id]) => id === DROP).map(([, why]) => why)).toEqual([
+      "snapshot",
+      "latest",
+      "latest",
+    ]);
     // Another drop has its own window: refetched once, as soon as it was followed (150 ms), not held to 2.5 s.
     const others = calls(refetch, at, OTHER);
     expect(others).toHaveLength(1);
@@ -157,7 +169,7 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(refetch).not.toHaveBeenCalled();
   });
 
-  it("a cancelled or postponed drop refetches at once, whatever the throttle; a close doesn't", async () => {
+  it("a cancelled or postponed drop refetches at once, whatever the throttle; a close reads none of the money", async () => {
     const { live, refetch, story } = setup();
     const at: number[] = [];
     const start = Date.now();
@@ -179,8 +191,13 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     follow(live, OTHER);
     await run(4000);
     expect(calls(refetch, at, DROP)).toEqual([0, 100]);
-    // The result comes from GET /drops/{id}/result (F08): the end alone refetches nothing.
-    expect(calls(refetch, at, OTHER)).toEqual([0]);
+    // The result comes from GET /drops/{id}/result (F08): the end reads none of the user's money; a drop they are in
+    // marks their lists (`closed`: My drops, a win's pendingClaim; F57).
+    expect(calls(refetch, at, OTHER)).toEqual([0, 3000]);
+    expect(refetch.mock.calls.filter(([id]) => id === OTHER).map(([, why]) => why)).toEqual([
+      "snapshot",
+      "closed",
+    ]);
   });
 
   it("R5: a cancel refetches once after a random 0–2 s, and a hand-over drops the wait (F05g)", async () => {
@@ -291,16 +308,123 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(times[1]).toBeLessThan(500);
   });
 
-  it("refetchUserState invalidates the drop's /me and the wallet — never patches them", () => {
+  it("refetchUserState invalidates the drop's /me and the wallet — never patches them; an end marks My drops too", () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const set = vi.spyOn(queryClient, "setQueryData");
-    refetchUserState(queryClient)(DROP);
+    refetchUserState(queryClient)(DROP, "snapshot");
     expect(invalidate.mock.calls).toEqual([
       [{ queryKey: queryKeys.dropMe(DROP) }],
       [{ queryKey: queryKeys.wallet }],
     ]);
+    invalidate.mockClear();
+    refetchUserState(queryClient)(DROP, "ended");
+    expect(invalidate.mock.calls).toEqual([
+      [{ queryKey: queryKeys.dropMe(DROP) }],
+      [{ queryKey: queryKeys.wallet }],
+      [{ queryKey: queryKeys.myDropsRoot }],
+    ]);
     expect(set).not.toHaveBeenCalled();
+  });
+
+  it("one refresh per event (F57): after a snapshot, a key being read or answered within 2.5 s is left alone; past it, or marked stale since, it is read; the trailing call and an end always read", () => {
+    let nowMs = 1_000_000;
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const refetch = refetchUserState(queryClient, () => nowMs);
+    const answered = (key: readonly unknown[], at: number) =>
+      queryClient.setQueryData(key, { answered: true }, { updatedAt: at });
+    const invalidated = () => invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+
+    answered(queryKeys.wallet, nowMs - 1_000); // a bid's or a return's read, a second ago
+    answered(queryKeys.dropMe(DROP), nowMs - (REFETCH_EVERY_MS + 1)); // older than the window
+    refetch(DROP, "snapshot");
+    expect(invalidated()).toEqual([queryKeys.dropMe(DROP)]);
+
+    invalidate.mockClear();
+    nowMs += REFETCH_EVERY_MS; // the wallet's read is now as old as the window
+    refetch(DROP, "snapshot");
+    expect(invalidated()).toEqual([queryKeys.dropMe(DROP), queryKeys.wallet]);
+
+    invalidate.mockClear();
+    answered(queryKeys.wallet, nowMs);
+    answered(queryKeys.dropMe(DROP), nowMs);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.wallet, refetchType: "none" }); // a write marked it
+    invalidate.mockClear();
+    refetch(DROP, "snapshot");
+    expect(invalidated()).toEqual([queryKeys.wallet]);
+
+    for (const why of ["latest", "ended"] as const) {
+      invalidate.mockClear();
+      answered(queryKeys.wallet, nowMs);
+      answered(queryKeys.dropMe(DROP), nowMs);
+      refetch(DROP, why);
+      expect(invalidated()).toEqual(
+        why === "ended"
+          ? [queryKeys.dropMe(DROP), queryKeys.wallet, queryKeys.myDropsRoot]
+          : [queryKeys.dropMe(DROP), queryKeys.wallet],
+      );
+    }
+  });
+
+  it("a close of a drop the user is in marks their lists (My drops' tab, a win's pendingClaim), not their money; a lobby's close marks nothing (F57)", async () => {
+    const { live, refetch, story } = setup();
+    const other = liveStory({ dropId: OTHER, startedAtMs: story.startedAtMs });
+    fake.play({
+      name: "mine",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200), story.you(3410, 2200)] }],
+      steps: [{ afterMs: 100, do: "send", messages: [story.closed(3410, 2201, "Selam_42")] }],
+    });
+    fake.play({
+      name: "not mine",
+      dropId: OTHER,
+      subReplies: [{ messages: [other.lobby(120, 2200)] }],
+      steps: [{ afterMs: 100, do: "send", messages: [other.closed(120, 2201, "Meron_19")] }],
+    });
+    follow(live);
+    follow(live, OTHER);
+    await run(300);
+    // The room's own snapshot refresh first, then the close; nothing for the lobby's drop.
+    expect(refetch.mock.calls).toEqual([
+      [DROP, "snapshot"],
+      [DROP, "closed"],
+    ]);
+  });
+
+  it("refetchUserState after a close: My drops invalidated, /me marked stale (read by its next reader), the money untouched", () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    refetchUserState(queryClient)(DROP, "closed");
+    expect(invalidate.mock.calls).toEqual([
+      [{ queryKey: queryKeys.myDropsRoot }],
+      [{ queryKey: queryKeys.me, refetchType: "none" }],
+    ]);
+  });
+
+  it("a snapshot of a drop the user isn't in (an ended drop's public snapshot, on a card or a result) refetches nothing (F57)", async () => {
+    const { live, refetch, story } = setup();
+    fake.play({
+      name: "ended, not mine",
+      dropId: DROP,
+      subReplies: [
+        {
+          messages: [
+            story.snapshot(3410, 2200, {
+              status: "AWARDED",
+              isRegistered: false,
+              deadlineAt: story.at(2200),
+              nextPhaseAt: null,
+            }),
+          ],
+        },
+      ],
+      steps: [],
+    });
+    const view = follow(live);
+    await run(100);
+    expect(view().snapshot?.status).toBe("AWARDED");
+    expect(refetch).not.toHaveBeenCalled();
   });
 });
 

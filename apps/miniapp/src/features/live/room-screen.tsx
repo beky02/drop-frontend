@@ -135,7 +135,13 @@ const notJoinedOf = (live: LiveDrop) =>
  */
 function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | null } & Deps) {
   const { settled, signedIn } = useSettledSession(deps.session);
-  const drop = useQuery({ ...dropQuery(deps.api, dropId, signedIn), enabled: settled });
+  // Not read again on a return (F57): the socket holds the drop here, and the lobby ladder below reads it when REST and
+  // the socket disagree.
+  const drop = useQuery({
+    ...dropQuery(deps.api, dropId, signedIn),
+    enabled: settled,
+    refetchOnWindowFocus: false,
+  });
   // REST's word: SCHEDULED and not registered → the socket sends lifecycle messages only (0.13.0), no snapshot.
   const lifecycleOnly = drop.data?.status === "SCHEDULED" && drop.data.isRegistered !== true;
   const live = useLiveDrop(dropId, { lifecycleOnly });

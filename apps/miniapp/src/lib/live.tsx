@@ -2,13 +2,15 @@
 
 // The mini-app's live socket (F05b, packages/live README). One live client for the app:
 // - tickets go through the app's API client (the session's token; spectators get none);
-// - the user's own state is refetched when the socket says it may be out of date: after a snapshot (no `you` follows
-//   a `sub`, contract request 005) at most once per 2.5 s per drop, and when a drop is cancelled or postponed (the
-//   money moved; 0.5.0) after a random 0–2 s, so thousands of rooms don't refetch in the same instant (0.6.0, F05g);
+// - the user's own state is refetched when the socket says it may be out of date: after a snapshot of a drop the user
+//   is in (contract request 005) at most once per 2.5 s per drop, skipping a read already on its way or just answered
+//   (F57: one refresh per event), and when a drop is cancelled or postponed (the money moved; 0.5.0) after a random
+//   0–2 s, so thousands of rooms don't refetch in the same instant (0.6.0, F05g);
 // - a new client whenever the session's identity changes, because a socket keeps the identity of its ticket (SEC2,
 //   F02d);
 // - the contract's validator and loopback `ws:` (the local fake live server) only in development and mock builds.
 import { queryKeys, type ApiClient, type ApiProblem } from "@drop/api";
+import type { QueryKey } from "@tanstack/react-query";
 import {
   LiveProvider,
   createLiveClient,
@@ -39,11 +41,22 @@ export const REFETCH_EVERY_MS = 2500;
 /** After a cancel or postpone, the refetch waits a random delay below this (contract 0.6.0: 0–2 s). */
 export const ENDED_REFETCH_SPREAD_MS = 2000;
 
+/**
+ * Why the user's state in a drop is refetched (F57):
+ * - `snapshot`: the throttle's first call after a snapshot: a read already on its way or answered within the window
+ *   is this moment's answer, so it is skipped (the `you` that follows the snapshot carries the server's state);
+ * - `latest`: the throttle's trailing call (another snapshot came within the window): always read, the state after it,
+ *   cancelling an older read as before;
+ * - `ended`: a cancel or postpone (the money moved): always read, cancelling an older read;
+ * - `closed`: a drop the user is in closed: no money moved, but My drops' tab and `Me.pendingClaim` (a win) did.
+ */
+export type RefetchWhy = "snapshot" | "latest" | "ended" | "closed";
+
 export interface AppLiveOptions {
   api: ApiClient;
   session: Pick<Session, "subscribe" | "getSnapshot" | "pending" | "onWork">;
   /** The user's state in a drop may be out of date: refetch it (invalidate; refetchUserState). */
-  refetch: (dropId: string) => void;
+  refetch: (dropId: string, why: RefetchWhy) => void;
   /** Development / mock build: the validator (once loaded) and loopback `ws:`. */
   devTools: boolean;
   loadValidator?: () => Promise<MessageValidator>;
@@ -74,35 +87,37 @@ export function createAppLive({
   const lastRefetch = new Map<string, number>();
   const trailing = new Map<string, ReturnType<typeof setTimeout>>();
 
-  function refetchNow(dropId: string) {
+  function refetchNow(dropId: string, why: RefetchWhy) {
     clearTimeout(trailing.get(dropId));
     trailing.delete(dropId);
     lastRefetch.set(dropId, Date.now());
-    refetch(dropId);
+    refetch(dropId, why);
   }
   /** Drops whose cancel or postpone has been refetched: once each, however the client learnt of it. */
   const ended = new Set<string>();
+  /** Drops the socket said the user is in (a snapshot's `isRegistered`): their close changes the user's lists (F57). */
+  const joined = new Set<string>();
   /** The ended refetches still waiting out their jitter; a hand-over drops them (the next identity refetches its own). */
   const endedTimers = new Set<ReturnType<typeof setTimeout>>();
   function refetchEnded(dropId: string) {
     if (ended.has(dropId)) return;
     ended.add(dropId);
     const delayMs = Math.floor(random() * ENDED_REFETCH_SPREAD_MS);
-    if (delayMs <= 0) return refetchNow(dropId);
+    if (delayMs <= 0) return refetchNow(dropId, "ended");
     const timer = setTimeout(() => {
       endedTimers.delete(timer);
-      refetchNow(dropId);
+      refetchNow(dropId, "ended");
     }, delayMs);
     endedTimers.add(timer);
   }
   /** The first at once; within the window, one more at its end (the latest state), never more. */
   function refetchSoon(dropId: string) {
     const wait = (lastRefetch.get(dropId) ?? -Infinity) + REFETCH_EVERY_MS - Date.now();
-    if (wait <= 0) return refetchNow(dropId);
+    if (wait <= 0) return refetchNow(dropId, "snapshot");
     if (!trailing.has(dropId))
       trailing.set(
         dropId,
-        setTimeout(() => refetchNow(dropId), wait),
+        setTimeout(() => refetchNow(dropId, "latest"), wait),
       );
   }
 
@@ -138,10 +153,13 @@ export function createAppLive({
         if (snapshot.status === "CANCELLED" || snapshot.status === "POSTPONED") {
           return refetchEnded(dropId);
         }
-        if (you === null) refetchSoon(dropId);
+        if (snapshot.isRegistered) joined.add(dropId);
+        // Only a drop the user is in: an ended drop's public snapshot (a card's, a result's) moves nothing of theirs (F57).
+        if (you === null && snapshot.isRegistered) refetchSoon(dropId);
       },
       onEnd: (dropId, end) => {
         if (end.type === "cancelled" || end.type === "postponed") refetchEnded(dropId);
+        else if (end.type === "closed" && joined.has(dropId)) refetch(dropId, "closed");
       },
       // The session layer owns a refusal (D4): its fetch already refreshed a 401; there is no screen for a 403 yet.
       onTicketError: (problem: ApiProblem) =>
@@ -171,6 +189,7 @@ export function createAppLive({
     endedTimers.clear();
     lastRefetch.clear();
     ended.clear();
+    joined.clear();
     for (const listener of [...listeners]) listener();
   }
 
@@ -188,11 +207,43 @@ export function createAppLive({
   };
 }
 
-/** `refetch` for the app: invalidate (never patch) the drop's `GET /drops/{id}/me` and `GET /wallet`. */
-export const refetchUserState = (queryClient: QueryClient) => (dropId: string) => {
-  void queryClient.invalidateQueries({ queryKey: queryKeys.dropMe(dropId) });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
-};
+/**
+ * `refetch` for the app: invalidate (never patch) the drop's `GET /drops/{id}/me` and `GET /wallet` (with the ledger
+ * under it), what is on screen read again at once (F57, one refresh per event; `RefetchWhy`):
+ * - after a snapshot, a key already being read, or answered within `REFETCH_EVERY_MS` and not marked stale since, is
+ *   left alone: a return's read, a bid's or a join's that just answered is this moment's answer;
+ * - the trailing call and an end read as the app's writes do, cancelling an older read; an end also marks My drops
+ *   (the drop changes tab);
+ * - a close of a drop the user is in reads nothing of the money: My drops (the tab) is invalidated, and `/me` (a win's
+ *   `pendingClaim`) marked stale for its next reader.
+ */
+export const refetchUserState =
+  (queryClient: QueryClient, now: () => number = Date.now) =>
+  (dropId: string, why: RefetchWhy) => {
+    if (why === "closed") {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me, refetchType: "none" });
+      return;
+    }
+    const keys: QueryKey[] = [queryKeys.dropMe(dropId), queryKeys.wallet];
+    for (const queryKey of keys) {
+      if (why === "snapshot" && answersNow(queryClient, queryKey, now())) continue;
+      void queryClient.invalidateQueries({ queryKey });
+    }
+    if (why === "ended") void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
+  };
+
+/** The key's read is on its way, or answered within the throttle's window and not marked stale since (F57). */
+function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number): boolean {
+  const state = queryClient.getQueryState(queryKey);
+  if (!state) return false;
+  if (state.fetchStatus === "fetching") return true;
+  return (
+    !state.isInvalidated &&
+    state.dataUpdatedAt > 0 &&
+    nowMs - state.dataUpdatedAt < REFETCH_EVERY_MS
+  );
+}
 
 /** The app's live store: the app's API client and session, its query client for the refetch. */
 export function createMiniappLive(queryClient: QueryClient): AppLive {

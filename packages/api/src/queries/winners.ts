@@ -12,6 +12,9 @@ const keys = {
   winnersPages: (q: string) => ["winnersPages", q, false] as const,
 };
 
+/** The winners' lifetime (F57): a new winner comes when a drop is won, and nothing the app writes changes the list. */
+export const WINNERS_STALE_MS = 60_000;
+
 /** `winners`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). The list is public. */
 export const winnersPart = {
   keys,
@@ -25,6 +28,7 @@ export const winnersPart = {
 export function winnersQuery(api: ApiClient) {
   return queryOptions({
     queryKey: keys.winners(),
+    staleTime: WINNERS_STALE_MS,
     queryFn: ({ signal }) =>
       unwrap(api.GET("/winners", { params: { query: {} }, middleware: [asSpectator], signal })),
   });
@@ -65,6 +69,7 @@ export function winnersPagesQuery(api: ApiClient, q: string) {
   const query = winnersSearchText(q);
   return infiniteQueryOptions({
     queryKey: keys.winnersPages(query),
+    staleTime: WINNERS_STALE_MS,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) =>
       unwrap(

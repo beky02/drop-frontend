@@ -9,16 +9,28 @@ import {
   BID_LOG_PAGE,
   awardQuery,
   bidPagesQuery,
+  checkHandleQuery,
+  configQuery,
   dailyRootQuery,
+  dropByCodeQuery,
   dropMeQuery,
   dropQuery,
   dropsQuery,
   isUserScopedKey,
+  latestBidsQuery,
+  ledgerPagesQuery,
+  meBellRefetch,
   meQuery,
+  myDropsPagesQuery,
+  myDropsQuery,
+  notificationsPagesQuery,
   queryKeys,
   resultQuery,
   walletQuery,
+  winnersPagesQuery,
+  winnersQuery,
 } from "./queries";
+import { DEFAULT_STALE_MS, queryClientConfig } from "./query-client";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -59,10 +71,10 @@ describe("query options", () => {
     ]);
   });
 
-  it("the lists stay fresh for 30 s (a quick app switch or Back doesn't refetch three tabs on 3G); the wallet doesn't", () => {
+  it("the lists stay fresh for 30 s (a quick app switch or Back doesn't refetch three tabs on 3G); the wallet for 10 s (F57)", () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
     expect(dropsQuery(api, "live", true).staleTime).toBe(30_000);
-    expect(walletQuery(api).staleTime).toBeUndefined();
+    expect(walletQuery(api).staleTime).toBe(10_000);
   });
 
   it("a drop's detail stays fresh for 30 s too: coming back from telebirr or the share sheet doesn't refetch it (perf P2)", () => {
@@ -312,6 +324,8 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     // The user's own drops (F26a).
     myDrops: [[queryKeys.myDrops("active"), true]],
     myDropsPages: [[queryKeys.myDropsPages("finished"), true]],
+    // Both tabs, for invalidation (F57).
+    myDropsRoot: [[queryKeys.myDropsRoot, true]],
     // The inbox (F32a): the user's own notices, and its root for invalidation.
     notifications: [[queryKeys.notifications("unread"), true]],
     notificationsRoot: [[queryKeys.notificationsRoot, true]],
@@ -329,6 +343,8 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
       [queryKeys.bidPages(id, true), true],
       [queryKeys.bidPages(id, false), false],
     ],
+    // One drop's log either way, for invalidation (F57): unknown, so the user's.
+    bidPagesAll: [[queryKeys.bidPagesAll(id), true]],
     latestBids: [[queryKeys.latestBids(id, 3), false]],
     // The winners list is public (F26a): nobody's.
     winners: [[queryKeys.winners(), false]],
@@ -348,5 +364,65 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
   it("a key it doesn't know counts as the user's: a hand-over removes it", () => {
     expect(isUserScopedKey(["ledger", 1])).toBe(true);
     expect(isUserScopedKey(["drops", "live"])).toBe(true);
+  });
+});
+
+describe("each read's lifetime, in its own options (F57 AC 1: docs/tasks/F57/plan.md's refresh policy)", () => {
+  const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+  const id = FIXTURE_IDS.lgTv;
+  const S = 1_000;
+
+  it("a read without its own counts as fresh for 10 s (the shared default)", () => {
+    expect(DEFAULT_STALE_MS).toBe(10 * S);
+    expect(queryClientConfig().defaultOptions?.queries?.staleTime).toBe(DEFAULT_STALE_MS);
+  });
+
+  it.each([
+    ["GET /config (the contract's max-age=60)", configQuery(api).staleTime, 60 * S],
+    ["GET /me (screens: the bell's cadence)", meQuery(api).staleTime, 60 * S],
+    ["GET /me/drops (Home's strip, Me)", myDropsQuery(api, "active").staleTime, 30 * S],
+    ["GET /me/drops (My drops' pages)", myDropsPagesQuery(api, "finished").staleTime, 30 * S],
+    ["GET /me/notifications", notificationsPagesQuery(api, "all").staleTime, 10 * S],
+    ["GET /wallet", walletQuery(api).staleTime, 10 * S],
+    ["GET /wallet/ledger", ledgerPagesQuery(api).staleTime, 30 * S],
+    ["GET /drops", dropsQuery(api, "upcoming", false).staleTime, 30 * S],
+    ["GET /drops/{id}", dropQuery(api, id, true).staleTime, 30 * S],
+    ["GET /drops/{id}/me", dropMeQuery(api, id).staleTime, 10 * S],
+    ["GET /drops/{id}/result", resultQuery(api, id, true).staleTime, 30 * S],
+    ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9").staleTime, Infinity],
+    ["GET /drops/{id}/bids (the log)", bidPagesQuery(api, id, true).staleTime, 10 * S],
+    ["GET /drops/{id}/bids (the result's latest)", latestBidsQuery(api, id).staleTime, Infinity],
+    ["GET /winners (Home)", winnersQuery(api).staleTime, 60 * S],
+    ["GET /winners (G3's pages)", winnersPagesQuery(api, "").staleTime, 60 * S],
+    ["GET /awards/{id}", awardQuery(api, id).staleTime, 30 * S],
+    ["GET /handles/check", checkHandleQuery(api, "Lidya_7").staleTime, 30 * S],
+  ])("%s", (_read, staleTime, expected) => {
+    expect(staleTime).toBe(expected);
+  });
+
+  it("the bell (the shell's /me reader): read on a return past 10 s, not always, and every 60 s", () => {
+    expect(meBellRefetch).toEqual({
+      staleTime: 10 * S,
+      refetchOnWindowFocus: true,
+      refetchInterval: 60 * S,
+    });
+  });
+
+  it('no read refetches on a return however fresh (no "always")', () => {
+    for (const options of [
+      myDropsQuery(api, "active"),
+      myDropsPagesQuery(api, "active"),
+      meQuery(api),
+      walletQuery(api),
+    ]) {
+      expect((options as { refetchOnWindowFocus?: unknown }).refetchOnWindowFocus).not.toBe(
+        "always",
+      );
+    }
+  });
+
+  it("the ledger's keys sit under the wallet's: a money write that invalidates the wallet marks the ledger too", () => {
+    expect(queryKeys.ledger(null, null).slice(0, 1)).toEqual(queryKeys.wallet);
+    expect(queryKeys.ledgerRoot.slice(0, 1)).toEqual(queryKeys.wallet);
   });
 });

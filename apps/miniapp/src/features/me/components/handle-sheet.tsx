@@ -62,9 +62,10 @@ const SAME_ANSWER_MS = 1_000;
  * server's now is its answer's `X-Server-Time` plus the time since it came (core-ts' offset clock). Until that read
  * lands no block is shown: the server's TOO_SOON on Save answers, as it always does.
  */
-function useChangeableAt(api: ApiClient): string | null {
+function useChangeableAt(api: ApiClient, open: boolean): string | null {
   const now = useNow(60_000);
-  const read = useQuery(renameWindowQuery(api));
+  // Only while the sheet is open (F57): Me mounts the sheet shut, and a second `/me` read there is for nothing.
+  const read = useQuery({ ...renameWindowQuery(api), enabled: open });
   if (now === null) return null;
   const answer = read.data;
   if (!answer || answer.answeredAtMs === null) return null;
@@ -116,7 +117,7 @@ function OpenedSheet({ open, onClose, me, api, session }: SheetProps) {
   });
   // Shut, it checks nothing (review Q4): your own nickname is never sent.
   const check = useHandleCheck(api, open ? value : me.handle, { own: me.handle, rule });
-  const changeableAt = useChangeableAt(api);
+  const changeableAt = useChangeableAt(api, open);
 
   // The last answer: a refusal of this nickname shows under the field; the others under it all.
   // An answer lost after the rename landed is no failure: `/me` has the nickname sent (review Q1).
