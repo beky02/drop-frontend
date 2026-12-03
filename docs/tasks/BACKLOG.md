@@ -117,6 +117,7 @@ before real users: F12h, after F60, F63 and F64 merge.**
 
 | F63 | security (lead), quality, spec, contract-keeper | MAJORs Q1/C1 (a full or null localStorage counted as kept), Q2 (the smoke's kept shape) | `ee907b5f` on `task/F63-stay-signed-in` (merged c6997621), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts` (the kept token, the Web Lock, the revoke of a superseded token, telebirr never kept) |
 | F64 | contract-keeper, security, live-clock, quality, spec | MAJORs C1 (My drops' empty row), S1 (the bid log's token), L1 (Detail's re-read past the shared age) | `84832db3` on `task/F64-sync-0-13-35` (merged ccb7b322), each proven red then green; not re-reviewed. Re-review: security on which reads go token-less; live-clock on no clock from a shared answer |
+| F57c | money, live-clock, contract-keeper, quality, spec | **money BLOCKER M1** (a replayed join answer could write an old balance), live-clock L1 | `509dddb4` on `task/F57c-join-in-two-calls` (merged d9cf2555), each proven red then green (the replay test with the balance higher and lower); **a BLOCKER fix not re-reviewed**. Re-review: money on the join's answer standing in for re-reads |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and

@@ -1,7 +1,7 @@
 ---
 id: F57c
 title: "A join in ≤ 2 calls: You're in and the waiting room show the join's answer and the socket's you instead of re-reading"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F57b (split from it at its plan, 3 Dec 2026)
 depends_on: [F57b]
 frames: []

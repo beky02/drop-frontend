@@ -9,6 +9,7 @@
 // Detail; a drop that started goes to the room (plan D3).
 import {
   DROP_ME_STALE_MS,
+  DROP_STALE_MS,
   WALLET_STALE_MS,
   dropMeQuery,
   dropQuery,
@@ -43,7 +44,7 @@ import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
-import { useStaleUntilReadHere } from "../../lib/use-read-here";
+import { readOnMountPastLifetime, useStaleUntilReadHere } from "../../lib/use-read-here";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { shareLinkFor } from "../share/share-link";
 import { ShareSheet } from "../share/share-sheet";
@@ -51,6 +52,8 @@ import { remindsBeforeStart } from "./sms-reminder";
 import { isFreeEntry } from "./entry-label";
 import { doubleTapLeft } from "./pay-tap";
 import { DropLookupError } from "../../components/drop-lookup-error";
+import type { Acting } from "../../lib/acting-as";
+import { joinMutationKey, type JoinAnswer, type JoinVariables } from "./use-join";
 
 export interface JoinedDeps {
   api?: ApiClient;
@@ -140,6 +143,29 @@ function useAnsweredHere<T>(
   return (query?.state.dataUpdateCount ?? 0) > since ? (data ?? null) : null;
 }
 
+/**
+ * This page load's join of the drop (F57c D2): the newest 200/201 in the mutation cache, latched at the first render (a
+ * later join elsewhere, or the mutation's removal after its 5 min, doesn't change what the page quotes), and only while
+ * the identity that tapped is still the one on screen. Null opened any other way (a reload, a link): the page reads as
+ * before (D2).
+ */
+function useJoinAnswer(id: string): JoinAnswer | null {
+  const queryClient = useQueryClient();
+  const [latched] = useState<{ answer: JoinAnswer; as: Acting } | null>(() => {
+    const done = queryClient
+      .getMutationCache()
+      .findAll({ mutationKey: joinMutationKey(id), status: "success" })
+      .sort((a, b) => b.state.submittedAt - a.state.submittedAt);
+    for (const mutation of done) {
+      const answer = mutation.state.data as JoinAnswer | undefined;
+      const as = (mutation.state.variables as JoinVariables | undefined)?.as;
+      if (answer && as?.current()) return { answer, as };
+    }
+    return null;
+  });
+  return latched && latched.as.current() ? latched.answer : null;
+}
+
 function JoinedScreen({
   id,
   code,
@@ -154,21 +180,54 @@ function JoinedScreen({
   const router = useRouter();
   const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
-  const drop = useQuery({ ...dropQuery(api, id), enabled: settled });
-  // Read again on every open (plan D2): the cache's copy may be from before the join. Their lifetimes count only from an
-  // answer read here (F57), so a session that settles after the page opened still reads them.
+  // The join this page load made, whose answer stands in for the reads below (F57c D2).
+  const answer = useJoinAnswer(id);
+  // Read on mount only without one or past its lifetime (F57c D3): the socket holds its live fields here, and the
+  // effect below reads it again when the socket disagrees. A join marks it stale for Detail, not for this page.
+  const drop = useQuery({
+    ...dropQuery(api, id),
+    enabled: settled,
+    refetchOnMount: readOnMountPastLifetime(DROP_STALE_MS),
+  });
+  // Without this page load's join, read again on every open (plan D2): the cache's copy may be from before the join.
+  // Their lifetimes count only from an answer read here (F57), so a session that settles after the page opened still
+  // reads them.
   const mineStale = useStaleUntilReadHere(DROP_ME_STALE_MS);
   const walletStale = useStaleUntilReadHere(WALLET_STALE_MS);
-  const mine = useQuery({ ...dropMeQuery(api, id), enabled: signedIn, staleTime: mineStale });
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, staleTime: walletStale });
+  const mine = useQuery({
+    ...dropMeQuery(api, id),
+    enabled: signedIn && answer === null,
+    staleTime: mineStale,
+  });
+  // The balance is read too after an answer that may be the server's stored one (a resend's, a kept key's): its
+  // balance is from then (review M1).
+  const balanceFromAnswer = answer !== null && !answer.mayBeReplay;
+  const wallet = useQuery({
+    ...walletQuery(api),
+    enabled: signedIn && !balanceFromAnswer,
+    staleTime: walletStale,
+  });
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
   // The drop's lifecycle for the server's now (the pong) and its start, pause, end or move.
   const live = useLiveDrop(signedIn ? id : null, { lifecycleOnly: true });
 
-  const joined = useAnsweredHere(mine, queryKeys.dropMe(id));
+  const joinedHere = useAnsweredHere(mine, queryKeys.dropMe(id));
   // The balance waits for its own read; a failed one offers Try again, never the cached balance (review M1, Q2).
-  const balance = useAnsweredHere(wallet, queryKeys.wallet);
-  const balanceFailed = balance === null && wallet.isError && !wallet.isFetching;
+  const balanceHere = useAnsweredHere(wallet, queryKeys.wallet);
+  // After this page load's join: in, with its entry (for ALREADY_JOINED, the existing registration's; the same in a
+  // stored answer), and the balance after it, or a newer one (the join's own write into the wallet, a later read or
+  // write: F57c D2); after a possible replay, the balance read here (review M1).
+  const joined = answer
+    ? { isRegistered: true, entryPaidSantim: answer.entryFeeSantim }
+    : joinedHere;
+  const balanceSantim =
+    answer !== null && balanceFromAnswer
+      ? wallet.data && wallet.dataUpdatedAt >= answer.answeredAt
+        ? wallet.data.balanceSantim
+        : answer.balanceAfterSantim
+      : (balanceHere?.balanceSantim ?? null);
+  const balanceFailed =
+    !balanceFromAnswer && balanceHere === null && wallet.isError && !wallet.isFetching;
   // The socket's word first (the server's own, as the waiting room reads it): a start the drop's re-read hasn't caught
   // up with still goes to the room (review L2).
   const status = live.status ?? drop.data?.status ?? null;
@@ -237,7 +296,7 @@ function JoinedScreen({
     <Joined
       drop={drop.data}
       entryPaidSantim={joined.entryPaidSantim}
-      balanceSantim={balance?.balanceSantim ?? null}
+      balanceSantim={balanceSantim}
       balanceFailed={balanceFailed}
       onRetryBalance={() => void wallet.refetch()}
       smsReminders={me.data ? me.data.preferences.smsReminders : me.isError ? false : null}

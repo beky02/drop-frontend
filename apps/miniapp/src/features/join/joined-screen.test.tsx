@@ -16,6 +16,7 @@ import { dropHref } from "../../lib/links";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { JoinedRoute } from "./joined-screen";
+import { joinMutationKey, type JoinAnswer } from "./use-join";
 
 let search = new URLSearchParams();
 const push = vi.fn();
@@ -136,6 +137,113 @@ const failing = (mock: Mock, name: Parameters<Mock["scenario"]>[0]) => {
 };
 /** Long enough for a query's two retries (1 s, then 2 s) to fail too. */
 const RETRIES_MS = 8000;
+
+/** This page load's join of `id` (Detail's 201), as the mutation cache holds it; `current`: the tapper still on screen. */
+const joinedHere = (client: QueryClient, id: string, answer: Partial<JoinAnswer>, current = true) =>
+  client.getMutationCache().build(
+    client,
+    { mutationKey: joinMutationKey(id) },
+    {
+      context: undefined,
+      data: {
+        dropId: id,
+        entryFeeSantim: 1000,
+        balanceAfterSantim: 6100,
+        registeredAt: new Date().toISOString(),
+        answeredAt: Date.now(),
+        mayBeReplay: false,
+        ...answer,
+      },
+      error: null,
+      failureCount: 0,
+      failureReason: null,
+      isPaused: false,
+      status: "success",
+      variables: { as: { current: () => current, middleware: [] } },
+      submittedAt: Date.now(),
+    },
+  );
+
+describe("You're in after this page load's join (F57c D2)", () => {
+  const reads = (mock: Mock) =>
+    mock.log
+      .filter((entry) => entry.op === "GET /drops/{dropId}/me" || entry.op === "GET /wallet")
+      .map((entry) => entry.op);
+
+  it("reads nothing: You're in, the entry and the balance after it, from the join's answer (not Detail's cached wallet)", async () => {
+    const page = await open(lgTv, {
+      prepare: (mock) => joinedIn(mock, lgTv, 1500), // the server's own read would say ETB 15
+      seed: (client, mock) => {
+        // Detail's wallet from before the join (review S1): older than the answer, never shown.
+        client.setQueryData(
+          queryKeys.wallet,
+          { ...mock.db.wallet, balanceSantim: 8500 },
+          { updatedAt: Date.now() - 5000 },
+        );
+        joinedHere(client, lgTv, { entryFeeSantim: 1200, balanceAfterSantim: 6100 });
+      },
+    });
+    expect(title()).toBeInTheDocument();
+    expect(screen.getByText("Entry paid").parentElement).toHaveTextContent(/^Entry paidETB 12$/);
+    expect(screen.getByText("ETB 61")).toBeInTheDocument();
+    expect(screen.queryByText("ETB 85")).toBeNull();
+    expect(reads(page.mock)).toEqual([]);
+  });
+
+  it.each([
+    ["higher", 17_500, "ETB 175"],
+    ["lower", 5_000, "ETB 50"],
+  ])(
+    "an answer that may be the server's stored one (review M1): in, with its entry, and the balance read here (%s than its)",
+    async (_, now, shown) => {
+      const page = await open(lgTv, {
+        prepare: (mock) => {
+          joinedIn(mock, lgTv);
+          mock.db.wallet.balanceSantim = now; // the server's balance now
+        },
+        seed: (client) =>
+          joinedHere(client, lgTv, {
+            entryFeeSantim: 1000,
+            balanceAfterSantim: 7500,
+            mayBeReplay: true,
+          }),
+      });
+      await run(300);
+      expect(title()).toBeInTheDocument();
+      expect(screen.getByText("Entry paid").parentElement).toHaveTextContent(/^Entry paidETB 10$/);
+      expect(screen.getByText(shown)).toBeInTheDocument();
+      expect(screen.queryByText("ETB 75")).toBeNull(); // the stored answer's balance, from then
+      expect(reads(page.mock)).toEqual(["GET /wallet"]); // not the drop's /me: the answer says in
+    },
+  );
+
+  it("a wallet read or write newer than the join's answer wins for the balance", async () => {
+    await open(lgTv, {
+      seed: (client, mock) => {
+        joinedHere(client, lgTv, { balanceAfterSantim: 6100, answeredAt: Date.now() - 1000 });
+        client.setQueryData(queryKeys.wallet, { ...mock.db.wallet, balanceSantim: 5900 });
+      },
+    });
+    expect(title()).toBeInTheDocument();
+    expect(screen.getByText("ETB 59")).toBeInTheDocument();
+    expect(screen.queryByText("ETB 61")).toBeNull();
+  });
+
+  it("opened without it (a reload, a link): reads /drops/{id}/me and /wallet as before", async () => {
+    const page = await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
+    expect(title()).toBeInTheDocument();
+    expect(reads(page.mock).sort()).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]);
+  });
+
+  it("a join another identity tapped (a hand-over since) doesn't count: the page reads", async () => {
+    const page = await open(lgTv, {
+      prepare: (mock) => joinedIn(mock, lgTv),
+      seed: (client) => joinedHere(client, lgTv, {}, false),
+    });
+    expect(title()).toBeInTheDocument();
+    expect(reads(page.mock).sort()).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]);
+  });
+});
 
 describe("You're in (C4, F27c AC 2)", () => {
   it("the balance is a wallet read made after You're in opened, never the cached one", async () => {
