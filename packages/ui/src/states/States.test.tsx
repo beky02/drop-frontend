@@ -531,20 +531,20 @@ describe("States", () => {
   });
 
   describe("G7 couldn't reach you", () => {
-    it("shows the phone string it is given and no other number (rule 9)", () => {
+    it("shows the user's own masked number it is given (the contract's phoneMaskedOwn form) and no other number (rule 9)", () => {
       const { container } = renderIntl(
         <States
           state="unreachable"
-          phoneMasked="+251 9•• ••• •42"
+          phoneMasked="+251 9•• ••• 142"
           onCallAgain={() => {}}
           onChangePhone={() => {}}
         />,
       );
       expect(screen.getByText(/We tried calling/)).toHaveTextContent(
-        "We tried calling +251 9•• ••• •42 twice. Check the number or ask us to call again.",
+        "We tried calling +251 9•• ••• 142 twice. Check the number or ask us to call again.",
       );
       // Every digit on screen is the given string's: nothing adds or reveals a number.
-      expect(digits(container.textContent)).toBe("251942");
+      expect(digits(container.textContent)).toBe("2519142");
     });
 
     it("a number with more digits than a masked one is not shown at all (rule 9 guard)", () => {

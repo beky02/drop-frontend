@@ -85,8 +85,9 @@ export type StatesProps =
       focusTitle?: boolean;
     }
   /**
-   * G7: the claim team couldn't reach the winner. `phoneMasked` is the user's **own masked** number —
-   * `maskMsisdn(claim.contactPhone)`, the number that was called — shown exactly as given (rule 9: G7 is not E1/E2).
+   * G7: the claim team couldn't reach the winner. `phoneMasked` is the user's **own masked** number, in the contract's
+   * `phoneMaskedOwn` form (`+251 9•• ••• 142`, F66a) — the number that was called — shown exactly as given (rule 9: G7
+   * is not E1/E2).
    * `null` (no number to mask, or it was deleted), an empty string, or a string with more digits than a masked number
    * has is never shown: the message then names no number.
    */
@@ -472,7 +473,8 @@ function BreakCountdown({
 }
 
 /** A masked number keeps 6 digits: the country code, the first national digit and the last two (`+251 9•• ••• •42`). */
-const MASKED_DIGITS = 6;
+/** The own form's digits (`+251 9•• ••• 142`: 251, the first and the last three; F66a): a full number has twelve. */
+const MASKED_DIGITS = 7;
 /** A masked number has some digits (the country code, the first and the last two), never more than a mask keeps. */
 const looksMasked = (text: string | null): text is string => {
   const digits = text?.replace(/\D/g, "").length ?? 0;

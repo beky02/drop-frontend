@@ -6,7 +6,6 @@
 // The same page shows G7 while UNREACHABLE (V1's state: "Call me again", "Change phone number") and the forfeited claim.
 // `?refused=1`: H4's write was refused for the claim's state (409), so the notice says it can't be changed in the app.
 import { toProblem } from "@drop/api";
-import { maskMsisdn } from "@drop/core-ts";
 import { useDateLine, useT } from "@drop/i18n";
 import { States, noBreak, useNow } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
@@ -204,8 +203,8 @@ function Unreachable({ claim, linkTo, api, session }: ClaimScreenProps) {
     <div className="flex flex-1 flex-col justify-center px-page-x">
       <States
         state="unreachable"
-        // G7 keeps the masked-for-others form its rule-9 guard takes (packages/ui: at most six digits; F66a D3).
-        phoneMasked={claim.contactPhone === null ? null : maskMsisdn(claim.contactPhone)}
+        // The user's own screen: the contract's own form (F66a D3, the PM).
+        phoneMasked={claim.contactPhone === null ? null : maskedOwn(claim.contactPhone)}
         onCallAgain={() => void writes.callAgain(claim.status)}
         callBusy={writes.callbackPending}
         onChangePhone={() => router.push(linkTo("/claim"))}

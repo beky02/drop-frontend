@@ -20,6 +20,8 @@ owns:
   - apps/miniapp/src/features/join/joined-screen.tsx # You're in's hand-over ignores a touch as it appears (the double tap's second, where Pay was); lane B's F57c also lists this file
   - apps/miniapp/src/features/join/joined-screen.test.tsx
   - apps/miniapp/src/features/claim/**
+  - packages/ui/src/states/States.tsx # G7's guard admits the own form's seven digits (the PM, D3)
+  - packages/ui/src/states/States.test.tsx
   - apps/miniapp/src/features/my-drops/**
   - apps/miniapp/src/features/wait/** # the offline sign (a new component and a few render lines; lane B's F57c also edits wait-screen.tsx)
   - apps/miniapp/src/features/{bid-log,result}/*.test.tsx

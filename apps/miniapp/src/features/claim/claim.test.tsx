@@ -666,8 +666,8 @@ describe("the photo switch after a lost answer (review M3)", () => {
 describe("G7, forfeited and not yours", () => {
   it("G7: the called number masked; Call me again sends one callback", async () => {
     const page = await open("/claim/status", confirmed("UNREACHABLE"));
-    // G7 keeps the others' mask: its rule-9 guard shows at most six digits (F66a D3).
-    expect(screen.getByText(/We tried calling/)).toHaveTextContent("+251 9•• ••• •42");
+    // G7 is the user's own screen too: the contract's own form, never the others' mask (F66a D3, the PM).
+    expect(screen.getByText(/We tried calling/)).toHaveTextContent("+251 9•• ••• 142");
     fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
     await run(600);
     expect(

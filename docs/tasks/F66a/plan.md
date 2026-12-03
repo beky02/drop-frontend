@@ -15,10 +15,10 @@ says "Cancelled"; the waiting room shows it's offline; and the gate fails closed
   Welcome then carries no `next`; a session that ends by itself (a refused refresh) keeps it, so the user comes back.
 - **D2, the double tap** (item 2): reproduced first in a unit test; fixed in `drop-detail.tsx` with a "going on" latch
   that keeps the sheet and the bar busy from the 201 until the route changes (not in `use-join.ts`: lane B's F57c).
-- **D3, E3's format** (item 3): `+251 9•• ••• 142`, the contract's `phoneMaskedOwn` pattern (the spec's "… 142" is its
-  shorthand), for the contact number on the user's own screen (the timeline step and the contact line). G7 keeps the
-  masked-for-others form: its rule-9 guard in `packages/ui` shows at most six digits and documents `maskMsisdn` (the own
-  form has seven); changing it is the design system's (follow-up). For the PM: the contact number may not be the login
+- **D3, E3's format** (item 3; the PM accepted it, 3 Dec): `+251 9•• ••• 142`, the contract's `phoneMaskedOwn`
+  form (the spec's "… 142" is its shorthand), on the user's own screen: E3's timeline and contact line, and G7 (the PM:
+  never another person's mask). G7's rule-9 guard in `packages/ui` (`States.tsx`) admits seven digits, the own form's,
+  and still refuses a full number. A number in another form shows none. The contact number may not be the login
   number (H4 lets them type another).
 - **D4, the ETB 0 chip** (item 4): the approved `home.cancelled` ("Cancelled" / "ተሰርዟል"); the link stays the
   refunds list. No new copy.
