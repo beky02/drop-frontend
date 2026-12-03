@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 // Types only: `window.__dropMocks` (MockControls).
 import type {} from "../packages/api/src/mocks/browser";
-import { reachAuthState, reachLoginState, reachSignupState } from "./auth";
+import { reachAuthState, reachLoginState } from "./auth";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import {
@@ -16,7 +16,7 @@ import {
 // F61: the Terms and Privacy pages at the URLs `/config` serves (`/legal/<page>?lang=en|am`), in a mock build. Each
 // opens signed out, signed in and owing consent, shows the owner's English draft under its own "DRAFT for legal
 // review" banner, never its source comments (not even in the page source), and is reached from the links on Welcome,
-// log in, sign up and Me. AC 2 (the text word for word) is features/legal/legal-screen.test.tsx's.
+// log in and Me. Sign up (A4) names Terms and Privacy in its checkbox without links, as its board does (report.md). AC 2 (the text word for word) is features/legal/legal-screen.test.tsx's.
 
 const DOCS = [
   { doc: "terms", heading: "DROP Terms of Use" },
@@ -105,9 +105,9 @@ async function linksReachThePages(
   for (const { doc } of DOCS) {
     const link = page.getByRole("link", { name: labels[doc], exact: true });
     await expect(link).toHaveAttribute("target", "_blank");
+    // `/config`'s link, once it has answered (until then the app holds its fallback's).
+    await expect(link).toHaveAttribute("href", `https://drop.test${urlOf(doc, locale)}`);
     hrefs[doc] = (await link.getAttribute("href"))!;
-    const url = new URL(hrefs[doc]);
-    expect(`${url.pathname}${url.search}`).toBe(urlOf(doc, locale));
   }
   // The links open a new tab; here the same tab opens each page (the mock's host is the app's own in a real build).
   for (const { doc } of DOCS) {
@@ -126,11 +126,6 @@ for (const locale of LOCALES) {
 
     test("on log in", async ({ page }) => {
       await reachLoginState(page, locale, "empty");
-      await linksReachThePages(page, locale, MESSAGES[locale].auth);
-    });
-
-    test("on sign up", async ({ page }) => {
-      await reachSignupState(page, locale, "default");
       await linksReachThePages(page, locale, MESSAGES[locale].auth);
     });
 
