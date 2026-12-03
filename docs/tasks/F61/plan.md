@@ -15,7 +15,8 @@ banner, the source comments hidden, open to anyone, in both languages' UI (the t
   at build time by each route's server page (`node:fs`; the static export writes it into the page: no runtime server,
   no fetch). The client screen gets it as a prop.
 - **D2 Rendering** is a small renderer for exactly what the drafts use (`features/legal/markdown.tsx`): headings,
-  paragraphs, `>` (the banner), `-` and `1.` lists, the one `|` table, `**bold**` and `` `code` ``. HTML comments are
+  paragraphs, `>` (the banner), `-` and `1.` lists (an ordered item keeps its own number), the `|` tables (two in the
+  terms, one in the privacy notice), `**bold**` and `` `code` ``. HTML comments are
   dropped, never rendered. No library (the bundle budget), and no HTML from the text is ever injected (React text).
 - **D3 Languages:** `?lang=am|en` picks the text, else the saved locale, else `en` (scope 1). The UI (the bar's title,
   Back) stays in the app's language: the links carry the language the app is in, so the two agree when a user follows
@@ -25,7 +26,9 @@ banner, the source comments hidden, open to anyone, in both languages' UI (the t
 - **D4 Open to anyone:** `/legal/*` isn't protected, and a signed-in user who owes consent isn't sent to the consent
   view from it (`session-gate.tsx`): the consent view links here, so its reader must be able to read the terms.
 - **D5 Back:** the kit's `BackBar` with `BackLink` (back to the previous in-app page; the links open in a new tab, so
-  usually the fallback), falling back to Welcome (scope 3). Its title is the existing `auth.terms` / `auth.privacy`
+  usually the fallback), falling back to Welcome (scope 3). `BackLink` never goes back to a sign-in page (its rule), so
+  a reader who came from log in in the same tab lands on Welcome; the links open a new tab, so log in stays as it was
+  in its own tab (spec review S2). Its title is the existing `auth.terms` / `auth.privacy`
   ("Terms", "Privacy"): no new copy.
 - **D6 The version:** the drafts say "Version: 2026-11-19", which is `/config`'s `consent.currentVersion` today. No
   conflict.
@@ -35,6 +38,12 @@ banner, the source comments hidden, open to anyone, in both languages' UI (the t
   `/config` can't be read) keeps the contract's example URLs: a follow-up, outside `owns`.
 - **D8 The source comments** are stripped when the page is built (`withoutComments`), so they're in neither the screen
   nor the page source; the renderer drops any left as well.
+- **D10 Sign up (A4)** has no Terms/Privacy links: its checkbox names them, as its board (V2AuthProfile) and handoff
+  04-screens A4 show. The spec's AC 1 lists sign up; the PM (3 Dec 2026): "Leave A4 as its board has it and count AC 1
+  met by Welcome, log in and Me" (a follow-up puts `LegalLine` under the checkbox).
+- **D11 Open under a failed sign-in:** the gate shows the sign-in error in place of a route, but not on the two legal
+  pages (they need no session; a link opens a new tab whose launch may fail: quality review Q1). The exemptions match
+  exactly `/legal/terms` and `/legal/privacy` (security review SEC1).
 - **D9 The route rows:** the static-export guard wants every page in `src/routes.ts`, and the route test wants each row
   in `docs/v2/routes.md`. Both get two rows (`/legal/terms`, `/legal/privacy`, task F61, no board: `—`). The spec's
   `owns` says `src/lib/routes*`; the file is `src/routes.ts`. `docs/v2/routes.md` is outside `owns`.
@@ -65,8 +74,8 @@ banner, the source comments hidden, open to anyone, in both languages' UI (the t
 ## Acceptance criteria → tests
 | AC | proof |
 |---|---|
-| 1 | `e2e/legal.spec.ts`: the four URLs, signed out and signed in, the right page and language; the links on Welcome, log in, sign up and Me point at them |
-| 2 | `legal-screen.test.tsx`: the rendered text equals the source's text block by block (markers and comments stripped), for both drafts |
+| 1 | `e2e/legal.spec.ts`: the four URLs, signed out, signed in and owing consent, the right page and language; the links on Welcome, log in and Me point at them (sign up: D10); `session-gate.test.tsx`: owing consent and a failed sign-in keep the pages, look-alikes don't |
+| 2 | `legal-screen.test.tsx`: the rendered text equals the source's words (the test's own reading), block counts match the source, no marker shows, for both drafts |
 | 3 | `checkScreen()` in en and am on both pages; `pnpm verify`; the panel: spec, quality, design-match |
 
 ## Risks

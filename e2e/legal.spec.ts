@@ -66,6 +66,9 @@ for (const locale of LOCALES) {
             window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
           );
           await showsDraft(page, doc, locale);
+          // "Stays" is a claim over time (review Q5): the gate's redirect would land just after `/me`'s answer is read.
+          await page.waitForTimeout(1_000);
+          await showsDraft(page, doc, locale);
         });
       }
     }

@@ -1,19 +1,25 @@
 // The legal drafts' markdown (F61): exactly the parts the owner's files use — headings, paragraphs, the `>` banner,
 // `-` and `1.` lists, a `|` table, `**bold**` and `` `code` `` — rendered as React text. HTML comments (the drafts'
 // sources) are dropped, never shown, and nothing from the text is ever injected as HTML. The words are never changed.
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export type LegalBlock =
   | { kind: "heading"; level: 1 | 2 | 3; text: string }
   | { kind: "paragraph"; text: string }
   | { kind: "quote"; paragraphs: string[] }
-  | { kind: "list"; ordered: boolean; items: string[] }
+  | { kind: "list"; ordered: boolean; items: ListItem[] }
   | { kind: "table"; head: string[]; rows: string[][] };
+
+/** A list item; an ordered one keeps the source's own number (a list may start at 6, or skip one). */
+export type ListItem = { text: string; n?: number };
 
 const COMMENT = /<!--[\s\S]*?-->/g;
 const HEADING = /^(#{1,3})\s+(.*)$/;
 const BULLET = /^[-*]\s+(.*)$/;
-const NUMBERED = /^\d+\.\s+(.*)$/;
+const NUMBERED = /^(\d+)\.\s+(.*)$/;
+/** A line that starts another block: it ends a list even without a blank line before it. */
+const startsBlock = (line: string) =>
+  HEADING.test(line) || line.startsWith(">") || line.trim().startsWith("|");
 const cells = (line: string) =>
   line
     .trim()
@@ -71,18 +77,18 @@ export function parseLegal(markdown: string): LegalBlock[] {
       blocks.push({ kind: "table", head: rows[0] ?? [], rows: rows.slice(1) });
       continue;
     }
-    const marker = BULLET.test(line) ? BULLET : NUMBERED.test(line) ? NUMBERED : null;
-    if (marker) {
-      const items: string[] = [];
-      while (i < lines.length && lines[i]!.trim() !== "") {
-        const item = marker.exec(lines[i]!);
-        if (item) items.push(item[1]!.trim());
-        else if (items.length)
-          items[items.length - 1] += ` ${lines[i]!.trim()}`; // a wrapped item
-        else break;
+    const ordered = NUMBERED.test(line);
+    if (ordered || BULLET.test(line)) {
+      const items: ListItem[] = [];
+      while (i < lines.length && lines[i]!.trim() !== "" && !startsBlock(lines[i]!)) {
+        const numbered = ordered ? NUMBERED.exec(lines[i]!) : null;
+        const bullet = ordered ? null : BULLET.exec(lines[i]!);
+        if (numbered) items.push({ text: numbered[2]!.trim(), n: Number(numbered[1]) });
+        else if (bullet) items.push({ text: bullet[1]!.trim() });
+        else items[items.length - 1]!.text += ` ${lines[i]!.trim()}`; // a wrapped item (the first line is an item)
         i += 1;
       }
-      blocks.push({ kind: "list", ordered: marker === NUMBERED, items });
+      blocks.push({ kind: "list", ordered, items });
       continue;
     }
     const text: string[] = [];
@@ -157,7 +163,7 @@ export function LegalText({ blocks }: { blocks: LegalBlock[] }) {
               <div
                 key={index}
                 role="note"
-                className="mt-s-5 rounded-md bg-amber-tint px-s-5 py-s-4 text-body-s text-amber-text"
+                className="mt-s-5 rounded-v2-card bg-amber-tint px-s-6 py-s-5 text-body-s text-amber-text"
               >
                 {block.paragraphs.map((paragraph, at) => (
                   <p key={at} className={at === 0 ? undefined : "mt-s-3"}>
@@ -174,8 +180,8 @@ export function LegalText({ blocks }: { blocks: LegalBlock[] }) {
                 className={`mt-s-4 flex flex-col gap-s-2 ps-s-6 text-v2-para text-text-2 ${block.ordered ? "list-decimal" : "list-disc"}`}
               >
                 {block.items.map((item, at) => (
-                  <li key={at}>
-                    <Inline text={item} />
+                  <li key={at} value={item.n}>
+                    <Inline text={item.text} />
                   </li>
                 ))}
               </List>
@@ -191,7 +197,7 @@ export function LegalText({ blocks }: { blocks: LegalBlock[] }) {
                         <th
                           key={at}
                           scope="col"
-                          className="border border-line px-s-2 py-s-1 text-start"
+                          className="border border-line px-s-2 py-s-1 text-start align-top"
                         >
                           <Inline text={cell} />
                         </th>
@@ -202,7 +208,7 @@ export function LegalText({ blocks }: { blocks: LegalBlock[] }) {
                     {block.rows.map((row, at) => (
                       <tr key={at}>
                         {row.map((cell, c) => (
-                          <td key={c} className="border border-line px-s-2 py-s-1">
+                          <td key={c} className="border border-line px-s-2 py-s-1 align-top">
                             <Inline text={cell} />
                           </td>
                         ))}
@@ -212,30 +218,12 @@ export function LegalText({ blocks }: { blocks: LegalBlock[] }) {
                 </table>
               </div>
             );
-          default:
-            return <Fragment key={index} />;
+          default: {
+            const unknown: never = block; // a new block kind fails the typecheck here
+            return unknown;
+          }
         }
       })}
     </>
   );
-}
-
-/** The words a reader sees, from the markdown itself: its markers and comments gone, spaces collapsed (the tests). */
-export function legalWords(markdown: string): string {
-  return markdown
-    .replace(COMMENT, " ")
-    .split(/\r?\n/)
-    .filter((line) => !isRule(line))
-    .map((line) => {
-      // Each line is one kind: a heading keeps its own number ("1. About these terms"), a list item's marker goes.
-      if (HEADING.test(line)) return line.replace(/^#{1,3}\s+/, "");
-      if (line.startsWith(">")) return line.replace(/^>\s?/, "");
-      if (line.trim().startsWith("|")) return line.replace(/\|/g, " ");
-      return line.replace(/^[-*]\s+/, "").replace(/^\d+\.\s+/, "");
-    })
-    .join(" ")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
 }

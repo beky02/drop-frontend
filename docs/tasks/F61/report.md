@@ -48,6 +48,14 @@
 |---|---|
 | `legal-screen.test.tsx` "%s: the rendered text is the owner's file's, every word, and no source comment is shown" | the renderer dropped one character after each bold (`text.slice(last + 1)`): red. Then comments not stripped: red |
 | `session-gate.test.tsx` "a first-time user on /legal/terms/ (and /privacy/) stays there and reads it" | the `!isLegal(path)` exemption removed: both red (sent to `/welcome`) |
+| `session-gate.test.tsx` "a sign-in error on /legal/terms/ (and /privacy/) keeps the page" (Q1) | written before the fix: both red (the error screen in place of the page); green with it |
+| `session-gate.test.tsx` "a first-time user on /legalx/, /legal-terms/, /legal/, /legal/other/, /legal/..%2fme/, /legal/terms/x/ is still sent to /welcome" (SEC2) | `isLegal` loosened to `startsWith("/legal")`: all six red |
+| `legal-screen.test.tsx` "%s: every heading, paragraph, banner, table and list is its own block…" (Q4) | blank lines no longer ending a paragraph (every paragraph merged): both red. (Before the paragraph count was added it stayed green: the reviewer's point) |
+| `legal-screen.test.tsx` word for word, with the test's own reading (Q4) | the lost character after a bold again: red |
+| `legal-screen.test.tsx` "the fee table, the lists…" list numbers (Q2) | `value={item.n}` removed: red ("6", "7" expected) |
+| `legal-screen.test.tsx` "a heading or a table right under a list ends it" (Q6) | the list loop's block stop removed: red |
+| `legal-screen.test.tsx` "?%s with the app in %s shows the text %s" (Q3) | `?lang` ignored: 2 red; an unknown or missing `?lang` falling back to `en` instead of the app's language: 2 red |
+| `e2e/legal.spec.ts` "%s, signed in owing consent…, stays on the page" (Q5, with the 1 s settle) | the gate's exemption removed, mock rebuilt: all 4 red |
 
 ## Screens
 | frame | state | am | en | matches? |
@@ -56,7 +64,29 @@
 | — (no board) | `legal-privacy` | `legal-privacy-am.png` | `legal-privacy-en.png` | the same |
 
 ## Review findings
-(pending)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MAJOR | a failed sign-in (a new tab's launch: 429/503, offline, a refused telebirr prompt) showed "Sign-in failed · Try again" in place of the legal text | fixed in 38cd438e: `shown` skips the legal pages too; test red first |
+| SEC1 | security | MINOR | the exemption was a `/legal/` prefix: any later page under it, and `/legal/..%2fme/` on a host that decodes `%2f`, skipped consent | fixed in 38cd438e: exactly `/legal/terms` and `/legal/privacy` |
+| SEC2 | security | MINOR | no test that a look-alike path still goes to the consent view | fixed in 38cd438e: six paths, red with a prefix match |
+| Q2 | quality | MINOR | an ordered list lost the source's numbers (`6. six` read 1) | fixed: items keep `n`, `<li value>`; test asserts it |
+| Q3 | quality | MINOR | the `?lang` pick wasn't visible to any test (the same text both ways) | fixed: five cases with two different texts |
+| Q4 | quality | MINOR | the AC 2 oracle was the renderer's own code and patterns; structure unchecked | fixed: the oracle lives in the test with its own patterns; heading/paragraph/banner/table/list counts from the source; no marker shows |
+| Q5 | quality | MINOR | the e2e's "stays" checked once, right after `/me` | fixed: checked again 1 s later; red without the exemption |
+| Q6 | quality | MINOR | dead branches; a heading or table right under a list was swallowed into it | fixed: a `never` check; the list ends at a heading, quote or table |
+| S1 | spec | MINOR | plan's AC 1 row still named sign up; the A4 conflict not in the plan; "the one table" | fixed: D10, the row, "two tables in the terms" |
+| S2 | spec | MINOR | Back from log in (same tab) lands on Welcome: `BackLink` skips sign-in pages | recorded in D5 (no code change: the links open a new tab) |
+| D1 | design-match | MINOR | the banner's corners and padding tighter than the other amber cards | fixed: `rounded-v2-card px-s-6 py-s-5` |
+| D2 | design-match | MINOR | the contact block's lines run together (the source has no line-break marks; its paragraphs are hard-wrapped, so keeping every newline would break them) | follow-up: the final text marks the breaks |
+| D3 | design-match | MINOR | table cells centred vertically; "Warm-/up" breaks | fixed: `align-top`; the break at the hyphen stays (no `nowrap`: the 11-column table must fit 328 px) |
+
+Notes:
+- Security, NOTES: a legal link opened in a new tab starts the app's session as any page does (the F63 launch refresh,
+  `GET /me`): the app shell's start, not the page's own call; the page reads nothing itself.
+- Perf (quality's note): each draft is in the page twice (the rendered HTML and the RSC payload). Measured: terms 54.7 KB
+  raw, 15.7 KB gzipped HTML; the shared JS and the route's first load stay in budget. A server-rendered `LegalText` could
+  drop the copy: not now.
+- Design note: `main` is `max-w-md` (448 px) like bid-log; the system's 420 px max isn't visible at 360 px.
 
 ## Sign up (the PM's call, 3 Dec 2026)
 The spec's AC 1 says the links on "Welcome, log in, sign up and Me" reach the pages. Sign up (A4) has no links. Its
@@ -76,6 +106,7 @@ label. It needs no new copy, and a tap on a link can't tick the box.
   the test server's.
 
 ## Follow-ups
+- The contact blocks (terms §15, privacy §13): the final text marks its line breaks, or the renderer learns them (D2).
 - `FALLBACK_CONFIG`'s Terms/Privacy URLs (used only when `/config` can't be read) still point at the contract's
   examples (`https://drop.et/<lang>/terms`). They could point at the app's own `/legal/<page>?lang=` on its origin.
 - When the Amharic text arrives: `content/legal/*.am.md` for `am`, and the `lang` of the article follows it.
