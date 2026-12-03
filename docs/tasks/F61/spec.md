@@ -1,7 +1,7 @@
 ---
 id: F61
 title: "Terms and Privacy pages in the mini-app (/legal/terms, /legal/privacy, en and am), open without signing in"
-status: todo # unblocked (the owner, 3 Dec 2026: "Yes, show the drafts") for the friends test
+status: planned # unblocked (the owner, 3 Dec 2026: "Yes, show the drafts") for the friends test
 lane: B # after F68, before F12h (the PM, 3 Dec 2026)
 depends_on: [F68] # the lane's order only
 frames: []
