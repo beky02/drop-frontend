@@ -24,6 +24,12 @@ import type { ClientMessage, ServerMessage, Snapshot, You } from "./ws-types";
 /** `null` for a valid server message, else why not (`@drop/live/validate` makes one from the contract's schema). */
 export type MessageValidator = (message: unknown) => string | null;
 
+/** The messages that change a drop's start or status (F66b item 9): a copy of the drop kept elsewhere is out of date. */
+const LIFECYCLE = ["started", "postponed", "closed", "cancelled"] as const;
+export type LifecycleType = (typeof LIFECYCLE)[number];
+const isLifecycle = (type: string): type is LifecycleType =>
+  (LIFECYCLE as readonly string[]).includes(type);
+
 /** The client's timings (ms). */
 export const LIVE_TIMING = {
   /**
@@ -88,6 +94,12 @@ export interface LiveClientOptions {
    * moved and no `you` follows: refetch the user's state (contract 0.5.0). A postpone ends nothing (0.13.34).
    */
   onEnd?: (dropId: string, end: DropEnd) => void;
+  /**
+   * A lifecycle message for a followed drop (`started`, `postponed`, `closed`, `cancelled`; F66b item 9), applied here
+   * or not: the drop's start or status changed, so a copy of the drop the app keeps (its `GET /drops/{id}`) is out of
+   * date. At least once per message (a repeat tells it again).
+   */
+  onLifecycle?: (dropId: string, type: LifecycleType) => void;
   /**
    * A `POST /live/ticket` attempt that got an answer and no ticket (401, 403, 429, 5xx…), never a network failure.
    * The client keeps its backoff (and a `Retry-After`); the session layer owns what a refusal means (F05b D4).
@@ -204,6 +216,7 @@ export function createLiveClient({
   validate,
   onSnapshot,
   onEnd,
+  onLifecycle,
   onTicketError,
   random = Math.random,
   allowLoopbackWs = false,
@@ -408,6 +421,12 @@ export function createLiveClient({
     if (message.type === "error") return refused(message.code, message.dropId);
     const channel = channels.get(message.dropId);
     if (!channel) return;
+    // The drop's start or status changed, whatever its state here makes of it (a start outside the room shows nothing
+    // new, but the drop is LIVE now): a copy kept elsewhere is out of date (F66b item 9). A repeat tells it again.
+    if (isLifecycle(message.type)) {
+      const type = message.type;
+      tell("onLifecycle", () => onLifecycle?.(channel.dropId, type));
+    }
     // Resyncing: drop events are in the snapshot that answers the `sub` — but a newer bid's clock and leader show now.
     if (
       channel.awaiting &&
@@ -452,6 +471,7 @@ export function createLiveClient({
     if (outcome === "applied" && end !== null && end.type !== before.end?.type) {
       tell("onEnd", () => onEnd?.(channel.dropId, end));
     }
+
     schedulePhase(channel);
   }
 

@@ -83,6 +83,11 @@ export interface AppLiveOptions {
   session: Pick<Session, "subscribe" | "getSnapshot" | "pending" | "onWork">;
   /** The user's state in a drop may be out of date: refetch it (invalidate; refetchUserState). */
   refetch: (dropId: string, why: RefetchWhy) => void;
+  /**
+   * The socket said the drop's start or status changed (a start, a postpone, a close, a cancel; F66b item 9): the
+   * drop's own read is out of date (markDropChanged). Default: nothing.
+   */
+  dropChanged?: (dropId: string) => void;
   /** Development / mock build: the validator (once loaded) and loopback `ws:`. */
   devTools: boolean;
   loadValidator?: () => Promise<MessageValidator>;
@@ -109,6 +114,7 @@ export function createAppLive({
   api,
   session,
   refetch,
+  dropChanged,
   devTools,
   loadValidator,
   createClient = createLiveClient,
@@ -215,6 +221,7 @@ export function createAppLive({
           else refetchSoon(dropId);
         });
       },
+      onLifecycle: (dropId) => dropChanged?.(dropId),
       onEnd: (dropId, end) => {
         if (end.type === "cancelled")
           refetchEnded(dropId); // a postpone ends nothing (0.13.34)
@@ -305,6 +312,15 @@ export const refetchUserState =
     if (why === "ended") void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
   };
 
+/**
+ * A drop's start or status changed (the socket's lifecycle; F66b item 9): its reads are marked stale under its prefix,
+ * never read here (a screen that shows it reads it again by its own rule, F64) and never written (no value is guessed):
+ * the next reader past it reads it again.
+ */
+export const markDropChanged = (queryClient: QueryClient) => (dropId: string) => {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.dropAll(dropId), refetchType: "none" });
+};
+
 /** The key's read is on its way, or answered within the throttle's window and not marked stale since (F57). */
 function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number): boolean {
   const state = queryClient.getQueryState(queryKey);
@@ -323,6 +339,7 @@ export function createMiniappLive(queryClient: QueryClient): AppLive {
     api,
     session,
     refetch: refetchUserState(queryClient),
+    dropChanged: markDropChanged(queryClient),
     devTools: DEV_TOOLS,
     loadValidator,
   });

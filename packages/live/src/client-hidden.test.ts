@@ -99,7 +99,7 @@ describe("a short hide keeps a quiet socket (F66b, F57d)", () => {
     await run(1000);
     const before = tickets();
     setVisibility("hidden");
-    fake.connections[0]!.silent = true;
+    fake.silence();
     // The slow cadence's replace (6 s + its 3 s slack) or `pongsMissedDead` unanswered pings: within 15 s.
     await run(15_000);
     expect(fake.connections[0]!.state).not.toBe("open");
@@ -130,7 +130,7 @@ describe("a short hide keeps a quiet socket (F66b, F57d)", () => {
     expect(pings(fake) - at).toBe(1); // the return's own ping, at once
     await run(6000);
     expect(pings(fake) - at).toBe(4); // then every 2 s
-    fake.connections[0]!.silent = true;
+    fake.silence();
     await run(6_500); // the visible cadence's 6 s replace (the slow cadence's slack gone)
     expect(fake.connections[0]!.state).not.toBe("open");
     expect(fake.connections.length).toBeGreaterThanOrEqual(2);

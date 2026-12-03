@@ -974,6 +974,47 @@ describe("F05b — what the app hears from the client", () => {
     expect(drop.view.you?.seq).toBe(3416);
   });
 
+  it("onLifecycle tells the app each start, postpone, close and cancel of a followed drop, nothing else (F66b item 9)", async () => {
+    const fake = createFakeLive();
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    const other = liveStory({ dropId: OTHER, startedAtMs: fake.serverNow() - 2_200_000 });
+    const told: [string, string][] = [];
+    const listening = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
+      WebSocket: fake.WebSocket,
+      validate: createSchemaValidator(),
+      onLifecycle: (dropId, type) => told.push([dropId, type]),
+    });
+    clients.push(listening);
+    fake.play({
+      name: "a drop's life",
+      dropId: DROP,
+      subReplies: [{ messages: [] }],
+      steps: [
+        { afterMs: 300, do: "send", messages: [story.postponed(0, -600, 86_400)] },
+        // After the postpone (seq 0), the start: a later message.
+        { afterMs: 300, do: "send", messages: [{ ...story.started(), seq: 1 }] },
+        { afterMs: 300, do: "send", messages: [story.lobbyTick(3410, 2200)] },
+        { afterMs: 300, do: "send", messages: [story.closed(3411, 2210, "Meron_19")] },
+      ],
+    });
+    fake.play({
+      name: "cancelled",
+      dropId: OTHER,
+      subReplies: [{ messages: [] }],
+      steps: [{ afterMs: 500, do: "send", messages: [other.cancelled(0, 2201)] }],
+    });
+    listening.subscribe(DROP, () => {}, { lifecycleOnly: true });
+    listening.subscribe(OTHER, () => {}, { lifecycleOnly: true });
+    await run(2000);
+    expect(told.filter(([id]) => id === DROP).map(([, type]) => type)).toEqual([
+      "postponed",
+      "started",
+      "closed",
+    ]);
+    expect(told.filter(([id]) => id === OTHER)).toEqual([[OTHER, "cancelled"]]);
+  });
+
   it("onEnd fires once for a cancelled drop, not again on a repeat; a postpone ends nothing (0.13.34, no funding gate)", async () => {
     const fake = createFakeLive();
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });

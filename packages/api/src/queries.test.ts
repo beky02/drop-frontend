@@ -37,6 +37,9 @@ beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
+/** `dropQuery`'s lifetime: a function of the drop read (F66b item 9). */
+type DropStale = (query: { state: { data: unknown } }) => number;
+
 describe("query options", () => {
   it('meQuery reads GET /me under ["me"]', async () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
@@ -74,10 +77,24 @@ describe("query options", () => {
     expect(walletQuery(api).staleTime).toBe(5 * 60_000);
   });
 
-  it("a drop's detail stays fresh for 10 min: coming back from telebirr or the share sheet doesn't refetch it (perf P2, F57b)", () => {
-    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-    expect(dropQuery(api, FIXTURE_IDS.lgTv).staleTime).toBe(10 * 60_000);
-  });
+  // F66b item 9: a drop's start and status change (a postpone, a start, an end), so it isn't static for 10 min any more.
+  it.each(["SCHEDULED", "LIVE", "PAUSED", "AWARDED", undefined])(
+    "a drop that isn't final (%s) stays fresh for 60 s, as the lists (F66b item 9)",
+    (status) => {
+      const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+      const stale = dropQuery(api, FIXTURE_IDS.lgTv).staleTime as DropStale;
+      expect(stale({ state: { data: status ? { status } : undefined } })).toBe(60_000);
+    },
+  );
+
+  it.each(["CLOSED", "NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"])(
+    "a final drop (%s) never changes: fresh forever (F66b item 9)",
+    (status) => {
+      const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+      const stale = dropQuery(api, FIXTURE_IDS.lgTv).staleTime as DropStale;
+      expect(stale({ state: { data: { status } } })).toBe(Infinity);
+    },
+  );
 
   it('walletQuery reads GET /wallet under ["wallet"]', async () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
@@ -392,7 +409,11 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
     ["GET /wallet (outside drops)", walletQuery(api).staleTime, 5 * 60 * S],
     ["GET /wallet/ledger", ledgerPagesQuery(api).staleTime, 5 * 60 * S],
     ["GET /drops", dropsQuery(api, "upcoming").staleTime, 60 * S],
-    ["GET /drops/{id}", dropQuery(api, id).staleTime, 10 * 60 * S],
+    [
+      "GET /drops/{id} (not final; a final drop: forever)",
+      (dropQuery(api, id).staleTime as DropStale)({ state: { data: { status: "SCHEDULED" } } }),
+      60 * S,
+    ],
     ["GET /drops/{id}/me", dropMeQuery(api, id).staleTime, 10 * S],
     ["GET /drops/{id}/result", resultQuery(api, id, true).staleTime, 30 * S],
     ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9").staleTime, Infinity],
