@@ -17,6 +17,7 @@ import { ShellLink } from "../../shell/shell-link";
 import { ClaimPage, type ClaimDeps, type ClaimScreenProps } from "./claim-route";
 import { TIMELINE, timelineStep } from "./claim-view";
 import { ClaimPrize } from "./components/claim-prize";
+import { maskedOwn } from "./own-number";
 import { useClaimWrites } from "./use-claim-writes";
 import { usePhotoConsent } from "./use-photo-consent";
 
@@ -32,7 +33,7 @@ function Timeline({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
   const dateLine = useDateLine();
   const now = useNow(60_000);
   const refused = useSearchParams().get("refused") === "1";
-  const masked = claim.contactPhone ? maskMsisdn(claim.contactPhone) : null;
+  const masked = claim.contactPhone ? maskedOwn(claim.contactPhone) : null;
   const step = timelineStep(claim.status);
   const nowMs = now ?? Date.parse(claim.confirmedAt ?? claim.claimDeadline);
   const slot = claim.agreedSlot;
@@ -203,6 +204,7 @@ function Unreachable({ claim, linkTo, api, session }: ClaimScreenProps) {
     <div className="flex flex-1 flex-col justify-center px-page-x">
       <States
         state="unreachable"
+        // G7 keeps the masked-for-others form its rule-9 guard takes (packages/ui: at most six digits; F66a D3).
         phoneMasked={claim.contactPhone === null ? null : maskMsisdn(claim.contactPhone)}
         onCallAgain={() => void writes.callAgain(claim.status)}
         callBusy={writes.callbackPending}

@@ -23,8 +23,18 @@ import { useClaimWrites } from "./use-claim-writes";
 /** Characters the name field takes beyond `claimName.maxLength` (the rule's line shows for them). */
 const NAME_SLACK = 10;
 
-/** The national digits of the user's own E.164 number, for the field ("+251912345142" → "912345142"). */
-const nationalOf = (e164: string | null) => (e164 ? e164.replace(/^\+251/, "") : "");
+/**
+ * The user's own number for the field, grouped as E2 writes it ("+251912345142" → "912 345 142"; 02-rules §12, F66a
+ * QA3). The claim sends it normalised (normalizeMsisdn drops the spaces).
+ */
+const nationalOf = (e164: string | null) => {
+  const national = e164 ? e164.replace(/^\+251/, "") : "";
+  const parts = /^(\d{3})(\d{3})(\d{3})$/.exec(national);
+  return parts ? `${parts[1]} ${parts[2]} ${parts[3]}` : national;
+};
+
+/** How long a phone keyboard takes to rise: then Confirm is scrolled into view (F66a, QA3). */
+const KEYBOARD_RISE_MS = 350;
 
 export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
   const t = useT("claimConfirm");
@@ -48,6 +58,7 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
   const formId = useId();
   const nameRef = useRef<HTMLDivElement>(null);
   const phoneRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLDivElement>(null);
   const editable = claim.nameEditable;
   const [name, setName] = useState(claim.recipientName ?? "");
   const [phone, setPhone] = useState(nationalOf(claim.contactPhone));
@@ -139,7 +150,17 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
             {...(nameError ? { error: nameError } : {})}
           />
         </div>
-        <div ref={phoneRef} className="flex flex-col gap-s-2">
+        <div
+          ref={phoneRef}
+          className="flex flex-col gap-s-2"
+          // With the keyboard up (a 360 × 460 viewport), Confirm stays reachable: scrolled into view once it has risen.
+          onFocus={() =>
+            window.setTimeout(
+              () => submitRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
+              KEYBOARD_RISE_MS,
+            )
+          }
+        >
           <p aria-hidden="true" className="text-body-s font-bold text-text">
             {t("phoneLabel")}
           </p>
@@ -157,7 +178,7 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
         </div>
       </div>
       <div className="flex-1" />
-      <div className="mt-s-9 flex flex-col gap-s-4">
+      <div ref={submitRef} className="mt-s-9 flex flex-col gap-s-4">
         {formError ? (
           <p role="alert" className="text-center text-caption font-semibold text-red-text">
             {formError}

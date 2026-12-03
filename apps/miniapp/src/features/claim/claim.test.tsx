@@ -211,17 +211,33 @@ describe("H4: a KYC name and the number (F32b AC 1, rule 9)", () => {
     const page = await open("/claim", telebirrAccount);
     expect(nameField()).toHaveValue("Selam Tesfaye");
     expect(nameField()).toHaveAttribute("readonly");
-    expect(screen.getByRole("textbox", { name: "Phone number" })).toHaveValue(OWN_PHONE.slice(4));
+    // Grouped as E2 writes it (F66a, QA3; 02-rules §12), sent as the plain number.
+    const national = OWN_PHONE.slice(4);
+    expect(screen.getByRole("textbox", { name: "Phone number" })).toHaveValue(
+      `${national.slice(0, 3)} ${national.slice(3, 6)} ${national.slice(6)}`,
+    );
     fireEvent.click(confirm());
     await run(600);
     // Sent without a name: a KYC account sending one would be NAME_LOCKED.
     expect(page.claim()).toMatchObject({
       status: "DETAILS_CONFIRMED",
       recipientName: "Selam Tesfaye",
+      contactPhone: OWN_PHONE,
     });
     expect(page.mock.log.find((entry) => entry.op === "POST /awards/{dropId}/claim")!.status).toBe(
       200,
     );
+  });
+
+  it("with the keyboard up, focusing the number scrolls Confirm into view once it has risen (F66a, QA3)", async () => {
+    await open("/claim", telebirrAccount);
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    fireEvent.focus(screen.getByRole("textbox", { name: "Phone number" }));
+    expect(scrolled).not.toHaveBeenCalled(); // not before the keyboard has risen
+    await run(400);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled.mock.contexts[0]).toBe(confirm().parentElement);
   });
 
   it("a number that isn't an Ethiopian mobile one is refused before sending", async () => {
@@ -375,9 +391,10 @@ describe("H6: the timeline and the number (rule 9; plan D8)", () => {
     ]);
     expect(steps[0]).toHaveTextContent("Yesterday, 8:15 PM");
     expect(steps[2]).toHaveAttribute("aria-current", "step");
-    expect(steps[1]).toHaveTextContent("Keep your phone close. We call +251 9•• ••• •42.");
+    // The user's own screen: their number the own way (F66a, QA3; rule 9, 02-rules §13).
+    expect(steps[1]).toHaveTextContent("Keep your phone close. We call +251 9•• ••• 142.");
     expect(document.body.textContent).not.toMatch(/912\s?345\s?142/);
-    expect(screen.getByText("Selam Tesfaye · +251 9•• ••• •42")).toBeInTheDocument();
+    expect(screen.getByText("Selam Tesfaye · +251 9•• ••• 142")).toBeInTheDocument();
   });
 
   it("H6 polls nothing; the timeline shows the team's change the next time the page opens (the owner, 3 Dec 2026: 'On open only'; 06-acceptance §5, F36, F57b)", async () => {
@@ -649,6 +666,7 @@ describe("the photo switch after a lost answer (review M3)", () => {
 describe("G7, forfeited and not yours", () => {
   it("G7: the called number masked; Call me again sends one callback", async () => {
     const page = await open("/claim/status", confirmed("UNREACHABLE"));
+    // G7 keeps the others' mask: its rule-9 guard shows at most six digits (F66a D3).
     expect(screen.getByText(/We tried calling/)).toHaveTextContent("+251 9•• ••• •42");
     fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
     await run(600);
