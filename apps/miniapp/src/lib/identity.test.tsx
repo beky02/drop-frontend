@@ -85,14 +85,17 @@ const Chip = memo(function Chip({
   return <span>chip {balance ?? "none"}</span>;
 });
 
-/** The queries a screen may have cached: the first four were answered for the user's token, the last two weren't. */
+/**
+ * The queries a screen may have cached: the first four were answered for the user's token, the last two are the
+ * token-less public reads (B31; F64), every identity's alike.
+ */
 const SEEDED = [
   queryKeys.me,
   queryKeys.dropMe(DROP),
-  queryKeys.drops("live", true),
-  queryKeys.drop(DROP, true),
-  queryKeys.drops("live", false),
-  queryKeys.drop(DROP, false),
+  queryKeys.myDrops("active"),
+  queryKeys.myDrops("finished"),
+  queryKeys.drops("live"),
+  queryKeys.drop(DROP),
 ] as const;
 const PUBLIC = SEEDED.slice(4);
 const seed = (queryClient: QueryClient) => {

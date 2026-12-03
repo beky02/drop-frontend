@@ -78,7 +78,7 @@ export function JoinedRoute(deps: JoinedDeps) {
 }
 
 function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   switch (drop.kind) {
     case "id":
       return (
@@ -139,7 +139,7 @@ function JoinedScreen({
   const router = useRouter();
   const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
-  const drop = useQuery({ ...dropQuery(api, id, signedIn), enabled: settled });
+  const drop = useQuery({ ...dropQuery(api, id), enabled: settled });
   // Read again on every open (plan D2): the cache's copy may be from before the join. Their lifetimes count only from an
   // answer read here (F57), so a session that settles after the page opened still reads them.
   const mineStale = useStaleUntilReadHere(DROP_ME_STALE_MS);

@@ -104,6 +104,50 @@ describe("a signed-out visitor (the owner, 29 Nov 2026; F36)", () => {
   });
 });
 
+describe("joined from the user's own reads (B31; F64 AC 2)", () => {
+  it("the bar says Open waiting room from the user's /me/drops; the drop's read went without the token", async () => {
+    const { mock } = await open(`code=${dropCode(lgTv)}`, (mock) => {
+      mock.db.myDrops[lgTv] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+    });
+    await run(500);
+    expect(screen.getByRole("link", { name: "Open waiting room" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Join/ })).toBeNull();
+    const reads = mock.log.filter((entry) => entry.op === "GET /drops/by-code/{code}");
+    expect(reads).toHaveLength(1);
+    expect(reads[0]!.authenticated).toBe(false);
+    expect(mock.log.some((entry) => entry.op === "GET /me/drops")).toBe(true);
+  });
+
+  it("while the user's own read is out, no Join: the page waits for it (never a Join on a drop they are in)", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await open(
+      `code=${dropCode(lgTv)}`,
+      (mock) => {
+        mock.db.myDrops[lgTv] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: 1000,
+          bidsUsed: 0,
+          spentSantim: 1000,
+        };
+      },
+      "en",
+      (path) => (path === "/me/drops" ? held : undefined),
+    );
+    await run(1000);
+    expect(screen.queryByRole("button", { name: /Join/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open waiting room" })).toBeNull();
+    act(() => release());
+    await run(500);
+    expect(screen.getByRole("link", { name: "Open waiting room" })).toBeInTheDocument();
+  });
+});
+
 describe("Detail's join sheet (F27b)", () => {
   it("the tick gates Pay; ticked, the body reaches the server and a pay join lands on You're in (C4, F27c)", async () => {
     const { mock } = await open(`code=${dropCode(lgTv)}&sheet=join`, (mock) => {
@@ -219,8 +263,9 @@ describe("Detail's join sheet (F27b)", () => {
   });
 
   it("Pay again while the re-read is on its way: one 'paid' toast, the room once (review M1)", async () => {
-    // From the first tap on, the drop's re-read is held (the sheet still shows Pay: its Try again, the same key);
-    // the second tap's send is held too, so the re-read lands first and the replayed 201 after it.
+    // From the first tap on, the re-read that says whether the user is in (My drops since the drop's read is shared,
+    // F64) is held (the sheet still shows Pay: its Try again, the same key); the second tap's send is held too, so the
+    // re-read lands first and the replayed 201 after it.
     let tap = 0;
     let releaseRead!: () => void;
     const read = new Promise<void>((resolve) => (releaseRead = resolve));
@@ -233,7 +278,7 @@ describe("Detail's join sheet (F27b)", () => {
       },
       "en",
       (path) =>
-        tap > 0 && path === `/drops/${galaxy}`
+        tap > 0 && path === "/me/drops"
           ? read
           : tap > 1 && path === `/drops/${galaxy}/registrations`
             ? send
@@ -271,7 +316,8 @@ describe("Detail's join sheet (F27b)", () => {
         delete mock.db.myDrops[galaxy];
       },
       "en",
-      (path) => (holding && path === `/drops/${galaxy}` ? held : undefined),
+      // The re-read that says whether the user is in: My drops (the drop's read is shared, F64).
+      (path) => (holding && path === "/me/drops" ? held : undefined),
     );
     room.use("join:LOST", { once: true });
     room.use("join:NETWORK", { once: true });

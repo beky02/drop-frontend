@@ -40,7 +40,7 @@ describe("GET /drops pages (mock, F25b)", () => {
     const first = await api.GET("/drops", { params: { query: { status: "upcoming" } } });
     expect(first.data!.items).toHaveLength(20);
     expect(first.data!.nextCursor).toEqual(expect.any(String));
-    const all = await dropsQuery(api, "upcoming", true).queryFn!({
+    const all = await dropsQuery(api, "upcoming").queryFn!({
       signal: new AbortController().signal,
     } as never);
     const ids = all.items.map((item) => item.id);

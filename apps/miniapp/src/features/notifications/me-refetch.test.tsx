@@ -1,8 +1,11 @@
-// F32a AC 3: the bell follows the server without a socket. The shell's `/me` reader (`useShellAccount`, the one that
-// shows `unreadNotifications`; `meBellRefetch`) reads it again on a return to the app once its copy is 10 s old (F57)
-// and every 60 s while signed in, and never while signed out. Only that reader polls: TanStack runs an interval per observer (review Q1). A read call
+// F32a AC 3, F64: the bell follows the server without a socket. The shell's `/me` reader (`useShellAccount`, the one
+// that shows `unreadNotifications`; `meBellRefetch`) reads it again on a return to the app once its copy is 10 s old
+// (F57) and after the user's own actions, never on an interval (0.13.35, B31), and never while signed out. Only that reader polls: TanStack runs an interval per observer (review Q1). A read call
 // invalidates `/me` too: notifications.test.tsx proves it for a row's tap and for Mark all read.
-import { ME_FOCUS_STALE_MS, ME_REFETCH_MS, meQuery, queryKeys, type ApiClient } from "@drop/api";
+import { ME_FOCUS_STALE_MS, meQuery, queryKeys, type ApiClient } from "@drop/api";
+
+/** A minute: the bell's old poll (before 0.13.35's B31), as a span of time the tests wait through. */
+const MINUTE = 60_000;
 import { createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { createMockTelebirr } from "@drop/telebirr/mock";
@@ -66,17 +69,20 @@ async function open({ signedIn = true, bell = true } = {}) {
 }
 
 describe("the bell's refetch (F32a AC 3)", () => {
-  it("reads /me again every 60 s while signed in, and shows the server's count", async () => {
-    await open();
+  it("never reads /me on an interval (0.13.35, B31: on return and after the user's own actions); a read call reads it, and the count is the server's (F64)", async () => {
+    const app = await open();
     expect(screen.getByText("bell 2")).toBeInTheDocument();
     const before = meReads();
     mock.db.notifications.find((notice) => notice.readAt === null)!.readAt =
       new Date().toISOString();
-    await run(ME_REFETCH_MS);
+    await run(3 * MINUTE); // visible, the tab open: nothing polls
+    expect(meReads()).toBe(before);
+    expect(screen.getByText("bell 2")).toBeInTheDocument();
+    // The user's own action (a read call invalidates /me, as use-mark-read does): read now, the server's count.
+    await act(() => app.client.invalidateQueries({ queryKey: queryKeys.me }));
+    await run(300);
     expect(meReads()).toBe(before + 1);
     expect(screen.getByText("bell 1")).toBeInTheDocument();
-    await run(ME_REFETCH_MS);
-    expect(meReads()).toBe(before + 2);
   });
 
   it("reads it again on a return to the app once its copy is 10 s old; a return within that reads nothing (F57)", async () => {
@@ -100,7 +106,10 @@ describe("the bell's refetch (F32a AC 3)", () => {
     const before = walletReads();
     mock.db.notifications.find((notice) => notice.readAt === null)!.readAt =
       new Date().toISOString();
-    await run(ME_REFETCH_MS); // the bell's poll reads the new count
+    act(() => focusManager.setFocused(false));
+    await run(ME_FOCUS_STALE_MS);
+    act(() => focusManager.setFocused(true)); // a return reads the new count
+    await run(300);
     expect(screen.getByText("bell 1")).toBeInTheDocument();
     expect(app.client.getQueryState(queryKeys.notifications("all"))?.isInvalidated).toBe(true);
     expect(walletReads()).toBe(before + 1); // the header's balance, read again (its 5 min aside)
@@ -115,11 +124,11 @@ describe("the bell's refetch (F32a AC 3)", () => {
     expect(meReads()).toBe(before);
   });
 
-  it("only the bell polls: a page without it (the live room, LocaleSync) reads /me once, never every minute (review Q1; a focus still reads a stale query, as every query does)", async () => {
+  it("a page without the bell (the live room, LocaleSync) reads /me once, never every minute (review Q1; a focus still reads a stale query, as every query does)", async () => {
     await open({ bell: false });
     expect(screen.getByText("reader 2")).toBeInTheDocument();
     const before = meReads();
-    await run(2 * ME_REFETCH_MS);
+    await run(2 * MINUTE);
     expect(meReads()).toBe(before);
   });
 
@@ -128,7 +137,7 @@ describe("the bell's refetch (F32a AC 3)", () => {
     expect(screen.getByText("bell undefined")).toBeInTheDocument();
     act(() => focusManager.setFocused(false));
     act(() => focusManager.setFocused(true));
-    await run(2 * ME_REFETCH_MS);
+    await run(2 * MINUTE);
     expect(meReads()).toBe(0);
   });
 });

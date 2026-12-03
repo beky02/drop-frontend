@@ -89,13 +89,15 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
   "f-socket-cut": { total: 1, ops: { "POST /live/ticket": 1 } },
   // Before F57b: the PATCH and /me read again. Its answer, the saved preferences, is written into /me.
   "g-settings-switch": { total: 1, ops: { "PATCH /me/preferences": 1 } },
-  // A cold start on Detail by its code: the drop is read once, by its code (it seeds `/drops/{id}`, F57b).
+  // A cold start on Detail by its code: the drop is read once, by its code (it seeds `/drops/{id}`, F57b), without the
+  // token (B31's shared answer); "joined" from the user's own active drops (F64: the key Home's Your drops reads).
   "h-detail-by-code": {
-    total: 6,
+    total: 7,
     ops: {
       "GET /config": 1,
       "GET /drops/by-code/{code}": 1,
       "GET /me": 1,
+      "GET /me/drops": 1,
       "GET /wallet": 1,
       "POST /auth/telebirr": 1,
       "POST /live/ticket": 1,
@@ -103,6 +105,8 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
   },
   // Before F57b: a read every 30 s while open. The owner: "On open only".
   "i-claim-open": { total: 0, ops: {} },
+  // Before F64: the bell's /me every 60 s. B31: the bell is read on a return and after the user's own actions only.
+  "j-idle-tab": { total: 0, ops: {} },
 };
 
 /** Where the log is now: a journey counts from here. */
@@ -435,6 +439,29 @@ test.describe("the call budget per journey (F57)", () => {
     await page.waitForTimeout(35_000);
     withinBudget("i-claim-open", await countsSince(page, from));
   });
+
+  // F64 AC 3: no read falls due by time alone on a visible tab page (no interval: B31's bell, the lists' lifetimes).
+  for (const [tab, path] of [
+    ["Home", "/"],
+    ["Drops", "/drops/"],
+    ["Winners", "/winners/"],
+    ["Me", "/me/"],
+  ] as const) {
+    test(`(j) ${tab} left open 2 min while visible: no request (F64; B31: the bell without an interval)`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      test.setTimeout(180_000);
+      await asUser(page, testInfo);
+      await fakeLive(request, scopeFor(testInfo)).reset();
+      await page.goto(path);
+      await homeShown(page); // the shell's wallet chip: signed in, its reads in
+      await settle(page);
+      const from = await mark(page);
+      await page.waitForTimeout(120_000);
+      withinBudget("j-idle-tab", await countsSince(page, from));
+    });
+  }
 
   test("(e) hidden 20 s and back, in the live room", async ({ page, request }, testInfo) => {
     test.setTimeout(60_000);

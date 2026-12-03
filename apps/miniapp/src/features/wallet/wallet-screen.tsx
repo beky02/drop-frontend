@@ -29,6 +29,7 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useDevicePrefs } from "../../state/device-prefs";
 import { cheapestOpenFeeSantim } from "../drops/cheapest-fee";
+import { useJoined, withJoined } from "../drops/use-joined";
 import { merged } from "../drops/drops-filter";
 import { isDemoLow } from "../me/smart-button";
 import { LedgerRowView } from "../transactions/components/ledger-row";
@@ -51,15 +52,19 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
   const ledger = useInfiniteQuery({ ...ledgerPagesQuery(api), enabled: signedIn });
-  // The open drops, as Me reads them, for the cheapest entry: known only when both lists have loaded (Me's review M3).
-  const live = useQuery({ ...dropsQuery(api, "live", signedIn), enabled: settled });
-  const upcoming = useQuery({ ...dropsQuery(api, "upcoming", signedIn), enabled: settled });
+  // The open drops, as Me reads them, for the cheapest entry: known only when both lists have loaded (Me's review M3),
+  // and "joined" from the user's own active drops (the lists are token-less, F64).
+  const joined = useJoined({ api, session });
+  const live = useQuery({ ...dropsQuery(api, "live"), enabled: settled });
+  const upcoming = useQuery({ ...dropsQuery(api, "upcoming"), enabled: settled });
   const { money, flags } = useConfig(api);
   const low = isDemoLow({
     balanceSantim: wallet.data?.balanceSantim,
     cheapestFeeSantim:
-      live.isSuccess && upcoming.isSuccess
-        ? cheapestOpenFeeSantim(merged(live.data.items, upcoming.data.items))
+      live.isSuccess && upcoming.isSuccess && joined.ids !== null
+        ? cheapestOpenFeeSantim(
+            withJoined({ items: merged(live.data.items, upcoming.data.items) }, joined.ids).items,
+          )
         : undefined,
     topup: flags.topup,
     demo: money.demo,

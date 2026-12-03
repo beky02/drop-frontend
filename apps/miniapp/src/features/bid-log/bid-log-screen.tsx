@@ -63,7 +63,7 @@ export function BidLogRoute(deps: BidLogDeps) {
 }
 
 function BidLogFromUrl({ api = appApi, session = appSession }: BidLogDeps) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   if (drop.kind === "resolving") {
     return (
       <Shell back="/drops/">
@@ -129,7 +129,7 @@ const inApp = (href: string | null, fallback: `/${string}`): `/${string}` =>
 function BidLog({ dropId, code, api, session }: { dropId: string; code: string | null } & Deps) {
   const t = useT("bidLog");
   const { settled, signedIn } = useSettledSession(session);
-  const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
+  const drop = useQuery({ ...dropQuery(api, dropId), enabled: settled });
   const result = useQuery({ ...resultQuery(api, dropId, signedIn), enabled: settled });
   // "(you)": the user's own seqs, the server's receipts (`MyDropState.bids`, 0.13.31; F51), never a guess by handle; an
   // API before 0.13.31 sends none, so no row says it.

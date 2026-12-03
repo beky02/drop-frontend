@@ -36,6 +36,7 @@ import { useToasts } from "../../state/toasts";
 import { JoinSheet } from "../join/join-sheet";
 import { joinRefusal, type JoinRefusal } from "../join/join-view";
 import { useJoin } from "../join/use-join";
+import { useJoined } from "../drops/use-joined";
 import { ShareSheet } from "../share/share-sheet";
 import { shareLinkFor } from "../share/share-link";
 import { BidPricesSheet } from "./components/bid-prices-sheet";
@@ -78,7 +79,7 @@ export function DropDetailRoute(deps: DropDetailDeps) {
 }
 
 function DetailFromUrl({ api = appApi, session = appSession }: DropDetailDeps) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   switch (drop.kind) {
     case "id":
       return <DropDetailScreen key={drop.id} id={drop.id} api={api} session={session} />;
@@ -98,11 +99,19 @@ function DetailFromUrl({ api = appApi, session = appSession }: DropDetailDeps) {
 
 function DropDetailScreen({ id, api, session }: { id: string; api: ApiClient; session: Session }) {
   const { settled, signedIn } = useSettledSession(session);
-  const drop = useQuery({ ...dropQuery(api, id, signedIn), enabled: settled });
-  if (drop.data) {
+  const drop = useQuery({ ...dropQuery(api, id), enabled: settled });
+  // The drop's read is the shared, token-less one (B31): "joined" comes from the user's own active drops (F64), and the
+  // page waits for it, so the bar never offers a Join on a drop the user is in.
+  const joined = useJoined({ api, session });
+  const data = drop.data;
+  const mine = useMemo(
+    () => (data && joined.ids !== null ? { ...data, isRegistered: joined.ids.has(data.id) } : data),
+    [data, joined.ids],
+  );
+  if (mine && !joined.pending) {
     return (
       <Detail
-        drop={drop.data}
+        drop={mine}
         readAt={drop.dataUpdatedAt}
         signedIn={signedIn}
         api={api}
@@ -311,7 +320,8 @@ function Detail({
     }
   };
 
-  // The join's own refetch (`useJoin`'s settle) brings the drop as registered: the user is in, as a 201 says.
+  // The join's own refetch (`useJoin`'s settle reads My drops again) brings the drop as registered: the user is in, as a
+  // 201 says.
   const mine = useQuery({
     ...dropMeQuery(api, drop.id),
     enabled: signedIn && unconfirmed && drop.isRegistered === true,

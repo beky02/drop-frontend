@@ -115,7 +115,7 @@ function MyDropsScreen({
   const { settled, signedIn } = useSettledSession(session);
   const pages = useInfiniteQuery({ ...myDropsPagesQuery(api, tab), enabled: signedIn });
   // The empty state's live row: the open live drops the drops list has (F26's query; rule 7 prices it from there).
-  const live = useQuery({ ...dropsQuery(api, "live", signedIn), enabled: settled });
+  const live = useQuery({ ...dropsQuery(api, "live"), enabled: settled });
 
   let body: ReactNode;
   if (!settled || (signedIn && pages.isPending)) {

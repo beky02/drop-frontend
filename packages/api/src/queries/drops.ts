@@ -17,24 +17,24 @@ const keys = {
   /** Every tab, with or without a session: what a join invalidates. */
   allDrops: ["drops"] as const,
   /**
-   * One tab. `signedIn` is part of the key because a bearer token changes the answer (every item then carries
-   * `isRegistered`): an anonymous answer is never served to a signed-in user.
+   * One tab, read without a token for everyone (0.13.35, B31: the server shares the anonymous answer for a few
+   * seconds), so the key is public (`false`); "joined" comes from the user's own `GET /me/drops` (F64).
    */
-  drops: (tab: DropsTab, signedIn: boolean) => ["drops", tab, signedIn] as const,
+  drops: (tab: DropsTab) => ["drops", tab, false] as const,
   /** One drop's detail, with or without a session: what a join of that drop invalidates. */
   dropAll: (id: string) => ["drop", id] as const,
-  /** `GET /drops/{dropId}`; `signedIn` for the same reason as `drops` (`isRegistered`). */
-  drop: (id: string, signedIn: boolean) => ["drop", id, signedIn] as const,
+  /** `GET /drops/{dropId}`, read without a token for everyone (B31's shared answer); "joined" from the drop's `/me`. */
+  drop: (id: string) => ["drop", id, false] as const,
   /**
-   * `GET /drops/{dropId}/result` (D1–D4, F08a). `signedIn` is part of the key because a bearer token adds the caller's
-   * part (`mine`, `refundedSantim`): an anonymous answer is never served to a signed-in user, nor the reverse.
+   * `GET /drops/{dropId}/result` (D1–D4, F08a). `mine` is part of the key because a bearer token adds the caller's
+   * part (`mine`, `refundedSantim`): sent only where the screen shows it (F64), else the shared anonymous answer.
    */
-  result: (id: string, signedIn: boolean) => ["result", id, signedIn] as const,
+  result: (id: string, mine: boolean) => ["result", id, mine] as const,
   /**
-   * `GET /drops/by-code/{code}` (F25): with `signedIn` it carries the session's token and its answer seeds the drop's
-   * own read for that session (F57b); without, one answer serves everyone. `code` is normalised (`normalizeDropCode`).
+   * `GET /drops/by-code/{code}` (F25), read without a token: one shared answer serves everyone, and it seeds the drop's
+   * own public read (F57b, F64). `code` is normalised (`normalizeDropCode`).
    */
-  byCode: (code: string, signedIn = false) => ["drop-code", code, signedIn] as const,
+  byCode: (code: string) => ["drop-code", code, false] as const,
 };
 
 /**
@@ -70,14 +70,15 @@ type DropsPage = paths["/drops"]["get"]["responses"]["200"]["content"]["applicat
  * F25b), so a caller can count and filter over the whole list; a drop that moved between pages while they were read is
  * kept once, and the reading stops at a cursor already followed or after {@link MAX_DROP_PAGES} pages. The answer keeps
  * the page's shape: `nextCursor` null once the list is whole, else the cursor it stopped at. Home and Drops read `live`
- * and `upcoming`; `results` grows with every drop ever held, so it would always read the cap's pages (keep it off). `signedIn` must say whether `api` sends a bearer token now: pass the session's
- * state, and enable the query only once the session has settled. With `signedIn: false` the request never carries a
- * token (`asSpectator`), so the spectator's key never holds one user's answer (F02e). Fresh for {@link DROPS_STALE_MS};
- * after that a focus or a remount refetches it (a "Live" badge is corrected then). A join invalidates it at once.
+ * and `upcoming`; `results` grows with every drop ever held, so it would always read the cap's pages (keep it off).
+ * Never with a token (`asSpectator`; 0.13.35, B31: the server shares the anonymous answer for a few seconds), so the
+ * answers carry no `isRegistered`: "joined" comes from the user's own `GET /me/drops` (`useJoined`, F64). Fresh for
+ * {@link DROPS_STALE_MS}; after that a focus or a remount refetches it (a "Live" badge is corrected then). A join
+ * invalidates it at once.
  */
-export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
+export function dropsQuery(api: ApiClient, tab: DropsTab) {
   return queryOptions({
-    queryKey: keys.drops(tab, signedIn),
+    queryKey: keys.drops(tab),
     staleTime: DROPS_STALE_MS,
     queryFn: async ({ signal }) => {
       const items: DropsPage["items"] = [];
@@ -89,7 +90,7 @@ export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
         const answer: DropsPage = await unwrap(
           api.GET("/drops", {
             params: { query: cursor === null ? { status: tab } : { status: tab, cursor } },
-            middleware: signedIn ? [] : [asSpectator],
+            middleware: [asSpectator],
             signal,
           }),
         );
@@ -112,20 +113,20 @@ export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
 }
 
 /**
- * A3's drop (`GET /drops/{dropId}`): product, ladder, phases, max spend, the registration window and, with a session,
- * `isRegistered`. `signedIn` must say whether `api` sends a bearer token now; enable it once the session has settled.
- * With `signedIn: false` the request never carries a token (`asSpectator`, F02e).
+ * A3's drop (`GET /drops/{dropId}`): product, ladder, phases, max spend and the registration window. Never with a token
+ * (`asSpectator`; 0.13.35, B31's shared answer), so no `isRegistered`: "joined" comes from the user's own reads,
+ * `GET /me/drops` or the drop's `GET /drops/{dropId}/me` (F64).
  */
-export function dropQuery(api: ApiClient, id: string, signedIn: boolean) {
+export function dropQuery(api: ApiClient, id: string) {
   return queryOptions({
-    queryKey: keys.drop(id, signedIn),
+    queryKey: keys.drop(id),
     // Coming back from telebirr's sheet or the share sheet doesn't refetch it on 3G (perf P2); a join invalidates it.
     staleTime: DROP_STALE_MS,
     queryFn: ({ signal }) =>
       unwrap(
         api.GET("/drops/{dropId}", {
           params: { path: { dropId: id } },
-          middleware: signedIn ? [] : [asSpectator],
+          middleware: [asSpectator],
           signal,
         }),
       ),
@@ -134,13 +135,12 @@ export function dropQuery(api: ApiClient, id: string, signedIn: boolean) {
 
 /**
  * D1–D4's result (`GET /drops/{dropId}/result`): the status, the winner's handle, the total bids, the cancel reason and,
- * with a session, the caller's part (`mine`, `refundedSantim`). `signedIn` must say whether `api` sends a bearer token
- * now; enable it once the session has settled. With `signedIn: false` the request never carries a token (`asSpectator`,
- * F02e). Fresh for {@link RESULT_STALE_MS}.
+ * with `mine`, the caller's part (`mine`, `refundedSantim`): the token goes only where the screen shows it (a signed-in
+ * result screen; F64), else the request never carries one (`asSpectator`) and gets the shared anonymous answer. Fresh for {@link RESULT_STALE_MS}.
  */
-export function resultQuery(api: ApiClient, id: string, signedIn: boolean) {
+export function resultQuery(api: ApiClient, id: string, mine: boolean) {
   return queryOptions({
-    queryKey: keys.result(id, signedIn),
+    queryKey: keys.result(id, mine),
     staleTime: RESULT_STALE_MS,
     // `null`: the drop isn't over, so there is no result yet (409 INVALID_STATE, contract 0.12.0). Every other
     // refusal stays an error.
@@ -148,7 +148,7 @@ export function resultQuery(api: ApiClient, id: string, signedIn: boolean) {
       unwrap(
         api.GET("/drops/{dropId}/result", {
           params: { path: { dropId: id } },
-          middleware: signedIn ? [] : [asSpectator],
+          middleware: mine ? [] : [asSpectator],
           signal,
         }),
       ).catch((error: unknown) => {
@@ -177,19 +177,17 @@ export function normalizeDropCode(raw: string): string | null {
 /**
  * A drop link by code (`?code=`, F25): `GET /drops/by-code/{code}`. `null` when no drop has that code (404 NOT_FOUND);
  * every other refusal stays an error. A code never changes and never moves to another drop, so the answer stays fresh.
- * Pass a normalised code (`normalizeDropCode`). The contract answers it "as `GET /drops/{dropId}` (the token is
- * optional)": with `signedIn` it sends the session's token, so the answer carries `isRegistered` and `seed` can put it
- * into the drop's own cache for that session before any screen reads it (F57b: a page opened by a code costs one call).
- * `signedIn` must say whether `api` sends a token now; without it the request never carries one (`asSpectator`).
+ * Pass a normalised code (`normalizeDropCode`). Never with a token (B31: the shared anonymous answer, "as
+ * `GET /drops/{dropId}`"), so `seed` can put it into the drop's own public read before any screen reads it (F57b, F64:
+ * a page opened by a code costs one call for the drop).
  */
 export function dropByCodeQuery(
   api: ApiClient,
   code: string,
-  signedIn = false,
   seed?: (detail: components["schemas"]["DropDetail"]) => void,
 ) {
   return queryOptions({
-    queryKey: keys.byCode(code, signedIn),
+    queryKey: keys.byCode(code),
     staleTime: Infinity,
     queryFn: ({ signal }) => {
       // Paths are logged (0.13.7): only text that reads as a code leaves, in its normal form, whoever calls this
@@ -199,7 +197,7 @@ export function dropByCodeQuery(
       return unwrap(
         api.GET("/drops/by-code/{code}", {
           params: { path: { code: normal } },
-          middleware: signedIn ? [] : [asSpectator],
+          middleware: [asSpectator],
           signal,
         }),
       ).then(

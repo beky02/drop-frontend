@@ -48,38 +48,35 @@ describe("query options", () => {
     expect(mock.log.map((entry) => entry.op)).toEqual(["GET /me"]);
   });
 
-  it("dropsQuery reads one tab of GET /drops, keyed by the tab and whether a session sent it", async () => {
+  it("dropsQuery reads one tab of GET /drops without a token, under a public key (0.13.35, B31: a shared answer; F64)", async () => {
+    // A session that has a token: the public read still goes without it.
     const signedIn = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-    const anonymous = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
-    expect(dropsQuery(signedIn, "upcoming", true).queryKey).toEqual(["drops", "upcoming", true]);
-    expect(dropsQuery(anonymous, "upcoming", false).queryKey).toEqual(["drops", "upcoming", false]);
-    expect(queryKeys.drops("results", false)).toEqual(["drops", "results", false]);
-    // Every tab and session under one prefix: a join invalidates ["drops"].
-    expect(queryKeys.drops("live", true).slice(0, 1)).toEqual(queryKeys.allDrops);
+    expect(dropsQuery(signedIn, "upcoming").queryKey).toEqual(["drops", "upcoming", false]);
+    expect(queryKeys.drops("results")).toEqual(["drops", "results", false]);
+    // Every tab under one prefix: a join invalidates ["drops"].
+    expect(queryKeys.drops("live").slice(0, 1)).toEqual(queryKeys.allDrops);
 
     const client = new QueryClient();
-    const upcoming = await client.fetchQuery(dropsQuery(signedIn, "upcoming", true));
-    expect(upcoming.items.map((drop) => [drop.product.name, drop.isRegistered])).toEqual([
-      ['LG 55" TV', false],
-    ]);
-    const live = await client.fetchQuery(dropsQuery(anonymous, "live", false));
+    const upcoming = await client.fetchQuery(dropsQuery(signedIn, "upcoming"));
+    expect(upcoming.items.map((drop) => drop.product.name)).toEqual(['LG 55" TV']);
+    expect(upcoming.items[0]).not.toHaveProperty("isRegistered"); // "joined" comes from /me/drops
+    const live = await client.fetchQuery(dropsQuery(signedIn, "live"));
     expect(live.items.map((drop) => drop.product.name)).toEqual(["Galaxy A17"]);
-    expect(live.items[0]).not.toHaveProperty("isRegistered");
     expect(mock.log.map((entry) => [entry.op, entry.query.status, entry.authenticated])).toEqual([
-      ["GET /drops", "upcoming", true],
+      ["GET /drops", "upcoming", false],
       ["GET /drops", "live", false],
     ]);
   });
 
   it("the lists stay fresh for 60 s (a quick app switch or Back doesn't refetch three tabs on 3G); the wallet for 5 min (F57b)", () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-    expect(dropsQuery(api, "live", true).staleTime).toBe(60_000);
+    expect(dropsQuery(api, "live").staleTime).toBe(60_000);
     expect(walletQuery(api).staleTime).toBe(5 * 60_000);
   });
 
   it("a drop's detail stays fresh for 10 min: coming back from telebirr or the share sheet doesn't refetch it (perf P2, F57b)", () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-    expect(dropQuery(api, FIXTURE_IDS.lgTv, true).staleTime).toBe(10 * 60_000);
+    expect(dropQuery(api, FIXTURE_IDS.lgTv).staleTime).toBe(10 * 60_000);
   });
 
   it('walletQuery reads GET /wallet under ["wallet"]', async () => {
@@ -90,27 +87,21 @@ describe("query options", () => {
     expect(wallet).toMatchObject({ balanceSantim: 8500, freeTokens: 0 });
   });
 
-  it("dropQuery reads GET /drops/{dropId}, keyed by the id and whether a session sent it, under the drop's prefix", async () => {
+  it("dropQuery reads GET /drops/{dropId} without a token, under a public key and the drop's prefix (B31; F64)", async () => {
     const signedIn = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-    const anonymous = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
     const id = FIXTURE_IDS.lgTv;
-    expect(dropQuery(signedIn, id, true).queryKey).toEqual(["drop", id, true]);
-    expect(queryKeys.drop(id, false)).toEqual(["drop", id, false]);
-    // A join invalidates the drop with or without a session: one prefix per drop.
-    expect(queryKeys.drop(id, true).slice(0, 2)).toEqual(queryKeys.dropAll(id));
+    expect(dropQuery(signedIn, id).queryKey).toEqual(["drop", id, false]);
+    // A join invalidates the drop: one prefix per drop.
+    expect(queryKeys.drop(id).slice(0, 2)).toEqual(queryKeys.dropAll(id));
 
-    const client = new QueryClient();
-    const detail = await client.fetchQuery(dropQuery(signedIn, id, true));
+    const detail = await new QueryClient().fetchQuery(dropQuery(signedIn, id));
     expect(detail).toMatchObject({
       product: { name: 'LG 55" TV' },
       entryFeeSantim: 1000,
       maxSpendSantim: 16800,
-      isRegistered: false,
     });
-    const publicDetail = await client.fetchQuery(dropQuery(anonymous, id, false));
-    expect(publicDetail).not.toHaveProperty("isRegistered");
+    expect(detail).not.toHaveProperty("isRegistered"); // "joined" comes from the drop's /me
     expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
-      ["GET /drops/{dropId}", true],
       ["GET /drops/{dropId}", false],
     ]);
   });
@@ -121,7 +112,7 @@ describe("query options", () => {
     expect(dropMeQuery(api, id).queryKey).toEqual(["drop", id, "me"]);
     expect(queryKeys.dropMe(id).slice(0, 2)).toEqual(queryKeys.dropAll(id));
     // Never the same key as the detail's, whatever the session.
-    expect(queryKeys.dropMe(id)).not.toEqual(queryKeys.drop(id, true));
+    expect(queryKeys.dropMe(id)).not.toEqual(queryKeys.drop(id));
     const me = await new QueryClient().fetchQuery(dropMeQuery(api, id));
     expect(me).toMatchObject({ isRegistered: true, bidsUsed: 4, isLeader: false });
     expect(mock.log.map((entry) => entry.op)).toEqual(["GET /drops/{dropId}/me"]);
@@ -176,31 +167,49 @@ describe("resultQuery (F08a)", () => {
 });
 
 describe("spectator reads (F02e)", () => {
-  it("the spectator variants of dropsQuery and dropQuery never send a token; the signed-in ones do", async () => {
-    // A session that has a token, as after a sign-in that landed while a spectator's read was waiting to retry.
+  it("the five public reads never send a token, whatever the session; only a result that shows the caller's part does (B31; F64 AC 2)", async () => {
+    // A session that has a token.
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
     const client = new QueryClient();
     const id = FIXTURE_IDS.lgTv;
-    const lists = [
-      await client.fetchQuery(dropsQuery(api, "live", false)),
-      await client.fetchQuery(dropsQuery(api, "live", true)),
-    ];
-    const details = [
-      await client.fetchQuery(dropQuery(api, id, false)),
-      await client.fetchQuery(dropQuery(api, id, true)),
-    ];
-    // Only the signed-in answers carry the per-user field (`isRegistered`, contract: "only with a bearer token").
-    expect(lists.map((list) => list.items.some((item) => "isRegistered" in item))).toEqual([
-      false,
-      true,
-    ]);
-    expect(details.map((drop) => "isRegistered" in drop)).toEqual([false, true]);
+    await client.fetchQuery(dropsQuery(api, "live"));
+    await client.fetchQuery(dropQuery(api, id));
+    await client.fetchQuery(dropByCodeQuery(api, dropCode(id)));
+    await client.fetchQuery(winnersQuery(api));
+    await client.fetchQuery(resultQuery(api, FIXTURE_IDS.lost, false));
+    await client.fetchQuery(resultQuery(api, FIXTURE_IDS.lost, true)); // the result screen's own outcome
     expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
       ["GET /drops", false],
-      ["GET /drops", true],
       ["GET /drops/{dropId}", false],
-      ["GET /drops/{dropId}", true],
+      ["GET /drops/by-code/{code}", false],
+      ["GET /winners", false],
+      ["GET /drops/{dropId}/result", false],
+      ["GET /drops/{dropId}/result", true],
     ]);
+  });
+
+  it("no clock reading comes from a shared answer: the public reads keep no X-Server-Time, though it was sent (B31; F64 AC 2)", async () => {
+    const stamped: string[] = [];
+    const api = createApiClient({
+      baseUrl: MOCK_BASE_URL,
+      getToken: () => null,
+      fetch: async (request) => {
+        const response = await globalThis.fetch(request);
+        if (response.headers.get("X-Server-Time")) stamped.push(new URL(request.url).pathname);
+        return response;
+      },
+    });
+    const client = new QueryClient();
+    const id = FIXTURE_IDS.lgTv;
+    const answers = [
+      await client.fetchQuery(dropsQuery(api, "live")),
+      await client.fetchQuery(dropQuery(api, id)),
+      await client.fetchQuery(dropByCodeQuery(api, dropCode(id))),
+      await client.fetchQuery(winnersQuery(api)),
+      await client.fetchQuery(resultQuery(api, FIXTURE_IDS.lost, false)),
+    ];
+    expect(stamped).toHaveLength(5); // the server's clock was there to take
+    for (const answer of answers) expect(answer).not.toHaveProperty("readAtServerMs");
   });
 });
 
@@ -312,12 +321,11 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     allDrops: [[queryKeys.allDrops, true]],
     dropAll: [[queryKeys.dropAll(id), true]],
     drops: [
-      [queryKeys.drops("live", true), true],
-      [queryKeys.drops("results", false), false],
+      [queryKeys.drops("live"), false],
+      [queryKeys.drops("results"), false],
     ],
     drop: [
-      [queryKeys.drop(id, true), true],
-      [queryKeys.drop(id, false), false],
+      [queryKeys.drop(id), false],
     ],
     byCode: [[queryKeys.byCode("DR-7K2Q9"), false]],
     dropMe: [[queryKeys.dropMe(id), true]],
@@ -385,11 +393,11 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
     ["GET /me/notifications", notificationsPagesQuery(api, "all").staleTime, 2 * 60 * S],
     ["GET /wallet (outside drops)", walletQuery(api).staleTime, 5 * 60 * S],
     ["GET /wallet/ledger", ledgerPagesQuery(api).staleTime, 5 * 60 * S],
-    ["GET /drops", dropsQuery(api, "upcoming", false).staleTime, 60 * S],
-    ["GET /drops/{id}", dropQuery(api, id, true).staleTime, 10 * 60 * S],
+    ["GET /drops", dropsQuery(api, "upcoming").staleTime, 60 * S],
+    ["GET /drops/{id}", dropQuery(api, id).staleTime, 10 * 60 * S],
     ["GET /drops/{id}/me", dropMeQuery(api, id).staleTime, 10 * S],
     ["GET /drops/{id}/result", resultQuery(api, id, true).staleTime, 30 * S],
-    ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9", true).staleTime, Infinity],
+    ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9").staleTime, Infinity],
     ["GET /drops/{id}/bids (the log)", bidPagesQuery(api, id, true).staleTime, 10 * S],
     ["GET /drops/{id}/bids (the result's latest)", latestBidsQuery(api, id).staleTime, Infinity],
     ["GET /winners (Home)", winnersQuery(api).staleTime, 10 * 60 * S],
@@ -400,13 +408,13 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
     expect(staleTime).toBe(expected);
   });
 
-  it("the bell (the shell's /me reader): read on a return past 10 s, not always, and every 60 s; its header mounting again reads only a /me marked stale", () => {
+  it("the bell (the shell's /me reader): read on a return past 10 s, never on an interval (0.13.35, B31); its header mounting again reads only a /me marked stale", () => {
     expect(meBellRefetch).toEqual({
       staleTime: 10 * S,
       refetchOnWindowFocus: true,
       refetchOnMount: expect.any(Function),
-      refetchInterval: 60 * S,
     });
+    expect(meBellRefetch).not.toHaveProperty("refetchInterval");
     expect(meBellRefetch.refetchOnMount({ state: { isInvalidated: false } })).toBe(false);
     expect(meBellRefetch.refetchOnMount({ state: { isInvalidated: true } })).toBe(true);
   });

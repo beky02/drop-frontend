@@ -8,8 +8,8 @@ import { dropsQuery, type ApiClient, type Schemas } from "@drop/api";
 import { useQuery } from "@tanstack/react-query";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
-import { useSettledSession } from "../../lib/use-settled-session";
 import { joinable } from "./drop-card-action";
+import { useJoined, withJoined } from "./use-joined";
 
 type Drop = Pick<Schemas["DropSummary"], "status" | "joinOpen" | "isRegistered" | "entryFeeSantim">;
 
@@ -39,15 +39,20 @@ export function isBalanceLow(balanceSantim: number | null | undefined, cheapest:
 }
 
 /**
- * The cheapest open fee over the live and upcoming lists the app has already loaded (read from the cache, never
- * fetched here: the shell on Winners or Me sends no list request for it).
+ * The cheapest open fee over the live and upcoming lists the app has already loaded, with "joined" from the user's own
+ * `/me/drops` the app has loaded (all read from the cache, never fetched here: the shell on Winners or Me sends no
+ * request for it). Signed in without that read: unknown, so no fee (a drop the user is in is never priced as open).
  */
 export function useCheapestOpenFee({
   api = appApi,
   session = appSession,
 }: { api?: ApiClient; session?: Session } = {}) {
-  const { signedIn } = useSettledSession(session);
-  const live = useQuery({ ...dropsQuery(api, "live", signedIn), enabled: false });
-  const upcoming = useQuery({ ...dropsQuery(api, "upcoming", signedIn), enabled: false });
-  return cheapestOpenFeeSantim([...(live.data?.items ?? []), ...(upcoming.data?.items ?? [])]);
+  const joined = useJoined({ api, session }, { read: false });
+  const live = useQuery({ ...dropsQuery(api, "live"), enabled: false });
+  const upcoming = useQuery({ ...dropsQuery(api, "upcoming"), enabled: false });
+  if (joined.pending) return null;
+  return cheapestOpenFeeSantim(
+    withJoined({ items: [...(live.data?.items ?? []), ...(upcoming.data?.items ?? [])] }, joined.ids)
+      .items,
+  );
 }

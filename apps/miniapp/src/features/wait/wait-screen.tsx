@@ -105,7 +105,7 @@ function NoSession({ session }: { session: Session }) {
 }
 
 function WaitFromUrl({ api = appApi, session = appSession, topup }: WaitDeps) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   if (drop.kind === "resolving") return <WaitLoading />;
   if (drop.kind === "error") {
     return (
@@ -162,7 +162,7 @@ function WaitGate({
   const { settled, signedIn } = useSettledSession(session);
   // Not read again on a return (F57): the socket holds the drop here, and the effects below read it on a change.
   const drop = useQuery({
-    ...dropQuery(api, dropId, signedIn),
+    ...dropQuery(api, dropId),
     enabled: settled,
     ...SOCKET_OWNED_READ,
   });
@@ -236,7 +236,7 @@ function WaitGate({
   useEffect(() => {
     if (changed === null) return;
     void queryClient.invalidateQueries({
-      queryKey: dropQuery(api, dropId, signedIn).queryKey,
+      queryKey: dropQuery(api, dropId).queryKey,
       refetchType: "none",
     });
   }, [changed, queryClient, api, dropId, signedIn]);
@@ -249,7 +249,7 @@ function WaitGate({
   const restStart = drop.data ? Date.parse(drop.data.startAt) : null;
   useEffect(() => {
     if (socketStart === null || restStart === null || socketStart === restStart) return;
-    void queryClient.invalidateQueries({ queryKey: dropQuery(api, dropId, signedIn).queryKey });
+    void queryClient.invalidateQueries({ queryKey: dropQuery(api, dropId).queryKey });
   }, [socketStart, restStart, queryClient, api, dropId, signedIn]);
 
   // D5: the socket gives the lobby (0.13.0), or a non-player's snapshot (before B21), while REST says joined (joined

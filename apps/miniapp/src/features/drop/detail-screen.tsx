@@ -27,7 +27,15 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { DropBadge } from "../../components/drop-badge";
 import { GenericError } from "../../components/generic-error";
 import { useActingAs } from "../../lib/acting-as";
@@ -49,6 +57,7 @@ import {
 import { TOPUP_MAX_WAIT_MS, checkTopup, endsOrder, useTopup } from "../topup/use-topup";
 import { TOPUP_MAX_SANTIM, chipFor, chipsWithin, topupLimit } from "../topup/amounts";
 import { A4B_PRESETS_SANTIM } from "../join/preset";
+import { useJoined } from "../drops/use-joined";
 import { detailCta, type DetailCta } from "./cta";
 import { DetailContent } from "./detail-content";
 import { useShareDrop } from "./use-share";
@@ -184,8 +193,8 @@ function NotFound() {
 }
 
 /**
- * A3 Detail (design-spec §4): reads `GET /drops/{dropId}` once the session has settled (with a token the answer says
- * `isRegistered`). G1 while it loads, G3 when it got no answer, "not available" for a 404 or an id that isn't a UUID,
+ * A3 Detail (design-spec §4): reads `GET /drops/{dropId}` once the session has settled (token-less since B31: "joined"
+ * from the user's own `/me/drops`, which the page waits for, F64). G1 while it loads, G3 when it got no answer, "not available" for a 404 or an id that isn't a UUID,
  * the generic error otherwise; a drop already shown stays while a refetch fails.
  */
 export function DropDetailScreen({ id, ...deps }: { id: string | null } & DetailDeps) {
@@ -193,7 +202,13 @@ export function DropDetailScreen({ id, ...deps }: { id: string | null } & Detail
   const t = useT();
   const { settled, signedIn } = useSettledSession(session);
   const valid = id !== null && UUID.test(id);
-  const drop = useQuery({ ...dropQuery(api, id ?? "", signedIn), enabled: settled && valid });
+  const drop = useQuery({ ...dropQuery(api, id ?? ""), enabled: settled && valid });
+  const joined = useJoined({ api, session });
+  const data = drop.data;
+  const mine = useMemo(
+    () => (data && joined.ids !== null ? { ...data, isRegistered: joined.ids.has(data.id) } : data),
+    [data, joined.ids],
+  );
 
   if (!valid) {
     return (
@@ -202,7 +217,7 @@ export function DropDetailScreen({ id, ...deps }: { id: string | null } & Detail
       </Shell>
     );
   }
-  if (drop.data) return <DropDetail drop={drop.data} signedIn={signedIn} deps={deps} />;
+  if (mine && !joined.pending) return <DropDetail drop={mine} signedIn={signedIn} deps={deps} />;
   if (drop.isError) {
     const code = toProblem(drop.error).code;
     const retry = () => void drop.refetch();

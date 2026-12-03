@@ -22,14 +22,24 @@ public answers' `isRegistered`, drops the bell's 60 s poll, and checks no clock 
   anonymous `GET /drops/{id}`, so it seeds `["drop", id, false]` for everyone; a page opened by a code still costs one
   call for the drop.
 - **D3 "Joined" from the user's own reads** (scope 4):
-  - the lists (Home, Drops, My drops' live strip, Me's and Wallet's cheapest open fee): `useJoined(api, session)`
+  - the lists (Home, Drops, Me's and Wallet's cheapest open fee, the shell's WalletChip): `useJoined({api, session})`
     (features/drops) reads `myDropsQuery("active")` (SCHEDULED, LIVE, PAUSED: every drop one can join or play) and
-    `withJoined(items, joined)` puts `isRegistered` back on each item for the existing cards, chips and actions, so
-    their code stays as it is. Unknown until My drops answers (signed out: never), as before a session.
-  - Detail's bar and stage: `GET /drops/{id}/me` (the drop's own screen; a join invalidates it with the drop).
-  - The live room's gate (lifecycle-only, REST's "joined" for the lobby ladder): its own `dropMe` read (outside the
-    spec's `owns`: `features/live/room-screen.tsx`).
+    `withJoined(page, ids)` (as the lists' `select`) puts `isRegistered` back on each item for the existing cards,
+    chips and actions, so their code stays as it is. For a signed-in user the cards and the cheapest fee **wait** for
+    that read (`pending`): a drop the user is in is never shown as one to join, nor priced as the cheapest open one.
+    Signed out: no "joined", as before. A failed read: the cards show without it (the Join stays the server's word)
+    and the cheapest fee is unknown. The shell's WalletChip reads it from the cache only (`read: false`). My drops'
+    empty state needs nothing: no active drop means none joined.
+  - Detail's bar and stage: also `useJoined` (changed from `GET /drops/{id}/me` at implementation: the same key as Home
+    and the lists, 2 min, so a page opened by a code still costs one call after the cold start's own reads, F57b's
+    journey (h); a join reads My drops again). The page waits for it as the lists do. The unconfirmed join's re-read
+    keeps `GET /drops/{id}/me` for the entry paid, once My drops says the user is in, as before with the drop.
+  - The live room's gate (lifecycle-only, REST's "joined" for the lobby ladder): `GET /drops/{id}/me` (the drop's own
+    screen), the key the room's user state already reads (no call more), held by the socket like the drop; the ladder
+    reads it again. Lifecycle-only only once it says "not in" (no socket mode flip for a joined user). Outside the
+    spec's `owns`: `features/live/room-screen.tsx`.
   - The waiting room and You're in already read `dropMe`.
+  - The public reads still wait for the session to settle, as `/winners` does (a hand-over keeps their keys).
 - **D4 The bell** (scope 2): `meBellRefetch` loses its `refetchInterval`; it reads on a return under the app's return
   rule (past its 10 s) and when `/me` was marked by the user's own actions (mark read reads it; a join, a bid's
   outcome and a claim mark it, read when a tab page shows the bell again). F57b's wallet re-read on the bell's count
