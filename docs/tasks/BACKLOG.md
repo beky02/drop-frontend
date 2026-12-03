@@ -26,7 +26,9 @@ tests and reviewers in `docs/tasks/F12f/report.md`): every original BLOCKER and 
 incomplete and are now whole (F40's SEC1, F12e's SEC3). **Re-reviewed (1 Dec 2026): F12g**, F12f's own row and every row from F43 through F52, plus five commits their lines
 missed (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12g/report.md`): every original BLOCKER and
 MAJOR still holds; F44's SEC4 was incomplete (a multi-certificate dev CA) and F47b's step order had regressed: both whole
-again. **Still not re-reviewed: only F12g's own row (the last one) and any row after it.**
+again. **Still not re-reviewed: only F12g's own row and every row after it (F55, F56, F54, F58, F57, F59, F57b; F57's
+money BLOCKER fix included). The release-readiness review (3 Dec 2026) makes their combined re-review a blocker
+before real users: F12h, after F60, F63 and F64 merge.**
 
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |
@@ -107,6 +109,11 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 | F12g | the re-review itself | none new above MINOR; F44 SEC4 incomplete → SEC2, F47b's step order regressed → QB1 | `101be689` (SEC2: a multi-certificate dev CA refused), `e71f24ed` (C1: mock receipts spaced), `2cf9c8d9` (QA3–QA5), `7b771501` (QB1: Don't show last, pinned by `e2e/smoke-order.test.ts`) (merged cdfe836), each proven red then green; not re-reviewed |
 | F55 | live-clock, money, quality, spec | MINORs only (12 fixed, 1 rejected unreachable, 2 follow-ups) | the review fixes on `task/F55-live-help-cleanup` (merged e197de8), each proven red then green; not re-reviewed. Re-review: live-clock on the room's "over" off the shared ticker, money on Help's fresh receipts |
 | F56 | security, quality, spec | MINORs only (SEC4 a follow-up, Q2 a gap) | the review fixes on `task/F56-vercel-deploy` (merged e9f33a0), each proven red then green; not re-reviewed. Re-review: security on `deploy/vercel/**` (the Build Output routes, the origin and mock refusals). **Unproven until the owner's first Vercel deploy** (the routes as Vercel applies them: the README's post-deploy check) |
+| F54 | contract, money, live-clock, quality, spec, design-match | MINORs only (the smoke's postpone needs a drop 30+ min out) | `a6151725` on `task/F54-sync-0-13-32` (merged 22bd61c), each proven red then green; not re-reviewed. Re-review: live-clock on the `postponed` readers; money on "your entry carries over" |
+| F58 | quality, spec, money, design-match, security | quality MAJOR (a double close; also design-match and security), money: a late may-have-charged answer | `5c9b682f` on `task/F58-back-closes-sheets` (merged 617aa64), each proven red then green; not re-reviewed. Re-review: money on a join answered after the sheet closed; security on `next` and history |
+| F57 | quality, spec, money, live-clock, contract-keeper | **money BLOCKER M1** (a 201 must mark the user's state stale at once), live-clock L1 | `fb9de994` on `task/F57-calls-when-needed` (merged 0efc5213), each proven red then green; **a BLOCKER fix not re-reviewed**. Re-review: money on the bid's 201 standing in for re-reads (`use-bid.ts`, `lib/live.tsx`); live-clock on the snapshot and `you` ordering |
+| F59 | contract-keeper, live-clock, money, spec, quality, design-match | live-clock MAJOR L1 (an older server's gate postpone ignored in the room) | `862da23b` on `task/F59-sync-0-13-34` (merged 4325b31), each proven red then green; not re-reviewed. Re-review: live-clock on the gap and resubscribe path |
+| F57b | quality, spec, money, live-clock, contract-keeper | MAJORs L1 (a retry paused while hidden), C1 (`onboarding.checklistHidden`), M1 (refunds and credits shown via the bell's count); S1 moved to F57d | `3b50966e` on `task/F57b-brave-pass` (merged cad5c704), each proven red then green; not re-reviewed. Re-review: money on the PATCH and join answers standing in for re-reads; live-clock on the return rule |
 
 ## 2. Waiting on someone outside this repo
 
