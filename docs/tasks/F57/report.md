@@ -29,6 +29,8 @@
 | e2e, every static spec (mock build) | `playwright test --project=static` | 987 passed, 2 failed: `me-demo-low-{am,en}` (the test changed the balance after the shell's boot read; fixed in 874f49f by holding every request, as its telebirr state does; `me.spec.ts` 57/57 after) |
 | call budget | `playwright test --project=static e2e/api-calls.spec.ts` | 8/8, twice |
 | live build, size | `pnpm build`, `pnpm size` | PASS; the largest route 285.53 kB (F54: 284.63 kB) |
+| smoke, full | `make seed-drop`, `make seed-drop MINUTES=45`; `DROP_PORT_BASE=4173 SMOKE_ADMIN_TOKENS=… pnpm smoke`, on AC power | first run: 20 passed, F54's step failed (lane A's concurrent smoke filled Home's two "Starting soon" slots), 19 not run; after its fix (25a33a8): **40 passed, none skipped** |
+| final | `pnpm verify` under the lock, after merging main 1278f88 (e39cc2f) | PASS: unit miniapp 1,965, root 385; e2e live 100, static 989, dev 2, no flakes; build; size, the largest route 285.62 kB |
 
 ## Call budget (AC 4): before (main 9071004) and after, mock build
 Before, by journey and endpoint (`API_CALLS_RECORD=1 playwright test --project=static e2e/api-calls.spec.ts`, main's
@@ -103,7 +105,7 @@ Main's code is over budget in six of the eight journeys (every one but the two c
 | 2 | done | `query-lifetimes.test.tsx` (4), room-bid "one refresh per event (F57 AC 2)" (6), live.test's F57 tests; each red first (Tests proven) |
 | 3 | done | the existing money and live tests green; money-reviewer's BLOCKER (M1) fixed with a red-proven test; live-clock PASS |
 | 4 | done | `e2e/api-calls.spec.ts` 8/8; before/after per journey and endpoint above: 67 → 37 calls |
-| 5 | pending | the final `pnpm verify` under the lock |
+| 5 | done | the final `pnpm verify` green (gate); no BLOCKER or MAJOR open (M1 fixed) |
 | 6 | done | the full smoke on drop-backend, on AC power: **40 passed, none skipped** (after F54's step looked for its card on the Drops tab: a first run failed there because another lane's concurrent smoke filled Home's two "Starting soon" slots) |
 
 ## Review findings
