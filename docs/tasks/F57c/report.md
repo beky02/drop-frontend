@@ -32,6 +32,9 @@
 |---|---|---|
 | lean gate, first | `pnpm check`, build, size, mock build, area e2e | stopped twice for F64's smoke (the PM's priority); the touched areas' unit tests green (627, then 640 after the review fixes) |
 | lean gate, after main (F64, F63) merged | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, e2e api-calls, detail, drop-code, wait-room, live-room, back, session, connection-screens, topup, acceptance, my-drops, home, drops | **PASS**: unit miniapp 2,021, api 1,737, root 385; e2e 346 passed, none flaky; the largest route `/drop/live` 287.31 kB (F64: 286.53 kB, F63's code in between) |
+| final, attempt 1 | `pnpm verify` under `final-verify.lock`, on battery (99 %) with `caffeinate -i` | stopped by me: the disk fell to 3 GB free (lane A's e2e alongside); check, build, size and e2e live 100 had passed. The PM cleared the Turbo cache and this worktree's `test-results` (the owner's OK): 12 GB free |
+| final, attempt 2 | the same, cold build, on battery (90 %) | **PASS**: unit miniapp 2,021, api 1,737, root 385; e2e live 100, static 1,000, dev 2, no flakes; build; size |
+| smoke | `make seed-drop`, `make seed-drop MINUTES=45`, `SMOKE_ADMIN_TOKENS`; `caffeinate -i pnpm smoke` under `smoke.lock` (`DROP_PORT_BASE=4173`), on battery (80 %) | **41 passed, 1 skipped**: F32b (the seed's winner's claim) found no seeded award on `GET /winners`' pages, which tonight's smoke wins pushed off (a known drop-backend dev quirk; F57c touches neither winners nor claims) |
 
 ## Call budget (AC 1)
 | journey | F57b | F57c |
@@ -76,7 +79,12 @@ mechanism's unit test was).
 - **Static export, privacy, copy:** unchanged; no copy.
 
 ## Acceptance criteria
-(filled at the end)
+| AC | status | evidence |
+|---|---|---|
+| 1 | MET | `e2e/api-calls.spec.ts` (c): after Detail has loaded, `POST …/registrations` and `GET /me` (2); the whole journey 9 (with F64's `/me/drops`) |
+| 2 | MET | the tests in "Tests proven", each red first: You're in after its own join reads nothing and shows the join's numbers; a reload reads as before; the waiting room with a `you` within 1 s reads no REST, without one both |
+| 3 | MET | every number is the join's 200/201 (a fresh one only, review M1), a `you`, or a read for this page; money-reviewer's BLOCKER and live-clock's MAJOR fixed with tests (not re-reviewed) |
+| 4 | MET | `pnpm verify` attempt 2 green; the smoke 41 passed (F32b skipped on the seed's award, unrelated); the panel ran (quality, spec, money, live-clock, contract-keeper); no BLOCKER or MAJOR open |
 
 ## Review findings
 | id | reviewer | severity | summary | decision |
@@ -98,10 +106,25 @@ mechanism's unit test was).
 Notes: the docblock's "never patched" is reworded (money note). The waiting room's drop shows Detail's copy until the
 socket answers (D3, spec note). A cancel after You're in latched its answer goes by the socket's status, as before.
 
+## What changed
+- A join on V2 Detail costs the `POST` and `/me` after Detail has loaded (was 8 reads): the 201's answer stands in.
+- The wallet takes the join's `balanceAfterSantim` only from a fresh answer; a possible replay re-reads it.
+- You're in quotes this page load's join (entry, balance); opened any other way it reads as before.
+- The waiting room reads REST only when the socket's `you` doesn't come (1 s after a fresh snapshot, at once for the
+  lobby or a non-player, 2 s with no answer).
+
+## Deviations from the design
+None (nothing a user sees changes; the waiting room's card can wait up to 1 s, or 2 s, for the `you` before REST).
+
 ## Gaps
-- The smoke (AC 4) waits for the PM's release (drop-backend's migration window), as F64's does.
+- Fixes after the panel (M1, L1 and the MINORs) were not re-reviewed; M1 is a money BLOCKER fix: F57c's row goes into
+  F12h's scope (the PM, 3 Dec 2026).
+- F32b's smoke step skipped (the seed's award off `/winners`' pages), as above.
+- The REST wait's offline and stop branches have no test (the lobby, no answer and the non-player's snapshot do).
 
 ## Contract requests
 None.
 
 ## Follow-ups (for the PM)
+- F12h: add F57c's row (review M1, a money BLOCKER fix, and L1) and F64's (C1, S1, L1), the PM's instruction.
+- M4: the waiting room's "answered here" counts a write (the join's) as an answer: count only fetches, if it matters.
