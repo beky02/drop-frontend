@@ -285,6 +285,12 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 
 ## 3. Contracts
 
+- [ ] **Sync 0.13.33 and 0.13.34 after F54, as one sync task** (drop-backend's PM, 3 Dec 2026). 0.13.33 (cbdc5a9, B29) is
+  admin only and additive: `POST`/`GET /v1/admin/products`, `AdminProductCreate`, `ProductImageUrl`, `AdminProduct`; the
+  mini-app is unchanged (no public route, WS event, ErrorCode or flag). New server setting `PRODUCT_IMAGE_HOSTS` (unset
+  on staging, required in production): keep it equal to our `DROP_IMAGE_ORIGINS`. 0.13.34 (B25a, in flight) removes the
+  funding gate: POSTPONED no longer produced, and it touches drop status and the WS `postponed` event, so it needs a
+  real sync.
 - [ ] **→ [F54](F54/spec.md): sync 0.13.32** (drop-backend main c9de52b, B25 part 1, migration 0023): the two-admin postpone;
   `postponedFromStartAt` on DropSummary/DropDetail/MyDropRow; WS `postponed` with `startAt` (a move) vs without (the gate's
   stop, until B25a); DROP_POSTPONED. The owner's answers at B25's gate: "No cap"; "No, any 2nd admin"; "Postponed drops
