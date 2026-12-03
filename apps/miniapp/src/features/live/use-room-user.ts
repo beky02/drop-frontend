@@ -18,7 +18,19 @@ import { userStateOf, type LastYou, type RestUserState, type UserState } from ".
 export function useRoomUser(
   dropId: string,
   live: Pick<LiveDrop, "you">,
-  { api, session }: { api: ApiClient; session: Session },
+  {
+    api,
+    session,
+    readRest = true,
+  }: {
+    api: ApiClient;
+    session: Session;
+    /**
+     * Whether `/drops/{id}/me` and `/wallet` may be read (F57c D4): the waiting room holds them until the socket's `you`
+     * didn't come; the room reads them as before.
+     */
+    readRest?: boolean;
+  },
 ): {
   user: UserState | null;
   myHandle: string | null;
@@ -32,8 +44,16 @@ export function useRoomUser(
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
   // While the room (or the waiting room) follows the drop, the socket's `you` owns the user's state in it (F57, the
   // owner's yes): REST isn't read again on a return; the live store reads it when no `you` comes.
-  const dropMe = useQuery({ ...dropMeQuery(api, dropId), enabled: signedIn, ...SOCKET_OWNED_READ });
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, ...SOCKET_OWNED_READ });
+  const dropMe = useQuery({
+    ...dropMeQuery(api, dropId),
+    enabled: signedIn && readRest,
+    ...SOCKET_OWNED_READ,
+  });
+  const wallet = useQuery({
+    ...walletQuery(api),
+    enabled: signedIn && readRest,
+    ...SOCKET_OWNED_READ,
+  });
 
   // The last `you`, and the newest REST answer it has seen: only answers after it can be newer.
   const [last, setLast] = useState<LastYou | null>(null);
