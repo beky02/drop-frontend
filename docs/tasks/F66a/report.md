@@ -98,7 +98,15 @@ the latch, as a person reads You're in first (72abcc2f). The money reviewer's ET
 | lean gate (before the merge) | PASS: build, size, mock build, 324 e2e (claim, wait-room, back, my-drops, auth, detail, info, smoke, auth-stay); check's one lint error (Date.now in render) fixed in 129c6ed4, its re-run below | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, `npx playwright test --project=static …` |
 | size-limit | PASS: 285.1 kB the largest first load (limit 290 kB) | `pnpm size` |
 | `pnpm check` after merging main (F64) | PASS bar Prettier on one file (fixed in 4fe64535): 2031 + 385 tests | `pnpm check` |
-| final `pnpm verify` (attempt 1) | cut by a Mac sleep (battery, 20:19–20:23, lid): two tests at ~936 s, then the claim tests after them; not a code failure. Re-run waits for the PM | `pnpm verify` under final-verify.lock |
+| final `pnpm verify` (attempt 1) | cut by a Mac sleep (battery, 20:19–20:23, lid): two tests at ~936 s, then the claim tests after them; not a code failure | `pnpm verify` under final-verify.lock |
+| final `pnpm verify` (attempt 2) | FAIL: `live-demo.spec.ts`'s journey tapped Go to waiting room as You're in appeared (the 500 ms latch); fixed in e2840812, then the latch itself replaced (the PM: ≤ ~400 ms; 480caf89) | `caffeinate -i pnpm verify` |
+| final `pnpm verify` (attempt 3, after merging main with F57c) | FAIL at Prettier on one test file only; fixed in c9dcea6d | the same |
+| **final `pnpm verify` (attempt 4)** | **PASS**: 1004 passed, 1 flaky (below); the size limits pass (largest 283.1 kB of 290 kB) | the same, at c9dcea6d |
+
+**The flaky test:** `connection-screens.spec.ts:494` "conn-wait-replaced-retrying" (en/am): 1 of 20 alone with no
+retries. A weak test, on main as it is: its last line reads the fake server's socket count once, right after the
+reloaded waiting room shows from its REST read, before the new socket has opened (`expect(...).toBeGreaterThan` with no
+poll, :519). F66a doesn't touch the spec; the fix (an `expect.poll`) is F66b's (item 8, tests that don't flake).
 
 ## You're in's double-tap window (the PM, 3 Dec 2026)
 - **The number: 400 ms, counted from the Pay tap** (`DOUBLE_TAP_MS` in `features/join/pay-tap.ts`), not from You're in
