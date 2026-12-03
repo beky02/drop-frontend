@@ -34,14 +34,14 @@
 | build | `pnpm build` | PASS: `/legal/privacy` and `/legal/terms` exported (○ static); no `src: ` in the built HTML |
 | size | `pnpm size` | PASS: `/legal/terms` 276.09 kB, `/legal/privacy` 272.78 kB (limit 290 kB; the largest route 287.62 kB, unchanged) |
 | e2e | `playwright --project=static` legal, routes, messages, smoke, auth, welcome, me, session, back | 376 passed. The 3 fails were legal.spec's own: sign up has no links (see "Sign up" below), and log in read the link before `/config` answered (fixed: the test waits for `/config`'s href). Rerun of legal.spec ×2: 40/40 |
-| final verify | `pnpm verify` | (after the review) |
+| final verify | `pnpm verify` (main 28f01052 merged in: F66a, F68) | **PASS** (23:15–23:27): 30/30 turbo tasks; unit miniapp 2,090; e2e 1,037 + 106 (live build) + 2 passed, none flaky; `/legal/terms` 276.66 kB, `/legal/privacy` 273.59 kB, the largest `/drop/live` 288.12 kB (limit 290) |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | PASS (sign up as its board: the PM) | `e2e/legal.spec.ts`: the four URLs signed out (with `checkScreen`), signed in, and owing consent; the links on Welcome, log in and Me point at `/legal/<page>?lang=<locale>` and open the page; `session-gate.test.tsx` "a first-time user on /legal/… stays there and reads it". Sign up has no links (below) |
 | 2 | PASS | `legal-screen.test.tsx`: both drafts' text, block by block, equals the source's words (markers and comments stripped); the banner first; comments never shown |
-| 3 | checkScreen PASS; verify pending | `checkScreen()` on both pages in en and am (`legal-terms-*`, `legal-privacy-*`); `pnpm verify` after the review; the panel |
+| 3 | PASS | `checkScreen()` on both pages in en and am (`legal-terms-*`, `legal-privacy-*`); `pnpm verify` green; the panel (spec, quality, design-match, security): Q1 MAJOR fixed, the minors fixed or followed up; none open |
 
 ## Tests proven
 | test | what was broken |
