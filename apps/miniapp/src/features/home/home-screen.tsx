@@ -16,6 +16,7 @@ import { api as appApi, session as appSession } from "../../lib/api";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { DropListCard } from "../drops/drop-card";
 import { LiveSlotsProvider } from "../drops/live-slots";
+import { useJoined, useSelectJoined } from "../drops/use-joined";
 import { GetStarted, useShowsGetStarted } from "./get-started";
 import type { HomeDeps } from "./home-data";
 import { SectionHeader } from "./section-header";
@@ -29,9 +30,14 @@ export const HOME_UPCOMING = 2;
 
 type List = UseQueryResult<{ items: Schemas["DropSummary"][] }>;
 
-function useList(tab: "live" | "upcoming", { api = appApi, session = appSession }: HomeDeps): List {
-  const { settled, signedIn } = useSettledSession(session);
-  return useQuery({ ...dropsQuery(api, tab, signedIn), enabled: settled });
+/** A public list (token-less, B31) with "joined" put back from the user's own read (F64). */
+function useList(
+  tab: "live" | "upcoming",
+  select: ReturnType<typeof useSelectJoined>,
+  { api = appApi, session = appSession }: HomeDeps,
+): List {
+  const { settled } = useSettledSession(session);
+  return useQuery({ ...dropsQuery(api, tab), enabled: settled, select });
 }
 
 const subscribeOnline = (listener: () => void) => {
@@ -52,13 +58,22 @@ function useOnline() {
   );
 }
 
-function Lists({ live, upcoming }: { live: List; upcoming: List }) {
+function Lists({
+  live,
+  upcoming,
+  joinedPending,
+}: {
+  live: List;
+  upcoming: List;
+  /** "Joined" is still unknown for a signed-in user: the cards wait (no Join on a drop the user is in). */
+  joinedPending: boolean;
+}) {
   const t = useT("home");
   const drops = useT("drops");
   const states = useT("states");
   const liveId = useId();
   const soonId = useId();
-  const pending = live.isPending || upcoming.isPending;
+  const pending = live.isPending || upcoming.isPending || joinedPending;
   const slow = useSlow(pending && !live.isError && !upcoming.isError);
   // A failed refetch keeps the loaded list (the offline banner says why): the G-state only without a list (review Q7).
   const failed =
@@ -154,8 +169,10 @@ export function HomeScreen(deps: HomeDeps) {
   const common = useT("common");
   const states = useT("states");
   const online = useOnline();
-  const live = useList("live", deps);
-  const upcoming = useList("upcoming", deps);
+  const joined = useJoined({ api: deps.api ?? appApi, session: deps.session ?? appSession });
+  const select = useSelectJoined(joined);
+  const live = useList("live", select, deps);
+  const upcoming = useList("upcoming", select, deps);
   const firstVisit = useShowsGetStarted(deps);
   return (
     <LiveSlotsProvider>
@@ -174,7 +191,7 @@ export function HomeScreen(deps: HomeDeps) {
         <div className="mt-s-7">
           <StoriesRow />
         </div>
-        <Lists live={live} upcoming={upcoming} />
+        <Lists live={live} upcoming={upcoming} joinedPending={joined.pending} />
         <WinnersStrip {...deps} />
       </main>
     </LiveSlotsProvider>

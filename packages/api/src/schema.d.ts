@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.34) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.35) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -1185,7 +1185,7 @@ export interface paths {
         };
         /**
          * The notifications inbox, newest first
-         * @description The caller's in-app notices, newest `createdAt` first, kept 90 days (a notice's 90 days count from its `createdAt`: an OUTBID's last update). Most are written by the server a few seconds after what they tell (never in the request that caused it); CLAIM_UPDATE and DEMO_CREDIT are written with the change or the credit itself, so they are in the inbox once that request has answered (your own claim, callback or sign-up included). OUTBID is one row per drop, updated in place (it becomes unread again and moves to the top). PRIZE_WAITING goes to the winner and WINNER_ANNOUNCED to the drop's other players, never to anyone else. `unread=true` keeps the unread ones. `unreadCount` counts every unread notice of the caller whatever the filter or page, for the bell (also `Me.unreadNotifications`); refetch on focus and every 60 s (no live updates in phase 1). Pages of 50; pass `nextCursor` back as `cursor` with the same `unread`. An OUTBID updated between two pages moves to the top, so a later page may miss it or show it again.
+         * @description The caller's in-app notices, newest `createdAt` first, kept 90 days (a notice's 90 days count from its `createdAt`: an OUTBID's last update). Most are written by the server a few seconds after what they tell (never in the request that caused it); CLAIM_UPDATE and DEMO_CREDIT are written with the change or the credit itself, so they are in the inbox once that request has answered (your own claim, callback or sign-up included). OUTBID is one row per drop, updated in place (it becomes unread again and moves to the top). PRIZE_WAITING goes to the winner and WINNER_ANNOUNCED to the drop's other players, never to anyone else. `unread=true` keeps the unread ones. `unreadCount` counts every unread notice of the caller whatever the filter or page, for the bell (also `Me.unreadNotifications`). Read it when the app comes back into view after being away (the client decides how long counts as away; drop-frontend uses 30 s) and after the user's own actions that can change it (marking notices read, a join, a bid's outcome, a claim); **never on an interval** (B31, 0.13.35: wins and money also go by SMS, and the live room's `you` tells an outbid). No live updates in phase 1. Pages of 50; pass `nextCursor` back as `cursor` with the same `unread`. An OUTBID updated between two pages moves to the top, so a later page may miss it or show it again.
          */
         get: {
             parameters: {
@@ -1305,7 +1305,7 @@ export interface paths {
         };
         /**
          * Lists for Home tabs (A2)
-         * @description live = LIVE, PAUSED (oldest start first); upcoming = SCHEDULED (soonest start first); results = CLOSED, AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (newest start first: every final status). A postponed drop stays SCHEDULED with its new start and `postponedFromStartAt` (B25, 0.13.32), so it stays among the upcoming ones. POSTPONED is no longer produced (0.13.34, B25a: no funding gate); an old drop the gate stopped keeps it and is listed in results. DRAFT drops are never listed. Pages of 20; pass `nextCursor` back as `cursor` with the same `status`. The bearer token is optional: with a valid one, every item carries `isRegistered`.
+         * @description live = LIVE, PAUSED (oldest start first); upcoming = SCHEDULED (soonest start first); results = CLOSED, AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (newest start first: every final status). A postponed drop stays SCHEDULED with its new start and `postponedFromStartAt` (B25, 0.13.32), so it stays among the upcoming ones. POSTPONED is no longer produced (0.13.34, B25a: no funding gate); an old drop the gate stopped keeps it and is listed in results. DRAFT drops are never listed. Pages of 20; pass `nextCursor` back as `cursor` with the same `status`. The bearer token is optional: with a valid one, every item carries `isRegistered` (a private answer); without one the answer is shared and may be up to 5 s old (see the `Cache-Control` rule; take "joined" from `GET /me/drops`).
          */
         get: {
             parameters: {
@@ -1377,7 +1377,7 @@ export interface paths {
         };
         /**
          * The drop a code names (links into the app, typing a code)
-         * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-` (`DR-7K2Q9`, `dr-7k2q9`, `7K2Q9` and `DR7K2Q9` name the same drop); Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching). Anything else in the path (another length, U, a space or other punctuation) isn't a code: 404, never 422, and answered without a database read. Paths are logged: send what was typed only once it reads as a code (normalise it first), never other typed text such as a phone number; the ingress logs a path that isn't code-shaped as `/v1/drops/by-code/-`. Every link into the app uses `<webHost>/drop?code=<code>` (a share link opens the share page first, `GET /share/{code}`, which sends people there).
+         * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-` (`DR-7K2Q9`, `dr-7k2q9`, `7K2Q9` and `DR7K2Q9` name the same drop); Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching: without one the answer is shared and may be up to 5 s old). Anything else in the path (another length, U, a space or other punctuation) isn't a code: 404, never 422, and answered without a database read. Paths are logged: send what was typed only once it reads as a code (normalise it first), never other typed text such as a phone number; the ingress logs a path that isn't code-shaped as `/v1/drops/by-code/-`. Every link into the app uses `<webHost>/drop?code=<code>` (a share link opens the share page first, `GET /share/{code}`, which sends people there).
          */
         get: {
             parameters: {
@@ -1448,7 +1448,7 @@ export interface paths {
         };
         /**
          * Drop detail with product, ladder, phases and rules (A3)
-         * @description The bearer token is optional; with a valid one the body carries `isRegistered`.
+         * @description The bearer token is optional; with a valid one the body carries `isRegistered` (a private answer). Without one the answer is shared and may be up to 5 s old (see the `Cache-Control` rule): its counts, `status`, `joinOpen`, `startAt` and a LIVE drop's `deadlineAt` included (a join and every bid are decided by the server's clock; in the live room count down from the socket). Take "joined" from `GET /me/drops`, or `GET /drops/{dropId}/me` on the drop's own screens.
          */
         get: {
             parameters: {
@@ -1894,7 +1894,7 @@ export interface paths {
         };
         /**
          * Result (D1-D4)
-         * @description For a drop that is over: AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED or POSTPONED (POSTPONED only for an old drop the funding gate stopped: none since 0.13.34, B25a; a drop an admin postponed stays SCHEDULED). Any other status is 409 `INVALID_STATE` (no result yet; a LIVE drop past its `deadlineAt` reads "result coming" until `closed`). NO_WINNER: nobody bid, and the entries aren't refunded. Public without a session; with one, the response adds the caller's `mine` and `refundedSantim`. An Authorization header that doesn't verify → 401 (call without one).
+         * @description For a drop that is over: AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED or POSTPONED (POSTPONED only for an old drop the funding gate stopped: none since 0.13.34, B25a; a drop an admin postponed stays SCHEDULED). Any other status is 409 `INVALID_STATE` (no result yet; a LIVE drop past its `deadlineAt` reads "result coming" until `closed`). NO_WINNER: nobody bid, and the entries aren't refunded. Public without a session; with one, the response adds the caller's `mine` and `refundedSantim`. An Authorization header that doesn't verify → 401 (call without one). Without a session the answer is shared and may be up to 30 s old (see the `Cache-Control` rule: `status` may still read AWARDED for that long after the prize is handed over or forfeited), except one that shows a `winnerPhoneMask`, which is never shared: an opt-out hides it at once. Send the token only when the screen needs `mine` or `refundedSantim`.
          */
         get: {
             parameters: {
@@ -2591,7 +2591,7 @@ export interface paths {
         };
         /**
          * Recent winners (the Winners tab), newest first
-         * @description Public (an Authorization header is ignored, even one that doesn't verify). Drops won (AWARDED, FULFILLED, and FORFEITED: forfeited wins are listed, without a photo), newest `closedAt` first, ties by `dropId` descending, pages of 20: pass `nextCursor` back as `cursor` with the same `q` (null: the last page). `q` (trimmed) matches the product name (case-insensitive, any part of it; `%` and `_` match themselves) or the drop's code exactly, read as `GET /drops/by-code/{code}` reads it (`dr-7k2q9` and `7K2Q9` find `DR-7K2Q9`); it never searches a phone number or anything else about the winner (don't send one: it finds nothing). Omit an empty `q` (`?q=` is 422). `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while the winner consents (`PUT /awards/{dropId}/photo-consent`; null until B23f publishes photos), `deliveryStatus` DELIVERED once the prize was handed over. A per-process cap of reads in flight and a time limit on the read: over either, 503 at once, nothing changed.
+         * @description Public (an Authorization header is ignored, even one that doesn't verify). Drops won (AWARDED, FULFILLED, and FORFEITED: forfeited wins are listed, without a photo), newest `closedAt` first, ties by `dropId` descending, pages of 20: pass `nextCursor` back as `cursor` with the same `q` (null: the last page). `q` (trimmed) matches the product name (case-insensitive, any part of it; `%` and `_` match themselves) or the drop's code exactly, read as `GET /drops/by-code/{code}` reads it (`dr-7k2q9` and `7K2Q9` find `DR-7K2Q9`); it never searches a phone number or anything else about the winner (don't send one: it finds nothing). Omit an empty `q` (`?q=` is 422). `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while the winner consents (`PUT /awards/{dropId}/photo-consent`; null until B23f publishes photos), `deliveryStatus` DELIVERED once the prize was handed over. A per-process cap of reads in flight and a time limit on the read: over either, 503 at once, nothing changed. A page without an Authorization header is shared and may be up to 10 s old (see the `Cache-Control` rule: a new winner, a delivery), except one that shows a `winnerPhoneMask` or a `deliveryPhotoUrl`, which is never shared: an opt-out hides them at once. With an Authorization header the page is the same, never shared.
          */
         get: {
             parameters: {
@@ -4628,7 +4628,7 @@ export interface components {
             registeredCount: number;
             bidCount?: number;
             winnerHandle?: string | null;
-            /** @description Only when the request carried a valid bearer token */
+            /** @description Only when the request carried a valid bearer token (a private, uncached answer). Clients that want the shared answer send no token and take "joined" from `GET /me/drops` (B31, 0.13.35). */
             isRegistered?: boolean;
         };
         DropDetail: components["schemas"]["DropSummary"] & {
@@ -4759,7 +4759,7 @@ export interface components {
             winnerBidsUsed: number | null;
             /** @description The winner's entry fee + bid fees paid from the balance, as their own `mine.spentSantim`: before any refund (a later dispute refund isn't subtracted). Null without a winner */
             winnerSpentSantim: number | null;
-            /** @description Only if the winner opted in (`showMaskedPhone`), their current choice (an opt-out hides it at once); null otherwise and without a winner */
+            /** @description Only if the winner opted in (`showMaskedPhone`), their current choice (an opt-out hides it at once: an answer that shows it is never shared, B31); null otherwise and without a winner */
             winnerPhoneMask: string | null;
             /**
              * Format: date-time
@@ -5438,7 +5438,7 @@ export interface components {
             category: components["schemas"]["ProductCategory"];
             /** @description The handle hashed with the winning bid, as `DropResult.winnerHandle` (a later rename doesn't change it; `DropSummary.winnerHandle` shows the current handle) */
             winnerHandle: string;
-            /** @description Only if the winner opted in, their current choice (an opt-out hides it at once) */
+            /** @description Only if the winner opted in, their current choice (an opt-out hides it at once: a page that shows it is never shared, B31) */
             winnerPhoneMask: string | null;
             /** @description The winner's bids in this drop */
             winnerBidsUsed: number;

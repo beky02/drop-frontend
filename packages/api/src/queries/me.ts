@@ -23,13 +23,10 @@ const keys = {
 /** `me`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const mePart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
-/** How often the bell reads `/me` again (F32a): the contract's "refetch on focus and every 60 s". */
-export const ME_REFETCH_MS = 60_000;
-
 /**
  * How long `/me` counts as fresh for a screen (F57b, the owner's stance: 5 min). It changes through the user's own
- * writes, which invalidate it or write their answer into it, and the bell (every 60 s, and on a return) keeps its
- * unread count current.
+ * writes, which invalidate it or write their answer into it, and the bell (on a return) keeps its unread count
+ * current.
  */
 export const ME_STALE_MS = 5 * 60_000;
 
@@ -40,18 +37,17 @@ export const ME_FOCUS_STALE_MS = 10_000;
 export const MY_DROPS_STALE_MS = 2 * 60_000;
 
 /**
- * The bell's refetch policy (F32a; `GET /me/notifications`: "refetch on focus and every 60 s", no live updates in phase
- * 1): spread it on the one reader that shows `unreadNotifications`, the shell's (`use-shell-data.ts`). TanStack runs an
- * interval per observer, so a policy on `meQuery` itself would poll once per reader (review Q1). The cache is shared:
- * every other reader shows what the bell's reads bring. A return reads it again once it is older than 10 s (F57): a
- * copy younger than that is the answer a focus read would bring. The staleness is per reader, so screens keep 60 s.
- * The header mounts again on every return to a tab: that reads nothing unless `/me` was marked stale (review Q1).
+ * The bell's refetch policy, on the one reader that shows `unreadNotifications`, the shell's (`use-shell-data.ts`). The
+ * contract (0.13.35, B31): "read on return and after the user's own actions, never on an interval". A return under the
+ * app's return rule (30 s away) reads it again once it is older than 10 s; the user's own actions invalidate it (a read
+ * call reads it now; a join, a bid's outcome, a claim mark it, read when the header shows again). The staleness is per
+ * reader, so screens keep `/me`'s own lifetime. The header mounts again on every return to a tab: that reads nothing
+ * unless `/me` was marked stale (F57 review Q1).
  */
 export const meBellRefetch = {
   staleTime: ME_FOCUS_STALE_MS,
   refetchOnWindowFocus: true,
   refetchOnMount: (query: { state: { isInvalidated: boolean } }) => query.state.isInvalidated,
-  refetchInterval: ME_REFETCH_MS,
 } as const;
 
 /** `GET /me`: profile, limits, today's spend, preferences (the locale), break status, onboarding, the bell (B22). */

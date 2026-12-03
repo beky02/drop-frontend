@@ -41,7 +41,7 @@ afterEach(() => {
 });
 afterAll(() => mock.close());
 
-it("a hand-over removes the previous identity's queries from the app's cache, and keeps the spectator's", async () => {
+it("a hand-over removes the previous identity's queries from the app's cache, and keeps the public ones (B31; F64)", async () => {
   let queryClient: QueryClient | undefined;
   function Probe() {
     queryClient = useQueryClient();
@@ -53,13 +53,9 @@ it("a hand-over removes the previous identity's queries from the app's cache, an
     </Providers>,
   );
   await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
-  const user = [
-    queryKeys.wallet,
-    queryKeys.dropMe("d1"),
-    queryKeys.drops("live", true),
-    queryKeys.drop("d1", true),
-  ];
-  const spectator = [queryKeys.drops("live", false), queryKeys.drop("d1", false)];
+  const user = [queryKeys.wallet, queryKeys.dropMe("d1"), queryKeys.myDrops("active")];
+  // The token-less reads (F64): every identity's answer is the same.
+  const spectator = [queryKeys.drops("live"), queryKeys.drop("d1"), queryKeys.byCode("DR-7KQ2M")];
   for (const key of [...user, ...spectator]) queryClient!.setQueryData(key, { seeded: true });
   const cached = () =>
     [...user, ...spectator].filter((key) => queryClient!.getQueryData(key) !== undefined);

@@ -95,6 +95,38 @@ describe("V2 Home (F26a)", () => {
     ).toBeInTheDocument();
   });
 
+  it("an upcoming card says You're in from the user's own /me/drops; the lists go without the token (B31; F64 AC 2)", async () => {
+    const room = await openHome((mock) => {
+      mock.db.myDrops[FIXTURE_IDS.lgTv] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+    });
+    const soon = screen.getByRole("region", { name: /Starting soon/ });
+    const lgTv = within(soon)
+      .getAllByRole("article")
+      .find((card) => card.textContent?.includes("LG"))!;
+    expect(
+      within(lgTv).getByRole("link", { name: "You're in · waiting room" }),
+    ).toBeInTheDocument();
+    expect(lgTv.textContent).not.toContain("Join");
+    const lists = room.mock.log.filter((entry) => entry.op === "GET /drops");
+    expect(lists.length).toBeGreaterThan(0);
+    expect(lists.every((entry) => !entry.authenticated)).toBe(true);
+    expect(room.mock.log.some((entry) => entry.op === "GET /me/drops")).toBe(true);
+  });
+
+  it("the user's own /me/drops refused: the cards show without 'joined', never a held skeleton (F64 review Q3)", async () => {
+    await openHome((mock) => {
+      mock.handlers.unshift(mock.scenario("myDrops:FORBIDDEN"));
+    });
+    expect(screen.getByRole("region", { name: /Live now/ })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Starting soon/ })).toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
   it("live drops come before upcoming ones, and upcoming ones by their start, soonest first (06-acceptance §2; F36)", async () => {
     await openHome((mock) => {
       const lgTv = mock.db.drops[FIXTURE_IDS.lgTv]!;

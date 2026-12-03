@@ -955,6 +955,55 @@ test("F33: the same number logs in again in the app, then logs out from Me", asy
   await other.close();
 });
 
+// F64 (0.13.35, B31): the anonymous answers of the public reads are shared for a few seconds, a request with a token
+// gets a private one; the signed-in app sends its public reads without the token, so the server can share them.
+test("F64: B31's shared answers — a token-less list read is public (s-maxage), one with a token no-store; the signed-in app's lists go without it", async ({
+  page,
+  request,
+}) => {
+  const shared = await request.get(`${API}/drops?status=upcoming`);
+  expect(shared.status()).toBe(200);
+  const sharedCache = shared.headers()["cache-control"] ?? "";
+  expect(sharedCache, "B31: drop-backend's local main must include 0.13.35").toMatch(/\bpublic\b/);
+  expect(sharedCache).toMatch(/\bs-maxage=\d+/);
+  const own = await request.get(`${API}/drops?status=upcoming`, { headers: auth() });
+  expect(own.status()).toBe(200);
+  expect(own.headers()["cache-control"] ?? "").toMatch(/\bno-store\b/);
+  const ownItems = (await own.json()).items as object[];
+  const sharedItems = (await shared.json()).items as object[];
+  // Only with a drop listed does the contrast say anything (review SEC2): seed-drop adds an upcoming one.
+  expect(ownItems.length, "no upcoming drop: `make seed-drop` first").toBeGreaterThan(0);
+  expect(sharedItems.length).toBeGreaterThan(0);
+  expect(ownItems.every((drop) => "isRegistered" in drop)).toBe(true);
+  expect(sharedItems.some((drop) => "isRegistered" in drop)).toBe(false);
+
+  // Every header as sent (`allHeaders()`: `headers()` may leave security headers out, review SEC1).
+  const sent: Promise<{ url: string; authorization: string | undefined }>[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith(`${API}/drops?`) || request.url().startsWith(`${API}/me/drops`)) {
+      sent.push(
+        request.allHeaders().then((headers) => ({
+          url: request.url(),
+          authorization: headers.authorization,
+        })),
+      );
+    }
+  });
+  await signedIn(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeAttached();
+  await expect.poll(() => sent.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+  const requests = await Promise.all(sent);
+  const lists = requests.filter((r) => r.url.startsWith(`${API}/drops?`));
+  const mine = requests.filter((r) => r.url.startsWith(`${API}/me/drops`));
+  expect(lists.length).toBeGreaterThanOrEqual(2);
+  expect(lists.every((r) => r.authorization === undefined)).toBe(true);
+  // The positive control: the user's own read carries the token, so the reading above can see one.
+  expect(mine.length).toBeGreaterThan(0);
+  expect(mine.every((r) => r.authorization?.startsWith("Bearer "))).toBe(true);
+  console.log(`F64: shared ${sharedCache}; with a token ${own.headers()["cache-control"]}`);
+});
+
 test("F30e: Me on drop-backend (0.13.26) — the new phone account's own mask and Verified by SMS; GET /me's four fields", async ({
   page,
   request,
@@ -1665,6 +1714,8 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
     (clock ?? "").split(":").reduce((total, part) => total * 60 + Number(part), 0);
   const toStart = (iso: string) => (Date.parse(iso) - Date.now()) / 1000;
 
+  /** When the move was applied: the shared public answers may predate it for their `s-maxage` (B31, below). */
+  let movedAt = Date.now();
   // The account's own socket on the drop (a room sub: it's registered): the gateway's `postponed`, as it sends it.
   const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
   expect(ticket.status(), await ticket.text()).toBe(200);
@@ -1707,6 +1758,7 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
       data: { startAt: newStart, reason, approvalId },
     });
     expect(applied.status(), await applied.text()).toBe(200);
+    movedAt = Date.now();
     const row = (await applied.json()) as Schemas["AdminDropRow"];
     expect(row.status).toBe("SCHEDULED");
     expect(Date.parse(row.startAt)).toBe(Date.parse(newStart));
@@ -1751,6 +1803,11 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
   await signedIn(page);
   const name = drop.product.name;
   const carries = /Moved to .+ · your entry carries over and isn't refunded/;
+  // The public reads below (the lists, Detail by its code) go without the token since 0.13.35, and their shared answer
+  // may be up to its `s-maxage` (5 s, B31) old: one cached before the move (the waiting room's own read) can still be
+  // served just after it. The screens are read fresh past that age (F64; the PM's (a), 3 Dec 2026). Contract request
+  // 025 asks drop-backend to drop the shared copy the moment an admin changes the drop.
+  await page.waitForTimeout(Math.max(0, movedAt + 6_000 - Date.now()));
   // Its card where every upcoming drop is listed (the Drops tab's Starting soon, F52): Home shows only the soonest few,
   // and other runs' drops on a shared drop-backend can fill them (F57's full run, 3 Dec). By its own link, not the name
   // every seed drop shares.

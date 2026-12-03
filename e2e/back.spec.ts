@@ -7,6 +7,7 @@ import { TAP_LATCH_MS } from "../packages/ui/src/button/use-tap-latch";
 import { expect, test } from "./fixtures";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { MESSAGES, presetLocale } from "./routes";
+import { holdRequests } from "./welcome";
 
 // F40 (the owner's bug, 29 Nov 2026): Back goes where the user came from. Every row of the spec's table, walked by
 // clicks in the app (en): a page reached inside this visit goes back to it; a page opened first goes to its
@@ -202,13 +203,17 @@ test("after a live join, the room's Back lands on Detail without the join sheet 
   request,
 }, testInfo) => {
   await start(page, request, testInfo);
+  // Not in the live drop yet: the mock forgets the sample user's registration before their own /me/drops is first
+  // read ("joined" comes from it since B31; F64), held until then.
+  const held = await holdRequests(page, "/me/drops");
   await page.goto("/drops/");
   await at(page, "/drops/");
-  // Not in the live drop yet: the mock forgets the sample user's registration before Detail reads it.
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  await held.held();
   await page.evaluate((drop) => {
     delete window.__dropMocks!.db.myDrops[drop];
   }, LIVE);
+  await held.release();
   await page.locator('a[href^="/drop/?"]').filter({ hasText: "Galaxy" }).first().click();
   await at(page, "/drop/");
   await page

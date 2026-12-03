@@ -1,9 +1,9 @@
 "use client";
 
 // The drop a page is for, from its URL (F21c). Every drop page gets its drop here. A `?code=` link (F25) is resolved
-// through `GET /drops/by-code/{code}` to the drop's id, once the session has settled and with its token: that answer is
-// the drop itself (`isRegistered` included), so it seeds the drop's own read for the session and the page reads nothing
-// more (F57b). An old shared `?id=` link is sent on to the same page by its `?code=` (F41).
+// through `GET /drops/by-code/{code}` to the drop's id, without a token (B31's shared answer): that answer is the drop
+// itself, so it seeds the drop's own public read and the page reads nothing more for it (F57b, F64). An old shared
+// `?id=` link is sent on to the same page by its `?code=` (F41).
 import {
   dropByCodeQuery,
   dropQuery,
@@ -14,9 +14,7 @@ import {
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { api as appApi, session as appSession } from "./api";
-import type { Session } from "./session";
-import { useSettledSession } from "./use-settled-session";
+import { api as appApi } from "./api";
 import { readDropRef } from "./links";
 
 export type DropFromUrl =
@@ -67,27 +65,25 @@ export function dropFromParams(
 }
 
 /**
- * The by-code lookup for this session: its answer seeds `/drops/{id}`'s cache under the same session (F57b), so the
- * page's own read of the drop finds it fresh.
+ * The by-code lookup: its answer, the drop as `GET /drops/{id}` gives it without a token, seeds the drop's own public
+ * read (F57b, F64), so the page's read of the drop finds it fresh.
  */
-function lookupOptions(api: ApiClient, code: string, signedIn: boolean, client: QueryClient) {
-  return dropByCodeQuery(api, code, signedIn, (detail) =>
-    client.setQueryData(dropQuery(api, detail.id, signedIn).queryKey, detail),
+function lookupOptions(api: ApiClient, code: string, client: QueryClient) {
+  return dropByCodeQuery(api, code, (detail) =>
+    client.setQueryData(dropQuery(api, detail.id).queryKey, detail),
   );
 }
 
-/** The URL's drop and, for a `?code=`, its lookup (one request per code and session; a code never changes). */
-function useResolved(api: ApiClient, session: Session) {
+/** The URL's drop and, for a `?code=`, its lookup (one request per code; a code never changes). */
+function useResolved(api: ApiClient) {
   const client = useQueryClient();
-  const { settled, signedIn } = useSettledSession(session);
   const ref = urlRef(useSearchParams());
   const code = ref.kind === "code" ? ref.code : null;
   // A failed lookup stays failed until the page's Try again (`retryOnMount: false`): a suspended V1 page that mounted
-  // again would otherwise start it over, and suspend again, forever. It waits for the session: with its token the
-  // answer is the session's drop (F57b).
+  // again would otherwise start it over, and suspend again, forever.
   const lookup = useQuery({
-    ...lookupOptions(api, code ?? "", signedIn, client),
-    enabled: code !== null && settled,
+    ...lookupOptions(api, code ?? "", client),
+    enabled: code !== null,
     retryOnMount: false,
   });
   let drop: DropFromUrl;
@@ -101,7 +97,7 @@ function useResolved(api: ApiClient, session: Session) {
         ? { kind: "unavailable" }
         : { kind: "error", offline: problem === "NETWORK", retry: () => void lookup.refetch() };
   } else drop = { kind: "resolving" };
-  return { drop, code, oldId: ref.kind === "id" ? ref.id : null, signedIn, client };
+  return { drop, code, oldId: ref.kind === "id" ? ref.id : null, client };
 }
 
 /**
@@ -117,7 +113,7 @@ function useOldLink(api: ApiClient, oldId: string | null): DropFromUrl {
   // and nothing is read for it (F41 security SEC1).
   const inApp = pathname.startsWith("/") && !/^\/[/\\]/.test(pathname);
   const read = useQuery({
-    ...dropQuery(api, oldId ?? "", false),
+    ...dropQuery(api, oldId ?? ""),
     enabled: oldId !== null && inApp,
     retryOnMount: false,
   });
@@ -149,8 +145,8 @@ function useOldLink(api: ApiClient, oldId: string | null): DropFromUrl {
  * The page's drop. Reads `useSearchParams()`: call it inside the page's `<Suspense>` (static export). A new object on
  * each render: depend on `drop.kind` and `drop.id`, not on the object.
  */
-export function useDropId(api: ApiClient = appApi, session: Session = appSession): DropFromUrl {
-  const { drop, oldId } = useResolved(api, session);
+export function useDropId(api: ApiClient = appApi): DropFromUrl {
+  const { drop, oldId } = useResolved(api);
   const old = useOldLink(api, oldId);
   return oldId !== null ? old : drop;
 }
@@ -161,12 +157,12 @@ export function useDropId(api: ApiClient = appApi, session: Session = appSession
  * up it suspends: the page's `<Suspense>` shows its fallback, never a flash of "not available". A failed lookup is
  * `""` too: V1 screens have no retry for a link (V2 pages read `useDropId()`'s `error`).
  */
-export function useV1DropId(api: ApiClient = appApi, session: Session = appSession): string | null {
-  const { drop, code, signedIn, client } = useResolved(api, session);
+export function useV1DropId(api: ApiClient = appApi): string | null {
+  const { drop, code, client } = useResolved(api);
   if (drop.kind === "resolving" && code !== null) {
     // The same in-flight request as the query's (TanStack dedupes it), with the client's retry policy. A failure
     // resolves the promise too: the next render reads the query's error (kept by `retryOnMount: false`), never suspends.
-    throw client.fetchQuery(lookupOptions(api, code, signedIn, client)).catch(() => null);
+    throw client.fetchQuery(lookupOptions(api, code, client)).catch(() => null);
   }
   return drop.kind === "id" ? drop.id : drop.kind === "none" ? null : "";
 }
