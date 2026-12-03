@@ -22,6 +22,14 @@
 - **Decisions:** auto-approved plan D1–D14; the owner's yes (D12). Not done: the 30 s return threshold and `/config`
   for 5 min (open with the owner); You're in's balance from the join's answer (a follow-up).
 
+## Automated gate
+| check | command | result |
+|---|---|---|
+| unit + lint + types + golden + i18n | `pnpm check` | PASS but one flake under load: `topup-sheet.test.tsx` "still PENDING after the polls" (a 5 s find timed out; 29/29 alone, twice) |
+| e2e, every static spec (mock build) | `playwright test --project=static` | 987 passed, 2 failed: `me-demo-low-{am,en}` (the test changed the balance after the shell's boot read; fixed in 874f49f by holding every request, as its telebirr state does; `me.spec.ts` 57/57 after) |
+| call budget | `playwright test --project=static e2e/api-calls.spec.ts` | 8/8, twice |
+| live build, size | `pnpm build`, `pnpm size` | PASS; the largest route 285.53 kB (F54: 284.63 kB) |
+
 ## Call budget (AC 4): before (main 9071004) and after, mock build
 Before, by journey and endpoint (`API_CALLS_RECORD=1 playwright test --project=static e2e/api-calls.spec.ts`, main's
 code with the new spec):
