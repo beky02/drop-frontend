@@ -923,6 +923,35 @@ test("F33: the same number logs in again in the app, then logs out from Me", asy
   await other.close();
 });
 
+// F64 (0.13.35, B31): the anonymous answers of the public reads are shared for a few seconds, a request with a token
+// gets a private one; the signed-in app sends its public reads without the token, so the server can share them.
+test("F64: B31's shared answers — a token-less list read is public (s-maxage), one with a token no-store; the signed-in app's lists go without it", async ({
+  page,
+  request,
+}) => {
+  const shared = await request.get(`${API}/drops?status=upcoming`);
+  expect(shared.status()).toBe(200);
+  const sharedCache = shared.headers()["cache-control"] ?? "";
+  expect(sharedCache, "B31: drop-backend's local main must include 0.13.35").toMatch(/\bpublic\b/);
+  expect(sharedCache).toMatch(/\bs-maxage=\d+/);
+  const own = await request.get(`${API}/drops?status=upcoming`, { headers: auth() });
+  expect(own.status()).toBe(200);
+  expect(own.headers()["cache-control"] ?? "").toMatch(/\bno-store\b/);
+  expect((await own.json()).items.every((drop: object) => "isRegistered" in drop)).toBe(true);
+  expect((await shared.json()).items.some((drop: object) => "isRegistered" in drop)).toBe(false);
+
+  const lists: (string | undefined)[] = [];
+  page.on("request", (sent) => {
+    if (sent.url().startsWith(`${API}/drops?`)) lists.push(sent.headers().authorization);
+  });
+  await signedIn(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeAttached();
+  await expect.poll(() => lists.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  expect(lists.every((authorization) => authorization === undefined)).toBe(true);
+  console.log(`F64: shared ${sharedCache}; with a token ${own.headers()["cache-control"]}`);
+});
+
 test("F30e: Me on drop-backend (0.13.26) — the new phone account's own mask and Verified by SMS; GET /me's four fields", async ({
   page,
   request,

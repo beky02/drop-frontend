@@ -73,6 +73,11 @@ public answers' `isRegistered`, drops the bell's 60 s poll, and checks no clock 
   `features/me/me-screen.tsx`, `features/wallet/wallet-screen.tsx` (the call sites: the argument dropped; the cheapest
   fee through `withJoined`).
 - `e2e/api-calls.spec.ts`, `e2e/live-backend.smoke.ts`; tests that read `isRegistered` from the public answers.
+- Tests outside `owns`, updated with the reason (the public keys, "joined" from `/me/drops`, the room's REST word):
+  `app/providers.test.tsx`, `lib/{identity,use-drop-id,query-lifetimes}.test.*`, `shell/app-shell.test.tsx`,
+  `features/live/room.test.tsx`, `features/join/money-actions.test.tsx` (J9: a suspended account's own reads are
+  refused), `features/topup/kept-order.test.tsx` (N8: neither identity joined by their own reads),
+  `features/wait/wait-room.test.tsx`, `features/notifications/me-refetch.test.tsx`.
 - `docs/contract-requests/024-…` (synced), `docs/tasks/F64/**`.
 
 ## Acceptance criteria → tests

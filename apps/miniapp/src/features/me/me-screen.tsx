@@ -238,15 +238,7 @@ function AccountAndHelp({
 }
 
 /** The signed-in page: the profile card, its smart button, Play and Money (and Play safe while it's on). */
-function Profile({
-  me,
-  api,
-  onEdit,
-}: {
-  me: Me;
-  api: ApiClient;
-  onEdit: () => void;
-}) {
+function Profile({ me, api, onEdit }: { me: Me; api: ApiClient; onEdit: () => void }) {
   const t = useT("me");
   const common = useT("common");
   const etb = useFormatEtb();
@@ -389,11 +381,7 @@ function MeBody({ api, session, store }: Required<Omit<MeDeps, "store">> & Pick<
     body = (
       <>
         {me.data ? (
-          <Profile
-            me={me.data}
-            api={api}
-            onEdit={() => router.replace("/me/?sheet=handle")}
-          />
+          <Profile me={me.data} api={api} onEdit={() => router.replace("/me/?sheet=handle")} />
         ) : null}
         <AccountAndHelp me={me.data} api={api} session={session} />
         {me.data ? <LogOut session={session} /> : null}

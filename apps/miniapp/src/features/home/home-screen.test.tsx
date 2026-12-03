@@ -108,7 +108,9 @@ describe("V2 Home (F26a)", () => {
     const lgTv = within(soon)
       .getAllByRole("article")
       .find((card) => card.textContent?.includes("LG"))!;
-    expect(within(lgTv).getByRole("link", { name: "You're in · waiting room" })).toBeInTheDocument();
+    expect(
+      within(lgTv).getByRole("link", { name: "You're in · waiting room" }),
+    ).toBeInTheDocument();
     expect(lgTv.textContent).not.toContain("Join");
     const lists = room.mock.log.filter((entry) => entry.op === "GET /drops");
     expect(lists.length).toBeGreaterThan(0);

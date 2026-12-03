@@ -30,10 +30,7 @@ export function useJoined(
   const { settled, signedIn } = useSettledSession(session);
   const mine = useQuery({ ...myDropsQuery(api, "active"), enabled: read && signedIn });
   const data = signedIn ? mine.data : undefined;
-  const ids = useMemo(
-    () => (data ? new Set(data.items.map((row) => row.dropId)) : null),
-    [data],
-  );
+  const ids = useMemo(() => (data ? new Set(data.items.map((row) => row.dropId)) : null), [data]);
   return { ids, pending: !settled || (signedIn && mine.isPending) };
 }
 
@@ -43,7 +40,10 @@ export function withJoined<P extends { items: Schemas["DropSummary"][] }>(
   ids: ReadonlySet<string> | null,
 ): P {
   if (ids === null) return page;
-  return { ...page, items: page.items.map((drop) => ({ ...drop, isRegistered: ids.has(drop.id) })) };
+  return {
+    ...page,
+    items: page.items.map((drop) => ({ ...drop, isRegistered: ids.has(drop.id) })),
+  };
 }
 
 /** `withJoined` as a list query's `select`: the cards, chips and actions read `isRegistered` as before. */

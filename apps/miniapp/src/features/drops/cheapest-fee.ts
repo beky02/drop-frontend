@@ -52,7 +52,9 @@ export function useCheapestOpenFee({
   const upcoming = useQuery({ ...dropsQuery(api, "upcoming"), enabled: false });
   if (joined.pending) return null;
   return cheapestOpenFeeSantim(
-    withJoined({ items: [...(live.data?.items ?? []), ...(upcoming.data?.items ?? [])] }, joined.ids)
-      .items,
+    withJoined(
+      { items: [...(live.data?.items ?? []), ...(upcoming.data?.items ?? [])] },
+      joined.ids,
+    ).items,
   );
 }
