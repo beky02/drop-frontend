@@ -36,6 +36,7 @@ import { useToasts } from "../../state/toasts";
 import { JoinSheet } from "../join/join-sheet";
 import { joinRefusal, type JoinRefusal } from "../join/join-view";
 import { useJoin } from "../join/use-join";
+import { markPayTap } from "../join/pay-tap";
 import { useJoined, withJoinedDrop } from "../drops/use-joined";
 import { ShareSheet } from "../share/share-sheet";
 import { shareLinkFor } from "../share/share-link";
@@ -252,7 +253,14 @@ function Detail({
     nowMs: serverNow ?? Date.parse(drop.registrationOpensAt),
     joinClosed,
   });
-  const joinable = bar.kind === "join" || bar.kind === "joinLive" || bar.kind === "low";
+  /**
+   * The server said the user is in and the page is on its way to You're in (or the room): until the route changes, the
+   * sheet stays drawn and busy and the bar busy, so a double tap's second touch lands on nothing (F66a, QA2).
+   */
+  const [goingOn, setGoingOn] = useState(false);
+  /** The balance the last Pay was tapped on: what the held sheet keeps showing, not the wallet's re-read (review M1). */
+  const [paidFrom, setPaidFrom] = useState<number | null>(null);
+  const joinable = goingOn || bar.kind === "join" || bar.kind === "joinLive" || bar.kind === "low";
   /** The sheet the page draws (`?sheet=join` on a drop you can't join, or share without a link, draws none). */
   const drawn: Sheet =
     sheet === "join"
@@ -332,6 +340,7 @@ function Detail({
    * F58); an answer that comes after a Back closed the sheet goes on from Detail (a push, as before).
    */
   const goOn = (entryPaidSantim: number) => {
+    setGoingOn(true);
     const target = drop.status === "LIVE" ? links.live : links.joined;
     if (drop.status === "LIVE")
       push({
@@ -370,6 +379,10 @@ function Detail({
   }, [confirmedEntry]);
 
   const pay = (acknowledge: boolean) => {
+    // The server said the user is in: the key is spent, so a tap now must not join again (review M4).
+    if (goingOn) return;
+    markPayTap(); // You're in waits out a double tap's window from here (F66a, QA2)
+    setPaidFrom(balance);
     setRefusal(null);
     // A new tap's own answer decides: an earlier tap's re-read doesn't go on while it is out (review M1).
     setUnconfirmed(false);
@@ -491,7 +504,8 @@ function Detail({
         smsReminders={me.data?.preferences.smsReminders === true}
         nowMs={serverNow ?? Date.parse(drop.startAt)}
         reminderNowMs={live.serverOffsetMs === null ? null : serverNow}
-        busy={join.isPending || join.retryHeld}
+        busy={join.isPending || join.retryHeld || goingOn}
+        leaving={goingOn}
         closedNote={saysNothingCharged(closed) ? join_("sheet.closedBody") : null}
         onJoin={() => setSheet("join")}
         links={links}
@@ -513,12 +527,13 @@ function Detail({
           onClose={() => setSheet(null)}
           drop={drop}
           mode={drop.status === "LIVE" ? "live" : "pay"}
-          balanceSantim={balance}
+          // Held after the 201: the balance it was paid from, never the re-read's taken off again (review M1).
+          balanceSantim={goingOn ? paidFrom : balance}
           acknowledged={me.data?.entryFeeAcknowledged === true}
           saferPlay={config.flags.saferPlay}
           limits={me.data?.limits ?? null}
           refusal={refusal}
-          busy={join.isPending || join.retryHeld}
+          busy={join.isPending || join.retryHeld || goingOn}
           nowMs={serverNow ?? Date.parse(drop.startAt)}
           onPay={pay}
         />

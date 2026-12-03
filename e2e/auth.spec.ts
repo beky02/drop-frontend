@@ -40,7 +40,8 @@ test.describe("A1 and the protected routes", () => {
     const logOut = page.getByRole("button", { name: MESSAGES.en.me.logout });
     await expect(logOut).toBeVisible();
     await logOut.click();
-    await expect(page).toHaveURL(/\/welcome\//);
+    // Plain Welcome: the next sign-in goes Home, never back to Me (F66a, QA1).
+    await expect(page).toHaveURL(/\/welcome\/$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.title);
     await expect
       .poll(() =>

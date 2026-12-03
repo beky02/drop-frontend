@@ -10,8 +10,9 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootApp, expireSessions, problem, refuseNextRefresh } from "../test/app";
+import { ROUTES } from "../routes";
 import { createAppQueryClient } from "./query-client";
-import { SessionGate } from "./session-gate";
+import { isProtected, logOut, SessionGate } from "./session-gate";
 
 const navigation = vi.hoisted(() => ({ pathname: "/wallet/", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -127,6 +128,104 @@ describe("/welcome is only for a user who hasn't consented (F02c AC 1)", () => {
   });
 });
 
+// F33's list (F66a, from F60's review): only these need an account; every other route is open signed out.
+const PROTECTED_ROUTES = (path: string) =>
+  ["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"].includes(path) ||
+  ["/me", "/claim"].some((tree) => path === tree || path.startsWith(`${tree}/`));
+
+describe("Log out lands on plain Welcome (F66a, QA1: 03-flows §1b, the next sign-in goes Home)", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("the user's own Log out on Me: Welcome without next; an ended session elsewhere keeps its way back", async () => {
+    navigation.pathname = "/me/";
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    app.session.signIn({
+      accessToken: "phone-access",
+      refreshToken: "phone-refresh",
+      consentRequired: false,
+    });
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
+    await act(() => logOut(app.session));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(navigation.replace).toHaveBeenLastCalledWith("/welcome");
+  });
+
+  it("a Log out with no session to end leaves no mark: a later session that ends by itself keeps next (review SEC2, Q4)", async () => {
+    navigation.pathname = "/me/";
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("anonymous"));
+    await act(() => logOut(app.session)); // nothing to sign out of
+    app.session.signIn({
+      accessToken: "phone-access",
+      refreshToken: "phone-refresh",
+      consentRequired: false,
+    });
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
+    navigation.replace.mockClear();
+    await act(() => app.session.signOut()); // as a refused refresh ends it
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(navigation.replace).toHaveBeenLastCalledWith(
+      `/welcome?next=${encodeURIComponent("/me/")}`,
+    );
+  });
+
+  it("a session that ends without a Log out (signed out by another reason) still comes back with next", async () => {
+    navigation.pathname = "/me/";
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    app.session.signIn({
+      accessToken: "phone-access",
+      refreshToken: "phone-refresh",
+      consentRequired: false,
+    });
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
+    await act(() => app.session.signOut()); // not Log out: as a refused refresh ends it
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(navigation.replace).toHaveBeenLastCalledWith(
+      `/welcome?next=${encodeURIComponent("/me/")}`,
+    );
+  });
+});
+
+describe("which routes need an account (F66a)", () => {
+  it("every route in ROUTES is protected or open as F33's list says", () => {
+    expect(ROUTES.length).toBeGreaterThan(30);
+    for (const { path } of ROUTES) {
+      expect([path, isProtected(path)]).toEqual([path, PROTECTED_ROUTES(path)]);
+      expect([`${path}/`, isProtected(`${path}/`)]).toEqual([`${path}/`, PROTECTED_ROUTES(path)]);
+    }
+  });
+
+  it("an encoded or dot segment is protected: a web server may resolve it to /me (security review SEC1, F60)", () => {
+    for (const path of [
+      "/practice/..%2Fme/",
+      "/practice/%2e%2e/me/",
+      "/drops/..%2Fclaim/",
+      "/winners/../me/wallet/",
+      "/fairness/./x",
+      "/drop%2Flive/",
+    ]) {
+      expect([path, isProtected(path)]).toEqual([path, true]);
+    }
+  });
+
+  it("a protected page by its exported file or with a doubled slash is protected; an open one stays open (review SEC1)", () => {
+    for (const path of [
+      "/drop/live/index.html",
+      "/drop/wait/index.html",
+      "/drop/joined/index.html",
+      "/me/index.html",
+      "//me/",
+      "//claim/status/",
+      "/drop//live/",
+    ]) {
+      expect([path, isProtected(path)]).toEqual([path, true]);
+    }
+    for (const path of ["/index.html", "/drops/index.html", "//drops/", "/practice//live/"]) {
+      expect([path, isProtected(path)]).toEqual([path, false]);
+    }
+  });
+});
+
 describe("protected routes and next= (F33a AC 2)", () => {
   const anonymous = () => bootApp({ insideTelebirr: false });
   /** The query the page was opened with: the gate reads it from the URL (jsdom's), as a static export must. */
@@ -195,6 +294,9 @@ describe("protected routes and next= (F33a AC 2)", () => {
     ["a protocol-relative URL", "//evil.example/me"],
     ["a backslash", "/\\evil.example/me"],
     ["a tab the parser drops", "/\t/evil.example/me"],
+    ["a newline the parser drops (F66a)", "/\n/evil.example/me"],
+    ["an encoded double slash (F66a)", "/%2F%2Fevil.example/me"],
+    ["a data: URL (F66a)", "data:text/html,<script>alert(1)</script>"],
     ["a script", "javascript:alert(1)"],
     ["a path outside routes.ts", "/admin"],
     ["a sign-in page (a loop)", "/login"],

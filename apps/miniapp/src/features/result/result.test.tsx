@@ -189,6 +189,15 @@ describe("G4 the result V2 (F29a)", () => {
     expect(screen.queryByText("Verified · number hidden")).toBeNull();
   });
 
+  it("a signed-in user who wasn't in the drop: the result without Your result (F66a, F60's review Q7)", async () => {
+    await open(LOST, (mock) => {
+      delete mock.db.myDrops[LOST];
+      mock.db.results[LOST]!.mine = null; // the server's answer to someone who wasn't in it
+    });
+    expect(document.querySelector("[data-winner]")).toHaveTextContent("Abel_77 won");
+    expect(document.querySelector("[data-your-result]")).toBeNull();
+  });
+
   it("Copy link copies the share page built from /config and the code; signed out too, with no /share read (C1)", async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

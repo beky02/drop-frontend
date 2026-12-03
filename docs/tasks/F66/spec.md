@@ -1,7 +1,7 @@
 ---
 id: F66
 title: "All the fixes in one task (the owner, 3 Dec 2026): the QA fixes, the gate's hardening (was F65), the quick-return ticket (was F57d), the flaky tests (was F67)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: in_progress # split at the plan: F66a (items 1–6), then F66b (items 7–9) # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F63, before F62 (the PM, 3 Dec 2026: the owner's "All fixes in one task")
 depends_on: [F63] # the lane's order only. Lane B's F57c also touches the join and the waiting room: whichever merges second merges main and keeps both
 frames: ["V2Auth", "V2Join", "V2Waiting", "E1Confirm", "E3Status", "V2MyDrops"]

@@ -239,11 +239,12 @@ describe("a running drop's log is its players' (F31a AC2, 0.13.17)", () => {
     expect(rows()).toHaveLength(0);
   });
 
-  it("signed in, not in the drop (403 NOT_REGISTERED): the live join, no row", async () => {
+  it("signed in, not in the drop (403 NOT_REGISTERED): the live join with the live warning, no row", async () => {
     delete mock.db.myDrops[LIVE];
     await open(LIVE);
     expect(await screen.findByText(GATE)).toBeInTheDocument();
     expect(await joinLive()).toHaveAttribute("href", `/drop/?code=${codeOf(LIVE)}&sheet=join`);
+    expect(screen.getByText(LIVE_WARN)).toBeInTheDocument(); // F66a (F60's review Q1)
     expect(rows()).toHaveLength(0);
     expect(logReads().at(-1)!.authenticated).toBe(true);
   });

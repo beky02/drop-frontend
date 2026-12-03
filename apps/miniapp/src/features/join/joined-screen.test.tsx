@@ -11,6 +11,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DOUBLE_TAP_MS, forgetPayTap, markPayTap } from "./pay-tap";
 import { dropHref } from "../../lib/links";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom, serve } from "../../test/live-room";
@@ -274,6 +275,27 @@ describe("You're in (C4, F27c AC 2)", () => {
     expect(toWaiting).toHaveAttribute("data-replace");
     // The other way on stays a push (not in the owner's ask).
     expect(screen.getByRole("link", { name: /other drops/i })).not.toHaveAttribute("data-replace");
+  });
+
+  it("opened within a double tap's window of the Pay tap: Go to waiting room is disabled, then the link once the window has passed (F66a, QA2; the PM: ≤ 400 ms)", async () => {
+    markPayTap(); // Detail's Pay, at the tap
+    try {
+      await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) }); // You're in, 300 ms after the tap
+      expect(screen.queryByRole("link", { name: "Go to waiting room" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Go to waiting room" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await run(DOUBLE_TAP_MS - 300);
+      expect(screen.getByRole("link", { name: "Go to waiting room" })).toBeInTheDocument();
+    } finally {
+      forgetPayTap();
+    }
+  });
+
+  it("opened with no Pay tap just before (a reload, a link): Go to waiting room is the link at once", async () => {
+    await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
+    expect(screen.getByRole("link", { name: "Go to waiting room" })).toBeInTheDocument();
   });
 
   it("entry paid is the server's (`entryPaidSantim`), not the drop's fee", async () => {
