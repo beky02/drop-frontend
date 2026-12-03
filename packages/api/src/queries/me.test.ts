@@ -46,7 +46,7 @@ describe("writeSavedPreferences (F57b): a preferences PATCH's answer written int
     const client = new QueryClient();
     let reads = 0;
     let release!: () => void;
-    const observer = new QueryObserver(client, {
+    const observer = new QueryObserver<typeof meBefore>(client, {
       queryKey: queryKeys.me,
       queryFn: () => {
         reads += 1;
