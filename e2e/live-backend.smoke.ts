@@ -40,6 +40,13 @@ const SMS_SINK = (process.env.SMOKE_SMS_SINK_URL ?? "http://127.0.0.1:9091").rep
 
 /** A fresh number per run (`+2519` and eight digits): drop-backend caps codes per number, so runs never share one. */
 const PHONE = `+2519${String(randomInt(0, 100_000_000)).padStart(8, "0")}`;
+/** E1's own number as its field shows it, grouped after +251 (`912 345 142`, F66a QA3; 02-rules §12). */
+const grouped = (e164: string) => {
+  const national = e164.slice(4);
+  return `${national.slice(0, 3)} ${national.slice(3, 6)} ${national.slice(6)}`;
+};
+/** The own number on the user's own screens: the contract's `phoneMaskedOwn` form (`+251 9•• ••• 142`, F66a D3). */
+const ownMask = (e164: string) => `+251 ${e164[4]}•• ••• ${e164.slice(-3)}`;
 /** Letters, then at most five digits (0.13.4's handle rule). */
 const HANDLE = `Smoke${String(randomInt(0, 100_000)).padStart(5, "0")}`;
 /** The rename's new handle (F30c): the same rule, never the sign-up one. */
@@ -3297,7 +3304,7 @@ test("F32b: the seed's winner claims the prize in the app — H4 with the KYC na
   await expect(name).toHaveValue(before.recipientName!);
   await expect(name).toHaveAttribute("readonly");
   await expect(page.getByRole("textbox", { name: copy.claimConfirm.phoneLabel })).toHaveValue(
-    WINNER.phone.slice(4),
+    grouped(WINNER.phone),
   );
   const sent = page.waitForRequest(
     (r) => r.method() === "POST" && r.url() === `${API}/awards/${win!.dropId}/claim`,
@@ -3315,7 +3322,7 @@ test("F32b: the seed's winner claims the prize in the app — H4 with the KYC na
     data: { contactPhone: WINNER.phone },
   });
   expect(replay.status(), await replay.text()).toBe(200);
-  // H5: the own number in full (H4 and H5 only), then H6 with the mask.
+  // H5: the own number in full (H4 and H5 only), then H6 with the own mask (F66a D3).
   await expect(page).toHaveURL(new RegExp(`/claim/called/\\?code=${win!.code}`));
   await expect(
     page.getByRole("heading", { level: 1, name: copy.claimCallBack.title }),
@@ -3323,7 +3330,7 @@ test("F32b: the seed's winner claims the prize in the app — H4 with the KYC na
   await expect(page.getByText("+251 900 000 005")).toBeVisible();
   await page.getByRole("link", { name: copy.claimCallBack.status }).click();
   await expect(page).toHaveURL(new RegExp(`/claim/status/\\?code=${win!.code}`));
-  await expect(page.getByText("+251 9•• ••• •05").first()).toBeVisible();
+  await expect(page.getByText(ownMask(WINNER.phone)).first()).toBeVisible();
   await expect(page.locator("main")).not.toContainText("900 000 005");
   // F50 (0.13.30, B23c): H6's switch on drop-backend (the seed's winner has consented, above).
   await photoSwitchOnServer(page, request, win!.dropId, headers);
@@ -3492,7 +3499,7 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   await expect(name).toHaveValue("");
   await expect(name).toBeEditable();
   await expect(page.getByRole("textbox", { name: copy.claimConfirm.phoneLabel })).toHaveValue(
-    PHONE.slice(4),
+    grouped(PHONE),
   );
   await name.fill("Smoke Winner");
   const sent = page.waitForRequest(
@@ -3545,9 +3552,7 @@ test("F12e: the live drop closes on the server's clock and the account won — t
   ).toBeVisible();
   await page.getByRole("link", { name: copy.claimCallBack.status }).click();
   await expect(page).toHaveURL(new RegExp(`/claim/status/\\?code=${run.liveDropCode}`));
-  await expect(
-    page.getByText(`+251 ${digits[0]}•• ••• •${digits.slice(-2)}`).first(),
-  ).toBeVisible();
+  await expect(page.getByText(ownMask(PHONE)).first()).toBeVisible();
   await expect(page.locator("main")).not.toContainText(digits.slice(3));
   // F45 in the app: Home read afresh, its bell says the server's unread count; on H3 the claim's row, written from its
   // status, unread, opens H6, which reads the claim from GET /awards/{dropId}.
