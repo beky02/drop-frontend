@@ -72,6 +72,17 @@ connection-loss states).
    drives the sim's clock instead of waiting 150 s of real time; the claim screens wait on state, not time.
    `flake-triager` before and after. Detail: `docs/tasks/F67/spec.md`.
 
+9. **A drop's start and status aren't static** (drop-backend's PM, 3 Dec 2026, from F64's smoke):
+   - F57b keeps `GET /drops/{id}` for 10 min as "the static part", but `startAt`, `postponedFromStartAt` and `status`
+     change;
+   - a Detail opened within B31's ≤ 5 s shared window after a postpone keeps the old start for those 10 min, because its
+     lifecycle-only socket never sees a move that already happened;
+   - fix: a non-final drop's read gets the drop lists' lifetime (60 s; a final drop's stays forever);
+   - drop the cached drop on the socket's `postponed`, `started`, `closed` and `cancelled` (check what exists and fill
+     the gaps), and whenever another read (waiting room, My drops, the lists) shows a different `startAt` or status for
+     it;
+   - the server side (evicting its shared copy on an admin change) is drop-backend's, after F64's contract request.
+
 Out:
 - The owner's open questions from the QA (product specs in Amharic come from the API; Winners search by nickname).
 - Phase 2.
@@ -86,7 +97,9 @@ Out:
    - the waiting room shows its offline state (or the report says why not);
    - encoded and dot segments are protected, and the route table test covers every route;
    - a quiet socket hidden for 20 s isn't replaced, and Home's 20 s return makes 0 calls (the ticket included);
-   - the named flaky tests pass 10/10 alone and 10/10 with `--workers=4`.
+   - the named flaky tests pass 10/10 alone and 10/10 with `--workers=4`;
+   - a Detail read just before a postpone shows the new start once the socket's `postponed`, or another read's newer
+     `startAt`, arrives, and a non-final drop's read is re-read past 60 s.
 2. `checkScreen()` on the changed screens in en and am; `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers:
    money, live-clock, security, quality, spec, design-match.
 
