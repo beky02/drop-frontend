@@ -306,6 +306,24 @@ export const ROUTES = [
     task: "F34",
     needsDrop: false,
   },
+  {
+    path: "/legal/terms",
+    titleKey: "terms",
+    // The BackBar's h1 (F61): the auth links' own label. The text is the owner's draft, in English for both languages
+    // until the translation comes; `?lang=am|en` picks it, as `/config`'s links send it.
+    headingKey: "auth.terms",
+    frames: ["—"], // no board: the owner's drafts (docs/v2/routes.md)
+    task: "F61",
+    needsDrop: false,
+  },
+  {
+    path: "/legal/privacy",
+    titleKey: "privacy",
+    headingKey: "auth.privacy",
+    frames: ["—"], // no board: the owner's drafts (docs/v2/routes.md)
+    task: "F61",
+    needsDrop: false,
+  },
 ] as const satisfies readonly MiniappRoute[];
 
 export type RoutePath = (typeof ROUTES)[number]["path"];

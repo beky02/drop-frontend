@@ -6,9 +6,10 @@ import { ETB, LADDER, sum } from "../sample";
 
 type S = components["schemas"];
 
+// The mini-app's own pages (F61), in the shape drop-backend's render.yaml serves them: `<the app's host>/legal/<page>?lang=…`.
 const URLS = (page: string) => ({
-  am: `https://drop.test/am/${page}`,
-  en: `https://drop.test/en/${page}`,
+  am: `https://drop.test/legal/${page}?lang=am`,
+  en: `https://drop.test/legal/${page}?lang=en`,
 });
 
 /** The mock's `/config` (F25): state, so a test (or the tab's preset) can flip a flag, `money.demo` or `minAppBuild`. */

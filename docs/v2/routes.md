@@ -43,6 +43,8 @@ from contract 0.13.0). Pages still accept `?id=<uuid>` until B19 makes `code` re
 | I3 My limits | F5Limits | `/me/limits`, hidden while `flags.saferPlay` is off | F34 (hidden), V11 later |
 | I4 Reality check | F7RealityCheck | — parked with safer play (P5) | — |
 | I5 Help & support | F6Help | `/help` | F34 |
+| Terms | — (the owner's drafts, `docs/legal/`) | `/legal/terms?lang=en\|am`, open to anyone | F61 |
+| Privacy | — (the owner's drafts, `docs/legal/`) | `/legal/privacy?lang=en\|am`, open to anyone | F61 |
 
 **Every route exists from F21** as a placeholder (so lanes never add routes to the same files at once), and
 `apps/miniapp/src/routes.ts` lists them with the task that builds each.

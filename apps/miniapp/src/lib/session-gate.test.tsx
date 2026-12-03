@@ -65,6 +65,21 @@ describe("consent routing (AC 4)", () => {
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
+  // F61 D4: the consent view links to the terms, so a user who owes consent can read them (the static export adds
+  // the trailing slash; the links carry `?lang`, which isn't part of the path).
+  it.each(["/legal/terms/", "/legal/privacy/"])(
+    "a first-time user on %s stays there and reads it",
+    async (pathname) => {
+      mock.db.me.consentVersion = null;
+      navigation.pathname = pathname;
+      const app = renderGate();
+      await signedIn(app);
+      expect(app.session.getSnapshot().consentRequired).toBe(true);
+      expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+      expect(navigation.replace).not.toHaveBeenCalled();
+    },
+  );
+
   it("after consent (markConsented) nobody is sent to /welcome again", async () => {
     mock.db.me.consentVersion = null;
     const app = renderGate();

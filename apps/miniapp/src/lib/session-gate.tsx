@@ -29,6 +29,12 @@ export const isProtected = (pathname: string): boolean => {
   );
 };
 
+/**
+ * The Terms and Privacy pages (F61): open to anyone, and a signed-in user who owes consent reads them in place: the
+ * consent view links here, so its reader must be able to read the terms.
+ */
+const isLegal = (path: string) => path === "/legal" || path.startsWith("/legal/");
+
 /** A1 and the phone login's pages: a signed-in user who has consented leaves them for `next` (or Home). */
 const SIGN_IN_PAGES = new Set([WELCOME, "/login", "/login/code", "/signup"]);
 const ROUTE_PATHS = new Set<string>(ROUTES.map((route) => route.path));
@@ -114,7 +120,8 @@ export function SessionGate({
   const onWelcome = path === WELCOME;
   const toWelcome =
     !onWelcome &&
-    ((status === "signed-in" && consentRequired) || (status === "anonymous" && isProtected(path)));
+    ((status === "signed-in" && consentRequired && !isLegal(path)) ||
+      (status === "anonymous" && isProtected(path)));
   const toNext = SIGN_IN_PAGES.has(path) && status === "signed-in" && !consentRequired;
   const redirect = toWelcome ? "welcome" : toNext ? "next" : null;
   useEffect(() => {

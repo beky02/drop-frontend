@@ -16,3 +16,5 @@ docs/
 test-results/
 playwright-report/
 e2e/screenshots/
+# The owner's legal text, as given (F61): never reformat
+apps/miniapp/content/legal/
