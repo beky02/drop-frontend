@@ -49,7 +49,14 @@ import {
 } from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
-import { BackLink, dropSheetFromUrl } from "../../lib/back";
+import {
+  BackLink,
+  closeSheet,
+  dropSheetFromUrl,
+  onSheetEntry,
+  pushSheet,
+  stackSheet,
+} from "../../lib/back";
 import { isFreeEntry } from "../join/entry-label";
 import { DropLookupError } from "../../components/drop-lookup-error";
 
@@ -206,6 +213,40 @@ function Detail({
     joinClosed,
   });
   const joinable = bar.kind === "join" || bar.kind === "joinLive" || bar.kind === "low";
+  /** The sheet the page draws (`?sheet=join` on a drop you can't join, or share without a link, draws none). */
+  const drawn: Sheet =
+    sheet === "join"
+      ? joinable
+        ? sheet
+        : null
+      : sheet === "share"
+        ? shareLink
+          ? sheet
+          : null
+        : sheet;
+  // Whatever closed the sheet (✕, the backdrop, Escape, phone Back: a Back never calls onClose), an unconfirmed join no
+  // longer goes on by itself and its refusal goes with it (review Q6; F58). The URL's sheet, not the drawn one: a join
+  // the re-read confirms stops drawing the sheet (the drop is joined) and must still go on. Adjusted as the page renders,
+  // so no render shows a closed sheet over an unconfirmed join.
+  const [lastSheet, setLastSheet] = useState(sheet);
+  /** A close asked for (✕, the backdrop, Escape, JOIN_CLOSED) whose Back hasn't landed yet (design review D1). */
+  const [closing, setClosing] = useState(false);
+  if (lastSheet !== sheet) {
+    setLastSheet(sheet);
+    setClosing(false);
+    if (sheet === null) {
+      setUnconfirmed(false);
+      setRefusal(null);
+    }
+  }
+  // A sheet that arrived in the URL (a card's Join link, the room's, a reload, a link opened first) is stacked over
+  // Detail without it, so phone Back closes it (F58). A tick later, after this commit's own effects (Next's history
+  // patch is in place by the time Detail draws: it mounts after the drop's read; the tick only keeps it so).
+  useEffect(() => {
+    if (drawn === null) return;
+    const timer = window.setTimeout(() => stackSheet(window), 0);
+    return () => window.clearTimeout(timer);
+  }, [drawn]);
   const links = useMemo(
     () => ({
       // Every link by the drop's code (F41).
@@ -219,22 +260,40 @@ function Detail({
     [drop],
   );
 
+  /**
+   * Opens a sheet as its own entry over Detail, or closes it as phone Back would (F58, the owner: "Yes, close the
+   * sheet"); the reset an unconfirmed join needs runs for any close (above).
+   */
   const setSheet = (next: Sheet) => {
-    // The sheet closed: an unconfirmed join no longer goes on by itself later (review Q6); the bar shows the drop.
-    if (!next) setUnconfirmed(false);
-    const query = new URLSearchParams(params.toString());
-    if (next) query.set("sheet", next);
-    else query.delete("sheet");
-    router.replace(`/drop/?${query.toString()}`, { scroll: false });
+    if (next) {
+      pushSheet(next); // the URL's sheet changes, so a close still on its way is forgotten (above)
+      return;
+    }
+    // While a close's Back is on its way, the sheet is already shut: a second close goes nowhere (never two Backs:
+    // design D1, security SEC1, quality Q1). Opens still go (a Back that never lands mustn't lock the page).
+    if (closing) return;
+    // At once on ✕ (review Q6), before the Back lands; a phone Back gets the same reset as the URL changes (above).
+    setUnconfirmed(false);
+    setRefusal(null);
+    setClosing(true);
+    closeSheet();
   };
+  /** The sheet open now: the URL's, unless a close is on its way (it shuts at once, the history follows). */
+  const showing: Sheet = closing ? null : sheet;
+  /** Whether the join sheet is open when an answer lands (an answer outlives the render that sent it). */
+  const joinOpen = useRef(showing === "join");
+  useEffect(() => {
+    joinOpen.current = showing === "join";
+  });
 
   /**
-   * After the server said the user is in: a live drop's room with the join toast, else You're in (C4, F27c). The join
-   * sheet leaves the URL first, so Back from there lands on Detail without it (F40).
+   * After the server said the user is in: a live drop's room with the join toast, else You're in (C4, F27c). On the join
+   * sheet's own entry it is replaced, so Back from there lands on Detail without the sheet, never a second Detail (F40,
+   * F58); an answer that comes after a Back closed the sheet goes on from Detail (a push, as before).
    */
   const goOn = (entryPaidSantim: number) => {
-    dropSheetFromUrl();
-    if (drop.status === "LIVE") {
+    const target = drop.status === "LIVE" ? links.live : links.joined;
+    if (drop.status === "LIVE")
       push({
         title: join_("sheet.toastTitle"),
         body: isFreeEntry(entryPaidSantim)
@@ -242,9 +301,11 @@ function Detail({
           : join_("sheet.toastBody", { entry: etb(entryPaidSantim) }),
         tone: "success",
       });
-      router.push(links.live);
+    if (onSheetEntry()) {
+      router.replace(target);
     } else {
-      router.push(links.joined);
+      dropSheetFromUrl();
+      router.push(target);
     }
   };
 
@@ -283,8 +344,10 @@ function Detail({
         },
         onError: (error, variables) => {
           const answer = joinRefusal(error, variables.attempts.mayHaveCharged);
-          // An answer that may have charged: the re-read says whether the user is in (above).
-          setUnconfirmed(!answer.nothingCharged);
+          // An answer that may have charged: the re-read says whether the user is in (above). Only while the sheet is
+          // still open: after a close (a phone Back mid-join) nothing goes on by itself (scope 5, review Q6; F58 M1). A
+          // 201 still goes on (the server's own word, D5).
+          setUnconfirmed(!answer.nothingCharged && joinOpen.current);
           if (answer.view === "closed") {
             const now = shown.current;
             setClosed(
@@ -392,10 +455,10 @@ function Detail({
         onJoin={() => setSheet("join")}
         links={links}
       />
-      <BidPricesSheet open={sheet === "prices"} drop={drop} onClose={() => setSheet(null)} />
+      <BidPricesSheet open={showing === "prices"} drop={drop} onClose={() => setSheet(null)} />
       {shareLink ? (
         <ShareSheet
-          open={sheet === "share"}
+          open={showing === "share"}
           onClose={() => setSheet(null)}
           drop={drop}
           link={shareLink}
@@ -405,11 +468,8 @@ function Detail({
       ) : null}
       {joinable ? (
         <JoinSheet
-          open={sheet === "join"}
-          onClose={() => {
-            setRefusal(null);
-            setSheet(null);
-          }}
+          open={showing === "join"}
+          onClose={() => setSheet(null)}
           drop={drop}
           mode={drop.status === "LIVE" ? "live" : "pay"}
           balanceSantim={balance}

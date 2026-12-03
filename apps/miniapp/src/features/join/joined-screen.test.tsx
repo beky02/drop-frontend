@@ -28,6 +28,9 @@ vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
     const attributes: Record<string, unknown> = { ...rest };
     delete attributes.prefetch;
+    // A link that replaces the page (`replace`) says so, for the tests (F58).
+    if (attributes.replace === true) attributes["data-replace"] = "";
+    delete attributes.replace;
     return (
       <a href={href} {...attributes}>
         {children}
@@ -153,6 +156,16 @@ describe("You're in (C4, F27c AC 2)", () => {
     await run(300);
     expect(screen.getByText("ETB 75")).toBeInTheDocument();
     expect(screen.queryByText("ETB 85")).toBeNull();
+  });
+
+  it("Go to waiting room hands over in place: You're in leaves history, so Back from the waiting room is Detail (F58 scope 6)", async () => {
+    await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
+    expect(title()).toBeInTheDocument();
+    const toWaiting = screen.getByRole("link", { name: "Go to waiting room" });
+    expect(toWaiting).toHaveAttribute("href", `/drop/wait/?code=${dropCode(lgTv)}`);
+    expect(toWaiting).toHaveAttribute("data-replace");
+    // The other way on stays a push (not in the owner's ask).
+    expect(screen.getByRole("link", { name: /other drops/i })).not.toHaveAttribute("data-replace");
   });
 
   it("entry paid is the server's (`entryPaidSantim`), not the drop's fee", async () => {
