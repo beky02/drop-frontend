@@ -27,12 +27,12 @@ tested.
   `refreshOnlineWaitMs` (10 s, inside the window), so the session's work stays bounded. A 429/503 with `Retry-After`
   on the retry isn't a second loss: it waits (`Retry-After`, at most 10 s each) and retries, at most twice. After that,
   or a second lost answer in a row, the answer is "lost".
-- **D3 What a second loss means:**
-  - in a session (`refreshWith`), a second lost answer while online signs in again (`sessionEnded`, the contract's
-    rule; before F68 the request failed NETWORK and the next 401 did);
-  - still offline after the wait, nothing more is sent: the request fails NETWORK and the token stays spent, as before
-    (the next 401, online, signs in again);
-  - at launch (`launchRefresh`), the token is removed and the user is signed out, as before.
+- **D3 What a second loss means** (changed at implementation, to keep F05d's H2: a network blip never replaces the
+  screen): in a session, the token stays spent and is never sent a third time; the request fails as the answer did
+  (NETWORK for none, its own 401 after a 5xx), and the next 401, which proves the network is back, signs in again (the
+  contract's "a second lost answer means log in again"). Still offline after the wait, the retry isn't sent and the
+  first loss stands, the same way. At launch (`launchRefresh`), the token is removed and the user is signed out, as
+  before. So the one change in behaviour is the one retry.
 - **D4 Timeouts:** `SESSION_TIMING.refreshRequestMs` 12 s (the contract's 10–15 s) for `POST /auth/refresh`;
   `authRequestMs` (20 s) stays for telebirr and logout. `pending()` stays bounded: 12 s + 10 s + 12 s (+ 2 × 10 s
   Retry-After waits) < the live client's 100 s.
