@@ -142,9 +142,29 @@ bid's wait), L6 (Detail of a final drop uses the phone's clock; nothing there co
   always sends. Not diagnosed (it may be the test's click landing on a re-rendering button): for the QA pass.
 - Two smoke runs ran against the shared drop-backend at once (lane A's and this one), which is what failed F54's
   step the first time; the smoke has no lock like the final verify's.
-- The review fixes after the panel weren't re-reviewed; each is red-proven (Tests proven).
+- Not re-reviewed: every fix after the panel. M1's (the 201 marks the user's state stale at once) is red-proven; the
+  others, each red-proven too, are L1 (a resync's close marks the lists), Q1 (the bell's `refetchOnMount`), Q2 and
+  Q3/L4 (tests), Q4/Q5 (the budget spec's seq, `settle`, `due` allowances), Q6 (`SOCKET_OWNED_READ`: no reconnect
+  refetch), Q8 (comment placement), S1 (mark assertions), and the smoke's F54 step (its card on the Drops tab).
+
+## Contract requests
+- [024: the bell on return, and token-less shared public reads](../../contract-requests/024-bell-on-return-and-shared-public-reads.md)
+  (drop-backend B31, proposed): until it is synced the bell keeps its 60 s poll (the contract asks for it), on the one
+  shared `/me` key.
+
+## House rule changed (for the owner, through the PM)
+- `frontend-patterns` (`.claude/skills/`) still says "invalidate, never patch the cache". The owner's yes (3 Dec)
+  lets the server's numbers already on the phone (the bid's and join's answers, the socket's `you`) stand in for a
+  re-read. F57 patches nothing either way: it marks the reads stale and lets the screens that follow the drop show the
+  `you`. Not edited (`.claude/` asks the owner first).
 
 ## Follow-ups (for the PM)
+- **F57b** (the PM, 3 Dec: the owner's stance): `/me` and `/wallet` 5 min, the 30 s return threshold, a PATCH's answer
+  standing in for `/me`, by-code seeding `/drops/{id}`, a join in ≤ 2 calls, the stance's bolder lifetimes, and
+  `/config` read only when needed and older than 5 min (no read on a return). The claim poll stays until the owner
+  answers (06-acceptance §5).
+- Token-less public reads with "joined" from `/me/drops` (request 024's second half): the contract already allows
+  anonymous reads.
 - You're in's "Balance now" from the join's own answer (`balanceAfterSantim`), the owner's yes for the join: today it
   reads `/wallet` once on opening (its D2), one read per join (journey c: wallet 4).
 - The open owner calls in `api-policy.md` §5: the 30 s return threshold, and `/config` for 5 minutes.
