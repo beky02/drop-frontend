@@ -1,7 +1,7 @@
 ---
 id: F63
 title: "Stay signed in between launches (phase 1): the refresh token kept on the phone, one silent refresh per launch, safe across tabs"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # next in lane A, before F62 (the PM, 3 Dec 2026; F60 was superseded)
 depends_on: []
 frames: ["V2Auth"]
