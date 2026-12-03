@@ -1,7 +1,7 @@
 ---
 id: F68
 title: "Sync 0.13.36 + 0.13.37 (B26c, B16g): a lost refresh answer is retried once inside drop-backend's 30 s window; admin-create types synced (nothing for the mini-app)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # now, before F12h (the PM, 3 Dec 2026)
 depends_on: [F63]
 backend: [B26c, B16g]
