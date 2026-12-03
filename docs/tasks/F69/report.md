@@ -34,14 +34,15 @@
 | the reviewers' repro | `/bin/sh -c "trap … INT; node scripts/clean-test-caches.mjs --artifacts --dry-run && … --after-verify --dry-run && echo playwright test …"` | after the fix: the output is listed (not skipped); the prune skipped only for lane A's real Playwright (pids 84793…) |
 | check | `pnpm check` | PASS: 30/30 turbo tasks, root tests included |
 | dry run on this Mac | `node scripts/clean-test-caches.mjs --dry-run` | listed: cache 2.3 GB in 246 entries, under the 3.0 GB cap; `test-results/` 45 B. Lane A's Playwright was running: "a real run would refuse now … playwright in f28a-live-room-resume-e71013 (pid 72071) …" |
-| final verify | `pnpm verify` | (after the review) |
+| check after the fixes | `pnpm check` | PASS: 30/30 |
+| final verify | `pnpm verify` (main b78722e9, unchanged since the branch) | **PASS** (00:10–00:19): 30/30 turbo tasks; e2e 1,037 + 106 (live build) + 2 passed, none flaky; `/drop/live` 288.12 kB (limit 290). Its own first and last lines show the fix working in the real pnpm chain: `test-results/: freed 45 B` at the start (not skipped), `turbo cache: 2.3 GB in 246 entries, under the 3.0 GB cap` at the end (not skipped) |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | PASS | `clean-test-caches.test.mjs`: "prunes oldest first and stops once the rest fit the cap", "a run deletes the oldest entries' files down to the cap…"; the lock's four tests; the busy checks' five; "never touches a path outside the repo" (four) |
-| 2 | dry run PASS; real run pending | the dry run above; a real run's output goes here |
-| 3 | pending | `pnpm verify` (it now runs the script at both ends); the panel: quality, spec, security |
+| 2 | PASS | the dry run above. The real run on this Mac (`pnpm clean:test-caches`, 4 Dec 00:19–00:22): `waiting for final-verify.lock…` (a lane held it), then `turbo cache: 2.3 GB in 246 entries, under the 3.0 GB cap`, `test-results/: freed 45 B`, `freed 45 B in all`, exit 0, the lock released. (The cache had been cleared the evening before, so it was under the cap; a `--no-wait` try a minute earlier refused while the lock was held, as designed.) |
+| 3 | PASS | `pnpm verify` green, running the script at both ends; the panel (quality, spec, security): S1 BLOCKER fixed and confirmed, the minors fixed; none open |
 
 ## Tests proven
 Each guard broken once in `clean-test-caches.mjs`, then restored (`cmp` clean):
@@ -97,5 +98,20 @@ Notes:
 - Age is a cache file's mtime: turbo writes an entry once and doesn't touch it on a hit. So "oldest" means the
   oldest written, not the least recently used.
 
+## What changed
+- `pnpm clean:test-caches`: the shared turbo cache pruned to 3 GB (oldest first), this checkout's `test-results/` and
+  `playwright-report/` cleared; under `final-verify.lock`, refusing while any build or test runs; `--dry-run`.
+- `pnpm verify` and `pnpm smoke` clear their test output first; a green `pnpm verify` prunes the cache last.
+- README: "Test caches", with the lanes' rule.
+
+## Deviations from the design
+None (no UI). From the spec: the cache prune refuses while a build runs in **any** checkout (the spec said the same
+checkout; the cache is shared: D2).
+
+## Contract requests
+None.
+
 ## Follow-ups
 - The `/task` skill's finish step: run `pnpm clean:test-caches` after a merge (`.claude/`, the owner's OK; the PM).
+- The smoke lock (BACKLOG): `pnpm smoke` could take `smoke.lock` itself, as this script takes `final-verify.lock`.
+- Per-worktree `.next/` and `out/` (the PM deletes them by hand when space is short): outside this spec.
