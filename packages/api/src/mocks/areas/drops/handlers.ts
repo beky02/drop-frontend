@@ -52,7 +52,8 @@ function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropS
     },
     code: drop.code,
     joinOpen: drop.joinOpen,
-    ...pick(drop, ["postponedFromStartAt"]),
+    // 0.13.32 (B25): always sent, the first start of a drop an admin moved, else null.
+    postponedFromStartAt: drop.postponedFromStartAt ?? null,
     entryFeeSantim: drop.entryFeeSantim,
     registeredCount: drop.registeredCount,
     bidCount: drop.bidCount ?? 0,

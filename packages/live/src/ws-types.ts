@@ -1,4 +1,4 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.31) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.32) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -168,11 +168,17 @@ export type Cancelled = Base & {
   reason: string;
 };
 /**
- * V2 (B25): an admin moved the drop's start. It stays SCHEDULED: startAt is the new start, postponedFromStartAt the first one; registrations and entry fees carry over (nothing is refunded) and joining stays open (also once it is live, until 0:00). Show the new countdown and 'Moved to …'. Until B25: the funding gate (30 min before the start) found too few registrations: the drop won't start, every entry fee is back in its owner's balance and joining is closed; a new date is a new drop. Refetch GET /drops/{id}/me and the wallet.
+ * An admin moved the drop's start (B25, 0.13.32; POST /admin/drops/{dropId}/postpone): it stays SCHEDULED, startAt is the new start and postponedFromStartAt the first one (set by the first postpone, kept through later ones); registrations and entry fees carry over (nothing is refunded) and joining stays open (also once it is live, until 0:00). Show the new countdown and 'Moved to …'. Sent with the seq of the drop's last bid (0: it hasn't started). Until B25a the funding gate (30 min before the start) can still send postponed without startAt and postponedFromStartAt: it found too few registrations, the drop won't start, every entry fee is back in its owner's balance and joining is closed (a drop an admin moved is never gated). Refetch GET /drops/{id}/me and the wallet.
  */
 export type Postponed = Base & {
   type: "postponed";
+  /**
+   * The new start; absent only on the funding gate's postponed (until B25a)
+   */
   startAt?: string;
+  /**
+   * The drop's first start; absent only on the funding gate's postponed (until B25a)
+   */
   postponedFromStartAt?: string;
 };
 /**

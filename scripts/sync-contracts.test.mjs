@@ -637,24 +637,23 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     const { tables, pending } = readMarks(parse(openapi), JSON.parse(ws));
     expect(Object.keys(tables).sort()).toEqual(Object.keys(EMPTY_TABLES).sort());
     // 0.13.8 served the handle rename (B16e): its mark, the last of B16's, is gone. 0.13.10 served GET /winners
-    // (B23a), 0.13.24 My drops (B22b part 1) and 0.13.30 the photo consent (B23c): their marks are gone too; B25's
-    // postpone is still marked (F50).
+    // (B23a), 0.13.24 My drops (B22b part 1), 0.13.30 the photo consent (B23c) and 0.13.32 the postpone (B25): their
+    // marks are gone too; no operation is marked (F54).
     expect(tables.operations).not.toHaveProperty("GET /me/drops");
     expect(tables.operations).not.toHaveProperty("PUT /awards/{dropId}/photo-consent");
     expect(tables.properties).not.toHaveProperty(
       "PATCH /admin/claims/{dropId} body.publicPhotoUrl",
     );
-    expect(tables.operations).toMatchObject({ "POST /admin/drops/{dropId}/postpone": "B25" });
+    expect(tables.operations).toEqual({});
     expect(tables.operations).not.toHaveProperty("GET /me/notifications");
     expect(tables.properties).not.toHaveProperty("Me.unreadNotifications");
     // 0.13.21 wrote DROP_STARTING (B22c) and 0.13.27 the inbox's last two (B22f: CLAIM_UPDATE, DEMO_CREDIT): their value
-    // marks are gone; B25's postpone values stay (F46).
-    for (const value of ["DROP_STARTING", "CLAIM_UPDATE", "DEMO_CREDIT"])
+    // marks are gone, and 0.13.32 (B25) served the postpone's: no value is marked (F54).
+    for (const value of ["DROP_STARTING", "CLAIM_UPDATE", "DEMO_CREDIT", "DROP_POSTPONED"])
       expect(tables.values).not.toHaveProperty(`Notification.type.${value}`);
-    expect(tables.values).toMatchObject({
-      "Notification.type.DROP_POSTPONED": "B25",
-      "AdminApproval.action.postpone": "B25",
-    });
+    expect(tables.values).toEqual({});
+    for (const key of ["DropSummary.postponedFromStartAt", "AdminDropRow.postponedFromStartAt"])
+      expect(tables.properties).not.toHaveProperty(key);
     // 0.13.31 served the player's own receipts (B23b, request 017): its marks are gone (F51).
     expect(tables.schemas).not.toHaveProperty("MyBidReceipt");
     expect(tables.properties).not.toHaveProperty("MyDropState.bids");
@@ -681,9 +680,10 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(tables.operations).not.toHaveProperty("PATCH /me/handle");
     expect(tables.operations).not.toHaveProperty("GET /winners");
     // 0.13.15 served the lobby (B21a): no WS message is marked. 0.13.17 served the pause's fields (B21b) and 0.13.18
-    // the entry-fee tick (B20b): their marks are gone; B25's postpone is still marked.
+    // the entry-fee tick (B20b): their marks are gone, and 0.13.32 the postpone's new start (B25): no WS property is
+    // marked (F54).
     expect(tables.wsMessages).toEqual({});
-    expect(tables.wsProperties).toMatchObject({ "ws:postponed.startAt": "B25" });
+    expect(tables.wsProperties).toEqual({});
     expect(tables.wsProperties).not.toHaveProperty("ws:paused.remainingMs");
     expect(tables.requestBodies).not.toHaveProperty("POST /drops/{dropId}/registrations body");
     expect(pending.length).toBeGreaterThan(0);
