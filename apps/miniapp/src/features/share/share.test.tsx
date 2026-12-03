@@ -42,6 +42,8 @@ type Mock = ReturnType<typeof createMockApi>;
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  // No sheet entry left by an earlier test (F58, review Q7).
+  window.history.replaceState(null, "", "/");
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 27, 9, 0, 0));
   fake = createFakeLive();
@@ -194,6 +196,7 @@ describe("G6 the share sheet (F31 AC 4)", () => {
     const { mock, view } = await open(`code=${dropCode(lgTv)}`, () => {}, true);
     const button = shareButton();
     expect(button).not.toBeNull();
+    expect(onSheetEntry()).toBe(false);
     fireEvent.click(button!);
     // Its own history entry over Detail (F58): phone Back closes it.
     expect(new URLSearchParams(window.location.search).get("sheet")).toBe("share");

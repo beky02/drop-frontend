@@ -56,8 +56,6 @@ export interface JoinedDeps {
 const RUNNING = new Set<Schemas["DropStatus"]>(["LIVE", "PAUSED"]);
 const SOON = new Set<Schemas["DropStatus"]>(["SCHEDULED", "DRAFT"]);
 
-/** The route: the drop from the URL (`?code=`; an old `?id=` link is sent on to it, F41), read inside `<Suspense>` (static export). */
-
 /**
  * You're in hands over to the waiting room in its place: once the user moves on it leaves history, so Back from the
  * waiting room (phone Back and its own control agree) lands on Detail without the sheet (F58 scope 6, the owner: "Yes,
@@ -67,6 +65,7 @@ function HandOverLink({ href, ...props }: KitLinkProps) {
   return <Link href={href} replace {...props} />;
 }
 
+/** The route: the drop from the URL (`?code=`; an old `?id=` link is sent on to it, F41), read inside `<Suspense>` (static export). */
 export function JoinedRoute(deps: JoinedDeps) {
   return (
     <Suspense fallback={<JoinedLoading />}>

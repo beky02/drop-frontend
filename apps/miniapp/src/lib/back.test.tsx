@@ -303,7 +303,8 @@ describe("a sheet's own entry (F58)", () => {
       `${window.location.origin}//drop/?code=DR-7K2Q9&sheet=join`,
     );
     expect(() => stackSheet()).not.toThrow();
-    expect(window.location.pathname).toBe("//drop/");
-    expect(window.location.origin).toBe(new URL(window.location.href).origin);
+    // This page still, by its whole URL: never a write that reads `//drop/` as another host (review Q9).
+    expect(window.location.href).toBe(`${window.location.origin}//drop/?code=DR-7K2Q9&sheet=join`);
+    expect(onSheetEntry()).toBe(true);
   });
 });

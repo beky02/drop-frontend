@@ -126,6 +126,44 @@ describe("phone Back with the join sheet open (F58)", () => {
     expect(window.location.search).toBe(`?code=${dropCode(lgTv)}`);
   });
 
+  it("a double tap on ✕ goes back once: the sheet closes at once, Detail stays (design review D1)", async () => {
+    await open(`code=${dropCode(lgTv)}&sheet=prices`);
+    expect(onSheetEntry()).toBe(true);
+    const back = vi.spyOn(window.history, "back");
+    const close = within(sheet()).getByRole("button", { name: "Close" });
+    fireEvent.click(close);
+    // Closed before the Back lands: a second tap finds nothing to close.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(close);
+    await run(50);
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe(`?code=${dropCode(lgTv)}`);
+    back.mockRestore();
+  });
+
+  it("a close whose Back never lands doesn't lock the page: Join opens its sheet again (quality review Q1)", async () => {
+    await open(`code=${dropCode(lgTv)}&sheet=prices`);
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Join · ETB 10/ }));
+    await run(50);
+    expect(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" })).toBeInTheDocument();
+    back.mockRestore();
+  });
+
+  it("a live join on the sheet's own entry: the room replaces it, with the join toast (review Q3)", async () => {
+    const room = await open(`code=${dropCode(galaxy)}&sheet=join`, (mock) => {
+      delete mock.db.myDrops[galaxy];
+    });
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & enter" }));
+    await run(500);
+    expect(router.replace).toHaveBeenCalledWith(`/drop/live/?code=${dropCode(galaxy)}`);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(useToasts.getState().toasts).toEqual([expect.objectContaining({ title: "You're in." })]);
+    expect(joins(room.mock)).toHaveLength(1);
+  });
+
   it("Back while the re-read is out: an unconfirmed join no longer goes on by itself (review Q6)", async () => {
     let holding = false;
     let release!: () => void;
@@ -181,6 +219,45 @@ describe("phone Back with the join sheet open (F58)", () => {
     const keys = joins(room.mock).map((entry) => entry.idempotencyKey);
     expect(keys).toHaveLength(3);
     expect(new Set(keys).size).toBe(1);
+  });
+
+  it("a may-have-charged answer that lands after Back, then a registered re-read: no move without a tap (scope 5; review M1)", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let holding = false;
+    const room = await open(
+      `code=${dropCode(lgTv)}&sheet=join`,
+      () => {},
+      (path) => (holding && path === `/drops/${lgTv}/registrations` ? held : undefined),
+    );
+    // The send is carried out and its answer lost; the resend gets no answer: the outcome is unknown.
+    room.use("join:LOST", { once: true });
+    room.use("join:NETWORK", { once: true });
+    holding = true;
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await run(100);
+    await phoneBack();
+    holding = false;
+    act(() => release());
+    await run(3000);
+    expect(room.mock.db.myDrops[lgTv]).toBeDefined(); // the server has the join
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("JOIN_CLOSED on the sheet's own entry closes it by one Back: Detail without the sheet, nothing more (review M2)", async () => {
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
+    expect(onSheetEntry()).toBe(true);
+    const back = vi.spyOn(window.history, "back");
+    room.use("join:JOIN_CLOSED", { once: true });
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await run(500);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(onSheetEntry()).toBe(false);
+    expect(window.location.search).toBe(`?code=${dropCode(lgTv)}`);
+    expect(joins(room.mock)).toHaveLength(1);
+    back.mockRestore();
   });
 
   it("on the sheet's own entry, You're in replaces it: Back from there is Detail without the sheet (F40, F58)", async () => {

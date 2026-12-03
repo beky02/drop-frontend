@@ -229,16 +229,19 @@ function Detail({
   // the re-read confirms stops drawing the sheet (the drop is joined) and must still go on. Adjusted as the page renders,
   // so no render shows a closed sheet over an unconfirmed join.
   const [lastSheet, setLastSheet] = useState(sheet);
+  /** A close asked for (✕, the backdrop, Escape, JOIN_CLOSED) whose Back hasn't landed yet (design review D1). */
+  const [closing, setClosing] = useState(false);
   if (lastSheet !== sheet) {
     setLastSheet(sheet);
+    setClosing(false);
     if (sheet === null) {
       setUnconfirmed(false);
       setRefusal(null);
     }
   }
   // A sheet that arrived in the URL (a card's Join link, the room's, a reload, a link opened first) is stacked over
-  // Detail without it, so phone Back closes it (F58). A tick later: on a first load Next patches the history in an
-  // ancestor's effect, after this one.
+  // Detail without it, so phone Back closes it (F58). A tick later, after this commit's own effects (Next's history
+  // patch is in place by the time Detail draws: it mounts after the drop's read; the tick only keeps it so).
   useEffect(() => {
     if (drawn === null) return;
     const timer = window.setTimeout(() => stackSheet(window), 0);
@@ -263,14 +266,25 @@ function Detail({
    */
   const setSheet = (next: Sheet) => {
     if (next) {
-      pushSheet(next);
+      pushSheet(next); // the URL's sheet changes, so a close still on its way is forgotten (above)
       return;
     }
+    // While a close's Back is on its way, the sheet is already shut: a second close goes nowhere (never two Backs:
+    // design D1, security SEC1, quality Q1). Opens still go (a Back that never lands mustn't lock the page).
+    if (closing) return;
     // At once on ✕ (review Q6), before the Back lands; a phone Back gets the same reset as the URL changes (above).
     setUnconfirmed(false);
     setRefusal(null);
+    setClosing(true);
     closeSheet();
   };
+  /** The sheet open now: the URL's, unless a close is on its way (it shuts at once, the history follows). */
+  const showing: Sheet = closing ? null : sheet;
+  /** Whether the join sheet is open when an answer lands (an answer outlives the render that sent it). */
+  const joinOpen = useRef(showing === "join");
+  useEffect(() => {
+    joinOpen.current = showing === "join";
+  });
 
   /**
    * After the server said the user is in: a live drop's room with the join toast, else You're in (C4, F27c). On the join
@@ -330,8 +344,10 @@ function Detail({
         },
         onError: (error, variables) => {
           const answer = joinRefusal(error, variables.attempts.mayHaveCharged);
-          // An answer that may have charged: the re-read says whether the user is in (above).
-          setUnconfirmed(!answer.nothingCharged);
+          // An answer that may have charged: the re-read says whether the user is in (above). Only while the sheet is
+          // still open: after a close (a phone Back mid-join) nothing goes on by itself (scope 5, review Q6; F58 M1). A
+          // 201 still goes on (the server's own word, D5).
+          setUnconfirmed(!answer.nothingCharged && joinOpen.current);
           if (answer.view === "closed") {
             const now = shown.current;
             setClosed(
@@ -439,10 +455,10 @@ function Detail({
         onJoin={() => setSheet("join")}
         links={links}
       />
-      <BidPricesSheet open={sheet === "prices"} drop={drop} onClose={() => setSheet(null)} />
+      <BidPricesSheet open={showing === "prices"} drop={drop} onClose={() => setSheet(null)} />
       {shareLink ? (
         <ShareSheet
-          open={sheet === "share"}
+          open={showing === "share"}
           onClose={() => setSheet(null)}
           drop={drop}
           link={shareLink}
@@ -452,7 +468,7 @@ function Detail({
       ) : null}
       {joinable ? (
         <JoinSheet
-          open={sheet === "join"}
+          open={showing === "join"}
           onClose={() => setSheet(null)}
           drop={drop}
           mode={drop.status === "LIVE" ? "live" : "pay"}

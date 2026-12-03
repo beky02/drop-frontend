@@ -361,3 +361,57 @@ for (const [how, goBack] of [
     await at(page, "/drops/");
   });
 }
+
+// F58 review Q6/S5: the ways in that rest on Next's own history handling.
+test.describe("phone Back and a sheet: links opened first, reloads, the waiting room's fallback (F58)", () => {
+  test.beforeEach(async ({ page, request }, testInfo) => {
+    await start(page, request, testInfo);
+  });
+
+  test("a link opened first with the sheet: Back closes it on Detail; Detail's own Back then goes to its fallback", async ({
+    page,
+  }) => {
+    await page.goto(`/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}&sheet=join`);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await at(page, "/drop/");
+    expect(new URL(page.url()).searchParams.get("sheet")).toBeNull();
+    await back(page, copy.dropDetail.back);
+    await at(page, "/");
+  });
+
+  test("a reload on the sheet's entry keeps one Detail under it: Back closes it, Back again leaves Detail", async ({
+    page,
+  }) => {
+    await page.goto("/drops/");
+    await at(page, "/drops/");
+    await page.locator('a[href*="sheet=join"]:visible').first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await at(page, "/drop/");
+    await page.goBack();
+    await at(page, "/drops/");
+  });
+
+  test("You're in reloaded (nothing behind it), then Go to waiting room: its own Back goes to its fallback, My drops", async ({
+    page,
+  }) => {
+    await page.goto(`/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}`);
+    await at(page, "/drop/");
+    await page
+      .getByRole("button", { name: new RegExp(`^${copy.dropDetail.join.split("{")[0]!.trim()}`) })
+      .first()
+      .click();
+    await page.getByRole("dialog").getByRole("button", { name: /ETB/ }).last().click();
+    await at(page, "/drop/joined/");
+    await page.reload(); // a new visit starts here: nothing behind You're in counts
+    await page.getByRole("link", { name: copy.join.joined.toWaiting }).click();
+    await at(page, "/drop/wait/");
+    await back(page);
+    await at(page, "/me/drops/");
+  });
+});
