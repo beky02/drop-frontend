@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ROUTES } from "../routes";
 import { session as appSession } from "./api";
+import { SIGN_IN_PAGES } from "./sign-in-pages";
 import type { Session, SessionSnapshot } from "./session";
 
 const IDLE: SessionSnapshot = { status: "idle", consentRequired: false, identity: 0 };
@@ -21,7 +22,12 @@ const normalise = (path: string | null) => (path ?? "/").replace(/\/+$/, "") || 
 /** The routes only a signed-in user may open (F33): `/me` and `/claim` with everything under them, and these. */
 const PROTECTED_TREES = ["/me", "/claim"];
 const PROTECTED = new Set(["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"]);
+/** An encoded character or a `.`/`..` segment: no route has one, and a web server may resolve it to another page. */
+const UNRESOLVED = /%|(^|\/)\.\.?(\/|$)/;
 export const isProtected = (pathname: string): boolean => {
+  // `/practice/..%2Fme/` reaches Me through nginx's decoding, while the router's pathname keeps it as typed: such a
+  // path is protected (security review SEC1, F60; F66a).
+  if (UNRESOLVED.test(pathname)) return true;
   const path = normalise(pathname);
   return (
     PROTECTED.has(path) ||
@@ -29,8 +35,6 @@ export const isProtected = (pathname: string): boolean => {
   );
 };
 
-/** A1 and the phone login's pages: a signed-in user who has consented leaves them for `next` (or Home). */
-const SIGN_IN_PAGES = new Set([WELCOME, "/login", "/login/code", "/signup"]);
 const ROUTE_PATHS = new Set<string>(ROUTES.map((route) => route.path));
 const BASE = "https://drop.invalid";
 

@@ -10,8 +10,9 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootApp, expireSessions, problem, refuseNextRefresh } from "../test/app";
+import { ROUTES } from "../routes";
 import { createAppQueryClient } from "./query-client";
-import { SessionGate } from "./session-gate";
+import { isProtected, SessionGate } from "./session-gate";
 
 const navigation = vi.hoisted(() => ({ pathname: "/wallet/", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -127,6 +128,34 @@ describe("/welcome is only for a user who hasn't consented (F02c AC 1)", () => {
   });
 });
 
+// F33's list (F66a, from F60's review): only these need an account; every other route is open signed out.
+const PROTECTED_ROUTES = (path: string) =>
+  ["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"].includes(path) ||
+  ["/me", "/claim"].some((tree) => path === tree || path.startsWith(`${tree}/`));
+
+describe("which routes need an account (F66a)", () => {
+  it("every route in ROUTES is protected or open as F33's list says", () => {
+    expect(ROUTES.length).toBeGreaterThan(30);
+    for (const { path } of ROUTES) {
+      expect([path, isProtected(path)]).toEqual([path, PROTECTED_ROUTES(path)]);
+      expect([`${path}/`, isProtected(`${path}/`)]).toEqual([`${path}/`, PROTECTED_ROUTES(path)]);
+    }
+  });
+
+  it("an encoded or dot segment is protected: a web server may resolve it to /me (security review SEC1, F60)", () => {
+    for (const path of [
+      "/practice/..%2Fme/",
+      "/practice/%2e%2e/me/",
+      "/drops/..%2Fclaim/",
+      "/winners/../me/wallet/",
+      "/fairness/./x",
+      "/drop%2Flive/",
+    ]) {
+      expect([path, isProtected(path)]).toEqual([path, true]);
+    }
+  });
+});
+
 describe("protected routes and next= (F33a AC 2)", () => {
   const anonymous = () => bootApp({ insideTelebirr: false });
   /** The query the page was opened with: the gate reads it from the URL (jsdom's), as a static export must. */
@@ -195,6 +224,9 @@ describe("protected routes and next= (F33a AC 2)", () => {
     ["a protocol-relative URL", "//evil.example/me"],
     ["a backslash", "/\\evil.example/me"],
     ["a tab the parser drops", "/\t/evil.example/me"],
+    ["a newline the parser drops (F66a)", "/\n/evil.example/me"],
+    ["an encoded double slash (F66a)", "/%2F%2Fevil.example/me"],
+    ["a data: URL (F66a)", "data:text/html,<script>alert(1)</script>"],
     ["a script", "javascript:alert(1)"],
     ["a path outside routes.ts", "/admin"],
     ["a sign-in page (a loop)", "/login"],

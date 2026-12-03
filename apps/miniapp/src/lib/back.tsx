@@ -9,6 +9,7 @@ import type { KitLinkProps } from "@drop/ui/kit";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useLayoutEffect, type MouseEvent } from "react";
+import { SIGN_IN_PAGES } from "./sign-in-pages";
 
 /** The stamp's field in an entry's `history.state`, beside the router's own (`__NA`, its tree): kept on every write. */
 const STAMP = "__dropBack";
@@ -38,7 +39,7 @@ export interface BackHistory {
  * The sign-in pages: never a page to go back to. The gate leaves them for `next` by a replace, so the entries behind
  * the page signed in to are Welcome and the phone step; going back to them would bounce straight back (review Q1).
  */
-const SIGN_IN = new Set(["/welcome", "/login", "/login/code", "/signup"]);
+const SIGN_IN = SIGN_IN_PAGES; // the gate's own list (F12f review; F66a)
 const pathOf = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
 
 /**
