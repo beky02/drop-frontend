@@ -516,7 +516,10 @@ for (const locale of LOCALES) {
       await page.context().setOffline(false);
       await reloaded;
       await expect(page.locator("[data-waiting]")).toBeVisible({ timeout: 15_000 });
-      expect((await live.state()).connections.length).toBeGreaterThan(sockets);
+      // The waiting room shows from its REST read before its new socket opens: wait for the socket (F66b item 8).
+      await expect
+        .poll(async () => (await live.state()).connections.length, { timeout: 10_000 })
+        .toBeGreaterThan(sockets);
     });
   });
 }

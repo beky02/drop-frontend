@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SIM_LEAD_S,
   SIM_PHASES,
+  SIM_SHORT,
   createSimulatedDrop,
   pushFor,
   replyOf,
@@ -376,6 +377,32 @@ describe("the simulated drop (F06g, F06h)", () => {
       if (i > 0) expect(phase.resetS).toBeLessThanOrEqual(phases[i - 1]!.resetS);
     });
     expect(phases.at(-1)!.resetS).toBe(10);
+  });
+
+  it("e2e's short drop (F66b item 8): the fast drop's rules — five phases, resets ≥ 10 s and never increasing, a LAST at 0:10 — in 40 s, after a 30 s lead", () => {
+    const { phases, leadS } = SIM_SHORT;
+    expect(phases.map((phase) => phase.kind)).toEqual(SIM_PHASES.fast.map((phase) => phase.kind));
+    phases.forEach((phase, i) => {
+      expect(phase.resetS).toBeGreaterThanOrEqual(10);
+      if (i > 0) expect(phase.resetS).toBeLessThanOrEqual(phases[i - 1]!.resetS);
+    });
+    expect(phases.at(-1)).toMatchObject({ kind: "LAST", resetS: 10, fromS: 40 });
+    expect(leadS).toBe(30);
+  });
+
+  it("short: starts after its lead and runs through all five phases to LAST and the close (F66b item 8)", async () => {
+    sim = createSimulatedDrop({ mocks: mock, control: record, dropId: DROP, random: () => 0.5, short: true });
+    await sim.start("fast");
+    expect(await userJoins()).toBe(201);
+    await run(SIM_SHORT.leadS * 1000 - 1000);
+    expect(mock.db.drops[DROP]!.status).toBe("SCHEDULED");
+    await run(1000);
+    expect(mock.db.drops[DROP]!.status).toBe("LIVE");
+    operations.length = 0;
+    for (let i = 0; i < 200 && ofType("closed").length === 0; i += 1) await run(1_000);
+    expect(ofType("phase.soon").map((message) => message.nextPhaseIndex)).toEqual([1, 2, 3, 4]);
+    expect(ofType("bid").some((message) => message.phaseIndex === LAST_INDEX)).toBe(true);
+    expect(ofType("closed")).toHaveLength(1);
   });
 
   it("the fast drop runs through all five phases to LAST, then ends on the clock with no hard stop (F25b)", async () => {

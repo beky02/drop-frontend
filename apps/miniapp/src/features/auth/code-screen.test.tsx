@@ -22,6 +22,16 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+/**
+ * Minutes pass without running each second of them (F66b item 8: under load the 1 s ticker's thousands of renders
+ * timed out). The screen's waits are worked out from the clock on the shared ticker and it sets no timer of its own,
+ * so the clock jumps and one tick shows where it stands.
+ */
+async function pass(ms: number) {
+  vi.setSystemTime(Date.now() + ms - 1000);
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+}
+
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 beforeEach(() => {
@@ -306,12 +316,12 @@ describe("A3 (F33 AC 4)", () => {
     expect(screen.getByRole("button", { name: /Verify/ })).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByRole("button", { name: /Send SMS again/ })).toBeNull();
     // The contract: after this 503 the last code is void either way, so nothing is left to type during the wait.
-    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    await pass(600_000);
     expect(mock.log.filter((e) => e.op === "POST /auth/otp/request").map((e) => e.status)).toEqual([
       202, 503,
     ]);
     // At its end: Send SMS again is back for the user to tap, and nothing went by itself (review S1, Q2).
-    await act(() => vi.advanceTimersByTimeAsync(1_800_000));
+    await pass(1_800_000);
     expect(await screen.findByRole("button", { name: /Send SMS again/ })).toBeInTheDocument();
     expect(screen.queryByText(/Too many codes for now/)).toBeNull();
     expect(mock.log.filter((e) => e.op === "POST /auth/otp/request").map((e) => e.status)).toEqual([
@@ -333,7 +343,7 @@ describe("A3 (F33 AC 4)", () => {
   it("the code's lifetime running out on screen (its expiresAt): the expired state without an answer", async () => {
     await open();
     type("123");
-    await act(() => vi.advanceTimersByTimeAsync(300_000));
+    await pass(300_000);
     expect(await screen.findByText("The code expired.")).toBeInTheDocument();
     expect(input()).toHaveValue("");
     expect(input()).toBeDisabled();

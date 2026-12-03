@@ -59,10 +59,14 @@ for (const locale of LOCALES) {
       page,
       request,
     }, testInfo) => {
-      test.setTimeout(300_000);
+      test.setTimeout(240_000);
       const copy = MESSAGES[locale];
-      // The bots' randomness fixed (as the demo journey): they give up at their first answer in the last phase.
-      await page.addInitScript(() => window.sessionStorage.setItem("drop.mocks.sim.random", "0.1"));
+      // The bots' randomness fixed (as the demo journey): they give up at their first answer in the last phase. The
+      // short drop (F66b item 8): every phase 10 s apart after a 30 s lead, so a loaded Mac's real time isn't the limit.
+      await page.addInitScript(() => {
+        window.sessionStorage.setItem("drop.mocks.sim.random", "0.1");
+        window.sessionStorage.setItem("drop.mocks.sim.short", "on");
+      });
       await presetLocale(page, locale);
       await demoOn(page);
       const scope = scopeFor(testInfo);
@@ -119,7 +123,7 @@ for (const locale of LOCALES) {
         expect(bid).not.toHaveAttribute("data-state", /^(sending|checking)$/, { timeout: 15_000 });
       await bid.click();
       await settled();
-      await expect(page.locator('[data-phase="LAST"]')).toBeVisible({ timeout: 150_000 });
+      await expect(page.locator('[data-phase="LAST"]')).toBeVisible({ timeout: 90_000 });
       // Bid back while outbid until no bot answers (the bots give up at their first answer here): the result comes at 0:00.
       for (let i = 0; i < 12 && !page.url().includes("/drop/result/"); i += 1) {
         const back = page.locator('button[data-state="back"]');

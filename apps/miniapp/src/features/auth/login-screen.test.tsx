@@ -14,6 +14,16 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
 }));
 
+/**
+ * Minutes pass without running each second of them (F66b item 8: under load the 1 s ticker's thousands of renders
+ * timed out). The screen's waits are worked out from the clock on the shared ticker and it sets no timer of its own,
+ * so the clock jumps and one tick shows where it stands.
+ */
+async function pass(ms: number) {
+  vi.setSystemTime(Date.now() + ms - 1000);
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+}
+
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 beforeEach(() => {
@@ -187,12 +197,12 @@ describe("A2 (F33 AC 2)", () => {
     ).toBeInTheDocument();
     expect(send()).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(send());
-    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    await pass(600_000);
     expect(requests().map((entry) => entry.status)).toEqual([503]);
     expect(
       screen.getByText(/^Too many codes for now\. Try again in 30 minutes\.$/), // ticking down (F48b)
     ).toBeInTheDocument();
-    await act(() => vi.advanceTimersByTimeAsync(1_800_000));
+    await pass(1_800_000);
     await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
     expect(requests()).toHaveLength(1);
   });
@@ -205,7 +215,7 @@ describe("A2 (F33 AC 2)", () => {
     expect(
       await screen.findByText(/^Too many codes for now\. Try again in 60 minutes\.$/),
     ).toBeInTheDocument();
-    await act(() => vi.advanceTimersByTimeAsync(3_600_000));
+    await pass(3_600_000);
     await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
     expect(requests()).toHaveLength(1);
   });
