@@ -1,7 +1,7 @@
 ---
 id: F11
 title: "Admin app"
-status: blocked # on hold until the mini-app is finished (the owner, 29 Nov 2026) · todo → in_progress → planned → verifying → done | blocked
+status: blocked # on hold until the owner's UI design (3 Dec 2026; before: until the mini-app is finished, 29 Nov). The contract mapping is drafted in docs/admin/screens.md · todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01, F03a]
 frames: [] # no design yet; packages/ui + plain tables
 touches_money: true # true → money-reviewer
