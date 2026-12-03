@@ -39,7 +39,7 @@
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
-| 1 | PASS (bar sign up) | `e2e/legal.spec.ts`: the four URLs signed out (with `checkScreen`), signed in, and owing consent; the links on Welcome, log in and Me point at `/legal/<page>?lang=<locale>` and open the page; `session-gate.test.tsx` "a first-time user on /legal/… stays there and reads it". Sign up has no links (below) |
+| 1 | PASS (sign up as its board: the PM) | `e2e/legal.spec.ts`: the four URLs signed out (with `checkScreen`), signed in, and owing consent; the links on Welcome, log in and Me point at `/legal/<page>?lang=<locale>` and open the page; `session-gate.test.tsx` "a first-time user on /legal/… stays there and reads it". Sign up has no links (below) |
 | 2 | PASS | `legal-screen.test.tsx`: both drafts' text, block by block, equals the source's words (markers and comments stripped); the banner first; comments never shown |
 | 3 | checkScreen PASS; verify pending | `checkScreen()` on both pages in en and am (`legal-terms-*`, `legal-privacy-*`); `pnpm verify` after the review; the panel |
 
@@ -58,12 +58,16 @@
 ## Review findings
 (pending)
 
-## Sign up (a question for the PM)
+## Sign up (the PM's call, 3 Dec 2026)
 The spec's AC 1 says the links on "Welcome, log in, sign up and Me" reach the pages. Sign up (A4) has no links. Its
 checkbox reads "I'm 18 or older, and I accept DROP's Terms and Privacy.", as the V2AuthProfile board and handoff
 04-screens.md A4 show it. Log in (A2), the step before it, carries the linked legal line. Linking the words inside a
 checkbox label would be a UI change in `features/auth` (outside `owns`). An in-label link is also a known a11y trap:
-a tap on it can tick the box. So F61 leaves A4 as its board has it. Asked of the PM.
+a tap on it can tick the box. So F61 leaves A4 as its board has it.
+
+**The PM, 3 Dec 2026:** "Leave A4 as its board has it and count AC 1 met by Welcome, log in and Me." The PM is filing a
+follow-up: A4 shows the existing `LegalLine` (log in's linked Terms · Privacy line) under the checkbox, not inside the
+label. It needs no new copy, and a tap on a link can't tick the box.
 
 ## Gaps
 - No design board: the pages use the kit (`BackBar`, the type scale, the amber tint for the banner). design-match checks
