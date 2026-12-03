@@ -19,7 +19,6 @@ const PHASES: S["Phase"][] = [
 ];
 /** The five defaults (`GET /config` `defaultDrop`, B26): the four above, then Last call 0:10 from 60 min. */
 const PHASES_V2: S["Phase"][] = [...PHASES, { fromS: 3600, resetS: 10, kind: "LAST" }];
-const MAX_DURATION_S = 10800;
 
 /** Crockford's base 32 without I, L, O, U (the contract's code alphabet). */
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -99,7 +98,7 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     entryFeeSantim,
     ladderSantim: [...LADDER],
     phases: phases.map((phase) => ({ ...phase })),
-    maxDurationS: MAX_DURATION_S,
+    maxDurationS: null, // 0.13.36 (B26c): always null (F68 review C3)
     maxSpendSantim: entryFeeSantim + sum(LADDER),
   });
   /** 0.13.0's summary fields (B19, B20, B25): the drop's code, whether joining is open now, the first start. */

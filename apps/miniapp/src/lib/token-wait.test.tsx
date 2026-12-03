@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage, problem } from "../test/app";
 import { createAppApi } from "./api";
 import { AppLiveProvider, createAppLive } from "./live";
-import { SESSION_STORAGE_KEY } from "./session";
+import { SESSION_STORAGE_KEY, SESSION_TIMING } from "./session";
 
 const DROP = "d0000000-0000-4000-8000-0000000a1700";
 
@@ -196,21 +196,22 @@ describe("a wait that never ended (F05d AC 1, AC 3)", () => {
     },
   );
 
-  it("the refresh never answers: offline at 20 s, then a new sign-in, live on its token; a late answer is ignored", async () => {
+  it("the refresh never answers, nor its one retry: offline at 2 × 12 s, then a new sign-in, live on its token; a late answer is ignored", async () => {
     let lateAnswer = (_response: Response) => {};
     const app = await open({
       stored: true,
       refresh: () => new Promise<Response>((resolve) => (lateAnswer = resolve)),
     });
-    await run(19_999);
+    // Each refresh request ends at 12 s and a lost answer is retried once, at once (0.13.37, F68).
+    await run(2 * SESSION_TIMING.refreshRequestMs - 1);
     expect(app.shown.at(-1)).toBe("connecting");
     await run(1);
-    expect(app.sent("/auth/refresh")[0]!.request.signal.aborted).toBe(true);
+    expect(app.sent("/auth/refresh").map((r) => r.request.signal.aborted)).toEqual([true, true]);
     expect(app.shown.at(-1)).toBe("offline");
     expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
 
-    await run(600); // the next attempt's 401: no second refresh, a new code
-    expect(app.sent("/auth/refresh")).toHaveLength(1);
+    await run(600); // the next attempt's 401: no third refresh, a new code
+    expect(app.sent("/auth/refresh")).toHaveLength(2);
     expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
     expect(app.shown.at(-1)).toBe("live");
     expect(app.sent("/live/ticket").at(-1)!.bearer).toBe("Bearer A-login");
@@ -243,12 +244,12 @@ describe("a slow token isn't a dead network (F05d AC 3)", () => {
     expect(fake.connections).toHaveLength(1);
   });
 
-  it("a refresh that takes 12 s: live when it arrives, never offline, the ticket sent again with its token", async () => {
+  it("a refresh that takes 11 s (under its 12 s, F68): live when it arrives, never offline, the ticket sent again with its token", async () => {
     const app = await open({
       stored: true,
-      refresh: () => after(12_000, () => issue("refreshed")),
+      refresh: () => after(11_000, () => issue("refreshed")),
     });
-    await run(12_100);
+    await run(11_100);
     expect(app.shown).not.toContain("offline");
     expect(app.shown.at(-1)).toBe("live");
     expect(app.sent("/live/ticket").map((r) => r.bearer)).toEqual([
@@ -309,11 +310,11 @@ describe("the ticket's timeout through the app (F05e AC 4)", () => {
   it("a hung resend is abandoned 10 s after the refresh it waited for", async () => {
     const app = await open({
       stored: true,
-      refresh: () => after(12_000, () => issue("refreshed")),
+      refresh: () => after(11_000, () => issue("refreshed")), // under the refresh's 12 s (F68)
       answer: (path, bearer, request) =>
         path === "/live/ticket" && bearer === "Bearer A-refreshed" ? hung(request) : undefined,
     });
-    await run(21_999);
+    await run(20_999);
     expect(app.shown).not.toContain("offline");
     await run(1);
     expect(app.shown.at(-1)).toBe("offline");

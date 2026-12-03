@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.35) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.37) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -11,7 +11,7 @@ export interface paths {
         };
         /**
          * What the app needs at boot (flags, login rules, the default drop terms, links)
-         * @description Public: an Authorization header is ignored (never read, so an expired token gets the same 200), and the body is the same for everyone. `Cache-Control: public, max-age=60`, a strong ETag and `Vary: Origin`; an `If-None-Match` holding that ETag (or `*`) → 304 without a body (cross-origin, the browser's cache sends it: see the CORS rule). Its `X-Server-Time` may be up to 60 s old: never take the clock offset from it. Values come from the server's settings and its feature flags (read through their 5-second cache): `flags.topup` and `flags.paidBidding` are TOPUP_ENABLED and PAID_BIDDING_ENABLED, `flags.saferPlay` the safer-play setting, `flags.telebirrLogin` true only where the real telebirr is wired (phase 2), `flags.otpLogin` true where the phone login is served whole (`OTP_LOGIN_ENABLED`, and outside dev and test builds only with a real SMS provider; 0.13.4), `money.demo` true everywhere but production (where demo money is refused). `flags` only drive what the app shows: a write that a flag refuses answers 409 `FLAG_OFF` whatever this says. No strings apart from the per-locale URLs: copy lives in the app. `defaultDrop` is what the admin console's create form starts from, checked at the server's start with the admin guardrails (without `maxDurationS`: drops have no hard stop since B26a); admin create still takes every term, and a real drop's own terms always win (read them from the drop). Until B26c admin create takes phases without `kind` (drop it) and needs `maxDurationS` (at most 10800, above the last `fromS`; stored, not enforced); until B25c it needs `minRegistrations`. `minAppBuild`: a cached app build below it reloads (the safety valve for breaking changes). Top-up rules come with phase 2 (not here while `flags.topup` is false), and the safer-play keys come back with safer play (`flags.saferPlay`, off in phase 1). Every value is set per deployment: a flag switched shows within about 65 s (its 5 s cache, then `max-age`), a setting after the processes restart.
+         * @description Public: an Authorization header is ignored (never read, so an expired token gets the same 200), and the body is the same for everyone. `Cache-Control: public, max-age=60`, a strong ETag and `Vary: Origin`; an `If-None-Match` holding that ETag (or `*`) → 304 without a body (cross-origin, the browser's cache sends it: see the CORS rule). Its `X-Server-Time` may be up to 60 s old: never take the clock offset from it. Values come from the server's settings and its feature flags (read through their 5-second cache): `flags.topup` and `flags.paidBidding` are TOPUP_ENABLED and PAID_BIDDING_ENABLED, `flags.saferPlay` the safer-play setting, `flags.telebirrLogin` true only where the real telebirr is wired (phase 2), `flags.otpLogin` true where the phone login is served whole (`OTP_LOGIN_ENABLED`, and outside dev and test builds only with a real SMS provider; 0.13.4), `money.demo` true everywhere but production (where demo money is refused). `flags` only drive what the app shows: a write that a flag refuses answers 409 `FLAG_OFF` whatever this says. No strings apart from the per-locale URLs: copy lives in the app. `defaultDrop` is what the admin console's create form starts from, checked at the server's start with the admin guardrails (drops have no hard stop since B26a); admin create takes every term (phases with their `kind`, as here; never `maxDurationS` or `minRegistrations`, 0.13.36), and a real drop's own terms always win (read them from the drop). `minAppBuild`: a cached app build below it reloads (the safety valve for breaking changes). Top-up rules come with phase 2 (not here while `flags.topup` is false), and the safer-play keys come back with safer play (`flags.saferPlay`, off in phase 1). Every value is set per deployment: a flag switched shows within about 65 s (its 5 s cache, then `max-age`), a setting after the processes restart.
          */
         get: {
             parameters: {
@@ -164,7 +164,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rotate the refresh token and get a new access token */
+        /**
+         * Rotate the refresh token and get a new access token
+         * @description Single-use tokens, rotated on each call: the answer's `refreshToken` replaces the one sent. Single-flight (the conventions' Sessions rule). **The lost-answer retry (B16g):** the same token sent again within `REFRESH_RETRY_WINDOW_S` (30 s; 0 = off) of its rotation, while the token that rotation issued is unused, answers 200 with a fresh pair from the same session and replaces that token (sending the replaced token later revokes the session). Once per rotation: a second retry, a retry after the window, or after the issued token was used, is reuse and revokes the session (401). The new token slides as on any refresh; the 90-day maximum from the login stays. No Idempotency-Key.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -180,7 +183,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description New session */
+                /** @description New session (a rotation, or the one lost-answer retry) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -189,7 +192,7 @@ export interface paths {
                         "application/json": components["schemas"]["Session"];
                     };
                 };
-                /** @description UNAUTHENTICATED (unknown, expired or revoked refresh token, or the account is no longer active; a reused token revokes the session). Log in again (by phone, or with POST /auth/telebirr in phase 2). */
+                /** @description UNAUTHENTICATED (unknown, expired or revoked refresh token, or the account is no longer active; a used token revokes the session, unless it is the one lost-answer retry within `REFRESH_RETRY_WINDOW_S`). Log in again (by phone, or with POST /auth/telebirr in phase 2). */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -568,7 +571,7 @@ export interface paths {
         put?: never;
         /**
          * End this session (its refresh token and every access token of its login)
-         * @description Idempotent: an unknown or revoked token is 204 too. A used (already rotated) token ends its whole family, as reuse detection does, so logging out with an old copy still ends a session someone else refreshed. No Idempotency-Key, no session needed.
+         * @description Idempotent: an unknown or revoked token is 204 too. A used (already rotated) token ends its whole family, as reuse detection does, so logging out with an old copy still ends a session someone else refreshed; inside the lost-answer window (B16g: within `REFRESH_RETRY_WINDOW_S` of its rotation, while the token that rotation issued is unused and no retry was taken) it ends the session as a plain logout. No Idempotency-Key, no session needed.
          */
         post: {
             parameters: {
@@ -3182,7 +3185,7 @@ export interface paths {
         put?: never;
         /**
          * Create a drop (validates ladder and phases against guardrails)
-         * @description Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish. The server gives it its `code` at once (the 201 carries it; never changed). The product (`productId`) comes from DROP's catalogue (`POST /admin/products`, B29), with its `category` and image sizes. `GET /config` `defaultDrop` holds the default terms to start from. Resets go down to 10 s (B26a). **V2:** phases carry a `kind` and there is no maximum length (B26c: `maxDurationS` is refused; the clock ignores it since B26a). There is no funding gate since 0.13.34 (B25a): `minRegistrations` is stored and decides nothing; B25c (with V14) refuses it. Until B26c and B25c, `maxDurationS` and `minRegistrations` stay required, as `AdminDropCreate` says.
+         * @description Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish. The server gives it its `code` at once (the 201 carries it; never changed). The product (`productId`) comes from DROP's catalogue (`POST /admin/products`, B29), with its `category` and image sizes. `GET /config` `defaultDrop` holds the default terms to start from. Every phase carries its `kind` (1–5 phases, the last FINAL or LAST), and resets go down to 10 s (B26a). There is no maximum length (no hard stop since B26a) and no funding gate (since 0.13.34, B25a): `maxDurationS` and `minRegistrations` are refused (422, 0.13.36: bodies are exact).
          */
         post: {
             parameters: {
@@ -3218,7 +3221,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description LADDER_INVALID (with `reason`: the first fee-ladder or entry-fee guardrail broken, same order as `ladder_validation_cases.csv`) | VALIDATION (a phase or schedule rule, an unknown product or one with no image, a malformed body, or Idempotency-Key reuse; `errors[].loc` names the field) */
+                /** @description LADDER_INVALID (with `reason`: the first fee-ladder or entry-fee guardrail broken, same order as `ladder_validation_cases.csv`) | VALIDATION (a phase, kind or schedule rule, an unknown product or one with no image, a malformed body (also `maxDurationS` or `minRegistrations`, refused since 0.13.36), or Idempotency-Key reuse; `errors[].loc` names the field) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -3250,7 +3253,7 @@ export interface paths {
         put?: never;
         /**
          * Lifecycle command. pause/resume/cancel need a second approver.
-         * @description publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least 15 minutes away (players get notice of it; 30 minutes before 0.13.34, the funding gate's window, which B25a removed) and the product has an image (else 409 INVALID_STATE); the guardrails are checked again. A published drop starts at its `startAt` whatever its registrations (no funding gate). Once published, a drop's product, entry fee, ladder, phases and `maxDurationS` never change (no hard stop since B26a: the clock ignores `maxDurationS`; B26c: null). publish ignores `approvalId`. To move a SCHEDULED drop's start, use `POST /admin/drops/{dropId}/postpone` (B25, 0.13.32). **pause, resume and cancel** (roles ADMIN, OPS) need two different admins. The first sends the command without `approvalId` → 202 with a PENDING `AdminApproval`; nothing changes yet, and the request expires at its `expiresAt`. Another admin sends the same command for the same drop with that `approvalId` → the command is applied (200 `AdminDropRow`). Approving your own request, or the cancel of a drop you created (scheduled; PRD §8), answers 409 NEEDS_APPROVAL. The admin who published it may approve its cancel, so two admins can always cancel a drop: its creator requests, the other approves. Each admin may have one pending request per command and drop (a second one answers 409 INVALID_STATE); other admins may make their own, so nobody can hold a command for everyone. Once one request is applied, the other requests for that command on the drop are set aside (SUPERSEDED): approving one answers 409 INVALID_STATE. pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock and the phases stop counting. resume: PAUSED → LIVE; the paused time is excluded from the phases, and the deadline becomes now + the longer of the time that was left at the pause and the current reset (uncapped: no hard stop since B26a). cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop → CANCELLED; every entry fee and bid fee paid in it is refunded at once. A LIVE drop whose deadline has passed is being closed: it can't be paused or cancelled (409 INVALID_STATE), and its last bidder wins. The requester's `reason` of a pause or a cancel is shown to users (WS `paused` / `cancelled`, `DropResult.cancelReason`); the approver's `reason` is their note in the audit log. Every `reason` goes into the hash-chained audit log, which can't be erased: it must not contain phone numbers, runs of 7 or more digits (whatever separates them, after Unicode NFKC), emails (also spelled "(at)"), links, control or format characters, or other personal data (422).
+         * @description publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least 15 minutes away (players get notice of it; 30 minutes before 0.13.34, the funding gate's window, which B25a removed) and the product has an image (else 409 INVALID_STATE); the guardrails are checked again in create's order: the ladder (422 LADDER_INVALID with `reason`), then the phase rules of `AdminDropCreate`, the stored kinds and the schedule (422 VALIDATION, `errors[].loc` from `drop`). So a DRAFT made before 0.13.36 with 6–8 phases answers `guardrail.phases_length`, and one with a reset above 3600 s `guardrail.reset_too_long` (create it again). The stored kinds are checked when the DRAFT has them (`guardrail.kinds_not_in_order`, `guardrail.last_kind_not_final`; `guardrail.kind_unknown` for a partial or unknown stored set, which only SQL can make); a DRAFT made before 0.13.36 has none and is named by its number of phases, as `Phase.kind` says. A published drop starts at its `startAt` whatever its registrations (no funding gate). Once published, a drop's product, entry fee, ladder and phases never change. publish ignores `approvalId`. To move a SCHEDULED drop's start, use `POST /admin/drops/{dropId}/postpone` (B25, 0.13.32). **pause, resume and cancel** (roles ADMIN, OPS) need two different admins. The first sends the command without `approvalId` → 202 with a PENDING `AdminApproval`; nothing changes yet, and the request expires at its `expiresAt`. Another admin sends the same command for the same drop with that `approvalId` → the command is applied (200 `AdminDropRow`). Approving your own request, or the cancel of a drop you created (scheduled; PRD §8), answers 409 NEEDS_APPROVAL. The admin who published it may approve its cancel, so two admins can always cancel a drop: its creator requests, the other approves. Each admin may have one pending request per command and drop (a second one answers 409 INVALID_STATE); other admins may make their own, so nobody can hold a command for everyone. Once one request is applied, the other requests for that command on the drop are set aside (SUPERSEDED): approving one answers 409 INVALID_STATE. pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock and the phases stop counting. resume: PAUSED → LIVE; the paused time is excluded from the phases, and the deadline becomes now + the longer of the time that was left at the pause and the current reset (uncapped: no hard stop since B26a). cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop → CANCELLED; every entry fee and bid fee paid in it is refunded at once. A LIVE drop whose deadline has passed is being closed: it can't be paused or cancelled (409 INVALID_STATE), and its last bidder wins. The requester's `reason` of a pause or a cancel is shown to users (WS `paused` / `cancelled`, `DropResult.cancelReason`); the approver's `reason` is their note in the audit log. Every `reason` goes into the hash-chained audit log, which can't be erased: it must not contain phone numbers, runs of 7 or more digits (whatever separates them, after Unicode NFKC), emails (also spelled "(at)"), links, control or format characters, or other personal data (422).
          */
         post: {
             parameters: {
@@ -3323,7 +3326,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description LADDER_INVALID (with `reason`) | VALIDATION (unknown action, a reason that is too short or holds personal data, a phase or schedule rule, an `approvalId` that is malformed, unknown, or for another drop or command, or Idempotency-Key reuse) */
+                /** @description LADDER_INVALID (with `reason`) | VALIDATION (unknown action, a reason that is too short or holds personal data, a phase, kind or schedule rule, an `approvalId` that is malformed, unknown, or for another drop or command, or Idempotency-Key reuse) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -4518,22 +4521,22 @@ export interface components {
             /** @description The clock's reset in this phase: at least 10 s (B26a; 30 s before) */
             resetS: number;
             /**
-             * @description The phase's name (B26b, 0.13.28): in this order, each at most once, the last phase FINAL or LAST, so 1–5 phases. Show it by `kind`, not by index (FINAL and LAST in red; LAST is "Last call": read its `resetS`, 10 s by default). The server's `kind` is the authority: never infer it from the index or the reset. A drop stored with its kinds is sent with them. A drop stored without them (made before B26b, or by admin create until B26c) is named by its number of phases: 5 → WARMUP, HEATING, HOT, FINAL, LAST; 1–4 → the first ones of WARMUP, HEATING, HOT, then FINAL last (4 → WARMUP, HEATING, HOT, FINAL, the defaults before B26a; 1 → FINAL). **null** on every phase of a drop of 6–8 phases, which admin create accepts until B26c caps phases at 5: a null `kind` has no phase word and no FINAL / LAST red (show a neutral phase, its number), never a name taken from the index. Never hashed: the genesis hash keeps `phases` as `[[fromS,resetS],…]`. The defaults (`GET /config` `defaultDrop`): Warm-up 5:00 from 0, Heating 3:00 from 20 min, Hot 1:00 from 35, Final 0:30 from 45, Last call 0:10 from 60.
+             * @description The phase's name (B26b, 0.13.28): in this order, each at most once, the last phase FINAL or LAST, so 1–5 phases. Show it by `kind`, not by index (FINAL and LAST in red; LAST is "Last call": read its `resetS`, 10 s by default). The server's `kind` is the authority: never infer it from the index or the reset. A drop stored with its kinds is sent with them (every drop admin create makes from 0.13.36). A drop stored without them (made before 0.13.36) is named by its number of phases: 5 → WARMUP, HEATING, HOT, FINAL, LAST; 1–4 → the first ones of WARMUP, HEATING, HOT, then FINAL last (4 → WARMUP, HEATING, HOT, FINAL, the defaults before B26a; 1 → FINAL). **null** only on every phase of a drop of 6–8 phases made before 0.13.36 (admin create takes 1–5 since): a null `kind` has no phase word and no FINAL / LAST red (show a neutral phase, its number), never a name taken from the index. Never hashed: the genesis hash keeps `phases` as `[[fromS,resetS],…]`. The defaults (`GET /config` `defaultDrop`): Warm-up 5:00 from 0, Heating 3:00 from 20 min, Hot 1:00 from 35, Final 0:30 from 45, Last call 0:10 from 60.
              * @enum {string|null}
              */
             kind: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST" | null;
         };
-        /** @description A phase in admin create's request (`AdminDropCreate.phases`). Until B26c, `kind` is refused (422). */
+        /** @description A phase in admin create's request (`AdminDropCreate.phases`; 0.13.36). The rules (guardrails, not this schema) are on `AdminDropCreate`. */
         AdminPhase: {
-            /** @description Seconds since start (pauses excluded) */
+            /** @description Seconds since start (pauses excluded); 0 for the first phase, at most 10800 (3 h) */
             fromS: number;
-            /** @description The clock's reset in this phase: at least 10 s (B26a; 30 s before) */
+            /** @description The clock's reset in this phase: 10 s to 3600 s (1 h), never longer than the phase before */
             resetS: number;
             /**
-             * @description The phase's name (B26c, with drop-frontend's V14 admin console): every phase takes one, in this order, each at most once, the last FINAL or LAST, so 1–5 phases. Never hashed.
+             * @description The phase's name (0.13.36): every phase takes one, in this order, each at most once, the last FINAL or LAST, so 1–5 phases. Stored with the phase and served as given (`Phase.kind`). Never hashed.
              * @enum {string}
              */
-            kind?: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
+            kind: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
         };
         Product: {
             /** Format: uuid */
@@ -4637,7 +4640,7 @@ export interface components {
             phases: components["schemas"]["Phase"][];
             /**
              * @deprecated
-             * @description Deprecated (0.13.0): drops have no hard stop (B26a): every drop still ends (the clock runs out in its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids` bids: a bound in bids, not time, which each late joiner raises). Until B26c the value admin create stored, which the clock ignores; null from B26c.
+             * @description Deprecated (0.13.0): drops have no hard stop (B26a): every drop still ends (the clock runs out in its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids` bids: a bound in bids, not time, which each late joiner raises). Always null (0.13.36).
              */
             maxDurationS: number | null;
             /** @description entry + sum(ladder) */
@@ -4903,7 +4906,7 @@ export interface components {
             /** @description The DROP support line (may be empty outside production) */
             supportNumber: string;
         };
-        /** @description Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION): 1–8 phases, the first at fromS 0, fromS strictly increasing and before maxDurationS, resetS at least 10 (B26a; 30 before) and never increasing. maxDurationS is between the first resetS and 10800: stored, but no longer a stop (B26a). **V2 (B26c):** each phase has a `kind` (in order, each at most once, the last FINAL or LAST: 1–5 phases), and no `maxDurationS` (refused). **V2 (B25c):** no `minRegistrations` (refused, B25c with V14): there is no funding gate since 0.13.34 (B25a), so it is stored and decides nothing. Schedule (→ 422 VALIDATION): startAt at least 15 minutes in the future (players get notice of it; 30 before 0.13.34, the gate's window) and registrationOpensAt before startAt (the T−30 rule for registration went with the gate); both between 2000 and 2099 UTC. Their `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`, `guardrail.registration_not_before_start` (`guardrail.registration_after_funding_gate` is no longer produced). publish checks them again. Times are stored to the millisecond. The product must exist and have at least one image. */
+        /** @description Checked in this order, the first failure wins: the ladder, the phases, their kinds, the product, the schedule. Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION, `errors[].loc` names the phase's field, `phases` itself for `guardrail.phases_length`; the first rule broken in this order): 1–5 phases (`guardrail.phases_length`); the first at fromS 0 (`guardrail.first_phase_not_at_0`); then phase by phase, in list order: resetS at least 10 (`guardrail.reset_too_short`, `guardrail.reset_below_30s` before 0.13.36) and at most 3600, an hour (`guardrail.reset_too_long`); from the second phase on, fromS strictly increasing (`guardrail.phases_not_increasing`), resetS never longer than the phase before (`guardrail.reset_increases`), fromS at most 10800, three hours (`guardrail.phase_too_late`). Kinds (→ 422 VALIDATION at `phases[i].kind`): every phase has one; WARMUP, HEATING, HOT, FINAL, LAST in this order, each at most once (`guardrail.kinds_not_in_order`), the last FINAL or LAST (`guardrail.last_kind_not_final`); a missing or unknown kind is a schema error (422 VALIDATION). The kinds are stored with the phases. There is no `maxDurationS` (no hard stop since B26a) and no `minRegistrations` (no funding gate since 0.13.34): both are refused (0.13.36: bodies are exact). Schedule (→ 422 VALIDATION): startAt at least 15 minutes in the future (players get notice of it; 30 before 0.13.34, the gate's window) and registrationOpensAt before startAt (the T−30 rule for registration went with the gate); both between 2000 and 2099 UTC. Their `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`, `guardrail.registration_not_before_start` (`guardrail.registration_after_funding_gate` is no longer produced). publish checks the ladder, the phases, the stored kinds and the schedule again. Times are stored to the millisecond. The product must exist and have at least one image (`guardrail.product_unknown`, `guardrail.product_no_image`). */
         AdminDropCreate: {
             /** Format: uuid */
             productId: string;
@@ -4913,18 +4916,8 @@ export interface components {
             registrationOpensAt: string;
             ladderSantim: number[];
             entryFeeSantim: number;
+            /** @description 1–5 phases (a guardrail; the schema's cap only keeps a request small) */
             phases: components["schemas"]["AdminPhase"][];
-            /**
-             * @deprecated
-             * @description Deprecated (0.13.0); stored but not enforced since B26a (no hard stop); B26c refuses it
-             * @example 10800
-             */
-            maxDurationS: number;
-            /**
-             * @deprecated
-             * @description Deprecated (0.13.0); stored, decides nothing since B25a (no funding gate); B25c refuses it (with V14)
-             */
-            minRegistrations: number;
         };
         /** @description A catalogue product (B29). Texts have no leading or trailing blanks. `specs` is a flat map of strings (at most 30 entries). Money is integer santim. The first image is the product's main image (`Product.image`); `imageSmall` / `imageMedium` are its 160 px and 720 px WebP sizes, given as URLs (the server doesn't resize or check them). */
         AdminProductCreate: {
@@ -5002,11 +4995,6 @@ export interface components {
             /** Format: date-time */
             startAt: string;
             registeredCount: number;
-            /**
-             * @deprecated
-             * @description Deprecated (0.13.0): no funding gate since B25a (0.13.34); B25c leaves it out
-             */
-            minRegistrations?: number;
             /**
              * Format: date-time
              * @description The first start of a drop an admin postponed, kept through later postpones (null unless moved)
