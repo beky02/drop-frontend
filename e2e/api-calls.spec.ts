@@ -50,18 +50,19 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
     total: 4,
     ops: { "GET /config": 1, "GET /drops": 2, "GET /winners": 1 },
   },
-  // Main: 9. The tabs reuse Home's reads within their lifetimes; Winners' pages are their own key (plan D10).
+  // Before F57: 9. The tabs reuse Home's reads within their lifetimes; Winners' pages are their own key (F57 plan D10);
+  // Home's cards' socket comes back with a ticket (the live client's own rule).
   "b-tabs": {
     total: 2,
     ops: { "GET /winners": 1, "POST /live/ticket": 1 },
-    due: [{ afterMs: 10_000, ops: { "GET /wallet": 1 } }],
+    due: [{ afterMs: 60_000, ops: { "GET /drops": 2 } }],
   },
-  // Main: 20. You're in and the waiting room each read the user's state once for themselves (money M1, plan D9).
+  // Before F57: 20; F57: 15; F57b: 14 (by-code seeds the drop). F57c takes the join to ≤ 2.
   "c-join": {
-    total: 15,
+    total: 14,
     ops: {
       "GET /config": 1,
-      "GET /drops/{dropId}": 2,
+      "GET /drops/{dropId}": 1,
       "GET /drops/{dropId}/me": 2,
       "GET /drops/by-code/{code}": 1,
       "GET /me": 2,
@@ -71,18 +72,37 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
       "POST /live/ticket": 1,
     },
   },
-  // Main: 12. Each bid's `you` stands in for re-reading (the owner's yes, plan D13): the bids themselves.
+  // Before F57: 12. Each bid's `you` stands in for re-reading (the owner's yes, F57 plan D13): the bids themselves.
   "d-room-3-bids": { total: 3, ops: { "POST /drops/{dropId}/bids": 3 } },
-  // Main: 5. Past the 10 s lifetimes: the wallet and the bell's /me; the cards follow their drops again.
-  "e-hidden-home": {
-    total: 3,
-    ops: { "GET /me": 1, "GET /wallet": 1, "POST /live/ticket": 1 },
-    due: [{ afterMs: 30_000, ops: { "GET /drops": 2, "GET /me/drops": 1 } }],
+  // Before F57: 5; F57: 3. Under 30 s away nothing is read (F57b's return rule); the ticket is the live client's (a
+  // follow-up: it replaces a socket it heard nothing on while the page was hidden).
+  "e-hidden-home": { total: 1, ops: { "POST /live/ticket": 1 } },
+  // Past 30 s away: only what is past its lifetime (the bell's /me), and a new socket's ticket.
+  "e2-hidden-40-home": {
+    total: 2,
+    ops: { "GET /me": 1, "POST /live/ticket": 1 },
+    due: [{ afterMs: 60_000, ops: { "GET /drops": 2 } }],
   },
-  // Main: 5. The socket stayed open (closed only after 30 s hidden) and owns the room's state.
+  // Before F57: 5. The socket stayed open (closed only after 30 s hidden) and owns the room's state.
   "e-hidden-room": { total: 0, ops: {} },
-  // Main: 3. A new socket needs a ticket; the snapshot's `you` stands in for the reads.
+  // Before F57: 3. A new socket needs a ticket; the snapshot's `you` stands in for the reads.
   "f-socket-cut": { total: 1, ops: { "POST /live/ticket": 1 } },
+  // Before F57b: the PATCH and /me read again. Its answer, the saved preferences, is written into /me.
+  "g-settings-switch": { total: 1, ops: { "PATCH /me/preferences": 1 } },
+  // A cold start on Detail by its code: the drop is read once, by its code (it seeds `/drops/{id}`, F57b).
+  "h-detail-by-code": {
+    total: 6,
+    ops: {
+      "GET /config": 1,
+      "GET /drops/by-code/{code}": 1,
+      "GET /me": 1,
+      "GET /wallet": 1,
+      "POST /auth/telebirr": 1,
+      "POST /live/ticket": 1,
+    },
+  },
+  // Before F57b: a read every 30 s while open. The owner: "On open only".
+  "i-claim-open": { total: 0, ops: {} },
 };
 
 /** Where the log is now: a journey counts from here. */
@@ -349,6 +369,71 @@ test.describe("the call budget per journey (F57)", () => {
     await setHidden(page, false);
     await settle(page);
     withinBudget("e-hidden-home", await countsSince(page, from), readsAt);
+  });
+
+  test("(e') hidden 40 s and back, on Home (F57b: past the return rule, only what is past its lifetime)", async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    await asUser(page, testInfo);
+    await fakeLive(request, scopeFor(testInfo)).reset();
+    await page.goto("/");
+    await homeShown(page);
+    const readsAt = await settle(page);
+    const from = await mark(page);
+    await setHidden(page, true);
+    await page.waitForTimeout(40_000);
+    await setHidden(page, false);
+    await settle(page);
+    withinBudget("e2-hidden-40-home", await countsSince(page, from), readsAt);
+  });
+
+  test("(g) a settings switch on Me (F57b: the PATCH's answer is the saved preferences)", async ({
+    page,
+    request,
+  }, testInfo) => {
+    await asUser(page, testInfo);
+    await fakeLive(request, scopeFor(testInfo)).reset();
+    await page.goto("/me/");
+    const alerts = page.getByRole("switch", { name: copy.me.alerts });
+    await expect(alerts).toBeVisible();
+    await settle(page);
+    const from = await mark(page);
+    const before = await alerts.getAttribute("aria-checked");
+    await alerts.click();
+    await expect(alerts).not.toHaveAttribute("aria-checked", before ?? "");
+    await settle(page);
+    withinBudget("g-settings-switch", await countsSince(page, from));
+  });
+
+  test("(h) Detail opened by its code, signed in (F57b: by-code seeds the drop's read)", async ({
+    page,
+    request,
+  }, testInfo) => {
+    await asUser(page, testInfo);
+    await fakeLive(request, scopeFor(testInfo)).reset();
+    await page.goto(`/drop/?code=${codeOf(lgTv)}`);
+    await expect(
+      page.getByRole("button", { name: copy.dropDetail.join.replace("{entry}", "ETB 10") }),
+    ).toBeVisible();
+    await settle(page);
+    withinBudget("h-detail-by-code", await countsSince(page, 0));
+  });
+
+  test("(i) a claim page left open 35 s (F57b: no poll, the owner's 'On open only')", async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(60_000);
+    await asUser(page, testInfo);
+    await fakeLive(request, scopeFor(testInfo)).reset();
+    await page.goto(`/claim/?code=${codeOf(FIXTURE_IDS.won)}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await settle(page);
+    const from = await mark(page);
+    await page.waitForTimeout(35_000);
+    withinBudget("i-claim-open", await countsSince(page, from));
   });
 
   test("(e) hidden 20 s and back, in the live room", async ({ page, request }, testInfo) => {
