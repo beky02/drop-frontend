@@ -219,6 +219,8 @@ function Detail({
    * sheet stays drawn and busy and the bar busy, so a double tap's second touch lands on nothing (F66a, QA2).
    */
   const [goingOn, setGoingOn] = useState(false);
+  /** The balance the last Pay was tapped on: what the held sheet keeps showing, not the wallet's re-read (review M1). */
+  const [paidFrom, setPaidFrom] = useState<number | null>(null);
   const joinable = goingOn || bar.kind === "join" || bar.kind === "joinLive" || bar.kind === "low";
   /** The sheet the page draws (`?sheet=join` on a drop you can't join, or share without a link, draws none). */
   const drawn: Sheet =
@@ -337,6 +339,9 @@ function Detail({
   }, [confirmedEntry]);
 
   const pay = (acknowledge: boolean) => {
+    // The server said the user is in: the key is spent, so a tap now must not join again (review M4).
+    if (goingOn) return;
+    setPaidFrom(balance);
     setRefusal(null);
     // A new tap's own answer decides: an earlier tap's re-read doesn't go on while it is out (review M1).
     setUnconfirmed(false);
@@ -459,6 +464,7 @@ function Detail({
         nowMs={serverNow ?? Date.parse(drop.startAt)}
         reminderNowMs={live.serverOffsetMs === null ? null : serverNow}
         busy={join.isPending || join.retryHeld || goingOn}
+        leaving={goingOn}
         closedNote={saysNothingCharged(closed) ? join_("sheet.closedBody") : null}
         onJoin={() => setSheet("join")}
         links={links}
@@ -480,7 +486,8 @@ function Detail({
           onClose={() => setSheet(null)}
           drop={drop}
           mode={drop.status === "LIVE" ? "live" : "pay"}
-          balanceSantim={balance}
+          // Held after the 201: the balance it was paid from, never the re-read's taken off again (review M1).
+          balanceSantim={goingOn ? paidFrom : balance}
           acknowledged={me.data?.entryFeeAcknowledged === true}
           saferPlay={config.flags.saferPlay}
           limits={me.data?.limits ?? null}

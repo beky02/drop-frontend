@@ -272,10 +272,14 @@ describe("phone Back with the join sheet open (F58)", () => {
 
   it("a double-tapped Pay behaves as one tap: one registration, You're in, nothing else under the finger meanwhile (F66a, QA2)", async () => {
     const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
+    expect(sheet()).toHaveTextContent(/ETB\s85 → ETB\s75/);
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(500); // the 201, then the re-read: the drop reads as registered
     // The double tap's second touch lands on what's under the finger now: the sheet, still drawn and busy.
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+    // Still the balance it was paid from, not the wallet's re-read taking the fee off twice (review M1).
+    expect(sheet()).toHaveTextContent(/ETB\s85 → ETB\s75/);
+    expect(sheet()).not.toHaveTextContent(/ETB\s65/);
     fireEvent.click(within(sheet()).getByRole("button", { name: /Pay ETB 10 & join/ }));
     await run(500);
     expect(joins(room.mock)).toHaveLength(1);
@@ -286,6 +290,17 @@ describe("phone Back with the join sheet open (F58)", () => {
     expect(router.push).not.toHaveBeenCalled();
     // And never a way to the waiting room in its place while You're in is on its way.
     expect(screen.queryByRole("link", { name: "Open waiting room" })).toBeNull();
+  });
+
+  it("the held sheet of a join that left the wallet low still shows the busy Pay, never 'used up' (review M1)", async () => {
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`, (mock) => {
+      mock.db.wallet.balanceSantim = 1_500;
+    });
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await run(500); // the 201 and the wallet's re-read (ETB 5): the sheet is held until the route changes
+    expect(joins(room.mock)).toHaveLength(1);
+    expect(within(sheet()).getByRole("button", { name: /Pay ETB 10 & join/ })).toBeInTheDocument();
+    expect(sheet()).not.toHaveTextContent("Your demo balance is used up");
   });
 
   it("a 201 that lands after Back closed the sheet still goes on to You're in, from Detail", async () => {
