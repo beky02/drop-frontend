@@ -31,6 +31,7 @@ import { ShellLink } from "../../shell/shell-link";
 import { useDevicePrefs } from "../../state/device-prefs";
 import { useToasts } from "../../state/toasts";
 import { cheapestOpenFeeSantim } from "../drops/cheapest-fee";
+import { withJoined } from "../drops/use-joined";
 import { merged } from "../drops/drops-filter";
 import { safeHttps } from "./safe-https";
 import { LiveSlotsProvider } from "../drops/live-slots";
@@ -237,17 +238,7 @@ function AccountAndHelp({
 }
 
 /** The signed-in page: the profile card, its smart button, Play and Money (and Play safe while it's on). */
-function Profile({
-  me,
-  api,
-  signedIn,
-  onEdit,
-}: {
-  me: Me;
-  api: ApiClient;
-  signedIn: boolean;
-  onEdit: () => void;
-}) {
+function Profile({ me, api, onEdit }: { me: Me; api: ApiClient; onEdit: () => void }) {
   const t = useT("me");
   const common = useT("common");
   const etb = useFormatEtb();
@@ -255,10 +246,13 @@ function Profile({
   const { flags } = config;
   const wallet = useQuery(walletQuery(api));
   const active = useQuery(myDropsQuery(api, "active"));
-  const live = useQuery(dropsQuery(api, "live", signedIn));
-  const upcoming = useQuery(dropsQuery(api, "upcoming", signedIn));
+  const live = useQuery(dropsQuery(api, "live"));
+  const upcoming = useQuery(dropsQuery(api, "upcoming"));
   // Both lists in: a failed one leaves the cheapest open fee unknown, never priced from the other alone (review M3).
-  const listsKnown = live.isSuccess && upcoming.isSuccess;
+  // "Joined" from the user's own active drops (the lists are token-less, F64): without all of them (a failed read, or
+  // more than its one page), unknown too.
+  const listsKnown =
+    live.isSuccess && upcoming.isSuccess && active.isSuccess && active.data.nextCursor === null;
   const waitingOnYou = me.pendingClaim !== null && waitsOnWinner(me.pendingClaim.status);
   const button = smartButton({
     pendingClaim: me.pendingClaim,
@@ -266,7 +260,12 @@ function Profile({
     activeRows: active.isPending ? undefined : (active.data?.items ?? []),
     balanceSantim: wallet.data?.balanceSantim,
     cheapestFeeSantim: listsKnown
-      ? cheapestOpenFeeSantim(merged(live.data?.items ?? [], upcoming.data?.items ?? []))
+      ? cheapestOpenFeeSantim(
+          withJoined(
+            { items: merged(live.data.items, upcoming.data.items) },
+            { ids: new Set(active.data.items.map((row) => row.dropId)), complete: true },
+          ).items,
+        )
       : undefined,
     topup: flags.topup,
     demo: config.money.demo,
@@ -384,12 +383,7 @@ function MeBody({ api, session, store }: Required<Omit<MeDeps, "store">> & Pick<
     body = (
       <>
         {me.data ? (
-          <Profile
-            me={me.data}
-            api={api}
-            signedIn={signedIn}
-            onEdit={() => router.replace("/me/?sheet=handle")}
-          />
+          <Profile me={me.data} api={api} onEdit={() => router.replace("/me/?sheet=handle")} />
         ) : null}
         <AccountAndHelp me={me.data} api={api} session={session} />
         {me.data ? <LogOut session={session} /> : null}

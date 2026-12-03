@@ -284,6 +284,14 @@ describe("a running drop's log is its players' (F31a AC2, 0.13.17)", () => {
     expect(rows()).toHaveLength(0);
   });
 
+  it("signed in, the result (the winner, the totals) is read without the token: B31's shared answer (F64 D1)", async () => {
+    await open(LOST);
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    const results = mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/result");
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every((entry) => !entry.authenticated)).toBe(true);
+  });
+
   it("a finished drop loads with no session, read without a token", async () => {
     await open(LOST, { bridge: signedOut() });
     await waitFor(() => expect(rows()).toHaveLength(50));

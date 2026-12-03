@@ -20,9 +20,9 @@ export interface ShellDeps {
 export function useShellAccount({ api = appApi, session = appSession }: ShellDeps = {}) {
   const { signedIn } = useSettledSession(session);
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
-  // The unread count is the server's (B22): the bell reads `/me` again on a return to the app once its copy is 10 s old,
-  // and every 60 s (`meBellRefetch`, F32a, F57), and after an inbox read call (which invalidates it). The rest of `/me`
-  // changes through the app's own writes, which invalidate it.
+  // The unread count is the server's (B22): the bell reads `/me` again on a return to the app once its copy is 10 s old
+  // (`meBellRefetch`, F32a, F57), and after the user's own actions (an inbox read call invalidates it); never on an
+  // interval (0.13.35, B31; F64). The rest of `/me` changes through the app's own writes, which invalidate it.
   const me = useQuery({ ...meQuery(api), ...meBellRefetch, enabled: signedIn });
   const unread = me.data?.unreadNotifications;
   // The inbox lives 2 min (F57b); a new notice shows in the bell's count first: the inbox is read again (if it is open)

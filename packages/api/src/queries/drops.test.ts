@@ -9,8 +9,8 @@ import * as drops from "./drops";
 import { describeQueries } from "./test-kit";
 
 describeQueries("drops", drops, {
-  dropsQuery: (api) => drops.dropsQuery(api, "live", true),
-  dropQuery: (api) => drops.dropQuery(api, FIXTURE_IDS.lgTv, true),
+  dropsQuery: (api) => drops.dropsQuery(api, "live"),
+  dropQuery: (api) => drops.dropQuery(api, FIXTURE_IDS.lgTv),
   resultQuery: (api) => drops.resultQuery(api, FIXTURE_IDS.lost, true),
   dropByCodeQuery: (api) => drops.dropByCodeQuery(api, dropCode(FIXTURE_IDS.galaxy)),
 });
@@ -137,7 +137,7 @@ describe("dropsQuery reads every page (F25b; contract: pages of 20, the cursor w
       c1: { ids: ["b", "c"], next: "c2" },
       c2: { ids: ["d"], next: null },
     });
-    const answer = await run(drops.dropsQuery(api, "upcoming", true));
+    const answer = await run(drops.dropsQuery(api, "upcoming"));
     expect(answer.items.map((item) => item.id)).toEqual(["a", "b", "c", "d"]);
     expect(answer.nextCursor).toBeNull();
     expect(seen).toEqual([
@@ -149,7 +149,7 @@ describe("dropsQuery reads every page (F25b; contract: pages of 20, the cursor w
 
   it("stops at a cursor it has already followed, and after 10 pages: a server can't loop it, and a cut list says so", async () => {
     const looping = pages({ "": { ids: ["a"], next: "x" }, x: { ids: ["b"], next: "x" } });
-    const looped = await run(drops.dropsQuery(looping.api, "live", true));
+    const looped = await run(drops.dropsQuery(looping.api, "live"));
     expect(looped.items).toHaveLength(2);
     expect(looped.nextCursor).toBe("x"); // cut, not whole: the cursor it didn't follow again (review C1)
     expect(looping.seen).toHaveLength(2);
@@ -157,18 +157,18 @@ describe("dropsQuery reads every page (F25b; contract: pages of 20, the cursor w
     for (let i = 0; i < 30; i += 1)
       endless[i === 0 ? "" : `p${i}`] = { ids: [`d${i}`], next: `p${i + 1}` };
     const long = pages(endless);
-    const capped = await run(drops.dropsQuery(long.api, "results", true));
+    const capped = await run(drops.dropsQuery(long.api, "results"));
     expect(capped.items).toHaveLength(10);
     expect(capped.nextCursor).toBe("p10"); // the page it didn't read
     expect(long.seen).toHaveLength(10);
   });
 
-  it("signed out, no page carries the token: the spectator's key never holds a user's answer (F02e; review SEC1)", async () => {
+  it("no page carries the token, whatever the session: the public key never holds a user's answer (F02e, review SEC1; F64)", async () => {
     const { api, seen, authorization } = pages({
       "": { ids: ["a"], next: "c1" },
       c1: { ids: ["b"], next: null },
     });
-    await run(drops.dropsQuery(api, "upcoming", false));
+    await run(drops.dropsQuery(api, "upcoming"));
     expect(seen).toHaveLength(2);
     expect(authorization).toEqual([null, null]);
   });

@@ -75,7 +75,7 @@ export function ResultRoute(deps: ResultDeps) {
 }
 
 function ResultFromUrl({ api = appApi, session = appSession }: ResultDeps) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   if (drop.kind === "resolving") {
     return (
       <ResultShell>
@@ -147,7 +147,7 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
   const queryClient = useQueryClient();
   const t = useT("result");
   const states = useT("resultStates");
-  const dropOptions = dropQuery(api, dropId, signedIn);
+  const dropOptions = dropQuery(api, dropId);
   const resultOptions = resultQuery(api, dropId, signedIn);
   /** When this screen first asked again, and its jitter (picked once, so the interval stays steady: review L5). */
   const pacing = useRef<{ first: number | null; jitter: number | null }>({

@@ -173,7 +173,8 @@ describe("phone Back with the join sheet open (F58)", () => {
       (mock) => {
         delete mock.db.myDrops[galaxy];
       },
-      (path) => (holding && path === `/drops/${galaxy}` ? held : undefined),
+      // The re-read that says whether the user is in: My drops (the drop's read is shared, F64).
+      (path) => (holding && path === "/me/drops" ? held : undefined),
     );
     room.use("join:LOST", { once: true });
     room.use("join:NETWORK", { once: true });
