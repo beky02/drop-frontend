@@ -377,9 +377,9 @@ V2 task, whose plan gate takes or leaves them:
   `useDropId()`.
 
 ### From the staging walk-through (the owner and the PM, 2 Dec 2026)
-- [ ] Small fix (the owner: after the live test): Detail's players line says "1 players"; `dropDetail.players` (en) has no
+- [x] (fixed 816d15c, 3 Dec) Small fix (the owner: after the live test): Detail's players line says "1 players"; `dropDetail.players` (en) has no
   plural (`dropCard.players` has); Detail passes a formatted string (`detail-stage.tsx:128`), so ICU can't choose.
-- [ ] Small fix (the owner: after the live test): no screen has a broken-image fallback; a photo the CSP blocks or a
+- [x] (fixed 816d15c, 3 Dec: `Photo` in packages/ui) Small fix (the owner: after the live test): no screen has a broken-image fallback; a photo the CSP blocks or a
   dead link shows the browser's broken icon (seen in My drops → Finished, a `samsungplaza.com.np` photo). Show the
   product placeholder on `onError`.
 - [ ] The owner: with the join sheet open, phone Back leaves Detail (the sheet uses `router.replace`, F40) instead of
