@@ -96,6 +96,11 @@ or just answered. An e2e call budget per journey pins the result.
   contract's 60 s); its longer lifetimes (wallet 30 s, lists 60 s, winners 5 min: the spec's starting points kept,
   ~10 s and 30–60 s); one key per endpoint (D10); You're in's balance from the join's `balanceAfterSantim` (its D2 reads
   the wallet once on opening: one read per join, a follow-up, below).
+- **D15 The owner's stance** (main b3a4a5a, landed after the panel and the smoke: "don't overload our backend… be very
+  brave"): target budgets and bolder lifetimes (`/me` and `/wallet` 5 min, a 30 s return threshold, a `PATCH`'s answer
+  standing in for `/me`, by-code seeding the drop, a join in ≤ 2 calls, no claim poll). Not in this branch yet: asked
+  the PM whether it is F57's or a follow-up's. The claim poll's removal conflicts with 06-acceptance §5 (H6 asks again
+  every 30 s, F36), and the bell's poll with the contract (request 024 asks drop-backend to change it).
 - No contract change, no new copy, nothing a user sees.
 
 ## Refresh policy (AC 1): one row per read
