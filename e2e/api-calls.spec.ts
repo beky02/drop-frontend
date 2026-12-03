@@ -81,9 +81,9 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
   },
   // Before F57: 12. Each bid's `you` stands in for re-reading (the owner's yes, F57 plan D13): the bids themselves.
   "d-room-3-bids": { total: 3, ops: { "POST /drops/{dropId}/bids": 3 } },
-  // Before F57: 5; F57: 3. Under 30 s away nothing is read (F57b's return rule); the ticket is the live client's (a
-  // follow-up: it replaces a socket it heard nothing on while the page was hidden).
-  "e-hidden-home": { total: 1, ops: { "POST /live/ticket": 1 } },
+  // Before F57: 5; F57: 3; F57b: 1 (a ticket: the test left the cards' `sub` unanswered, so the client replaced the
+  // socket in the hidden 20 s; F66b D1). Under 30 s away nothing is read and the socket stays: 0 (F66b, F57d).
+  "e-hidden-home": { total: 0, ops: {} },
   // Past 30 s away: only what is past its lifetime (the bell's /me), and a new socket's ticket.
   "e2-hidden-40-home": {
     total: 2,
@@ -373,7 +373,12 @@ test.describe("the call budget per journey (F57)", () => {
   test("(e) hidden 20 s and back, on Home", async ({ page, request }, testInfo) => {
     test.setTimeout(60_000);
     await asUser(page, testInfo);
-    await fakeLive(request, scopeFor(testInfo)).reset();
+    const fake = fakeLive(request, scopeFor(testInfo));
+    await fake.reset();
+    // The cards' socket answered as drop-backend answers it (the live drop's lobby): a `sub` left unanswered is a socket
+    // the live client replaces after 5 s, which the real server never leaves it (F66b D1).
+    const story = liveStory({ dropId: FIXTURE_IDS.galaxy, startedAtMs: Date.now() - 2_200_000 });
+    await fake.reply(FIXTURE_IDS.galaxy, [story.lobby(100, 2200)]);
     await page.goto("/");
     await homeShown(page);
     const readsAt = await settle(page);

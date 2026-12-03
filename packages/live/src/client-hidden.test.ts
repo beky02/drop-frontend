@@ -5,7 +5,7 @@
 import { MOCK_BASE_URL, createApiClient } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIVE_TIMING, createLiveClient, type LiveClient } from "./client";
+import { createLiveClient, type LiveClient } from "./client";
 import { FAKE_LIVE_URL, createFakeLive, liveStory } from "./testing";
 import { createSchemaValidator } from "./validate";
 
@@ -86,4 +86,54 @@ describe("a short hide keeps a quiet socket (F66b, F57d)", () => {
     expect(fake.connections).toHaveLength(1);
     expect(tickets() - before).toBe(0);
   });
+
+  it("a socket that stops answering while hidden is closed; nothing reconnects until the return, then one ticket", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    client.subscribe(DROP, () => {});
+    await run(1000);
+    const before = tickets();
+    setVisibility("hidden");
+    fake.connections[0]!.silent = true;
+    // The slow cadence's replace (6 s + its 3 s slack) or `pongsMissedDead` unanswered pings: within 15 s.
+    await run(15_000);
+    expect(fake.connections[0]!.state).not.toBe("open");
+    expect(fake.connections).toHaveLength(1); // nothing retries while hidden
+    expect(tickets() - before).toBe(0);
+    setVisibility("visible");
+    await run(2000);
+    expect(fake.connections).toHaveLength(2);
+    expect(fake.connections[1]!.state).toBe("open");
+    expect(tickets() - before).toBe(1);
+  });
+
+  it("visible again: the 2 s cadence at once, and a socket silent from then on replaced within the 6 s replace", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    client.subscribe(DROP, () => {});
+    await run(1000);
+    setVisibility("hidden");
+    await run(12_000);
+    const at = pings(fake);
+    setVisibility("visible");
+    await run(100);
+    expect(pings(fake) - at).toBe(1); // the return's own ping, at once
+    await run(6000);
+    expect(pings(fake) - at).toBe(4); // then every 2 s
+    fake.connections[0]!.silent = true;
+    await run(6_500); // the visible cadence's 6 s replace (the slow cadence's slack gone)
+    expect(fake.connections[0]!.state).not.toBe("open");
+    expect(fake.connections.length).toBeGreaterThanOrEqual(2);
+  });
 });
+
