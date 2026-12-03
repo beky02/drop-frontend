@@ -30,7 +30,9 @@
 | final, attempt 1 | `pnpm verify` (main merged: board and docs only), on AC, under `final-verify.lock` | FAIL, two real fallouts (not flakes): `session.spec` counted the Wallet's token-less list reads as the user's; `back.spec`'s live join forgot the registration after Drops had read `/me/drops`. Everything else green (unit, build, size, e2e live 100, static 995) |
 | fixes | `session.spec`: the public reads checked token-less; `back.spec`: holds `/me/drops` until the registration is forgotten | the two specs 44/44 |
 | final, attempt 2 | `pnpm verify` at 17f99c9, on AC, under `final-verify.lock` | **PASS**: unit miniapp 1,985, api 1,737, root 385; e2e live 100, static 997, dev 2, no flakes; build; size, the largest route `/drop/live` 286.53 kB |
-| smoke | `pnpm smoke` (`DROP_PORT_BASE=4173`, under `smoke.lock`) | **held** by the PM (drop-backend's migration window, 0024); runs on its release |
+| smoke, run 1 | `make seed-drop MINUTES=45`; `caffeinate -i pnpm smoke` (`DROP_PORT_BASE=4173`, under `smoke.lock`), on battery at 97 % (after the PM's release, 0024 applied) | 38 passed, 3 skipped (no `SMOKE_ADMIN_TOKENS`: F54, F12e's cancel, F50); F64's step passed: shared `public, max-age=0, s-maxage=5`, with a token `no-store` |
+| smoke, run 2 | both seed-drops, `SMOKE_ADMIN_TOKENS` (`make admin-token`, two admins) | 21 passed, F54 failed: Detail's token-less by-code read got B31's shared copy from before the admins' move (no moved note), 19 not run. The PM's (a): accept the ≤ 5 s, request 025, the smoke reads the screens 6 s after the move |
+| smoke, run 3 | the same, after 46257c1, on AC | **41 passed** (the 40 and F64's step), none skipped |
 
 ## Call budget (AC 3): the mock journeys
 `e2e/api-calls.spec.ts` on the mock build (`API-CALLS` lines):
@@ -90,7 +92,7 @@ live client replace its socket every ~12 s (10 tickets in 2 min), which the real
 | 1 | MET | `contracts/VERSION` 0.13.35; `pnpm contract:sync --check`: in sync; request 024 `synced` |
 | 2 | MET | the tests in "Tests proven", each red first: no token on the five public reads (`queries.test.ts`, `bid-log.test.tsx`), the bell without an interval (`me-refetch.test.tsx`), "joined" from `/me/drops` (`home-screen.test.tsx`, `drop-detail.test.tsx`), no clock from a shared answer (`queries.test.ts`) |
 | 3 | MET | `e2e/api-calls.spec.ts` (j): Home, Drops, Winners and Me idle 2 min while visible, 0 requests each |
-| 4 | PENDING | the smoke's F64 step (Cache-Control shared vs `no-store`; the signed-in app's lists token-less) waits for the PM's release |
+| 4 | MET | the smoke run 3: 41 passed, none skipped; F64's step proves the shared answers and the token-less lists against drop-backend |
 | 5 | MET (verify) | `pnpm verify` attempt 2 green; the panel ran (contract-keeper, security, live-clock, quality, spec); its 3 MAJORs fixed with tests, not re-reviewed |
 
 ## Review findings
