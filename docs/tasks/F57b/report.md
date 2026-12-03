@@ -28,6 +28,10 @@
 | e2e, every static spec | `playwright test --project=static` | first run 923 passed, 70 failed: the e2e helpers held or failed the drop's own read, which by-code now replaces (fixed: they hold or fail its first read, by its code; the room's stuck state waits for its ladder); the seven affected specs after: 237/237 |
 | call budget | `playwright test --project=static e2e/api-calls.spec.ts` | 12/12 |
 | live build, size | `pnpm build`, `pnpm size` | PASS; the largest route 286.07 kB (F57: 285.62 kB) |
+| after the review fixes | `pnpm check`; mock build; the budget and the touched specs | PASS: 315 e2e, 12/12 budget |
+| smoke, full | `make seed-drop`, `make seed-drop MINUTES=45`; `caffeinate -i pnpm smoke` under smoke.lock (`DROP_PORT_BASE=4173`), on battery at 57 % (the owner's OK, 3 Dec) | **40 passed, none skipped** |
+| final, attempt 1 | `caffeinate -i pnpm verify` under the lock, after merging main (12921b1) | FAIL in unit: five `login-screen.test.tsx` tests (F33's) timed out under load; 13/13 alone, twice |
+| final, attempt 2 | the same | FAIL in e2e (28 min on battery at 42 %, load ~20 with lane A): `acceptance-drop-{am,en}` (the demo sim never reached its last phase in 150 s) and four claim screens (a closed browser, a missed heading); 2 flaky. Both specs alone: **44/44** at load 20. Unit, build, size and the live and dev projects green |
 
 ## Call budget (AC 1): the mock journeys
 | journey | before F57 | F57 | F57b | target |
@@ -79,7 +83,7 @@ Its reconnect rules are out of scope: a follow-up.
 | 1 | done | `e2e/api-calls.spec.ts` 12/12; every stance row met except "a return within 30 s: 0" on Home (1 ticket, the live client's: F57d, accepted by the PM) and the join (F57c) |
 | 2 | done | the tests above, each red first; "a claim page polls nothing" (claim) |
 | 3 | done | money-reviewer's MAJOR (M1) fixed and red-proven; live-clock's MAJOR (L1) fixed and red-proven |
-| 4 | pending | the smoke (held: the Mac on battery) and the final verify |
+| 4 | pending | the smoke **40/40**; the final verify not green yet (load flakes, Gaps) |
 
 ## Review findings
 Panel: quality PASS; spec FAIL (S1), contract-keeper FAIL (C1), money FAIL (M1), live-clock FAIL (L1).
@@ -107,7 +111,8 @@ Notes: C4 (drop-backend 0.13.34: F59's sync; nothing F57b uses changed), N1 (the
 aborted by `forgetPreviousUser`'s reset), the `useV1DropId` note (test-only path).
 
 ## Gaps
-- The smoke hasn't run (the Mac on battery); the final verify is pending.
+- The final verify isn't green yet: attempts 1 and 2 failed only on tests that pass alone (load and battery
+  throttling: F33's login-screen timeouts; the acceptance journey's 150 s sim wait; claim screens on a closed browser).
 - Home's return under 30 s still costs a ticket (S1): the live client's, moved to F57d.
 - The fixes after the panel weren't re-reviewed; each is red-proven.
 
