@@ -806,17 +806,24 @@ async function logInInTheApp(
   await page.getByRole("textbox").fill(await codeFor(request, phone, since));
 }
 
-/** The session the app keeps (sessionStorage `drop.session`, F02b), once signed in. */
+/**
+ * The session the app keeps, once signed in: this tab's access token (sessionStorage `drop.session`, F02b) and the
+ * refresh token kept between launches (localStorage `drop.refresh`, F63; a tab's copy has none of its own since).
+ */
 async function appSession(page: import("@playwright/test").Page) {
   await expect
     .poll(() => page.evaluate(() => window.sessionStorage.getItem("drop.session")))
     .not.toBeNull();
-  return JSON.parse(
-    (await page.evaluate(() => window.sessionStorage.getItem("drop.session")))!,
-  ) as {
-    accessToken: string;
-    refreshToken: string;
-  };
+  const [copy, kept] = await page.evaluate(() => [
+    window.sessionStorage.getItem("drop.session"),
+    window.localStorage.getItem("drop.refresh"),
+  ]);
+  const tab = JSON.parse(copy!) as { accessToken: string; refreshToken?: string };
+  const refreshToken =
+    tab.refreshToken ??
+    (JSON.parse(kept ?? "null") as { refreshToken: string } | null)?.refreshToken;
+  expect(refreshToken, "no refresh token kept").toBeTruthy();
+  return { accessToken: tab.accessToken, refreshToken: refreshToken! };
 }
 
 test("F33: a new phone account signs up in the app — A2, the SMS code on A3, A4's nickname and tick — with ETB 1,000 of demo money", async ({
@@ -1129,6 +1136,40 @@ test("F47b: a fresh account on drop-backend (0.13.29) — GET /me's stats 0/0/0 
   await expect(meTile(page, 0, MESSAGES.en.me.sDrops)).toBeVisible({ timeout: 15_000 });
   await expect(meTile(page, 0, icuOther(MESSAGES.en.me.sWins))).toBeVisible();
   console.log("A fresh account: stats 0/0/0, Get started on Home, Me's tiles 0 and 0");
+});
+// F63 (the owner's "Stay signed in"): the account's refresh token is kept on the phone, so a new page in the same
+// browser is signed in after one silent refresh, with no SMS code. Its rotated tokens are the run's from here on (the
+// one it sent is spent: drop-backend allows no reuse).
+test("F63: a new page in the same browser stays signed in — one silent POST /auth/refresh, no SMS code", async ({
+  page,
+  context,
+}) => {
+  const copy = MESSAGES.en;
+  await signedIn(page);
+  await page.goto("/me/");
+  await expect(page.getByRole("button", { name: copy.me.logout })).toBeVisible();
+  // The live build keeps the refresh token (a tab copy from before F63 becomes the kept one).
+  await expect
+    .poll(() => page.evaluate(() => window.localStorage.getItem("drop.refresh")))
+    .not.toBeNull();
+  const next = await context.newPage();
+  const auth: string[] = [];
+  next.on("response", (answer) => {
+    if (answer.url().startsWith(`${API}/auth/`)) {
+      auth.push(
+        `${answer.request().method()} ${new URL(answer.url()).pathname} ${answer.status()}`,
+      );
+    }
+  });
+  await next.goto("/me/");
+  await expect(next.getByRole("button", { name: copy.me.logout })).toBeVisible();
+  expect(auth).toEqual(["POST /v1/auth/refresh 200"]);
+  const rotated = await appSession(next);
+  expect(rotated.refreshToken).not.toBe(run.refreshToken);
+  run.accessToken = rotated.accessToken;
+  run.refreshToken = rotated.refreshToken;
+  console.log("F63: a new page signed in after one refresh, no SMS code; the run's tokens rotated");
+  await next.close();
 });
 
 /** An amount as the app writes it: "ETB 990", "ETB 1,250" (any space). */
