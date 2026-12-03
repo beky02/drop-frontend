@@ -882,6 +882,10 @@ Merged `c3b004f`; fixes `2f724a5` are in §1, axe's rule set (A9) is the owner's
   (F20c's "Left for the PM"); never run F24 beside F20e or F20f.
 
 ### Tooling and tests (small chores, no task)
+- [ ] **A smoke lock** (F57's report, 3 Dec 2026): two `pnpm smoke` runs against the shared local drop-backend collide (lane
+  A's drops filled Home's "Starting soon" slots during lane B's F54 step). Until a script takes it, lanes take
+  `$(git rev-parse --git-common-dir)/smoke.lock` by hand (`mkdir`, wait while it exists, remove it when done, even on
+  failure), like `final-verify.lock`. Make `pnpm smoke` take it itself.
 - [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`
   (`F05c Q6`). `retry()` during a refresh (`F05e Q5`) is under F04f.
 - [ ] The demo panel's mock (**F06h** folds in what touches its files): fold pushes into the fake server's reply (`F06e L1`); refund on `cancelled`
