@@ -9,9 +9,9 @@
 import type { Schemas } from "@drop/api";
 import { remainingMs, serverNowMs } from "@drop/core-ts";
 import type { LiveDrop } from "@drop/live";
-import { useDateLine, useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
+import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
-import { ClockPanel, CountdownBoxes, StatusPill, type StatusKind } from "@drop/ui/kit";
+import { ClockPanel, CountdownBoxes, Photo, StatusPill, type StatusKind } from "@drop/ui/kit";
 import { useState } from "react";
 import { cardPhase, type CardPhase } from "../drops/live-clock";
 
@@ -26,7 +26,6 @@ const safeUrl = (url: string | undefined) => (url && url.startsWith("https://") 
 export function DetailStage({ drop, live }: { drop: Schemas["DropDetail"]; live: LiveDrop }) {
   const t = useT("dropDetail");
   const etb = useFormatEtb();
-  const number = useFormatNumber();
   const dateLine = useDateLine();
   const kind = statusKind(drop.status);
   const photo = safeUrl(drop.product.imageMedium ?? drop.product.image);
@@ -62,7 +61,7 @@ export function DetailStage({ drop, live }: { drop: Schemas["DropDetail"]; live:
     <>
       <div className="relative h-62 overflow-hidden rounded-v2-card bg-stage" data-testid="stage">
         {photo ? (
-          <img
+          <Photo
             src={photo}
             alt=""
             fetchPriority="high"
@@ -125,7 +124,8 @@ export function DetailStage({ drop, live }: { drop: Schemas["DropDetail"]; live:
             </span>
           ) : null}
           <span className="text-v2-body text-text-3">
-            {t("players", { count: number(live.lobby?.registeredCount ?? drop.registeredCount) })}
+            {/* The raw count: the message's plural picks "1 player" and formats it with `#` (the card's line). */}
+            {t("players", { count: live.lobby?.registeredCount ?? drop.registeredCount })}
           </span>
         </div>
       </div>

@@ -22,7 +22,7 @@
   "live": "ቀጥታ",
   "upcoming": "የሚመጣ",
   "enterLive": "ወደ ቀጥታ ጨረታው ይግቡ",
-  "players": "{count} ተሳታፊ",
+  "players": "{count, plural, other {# ተሳታፊ}}",
   "share": "አጋራ",
   "back": "ተመለስ",
   "paused": "ጨረታው ለጊዜው ቆሟል። ሰዓቱ አይቆጥርም።",

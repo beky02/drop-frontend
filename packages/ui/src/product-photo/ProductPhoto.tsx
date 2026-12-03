@@ -1,5 +1,6 @@
 import { TagChip } from "../chip/Chip";
 import { safePhoto } from "../photo";
+import { Photo } from "./Photo";
 
 type ProductPhotoProps = {
   /** The product photo (`Product.image`). Decorative: the page's heading names the product. */
@@ -17,7 +18,7 @@ export function ProductPhoto({ imageUrl, tag = false }: ProductPhotoProps) {
   return (
     <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-stage">
       {photo ? (
-        <img
+        <Photo
           src={photo}
           alt=""
           loading="eager"

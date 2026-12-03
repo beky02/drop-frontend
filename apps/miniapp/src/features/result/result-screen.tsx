@@ -21,6 +21,7 @@ import {
   BackBar,
   Button,
   EmptyState,
+  Photo,
   Skeleton,
   SupportRow,
   TrophyIcon,
@@ -341,7 +342,7 @@ function Hero({
   return (
     <div className="flex flex-col">
       <div className="relative flex h-50 items-center justify-center overflow-hidden rounded-v2-card bg-line-soft">
-        {photo ? <img src={photo} alt="" className="h-36 w-auto object-contain" /> : null}
+        {photo ? <Photo src={photo} alt="" className="h-36 w-auto object-contain" /> : null}
         {badge === null ? null : (
           <span className="absolute top-s-4 left-s-4">{badge ?? <EndedPill />}</span>
         )}

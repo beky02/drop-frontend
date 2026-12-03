@@ -8,7 +8,7 @@ import type { Schemas } from "@drop/api";
 import { serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { noBreak, useNow } from "@drop/ui";
-import { safePhoto } from "@drop/ui/kit";
+import { Photo, safePhoto } from "@drop/ui/kit";
 
 /** The board's drop mark (boards.md §3.4), decorative. */
 function DropMark() {
@@ -45,7 +45,7 @@ export function SharePreview({
   return (
     <div data-share-preview className="overflow-hidden rounded-v2-btn inset-shadow-ring-1">
       <div className="relative flex h-28 items-center justify-center bg-stage">
-        {photo ? <img src={photo} alt="" className="size-24 object-contain" /> : null}
+        {photo ? <Photo src={photo} alt="" className="size-24 object-contain" /> : null}
         <span
           aria-hidden="true"
           className="absolute top-2.5 left-2.5 inline-flex h-6 items-center gap-1.25 rounded-pill bg-white pr-s-3 pl-s-1 text-micro font-bold tracking-[1px] text-text"

@@ -385,6 +385,14 @@ async function statusOf(request: APIRequestContext, dropId: string) {
 /** A plural message's `one {…}` branch with its `#` (the app formats it with use-intl; the smoke reads the same copy). */
 const oneOf = (icu: string, n: 1) => /\bone \{([^}]*)\}/.exec(icu)![1]!.replace("#", String(n));
 
+/** Detail's players line from its own plural ("1 player", "1,284 players"), as use-intl formats `#` in English. */
+const playersLine = (count: number) => {
+  const icu = MESSAGES.en.dropDetail.players;
+  return count === 1
+    ? oneOf(icu, 1)
+    : /other \{([^}]*)\}/.exec(icu)![1]!.replace("#", count.toLocaleString("en"));
+};
+
 /** Home's bell as the app names it for `count` unread ("Notifications, 2 new"), from the app's own copy. */
 const bellName = (count: number) => {
   const icu = MESSAGES.en.common.bell;
@@ -1580,7 +1588,7 @@ test("F52: Detail of a live drop not joined, on drop-backend — the gateway's l
       .toBe(true);
     const kind = lobby.phase.kind ?? null;
     await expect(
-      page.getByText(copy.dropDetail.players.replace("{count}", String(lobby.registeredCount)), {
+      page.getByText(playersLine(lobby.registeredCount), {
         exact: true,
       }),
     ).toBeVisible({ timeout: 10_000 });

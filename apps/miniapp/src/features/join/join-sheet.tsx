@@ -15,7 +15,7 @@
 import type { Schemas } from "@drop/api";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { Checkbox, noBreak } from "@drop/ui";
-import { Button, Sheet } from "@drop/ui/kit";
+import { Button, Photo, Sheet } from "@drop/ui/kit";
 import { useId, useState } from "react";
 import type { JoinRefusal } from "./join-view";
 import { isFreeEntry } from "./entry-label";
@@ -112,7 +112,7 @@ export function JoinSheet({
       title={live ? t("sheet.liveTitle") : t("sheet.payTitle")}
       thumbnail={
         photo ? (
-          <img
+          <Photo
             src={photo}
             alt=""
             referrerPolicy="no-referrer"
