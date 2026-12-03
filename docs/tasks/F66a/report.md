@@ -94,7 +94,7 @@ the latch, as a person reads You're in first (72abcc2f). The money reviewer's ET
 ## Automated gate
 | check | result | command |
 |---|---|---|
-| lean gate (before the merge) | PASS: build, size, mock build, 324 e2e (claim, wait-room, back, my-drops, auth, detail, info, smoke, auth-stay); check's one lint error (Date.now in render) fixed in 3f…, its re-run below | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, `npx playwright test --project=static …` |
+| lean gate (before the merge) | PASS: build, size, mock build, 324 e2e (claim, wait-room, back, my-drops, auth, detail, info, smoke, auth-stay); check's one lint error (Date.now in render) fixed in 129c6ed4, its re-run below | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, `npx playwright test --project=static …` |
 | size-limit | PASS: 285.1 kB the largest first load (limit 290 kB) | `pnpm size` |
 | `pnpm check` after merging main (F64) | PASS bar Prettier on one file (fixed in 4fe64535): 2031 + 385 tests | `pnpm check` |
 | final `pnpm verify` (attempt 1) | cut by a Mac sleep (battery, 20:19–20:23, lid): two tests at ~936 s, then the claim tests after them; not a code failure. Re-run waits for the PM | `pnpm verify` under final-verify.lock |
