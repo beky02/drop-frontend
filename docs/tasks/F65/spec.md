@@ -1,7 +1,7 @@
 ---
 id: F65
 title: "Keep F60's independent pieces: the gate fails closed on encoded and dot segments, a route table test, more `next` cases, the smoke's ticket helper"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: superseded # folded into F66 (the owner, 3 Dec 2026: "All fixes in one task")
 lane: A # after F63 (the PM, 3 Dec 2026)
 depends_on: [F63] # the lane's order only (both touch lib/session-gate.tsx)
 frames: []

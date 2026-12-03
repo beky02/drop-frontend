@@ -1,7 +1,7 @@
 ---
 id: F67
 title: "Tests that don't flake under load: fake timers for the sign-in waits, the acceptance sim without a 150 s real-time wait"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: superseded # folded into F66 (the owner, 3 Dec 2026: "All fixes in one task")
 lane: A # after F65 (the PM, 3 Dec 2026)
 depends_on: [F65] # the lane's order only
 frames: []
