@@ -392,7 +392,10 @@ V2 task, whose plan gate takes or leaves them:
   closing the sheet.
 - [x] → [F58](F58/spec.md) scope 6 (the owner, 3 Dec: "Yes, the drop page"): Back from the waiting room returns to "You're in!" (history back after joining).
 - [ ] Ops: each product photo's host must be in `DROP_IMAGE_ORIGINS` (`cms.smcyberzone.com` added;
-  `www.samsungplaza.com.np` not); until B23f's media host, every new shop host needs a redeploy.
+  `www.samsungplaza.com.np` approved by the owner on 3 Dec: "Allow that host"; waits for the owner's Vercel change and
+  redeploy). Until B23f's media host, every new shop host needs a redeploy. **The two lists change together:**
+  drop-backend's `PRODUCT_IMAGE_HOSTS` (render.yaml, 55d7749) and our `DROP_IMAGE_ORIGINS`; tell drop-backend's PM
+  on every change.
 - [ ] The funding gate's POSTPONED (until drop-backend B25a): My drops says "Ended", the result "This drop was cancelled ·
   Refunded" (the refund is right). B25a removes the gate; nothing to do unless it stays.
 
