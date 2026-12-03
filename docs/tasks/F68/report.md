@@ -36,7 +36,11 @@
   `features/topup/refresh-handover.test.tsx` (tests only).
 
 ## Automated gate
-(filled after the lean gate)
+| check | command | result |
+|---|---|---|
+| contract | `pnpm contract:sync --check` | PASS: 0.13.37, no drift |
+| lean gate, attempt 1 | `pnpm check`, build, size, mock build, e2e auth, session, welcome, api-calls, shell, me | FAIL: the mock's reuse test sent the first token again inside 30 s (now the one retry): it uses the issued token first |
+| lean gate, attempt 2 | the same | **PASS**: unit miniapp 2,028, api 1,741, root 385; e2e 151 passed, none flaky; the largest route `/drop/live` 287.56 kB (F57c: 287.31 kB) |
 
 ## Tests proven
 | test | broken to see it fail |
