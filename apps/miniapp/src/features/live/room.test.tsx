@@ -1,6 +1,7 @@
 // The live room (F06a) on the app's real wiring: the session, the QueryClient, the live store and its refetch after
 // snapshots, F05a's in-memory fake live server and the shared mock API. Fake timers drive the socket, the ticker and
 // the 3 s rules.
+import { queryKeys } from "@drop/api";
 import { FIXTURE_IDS, createMockApi, dropCode } from "@drop/api/mocks";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import {
@@ -498,15 +499,18 @@ describe("the live room from the server's state (F06a)", () => {
     const failing = mock.scenario("drop:FORBIDDEN");
     mock.handlers.unshift(failing);
     await open({ mock });
-    await run(500); // a refused read (a coded answer) isn't retried
+    // F57b: the drop came with its code (by-code seeds it), so REST says joined at first: the room asks the socket
+    // again and re-reads the drop after each wait (all refused), then gives up with Try again.
+    await run(12_000);
     const reads = () => mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
     const before = reads();
     const retry = screen.getByRole("button", { name: /try again/i });
     expect(document.querySelector("button[data-state]")).toBeNull();
     fireEvent.click(retry);
-    await run(300);
+    await run(1_300); // Try again starts the ladder over: the socket asked at once, the drop read after its first wait
     expect(reads()).toBe(before + 1); // read once more
-    // Refused again: back to Try again, never a spinner.
+    // Refused again through the ladder: back to Try again, never a spinner.
+    await run(12_000);
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
     expect(document.querySelector("button[data-state]")).toBeNull();
   });
@@ -758,7 +762,9 @@ describe("the live room from the server's state (F06a)", () => {
       serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
       const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
       mock.handlers.unshift(mock.scenario("drop:FORBIDDEN"));
-      await open({ mock });
+      const room = await open({ mock });
+      // F57b: the drop came with its code; its re-read (marked stale here, as the socket's disagreement would) is refused.
+      act(() => void room.client.invalidateQueries({ queryKey: queryKeys.dropAll(DROP) }));
       await run(500); // a refused read (a coded answer) isn't retried
       expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}")).toBe(true);
       act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));

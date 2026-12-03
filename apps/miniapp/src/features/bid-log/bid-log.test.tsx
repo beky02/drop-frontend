@@ -300,13 +300,14 @@ describe("edge states", () => {
     expect(await screen.findByText("This drop isn't available")).toBeInTheDocument();
   });
 
-  it("the drop's read fails after the log came: offline with Try again, not a skeleton for ever (review Q1)", async () => {
+  it("the drop can't be read: offline with Try again, not a skeleton for ever (review Q1; F57b: its one read is by its code)", async () => {
+    mock.use("dropByCode:NETWORK");
     mock.use("drop:NETWORK");
     await open(LOST, {
       prepare: (client) => client.setDefaultOptions({ queries: { retryDelay: 0 } }),
     });
     expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
-    expect(logReads().length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("a finished drop's log waits for its result: never the rows without the winner (review Q2)", async () => {

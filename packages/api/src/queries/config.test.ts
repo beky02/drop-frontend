@@ -9,7 +9,7 @@ describeQueries("config", config, {
 });
 
 describe("configQuery (F25)", () => {
-  it("is fresh for a minute and never carries a token (public: the same answer for everyone)", async () => {
+  it("is fresh for 5 minutes (the owner, F57b) and never carries a token (public: the same answer for everyone)", async () => {
     const seen: (string | null)[] = [];
     const fetch = vi.fn(async (request: Request) => {
       seen.push(request.headers.get("Authorization"));
@@ -21,7 +21,7 @@ describe("configQuery (F25)", () => {
       fetch,
     });
     const options = config.configQuery(api);
-    expect(options.staleTime).toBe(60_000);
+    expect(options.staleTime).toBe(5 * 60_000);
     await options.queryFn!({ signal: new AbortController().signal } as never);
     expect(seen).toEqual([null]);
   });

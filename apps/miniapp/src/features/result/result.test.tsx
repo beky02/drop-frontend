@@ -389,6 +389,7 @@ describe("G4 the result V2 (F29a)", () => {
   it("any other refusal (a 403 on the drop's read): the generic error with Try again", async () => {
     await open(WON, (mock) => {
       mock.handlers.unshift(mock.scenario("drop:FORBIDDEN"));
+      mock.handlers.unshift(mock.scenario("dropByCode:FORBIDDEN")); // F57b: the drop's one read, by its code
     });
     await run(10_000);
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Something went wrong");

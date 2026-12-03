@@ -49,6 +49,16 @@ budget pins each target on the mock journeys.
 - **D8 Home's cards on a short hide** (outside `owns`: `features/drops/live-slots.tsx`): the cards stop following
   their drops only after 30 s hidden, as the live client closes its socket, so a quick glance away doesn't cost a
   ticket on return. Live code: live-clock reviews it.
+- **D10 No claim poll** (the owner, 3 Dec 2026: "On open only"; spec scope 6, after the plan): `GET /awards/{id}` is
+  read when a claim page opens past its 2-minute lifetime, and on a return after 30 s away past it; no interval. The
+  timeline shows the team's change the next time the page opens, which settles 06-acceptance §5 ("Prize status
+  timeline updates when the team changes the status"). F36's test changes to that ("H6 polls nothing…"), and Q4's
+  reads its statuses on returns. `claim-route.tsx` and `claim-view.ts` (`claimPollMs` removed) are outside `owns`.
+- **D11 Tests that opened a page by its code and then failed or held the drop's own read** now fail or hold its one
+  read, by-code (`dropByCode:*`): the drop's read no longer goes out first (D7). The room's F12a L2 test waits for the
+  lobby ladder (the drop came joined with its code); its F41 L1 test refuses a re-read; the waiting room's L2 race holds
+  by-code (the status now comes with the id). My drops' focus test jumps the clock (2 min of timers would pass a live
+  row's deadline, which reads the tab by its own rule).
 - **D9 Keep (F57's):** the waiting room and the room never re-read on a return; the read-here rules; the bid's `you`
   wait; one refresh per event.
 - No contract change, no new copy, nothing a user sees.
@@ -93,6 +103,7 @@ budget pins each target on the mock journeys.
 | a settings switch: 1 | (g) new: Me's switch: the `PATCH` only |
 | a page opened by a code: 1 | (h) new: Detail by its code, signed in: by-code only (after the cold start's own reads) |
 | a join ≤ 2 | F57c (D1) |
+| a claim page: no poll | (i) new: H6 open 2 min: one read |
 
 ## Screens and states
 None (nothing a user sees changes).
@@ -102,14 +113,17 @@ None (nothing a user sees changes).
 - `apps/miniapp/src/lib/query-client.ts` (+ test), `lib/use-drop-id.ts` (+ test), `shell/use-shell-data.ts`.
 - `features/me/use-save-preference.ts`, `features/locale/use-change-locale.ts`, `features/home/home-data.ts`
   (outside `owns`: not `use-*.ts`; its `useHideChecklist` write, one line), `features/join/use-sms-reminders.ts`.
-- Outside `owns`: `features/drops/live-slots.tsx` (D8), `features/home/home-data.ts` (above); tests that pin the old
-  lifetimes or the token-less lookup, updated with the reason.
+- Outside `owns`: `features/drops/live-slots.tsx` (D8), `features/home/home-data.ts` (above),
+  `features/claim/claim-route.tsx` and `claim-view.ts` (D10), and the `session` passed to `useDropId` in
+  `features/drop/drop-detail.tsx` and `features/claim/claim-route.tsx` (D7); tests that pin the old lifetimes, the
+  token-less lookup or the claim poll, updated with the reason (D11).
 - `e2e/api-calls.spec.ts`; `docs/tasks/F57b/**`; `docs/tasks/F57c/spec.md` (new, D1).
 
 ## Acceptance criteria → tests
 | AC | proof |
 |---|---|
 | 1 | `e2e/api-calls.spec.ts`: the targets above (the join's: F57c) |
+| 2 (claim) | `claim.test.tsx` "H6 polls nothing; the timeline shows the team's change the next time the page opens" |
 | 2 | `lib/query-client.test.ts` "a 20 s return reads nothing; a 40 s return reads only past-lifetime keys" (the real listener, `visibilitychange` and the clock); `use-save-preference`'s test "a PATCH doesn't re-read /me: the answer is the saved preferences"; `use-drop-id`'s test "a page opened by a code reads by-code only: the drop's cache is seeded"; the join's ≤ 2: F57c. Each red first |
 | 3 | money and live tests green; the `PATCH` answer is the server's; money-reviewer, live-clock-reviewer |
 | 4 | `pnpm verify`, the smoke; the panel: quality, spec, money, live-clock, contract-keeper |
@@ -122,7 +136,7 @@ None (nothing a user sees changes).
 - **By-code with a token:** the lookup waits for the session; its key holds `signedIn` (a hand-over drops it).
 
 ## Out of scope
-The join in ≤ 2 calls (F57c); the claim's poll (the owner's); the bell's poll (request 024); token-less public reads
+The join in ≤ 2 calls (F57c); the bell's poll (request 024); token-less public reads
 (B31); limits' `PATCH` answer.
 
 ## Sub-tasks

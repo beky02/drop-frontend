@@ -912,8 +912,9 @@ describe("round 1 fixes", () => {
     mock.db.drops[TV]!.status = "LIVE";
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    await open({ mock, delay: (path) => (path === `/drops/${TV}` ? held : undefined) });
-    await run(100); // `/drops/{id}/me` said not registered; the drop's status isn't known yet
+    // F57b: the drop's status comes with its id (by-code seeds the drop's read): held, nothing is decided yet.
+    await open({ mock, delay: (path) => (path.startsWith("/drops/by-code/") ? held : undefined) });
+    await run(100);
     expect(navigation.replace).not.toHaveBeenCalled();
     release();
     await run(100);
@@ -998,6 +999,7 @@ describe("edge states", () => {
     world();
     const mock = joinedMock();
     mock.handlers.unshift(mock.scenario("drop:NETWORK"));
+    mock.handlers.unshift(mock.scenario("dropByCode:NETWORK")); // F57b: the drop's one read, by its code
     await open({ mock });
     await run(10_000);
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("You're offline");

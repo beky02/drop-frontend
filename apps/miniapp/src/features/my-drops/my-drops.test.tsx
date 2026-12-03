@@ -449,7 +449,7 @@ describe("My drops, pages and live mode (F30b AC 3)", () => {
     expect(page.mock.log.filter((entry) => entry.op === "GET /me/drops")).toHaveLength(1);
   });
 
-  it("back on the page (focus) past its 30 s lifetime: the tab is read again from its first page, then the next with the fresh cursor; within it, nothing (F57)", async () => {
+  it("back on the page (focus) past its 2 min lifetime: the tab is read again from its first page, then the next with the fresh cursor; within it, nothing (F57)", async () => {
     const queries: unknown[] = [];
     await open(
       "tab=active",
@@ -490,7 +490,9 @@ describe("My drops, pages and live mode (F30b AC 3)", () => {
     await run(300);
     expect(queries).toHaveLength(2);
     act(() => focusManager.setFocused(false));
-    await run(MY_DROPS_STALE_MS);
+    // Past the tab's lifetime, by the clock alone: running every timer for 2 min would let the live row's deadline pass,
+    // which reads the tab again by its own rule (useOverdue), before the return this test is about.
+    vi.setSystemTime(Date.now() + MY_DROPS_STALE_MS);
     const before = queries.length;
     act(() => focusManager.setFocused(true));
     await run(300);

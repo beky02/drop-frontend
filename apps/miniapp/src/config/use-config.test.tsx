@@ -50,12 +50,12 @@ describe("useConfig", () => {
     expect(result.current).toEqual({ ...FALLBACK_CONFIG, fromServer: false });
   });
 
-  it("is fresh for a minute: a second reader in that minute sends nothing", async () => {
+  it("is fresh for 5 minutes (the owner, F57b): a second reader in them sends nothing", async () => {
     const app = bootApp();
     const qc = client();
     const first = renderHook(() => useConfig(app.api), { wrapper: wrap(qc) });
     await waitFor(() => expect(first.result.current.fromServer).toBe(true));
-    expect(CONFIG_STALE_MS).toBe(60_000);
+    expect(CONFIG_STALE_MS).toBe(5 * 60_000);
     renderHook(() => useConfig(app.api), { wrapper: wrap(qc) });
     // A stale query starts its refetch as the second reader mounts (inside renderHook's act): none started.
     expect(qc.isFetching()).toBe(0);
