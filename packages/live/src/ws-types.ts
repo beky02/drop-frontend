@@ -1,4 +1,4 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.34) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.35) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -86,7 +86,7 @@ export type Snapshot = Base & {
 };
 export type IsoTime = string;
 /**
- * To players only (a lobby gets the count on lobby.tick). Before the start and while LIVE (late joins, B20a), after joins and leaves: about one per second per drop at most, with the count read when it is sent. seq is the drop's bid sequence (0 until the first bid), so do NOT dedupe registered events on seq: every one carries a fresh count. registeredCount may still lag by a join or two; show the latest one received and trust the snapshot (and GET /drops/{id}) for the exact number.
+ * To players only (a lobby gets the count on lobby.tick). Before the start and while LIVE (late joins, B20a), after joins and leaves: about one per second per drop at most, with the count read when it is sent. seq is the drop's bid sequence (0 until the first bid), so do NOT dedupe registered events on seq: every one carries a fresh count. registeredCount may still lag by a join or two; show the latest one received and trust the snapshot (and GET /drops/{id} with a token: a shared, token-less answer may be up to 5 s older than this event, B31) for the exact number.
  */
 export type Registered = Base & {
   type: "registered";
