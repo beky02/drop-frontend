@@ -201,7 +201,7 @@ const SETUPS: Record<ResultState, Setup> = {
   loading: { id: (ids) => ids.lost, ready: async () => {} },
   error: {
     id: (ids) => ids.lost,
-    scenarios: ["drop:FORBIDDEN"],
+    scenarios: ["dropByCode:FORBIDDEN", "drop:FORBIDDEN"],
     ready: async (page, c) => {
       await heading(page, c.common.errorTitle);
     },

@@ -149,7 +149,11 @@ const SETUPS: Record<ClaimState, Setup> = {
   "not-yours": { path: "/claim", other: true, heading: (c) => c.claimStatus.notYoursTitle },
   loading: { path: "/claim", heading: (c) => c.claimConfirm.title },
   // The drop's read refused (its product can't be shown): the generic error with Try again.
-  error: { path: "/claim", scenarios: ["drop:NOT_FOUND"], heading: (c) => c.common.errorTitle },
+  error: {
+    path: "/claim",
+    scenarios: ["dropByCode:FORBIDDEN", "drop:NOT_FOUND"],
+    heading: (c) => c.common.errorTitle,
+  },
   offline: { path: "/claim", scenarios: ["award:NETWORK"], heading: (c) => c.states.offTitle },
 };
 

@@ -95,7 +95,7 @@ export async function openRoom(
   const held = wallet
     ? await holdRequests(page, "/wallet")
     : notJoined
-      ? await holdRequests(page, `/drops/${LIVE_DROP}`)
+      ? await holdRequests(page, `/drops/by-code/${codeOf(LIVE_DROP)}`)
       : null;
   await page.goto(`/drop/live/?code=${codeOf(LIVE_DROP)}`);
   if (held && notJoined) {
@@ -245,7 +245,7 @@ export async function reachLiveState(
       await live.reset();
       const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - AT * 1000 });
       await live.reply(LIVE_DROP, [story.lobby(3411, AT)]);
-      const held = await holdRequests(page, `/drops/${LIVE_DROP}`);
+      const held = await holdRequests(page, `/drops/by-code/${codeOf(LIVE_DROP)}`);
       await page.goto(`/drop/?code=${codeOf(LIVE_DROP)}&sheet=join`);
       await held.held();
       await page.waitForFunction(() => window.__dropMocks?.ready === true);
@@ -469,7 +469,11 @@ export async function reachLiveState(
         window.sessionStorage.setItem("drop.mocks", JSON.stringify(["drop:FORBIDDEN"])),
       );
       const opened = await room({ messages: (s) => [s.lobby(3411, AT)] });
-      await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible();
+      // F57b: the drop came with its code (by-code seeds it), so the room asks the socket again and re-reads the drop
+      // after each wait (refused) before it gives up: about 11 s.
+      await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible({
+        timeout: 20_000,
+      });
       await expect(page.getByRole("button", { name: copy.common.tryAgain })).toBeVisible();
       return opened;
     }

@@ -241,7 +241,7 @@ test.describe("scenario 10: Detail", () => {
     const live = fakeLive(request, scope);
     await live.reset();
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + START_IN_MS });
-    const held = await holdRequests(page, `/drops/${lgTv}`);
+    const held = await holdRequests(page, `/drops/by-code/${codeOf(lgTv)}`);
     await page.goto(`/drop/?code=${codeOf(lgTv)}`);
     await held.held();
     await page.waitForFunction(() => window.__dropMocks?.ready === true);

@@ -318,19 +318,19 @@ export async function reachWaitState(
     }
     case "loading": {
       // The user joined (set while `/me` is held); the drop's own read never answers: the loading state (review D1).
-      const opened = await open({ stall: `/drops/${WAIT_DROP}` });
+      const opened = await open({ stall: `/drops/by-code/${codeOf(WAIT_DROP)}` });
       await heading();
       await expect(page.getByRole("link", { name: copy.common.back })).toBeVisible();
       await expect(page.locator("[data-waiting]")).toHaveCount(0);
       return opened;
     }
     case "offline": {
-      const opened = await open({ scenarios: ["drop:NETWORK"] });
+      const opened = await open({ scenarios: ["dropByCode:NETWORK", "drop:NETWORK"] });
       await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible();
       return opened;
     }
     case "error": {
-      const opened = await open({ scenarios: ["drop:FORBIDDEN"] });
+      const opened = await open({ scenarios: ["dropByCode:FORBIDDEN", "drop:FORBIDDEN"] });
       await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible();
       return opened;
     }

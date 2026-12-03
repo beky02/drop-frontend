@@ -109,7 +109,8 @@ export async function openDetail(
       scenarios,
     );
   }
-  const read = hold ? await holdRequests(page, `/drops/${id}`) : null;
+  // The drop's first read is by its code (F57b: its answer seeds the drop's own read).
+  const read = hold ? await holdRequests(page, `/drops/by-code/${codeOf(id)}`) : null;
   await page.goto(`/drop/?code=${codeOf(id)}${query}`);
   if (!read) return;
   await read.held();
@@ -162,7 +163,7 @@ export async function reachDetailState(page: Page, locale: Locale, state: Detail
   switch (state) {
     case "loading":
       await presetLocale(page, locale);
-      await holdRequests(page, `/drops/${lgTv}`);
+      await holdRequests(page, `/drops/by-code/${codeOf(lgTv)}`);
       await page.goto(`/drop/?code=${codeOf(lgTv)}`);
       await expect(page.locator("[aria-busy=true]")).toBeVisible();
       return;
@@ -172,11 +173,17 @@ export async function reachDetailState(page: Page, locale: Locale, state: Detail
       await expect(page.getByRole("heading", { name: copy.detail.notFound }).first()).toBeVisible();
       return;
     case "error":
-      await openDetail(page, locale, ctx, { scenarios: ["drop:FORBIDDEN"], hold: false });
+      await openDetail(page, locale, ctx, {
+        scenarios: ["dropByCode:FORBIDDEN", "drop:FORBIDDEN"],
+        hold: false,
+      });
       await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible();
       return;
     case "offline":
-      await openDetail(page, locale, ctx, { scenarios: ["drop:NETWORK"], hold: false });
+      await openDetail(page, locale, ctx, {
+        scenarios: ["dropByCode:NETWORK", "drop:NETWORK"],
+        hold: false,
+      });
       await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible();
       return;
     default:

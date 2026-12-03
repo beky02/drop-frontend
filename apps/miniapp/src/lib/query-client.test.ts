@@ -75,7 +75,10 @@ describe("the return rule (F57b): a return counts only after 30 s away", () => {
     };
   }
   afterEach(() => {
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "visible",
+    });
   });
 
   it("hidden under 30 s: nothing on return; 30 s or more: one focus, as TanStack's own listener gives", () => {
@@ -99,18 +102,21 @@ describe("the return rule (F57b): a return counts only after 30 s away", () => {
 });
 
 describe("/config marked stale when the server says the app's view is out of date (F57b)", () => {
-  it.each(["FLAG_OFF", "CONSENT_REQUIRED"] as const)("a %s answer marks it for its next reader", async (code) => {
-    const client = createAppQueryClient(appSession);
-    client.setQueryData(queryKeys.config, { cached: true });
-    await client
-      .getMutationCache()
-      .build(client, {
-        mutationFn: () => Promise.reject(new ApiError({ code } as never)),
-      })
-      .execute(undefined)
-      .catch(() => undefined);
-    expect(client.getQueryState(queryKeys.config)?.isInvalidated).toBe(true);
-  });
+  it.each(["FLAG_OFF", "CONSENT_REQUIRED"] as const)(
+    "a %s answer marks it for its next reader",
+    async (code) => {
+      const client = createAppQueryClient(appSession);
+      client.setQueryData(queryKeys.config, { cached: true });
+      await client
+        .getMutationCache()
+        .build(client, {
+          mutationFn: () => Promise.reject(new ApiError({ code } as never)),
+        })
+        .execute(undefined)
+        .catch(() => undefined);
+      expect(client.getQueryState(queryKeys.config)?.isInvalidated).toBe(true);
+    },
+  );
 
   it("another refusal leaves it", async () => {
     const client = createAppQueryClient(appSession);

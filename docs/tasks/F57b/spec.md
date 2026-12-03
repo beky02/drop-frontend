@@ -1,7 +1,7 @@
 ---
 id: F57b
 title: "API calls, the owner's brave pass: 5-minute /me and /wallet, the 30 s return rule, write answers instead of re-reads, by-code seeds the drop, a join in ≤ 2 calls"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F57 (the PM, 3 Dec 2026)
 depends_on: [F57]
 frames: []

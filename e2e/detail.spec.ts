@@ -75,7 +75,7 @@ for (const locale of LOCALES) {
     test(`join-moved-${locale}`, async ({ page }, testInfo) => {
       const { lgTv } = FIXTURE_IDS;
       await presetLocale(page, locale);
-      const read = await holdRequests(page, `/drops/${lgTv}`);
+      const read = await holdRequests(page, `/drops/by-code/${codeOf(lgTv)}`);
       await page.goto(`/drop/?code=${codeOf(lgTv)}&sheet=join`);
       await read.held();
       await page.evaluate((id) => {

@@ -2,6 +2,7 @@
 // a deploy a phase may come without one: either way no phase word and no red, the reset clause alone (no new copy).
 import { SAMPLE_PHASES_UNNAMED } from "../packages/live/src/testing/index";
 import { checkScreen } from "./check-screen";
+import { codeOf } from "./codes";
 import { expect, screenUse, test } from "./fixtures";
 import { AT, LEADING_YOU, LIVE_DROP, openRoom } from "./live-room";
 import { MESSAGES, type Locale } from "./routes";
@@ -18,7 +19,7 @@ for (const locale of ["en", "am"] as Locale[]) {
       const copy = MESSAGES[locale];
       // The same drop over REST (the room's fallback for a phase's kind): six phases, all null, and the current one
       // without its `kind`, as a deploy might send it. Set before the room reads it.
-      const held = await holdRequests(page, `/drops/${LIVE_DROP}`);
+      const held = await holdRequests(page, `/drops/by-code/${codeOf(LIVE_DROP)}`);
       await openRoom(page, request, testInfo, locale, {
         messages: (s) => [
           s.snapshot(3412, AT, { phases: [...SAMPLE_PHASES_UNNAMED], phaseIndex: 2, resetS: 60 }),
