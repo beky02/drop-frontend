@@ -450,6 +450,12 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] Watch the bundle: 3.8 kB headroom under the limit. F62 must load its diagnostics only when opted in.
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
 
+### From F61 (Terms and Privacy pages, 3 Dec 2026)
+- [ ] Small fix: sign up (A4) accepts "DROP's Terms and Privacy" in the checkbox's plain-text label with no links (as the
+  V2AuthProfile board draws it). Show the existing linked `LegalLine` (log in's Terms · Privacy line) **under** the
+  checkbox, not inside the label (a tap on an in-label link can tick the box). No new copy. A person should be able to
+  read what they accept.
+
 ### From F63 (stay signed in, merged c6997621, 3 Dec 2026)
 - [ ] C2: after a launch's 429, Try again should wait for `Retry-After`.
 - [ ] Q7: one constant for the mock preset key.
