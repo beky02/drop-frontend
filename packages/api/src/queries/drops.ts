@@ -4,7 +4,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "../client";
 import { toProblem, unwrap } from "../problem";
-import type { paths } from "../schema";
+import type { components, paths } from "../schema";
 import type { QueryPart } from "./keys";
 
 /**
@@ -34,7 +34,7 @@ const keys = {
    * `GET /drops/by-code/{code}` (F25), read without a token: only the drop's id is used (the page then reads it by id),
    * so one answer serves everyone. `code` is normalised (`normalizeDropCode`).
    */
-  byCode: (code: string) => ["drop-code", code, false] as const,
+  byCode: (code: string, signedIn = false) => ["drop-code", code, signedIn] as const,
 };
 
 /**
@@ -175,13 +175,21 @@ export function normalizeDropCode(raw: string): string | null {
 }
 
 /**
- * A drop link by code (`?code=`, F25): `GET /drops/by-code/{code}` without a token, for the drop's id. `null` when no
- * drop has that code (404 NOT_FOUND); every other refusal stays an error. A code never changes and never moves to
- * another drop, so the answer stays fresh. Pass a normalised code (`normalizeDropCode`).
+ * A drop link by code (`?code=`, F25): `GET /drops/by-code/{code}`. `null` when no drop has that code (404 NOT_FOUND);
+ * every other refusal stays an error. A code never changes and never moves to another drop, so the answer stays fresh.
+ * Pass a normalised code (`normalizeDropCode`). The contract answers it "as `GET /drops/{dropId}` (the token is
+ * optional)": with `signedIn` it sends the session's token, so the answer carries `isRegistered` and `seed` can put it
+ * into the drop's own cache for that session before any screen reads it (F57b: a page opened by a code costs one call).
+ * `signedIn` must say whether `api` sends a token now; without it the request never carries one (`asSpectator`).
  */
-export function dropByCodeQuery(api: ApiClient, code: string) {
+export function dropByCodeQuery(
+  api: ApiClient,
+  code: string,
+  signedIn = false,
+  seed?: (detail: components["schemas"]["DropDetail"]) => void,
+) {
   return queryOptions({
-    queryKey: keys.byCode(code),
+    queryKey: keys.byCode(code, signedIn),
     staleTime: Infinity,
     queryFn: ({ signal }) => {
       // Paths are logged (0.13.7): only text that reads as a code leaves, in its normal form, whoever calls this
@@ -191,13 +199,19 @@ export function dropByCodeQuery(api: ApiClient, code: string) {
       return unwrap(
         api.GET("/drops/by-code/{code}", {
           params: { path: { code: normal } },
-          middleware: [asSpectator],
+          middleware: signedIn ? [] : [asSpectator],
           signal,
         }),
-      ).catch((error: unknown) => {
-        if (toProblem(error).code === "NOT_FOUND") return null;
-        throw error;
-      });
+      ).then(
+        (detail) => {
+          seed?.(detail);
+          return detail;
+        },
+        (error: unknown) => {
+          if (toProblem(error).code === "NOT_FOUND") return null;
+          throw error;
+        },
+      );
     },
   });
 }

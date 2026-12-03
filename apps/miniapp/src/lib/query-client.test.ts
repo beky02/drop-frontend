@@ -1,8 +1,14 @@
 // F33a: the previous identity's data leaves the cache on a hand-over, also when that first try fails (F04f SEC3).
-import { queryKeys } from "@drop/api";
+import { ApiError, queryKeys } from "@drop/api";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forgetPreviousUser } from "./query-client";
+import { session as appSession } from "./api";
+import {
+  RETURN_AFTER_MS,
+  createAppQueryClient,
+  forgetPreviousUser,
+  returnRule,
+} from "./query-client";
 import type { SessionSnapshot } from "./session";
 
 /** A session that publishes what the test says, as the real one does: a listener's throw doesn't reach the caller. */
@@ -56,5 +62,66 @@ describe("forgetPreviousUser", () => {
     session.publish({ consentRequired: true }); // the same identity: the next change all the same
     expect(queryClient.getQueryData(queryKeys.wallet)).toBeUndefined();
     stop();
+  });
+});
+
+describe("the return rule (F57b): a return counts only after 30 s away", () => {
+  function page() {
+    let state: "hidden" | "visible" = "visible";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    return (next: "hidden" | "visible") => {
+      state = next;
+      window.dispatchEvent(new Event("visibilitychange"));
+    };
+  }
+  afterEach(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+  });
+
+  it("hidden under 30 s: nothing on return; 30 s or more: one focus, as TanStack's own listener gives", () => {
+    let nowMs = 0;
+    const onFocus = vi.fn();
+    const show = page();
+    const stop = returnRule(() => nowMs)(onFocus)!;
+    show("hidden");
+    nowMs += RETURN_AFTER_MS - 1;
+    show("visible");
+    expect(onFocus).not.toHaveBeenCalled();
+    show("hidden");
+    nowMs += RETURN_AFTER_MS;
+    show("visible");
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(onFocus).toHaveBeenCalledWith(); // no argument: TanStack reads the page's visibility itself
+    show("visible"); // shown again without having been hidden: not a return
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    stop();
+  });
+});
+
+describe("/config marked stale when the server says the app's view is out of date (F57b)", () => {
+  it.each(["FLAG_OFF", "CONSENT_REQUIRED"] as const)("a %s answer marks it for its next reader", async (code) => {
+    const client = createAppQueryClient(appSession);
+    client.setQueryData(queryKeys.config, { cached: true });
+    await client
+      .getMutationCache()
+      .build(client, {
+        mutationFn: () => Promise.reject(new ApiError({ code } as never)),
+      })
+      .execute(undefined)
+      .catch(() => undefined);
+    expect(client.getQueryState(queryKeys.config)?.isInvalidated).toBe(true);
+  });
+
+  it("another refusal leaves it", async () => {
+    const client = createAppQueryClient(appSession);
+    client.setQueryData(queryKeys.config, { cached: true });
+    await client
+      .getMutationCache()
+      .build(client, {
+        mutationFn: () => Promise.reject(new ApiError({ code: "JOIN_CLOSED" } as never)),
+      })
+      .execute(undefined)
+      .catch(() => undefined);
+    expect(client.getQueryState(queryKeys.config)?.isInvalidated).toBe(false);
   });
 });

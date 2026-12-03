@@ -63,7 +63,7 @@ export function BidLogRoute(deps: BidLogDeps) {
 }
 
 function BidLogFromUrl({ api = appApi, session = appSession }: BidLogDeps) {
-  const drop = useDropId(api);
+  const drop = useDropId(api, session);
   if (drop.kind === "resolving") {
     return (
       <Shell back="/drops/">

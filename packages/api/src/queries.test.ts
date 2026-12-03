@@ -389,7 +389,7 @@ describe("each read's lifetime, in its own options (F57 AC 1: docs/tasks/F57/pla
     ["GET /drops/{id}", dropQuery(api, id, true).staleTime, 30 * S],
     ["GET /drops/{id}/me", dropMeQuery(api, id).staleTime, 10 * S],
     ["GET /drops/{id}/result", resultQuery(api, id, true).staleTime, 30 * S],
-    ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9").staleTime, Infinity],
+    ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9", true).staleTime, Infinity],
     ["GET /drops/{id}/bids (the log)", bidPagesQuery(api, id, true).staleTime, 10 * S],
     ["GET /drops/{id}/bids (the result's latest)", latestBidsQuery(api, id).staleTime, Infinity],
     ["GET /winners (Home)", winnersQuery(api).staleTime, 60 * S],

@@ -113,7 +113,7 @@ function FromUrl({
   api: ApiClient;
   session: Session;
 }) {
-  const drop = useDropId(api);
+  const drop = useDropId(api, session);
   if (drop.kind === "id") {
     // Another drop is another claim: nothing of this one's state carries over.
     return (

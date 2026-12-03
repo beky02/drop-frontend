@@ -78,7 +78,7 @@ export function DropDetailRoute(deps: DropDetailDeps) {
 }
 
 function DetailFromUrl({ api = appApi, session = appSession }: DropDetailDeps) {
-  const drop = useDropId(api);
+  const drop = useDropId(api, session);
   switch (drop.kind) {
     case "id":
       return <DropDetailScreen key={drop.id} id={drop.id} api={api} session={session} />;

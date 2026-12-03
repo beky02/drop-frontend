@@ -89,7 +89,7 @@ export function LiveRoute(deps: LiveRoomDeps) {
 }
 
 function LiveFromUrl({ api = appApi, session = appSession, topup }: LiveRoomDeps) {
-  const drop = useDropId(api);
+  const drop = useDropId(api, session);
   if (drop.kind === "resolving") return <RoomLoading />;
   if (drop.kind === "error") {
     return (

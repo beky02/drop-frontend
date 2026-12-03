@@ -1,7 +1,8 @@
 "use client";
 
-import { meBellRefetch, meQuery, walletQuery, type ApiClient } from "@drop/api";
-import { useQuery } from "@tanstack/react-query";
+import { meBellRefetch, meQuery, queryKeys, walletQuery, type ApiClient } from "@drop/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { api as appApi, session as appSession } from "../lib/api";
 import type { Session } from "../lib/session";
 import { useSettledSession } from "../lib/use-settled-session";
@@ -24,6 +25,17 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
   // changes through the app's own writes, which invalidate it.
   const me = useQuery({ ...meQuery(api), ...meBellRefetch, enabled: signedIn });
   const unread = me.data?.unreadNotifications;
+  // The inbox lives 2 min (F57b); a new notice shows in the bell's count first: the inbox is read again (if it is open)
+  // or marked stale (its next opening reads it).
+  const queryClient = useQueryClient();
+  const seenUnread = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (typeof unread !== "number") return;
+    if (seenUnread.current !== undefined && seenUnread.current !== unread) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notificationsRoot });
+    }
+    seenUnread.current = unread;
+  }, [unread, queryClient]);
   return {
     signedIn,
     /**

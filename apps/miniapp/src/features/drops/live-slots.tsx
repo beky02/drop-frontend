@@ -131,7 +131,7 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
 
 const SlotsContext = createContext<LiveSlots | null>(null);
 
-/** One set of slots for a screen's cards; hidden while the page is (`visibilitychange`). */
+/** One set of slots for a screen's cards; hidden once the page has been for 30 s (`visibilitychange`, F57b). */
 export function LiveSlotsProvider({
   children,
   limit = LIVE_SLOTS,
@@ -141,10 +141,20 @@ export function LiveSlotsProvider({
 }) {
   const slots = useMemo(() => createLiveSlots(limit), [limit]);
   useEffect(() => {
-    const sync = () => slots.setHidden(document.visibilityState === "hidden");
+    // The cards keep following through a short absence (F57b, the owner's stance: a return within 30 s costs nothing,
+    // no new ticket); after the live client's own 30 s, when it lets its socket go, they stop too.
+    let away: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => {
+      clearTimeout(away);
+      if (document.visibilityState !== "hidden") return slots.setHidden(false);
+      away = setTimeout(() => slots.setHidden(true), LIVE_TIMING.hiddenCloseAfterMs);
+    };
     sync();
     document.addEventListener("visibilitychange", sync);
-    return () => document.removeEventListener("visibilitychange", sync);
+    return () => {
+      clearTimeout(away);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [slots]);
   return <SlotsContext.Provider value={slots}>{children}</SlotsContext.Provider>;
 }

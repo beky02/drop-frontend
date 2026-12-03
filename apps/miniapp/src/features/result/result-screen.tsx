@@ -73,7 +73,7 @@ export function ResultRoute(deps: ResultDeps) {
 }
 
 function ResultFromUrl({ api = appApi, session = appSession }: ResultDeps) {
-  const drop = useDropId(api);
+  const drop = useDropId(api, session);
   if (drop.kind === "resolving") {
     return (
       <ResultShell>
