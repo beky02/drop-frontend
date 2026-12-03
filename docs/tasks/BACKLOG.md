@@ -116,6 +116,7 @@ before real users: F12h, after F60, F63 and F64 merge.**
 | F57b | quality, spec, money, live-clock, contract-keeper | MAJORs L1 (a retry paused while hidden), C1 (`onboarding.checklistHidden`), M1 (refunds and credits shown via the bell's count); S1 moved to F57d | `3b50966e` on `task/F57b-brave-pass` (merged cad5c704), each proven red then green; not re-reviewed. Re-review: money on the PATCH and join answers standing in for re-reads; live-clock on the return rule |
 
 | F63 | security (lead), quality, spec, contract-keeper | MAJORs Q1/C1 (a full or null localStorage counted as kept), Q2 (the smoke's kept shape) | `ee907b5f` on `task/F63-stay-signed-in` (merged c6997621), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts` (the kept token, the Web Lock, the revoke of a superseded token, telebirr never kept) |
+| F64 | contract-keeper, security, live-clock, quality, spec | MAJORs C1 (My drops' empty row), S1 (the bid log's token), L1 (Detail's re-read past the shared age) | `84832db3` on `task/F64-sync-0-13-35` (merged ccb7b322), each proven red then green; not re-reviewed. Re-review: security on which reads go token-less; live-clock on no clock from a shared answer |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -299,6 +300,7 @@ before real users: F12h, after F60, F63 and F64 merge.**
 
 ## 3. Contracts
 
+- [ ] **Request [025](../contract-requests/025-shared-copy-dropped-on-admin-change.md) (F64, proposed):** drop-backend evicts a drop's shared copies (`/drops/{id}`, by-code, the lists) when an admin or the engine changes it. drop-backend's PM agreed in principle (S–M, it crosses processes). Our client-side half is F66b item 9.
 - [ ] **Sync 0.13.36** (drop-backend 26c1eed, B26c with B25c folded in, 3 Dec 2026). Admin create only (breaking there): every
   phase sends a `kind`, no `maxDurationS` or `minRegistrations`, `resetS` ≤ 3600, `fromS` ≤ 10800,
   `AdminDropRow.minRegistrations` gone. **The mini-app has nothing to do** (`Phase.kind` stays required and nullable;
