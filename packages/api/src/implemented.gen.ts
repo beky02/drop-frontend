@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.32) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.34) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -51,11 +51,6 @@ export const PENDING = [
       "phases take a kind (1–5 phases, the last FINAL or LAST); fromS and resetS get upper caps",
   },
   {
-    at: "AdminDropCreate",
-    task: "B25a",
-    change: "no T−30 rule for registration (no funding gate)",
-  },
-  {
     at: "AdminDropCreate.maxDurationS",
     task: "B26c",
     change: "removed: admin create refuses maxDurationS",
@@ -76,22 +71,6 @@ export const PENDING = [
     change: "always null",
   },
   {
-    at: "DropStatus",
-    task: "B25a",
-    change: "POSTPONED is no longer produced: the funding gate goes",
-  },
-  {
-    at: "GET /drops",
-    task: "B25a",
-    change: "POSTPONED is no longer produced (no funding gate)",
-  },
-  {
-    at: "POST /admin/drops/{dropId}/{action}",
-    task: "B25a",
-    change:
-      "publish no longer waits for a funding gate (start at least 30 minutes away stays B25a's call)",
-  },
-  {
     at: "Winner.deliveryPhotoUrl",
     task: "B23f",
     change: "set while the winner consents (PUT /awards/{dropId}/photo-consent)",
@@ -102,11 +81,6 @@ export const PENDING = [
     change:
       "a repeat while its key's first request runs answers 503 at once on the leave and the top-up too",
   },
-  {
-    at: "ws:postponed",
-    task: "B25a",
-    change: "the funding gate goes: every postponed message has startAt and postponedFromStartAt",
-  },
 ] as const;
 
 /**
@@ -116,5 +90,6 @@ export const PENDING = [
 export const REQUEST_BODY_SCHEMAS = {
   "PATCH /me/preferences": "PreferencesPatch",
   "POST /admin/drops": "AdminDropCreate",
+  "POST /admin/products": "AdminProductCreate",
   "POST /drops/{dropId}/bids": "BidRequest",
 } as const;

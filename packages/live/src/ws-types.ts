@@ -1,4 +1,4 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.32) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.34) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -168,18 +168,18 @@ export type Cancelled = Base & {
   reason: string;
 };
 /**
- * An admin moved the drop's start (B25, 0.13.32; POST /admin/drops/{dropId}/postpone): it stays SCHEDULED, startAt is the new start and postponedFromStartAt the first one (set by the first postpone, kept through later ones); registrations and entry fees carry over (nothing is refunded) and joining stays open (also once it is live, until 0:00). Show the new countdown and 'Moved to …'. Sent with the seq of the drop's last bid (0: it hasn't started). Until B25a the funding gate (30 min before the start) can still send postponed without startAt and postponedFromStartAt: it found too few registrations, the drop won't start, every entry fee is back in its owner's balance and joining is closed (a drop an admin moved is never gated). Refetch GET /drops/{id}/me and the wallet.
+ * An admin moved the drop's start (B25, 0.13.32; POST /admin/drops/{dropId}/postpone): it stays SCHEDULED, startAt is the new start and postponedFromStartAt the first one (set by the first postpone, kept through later ones); registrations and entry fees carry over (nothing is refunded) and joining stays open (also once it is live, until 0:00). Show the new countdown and 'Moved to …'. Sent with the seq of the drop's last bid (0: it hasn't started). Since 0.13.34 (B25a: no funding gate) every postponed message carries startAt and postponedFromStartAt; the funding gate's postponed without them (the drop stopped, entries refunded) is no longer sent. Refetch GET /drops/{id}/me.
  */
 export type Postponed = Base & {
   type: "postponed";
   /**
-   * The new start; absent only on the funding gate's postponed (until B25a)
+   * The new start
    */
-  startAt?: string;
+  startAt: string;
   /**
-   * The drop's first start; absent only on the funding gate's postponed (until B25a)
+   * The drop's first start (set by the first postpone, kept through later ones)
    */
-  postponedFromStartAt?: string;
+  postponedFromStartAt: string;
 };
 /**
  * Private: sent only to the signed-in user it belongs to, for a drop they are registered in: right after each snapshot (with its seq), after each of their bids and after they are outbid. seq is the bid sequence this state follows (the same seq as that bid event), so never dedupe a you against public events; apply a you only if its seq is not older than the last you applied (two bids committing close together can send them out of order). A you can arrive before the bid message it follows (bid messages may wait up to 200 ms to be coalesced). The outbid user's you is best effort: also derive "not leading" from bid.leaderHandle. After joining, send sub again to get yours. spentSantim = entry fee + bid fees paid from the balance; freeTokens is deprecated (0.13.0, paid bids only): always 0 (0.13.2). The limit fields stay while safer play is off (GET /config flags.saferPlay): don't show them then.

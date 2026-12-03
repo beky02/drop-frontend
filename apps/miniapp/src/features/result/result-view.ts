@@ -11,7 +11,8 @@ export type ResultView =
   | { kind: "lost"; winnerHandle: string; forfeited: boolean }
   /**
    * D3: the admin's public reason and the caller's refund, as the API sends them (either may be null). `postponed`: a
-   * POSTPONED result (the funding gate, until B25): the same view, its refund, never a reason (the owner, 28 Nov 2026).
+   * POSTPONED result (the funding gate, before 0.13.34; old drops only): the same view, its refund, never a reason
+   * (the owner, 28 Nov 2026).
    */
   | { kind: "cancelled"; reason: string | null; refundedSantim: number | null; postponed: boolean }
   /** D4: nobody bid. No refund (O7). */

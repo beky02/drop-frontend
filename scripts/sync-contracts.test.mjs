@@ -687,6 +687,15 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(tables.wsProperties).not.toHaveProperty("ws:paused.remainingMs");
     expect(tables.requestBodies).not.toHaveProperty("POST /drops/{dropId}/registrations body");
     expect(pending.length).toBeGreaterThan(0);
+    // 0.13.34 (B25a) removed the funding gate: its five pendings are gone (no T−30 rule, POSTPONED no longer produced on
+    // DropStatus and GET /drops, admin publish, WS postponed). B21h, B23f, B25c and B26c's stay (F59).
+    expect(pending.filter((entry) => entry.task === "B25a")).toEqual([]);
+    expect([...new Set(pending.map((entry) => entry.task))].sort()).toEqual([
+      "B21h",
+      "B23f",
+      "B25c",
+      "B26c",
+    ]);
     const committed = readFileSync(join(REPO, GENERATED.marks), "utf8");
     expect(committed).toBe(await generateMarks(openapi, ws, CURRENT));
     const generated = evaluate(committed);

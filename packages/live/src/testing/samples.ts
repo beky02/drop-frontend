@@ -76,10 +76,10 @@ export interface LiveStory {
   closed(seq: number, atS: number, winnerHandle: string | null): Closed;
   cancelled(seq: number, atS: number): Cancelled;
   /**
-   * 0.5.0: the funding gate found too few registrations, `atS` seconds from the start (negative: before it). With
-   * `newStartS` (0.13.0, B25, ADR-F12): an admin moved the start to `newStartS` (the drop stays SCHEDULED).
+   * An admin moved the start to `newStartS` (0.13.0, B25, ADR-F12; the drop stays SCHEDULED), sent `atS` seconds from
+   * the old start. 0.13.34 (B25a): every postpone is one; the funding gate's (no new start) is gone.
    */
-  postponed(seq: number, atS: number, newStartS?: number): Postponed;
+  postponed(seq: number, atS: number, newStartS: number): Postponed;
   /**
    * 0.13.0 (B21): what a user who hasn't joined is sent for the LIVE drop at bid `seq`, `atS` seconds in: the
    * snapshot's clock and counts, nothing else (no bids, no leader, no `you`).
@@ -276,14 +276,13 @@ export function liveStory({
       return { ...base(seq, atS), type: "cancelled", reason: "Supplier could not deliver" };
     },
     postponed(seq, atS, newStartS) {
-      return newStartS === undefined
-        ? { ...base(seq, atS), type: "postponed" }
-        : {
-            ...base(seq, atS),
-            type: "postponed",
-            startAt: at(newStartS),
-            postponedFromStartAt: at(0),
-          };
+      // 0.13.34 (B25a, no funding gate): every postpone is an admin's move with its new start.
+      return {
+        ...base(seq, atS),
+        type: "postponed",
+        startAt: at(newStartS),
+        postponedFromStartAt: at(0),
+      };
     },
     lobby(seq, atS, overrides = {}) {
       return { ...base(seq, atS), type: "lobby", ...lobbyFields(seq, atS), ...overrides };

@@ -362,7 +362,9 @@ type Finished =
 
 /** What a finished row is, from the server's status first, then its outcome. */
 export function finishedOf(row: Row): Finished {
-  if (row.status === "CANCELLED") return { kind: "cancelled" };
+  // A drop the funding gate postponed before 0.13.34 (it never started; every entry came back): read as the result
+  // reads it, a cancel with its refund (the owner, 28 Nov 2026), never lost. Every postpone since is a new start.
+  if (row.status === "CANCELLED" || row.status === "POSTPONED") return { kind: "cancelled" };
   if (row.status === "NO_WINNER") return { kind: "noWinner" };
   if (row.outcome?.won && WON_PRIZE.has(row.status)) {
     const claim = row.outcome.claimStatus;

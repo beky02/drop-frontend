@@ -25,13 +25,12 @@ describe("roomExit (F28a AC2)", () => {
     expect(roomExit({ ...base, status: "SCHEDULED" })).toBe("/drop/wait/?code=DR-7K2Q9");
   });
 
-  it("over or cancelled, by status or by the end event: the result; postponed: Detail", () => {
-    for (const status of ["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED"] as const) {
+  it("over or cancelled, by status or by the end event: the result; an old POSTPONED drop too (its refund, as the waiting room sends it; F59 review D1)", () => {
+    for (const status of ["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED", "POSTPONED"] as const) {
       expect(roomExit({ ...base, status })).toBe("/drop/result/?code=DR-7K2Q9");
     }
     expect(roomExit({ ...base, end: "closed" })).toBe("/drop/result/?code=DR-7K2Q9");
     expect(roomExit({ ...base, end: "cancelled" })).toBe("/drop/result/?code=DR-7K2Q9");
-    expect(roomExit({ ...base, end: "postponed" })).toBe("/drop/?code=DR-7K2Q9");
   });
 
   it("an ended drop wins over not being joined (the result is public)", () => {

@@ -397,6 +397,17 @@ V2 task, whose plan gate takes or leaves them:
 - [ ] F28 or F29: if F23 kept `get("id")` in the V1 waiting room or live room (F21 hadn't merged), move them onto
   `useDropId()`.
 
+### From F59 (sync 0.13.34, merged 4325b31, 3 Dec 2026)
+- [x] (done 3 Dec, 14:32 EAT: main 3358e10, 40 passed, none skipped, on battery with `caffeinate -i`) **One full `pnpm smoke` on main with `SMOKE_ADMIN_TOKENS`, on AC power, under `smoke.lock`.** F59's smoke wasn't
+  re-run on its final build: run 5 timed out when the Mac slept on battery. Do it before the next push.
+- [ ] Small fix (money copy): My drops' "Cancelled · refunded" chip shows even when ETB 0 came back (F59 M3). Say
+  "refunded" only with a refund above 0.
+- [ ] Old funding-gate POSTPONED drops (staging only: B25a means production never makes them) now read "Cancelled ·
+  refunded" in My drops (was "Ended"), and Detail still says "postponed". No copy work unless the owner wants it:
+  they're test data.
+- [ ] The owner: PRD §9 still describes the funding gate (B25a removed it, O6). The PRD needs the owner's OK to edit.
+- [ ] Comments: `packages/api/src/queries/join.ts:12` and `e2e/result.ts:156` still mention the gate.
+
 ### From the staging walk-through (the owner and the PM, 2 Dec 2026)
 - [x] (fixed 816d15c, 3 Dec) Small fix (the owner: after the live test): Detail's players line says "1 players"; `dropDetail.players` (en) has no
   plural (`dropCard.players` has); Detail passes a formatted string (`detail-stage.tsx:128`), so ICU can't choose.

@@ -1,6 +1,6 @@
-// Where the waiting room sends the user once the drop isn't waiting for its start any more (F07a D3). F29b D2: a
-// postpone without a new start (the funding gate, before B25) goes to the result, which shows the refund; a V2 postpone
-// (`moved`, a new start) ends nothing and stays. Every link by the drop's code when it has one (D2a).
+// Where the waiting room sends the user once the drop isn't waiting for its start any more (F07a D3). A postpone
+// (`moved`, a new start; 0.13.34: always, no funding gate) ends nothing and stays; a drop the gate postponed before it
+// reads POSTPONED and goes to the result, which shows its refund. Every link by the drop's code when it has one (D2a).
 import type { Schemas } from "@drop/api";
 import type { DropEnd, Snapshot } from "@drop/live";
 import { dropHref } from "../../lib/links";
@@ -8,7 +8,7 @@ import { dropHref } from "../../lib/links";
 export interface WaitingDrop {
   /** The socket's status when it has a snapshot, else `GET /drops/{id}`'s; `null` before either answered. */
   status: Snapshot["status"] | Schemas["DropStatus"] | null;
-  /** The socket's `closed`, `cancelled` or `postponed`, which decides before the status it may not have moved yet. */
+  /** The socket's `closed` or `cancelled`, which decides before the status it may not have moved yet. */
   end: DropEnd | null;
 }
 
@@ -21,7 +21,6 @@ export function waitLeaveFor(
   switch (end?.type) {
     case "closed":
     case "cancelled":
-    case "postponed":
       return result;
   }
   switch (status) {
