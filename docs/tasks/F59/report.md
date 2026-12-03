@@ -6,10 +6,11 @@
   requires `startAt` and `postponedFromStartAt`; POSTPONED is no longer produced, old drops keep it; B25a's five
   pendings gone from `implemented.gen.ts`).
 - **`packages/live`:** `DropEnd = Closed | Cancelled`; a `postponed` always moves the start (`moved`), in the room and
-  outside it; one without a start (an older server's gate, e.g. staging before its redeploy) is ignored, never an end
-  (plan D1). The testing sample's new start is required.
-- **Readers:** the waiting room (`features/wait/leave-for.ts`), the room (`features/live/room-access.ts`, POSTPONED
-  status only) and the live provider (`lib/live.tsx`, F57's file: the onEnd line) drop the gate's branch; My drops
+  outside it; one without a start (an older server's gate, e.g. staging before its redeploy) is never an end: in the
+  room a gap (one `sub`, that server's POSTPONED snapshot decides: review L1), outside it ignored (plan D1). The
+  testing sample's new start is required; `END_STATUS` is typed against `DropEnd`.
+- **Readers:** the waiting room (`features/wait/leave-for.ts`), the room (`features/live/room-access.ts`: an old
+  POSTPONED drop → the result, as the waiting room; review D1) and the live provider (`lib/live.tsx`, F57's file: the onEnd line) drop the gate's branch; My drops
   reads an old POSTPONED drop as a cancel with what came back (`my-drops-screen.tsx`), as the result does (plan D2).
 - **Marks:** `scripts/sync-contracts.test.mjs` pins B25a's pendings gone (B21h, B23f, B25c, B26c stay).
 - **Not done:** copy (none promises a postpone or refund for too few players: plan D4); "the results list" (no V2
@@ -26,7 +27,13 @@
 | `wait-room.test.tsx` "a postpone… never sends the waiting room to the result, and nothing re-reads the wallet" | the gate's ending back | red |
 | `room.test.tsx` "a postpone is never an end…: the room sends no one to the result or Detail" | the gate's ending back | red |
 | `live.test.tsx` "a postpone ends nothing…: no ended refetch…" | the gate's ending back | red |
-| `my-drops.test.tsx` "a drop the funding gate postponed…: as a cancel…, never lost" | main's code (read as lost) | red |
+| `my-drops.test.tsx` "a drop the funding gate postponed…: as a cancel, its chip and its refunds, never ended or lost" | main's code (read as lost); after review Q2 also the POSTPONED mapping removed: the chip, the refunds link and "no Ended" each fail | red |
+| **Review fixes** | | |
+| `drop-state.test.ts` "a postponed without a new start (an older server's gate) in the room: gap…" (L1) | the first fix's "ignored" | red: `ignored` ≠ `gap` |
+| `client.test.ts` "postponed moves the room's start…; an older server's without a start: one sub, its snapshot decides" (L1, L2: no validator) | the first fix's "ignored" | red: subs 1 ≠ 2 |
+| `room-access.test.ts` "over or cancelled… an old POSTPONED drop too" and `room.test.tsx` "opened on a drop the funding gate postponed… → the result" (D1) | the old Detail branch | red |
+| `wait-room.test.tsx`, `live.test.tsx`, `client.test.ts` onEnd: "the move arrived" (Q3) | every postpone dropped (`newStartOf` always null) | red, 3 (and the F29b moved test) |
+| `view.ts` `END_STATUS satisfies Record<DropEnd["type"], …>` (C3) | the `postponed` key put back | typecheck red: 1 error |
 
 ## Automated gate (lean)
 | check | result |
@@ -35,3 +42,67 @@
 | `pnpm check` | PASS |
 | `pnpm build` + `pnpm size` | PASS: the largest route 284.79 kB gzipped |
 | `pnpm build:mock` + e2e (wait-room, live-room, my-drops, detail, connection-room, connection-screens) | PASS, 212 |
+
+## Self-review
+- Server is right: no postpone shows an end, a refund or a wallet change; an older server's gate postpone is decided by
+  that server's snapshot (room) or REST's status (outside), never by the client.
+- Money: no amount computed; My drops' cancel card reads the row's `outcome.refundedSantim` only (and hides it with no
+  bids, the approved pending rule); no copy changed.
+- Clock: the countdown moves only to a `postponed`'s own `startAt`; a message without one changes no start.
+- Idempotency, static export, boundaries, privacy: untouched.
+- Async tests: each postpone test now also asserts the move arrived (review Q3), so none passes on a dropped message.
+- Docs: the live README, view.ts, wait-screen and the tests' wording no longer describe the gate's end.
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 sync 0.13.34, `--check` clean, types compile | MET | `pnpm contract:sync --check` clean; `pnpm check` PASS; the marks pin |
+| 2 a postpone always moves the countdown; nothing reads one as stopped/refunded; old POSTPONED drops render | MET | the drop-state, client, wait-room, room, live, room-access, leave-for, my-drops and result tests above; "the results list": no V2 screen reads `status=results` (D3, confirmed by spec-verifier) |
+| 3 real-backend smoke | see "Real-backend smoke" | |
+| 4 `pnpm verify` green, no BLOCKER/MAJOR open | see "Final gate" | L1 (the only MAJOR) fixed in 862da23b |
+
+## Screens
+| frame | state | am | en | matches? |
+|---|---|---|---|---|
+| V2MyDrops | Finished: an old POSTPONED drop as the cancelled card | — | — | the existing cancelled card (no bids: the chip alone and the refunds link), checked by design-match against the board's refund row; no new screenshot state (design-match D2: the existing no-bids cancel state) |
+| V2Waiting | moved (unchanged) | ✓ | ✓ | `wait-postponed-*` unchanged |
+| V2Result | POSTPONED (unchanged) | ✓ | ✓ | `result-postponed-*` unchanged |
+
+## Review findings
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| L1 | live-clock | MAJOR | an older server's gate postpone ignored in the room: the held SCHEDULED outranks REST, the countdown holds at 0:00 and the refund isn't re-read until a chance resubscribe | fixed in 862da23b: a gap in the room (one sub; the POSTPONED snapshot decides: the result, the refund re-read via onSnapshot); ignored outside (no snapshot there); red first |
+| L2 | live-clock (quality Q1) | MINOR | the client's gate case ran with the validator, which drops the frame before drop-state | fixed in 862da23b: no validator for that case; asserts no console error |
+| D1 | design-match (contract, money noted) | MINOR | the room sent an old POSTPONED drop to Detail ("postponed"), the waiting room to the result ("cancelled · refunded") | fixed in 862da23b: the room sends it to the result too. Detail's own POSTPONED line and badge stay (copy: the owner's) |
+| Q2 | quality (spec S1, money M2) | MINOR | My drops' F59 test: `/^Lost/` can't fail; "what came back" unasserted | fixed in 862da23b: no Ended/See the result, the refunds link, no amount line |
+| Q3 | quality | MINOR | the postpone tests only assert that nothing happened | fixed in 862da23b: each asserts the move arrived |
+| C3 | contract (live-clock L4, quality Q4) | MINOR | `END_STATUS.postponed` unreachable, untyped | fixed in 862da23b: removed, `satisfies Record<DropEnd["type"], …>` |
+| C1, C4, Q4 | contract, quality, live-clock L4 | MINOR | stale gate wording (wait-screen, live README, view.ts, leave-for.test header and duplicate, ws-types.test, result-view, cta) | fixed in 862da23b. Left: `lib/live.tsx` lines 6/39/83 (F57's file: reword at the F57 merge, quality Q5), `packages/api/src/queries/join.ts:12` (F57's area) and `e2e/result.ts:156` (outside owns): follow-up |
+| C5, L3 | contract, live-clock | MINOR | 0.13.34's `postponed` says "Refetch GET /drops/{id}/me"; nothing re-reads it on a move | rejected: `MyDropState` holds nothing a move changes (entries carry over, nothing refunded), main never read it for a V2 move, and the owner's "API calls only when needed" (2 Dec); the wait-screen comment now says so |
+| M1 | money | MINOR | the ignored gate postpone dropped the old money re-read | fixed by L1 (the POSTPONED snapshot's onSnapshot re-reads `me` and the wallet) |
+| M3 | money | MINOR | "Cancelled · refunded" shows even when `refundedSantim` is 0 (a free-entry gate drop) | follow-up for the PM: the chip copy is the owner's (as CANCELLED since F30b) |
+| D2 | design-match | MINOR | no screenshot of the chip-alone card for an old POSTPONED row | accepted: the existing no-bids cancel state; the unit test pins chip, link and no amount |
+| S2 | spec | MINOR | spec status `planned` | fixed: `verifying` |
+| S3 | spec | MINOR | report sections missing; D1/D4 not listed for the PM | fixed: this report, "For the PM" below |
+| S4 | spec | MINOR | My drops' look changes for old POSTPONED drops ("Ended" → "Cancelled · refunded") | for the PM to confirm (plan D2): the result's cancel view, the owner 28 Nov |
+| S5 | spec | MINOR | the spec says "B26c 4"; it's 3 | noted: the pin checks the tasks left, not counts; the spec line is the lead's |
+
+Notes: quality Q5 — the F57 merge has one conflict hunk in `lib/live.tsx` (F59's onEnd line); resolve as
+`if (end.type === "cancelled") refetchEnded(dropId); else if (end.type === "closed" && joined.has(dropId)) refetch(dropId, "closed");`
+(taking F57's side unchanged fails the typecheck), then re-run `lib/live.test.tsx`.
+
+## For the PM / owner
+- **D1, staging:** until staging runs 0.13.34, a drop its funding gate postpones is handled as before for a joined
+  user in the waiting room (that server's snapshot sends them to the result and re-reads the refund, after one
+  resubscribe); outside the room REST's POSTPONED rules. No owner call is needed now that L1 is fixed.
+- **D2 / S4:** My drops shows old POSTPONED drops as "Cancelled · refunded" (was "Ended"), as the result does.
+- **D4:** PRD §9 still describes the gate ("no one is charged" when too few join): PRD drift for the owner's docs.
+- **M3:** "Cancelled · refunded" with ETB 0 back (a free-entry drop): copy, the owner's.
+- **Detail:** an old POSTPONED drop's Detail still says "This drop has been postponed." with a "Postponed" badge:
+  copy, the owner's (no route lands there now but a direct link).
+
+## Gaps
+- The red proof of the marks pin ran in memory against 0.13.32 (writing to `contracts/` is protected).
+- An older server's gate postpone can't be produced by drop-backend 0.13.34; L1's path is proven by the client test
+  with the fake server, not on a real backend.
+
