@@ -1,7 +1,7 @@
 ---
 id: F58
 title: "Phone Back closes Detail's sheets (join, bid prices, share) instead of leaving Detail"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the owner, 3 Dec 2026; lane B has F54
 depends_on: []
 frames: ["V2Detail", "V2Join"]
@@ -9,13 +9,15 @@ touches_money: true # the join sheet: closing it must never lose or repeat a joi
 touches_live: false
 touches_ui: true # no new copy; what Back does
 touches_api: false
-touches_security: false
+touches_security: true # lib/back.tsx's history helpers (the lead, at the plan: F40's SEC1/SEC2 were there)
 owns:
   - apps/miniapp/src/features/drop/drop-detail.tsx # setSheet, goOn
   - apps/miniapp/src/features/drop/drop-detail.test.tsx # F54 also touches this file (tests only): merge main first
   - apps/miniapp/src/lib/back.tsx # dropSheetFromUrl, if its job changes
   - apps/miniapp/src/lib/back.test.tsx
   - e2e/back*.spec.ts # the real browser's Back
+  - apps/miniapp/src/features/drop/detail-sheet-back.test.tsx # new: Detail with Back driving the URL (the plan: kept apart from F54's edits)
+  - apps/miniapp/src/features/share/share.test.tsx # its "opens the sheet" check read router.replace (a test edit only)
   - docs/tasks/F58/**
 ---
 # F58 — Phone Back closes Detail's sheets
@@ -55,7 +57,8 @@ Out:
 1. A Playwright test in a real browser (mock build, en): Home card → Join → the sheet → `page.goBack()` → Detail with no
    sheet → `page.goBack()` → Home. The same from Detail's own Join button, and for bid prices and share.
 2. ✕ then Back leaves Detail in one step; join → You're in → Back → Detail without the sheet.
-3. Unit tests: the Q6 reset when Back closes the join sheet; a join in flight keeps its key across a Back and a reopen.
+3. Unit tests: the Q6 reset (and the refusal cleared) when Back closes the join sheet; a join in flight keeps its key
+   across a Back and a reopen; a 201 after Back closed the sheet still leaves Detail under You're in.
 4. Each test seen failing first; `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: quality, spec, money,
    design-match.
 
