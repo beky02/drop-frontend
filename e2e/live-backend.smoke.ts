@@ -180,6 +180,20 @@ async function roomGate(ticketUrl: string): Promise<string | null> {
 }
 
 /**
+ * The account's ticket for the smoke's own socket. drop-backend allows about 30 a minute per user, and since F60 the
+ * account's screens (Home's and Drops' live cards, signed in) take theirs too: a 429 waits its Retry-After and asks
+ * again, at most four times, never a different answer.
+ */
+async function liveTicket(request: APIRequestContext) {
+  for (let attempt = 0; ; attempt += 1) {
+    const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
+    if (ticket.status() !== 429 || attempt === 4) return ticket;
+    const wait = Number(ticket.headers()["retry-after"] ?? "5");
+    await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(wait, 1), 20) * 1000));
+  }
+}
+
+/**
  * The drop as drop-backend's gateway sends it (F44, plan D7): a ticket, a `sub`, its snapshot, over the smoke's own
  * wss: socket (Node trusts the dev CA: e2e/smoke-dev-ca.setup.ts). What the room shows is compared with it. A close, an
  * `error` or a `lobby` (not registered) rejects at once, saying which (review C1, L6).
@@ -188,7 +202,7 @@ async function serverSnapshot(
   request: APIRequestContext,
   dropId: string,
 ): Promise<Snapshot & { arrivedAtMs: number }> {
-  const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
+  const ticket = await liveTicket(request);
   expect(ticket.status(), await ticket.text()).toBe(200);
   const { url } = (await ticket.json()) as { url: string };
   return new Promise((resolve, reject) => {
@@ -230,7 +244,7 @@ async function serverSnapshot(
 
 /** The gateway's lobby for a drop the account isn't in (F52: Detail before the live join). One ticket, one sub. */
 async function serverLobby(request: APIRequestContext, dropId: string) {
-  const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
+  const ticket = await liveTicket(request);
   expect(ticket.status(), await ticket.text()).toBe(200);
   const { url } = (await ticket.json()) as { url: string };
   return new Promise<Lobby>((resolve, reject) => {
