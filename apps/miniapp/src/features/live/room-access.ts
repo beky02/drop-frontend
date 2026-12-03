@@ -16,7 +16,15 @@ export interface RoomAccessInput {
   readonly drop: { id: string; code?: string | null };
 }
 
-const OVER = new Set<Snapshot["status"]>(["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED"]);
+// POSTPONED: a drop the funding gate stopped before 0.13.34 (it never starts): the result, its refund, as the waiting
+// room sends it (F59 review D1).
+const OVER = new Set<Snapshot["status"]>([
+  "CLOSED",
+  "AWARDED",
+  "NO_WINNER",
+  "CANCELLED",
+  "POSTPONED",
+]);
 
 /** Where the room sends the user, or null: the room is theirs (or the answer that decides hasn't come yet). */
 export function roomExit({
@@ -27,8 +35,6 @@ export function roomExit({
   drop,
 }: RoomAccessInput): string | null {
   if (end === "closed" || end === "cancelled") return dropHref("/drop/result", drop);
-  // A drop the funding gate postponed before 0.13.34: its Detail (it never starts).
-  if (status === "POSTPONED") return dropHref("/drop", drop);
   if (status !== null && OVER.has(status)) return dropHref("/drop/result", drop);
   if (status === "SCHEDULED") return dropHref("/drop/wait", drop);
   if (notJoined) {

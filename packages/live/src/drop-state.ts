@@ -333,7 +333,10 @@ export function applyMessage(
     case "postponed": {
       // A new start (ADR-F12; 0.13.34: always): the drop stays SCHEDULED, entries carry over, nothing ends.
       const startAt = newStartOf(message);
-      if (startAt === null) return result(state, "ignored");
+      // None: an older server's funding gate (before 0.13.34). Not a move and not an end here: the snapshot
+      // decides (one `sub`; that server's says POSTPONED), or the held SCHEDULED would outrank REST and count to
+      // 0:00 (review L1).
+      if (startAt === null) return result(state, "gap");
       return applied({ ...state, snapshot: { ...base, startAt }, moved: message });
     }
     default:
@@ -355,6 +358,8 @@ function outsideRoom(
     case "cancelled":
       return applied({ ...state, end: message });
     case "postponed":
+      // Without a new start (an older server's gate): ignored, never a gap here (a lifecycle sub gets no snapshot);
+      // REST's status rules outside the room.
       return newStartOf(message) === null
         ? result(state, "ignored")
         : applied({ ...state, moved: message });

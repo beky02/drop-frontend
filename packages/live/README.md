@@ -10,7 +10,7 @@ fresh that is, and keeps the server-clock offset for countdowns. The server is a
 const live = createLiveClient({
   api,
   onSnapshot: (dropId, snapshot, you) => you === null && refetchMyState(dropId), // throttled per drop
-  onEnd: (dropId, end) => end.type !== "closed" && refetchMyState(dropId), // cancelled / postponed: money moved
+  onEnd: (dropId, end) => end.type === "cancelled" && refetchMyState(dropId), // a cancel: money moved
   onTicketError: (problem) => console.warn(problem.code), // the session layer owns a refusal
 });
 <LiveProvider client={live}>…</LiveProvider>
@@ -26,7 +26,7 @@ const left = now === null ? null : remainingMs(now);
 
 | Field | From | Notes |
 | --- | --- | --- |
-| `status` | `snapshot.status`, moved by `started`/`paused`/`resumed`/`closed`/`cancelled`/`postponed` | `null` until the first snapshot; `closed` sets `CLOSED`, `postponed` `POSTPONED` (0.5.0: final, before the start) |
+| `status` | `snapshot.status`, moved by `started`/`paused`/`resumed`/`closed`/`cancelled` | `null` until the first snapshot; `closed` sets `CLOSED`. A `postponed` keeps SCHEDULED (0.13.34: always a new start); only a drop the funding gate stopped before 0.13.34 reads `POSTPONED`, from its snapshot |
 | `snapshot` | the latest `snapshot` with every applied event folded in | `seq` is the last applied bid's; `recentBids` newest first, 20 at most; `leaderPhoneMask` is the newest bid's `phoneMask` as sent, only when its bidder is the leader (null = "number hidden"). While a gap resyncs, newer bids still move `deadlineAt`, `leaderHandle` and `bidCount` (their rows wait for the snapshot) |
 | `you` | `you` events only | `null` after every resubscribe (first `sub`, a gap, a new socket) until the next `you` — it may be out of date (contract request 005); `onSnapshot` lets the app refetch `GET /drops/{id}/me` and `GET /wallet` meanwhile. `isLeader` reads `false` once a bid newer than that `you` is known (a leader can't bid again, so it was someone else's); it turns `true` only from a `you` |
 | `connection` | the client | `connecting` (no snapshot yet), `live` (a message within 3 s and an offset), `stale` (data shown, nothing for 3 s → C10, bid button `off`), `offline` (the device says so, or no data yet and the last attempt failed on the network → G3) |
@@ -34,7 +34,7 @@ const left = now === null ? null : remainingMs(now);
 | `phase` | `phaseIndex`/`resetS`/`nextPhaseAt` | `{ index, count, resetS, nextAt }`; moved on at `nextAt` on the server's clock (one timer), the next boundary from core-ts; never back (a bid sent before a boundary can arrive after it); the same object while unchanged |
 | `phaseSoon` | `phase.soon` | `{ index, at, resetS }` while still ahead (C6's banner) |
 | `pause` | `paused` | its `serverTime` is the pause time; `null` for a PAUSED snapshot (no pause time in the contract, 005) |
-| `end` | `closed` / `cancelled` / `postponed` (`DropEnd`) | the event itself; on `cancelled` and `postponed` refetch `GET /drops/{id}/me` and the wallet (no `you` follows) |
+| `end` | `closed` / `cancelled` (`DropEnd`) | the event itself; on `cancelled` refetch `GET /drops/{id}/me` and the wallet (no `you` follows). A postpone is `moved`, never an end; one without a new start (an older server's gate) is a gap in the room (the snapshot decides) and ignored outside it |
 | `remainingMs(clientNowMs)` | core-ts `remainingMs` with the offset | frozen at the pause while PAUSED, `0` once ended, `null` with nothing to count (before the start, no offset, a PAUSED snapshot); the same function while the snapshot, pause and offset are |
 
 **Asking again (F07a):** `useLiveResync(dropId)` returns `() => client.resync(dropId)`: one more `sub` on the open
@@ -79,7 +79,7 @@ messages and connection changes, never on a tick or an unchanged pong.
   hidden for **30 s** closes its socket (F05b D5); visible again → a new ticket, socket and `sub` (C10 for about a
   second meanwhile).
 - **Callbacks:** `onSnapshot(dropId, snapshot, you)` after each snapshot (`you`: one that came after the `sub`, else
-  null); `onEnd(dropId, end)` once per new end (`closed`/`cancelled`/`postponed`, not again on a repeat);
+  null); `onEnd(dropId, end)` once per new end (`closed`/`cancelled`, not again on a repeat);
   `onTicketError(problem)` for a ticket attempt that got an answer and no ticket (never a network failure). A callback
   that throws is logged by its error's name only.
 - **Lifecycle:** the first listener of a drop opens its channel (and the socket); `unsub` goes 1 s after the last one

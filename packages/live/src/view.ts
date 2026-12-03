@@ -54,7 +54,7 @@ export interface LiveDrop {
   readonly phaseSoon: PhaseAnnouncement | null;
   /** The current pause's `paused` event (`serverTime` = the pause time); null if none or not known (005). */
   readonly pause: Paused | null;
-  /** The `closed`, `cancelled` or `postponed` event, once received. */
+  /** The `closed` or `cancelled` event, once received (0.13.34: a postpone ends nothing). */
   readonly end: DropEnd | null;
   /** The client stopped following this drop for good (F05g), or waits for a session. */
   readonly stopped: Stopped;
@@ -81,7 +81,10 @@ const samePauseTime = (pause: Paused, pausedAt: string | null) =>
   pausedAt === null || Date.parse(pausedAt) === Date.parse(pause.pausedAt ?? pause.serverTime);
 
 /** The status an end outside the room leaves (the lobby's own status stays LIVE): review L4. */
-const END_STATUS = { closed: "CLOSED", cancelled: "CANCELLED", postponed: "POSTPONED" } as const;
+const END_STATUS = { closed: "CLOSED", cancelled: "CANCELLED" } as const satisfies Record<
+  DropEnd["type"],
+  Snapshot["status"]
+>;
 
 /**
  * When a PAUSED drop's clock stopped (server time, ms): the snapshot's `pausedAt` (0.6.0: set only while PAUSED), else

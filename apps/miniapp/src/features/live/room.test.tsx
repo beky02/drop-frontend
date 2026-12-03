@@ -795,7 +795,7 @@ describe("the live room from the server's state (F06a)", () => {
         expect.stringMatching(/^\/drop\/(result\/)?\?code=/),
       );
     });
-    it("opened on a postponed drop → its detail", async () => {
+    it("opened on a drop the funding gate postponed (before 0.13.34) → the result, its refund (as the waiting room; F59 review D1)", async () => {
       world();
       serve(fake, DROP, [
         story.snapshot(0, AT, {
@@ -808,7 +808,7 @@ describe("the live room from the server's state (F06a)", () => {
       ]);
       await open();
       expect(navigation.replace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/drop\/\?code=[^&]+$/),
+        expect.stringMatching(/^\/drop\/result\/\?code=[^&]+$/),
       );
     });
     it("not started yet → the waiting room", async () => {

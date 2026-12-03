@@ -104,7 +104,7 @@ const ENDED: ReadonlySet<Schemas["DropStatus"]> = new Set([
   "FULFILLED",
   "FORFEITED",
   "CANCELLED",
-  // Final until B25 (then a postponed drop stays SCHEDULED): its result says postponed.
+  // Old drops only (the funding gate, before 0.13.34; a postpone now stays SCHEDULED): final, its result says so.
   "POSTPONED",
 ]);
 

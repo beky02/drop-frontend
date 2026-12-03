@@ -228,9 +228,12 @@ describe("events", () => {
     expect(old.state.end).toBeNull();
   });
 
-  it.each(["in the room", "outside it"])(
-    "a postponed without a new start (an older server's gate) is ignored %s: never an end, never a start it hasn't got",
-    (where) => {
+  it.each([
+    ["in the room", "gap"],
+    ["outside it", "ignored"],
+  ] as const)(
+    "a postponed without a new start (an older server's gate) %s: %s — never an end, never a start it hasn't got (in the room the snapshot decides: F59 review L1)",
+    (where, outcome) => {
       const scheduled = applyMessage(
         emptyState(DROP),
         story.snapshot(0, -2000, { status: "SCHEDULED", startedAt: null, deadlineAt: null }),
@@ -240,8 +243,9 @@ describe("events", () => {
       delete gate.startAt;
       delete gate.postponedFromStartAt;
       const after = applyMessage(before, gate as unknown as Parameters<typeof applyMessage>[1]);
-      expect(after.outcome).toBe("ignored");
+      expect(after.outcome).toBe(outcome);
       expect(after.state.end).toBeNull();
+      expect(after.state.moved).toBeNull();
       expect(after.state.snapshot?.status ?? null).toBe(before.snapshot?.status ?? null);
       expect(after.state.snapshot?.startAt ?? null).toBe(before.snapshot?.startAt ?? null);
     },

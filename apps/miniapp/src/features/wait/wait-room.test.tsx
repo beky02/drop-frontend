@@ -651,9 +651,10 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     const wallet = reads("GET /wallet");
     fake.push(story.postponed(0, nowS(), 2 * 3600)); // two hours later
     await run(3000); // past the live provider's spread re-reads (contract 0.6.0)
+    expect(document.querySelector("[data-moved]")).not.toBeNull(); // the move arrived (review Q3)
     expect(navigation.replace).not.toHaveBeenCalledWith(`/drop/result/?code=${CODE}`);
     expect(document.querySelector("[data-waiting]")).not.toBeNull();
-    // No money moved: the wallet isn't read again (0.13.34's postponed: refetch the user's state only).
+    // No money moved: the wallet isn't read again (0.13.34's postponed: entries carry over, nothing refunded).
     expect(reads("GET /wallet")).toBe(wallet);
   });
 

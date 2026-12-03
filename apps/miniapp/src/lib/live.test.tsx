@@ -256,6 +256,7 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     const view = follow(live);
     await run(1000);
     expect(view().status).toBe("SCHEDULED");
+    expect(view().moved?.startAt).toBe(upcoming.at(7200)); // the move arrived (review Q3)
     expect(view().end).toBeNull();
     // The snapshot's own refetch only (005): no second one at once for an end that didn't happen.
     expect(calls(refetch, at, DROP)).toEqual([0]);

@@ -95,8 +95,8 @@ const server = {
     finalHash: "9f2c4e",
   },
   cancelled: { ...base(3413, 2230), type: "cancelled", reason: "Supplier could not deliver" },
-  // 0.5.0: the funding gate found too few registrations (sent before the start: no bids, seq 0).
-  // 0.13.0 (B25): moved a day later; still SCHEDULED, nothing refunded.
+  // 0.13.0 (B25; 0.13.34: always, no funding gate): moved a day later, before the start (no bids, seq 0); still
+  // SCHEDULED, nothing refunded.
   postponed: {
     ...base(0, -1800),
     type: "postponed",

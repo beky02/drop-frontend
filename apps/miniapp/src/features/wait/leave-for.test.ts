@@ -1,5 +1,5 @@
-// Where the waiting room sends the user once the drop isn't waiting any more (F07a D3; F29b D2: a postpone without a new
-// start goes to the result's refund; every link by the drop's code when it has one).
+// Where the waiting room sends the user once the drop isn't waiting any more (F07a D3; F59: a drop the funding gate
+// stopped before 0.13.34, POSTPONED, goes to the result's refund; every link by the drop's code when it has one).
 import { dropCode } from "@drop/api/mocks";
 import type { DropEnd } from "@drop/live";
 import { describe, expect, it } from "vitest";
@@ -39,10 +39,6 @@ describe("waitLeaveFor", () => {
   });
 
   it("an end event decides before the status it may not have moved yet", () => {
-    // A drop the funding gate postponed before 0.13.34: the result, which shows its refund (the owner, 28 Nov 2026).
-    expect(waitLeaveFor({ status: "POSTPONED", end: null }, DROP)).toBe(
-      "/drop/result/?code=DR-4P7ZK",
-    );
     expect(waitLeaveFor({ status: "SCHEDULED", end: end("cancelled") }, DROP)).toBe(
       "/drop/result/?code=DR-4P7ZK",
     );
