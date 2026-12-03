@@ -1,7 +1,7 @@
 ---
 id: F63
 title: "Stay signed in between launches (phase 1): the refresh token kept on the phone, one silent refresh per launch, safe across tabs"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # next in lane A, before F62 (the PM, 3 Dec 2026; F60 was superseded)
 depends_on: []
 frames: ["V2Auth"]
@@ -18,6 +18,11 @@ owns:
   - e2e/auth*.spec.ts
   - e2e/live-backend.smoke.ts # one step: a new page in the same browser is still signed in
   - docs/tasks/F63/**
+  # the lead, at the plan (3 Dec 2026): the "never localStorage" rule's other homes, and the mock's refresh
+  - packages/config/eslint.mjs # the localStorage rule: an exception for the session
+  - apps/miniapp/src/lib/README.md
+  - e2e/session.spec.ts
+  - packages/api/src/mocks/areas/auth/handlers.ts # a new page's mock refreshes a kept token
 ---
 # F63 — Stay signed in between launches
 
