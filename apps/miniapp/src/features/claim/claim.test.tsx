@@ -3,7 +3,8 @@
 // kept after no answer for the same details. "Change name or phone" shows only while `detailsEditable`. H6's photo switch
 // shows the server's value after the PUT. Each page sends a claim in another status to its own page (plan D1). The full
 // own number shows on H4 and H5 only (rule 9).
-import { queryKeys, type ApiClient, type Schemas } from "@drop/api";
+import { AWARD_STALE_MS, queryKeys, type ApiClient, type Schemas } from "@drop/api";
+import { focusManager } from "@tanstack/react-query";
 import { createMockApi, FIXTURE_IDS, OWN_PHONE } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen } from "@testing-library/react";
@@ -51,7 +52,10 @@ beforeEach(() => {
   replace.mockReset();
   push.mockReset();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  focusManager.setFocused(undefined);
+  vi.useRealTimers();
+});
 
 const SCREENS = {
   "/claim": ConfirmScreen,
@@ -376,16 +380,23 @@ describe("H6: the timeline and the number (rule 9; plan D8)", () => {
     expect(screen.getByText("Selam Tesfaye · +251 9•• ••• •42")).toBeInTheDocument();
   });
 
-  it("the timeline moves when the team changes the claim: H6 asks again every 30 s (06-acceptance §5; F36)", async () => {
+  it("H6 polls nothing; the timeline shows the team's change the next time the page opens (the owner, 3 Dec 2026: 'On open only'; 06-acceptance §5, F36, F57b)", async () => {
     const page = await open("/claim/status", confirmed("CALLING"));
     const current = () =>
       screen
         .getAllByRole("listitem")
         .findIndex((step) => step.getAttribute("aria-current") === "step");
+    const awardReads = () =>
+      page.mock.log.filter((entry) => entry.op === "GET /awards/{dropId}").length;
     expect(current()).toBe(1); // Our team will call you
+    const reads = awardReads();
     page.claim().status = "DELIVERY_AGREED"; // the team, in admin
-    await run(30_000);
-    await run(300); // the re-read's answer
+    await run(5 * 60_000); // open for five minutes: no interval
+    expect(awardReads()).toBe(reads);
+    expect(current()).toBe(1);
+    page.remount(); // opened again, past the claim's 2-minute lifetime
+    await run(300);
+    expect(awardReads()).toBe(reads + 1);
     expect(current()).toBe(2); // Delivery arranged
   });
 
@@ -484,12 +495,21 @@ describe("review fixes (F32b)", () => {
     });
     fireEvent.click(confirm());
     await run(3000);
-    // The call desk moves the claim on and back while H4 stays open (the 30 s poll reads each): the status it was sent
-    // from is the status again, but the action is settled.
+    // The call desk moves the claim on and back while H4 stays open, each read on a return to the app past the claim's
+    // 2-minute lifetime (no poll since F57b): the status it was sent from is the status again, but the action is settled.
+    const backPastLifetime = async () => {
+      await run(AWARD_STALE_MS + 1_000);
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await run(300);
+    };
     page.claim().status = "CALLING";
-    await run(30_000);
+    await backPastLifetime();
     page.claim().status = "UNREACHABLE";
-    await run(30_000);
+    await backPastLifetime();
+    focusManager.setFocused(undefined);
     page.mock.handlers.shift();
     fireEvent.click(confirm());
     await run(600);

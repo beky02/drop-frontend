@@ -1,13 +1,14 @@
 // F21c's drop from the URL, and F25's `?code=` links resolved through `GET /drops/by-code/{code}`.
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { Suspense, createElement, type ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { ApiError, MOCK_BASE_URL, createApiClient, type ApiClient } from "@drop/api";
+import { ApiError, MOCK_BASE_URL, createApiClient, dropQuery, type ApiClient } from "@drop/api";
 import { bootApp } from "../test/app";
 import { dropFromParams, useDropId, useV1DropId } from "./use-drop-id";
+import type { Session, SessionSnapshot } from "./session";
 
 let search = new URLSearchParams();
 const replace = vi.fn();
@@ -26,6 +27,13 @@ afterEach(() => {
   pathname = "/drop/";
 });
 afterAll(() => mock.close());
+
+/** A session that has settled (the lookup waits for it, F57b): signed out, or signed in with a token. */
+function settledSession(status: "anonymous" | "signed-in"): Session {
+  const snapshot = { status, consentRequired: false, identity: 1 } as SessionSnapshot;
+  return { subscribe: () => () => {}, getSnapshot: () => snapshot } as unknown as Session;
+}
+const anonymous = settledSession("anonymous");
 
 const ID = "0b7a1c2e-4d5f-4a6b-8c9d-0e1f2a3b4c5d";
 const at = (query: string) => {
@@ -65,7 +73,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     const { app, wrapper, byCode } = setup();
     pathname = "/drop/live/";
     at(`id=${FIXTURE_IDS.galaxy}&sheet=join`);
-    const { result, rerender } = renderHook(() => useDropId(app.api), { wrapper });
+    const { result, rerender } = renderHook(() => useDropId(app.api, anonymous), { wrapper });
     expect(result.current).toEqual({ kind: "resolving" });
     await waitFor(() =>
       expect(replace).toHaveBeenCalledWith(`/drop/live/?code=${galaxyCode()}&sheet=join`),
@@ -83,7 +91,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
       replace.mockReset();
       pathname = path;
       at(`id=${FIXTURE_IDS.galaxy}`);
-      const { result } = renderHook(() => useDropId(app.api), { wrapper });
+      const { result } = renderHook(() => useDropId(app.api, anonymous), { wrapper });
       expect(result.current).toEqual({ kind: "unavailable" });
       await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
       expect(result.current).toEqual({ kind: "unavailable" });
@@ -94,7 +102,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
   it("an old ?id= link to no drop: not found, no redirect", async () => {
     const { app, wrapper } = setup();
     at(`id=${ID}`);
-    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    const { result } = renderHook(() => useDropId(app.api, anonymous), { wrapper });
     await waitFor(() => expect(result.current).toEqual({ kind: "unavailable" }));
     expect(replace).not.toHaveBeenCalled();
   });
@@ -103,7 +111,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     const { app, wrapper } = setup();
     mock.use("drop:NETWORK", { once: true });
     at(`id=${FIXTURE_IDS.galaxy}`);
-    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    const { result } = renderHook(() => useDropId(app.api, anonymous), { wrapper });
     await waitFor(() => expect(result.current).toMatchObject({ kind: "error", offline: true }));
     act(() => (result.current as { retry: () => void }).retry());
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/drop/?code=${galaxyCode()}`));
@@ -112,7 +120,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
   it("no ?id= and no ?code= is no drop", () => {
     const { app, wrapper } = setup();
     at("sheet=join");
-    expect(renderHook(() => useDropId(app.api), { wrapper }).result.current).toEqual({
+    expect(renderHook(() => useDropId(app.api, anonymous), { wrapper }).result.current).toEqual({
       kind: "none",
     });
   });
@@ -131,7 +139,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
   ])("a ?code= %s resolves to its drop: resolving, then the id", async (_, spell) => {
     const { app, wrapper, byCode } = setup();
     at(`code=${encodeURIComponent(spell(galaxyCode()))}`);
-    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    const { result } = renderHook(() => useDropId(app.api, anonymous), { wrapper });
     expect(result.current).toEqual({ kind: "resolving" });
     await waitFor(() =>
       expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy, code: galaxyCode() }),
@@ -145,7 +153,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
   it("a ?code= no drop has is not available (404)", async () => {
     const { app, wrapper, byCode } = setup();
     at("code=DR-ZZZZZ");
-    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    const { result } = renderHook(() => useDropId(app.api, anonymous), { wrapper });
     await waitFor(() => expect(result.current).toEqual({ kind: "unavailable" }));
     expect(byCode()).toHaveLength(1);
   });
@@ -153,7 +161,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
   it("a ?code= that can't be a code is not available, with no request", () => {
     const { app, wrapper, byCode } = setup();
     at("code=DR-7KQ2");
-    expect(renderHook(() => useDropId(app.api), { wrapper }).result.current).toEqual({
+    expect(renderHook(() => useDropId(app.api, anonymous), { wrapper }).result.current).toEqual({
       kind: "unavailable",
     });
     expect(byCode()).toHaveLength(0);
@@ -163,7 +171,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     const { app, wrapper, byCode } = setup();
     mock.use("dropByCode:NETWORK", { once: true });
     at(`code=${galaxyCode()}`);
-    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    const { result } = renderHook(() => useDropId(app.api, anonymous), { wrapper });
     await waitFor(() => expect(result.current.kind).toBe("error"));
     // Offline, so the page shows G3, not the generic error (F12a Q2).
     expect(result.current).toMatchObject({ kind: "error", offline: true });
@@ -179,7 +187,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     const { app, wrapper } = setup();
     mock.use("dropByCode:FORBIDDEN", { once: true });
     at(`code=${galaxyCode()}`);
-    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    const { result } = renderHook(() => useDropId(app.api, anonymous), { wrapper });
     await waitFor(() => expect(result.current.kind).toBe("error"));
     expect(result.current).toMatchObject({ kind: "error", offline: false });
   });
@@ -201,7 +209,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
       },
     });
     at(`code=${galaxyCode()}`);
-    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    const { result } = renderHook(() => useDropId(app.api, anonymous), { wrapper });
     expect(result.current).toEqual({ kind: "resolving" });
     await waitFor(() => expect(result.current).toEqual({ kind: "unavailable" }));
     expect(byCode()).toHaveLength(0);
@@ -217,7 +225,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     const { wrapper } = setup();
     const code = galaxyCode();
     at(`code=${encodeURIComponent(` ${code.slice(3).toLowerCase()} `)}`);
-    const { result } = renderHook(() => useDropId(live.api), { wrapper });
+    const { result } = renderHook(() => useDropId(live.api, anonymous), { wrapper });
     await waitFor(() =>
       expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy, code: galaxyCode() }),
     );
@@ -230,9 +238,33 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     const live = bootApp();
     const { wrapper } = setup();
     at("code=0911234567");
-    const { result } = renderHook(() => useDropId(live.api), { wrapper });
+    const { result } = renderHook(() => useDropId(live.api, anonymous), { wrapper });
     await waitFor(() => expect(result.current).toEqual({ kind: "unavailable" }));
     expect(byCodeSent(live.sent)).toEqual([]);
+  });
+
+  it("signed in, a ?code= costs one call: by-code with the session's token, its answer seeding the drop's read (F57b)", async () => {
+    const app = mockModeApi();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children);
+    at(`code=${galaxyCode()}`);
+    const { result } = renderHook(
+      () => {
+        const drop = useDropId(app.api, settledSession("signed-in"));
+        // The page's own read of the drop, as Detail mounts it once the id is known.
+        const read = useQuery({
+          ...dropQuery(app.api, drop.kind === "id" ? drop.id : "", true),
+          enabled: drop.kind === "id",
+        });
+        return { drop, read };
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.read.data?.id).toBe(FIXTURE_IDS.galaxy));
+    expect(result.current.read.data).toHaveProperty("isRegistered"); // the session's answer
+    expect(app.sent.map((request) => request.path)).toEqual([`/drops/by-code/${galaxyCode()}`]);
+    expect(app.sent[0]!.authorization).toBe("Bearer token");
   });
 
   it("a valid ?id= wins over a ?code=; an invalid ?id= stays not available", () => {
@@ -243,7 +275,7 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     });
     const { app, wrapper, byCode } = setup();
     at(`code=${galaxyCode()}&id=demo-drop`);
-    expect(renderHook(() => useDropId(app.api), { wrapper }).result.current).toEqual({
+    expect(renderHook(() => useDropId(app.api, anonymous), { wrapper }).result.current).toEqual({
       kind: "unavailable",
     });
     expect(byCode()).toHaveLength(0);
@@ -255,7 +287,7 @@ describe("useV1DropId (the V1 screens' string, until they're deleted)", () => {
     const v1 = (query: string) => {
       const { app, wrapper } = setup();
       at(query);
-      return renderHook(() => useV1DropId(app.api), { wrapper }).result.current;
+      return renderHook(() => useV1DropId(app.api, anonymous), { wrapper }).result.current;
     };
     expect(v1(`id=${ID}`)).toBe(ID);
     expect(v1("")).toBeNull();
@@ -264,7 +296,7 @@ describe("useV1DropId (the V1 screens' string, until they're deleted)", () => {
   });
 
   function Page({ api }: { api: ApiClient }) {
-    const id = useV1DropId(api);
+    const id = useV1DropId(api, anonymous);
     return createElement("p", null, `drop:${id}`);
   }
 

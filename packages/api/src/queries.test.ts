@@ -71,15 +71,15 @@ describe("query options", () => {
     ]);
   });
 
-  it("the lists stay fresh for 30 s (a quick app switch or Back doesn't refetch three tabs on 3G); the wallet for 10 s (F57)", () => {
+  it("the lists stay fresh for 60 s (a quick app switch or Back doesn't refetch three tabs on 3G); the wallet for 5 min (F57b)", () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-    expect(dropsQuery(api, "live", true).staleTime).toBe(30_000);
-    expect(walletQuery(api).staleTime).toBe(10_000);
+    expect(dropsQuery(api, "live", true).staleTime).toBe(60_000);
+    expect(walletQuery(api).staleTime).toBe(5 * 60_000);
   });
 
-  it("a drop's detail stays fresh for 30 s too: coming back from telebirr or the share sheet doesn't refetch it (perf P2)", () => {
+  it("a drop's detail stays fresh for 10 min: coming back from telebirr or the share sheet doesn't refetch it (perf P2, F57b)", () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-    expect(dropQuery(api, FIXTURE_IDS.lgTv, true).staleTime).toBe(30_000);
+    expect(dropQuery(api, FIXTURE_IDS.lgTv, true).staleTime).toBe(10 * 60_000);
   });
 
   it('walletQuery reads GET /wallet under ["wallet"]', async () => {
@@ -367,7 +367,7 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
   });
 });
 
-describe("each read's lifetime, in its own options (F57 AC 1: docs/tasks/F57/plan.md's refresh policy)", () => {
+describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' refresh policy)", () => {
   const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
   const id = FIXTURE_IDS.lgTv;
   const S = 1_000;
@@ -378,23 +378,23 @@ describe("each read's lifetime, in its own options (F57 AC 1: docs/tasks/F57/pla
   });
 
   it.each([
-    ["GET /config (the contract's max-age=60)", configQuery(api).staleTime, 60 * S],
-    ["GET /me (screens: the bell's cadence)", meQuery(api).staleTime, 60 * S],
-    ["GET /me/drops (Home's strip, Me)", myDropsQuery(api, "active").staleTime, 30 * S],
-    ["GET /me/drops (My drops' pages)", myDropsPagesQuery(api, "finished").staleTime, 30 * S],
-    ["GET /me/notifications", notificationsPagesQuery(api, "all").staleTime, 10 * S],
-    ["GET /wallet", walletQuery(api).staleTime, 10 * S],
-    ["GET /wallet/ledger", ledgerPagesQuery(api).staleTime, 30 * S],
-    ["GET /drops", dropsQuery(api, "upcoming", false).staleTime, 30 * S],
-    ["GET /drops/{id}", dropQuery(api, id, true).staleTime, 30 * S],
+    ["GET /config (the owner: 5 min, never on a return)", configQuery(api).staleTime, 5 * 60 * S],
+    ["GET /me (screens)", meQuery(api).staleTime, 5 * 60 * S],
+    ["GET /me/drops (Home's strip, Me)", myDropsQuery(api, "active").staleTime, 2 * 60 * S],
+    ["GET /me/drops (My drops' pages)", myDropsPagesQuery(api, "finished").staleTime, 2 * 60 * S],
+    ["GET /me/notifications", notificationsPagesQuery(api, "all").staleTime, 2 * 60 * S],
+    ["GET /wallet (outside drops)", walletQuery(api).staleTime, 5 * 60 * S],
+    ["GET /wallet/ledger", ledgerPagesQuery(api).staleTime, 5 * 60 * S],
+    ["GET /drops", dropsQuery(api, "upcoming", false).staleTime, 60 * S],
+    ["GET /drops/{id}", dropQuery(api, id, true).staleTime, 10 * 60 * S],
     ["GET /drops/{id}/me", dropMeQuery(api, id).staleTime, 10 * S],
     ["GET /drops/{id}/result", resultQuery(api, id, true).staleTime, 30 * S],
-    ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9").staleTime, Infinity],
+    ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9", true).staleTime, Infinity],
     ["GET /drops/{id}/bids (the log)", bidPagesQuery(api, id, true).staleTime, 10 * S],
     ["GET /drops/{id}/bids (the result's latest)", latestBidsQuery(api, id).staleTime, Infinity],
-    ["GET /winners (Home)", winnersQuery(api).staleTime, 60 * S],
-    ["GET /winners (G3's pages)", winnersPagesQuery(api, "").staleTime, 60 * S],
-    ["GET /awards/{id}", awardQuery(api, id).staleTime, 30 * S],
+    ["GET /winners (Home)", winnersQuery(api).staleTime, 10 * 60 * S],
+    ["GET /winners (G3's pages)", winnersPagesQuery(api, "").staleTime, 10 * 60 * S],
+    ["GET /awards/{id}", awardQuery(api, id).staleTime, 2 * 60 * S],
     ["GET /handles/check", checkHandleQuery(api, "Lidya_7").staleTime, 30 * S],
   ])("%s", (_read, staleTime, expected) => {
     expect(staleTime).toBe(expected);
@@ -409,6 +409,11 @@ describe("each read's lifetime, in its own options (F57 AC 1: docs/tasks/F57/pla
     });
     expect(meBellRefetch.refetchOnMount({ state: { isInvalidated: false } })).toBe(false);
     expect(meBellRefetch.refetchOnMount({ state: { isInvalidated: true } })).toBe(true);
+  });
+
+  it("/config is never read on a return by itself, nor on an interval (the owner, 3 Dec 2026)", () => {
+    expect(configQuery(api).refetchOnWindowFocus).toBe(false);
+    expect((configQuery(api) as { refetchInterval?: unknown }).refetchInterval).toBeUndefined();
   });
 
   it('no read refetches on a return however fresh (no "always")', () => {

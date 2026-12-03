@@ -65,11 +65,3 @@ export function timelineStep(status: Status): number {
       return 1;
   }
 }
-
-/** How often the page asks the server again while it is open (F09 AC 2). */
-export const CLAIM_POLL_MS = 30_000;
-
-/** The claim's poll: every 30 s, except once it can't change any more (delivered or forfeited; F09 plan D3). */
-export function claimPollMs(status: Status): number | false {
-  return status === "DELIVERED" || status === "FORFEITED" ? false : CLAIM_POLL_MS;
-}

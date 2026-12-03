@@ -19,7 +19,7 @@ import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
-import { belongsOn, claimPollMs, pathFor, type ClaimPath } from "./claim-view";
+import { belongsOn, pathFor, type ClaimPath } from "./claim-view";
 import { BackLink } from "../../lib/back";
 import { DropLookupError } from "../../components/drop-lookup-error";
 
@@ -113,7 +113,7 @@ function FromUrl({
   api: ApiClient;
   session: Session;
 }) {
-  const drop = useDropId(api);
+  const drop = useDropId(api, session);
   if (drop.kind === "id") {
     // Another drop is another claim: nothing of this one's state carries over.
     return (
@@ -160,15 +160,9 @@ function ClaimGate({
   const refused = useSearchParams().get("refused") === "1";
   const { settled, signedIn } = useSettledSession(session);
   const enabled = settled && signedIn;
-  const award = useQuery({
-    ...awardQuery(api, dropId),
-    enabled,
-    // The screen follows the call desk while it is open (F09 AC 2); a 403 is final, and so are DELIVERED and FORFEITED.
-    refetchInterval: (query) =>
-      toProblem(query.state.error).code === "FORBIDDEN" || !query.state.data
-        ? false
-        : claimPollMs(query.state.data.status),
-  });
+  // Read when a claim page opens, and on a return after 30 s away past its 2-minute lifetime; never on an interval (the
+  // owner, 3 Dec 2026: "On open only"; F57b): the team's change shows the next time the page opens.
+  const award = useQuery({ ...awardQuery(api, dropId), enabled, refetchOnMount: "always" });
   // The product's name and photo: the claim has none, and they never change.
   const drop = useQuery({ ...dropQuery(api, dropId, true), enabled, staleTime: Infinity });
 

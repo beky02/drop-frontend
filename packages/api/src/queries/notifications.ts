@@ -19,8 +19,11 @@ const keys = {
 /** `notifications`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const notificationsPart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
-/** The inbox's lifetime (F57): the shared 10 s; a read call invalidates it, and the bell polls the count. */
-export const NOTIFICATIONS_STALE_MS = 10_000;
+/**
+ * The inbox's lifetime (F57b: 2 min): a read call invalidates it, and the bell's unread count changing marks it stale
+ * (`useShellAccount`).
+ */
+export const NOTIFICATIONS_STALE_MS = 2 * 60_000;
 
 /**
  * H3's pages (`GET /me/notifications`, B22): newest first, 50 a page, the next one from the last page's `nextCursor`

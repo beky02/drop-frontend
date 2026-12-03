@@ -1,13 +1,6 @@
 import type { Schemas } from "@drop/api";
 import { describe, expect, it } from "vitest";
-import {
-  CLAIM_POLL_MS,
-  TIMELINE,
-  belongsOn,
-  claimPollMs,
-  pathFor,
-  timelineStep,
-} from "./claim-view";
+import { TIMELINE, belongsOn, pathFor, timelineStep } from "./claim-view";
 
 type Status = Schemas["Claim"]["status"];
 const STATUSES: Status[] = [
@@ -93,11 +86,5 @@ describe("H6's timeline (plan D8)", () => {
     expect(timelineStep("DELIVERY_AGREED")).toBe(2);
     expect(timelineStep("OUT_FOR_DELIVERY")).toBe(3);
     expect(timelineStep("DELIVERED")).toBe(TIMELINE.length);
-  });
-
-  it("asks again every 30 s until the claim can't change any more", () => {
-    expect(claimPollMs("CALLING")).toBe(CLAIM_POLL_MS);
-    expect(claimPollMs("DELIVERED")).toBe(false);
-    expect(claimPollMs("FORFEITED")).toBe(false);
   });
 });

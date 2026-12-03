@@ -15,11 +15,16 @@ const keys = {
   ledgerRoot: ["wallet", "ledger"] as const,
 };
 
-/** The wallet's lifetime (F57, the spec's ~10 s): the app's money writes and the live store invalidate it. */
-export const WALLET_STALE_MS = 10_000;
+/**
+ * The wallet's lifetime outside drops (F57b, the owner's stance: 5 min). The user's own joins, bids and top-ups invalidate
+ * it with their answers; inside a drop the socket's `you` carries the balance, and a followed drop's cancel or postpone
+ * reads it. Money the app isn't watching (a refund for a drop it doesn't follow, a demo credit) comes with a notice:
+ * the bell's count changing reads it again (`useShellAccount`, review M1), so it shows within the bell's 60 s.
+ */
+export const WALLET_STALE_MS = 5 * 60_000;
 
-/** The ledger's lifetime (F57): it moves with the wallet, whose invalidations reach it (its key is under the wallet's). */
-export const LEDGER_STALE_MS = 30_000;
+/** The ledger's lifetime (F57b: 5 min): it moves with the wallet, whose invalidations reach it (its key is under it). */
+export const LEDGER_STALE_MS = 5 * 60_000;
 
 /** `wallet`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const walletPart = { keys, spectatorRoots: [] } satisfies QueryPart;

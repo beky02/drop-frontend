@@ -1,6 +1,7 @@
 // F26a AC4: the cards' live clocks on the one connection — at most 10 drops followed (the server's per-connection
 // cap, room subs included), opened near the screen, closed when a card leaves it or the page hides; the panel red only
 // in FINAL and LAST. The app's live client on the in-memory fake server (renderLiveRoom), IntersectionObserver faked.
+import { LIVE_TIMING } from "@drop/live";
 import { createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -183,16 +184,29 @@ describe("live cards on one connection (F26a AC4)", () => {
     expect(followed()).toEqual(IDS.slice(4, 7));
   });
 
-  it("a hidden page follows nothing; visible again, the cards near the screen follow again", async () => {
+  it("a page hidden under 30 s keeps its cards followed: back, no sub is sent again (F57b); hidden longer, they let go with the socket and follow again on return", async () => {
     screenArea.show(IDS.slice(0, 3));
     await openCards();
-    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
-    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    const subs = () => fake.received.filter((message) => message.type === "sub").length;
+    const unsubs = () => fake.received.filter((message) => message.type === "unsub").length;
+    const visibility = (state: "hidden" | "visible") => {
+      Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+      act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    };
+    const before = subs();
+    visibility("hidden");
+    await run(LIVE_TIMING.hiddenCloseAfterMs - 1000);
+    expect(unsubs()).toBe(0); // a glance away: still followed
+    visibility("visible");
     await run(1500);
-    expect(followed()).toEqual([]);
-    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
-    act(() => void document.dispatchEvent(new Event("visibilitychange")));
-    await run(100);
+    expect(subs()).toBe(before); // back within 30 s: nothing sent again
+    expect(followed()).toEqual(IDS.slice(0, 3));
+
+    visibility("hidden");
+    await run(LIVE_TIMING.hiddenCloseAfterMs + 1500); // the socket goes, and the cards let go
+    visibility("visible");
+    await run(1500);
+    expect(subs()).toBe(before + 3); // back: each card near the screen follows again, on a new socket
     expect(followed()).toEqual(IDS.slice(0, 3));
   });
 

@@ -78,7 +78,7 @@ export function JoinedRoute(deps: JoinedDeps) {
 }
 
 function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
-  const drop = useDropId(api);
+  const drop = useDropId(api, session);
   switch (drop.kind) {
     case "id":
       return (

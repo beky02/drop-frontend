@@ -13,6 +13,7 @@ import {
   walletQuery,
   type ApiClient,
   type Schemas,
+  WALLET_STALE_MS,
 } from "@drop/api";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { States, noBreak, useNow } from "@drop/ui";
@@ -35,6 +36,7 @@ import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref, helpHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
+import { useStaleUntilReadHere } from "../../lib/use-read-here";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useToasts } from "../../state/toasts";
@@ -73,7 +75,7 @@ export function ResultRoute(deps: ResultDeps) {
 }
 
 function ResultFromUrl({ api = appApi, session = appSession }: ResultDeps) {
-  const drop = useDropId(api);
+  const drop = useDropId(api, session);
   if (drop.kind === "resolving") {
     return (
       <ResultShell>
@@ -592,7 +594,10 @@ function RefundBody({
   const formatEtb = useFormatEtb();
   const etb = (santim: number) => noBreak(formatEtb(santim));
   const { signedIn } = useSettledSession(session);
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  // D3's "Balance now" waits for a read made on this page (`isFetchedAfterMount`): counted from here, whatever the
+  // header's copy, so it shows (F57b review M3: the wallet lives 5 min).
+  const walletHereStale = useStaleUntilReadHere(WALLET_STALE_MS);
+  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, staleTime: walletHereStale });
   const refunded =
     view.refundedSantim !== null && view.refundedSantim > 0 ? view.refundedSantim : null;
   return (

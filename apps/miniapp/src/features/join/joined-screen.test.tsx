@@ -344,6 +344,8 @@ describe("You're in (C4, F27c AC 2)", () => {
     await open(lgTv, {
       prepare: (mock) => {
         joinedIn(mock, lgTv);
+        // F57b: a page opened by its code reads the drop once, by the code (its answer seeds the drop's read).
+        failing(mock, "dropByCode:NETWORK");
         failing(mock, "drop:NETWORK");
       },
     });
@@ -357,6 +359,7 @@ describe("You're in (C4, F27c AC 2)", () => {
     await open(lgTv, {
       prepare: (mock) => {
         joinedIn(mock, lgTv);
+        failing(mock, "dropByCode:FORBIDDEN"); // F57b: the drop's one read, by its code
         failing(mock, "drop:FORBIDDEN");
       },
     });

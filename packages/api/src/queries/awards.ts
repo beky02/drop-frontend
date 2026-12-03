@@ -15,8 +15,11 @@ const keys = {
 /** `awards`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const awardsPart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
-/** A claim's lifetime (F57): the claim screen polls the call desk's changes, and the claim writes invalidate it. */
-export const AWARD_STALE_MS = 30_000;
+/**
+ * A claim's lifetime (F57b; the owner, 3 Dec 2026: "On open only"): read when a claim page opens past it, and on a
+ * return after 30 s away; never polled. Claim statuses change over hours, by phone calls; the claim writes invalidate it.
+ */
+export const AWARD_STALE_MS = 2 * 60_000;
 
 /**
  * H4–H6 and G7's claim (`GET /awards/{dropId}`, a session only): its status, the recipient's name, the contact phone, the calls,

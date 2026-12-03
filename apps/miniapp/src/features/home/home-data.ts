@@ -13,6 +13,8 @@ import {
   type IdempotencyKey,
   keyedWriteResendDelayMs,
   resendAfterWait,
+  PREFERENCES_SCOPE,
+  writeSavedPreferences,
 } from "@drop/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
@@ -48,7 +50,7 @@ export function useWinners({ api = appApi, session = appSession }: HomeDeps = {}
 /**
  * "Don't show on Home" (F26a AC2): `PATCH /me/preferences {homeChecklistHidden: true}` with one Idempotency-Key per
  * action, kept until it succeeds (the rate-limit retry and the error line's Try again reuse it). The card goes on the
- * server's 200 that says it is hidden (`hidden`); `/me` is invalidated then, never patched. A 200 without the field
+ * server's 200 that says it is hidden (`hidden`); its answer, the saved preferences, is written into `/me` (F57b). A 200 without the field
  * is the stored answer of a patch first sent before 0.13.29, which didn't hide it (the contract): not hidden, and the
  * next tap is a new action (F47).
  */
@@ -66,10 +68,11 @@ export function useHideChecklist({ api = appApi, session = appSession }: HomeDep
     // A short 429 or the busy 503 goes again once with the same key after its Retry-After, as Me's switches (F41, F42).
     retry: resendAfterWait,
     retryDelay: keyedWriteResendDelayMs,
-    onSuccess: () => {
+    scope: PREFERENCES_SCOPE,
+    onSuccess: (saved, { as }) => {
       key.current = null;
-      // Not awaited: the card goes on the 200, not after `/me`'s refetch (review Q5).
-      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      // The answer is the saved preferences: written into `/me`, not read again (F57b); the card goes on the 200.
+      if (as.current()) void writeSavedPreferences(queryClient, saved);
     },
     onError: (error) => {
       // A definite refusal: the next tap is a new action with a new key (review Q6). No answer, a 429 or the busy 503

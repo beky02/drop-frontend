@@ -105,7 +105,7 @@ function NoSession({ session }: { session: Session }) {
 }
 
 function WaitFromUrl({ api = appApi, session = appSession, topup }: WaitDeps) {
-  const drop = useDropId(api);
+  const drop = useDropId(api, session);
   if (drop.kind === "resolving") return <WaitLoading />;
   if (drop.kind === "error") {
     return (
