@@ -97,6 +97,37 @@ Out:
 5. `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: quality, spec, money, live-clock, contract-keeper.
 6. The real-backend smoke still passes (39 steps) with the new lifetimes.
 
+## The owner's stance (3 Dec 2026): "We should not overload our backend server and increase cost. We should be very brave on it."
+Cutting calls comes before convenience. Where a rule below and this stance disagree, take the bolder option and say so
+in the plan. The targets (the call budget's numbers, measured on the mock build and checked once on staging):
+
+| journey | today (staging) | target |
+|---|---|---|
+| A page whose data was read within its lifetime | 2–6 calls | **0** |
+| A return to the app within 30 s | 3–7 calls | **0** |
+| A return after 30 s | 3–8 calls | only reads past their lifetime (with the lifetimes below, usually 0–1) |
+| Waiting room or live room between events, socket up | 3–5 per return | **0** |
+| A bid | 4 | **1** (the `POST`; 2 only when no `you` follows) |
+| A join | 7 | **≤ 2** (the `POST`, then the room's `sub`; the answer carries the balance) |
+| Settings switch (Me) | 3 | **1** (the `PATCH`; its answer is the saved preferences) |
+| Detail, result, claim, Help opened by a code | by-code + `/drops/{id}` | **1** (`/drops/by-code` already returns the whole `DropDetail`: seed the drop's cache from it) |
+
+**Bolder lifetimes:** demo money changes only through the user's own joins and bids or a cancel's refund, and each of
+those has an answer or an event.
+- `/me` 5 min (changes through own writes, which answer, and the bell's count);
+- `/wallet` 5 min outside drops (the socket's `you` and the write answers inside them);
+- `/winners` 10 min;
+- the drop lists 60 s;
+- a drop's static part 10 min;
+- `/me/drops` 2 min;
+- the ledger 5 min;
+- notifications 2 min, or when the unread count changes;
+- `/awards/{id}`: **no 30 s poll** (claim statuses change over hours, by phone calls): read on open and on a return
+  past 2 min.
+
+The bell's 60 s poll stays only because the contract asks for it; drop-backend's PM is asked to replace it (see
+`api-policy.md` and BACKLOG §3).
+
 ## Decided (the owner, 3 Dec 2026)
 - **"Yes, use those numbers"**: screens show the server's numbers already on the phone instead of re-reading. These
   are the bid's and the join's own answer (`balanceAfterSantim`, `bidNumber`) and the live socket's `you`
@@ -107,8 +138,11 @@ Out:
     timeout), or a `you` that didn't arrive within ~1 s.
   - Apply a `you` only if its `seq` isn't older than the last one applied (the contract's rule).
   - money-reviewer and live-clock-reviewer confirm this.
-- Still open (`api-policy.md` §5): the return threshold (30 s proposed) and `/config`'s lifetime (60 s until
-  answered).
+- **`/config` (the owner, 3 Dec 2026):** "it should not be like polling way, it would be good if config called when it
+  is necessary, but every 5 minutes ok". So: no interval, ever. It is read at app start, then only when a screen needs
+  it and the copy is older than **5 minutes**, or right after the server says the app's view is out of date (a write
+  answered `FLAG_OFF`, or `CONSENT_REQUIRED` with a new version). A return to the app doesn't read it by itself.
+- Still open (`api-policy.md` §5): the return threshold (30 s proposed).
 
 ## Notes
 - Size M–L (~3–4 h). The owner's call (2 Dec 2026) puts this ahead of the general speed work that waits behind
