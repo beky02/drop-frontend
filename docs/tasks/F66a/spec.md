@@ -1,7 +1,7 @@
 ---
 id: F66a
 title: "F66's first half: the QA fixes (log out, the double-tapped join, the claim's own number, the ETB 0 chip, the waiting room offline) and F60's kept pieces (the gate's fail-closed paths)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # split from F66 at its plan (3 Dec 2026): F66 measured 6–7 h, past its own ~6 h split line
 depends_on: [F63]
 frames: ["V2Auth", "V2Join", "V2Waiting", "E1Confirm", "E3Status", "V2MyDrops"]

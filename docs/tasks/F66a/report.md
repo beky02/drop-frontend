@@ -107,6 +107,9 @@ the latch, as a person reads You're in first (72abcc2f). The money reviewer's ET
 the join (the double tap, the held sheet's balance, the bar's hand-over), the claim's contact number and the session gate
 and Log out; it runs once the Mac is on AC (the PM: battery under 50%).
 
+| smoke run 1 (AC, 22:18) | FAIL at F12e: it still wanted E1's raw digits; the smoke's claim checks now follow F66a (grouped E1, H6's own form; 60d82674) | `caffeinate -i pnpm smoke` under smoke.lock, DROP_PORT_BASE=4173 |
+| **smoke run 2** | **PASS**: 41 passed, 1 skipped (F32b: the seed's award already claimed, as in F57c's run) | the same |
+
 **The flaky test:** `connection-screens.spec.ts:494` "conn-wait-replaced-retrying" (en/am): 1 of 20 alone with no
 retries. A weak test, on main as it is: its last line reads the fake server's socket count once, right after the
 reloaded waiting room shows from its REST read, before the new socket has opened (`expect(...).toBeGreaterThan` with no
@@ -126,3 +129,19 @@ poll, :519). F66a doesn't touch the spec; the fix (an `expect.poll`) is F66b's (
   (red against a stub window) and "opened with no Pay tap just before: the link at once"; `e2e/back.spec.ts`'s double
   tap (two touches ~150 ms apart at Pay's spot) 10/10 on four workers; the journeys that tap Go to waiting room
   (back, live-demo, acceptance, api-calls) wait for the link by its role, with no fixed wait.
+
+## Screens (checkScreen in en and am, from the final verify)
+| frame | state | screenshots | matches |
+|---|---|---|---|
+| E1Confirm | the own number grouped | `claim-confirm-filled-{en,am}` | yes (design-match) |
+| E3Status / G7 | the own form `+251 9•• ••• 142` | `claim-status-agreed-{en,am}`, `claim-unreachable-{en,am}` | yes |
+| V2Waiting | went offline: the banner first, the digits and the bar dimmed | `wait-went-offline-{en,am}` | yes after D1/D2 |
+| V2MyDrops | an ETB 0 cancel: Cancelled | `my-drops-finished-cancel-zero-{en,am}` | the chip keeps the cancel's green tint: for the PM |
+
+## Gaps and not re-reviewed
+- The review fixes after the panel (M1–M4, L2, L3, SEC1–SEC3, Q1–Q9, D1–D3) and the double-tap window (480caf89) were
+  not re-reviewed by the panel: each has a test seen failing first, and the gate and the smoke ran on them.
+- You're in's window is 400 ms from the Pay tap: a double tap's second touch after that (a slow finger, > 400 ms) lands
+  on Go to waiting room and goes on, by the PM's rule.
+- Follow-ups for the PM: L1 (dim on a quiet socket), Q3 (one `useOnline`), Q6 (`maskedOwn` in core-ts), D3's chip tint,
+  the flaky `connection-screens.spec.ts:494` (F66b, item 8).
