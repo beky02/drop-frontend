@@ -11,6 +11,9 @@
   URL's sheet, not the drawn one (a re-read that confirms stops drawing the sheet and must still go on); `goOn`
   replaces the sheet's own entry (Back from You're in is Detail without the sheet), else today's drop-and-push (a 201
   after a Back).
+- **Scope 6** (`features/join/joined-screen.tsx`, the owner's "Yes, the drop page"): "Go to waiting room" replaces
+  You're in, so Back from the waiting room (phone or its own control) lands on Detail without the sheet; the live join
+  already replaces (D8).
 - **Tests:** `lib/back.test.tsx` (the helpers), the new `features/drop/detail-sheet-back.test.tsx` (the page's search
   params follow the window's URL, as Next's do: phone Back via `history.back()`), `e2e/back.spec.ts` (a real browser:
   every way in, ✕, Forward). `drop-detail.test.tsx` resets the history per test and reads the close from the history;
@@ -34,6 +37,8 @@
 | "a join in flight keeps its key across a Back and a reopen" | a close that clears the drop's kept key | red |
 | "on the sheet's own entry, You're in replaces it…" | `goOn` always a push | red |
 | "a 201 that lands after Back closed the sheet still goes on…" | `goOn` stops when not on the sheet's entry | red |
+| `e2e/back.spec.ts` scope 6, phone Back and the waiting room's own Back | a push link (today's) | red, 2: Back lands on `/drop/joined/` |
+| `joined-screen.test.tsx` "Go to waiting room hands over in place…" | a push link | red |
 
 ## Self-review
 - **Server is right / money:** the join's key stays `useJoin`'s (the page's); a Back changes nothing about the join in

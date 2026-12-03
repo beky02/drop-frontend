@@ -322,3 +322,42 @@ test.describe("phone Back closes Detail's sheets (F58)", () => {
     await at(page, "/drops/");
   });
 });
+
+// F58 scope 6 (the owner, 3 Dec 2026: "Yes, the drop page"): after a join, You're in hands over to the waiting room in
+// its place, so Back from the waiting room (phone Back and its own control agree) lands on Detail without the sheet.
+for (const [how, goBack] of [
+  ["phone Back", (page: Page) => page.goBack()],
+  ["the waiting room's own Back", (page: Page) => back(page)],
+] as const) {
+  test(`join → You're in → Go to waiting room → ${how} → Detail without the sheet (F58 scope 6)`, async ({
+    page,
+    request,
+  }, testInfo) => {
+    await start(page, request, testInfo);
+    await page.goto("/drops/");
+    await at(page, "/drops/");
+    await page
+      .locator(`a[href^="/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}"]:visible`)
+      .first()
+      .click();
+    await at(page, "/drop/");
+    await page
+      .getByRole("button", { name: new RegExp(`^${copy.dropDetail.join.split("{")[0]!.trim()}`) })
+      .first()
+      .click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: /ETB/ }).last().click();
+    await at(page, "/drop/joined/");
+    await page.getByRole("link", { name: copy.join.joined.toWaiting }).click();
+    await at(page, "/drop/wait/");
+    await goBack(page);
+    await at(page, "/drop/");
+    expect(new URL(page.url()).searchParams.get("sheet")).toBeNull();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("LG");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // One more Back leaves Detail for where it was opened from.
+    await page.goBack();
+    await at(page, "/drops/");
+  });
+}
