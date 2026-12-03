@@ -163,9 +163,6 @@ export default defineConfig([
       "packages/i18n/src/provider.tsx",
       "packages/i18n/src/provider.test.tsx",
       "apps/miniapp/src/state/storage.ts",
-      // F63 ("Stay signed in"): the app's one place that names localStorage, for the kept refresh token alone;
-      // session.ts only gets it as an option (its tests: a memory storage).
-      "apps/miniapp/src/lib/api.ts",
     ],
     rules: { "no-restricted-globals": "off", "no-restricted-properties": "off" },
   },

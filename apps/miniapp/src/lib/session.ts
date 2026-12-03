@@ -247,18 +247,24 @@ const bearerOf = (request: Request) =>
 
 export function createSession(options: SessionOptions): Session {
   const { authApi, loadBridge, storage, send } = options;
-  /** Where the refresh token is kept between launches: outside telebirr only (F63 D6). */
-  const keep = options.insideTelebirr ? undefined : options.keep;
-  /** A refresh token is kept here (a browser: yes; prerendering, or a build without the option: no). */
+  /**
+   * Where a refresh token may be kept between launches (F63): outside telebirr, and only with a cross-tab lock — tabs
+   * sharing one token without it could send it twice, and drop-backend's reuse rule would end the login (review SEC2).
+   */
+  const keep = options.insideTelebirr || !options.lock ? undefined : options.keep;
+  /** A storage is there to keep in (a browser; not while prerendering, not a WebView with DOM storage off: null). */
   const keeping = (): boolean => {
     try {
-      return keep?.() !== undefined;
+      return keep?.() != null;
     } catch {
       return false; // the getter throws where storage is blocked
     }
   };
   const lock: <T>(run: () => Promise<T>) => Promise<T> = options.lock ?? ((run) => run());
-  /** The login the tokens belong to (F63 D3), while a refresh token is kept; null otherwise. */
+  /**
+   * The login this session's refresh token is kept under (F63 D3), or null: the token lives in this tab (a telebirr
+   * sign-in, a storage that refused it, a copy from before F63) as before F63. The one rule for "kept" (review Q1, SEC1).
+   */
   let login: string | null = null;
   const authBase = `${options.baseUrl.replace(/\/+$/, "")}/auth/`;
   const isAuthRequest = (url: string) => url.startsWith(authBase);
@@ -329,19 +335,23 @@ export function createSession(options: SessionOptions): Session {
       : null;
   };
 
-  /** Keeps a freshly issued refresh token (a sign-in's, a refresh's answer), or removes it; nothing else goes there. */
-  const writeKept = (value: Kept | null) => {
+  /**
+   * Keeps a freshly issued refresh token (a sign-in's, a refresh's answer), or removes it; nothing else goes there.
+   * Whether it worked: a full or refused storage keeps nothing, and the session then lives in this tab (review Q1).
+   */
+  const writeKept = (value: Kept | null): boolean => {
     try {
       const target = keep?.();
-      if (!target) return;
+      if (!target) return false;
       if (value) {
         target.setItem(
           KEPT_STORAGE_KEY,
           JSON.stringify({ refreshToken: value.refreshToken, login: value.login }),
         );
       } else target.removeItem(KEPT_STORAGE_KEY);
+      return true;
     } catch {
-      // Blocked storage: this tab's session still works until it closes.
+      return false;
     }
   };
 
@@ -351,13 +361,10 @@ export function createSession(options: SessionOptions): Session {
       const target = storage();
       if (!target) return;
       if (value && !refreshSpent) {
-        const copy: Copy = keeping()
-          ? {
-              accessToken: value.accessToken,
-              consentRequired: value.consentRequired,
-              login: login ?? "",
-            }
-          : value;
+        const copy: Copy =
+          login !== null
+            ? { accessToken: value.accessToken, consentRequired: value.consentRequired, login }
+            : value;
         target.setItem(SESSION_STORAGE_KEY, JSON.stringify(copy));
         return;
       }
@@ -374,19 +381,26 @@ export function createSession(options: SessionOptions): Session {
   };
 
   /**
-   * `new`: a sign-in or the stored session (maybe someone else); `refresh`: the same user's new tokens. `keepAs`: the
-   * login to keep its refresh token under (a sign-in's new one, a refresh's own; F63); none: a restored copy, the kept
-   * token left as it is (F63 D2).
+   * `new`: a sign-in or the stored session (maybe someone else); `refresh`: the same user's new tokens. `keep` says
+   * where its refresh token goes (F63): `{ as }` kept under that login (a phone sign-in's new one, a launch's or a
+   * refresh's own), `{ restored }` already kept under it (a reload), null in this tab only (telebirr, a pre-F63 copy).
+   * A keep that fails leaves it in this tab (review Q1). No path inherits an earlier login (review SEC1).
    */
-  const adopt = (session: Stored, how: "new" | "refresh", keepAs?: string) => {
+  const adopt = (
+    session: Stored,
+    how: "new" | "refresh",
+    keepAs: { as: string } | { restored: string } | null,
+  ) => {
     if (how === "new") handOver();
     refreshSpent = false;
     tokens = { accessToken: session.accessToken, refreshToken: session.refreshToken };
     issued.add(session.accessToken);
-    if (keeping() && keepAs !== undefined) {
-      login = keepAs;
-      writeKept({ refreshToken: session.refreshToken, login: keepAs });
-    }
+    if (keepAs === null) login = null;
+    else if ("restored" in keepAs) login = keepAs.restored;
+    else
+      login = writeKept({ refreshToken: session.refreshToken, login: keepAs.as })
+        ? keepAs.as
+        : null;
     write(session);
     publish({ status: "signed-in", consentRequired: session.consentRequired });
   };
@@ -394,40 +408,34 @@ export function createSession(options: SessionOptions): Session {
   const clear = () => {
     handOver();
     // This login's kept token goes with it; another login's (signed in from another tab) stays (F63 D3).
-    if (keeping() && login !== null && readKept()?.login === login) writeKept(null);
+    if (login !== null && readKept()?.login === login) writeKept(null);
     tokens = null;
     login = null;
     write(null);
   };
 
-  /**
-   * This tab's copy (a reload), with the kept token when one is kept: adopted, true; else false (F63). A copy stored
-   * before F63 carries its own refresh token: it becomes the kept one, unless a kept one is already there.
-   */
+  /** A tab copy's session, with the refresh token it goes with. */
   const stored = (copy: Copy, refreshToken: string): Stored => ({
     accessToken: copy.accessToken,
     refreshToken,
     consentRequired: copy.consentRequired,
   });
 
+  /**
+   * This tab's copy (a reload): adopted, true; else false (F63). A copy with its own refresh token (telebirr, a storage
+   * that refused the kept one, or one stored before F63) lives in this tab, as before F63; a kept copy needs the kept
+   * token of its login (gone: logged out elsewhere; another login's: someone else signed in on this phone).
+   */
   function restore(): boolean {
     const copy = readCopy(storage);
     if (!copy) return false;
-    if (!keeping()) {
-      if (!copy.refreshToken) return false;
-      adopt(stored(copy, copy.refreshToken), "new");
+    if (copy.refreshToken) {
+      adopt(stored(copy, copy.refreshToken), "new", null);
       return true;
     }
-    const kept = readKept();
-    if (copy.refreshToken && !copy.login) {
-      if (kept) return false;
-      adopt(stored(copy, copy.refreshToken), "new", newLogin());
-      return true;
-    }
-    // Logged out elsewhere, or another login on this phone since: this copy is over.
+    const kept = copy.login ? readKept() : null;
     if (!kept || kept.login !== copy.login) return false;
-    login = copy.login;
-    adopt(stored(copy, kept.refreshToken), "new");
+    adopt(stored(copy, kept.refreshToken), "new", { restored: kept.login });
     return true;
   }
 
@@ -480,7 +488,7 @@ export function createSession(options: SessionOptions): Session {
   /** What a sign-in's answer makes of the session: the new identity's, none, or the sign-in error. */
   function settle(answer: SignInAnswer): string | null {
     if (typeof answer !== "string") {
-      adopt(answer, "new");
+      adopt(answer, "new", null); // a telebirr session is never kept (F63 D6; review SEC1)
       return answer.accessToken;
     }
     clear();
@@ -574,9 +582,13 @@ export function createSession(options: SessionOptions): Session {
     if (tokens !== current) return tokens?.accessToken ?? null;
     let sending = current.refreshToken;
     const keptLogin = login;
-    if (keeping()) {
+    if (keptLogin !== null) {
       const kept = readKept();
-      if (!kept || kept.login !== keptLogin) return sessionEnded();
+      if (!kept || kept.login !== keptLogin) {
+        // Another login took the phone: this one's token is let go of, never left alive for 30 days (review C4).
+        if (kept) void revoke(current.refreshToken);
+        return sessionEnded();
+      }
       sending = kept.refreshToken;
       writeKept(null);
     }
@@ -600,14 +612,21 @@ export function createSession(options: SessionOptions): Session {
       if (response.ok) {
         // A 2xx without a session, or with the single-use token just sent, may have used it: it stays spent (C1).
         if (!next || next.refreshToken === sending) return null;
-        adopt(next, "refresh", keptLogin ?? undefined);
+        // Someone signed in on this phone while it ran (their token now kept): this login's new token is let go of.
+        if (keptLogin !== null && readKept() !== null) {
+          void revoke(next.refreshToken);
+          return sessionEnded();
+        }
+        adopt(next, "refresh", keptLogin !== null ? { as: keptLogin } : null);
         return next.accessToken;
       }
       problem = toProblem(error, response);
       if (refreshNotUsed(problem, response)) {
         refreshSpent = false;
         write({ ...current, consentRequired: snapshot.consentRequired });
-        if (keeping() && keptLogin !== null) writeKept({ refreshToken: sending, login: keptLogin });
+        if (keptLogin !== null && readKept() === null) {
+          writeKept({ refreshToken: sending, login: keptLogin });
+        }
         return null;
       }
     } catch (error) {
@@ -649,7 +668,7 @@ export function createSession(options: SessionOptions): Session {
           const next = sessionOf(data);
           // A 2xx without a session, or with the token just sent, may have used it (C1): spent.
           if (!next || next.refreshToken === kept.refreshToken) return signedOut();
-          return adopt(next, "new", kept.login);
+          return adopt(next, "new", { as: kept.login });
         }
         problem = toProblem(error, response);
         answer = response;
@@ -681,6 +700,10 @@ export function createSession(options: SessionOptions): Session {
     start() {
       starting ??= track(
         (async () => {
+          if (restore()) return;
+          // The kept token may be out of the slot for a moment, while another tab's refresh runs: wait for it once,
+          // under the lock, before reading this tab as signed out (review C6).
+          if (keeping() && readKept() === null) await lock(async () => undefined);
           if (restore()) return;
           write(null); // a malformed value, or a copy whose kept token is gone, is discarded
           if (options.insideTelebirr) {
@@ -746,14 +769,14 @@ export function createSession(options: SessionOptions): Session {
     signIn(value) {
       const session = sessionOf(value);
       if (!session) throw new Error("not a session");
-      adopt(session, "new", keeping() ? newLogin() : undefined);
+      adopt(session, "new", keeping() ? { as: newLogin() } : null);
     },
 
     async signOut() {
       const current = tokens;
       if (!current) return; // no session here: nothing to forget, no new identity
       // While a token is kept, its newest copy (another tab may have rotated it since): this login's, never another's.
-      const kept = keeping() ? readKept() : null;
+      const kept = login !== null ? readKept() : null;
       const revoking = kept && kept.login === login ? kept.refreshToken : current.refreshToken;
       sessionOver();
       // Also a token a refresh may have used (its answer lost, or one in flight): `POST /auth/logout` with a rotated

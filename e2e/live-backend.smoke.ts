@@ -83,7 +83,11 @@ const auth = () => ({ Authorization: `Bearer ${run.accessToken}` });
 /** An Idempotency-Key as the app makes one: a v4 UUID (rule 5). */
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** The app signed in as the new account: the session it keeps (sessionStorage `drop.session`), set once per tab. */
+/**
+ * The app signed in as the new account, set once per tab, in the shape it keeps since F63: this tab's copy
+ * (sessionStorage `drop.session`: the access token and the login) and the refresh token kept with that login
+ * (localStorage `drop.refresh`). Each tab writes both, so a page shares no other account's kept token (review Q2).
+ */
 async function signedIn(
   page: Page,
   session: { accessToken?: string; refreshToken?: string } = {
@@ -91,13 +95,18 @@ async function signedIn(
     refreshToken: run.refreshToken,
   },
 ) {
+  const login = `smoke-${randomUUID()}`;
   await page.addInitScript(
-    (value) => {
+    ({ copy, kept }) => {
       if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
+        window.sessionStorage.setItem("drop.session", copy);
+        window.localStorage.setItem("drop.refresh", kept);
       }
     },
-    JSON.stringify({ ...session, consentRequired: false }),
+    {
+      copy: JSON.stringify({ accessToken: session.accessToken, consentRequired: false, login }),
+      kept: JSON.stringify({ refreshToken: session.refreshToken, login }),
+    },
   );
 }
 
@@ -1148,7 +1157,7 @@ test("F63: a new page in the same browser stays signed in — one silent POST /a
   await signedIn(page);
   await page.goto("/me/");
   await expect(page.getByRole("button", { name: copy.me.logout })).toBeVisible();
-  // The live build keeps the refresh token (a tab copy from before F63 becomes the kept one).
+  // The live build keeps the refresh token with its login (signedIn seeds that shape).
   await expect
     .poll(() => page.evaluate(() => window.localStorage.getItem("drop.refresh")))
     .not.toBeNull();

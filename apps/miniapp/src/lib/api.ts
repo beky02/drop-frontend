@@ -35,7 +35,7 @@ export interface AppApiOptions {
    * prerendering); unused inside telebirr.
    */
   keep?: () => Storage | undefined;
-  /** One refresh at a time across this browser's tabs (F63). Default: the Web Locks API, else this tab alone. */
+  /** One refresh at a time across this browser's tabs (F63). Default: the Web Locks API; without one nothing is kept. */
   lock?: <T>(run: () => Promise<T>) => Promise<T>;
   /** The network. Default: the global fetch, looked up per request (MSW's interceptor sees it). */
   send?: (request: Request) => Promise<Response>;
@@ -46,11 +46,15 @@ export interface AppApiOptions {
   insideTelebirr?: boolean;
 }
 
-/** The Web Locks API's one lock for the session's refreshes (Chrome 69+, Safari 15.4+); where it's missing, none. */
-const browserLock = <T>(run: () => Promise<T>): Promise<T> =>
-  typeof navigator !== "undefined" && navigator.locks
-    ? navigator.locks.request("drop.session.refresh", run)
-    : run();
+/**
+ * The Web Locks API's one lock for the session's refreshes (Chrome 69+, Safari 15.4+). Where it's missing, none: the
+ * session then keeps nothing between launches (F63, review SEC2: tabs can't share a token safely without it).
+ */
+function browserLock(): (<T>(run: () => Promise<T>) => Promise<T>) | undefined {
+  if (typeof navigator === "undefined" || !navigator.locks) return undefined;
+  const locks = navigator.locks;
+  return (run) => locks.request("drop.session.refresh", run);
+}
 
 /**
  * The client, its ready gate and its session. Two clients share the gate: `api` (bearer token from the session, a
@@ -62,8 +66,10 @@ export function createAppApi({
   startMocks,
   loadBridge,
   storage = () => (typeof window === "undefined" ? undefined : window.sessionStorage),
+  // F63 ("Stay signed in"): the kept refresh token alone, handed to the session (review SEC4: one line, not the file).
+  // eslint-disable-next-line no-restricted-properties
   keep = () => (typeof window === "undefined" ? undefined : window.localStorage),
-  lock = browserLock,
+  lock = browserLock(),
   send = (request) => globalThis.fetch(request),
   insideTelebirr = false,
 }: AppApiOptions): AppApi {

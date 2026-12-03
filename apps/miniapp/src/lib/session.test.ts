@@ -1689,9 +1689,9 @@ describe("stay signed in between launches (F63)", () => {
     expireSessions();
     await Promise.all([unwrap(first.api.GET("/me")), unwrap(second.api.GET("/me"))]);
     const sent = sentTokens(first, second);
-    expect(sent).toHaveLength(3); // the launch's, then one per tab after the 401s
+    // The second tab's launch (1), then one per tab after the 401s, each with the token the one before rotated in.
+    expect([...sent].sort()).toEqual(["mock-refresh-1", "mock-refresh-2", "mock-refresh-3"]);
     expect(new Set(sent).size).toBe(sent.length); // never the same token twice
-    expect(sent).toContain("mock-refresh-1");
     expect(refreshes().every((entry) => entry.status === 200)).toBe(true);
     expect(first.session.getSnapshot().status).toBe("signed-in");
     expect(second.session.getSnapshot().status).toBe("signed-in");
@@ -1704,8 +1704,15 @@ describe("stay signed in between launches (F63)", () => {
     const reloaded = tab(browser, first.storage); // the first tab, reloaded: its copy restored
     await reloaded.session.start();
     expireSessions();
-    await unwrap(reloaded.api.GET("/me"));
-    expect(sentTokens(other, reloaded)).toEqual(["mock-refresh-1", "mock-refresh-2"]);
+    await unwrap(other.api.GET("/me")); // the other tab rotates again after the reload: mock-refresh-3 kept
+    expireSessions();
+    await unwrap(reloaded.api.GET("/me")); // the reloaded tab must send that one, not the one it restored with
+    expect(sentTokens(other, reloaded)).toEqual([
+      "mock-refresh-1",
+      "mock-refresh-2",
+      "mock-refresh-3",
+    ]);
+    expect(reloaded.session.getSnapshot().status).toBe("signed-in");
   });
 
   it("another login on this phone (a sign-in in another tab): this tab signs out at its next refresh, never adopts it", async () => {
@@ -1722,13 +1729,22 @@ describe("stay signed in between launches (F63)", () => {
     await first.api.GET("/me");
     expect(first.session.getSnapshot().status).toBe("anonymous");
     expect(kept(browser.keep).refreshToken).toBe("mock-refresh-5"); // the other login's token stays
+    // This login's own token is let go of with POST /auth/logout, never left alive (review C4).
+    await vi.waitFor(() =>
+      expect(first.sent.filter((request) => request.path === "/auth/logout")).toHaveLength(1),
+    );
+    expect(JSON.parse(first.sent.find((request) => request.path === "/auth/logout")!.body)).toEqual(
+      {
+        refreshToken: "mock-refresh-1",
+      },
+    );
   });
 
   it("logout revokes and removes the kept token; a new page is signed out", async () => {
     const { browser, first } = await signedIn();
     await first.session.signOut();
     expect(browser.keep.getItem(KEPT_STORAGE_KEY)).toBeNull();
-    expect(mock.log.filter((entry) => entry.op === "POST /auth/logout")).toHaveLength(1);
+    expect(first.sent.filter((request) => request.path === "/auth/logout")).toHaveLength(1);
     const launched = tab(browser);
     await launched.session.start();
     expect(launched.session.getSnapshot()).toMatchObject({ status: "anonymous" });
@@ -1747,6 +1763,118 @@ describe("stay signed in between launches (F63)", () => {
       expect(value).not.toMatch(/mock-access|\+251|phone/);
     }
     expect(writes).toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "full (setItem throws)",
+      () =>
+        ({
+          ...memoryStorage(),
+          setItem: () => {
+            throw new DOMException("full", "QuotaExceededError");
+          },
+        }) as Storage,
+    ],
+    [
+      "turned off (null, as an Android WebView without DOM storage)",
+      () => null as unknown as Storage,
+    ],
+  ])(
+    "a localStorage that's %s: the session refreshes from this tab as before F63, never signed out at its first 401 (review Q1, C1)",
+    async (_, broken) => {
+      mock.db.counters.session = 1;
+      const app = boot({
+        storage: memoryStorage(),
+        keep: broken(),
+        lock: sharedLock(),
+        insideTelebirr: false,
+      });
+      await app.session.start();
+      app.session.signIn({
+        accessToken: "mock-access-1",
+        refreshToken: "mock-refresh-1",
+        consentRequired: false,
+      });
+      expireSessions();
+      await unwrap(app.api.GET("/me"));
+      expect(app.session.getSnapshot().status).toBe("signed-in");
+      expect(sentTokens(app)).toEqual(["mock-refresh-1"]);
+    },
+  );
+
+  it("without a cross-tab lock nothing is kept: the session lives in this tab, as before F63 (review SEC2)", async () => {
+    mock.db.counters.session = 1;
+    const keep = memoryStorage();
+    const app = boot({ storage: memoryStorage(), keep, insideTelebirr: false });
+    await app.session.start();
+    app.session.signIn({
+      accessToken: "mock-access-1",
+      refreshToken: "mock-refresh-1",
+      consentRequired: false,
+    });
+    expect(keep.length).toBe(0);
+    expect(JSON.parse(app.storage.getItem(SESSION_STORAGE_KEY)!).refreshToken).toBe(
+      "mock-refresh-1",
+    );
+  });
+
+  it("a telebirr sign-in in a build that keeps (a live build's phase 2): nothing kept, it refreshes with its own token and survives a reload (review SEC1)", async () => {
+    const browser = newBrowser();
+    const storage = memoryStorage();
+    const app = boot({
+      storage,
+      keep: browser.keep,
+      lock: browser.lock,
+      insideTelebirr: false,
+      bridge: createMockTelebirr(),
+    });
+    await app.session.start(); // outside the mock world's auto sign-in: the A1 button asks telebirr
+    await app.session.signInWithTelebirr();
+    expect(app.session.getSnapshot().status).toBe("signed-in");
+    expect(browser.keep.length).toBe(0);
+    const own = JSON.parse(storage.getItem(SESSION_STORAGE_KEY)!).refreshToken;
+    expireSessions();
+    await unwrap(app.api.GET("/me"));
+    expect(sentTokens(app)).toEqual([own]);
+    const reloaded = boot({
+      storage,
+      keep: browser.keep,
+      lock: browser.lock,
+      insideTelebirr: false,
+    });
+    await reloaded.session.start();
+    expect(reloaded.session.getSnapshot().status).toBe("signed-in");
+  });
+
+  it("a launch answered 429 (the contract: not used): the token kept, the sign-in error, Try again refreshes (review C3)", async () => {
+    const { browser } = await signedIn();
+    mock.use("refresh:RATE_LIMITED", { once: true });
+    const launched = tab(browser);
+    await launched.session.start();
+    expect(launched.session.getSnapshot()).toMatchObject({ status: "error" });
+    expect(kept(browser.keep).refreshToken).toBe("mock-refresh-1");
+    await launched.session.retry();
+    expect(launched.session.getSnapshot()).toMatchObject({ status: "signed-in" });
+  });
+
+  it("a launch whose answer never came (the contract: it may have been used): signed out, the token gone (review C3)", async () => {
+    const { browser } = await signedIn();
+    mock.use("refresh:NETWORK", { once: true });
+    const launched = tab(browser);
+    await launched.session.start();
+    expect(launched.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+    expect(browser.keep.getItem(KEPT_STORAGE_KEY)).toBeNull();
+    expect(sentTokens(launched)).toEqual(["mock-refresh-1"]);
+  });
+
+  it("a refresh after a 401 answered 429: the kept token restored for the next one (review C3)", async () => {
+    const { browser, first } = await signedIn();
+    const login = kept(browser.keep).login;
+    expireSessions();
+    mock.use("refresh:RATE_LIMITED", { once: true });
+    await first.api.GET("/me");
+    expect(kept(browser.keep)).toEqual({ refreshToken: "mock-refresh-1", login });
   });
 
   it("inside telebirr nothing is kept (the bridge signs in at each launch, F63 D6)", async () => {

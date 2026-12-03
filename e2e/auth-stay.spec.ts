@@ -47,14 +47,17 @@ test.describe("stay signed in between launches (F63)", () => {
     await first.close();
 
     const next = await phase1Page(context);
-    await next.goto("/me/");
-    await expect(next).toHaveURL(/\/me\/$/); // signed in: Me, not Welcome
-    await expect(next.getByRole("button", { name: copy.me.logout })).toBeVisible();
-    const seen = await ops(next);
+    await next.goto("/");
+    // Home signed in: the wallet chip only a session shows (review S6).
+    await expect(next.getByRole("link", { name: /^Wallet/ })).toBeVisible();
+    const seen = await ops(next); // this page load's requests (the mock's log starts again with each load)
     expect(seen.filter((op) => op.startsWith("POST /auth/refresh"))).toEqual([
       "POST /auth/refresh 200",
     ]);
     expect(seen.some((op) => op.startsWith("POST /auth/otp"))).toBe(false);
+    await next.goto("/me/");
+    await expect(next).toHaveURL(/\/me\/$/); // and Me, not Welcome: the session restored from this tab
+    await expect(next.getByRole("button", { name: copy.me.logout })).toBeVisible();
     // Rotation: the kept token is the refresh's new one, under the same login.
     const rotated = JSON.parse((await kept(next))!);
     expect(rotated.login).toBe(token.login);
@@ -80,6 +83,7 @@ test.describe("stay signed in between launches (F63)", () => {
   }) => {
     const first = await phase1Page(context);
     await logIn(first);
+    expect(await kept(first)).not.toBeNull(); // there was a kept token to refuse (review Q5)
     await first.close();
 
     const next = await phase1Page(context);
@@ -90,5 +94,10 @@ test.describe("stay signed in between launches (F63)", () => {
     await expect(next).toHaveURL(/\/welcome\//);
     await expect(next.getByRole("heading", { level: 1 })).toHaveText(copy.auth.title);
     expect(await kept(next)).toBeNull();
+    const seen = await ops(next);
+    expect(seen.filter((op) => op.startsWith("POST /auth/refresh"))).toEqual([
+      "POST /auth/refresh 401",
+    ]);
+    expect(seen.some((op) => op.startsWith("POST /auth/otp"))).toBe(false);
   });
 });

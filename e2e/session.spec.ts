@@ -75,7 +75,7 @@ test.describe("session", () => {
     expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode ?? 0)).toBe(0);
   });
 
-  test("tokens live in one sessionStorage key only: never localStorage, a cookie or the URL", async ({
+  test("inside the mock telebirr, tokens live in one sessionStorage key only: never localStorage, a cookie or the URL (nothing is kept inside telebirr, F63; phase 1's kept token: auth-stay.spec.ts)", async ({
     page,
   }) => {
     await page.goto("/me/wallet/");
