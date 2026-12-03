@@ -42,8 +42,8 @@
 |---|---|---|
 | 1 a new page signed in after one refresh, no SMS; logout → signed out; a 401 → signed out, token gone | MET | `e2e/auth-stay.spec.ts` (Home signed in after one `POST /auth/refresh 200`, no `/auth/otp`; logout; the refused refresh sent and the token gone) |
 | 2 rotation; two tabs never reuse a token; nothing else in localStorage; logout clears it | MET (D3, D4 readings for the PM) | `session.test.ts` F63 block (19 tests) |
-| 3 the smoke: a new page in the same context stays signed in | see "Real-backend smoke" | |
-| 4 verify green, no BLOCKER/MAJOR | see "Final gate" | Q1 and Q2 (MAJOR) fixed in ee907b5f |
+| 3 the smoke: a new page in the same context stays signed in | MET | the smoke's F63 step on drop-backend, 41/41 |
+| 4 verify green, no BLOCKER/MAJOR | MET | the final gate (exit 0); Q1 and Q2 (MAJOR) fixed in ee907b5f |
 
 ## Review findings
 | id | reviewer | severity | summary | decision |
@@ -74,11 +74,42 @@ Notes: `navigator.locks.request` has no timeout (a suspended tab holding it woul
 ITP may cap script storage at 7 days; F02e — a reload whose copy's login isn't the kept one launch-refreshes as the kept
 login (a new identity, never mixed). None changed here.
 
+## Final gate
+`pnpm verify` on 60367b50 (main 3fb03ffd merged: board docs only), under `final-verify.lock`, 12 GB free: **exit 0** on
+the second attempt. Vitest: core-ts 179, telebirr 15, config 59, i18n 37, api 1736, live 240, practice 137, ui 492,
+miniapp 1991, scripts 385. Playwright: live 100, static 996, dev 2 passed, no flakes. Size: the largest route 286.99 kB
+gzipped (limit 290). The first attempt stopped in `pnpm check` on four `@drop/ui` tests timing out at 5–8 s (load 36,
+eight test runs on the machine); `packages/ui` alone passes 492/492, and F63 doesn't touch it.
+
+## Real-backend smoke
+`caffeinate -i pnpm smoke` under `smoke.lock` on the merged build (60367b50 + docs), two dev admin tokens, `make
+seed-drop` + a 36-minute drop, drop-backend after its migration 0024: **41 passed (6.6 min), none skipped**, the new
+step among them ("F63: a new page in the same browser stays signed in — one silent POST /auth/refresh, no SMS code":
+`POST /v1/auth/refresh 200` only, the run's tokens rotated), and every step after it on the rotated tokens.
+
+## What changed
+- Phase 1 stays signed in between launches: the refresh token kept in `localStorage` with a login marker, one silent
+  refresh at a launch with no session in its tab.
+- Tabs never send a refresh token twice (one lock, the kept token read inside it); another login on the phone signs a
+  tab out, never mixes accounts.
+- Kept only where it's safe: outside telebirr, with Web Locks, when the storage takes it; otherwise as before F63.
+- The mock build follows its outside-telebirr preset; the browser mock honours a token from an earlier page load; the
+  smoke seeds the kept shape and proves the second page.
+
+## Deviations from the design
+None (no screen changed).
+
+## Follow-ups
+- C2: Try again after a launch's 429/503 should wait for Retry-After.
+- Q7: one constant for the mock's telebirr preset key (`lib/mocks.ts` and `lib/api.ts`).
+- SEC3: `signIn` and `clear` writing the kept slot under the lock.
+- D7: other tabs signed out at once on logout (a storage event), not at their next refresh.
+- The contract sync to 0.13.35 (B31) on drop-backend main: its own task.
+
 ## Gaps
 - Not re-reviewed (MAJOR/MINOR fixes): ee907b5f.
 - The kept token's behaviour inside a real telebirr WebView (phase 2) and on a phone without Web Locks is reasoned and
   unit-tested, not tried on a device.
-- The smoke (AC 3) and the final gate are below.
 
 ## Contract requests
 None.
