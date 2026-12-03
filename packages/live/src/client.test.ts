@@ -51,7 +51,7 @@ function seeded(seed: number) {
   };
 }
 
-function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0) {
+function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0, validate = true) {
   const fake = createFakeLive({
     validateClient: createSchemaValidator("ClientMessage"),
     ...fakeOptions,
@@ -61,7 +61,8 @@ function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0) {
     // 0.13.0 (B21): a ticket needs a session.
     api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
     WebSocket: fake.WebSocket,
-    validate: createSchemaValidator(),
+    // Off: what a production build runs (lib/live.tsx validates only with dev tools), for messages the contract dropped.
+    validate: validate ? createSchemaValidator() : undefined,
     random,
     onSnapshot: (_dropId, snapshot) => snapshots.push(snapshot.seq),
   });
@@ -69,6 +70,14 @@ function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0) {
   // 2,200 s into the drop on the server's clock (phase 3), so the story's times are the server's.
   const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
   return { fake, client, story, snapshots };
+}
+
+/** A `postponed` as the funding gate sent it before 0.13.34 (no new start): no longer the contract's. */
+function gatePostpone(message: object) {
+  const old = { ...message } as Record<string, unknown>;
+  delete old.startAt;
+  delete old.postponedFromStartAt;
+  return old as never;
 }
 
 /** Follow a drop; every view the client publishes is kept with the client time it came at. */
@@ -965,7 +974,7 @@ describe("F05b — what the app hears from the client", () => {
     expect(drop.view.you?.seq).toBe(3416);
   });
 
-  it("onEnd fires once for a cancelled or postponed drop, and not again on a repeat", async () => {
+  it("onEnd fires once for a cancelled drop, not again on a repeat; a postpone ends nothing (0.13.34, no funding gate)", async () => {
     const fake = createFakeLive();
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
     const ends: [string, string][] = [];
@@ -977,7 +986,7 @@ describe("F05b — what the app hears from the client", () => {
       onEnd: (dropId, end) => ends.push([dropId, end.type]),
     });
     clients.push(listening);
-    // Before the start (the funding gate runs at T−30 min): nothing has run yet.
+    // Before the start: an admin moves it (0.13.34: every postpone is a new start).
     const upcoming = liveStory({ dropId: OTHER, startedAtMs: fake.serverNow() + 1_800_000 });
     const scheduled = {
       ...upcoming.snapshot(0, 0),
@@ -989,7 +998,7 @@ describe("F05b — what the app hears from the client", () => {
       resetS: null,
       nextPhaseAt: null,
     };
-    const postponed = { ...upcoming.postponed(0, 0), serverTime: scheduled.serverTime };
+    const postponed = { ...upcoming.postponed(0, 0, 86_400), serverTime: scheduled.serverTime };
     fake.play({
       name: "cancelled",
       dropId: DROP,
@@ -1010,11 +1019,10 @@ describe("F05b — what the app hears from the client", () => {
     const other = follow(listening, OTHER);
     await run(1000);
     expect(drop.view.status).toBe("CANCELLED");
-    expect(other.view.status).toBe("POSTPONED");
-    expect(ends).toEqual([
-      [DROP, "cancelled"],
-      [OTHER, "postponed"],
-    ]);
+    expect(other.view.status).toBe("SCHEDULED");
+    expect(other.view.moved).not.toBeNull(); // the move arrived (review Q3)
+    expect(other.view.end).toBeNull();
+    expect(ends).toEqual([[DROP, "cancelled"]]);
   });
 
   it("onTicketError gets each refused ticket's problem, never a network failure", async () => {
@@ -1824,7 +1832,7 @@ describe("contract 0.13 (F23)", () => {
     expect(client.view(DROP).end).toBeNull();
   });
 
-  it("postponed with a new start moves the room's start and ends nothing; without one (before B25) it ends the drop", async () => {
+  it("postponed moves the room's start and ends nothing; an older server's without a start: one sub, its snapshot decides (0.13.34; review L1)", async () => {
     const { fake, client, story } = setup();
     fake.play({
       name: "moved",
@@ -1845,17 +1853,33 @@ describe("contract 0.13 (F23)", () => {
     expect(drop.view.moved).toBeNull();
     client.close();
 
-    const old = setup();
+    // Without the contract's validator (a production build): the drop-state branch itself is what answers.
+    const old = setup({}, () => 0, false);
+    const rejected = vi.spyOn(console, "error");
     old.fake.play({
       name: "funding-gate",
       dropId: DROP,
-      subReplies: [{ messages: [old.story.scheduled(-1800)] }],
-      steps: [{ afterMs: 500, do: "send", messages: [old.story.postponed(0, -1799)] }],
+      subReplies: [
+        { messages: [old.story.scheduled(-1800)] },
+        { messages: [old.story.scheduled(-1800, { status: "POSTPONED" })] },
+      ],
+      steps: [
+        {
+          afterMs: 500,
+          do: "send",
+          messages: [gatePostpone(old.story.postponed(0, -1799, 86_400))],
+        },
+      ],
     });
-    const ended = follow(old.client);
-    await run(1500);
-    expect(ended.view.status).toBe("POSTPONED");
-    expect(ended.view.end).toMatchObject({ type: "postponed" });
+    const gated = follow(old.client);
+    await run(3000);
+    expect(old.fake.subs(DROP)).toBe(2); // the first and exactly one resubscribe
+    expect(gated.view.status).toBe("POSTPONED"); // the older server's snapshot: the waiting room leaves for the result
+    expect(gated.view.end).toBeNull(); // never an end
+    expect(gated.view.moved).toBeNull(); // never a start it hasn't got
+    expect(gated.view.snapshot?.startAt).toBe(old.story.at(0));
+    expect(rejected).not.toHaveBeenCalled();
+    rejected.mockRestore();
   });
 
   it("a paused room reads the clock's time left from the pause's remainingMs", async () => {

@@ -201,7 +201,7 @@ describe("events", () => {
     expect(closed.outcome).toBe("applied"); // a closed right after a bid shares that bid's seq
   });
 
-  it("0.5.0: postponed ends a scheduled drop for good and keeps the event; a POSTPONED snapshot keeps it", () => {
+  it("0.13.34 (B25a, no funding gate): a postponed always moves the start and ends nothing; an old POSTPONED drop still reads as one", () => {
     const scheduled = applyMessage(
       emptyState(DROP),
       story.snapshot(0, -2000, {
@@ -217,13 +217,39 @@ describe("events", () => {
         recentBids: [],
       }),
     ).state;
-    const postponed = applyMessage(scheduled, story.postponed(0, -1800));
-    expect(postponed.outcome).toBe("applied");
-    expect(postponed.state.snapshot?.status).toBe("POSTPONED");
-    expect(postponed.state.end?.type).toBe("postponed");
-    const again = story.snapshot(0, -1700, { ...scheduled.snapshot!, status: "POSTPONED" });
-    expect(applyMessage(postponed.state, again).state.end).toBe(postponed.state.end);
+    const moved = applyMessage(scheduled, story.postponed(0, -1800, 86_400));
+    expect(moved.outcome).toBe("applied");
+    expect(moved.state.snapshot?.status).toBe("SCHEDULED");
+    expect(moved.state.snapshot?.startAt).toBe(story.at(86_400));
+    expect(moved.state.end).toBeNull();
+    // A drop the gate postponed before B25a: REST and snapshots still say POSTPONED, and that is no new end.
+    const old = applyMessage(emptyState(DROP), { ...scheduled.snapshot!, status: "POSTPONED" });
+    expect(old.state.snapshot?.status).toBe("POSTPONED");
+    expect(old.state.end).toBeNull();
   });
+
+  it.each([
+    ["in the room", "gap"],
+    ["outside it", "ignored"],
+  ] as const)(
+    "a postponed without a new start (an older server's gate) %s: %s — never an end, never a start it hasn't got (in the room the snapshot decides: F59 review L1)",
+    (where, outcome) => {
+      const scheduled = applyMessage(
+        emptyState(DROP),
+        story.snapshot(0, -2000, { status: "SCHEDULED", startedAt: null, deadlineAt: null }),
+      ).state;
+      const before = where === "in the room" ? scheduled : emptyState(DROP);
+      const gate = { ...story.postponed(0, -1800, 86_400) } as Record<string, unknown>;
+      delete gate.startAt;
+      delete gate.postponedFromStartAt;
+      const after = applyMessage(before, gate as unknown as Parameters<typeof applyMessage>[1]);
+      expect(after.outcome).toBe(outcome);
+      expect(after.state.end).toBeNull();
+      expect(after.state.moved).toBeNull();
+      expect(after.state.snapshot?.status ?? null).toBe(before.snapshot?.status ?? null);
+      expect(after.state.snapshot?.startAt ?? null).toBe(before.snapshot?.startAt ?? null);
+    },
+  );
 
   it("0.5.0: on a cancelled drop the user's you never says leading", () => {
     const leading = apply(story.you(3412, 2201, { isLeader: true }));

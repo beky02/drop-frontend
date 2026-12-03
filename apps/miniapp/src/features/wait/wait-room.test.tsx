@@ -643,26 +643,19 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${CODE}`]]);
   });
 
-  it("the funding gate's postpone (no new start): the result, once; the drop marked stale for it, me and the wallet read once each (the provider's, spread) (F29b D2, review Q2)", async () => {
+  it("a postpone (0.13.34: always a new start, no funding gate) never sends the waiting room to the result, and nothing re-reads the wallet for it", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     const app = await open();
     const reads = (op: string) => app.mock.log.filter((entry) => entry.op === op).length;
-    const before = {
-      drop: reads("GET /drops/{dropId}"),
-      me: reads("GET /drops/{dropId}/me"),
-      wallet: reads("GET /wallet"),
-    };
-    fake.push(story.postponed(0, nowS()));
-    await run(3000); // the live provider's own re-reads, spread over 0–2 s (contract 0.6.0)
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/result/?code=${CODE}`]]);
-    expect(document.querySelector("[data-waiting]")).toBeNull();
-    // Once each, never twice in the same instant: the screen leaves them to the provider.
-    expect(reads("GET /drops/{dropId}/me")).toBe(before.me + 1);
-    expect(reads("GET /wallet")).toBe(before.wallet + 1);
-    // The drop: not read here, stale for the result page's own read.
-    expect(reads("GET /drops/{dropId}")).toBe(before.drop);
-    expect(app.client.getQueryState(queryKeys.drop(TV, true))?.isInvalidated).toBe(true);
+    const wallet = reads("GET /wallet");
+    fake.push(story.postponed(0, nowS(), 2 * 3600)); // two hours later
+    await run(3000); // past the live provider's spread re-reads (contract 0.6.0)
+    expect(document.querySelector("[data-moved]")).not.toBeNull(); // the move arrived (review Q3)
+    expect(navigation.replace).not.toHaveBeenCalledWith(`/drop/result/?code=${CODE}`);
+    expect(document.querySelector("[data-waiting]")).not.toBeNull();
+    // No money moved: the wallet isn't read again (0.13.34's postponed: entries carry over, nothing refunded).
+    expect(reads("GET /wallet")).toBe(wallet);
   });
 
   it("the socket says LIVE before the drop's read answers: the room by the page's code once, and not again once it does (review L3, F41 L2)", async () => {

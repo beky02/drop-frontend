@@ -6,8 +6,9 @@
 //   numbers on the phone stand in for a re-read). After a snapshot of a drop the user is in, or the user's own bid, the
 //   store waits about a second for the `you` that follows: it came → `/drops/{id}/me` and `/wallet` are only marked
 //   stale, for the next screen that reads them; it didn't → they are read (a snapshot's at most once per 2.5 s per drop,
-//   skipping a read already on its way or just answered). A cancelled or postponed drop (the money moved; 0.5.0) is
-//   read after a random 0–2 s, so thousands of rooms don't refetch in the same instant (0.6.0, F05g);
+//   skipping a read already on its way or just answered). A cancelled drop, or one the funding gate stopped before
+//   0.13.34 (POSTPONED, by its snapshot; the money moved; 0.5.0), is read after a random 0–2 s, so thousands of rooms
+//   don't refetch in the same instant (0.6.0, F05g);
 // - a new client whenever the session's identity changes, because a socket keeps the identity of its ticket (SEC2,
 //   F02d);
 // - the contract's validator and loopback `ws:` (the local fake live server) only in development and mock builds.
@@ -60,7 +61,7 @@ export const YOU_WAIT_MS = 1000;
 /** The statuses a closed drop's snapshot carries (ws `closed`'s ends). */
 const CLOSED_STATUSES: ReadonlySet<string> = new Set(["CLOSED", "AWARDED", "NO_WINNER"]);
 
-/** After a cancel or postpone, the refetch waits a random delay below this (contract 0.6.0: 0–2 s). */
+/** After a cancel (or an old POSTPONED snapshot), the refetch waits a random delay below this (0.6.0: 0–2 s). */
 export const ENDED_REFETCH_SPREAD_MS = 2000;
 
 /**
@@ -69,7 +70,7 @@ export const ENDED_REFETCH_SPREAD_MS = 2000;
  *   is this moment's answer, so it is skipped (the `you` that follows the snapshot carries the server's state);
  * - `latest`: the throttle's trailing call (another snapshot came within the window): always read, the state after it,
  *   cancelling an older read as before;
- * - `ended`: a cancel or postpone (the money moved): always read, cancelling an older read;
+ * - `ended`: a cancel, or an old POSTPONED snapshot (the money moved): always read, cancelling an older read;
  * - `closed`: a drop the user is in closed: no money moved, but My drops' tab and `Me.pendingClaim` (a win) did;
  * - `you`: the `you` after a snapshot or the user's bid came: the screens following the drop show the server's numbers
  *   from it, so REST is only marked stale, for the next screen that reads it;
@@ -123,7 +124,7 @@ export function createAppLive({
     lastRefetch.set(dropId, Date.now());
     refetch(dropId, why);
   }
-  /** Drops whose cancel or postpone has been refetched: once each, however the client learnt of it. */
+  /** Drops whose cancel (or old POSTPONED snapshot) has been refetched: once each, however the client learnt of it. */
   const ended = new Set<string>();
   /** Drops the socket said the user is in (a snapshot's `isRegistered`): their close changes the user's lists (F57). */
   const joined = new Set<string>();
@@ -209,13 +210,14 @@ export function createAppLive({
         // A `you` already here (it can overtake the snapshot) or one within `YOU_WAIT_MS`: the server's numbers.
         if (you !== null && you.seq >= snapshot.seq) return refetch(dropId, "you");
         awaitYou(dropId, snapshot.seq, (came) => {
-          if (ended.has(dropId)) return; // its cancel or postpone read it already
+          if (ended.has(dropId)) return; // its cancel read it already
           if (came) refetch(dropId, "you");
           else refetchSoon(dropId);
         });
       },
       onEnd: (dropId, end) => {
-        if (end.type === "cancelled" || end.type === "postponed") refetchEnded(dropId);
+        if (end.type === "cancelled")
+          refetchEnded(dropId); // a postpone ends nothing (0.13.34)
         else if (end.type === "closed" && joined.has(dropId)) markClosed(dropId);
       },
       // The session layer owns a refusal (D4): its fetch already refreshed a 401; there is no screen for a 403 yet.

@@ -3,8 +3,9 @@
 // C5 the waiting room, V2 (F29b; boards.md §1): the prize, the countdown to the start on the server's clock with the
 // people in, and Get ready (the entry paid, N of M bids covered, the first bid, the clock rule, the SMS reminder when
 // on). Nothing here charges. The gate (F07a/F13/F23a, kept) decides who waits here and where they go: `started` → the
-// live room, replaced without a reload; an end or a postpone without a new start → the result (its refund); not
-// registered → Detail. A V2 postpone (`moved`, B25) keeps the user here with the new countdown and the moved banner.
+// live room, replaced without a reload; an end, or a drop the funding gate stopped before 0.13.34 (POSTPONED) → the
+// result (its refund); not registered → Detail. A postpone (`moved`; 0.13.34: always a new start) keeps the user here
+// with the new countdown and the moved banner.
 import {
   DROP_ME_STALE_MS,
   WALLET_STALE_MS,
@@ -227,9 +228,10 @@ function WaitGate({
     replaced.current = pageOf(leaving); // once per page, however often this runs (F07a AC 2's "once")
     router.replace(leaving);
   }, [leaving, router]);
-  // The drop changed under its cached read (an end, a cancel's or the funding gate's postpone, or a V2 move): marked
-  // stale, not read here, so the next page (the result, Detail) reads it fresh. Its `me` and the wallet are the live
-  // provider's to read again, spread over 0–2 s (contract 0.6.0; review Q2, C2).
+  // The drop changed under its cached read (an end, or a move): marked stale, not read here, so the next page (the
+  // result, Detail) reads it fresh. After a cancel its `me` and the wallet are the live provider's to read again,
+  // spread over 0–2 s (contract 0.6.0; review Q2, C2). A move changes nothing in `me` (entries carry over, nothing
+  // refunded): no read for it (F59 review C5/L3, the owner's API calls only when needed).
   const changed = live.end ?? live.moved;
   useEffect(() => {
     if (changed === null) return;
