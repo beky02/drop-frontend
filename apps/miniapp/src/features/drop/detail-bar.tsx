@@ -92,9 +92,14 @@ export function DetailBar({
         <StickyActionBar
           left={<Left label={t("status")} value={t("youIn")} tone="in" />}
           button={
-            <Button href={links.wait as `/${string}`} Link={Link}>
-              {t("openRoom")}
-            </Button>
+            // Busy while the page goes on to You're in after a join: never a link under a double tap (F66a, QA2).
+            busy ? (
+              <Button loading>{t("openRoom")}</Button>
+            ) : (
+              <Button href={links.wait as `/${string}`} Link={Link}>
+                {t("openRoom")}
+              </Button>
+            )
           }
           note={
             drop.postponedFromStartAt
@@ -110,9 +115,13 @@ export function DetailBar({
       return (
         <StickyActionBar
           button={
-            <Button href={links.live as `/${string}`} Link={Link}>
-              {t("enterLive")}
-            </Button>
+            busy ? (
+              <Button loading>{t("enterLive")}</Button>
+            ) : (
+              <Button href={links.live as `/${string}`} Link={Link}>
+                {t("enterLive")}
+              </Button>
+            )
           }
         />
       );

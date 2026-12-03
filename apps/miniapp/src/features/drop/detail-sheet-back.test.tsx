@@ -270,6 +270,24 @@ describe("phone Back with the join sheet open (F58)", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it("a double-tapped Pay behaves as one tap: one registration, You're in, nothing else under the finger meanwhile (F66a, QA2)", async () => {
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await run(500); // the 201, then the re-read: the drop reads as registered
+    // The double tap's second touch lands on what's under the finger now: the sheet, still drawn and busy.
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.click(within(sheet()).getByRole("button", { name: /Pay ETB 10 & join/ }));
+    await run(500);
+    expect(joins(room.mock)).toHaveLength(1);
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.replace).toHaveBeenCalledWith(
+      dropHref("/drop/joined", room.mock.db.drops[lgTv]!),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    // And never a way to the waiting room in its place while You're in is on its way.
+    expect(screen.queryByRole("link", { name: "Open waiting room" })).toBeNull();
+  });
+
   it("a 201 that lands after Back closed the sheet still goes on to You're in, from Detail", async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));

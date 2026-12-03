@@ -164,6 +164,34 @@ test("after a join, Back from You're in lands on Detail without the join sheet (
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("a double-tapped Pay: You're in once, one registration; Back lands on Detail without the sheet (F66a, QA2)", async ({
+  page,
+  request,
+}, testInfo) => {
+  await start(page, request, testInfo);
+  // A card's Join link: the sheet on its own entry, as the QA opened it.
+  await page.goto(`/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}&sheet=join`);
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  const pay = sheet.getByRole("button", { name: /ETB/ }).last();
+  const box = (await pay.boundingBox())!;
+  // Two touches at the same spot, as a finger's double tap: the second lands after the first has been answered.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(120);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await at(page, "/drop/joined/");
+  const joins = await page.evaluate(
+    () =>
+      window.__dropMocks!.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations")
+        .length,
+  );
+  expect(joins).toBe(1);
+  await page.goBack();
+  await at(page, "/drop/");
+  expect(new URL(page.url()).searchParams.get("sheet")).toBeNull();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("after a live join, the room's Back lands on Detail without the join sheet (F40; review Q4)", async ({
   page,
   request,

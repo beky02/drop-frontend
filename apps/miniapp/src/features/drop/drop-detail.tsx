@@ -214,7 +214,12 @@ function Detail({
     nowMs: serverNow ?? Date.parse(drop.registrationOpensAt),
     joinClosed,
   });
-  const joinable = bar.kind === "join" || bar.kind === "joinLive" || bar.kind === "low";
+  /**
+   * The server said the user is in and the page is on its way to You're in (or the room): until the route changes, the
+   * sheet stays drawn and busy and the bar busy, so a double tap's second touch lands on nothing (F66a, QA2).
+   */
+  const [goingOn, setGoingOn] = useState(false);
+  const joinable = goingOn || bar.kind === "join" || bar.kind === "joinLive" || bar.kind === "low";
   /** The sheet the page draws (`?sheet=join` on a drop you can't join, or share without a link, draws none). */
   const drawn: Sheet =
     sheet === "join"
@@ -294,6 +299,7 @@ function Detail({
    * F58); an answer that comes after a Back closed the sheet goes on from Detail (a push, as before).
    */
   const goOn = (entryPaidSantim: number) => {
+    setGoingOn(true);
     const target = drop.status === "LIVE" ? links.live : links.joined;
     if (drop.status === "LIVE")
       push({
@@ -452,7 +458,7 @@ function Detail({
         smsReminders={me.data?.preferences.smsReminders === true}
         nowMs={serverNow ?? Date.parse(drop.startAt)}
         reminderNowMs={live.serverOffsetMs === null ? null : serverNow}
-        busy={join.isPending || join.retryHeld}
+        busy={join.isPending || join.retryHeld || goingOn}
         closedNote={saysNothingCharged(closed) ? join_("sheet.closedBody") : null}
         onJoin={() => setSheet("join")}
         links={links}
@@ -479,7 +485,7 @@ function Detail({
           saferPlay={config.flags.saferPlay}
           limits={me.data?.limits ?? null}
           refusal={refusal}
-          busy={join.isPending || join.retryHeld}
+          busy={join.isPending || join.retryHeld || goingOn}
           nowMs={serverNow ?? Date.parse(drop.startAt)}
           onPay={pay}
         />
