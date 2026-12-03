@@ -22,7 +22,7 @@ import {
 } from "../test/app";
 import { answerBy, deadlineIn } from "./answer-by";
 import { createAppApi } from "./api";
-import { SESSION_STORAGE_KEY, SESSION_TIMING, type Session } from "./session";
+import { KEPT_STORAGE_KEY, SESSION_STORAGE_KEY, SESSION_TIMING, type Session } from "./session";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -1578,5 +1578,182 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
     expect(resent).toBeDefined();
     controller.abort();
     expect(resent!.signal.aborted).toBe(true);
+  });
+});
+
+// F63 (the owner, 3 Dec 2026: "Stay signed in"): outside telebirr the refresh token is kept on the phone
+// (`localStorage`, one key, with the login it belongs to); a launch with no session in its tab refreshes once, silently;
+// every refresh, in any tab, runs one at a time and sends only the kept token, so none is ever sent twice.
+describe("stay signed in between launches (F63)", () => {
+  /** One lock for every "tab" of the test, as `navigator.locks` is one per browser. */
+  function sharedLock() {
+    let tail: Promise<unknown> = Promise.resolve();
+    return <T>(run: () => Promise<T>): Promise<T> => {
+      const next = tail.then(run, run);
+      tail = next.catch(() => undefined);
+      return next;
+    };
+  }
+  /** A tab of one browser: its own sessionStorage, the browser's localStorage and lock. */
+  const tab = (
+    browser: { keep: Storage; lock: ReturnType<typeof sharedLock> },
+    storage = memoryStorage(),
+  ) => boot({ storage, keep: browser.keep, lock: browser.lock, insideTelebirr: false });
+  const newBrowser = () => ({ keep: memoryStorage(), lock: sharedLock() });
+  const kept = (keep: Storage) => JSON.parse(keep.getItem(KEPT_STORAGE_KEY) ?? "null");
+  const refreshes = () => mock.log.filter((entry) => entry.op === "POST /auth/refresh");
+  /** The refresh tokens the apps sent, in order (the mock's log redacts them). */
+  const sentTokens = (...apps: ReturnType<typeof boot>[]) =>
+    apps.flatMap((app) =>
+      app.sent
+        .filter((request) => request.path === "/auth/refresh")
+        .map((request) => (JSON.parse(request.body) as { refreshToken: string }).refreshToken),
+    );
+  /** Signed in as the mock's first session (its tokens work): a sign-in, as the phone login's answer. */
+  const signedIn = async (browser = newBrowser()) => {
+    mock.db.counters.session = 1;
+    const first = tab(browser);
+    await first.session.start();
+    first.session.signIn({
+      accessToken: "mock-access-1",
+      refreshToken: "mock-refresh-1",
+      consentRequired: false,
+    });
+    return { browser, first };
+  };
+
+  it("a sign-in keeps only the refresh token and its login in localStorage; the tab's copy has no refresh token", async () => {
+    const { browser, first } = await signedIn();
+    expect(kept(browser.keep)).toEqual({
+      refreshToken: "mock-refresh-1",
+      login: expect.any(String),
+    });
+    expect(browser.keep.length).toBe(1);
+    const copy = JSON.parse(first.storage.getItem(SESSION_STORAGE_KEY)!);
+    expect(copy).toEqual({
+      accessToken: "mock-access-1",
+      consentRequired: false,
+      login: kept(browser.keep).login,
+    });
+    expect(JSON.stringify(copy)).not.toContain("mock-refresh-1");
+  });
+
+  it("a launch with no session in its tab: one silent refresh with the kept token, signed in, the new token kept (rotation)", async () => {
+    const { browser } = await signedIn();
+    const login = kept(browser.keep).login;
+    const launched = tab(browser); // a new page: an empty sessionStorage
+    await launched.session.start();
+    expect(launched.session.getSnapshot()).toMatchObject({ status: "signed-in" });
+    expect(sentTokens(launched)).toEqual(["mock-refresh-1"]);
+    expect(kept(browser.keep)).toEqual({ refreshToken: "mock-refresh-2", login });
+    expect(await launched.session.getToken()).toBe("mock-access-2");
+  });
+
+  it("a launch whose kept token is refused (401: expired, revoked, the 90-day cap): the token removed, signed out, no error", async () => {
+    const { browser } = await signedIn();
+    mock.use("refresh:UNAUTHENTICATED", { once: true });
+    const launched = tab(browser);
+    await launched.session.start();
+    expect(launched.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+    expect(browser.keep.getItem(KEPT_STORAGE_KEY)).toBeNull();
+  });
+
+  it("offline at launch: nothing sent, the token kept, the offline sign-in error; Try again refreshes", async () => {
+    const { browser } = await signedIn();
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const launched = tab(browser);
+    await launched.session.start();
+    expect(launched.session.getSnapshot()).toMatchObject({ status: "error", error: "offline" });
+    expect(refreshes()).toHaveLength(0);
+    expect(kept(browser.keep).refreshToken).toBe("mock-refresh-1");
+    vi.restoreAllMocks();
+    await launched.session.retry();
+    expect(launched.session.getSnapshot()).toMatchObject({ status: "signed-in" });
+    expect(refreshes()).toHaveLength(1);
+  });
+
+  it("rotation after a 401 replaces the kept token; the old one is never kept again", async () => {
+    const { browser, first } = await signedIn();
+    const login = kept(browser.keep).login;
+    expireSessions();
+    await unwrap(first.api.GET("/me"));
+    expect(kept(browser.keep)).toEqual({ refreshToken: "mock-refresh-2", login });
+    first.session.markConsented(); // a consent change rewrites this tab's copy, never the kept token
+    expect(kept(browser.keep)).toEqual({ refreshToken: "mock-refresh-2", login });
+  });
+
+  it("two tabs refreshing at once: one at a time, each refresh token sent once, so drop-backend never sees a reuse", async () => {
+    const { browser, first } = await signedIn();
+    const second = tab(browser);
+    await second.session.start(); // the launch refresh: mock-refresh-1 → mock-refresh-2
+    expireSessions();
+    await Promise.all([unwrap(first.api.GET("/me")), unwrap(second.api.GET("/me"))]);
+    const sent = sentTokens(first, second);
+    expect(sent).toHaveLength(3); // the launch's, then one per tab after the 401s
+    expect(new Set(sent).size).toBe(sent.length); // never the same token twice
+    expect(sent).toContain("mock-refresh-1");
+    expect(refreshes().every((entry) => entry.status === 200)).toBe(true);
+    expect(first.session.getSnapshot().status).toBe("signed-in");
+    expect(second.session.getSnapshot().status).toBe("signed-in");
+  });
+
+  it("a reloaded tab never sends its own older copy: it refreshes with the token another tab rotated", async () => {
+    const { browser, first } = await signedIn();
+    const other = tab(browser);
+    await other.session.start(); // rotated: mock-refresh-2 kept
+    const reloaded = tab(browser, first.storage); // the first tab, reloaded: its copy restored
+    await reloaded.session.start();
+    expireSessions();
+    await unwrap(reloaded.api.GET("/me"));
+    expect(sentTokens(other, reloaded)).toEqual(["mock-refresh-1", "mock-refresh-2"]);
+  });
+
+  it("another login on this phone (a sign-in in another tab): this tab signs out at its next refresh, never adopts it", async () => {
+    const { browser, first } = await signedIn();
+    const other = tab(browser);
+    await other.session.start();
+    mock.db.counters.session = 5;
+    other.session.signIn({
+      accessToken: "mock-access-5",
+      refreshToken: "mock-refresh-5",
+      consentRequired: false,
+    });
+    expireSessions();
+    await first.api.GET("/me");
+    expect(first.session.getSnapshot().status).toBe("anonymous");
+    expect(kept(browser.keep).refreshToken).toBe("mock-refresh-5"); // the other login's token stays
+  });
+
+  it("logout revokes and removes the kept token; a new page is signed out", async () => {
+    const { browser, first } = await signedIn();
+    await first.session.signOut();
+    expect(browser.keep.getItem(KEPT_STORAGE_KEY)).toBeNull();
+    expect(mock.log.filter((entry) => entry.op === "POST /auth/logout")).toHaveLength(1);
+    const launched = tab(browser);
+    await launched.session.start();
+    expect(launched.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+    expect(refreshes()).toHaveLength(0);
+  });
+
+  it("nothing but the kept token and its login ever goes to localStorage: no access token, no phone, nothing from /me", async () => {
+    const { browser, first } = await signedIn();
+    const writes = vi.spyOn(browser.keep, "setItem");
+    expireSessions();
+    await unwrap(first.api.GET("/me"));
+    await unwrap(first.api.GET("/wallet"));
+    for (const [key, value] of writes.mock.calls) {
+      expect(key).toBe(KEPT_STORAGE_KEY);
+      expect(Object.keys(JSON.parse(value)).sort()).toEqual(["login", "refreshToken"]);
+      expect(value).not.toMatch(/mock-access|\+251|phone/);
+    }
+    expect(writes).toHaveBeenCalled();
+  });
+
+  it("inside telebirr nothing is kept (the bridge signs in at each launch, F63 D6)", async () => {
+    const browser = newBrowser();
+    const app = boot({ keep: browser.keep, lock: browser.lock });
+    await app.session.start();
+    expect(app.session.getSnapshot().status).toBe("signed-in");
+    expect(browser.keep.length).toBe(0);
   });
 });
