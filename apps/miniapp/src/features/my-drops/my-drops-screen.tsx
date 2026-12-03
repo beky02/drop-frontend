@@ -397,7 +397,11 @@ function FinishedCard({ row }: { row: Row }) {
     (cardHref(path, { id: row.dropId, code: row.code }) ?? "/me/drops/") as `/${string}`;
   const chip = {
     won: { text: t("wonChip"), tone: "bg-yellow-tint text-yellow-text" },
-    cancelled: { text: t("cancelledChip"), tone: "bg-green-tint text-green-text" },
+    // "Refunded" only when money came back (F66a, F59 M3): a free entry with no bids says Cancelled (home's approved line).
+    cancelled: {
+      text: t((row.outcome?.refundedSantim ?? 0) > 0 ? "cancelledChip" : "cancelledPlainChip"),
+      tone: "bg-green-tint text-green-text",
+    },
     noWinner: { text: t("noWinnerChip"), tone: "bg-line-soft text-text-2" },
     lost: { text: t("endedChip"), tone: "bg-line-soft text-text-2" },
     forfeited: { text: t("endedChip"), tone: "bg-line-soft text-text-2" },

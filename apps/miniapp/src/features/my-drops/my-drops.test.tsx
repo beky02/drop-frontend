@@ -386,6 +386,23 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     );
   });
 
+  it("a cancel that gave back ETB 0 (a free entry, no bids) says Cancelled, never refunded (F66a, F59 M3)", async () => {
+    await open("tab=finished", (mock) => {
+      delete mock.db.myDrops[won];
+      delete mock.db.myDrops[lost];
+      const cancelled = FIXTURE_IDS.cancelled;
+      mock.db.myDrops[cancelled] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 0,
+        bidsUsed: 0,
+        spentSantim: 0,
+      };
+      mock.db.results[cancelled]!.refundedSantim = 0;
+    });
+    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    expect(screen.queryByText("Cancelled · refunded")).toBeNull();
+  });
+
   it("a drop the funding gate postponed (before 0.13.34): as a cancel, its chip and its refunds, never ended or lost (F59)", async () => {
     await open("tab=finished", (mock) => {
       delete mock.db.myDrops[won];

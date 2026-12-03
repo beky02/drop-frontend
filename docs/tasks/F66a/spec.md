@@ -25,6 +25,7 @@ owns:
   - e2e/{claim,wait-room,detail}.ts
   - e2e/live-backend.smoke.ts # the liveTicket helper
   - docs/tasks/F66a/**
+  - packages/i18n/src/messages/myDrops/** # the approved "Cancelled" (home.cancelled) copied in for the chip, as the page's money lines are
 ---
 # F66a — the QA fixes and the gate's fail-closed paths
 

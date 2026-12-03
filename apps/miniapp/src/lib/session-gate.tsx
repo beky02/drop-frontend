@@ -71,6 +71,12 @@ const welcomeFor = (pathname: string | null) => {
   return next ? `${WELCOME}?next=${encodeURIComponent(next)}` : WELCOME;
 };
 
+/** Set by Me's Log out just before it signs out: the gate's next trip to Welcome carries no `next` (F66a, QA1). */
+let loggingOut = false;
+export const beginLogOut = (): void => {
+  loggingOut = true;
+};
+
 /** This page's `?next=` when it is safe (D6), else null. Read from the URL only in effects and handlers. */
 export const currentNext = (): string | null =>
   safeNext(
@@ -122,8 +128,16 @@ export function SessionGate({
   const toNext = SIGN_IN_PAGES.has(path) && status === "signed-in" && !consentRequired;
   const redirect = toWelcome ? "welcome" : toNext ? "next" : null;
   useEffect(() => {
+    if (status === "anonymous") {
+      // The user's own Log out (Me, F66a QA1): plain Welcome, so the next sign-in goes Home (03-flows §1b); a session
+      // that ended by itself keeps the way back to the page it was on.
+      const ownLogOut = loggingOut;
+      loggingOut = false;
+      if (redirect === "welcome")
+        return void router.replace(ownLogOut ? WELCOME : welcomeFor(pathname));
+    }
     if (redirect) router.replace(redirect === "welcome" ? welcomeFor(pathname) : leaveSignIn());
-  }, [redirect, pathname, router]);
+  }, [redirect, pathname, router, status]);
 
   const failed = status === "error" ? error : retrying && status === "signing-in" ? retrying : null;
   // A1 and the login pages are where a failed sign-in is recovered from: they stay (A1 shows it itself).

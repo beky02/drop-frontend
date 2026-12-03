@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { bootApp, expireSessions, problem, refuseNextRefresh } from "../test/app";
 import { ROUTES } from "../routes";
 import { createAppQueryClient } from "./query-client";
-import { isProtected, SessionGate } from "./session-gate";
+import { beginLogOut, isProtected, SessionGate } from "./session-gate";
 
 const navigation = vi.hoisted(() => ({ pathname: "/wallet/", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -132,6 +132,41 @@ describe("/welcome is only for a user who hasn't consented (F02c AC 1)", () => {
 const PROTECTED_ROUTES = (path: string) =>
   ["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"].includes(path) ||
   ["/me", "/claim"].some((tree) => path === tree || path.startsWith(`${tree}/`));
+
+describe("Log out lands on plain Welcome (F66a, QA1: 03-flows §1b, the next sign-in goes Home)", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("the user's own Log out on Me: Welcome without next; an ended session elsewhere keeps its way back", async () => {
+    navigation.pathname = "/me/";
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    app.session.signIn({
+      accessToken: "phone-access",
+      refreshToken: "phone-refresh",
+      consentRequired: false,
+    });
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
+    beginLogOut();
+    await act(() => app.session.signOut());
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(navigation.replace).toHaveBeenLastCalledWith("/welcome");
+  });
+
+  it("a session that ends without a Log out (signed out by another reason) still comes back with next", async () => {
+    navigation.pathname = "/me/";
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    app.session.signIn({
+      accessToken: "phone-access",
+      refreshToken: "phone-refresh",
+      consentRequired: false,
+    });
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
+    await act(() => app.session.signOut()); // no beginLogOut(): as a refused refresh ends it
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(navigation.replace).toHaveBeenLastCalledWith(
+      `/welcome?next=${encodeURIComponent("/me/")}`,
+    );
+  });
+});
 
 describe("which routes need an account (F66a)", () => {
   it("every route in ROUTES is protected or open as F33's list says", () => {
