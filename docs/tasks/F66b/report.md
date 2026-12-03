@@ -48,3 +48,15 @@
 - Boundaries: `packages/live` gains a callback; no app import in packages; `packages/api/src/mocks/**` untouched (F68's).
 - Copy: none added.
 - Docs: the plan's files, plus `test/live-room.tsx` (one line, noted).
+
+## The flaky tests (item 8): before and after
+The flake-triager, 3–4 Dec 2026, on e558bbf4 (the mock build of this branch), `--retries=0`; then the two fixes it named.
+| test | before | after: alone | after: contended (`--workers=4` / parallel vitest loops) |
+|---|---|---|---|
+| `login-screen.test.tsx` | timed out under load (F57b, F59) | 10/10 | 10/10 + 10/10 with 3 loops alongside |
+| `code-screen.test.tsx` | the same (F54) | 10/10 | 10/10 + 10/10 with 3 loops alongside |
+| `acceptance-drop-en` / `-am` | the sim missed LAST in 150 s (F57b, F59) | 10/10 each, 1.4 min | 10/10 each |
+| `conn-wait-replaced-retrying` en/am | 1 of 20 at `:519` (F66a) | 20/20 | 37/40 at the triage (a second race, `:518`: Playwright clears offline on the page before the mock's service worker, so the app's reload landed on the error page); after the fix (a reload from the error page): **40/40** |
+| `claim.spec.ts` (38 states) | "four claim screens" (F57b) | 38/38 | 114/114 + 76/76 traced; the offline state's heading waits 3.3 s for the read's retries against a 5 s default: 15 s now, then **20/20** |
+| `claim.test.tsx` | failed after a Mac sleep (F66a) | 5/5 | 35/35 (no weak wait: an environment failure) |
+No app race found. The triager's other notes (one heavy run at a time; the Docker stack ~2 cores; AC power) are for the PM.

@@ -23,6 +23,7 @@ owns:
   - e2e/api-calls*.spec.ts
   - apps/miniapp/src/features/claim/*.test.tsx # item 8: the claim screens wait on state, not time (flake-triager names them)
   - e2e/claim*.spec.ts # the same
+  - e2e/claim.ts # the claim states' helper: the offline state's heading wait (the flake-triager, 4 Dec)
   - e2e/connection-screens.spec.ts # item 8: its :519 waits on state (the PM, 3 Dec)
   - apps/miniapp/src/features/wait/wait-room.test.tsx # L1 (the PM: fold in if small)
   - apps/miniapp/src/lib/live.test.tsx # item 9: the drop's cache on lifecycle events
