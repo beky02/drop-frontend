@@ -31,13 +31,19 @@ lets those answers stand in: the `POST`, and at most one other read.
   and both re-read it when the socket disagrees. Detail re-reads it (Back from the waiting room shows it joined).
 - **D4 The waiting room waits for the `you`** (scope 3): its REST reads (`/drops/{id}/me`, `/wallet`, in WaitGate and
   `useRoomUser`) go out only when the `you` doesn't come: `YOU_WAIT_MS` (1 s) after the socket answered the `sub`
-  with a snapshot; at once on the lobby, an offline socket or a stop; after `ANSWER_WAIT_MS` (3 s) with no answer at
+  with a snapshot; at once on the lobby, an offline socket or a stop; after `ANSWER_WAIT_MS` (2 s after the panel; 3 s at first) with no answer at
   all (an unregistered user's scheduled drop gets no snapshot). Latched once due. Money M1 holds unchanged: the card's
   numbers are the `you`'s, or REST's once answered for this page. The live store's own rule (a snapshot without a
   `you` reads REST) is unchanged; the room passes `readRest: true` (unchanged).
 - **D5 `/me`** stays marked by the join (`onboarding.dropJoined`) and is read by its next reader (You're in's SMS
   line, the handle): the one read besides the `POST`.
 - No contract change, no copy, nothing a user sees changes.
+- **After the panel** (review fixes): a 200/201 that may be the server's stored answer (`JoinAnswer.mayBeReplay`: a kept
+  key, or an earlier send of the action) never writes the wallet and You're in reads `/wallet` for it (M1, the PM's
+  OK); Detail "leaves" only if still mounted when the answer lands (Q2); the waiting room's 1 s counts from a snapshot
+  newer than the one held when the `you` was cleared (L1), REST at once after a non-player's snapshot (C2/Q1),
+  `ANSWER_WAIT_MS` 2 s under the client's 5 s snapshot wait (L2), the last `you`'s entry kept (L3). Outside `owns`:
+  the mock's comment in `packages/api/src/mocks/areas/join/handlers.ts` (C3).
 
 ## Design
 - `features/join/use-join.ts`: `joinMutationKey`, `JoinAnswer` (`JoinResult` + `answeredAt`), `leavesOnSuccess`,

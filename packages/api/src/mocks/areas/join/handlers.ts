@@ -83,8 +83,9 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         // LIMIT_REACHED_DAILY → LIMIT_REACHED_MONTHLY. While safer play is off, ON_BREAK and LIMIT_* are never answered
         // (EXCLUDED is). Scenarios answer before all of this.
         // Already joined with another key: 200 ALREADY_JOINED with the original registration and today's balance
-        // — a screen refetches the wallet rather than trusting either balanceAfterSantim. It answers before every 409,
-        // closed included (a joined user's repeat on a PAUSED or ended drop is still 200).
+        // (the contract). A fresh answer's balanceAfterSantim is what V2 Detail and You're in show (F57c); one that may
+        // be a replay (a kept key, a resend: `serve` answers it as stored) is read again from the wallet. It answers
+        // before every 409, closed included (a joined user's repeat on a PAUSED or ended drop is still 200).
         if (db().myDrops[dropId]) return info.response(200).json(joinResult(dropId));
         const { flags } = db().config;
         const me = db().me;

@@ -47,6 +47,18 @@
 | `wait-room.test.tsx` "a you within 1 s of the sub: no REST read, the card from the you" | REST due at once; `useRoomUser` ungated: reads went out |
 | `wait-room.test.tsx` "no you within 1 s of the snapshot: both read, then the card from REST" | never due: no read, no card; due at once: read before the wait |
 
+| `use-join.test.tsx` "a 201 after a lost answer may be the server's stored one: the balance now (higher / lower than its 7500) is read, never overwritten" (review M1) | `mayBeReplay` always false: the stored 7500 written over 17500 and 5000, failed |
+| `use-join.test.tsx` "a kept key's 201 (a reload's open join) may be the stored one too" (M1) | `mayBeReplay` from `earlier` only: written, failed |
+| `use-join.test.tsx` "a wallet read from before the answer, still out, can't land over the server's balance" (M3) | no cancel: the late ETB 85 landed over 7500, failed |
+| `use-join.test.tsx` "the identity that tapped has gone when the answer lands: nothing written" (M3, S2) | no identity check: written, failed |
+| `use-join.test.tsx` "a refusal with leavesOnSuccess reads as before" (M3, S2) | the wallet marked stale only: no re-read, failed |
+| `joined-screen.test.tsx` "an answer that may be the server's stored one … the balance read here (higher / lower than its)" (M1) | the replay's balance trusted: ETB 75 shown, failed |
+| `joined-screen.test.tsx` "reads nothing … (not Detail's cached wallet)" (S1) | the date check dropped: Detail's ETB 85 shown, failed |
+| `wait-room.test.tsx` "a resubscribe keeps the old snapshot: the 1 s counts from the fresh one…" (L1, L3) | the held snapshot counted as an answer: REST read, failed; the entry latch dropped: the row gone in the gap, failed |
+| `wait-room.test.tsx` "no answer to the sub at all: REST only after ANSWER_WAIT_MS" (Q3) | the wait 0: read at once, failed |
+| `wait-room.test.tsx` "the lobby (not in the room): REST at once" (Q3) | the lobby not at once: no read at 100 ms, failed |
+| `wait-room.test.tsx` the three registration tests back to their old waits (C2/Q1) | the non-player's snapshot not at once: all three failed |
+
 The e2e budget (c) pins AC 1: a regression of any of the above shows as a call over it (not separately broken: each
 mechanism's unit test was).
 
@@ -64,7 +76,24 @@ mechanism's unit test was).
 (filled at the end)
 
 ## Review findings
-(filled after the panel)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| M1 | money (contract C1) | BLOCKER | a replayed 200/201 (same key) carries the original `balanceAfterSantim`, stamped "now", written over a newer wallet | fixed: `mayBeReplay` (a kept key, or an earlier send): no write, the wallet re-read; You're in reads `/wallet` for it (the PM's OK); tests with the balance now higher and lower |
+| L1 | live-clock | MAJOR | the waiting room's 1 s started at the re-`sub` (the old snapshot kept), not at the fresh snapshot: a slow resubscribe read REST | fixed: the snapshot held when the `you` was cleared doesn't count; test |
+| C2/Q1 | contract-keeper, quality | MINOR | a non-player's snapshot waited 1 s for a `you` that never comes | fixed: REST at once; the three registration tests back to their old waits prove it |
+| Q2 | quality | MINOR | "leaves" was fixed at the hook's build: a Back before the 201 left the lists only marked stale | fixed: decided when the answer lands (the host still mounted) |
+| L2 | live-clock | MINOR | REST at 3 s near the client's 5 s snapshot wait: a slow `/me` on 3G could replace the socket | fixed: `ANSWER_WAIT_MS` 2 s |
+| L3 | live-clock | MINOR | "Entry paid" vanished while a resubscribe cleared the `you` | fixed: the last `you`'s entry kept on the page; asserted in L1's test |
+| M3/Q4/S2 | money, quality, spec | MINOR | the write's guards (cancel, identity, refusal) untested | fixed: three tests |
+| S1 | spec | MINOR | You're in's newer-wallet rule untested against a pre-join cache | fixed: the main test seeds Detail's older wallet |
+| Q3/L4 | quality, live-clock | MINOR | the no-answer and lobby branches of the REST wait untested | fixed: two tests (offline and stop: not added) |
+| Q5 | quality | MINOR | WaitGate's JSDoc above the new constant; two stacked drop comments | fixed |
+| C3 | contract-keeper | MINOR | the mock's comment said screens never take `balanceAfterSantim` | fixed (outside `owns`: a comment) |
+| M2 | money | MINOR | the written wallet keeps the pre-join `todaySpentSantim` and `topupRoomSantim` until its next read | accepted: marked stale, so every new reader reads it; the brief pre-read render errs on the safe side |
+| M4 | money | MINOR | the waiting room's "answered here" counts the join's own write as an answer | accepted (a join landing while the waiting room is open by a link): the balance is the server's; noted |
+
+Notes: the docblock's "never patched" is reworded (money note). The waiting room's drop shows Detail's copy until the
+socket answers (D3, spec note). A cancel after You're in latched its answer goes by the socket's status, as before.
 
 ## Gaps
 - The smoke (AC 4) waits for the PM's release (drop-backend's migration window), as F64's does.

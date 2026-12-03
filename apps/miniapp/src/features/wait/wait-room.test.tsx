@@ -26,7 +26,7 @@ import { createPendingTopups } from "../topup/pending-topup";
 // The screen loads the top-up sheet lazily (phase 2 only): loaded here first, so the tap's import resolves at once.
 import "../topup/topup-sheet";
 import { YOU_WAIT_MS } from "../../lib/live";
-import { WaitRoute } from "./wait-screen";
+import { ANSWER_WAIT_MS, WaitRoute } from "./wait-screen";
 
 const navigation = vi.hoisted(() => {
   let url = new URL("https://app.test/");
@@ -775,7 +775,7 @@ describe("registration (plan D4, D5)", () => {
     world();
     serve(fake, TV, [story.scheduled(nowS(), { isRegistered: false })]);
     await open({ mock: joinedMock({ registered: false }) });
-    await run(YOU_WAIT_MS + 500); // no you: REST's word, then its answer (F57c D4)
+    await run(100); // a non-player's snapshot: REST at once (no you follows it; F57c D4, review C2)
     expect(navigation.replace.mock.calls).toEqual([[`/drop/?code=${CODE}`]]);
   });
 
@@ -836,7 +836,7 @@ describe("registration (plan D4, D5)", () => {
       steps: [],
     });
     await open();
-    await run(YOU_WAIT_MS + 500); // no you on the first sub: REST's word (F57c D4)
+    await run(500); // a non-player's snapshot: REST at once (review C2)
     expect(fake.subs(TV)).toBe(2);
     // ETB 50 (the fresh you, not REST's ETB 75): 6 bids, ETB 108 more.
     expect(cardLine()).toBe("Your ETB 50 covers 6 of your 10 bids");
@@ -864,7 +864,7 @@ describe("registration (plan D4, D5)", () => {
       ],
     });
     await open();
-    await run(YOU_WAIT_MS + 1000); // no you on the first sub: REST's word (F57c D4)
+    await run(1000); // a non-player's snapshot: REST at once (review C2)
     expect(fake.subs(TV)).toBe(2);
     await run(15_000);
     expect(fake.subs(TV)).toBe(2);
@@ -1062,5 +1062,47 @@ describe("the socket's you stands in for REST (F57c D4)", () => {
     await run(YOU_WAIT_MS + 500);
     expect(restReads(app).sort()).toEqual([`/drops/${TV}/me`, "/wallet"]);
     expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
+  });
+
+  it("a resubscribe keeps the old snapshot: the 1 s counts from the fresh one, so a you at 1.1 s after the sub reads no REST (review L1)", async () => {
+    world();
+    fake.play({
+      name: "a reconnect answered slowly",
+      dropId: TV,
+      subReplies: [
+        { messages: [story.scheduled(nowS()), youBefore()] },
+        { delayMs: 900, messages: [story.scheduled(nowS())] },
+      ],
+      steps: [],
+    });
+    const app = await open();
+    await run(500);
+    expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
+    act(() => fake.drop()); // the socket cut: the client reconnects and subs again
+    for (let i = 0; i < 60 && fake.subs(TV) < 2; i++) await run(100);
+    expect(fake.subs(TV)).toBe(2);
+    await run(1100); // the fresh snapshot came at 900 ms; its you comes now
+    expect(rowText("entry")).toBe("Entry paid · ETB 10"); // kept while the you is cleared (review L3)
+    act(() => fake.push(youBefore()));
+    await run(2000);
+    expect(restReads(app)).toEqual([]);
+  });
+
+  it("no answer to the sub at all: REST only after ANSWER_WAIT_MS, then both (review Q3)", async () => {
+    world();
+    serve(fake, TV, []);
+    const app = await open();
+    await run(ANSWER_WAIT_MS - 700);
+    expect(restReads(app)).toEqual([]);
+    await run(1000);
+    expect(restReads(app).sort()).toEqual([`/drops/${TV}/me`, "/wallet"]);
+  });
+
+  it("the lobby (not in the room): REST at once (review Q3)", async () => {
+    world();
+    serve(fake, TV, [story.lobby(0, nowS())]);
+    const app = await open();
+    await run(100);
+    expect(restReads(app).sort()).toEqual([`/drops/${TV}/me`, "/wallet"]);
   });
 });
