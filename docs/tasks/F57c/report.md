@@ -28,12 +28,15 @@
 - Outside `owns`: `drop-detail.tsx` (one option); co-located tests.
 
 ## Automated gate
-(filled after the lean gate)
+| check | command | result |
+|---|---|---|
+| lean gate, first | `pnpm check`, build, size, mock build, area e2e | stopped twice for F64's smoke (the PM's priority); the touched areas' unit tests green (627, then 640 after the review fixes) |
+| lean gate, after main (F64, F63) merged | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, e2e api-calls, detail, drop-code, wait-room, live-room, back, session, connection-screens, topup, acceptance, my-drops, home, drops | **PASS**: unit miniapp 2,021, api 1,737, root 385; e2e 346 passed, none flaky; the largest route `/drop/live` 287.31 kB (F64: 286.53 kB, F63's code in between) |
 
 ## Call budget (AC 1)
 | journey | F57b | F57c |
 |---|---|---|
-| (c) Detail → join → You're in → waiting room, whole | 14 | 8 |
+| (c) Detail → join → You're in → waiting room, whole | 14 (F64: 16) | 9 (F64's `/me/drops` on Detail's cold open) |
 | (c) after Detail has loaded | 8: wallet ×3, `/drops/{id}/me` ×2, drop, `/me`, the POST | **2: the POST and `/me`** |
 
 ## Tests proven
