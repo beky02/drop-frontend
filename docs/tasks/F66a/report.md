@@ -5,10 +5,12 @@
   redirect then goes to plain `/welcome` (no `next`), so the next sign-in goes Home; a session that ends by itself keeps
   `next`.
 - **Double tap (QA2)**: `features/drop/drop-detail.tsx`'s `goingOn` latch (set in `goOn`): the join sheet stays drawn
-  and busy, and `detail-bar.tsx`'s joined/enter-live buttons are busy (no link) until the route changes.
+  and busy, and `detail-bar.tsx`'s joined/enter-live buttons are busy (no link) until the route changes; You're in's
+  Go to waiting room (`features/join/joined-screen.tsx`) ignores a tap for the kit's tap latch after it shows.
 - **The claim's own number (QA3)**: `confirm-screen.tsx` groups E1's number (sent normalised) and scrolls Confirm into
   view 350 ms after the field is focused; `own-number.ts`'s `maskedOwn` (`+251 9•• ••• 142`) on E3's timeline and
-  contact line; G7 keeps `maskMsisdn` (its rule-9 guard in `packages/ui` shows at most six digits: plan D3).
+  contact line and on G7 (the PM, D3); G7's rule-9 guard in `packages/ui` admits the own form's seven digits and still
+  refuses a full number.
 - **ETB 0 chip (F59 M3)**: `my-drops-screen.tsx` says `cancelledPlainChip` ("Cancelled", home's approved line copied into
   `myDrops` en/am) unless `refundedSantim > 0`.
 - **Waiting room offline**: `wait/wait-offline.tsx` (Home's banner, `useOnline`); `wait-screen.tsx` renders it and dims
@@ -31,5 +33,7 @@
 | `claim.test.tsx` "with the keyboard up, focusing the number scrolls Confirm into view" | the scroll removed | red |
 | `wait-room.test.tsx` "the device goes offline: the offline banner … and the countdown dimmed" | main's waiting room | red |
 | `detail-sheet-back.test.tsx` "a double-tapped Pay behaves as one tap" | main's Detail (the sheet gone after the 201) | red |
+| `joined-screen.test.tsx` "a touch as You're in appears … doesn't hand over" | the latch removed | red |
+| `States.test.tsx` G7 in the own form | the guard at six digits | red |
 | `session-gate.test.tsx` "an encoded or dot segment is protected" | main's gate | red |
 | the route table, the three `next` cases, the bid log's warning, the result's non-player | — | green on main (they pin what holds; the warning's red was shown on F60's branch) |

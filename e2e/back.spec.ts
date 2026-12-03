@@ -3,6 +3,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import type {} from "../apps/miniapp/src/lib/mocks";
 import { FIXTURE_IDS, OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { liveStory } from "../packages/live/src/testing/index";
+import { TAP_LATCH_MS } from "../packages/ui/src/button/use-tap-latch";
 import { expect, test } from "./fixtures";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { MESSAGES, presetLocale } from "./routes";
@@ -379,6 +380,8 @@ for (const [how, goBack] of [
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: /ETB/ }).last().click();
     await at(page, "/drop/joined/");
+    // A person reads You're in before tapping on: it ignores a tap for the kit's tap latch after it shows (F66a, QA2).
+    await page.waitForTimeout(TAP_LATCH_MS);
     await page.getByRole("link", { name: copy.join.joined.toWaiting }).click();
     await at(page, "/drop/wait/");
     await goBack(page);
