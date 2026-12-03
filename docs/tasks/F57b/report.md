@@ -32,6 +32,7 @@
 | smoke, full | `make seed-drop`, `make seed-drop MINUTES=45`; `caffeinate -i pnpm smoke` under smoke.lock (`DROP_PORT_BASE=4173`), on battery at 57 % (the owner's OK, 3 Dec) | **40 passed, none skipped** |
 | final, attempt 1 | `caffeinate -i pnpm verify` under the lock, after merging main (12921b1) | FAIL in unit: five `login-screen.test.tsx` tests (F33's) timed out under load; 13/13 alone, twice |
 | final, attempt 2 | the same | FAIL in e2e (28 min on battery at 42 %, load ~20 with lane A): `acceptance-drop-{am,en}` (the demo sim never reached its last phase in 150 s) and four claim screens (a closed browser, a missed heading); 2 flaky. Both specs alone: **44/44** at load 20. Unit, build, size and the live and dev projects green |
+| final, attempt 3 | the same, on AC power once lane A freed the lock | **PASS**: unit miniapp 1,973, api 1,736, root 385; e2e live 100, static 993, dev 2, no flakes; build; size, the largest route 286.23 kB |
 
 ## Call budget (AC 1): the mock journeys
 | journey | before F57 | F57 | F57b | target |
@@ -83,7 +84,7 @@ Its reconnect rules are out of scope: a follow-up.
 | 1 | done | `e2e/api-calls.spec.ts` 12/12; every stance row met except "a return within 30 s: 0" on Home (1 ticket, the live client's: F57d, accepted by the PM) and the join (F57c) |
 | 2 | done | the tests above, each red first; "a claim page polls nothing" (claim) |
 | 3 | done | money-reviewer's MAJOR (M1) fixed and red-proven; live-clock's MAJOR (L1) fixed and red-proven |
-| 4 | pending | the smoke **40/40**; the final verify not green yet (load flakes, Gaps) |
+| 4 | done | the smoke **40/40**; the final verify green (attempt 3); no BLOCKER or MAJOR open (S1 moved to F57d) |
 
 ## Review findings
 Panel: quality PASS; spec FAIL (S1), contract-keeper FAIL (C1), money FAIL (M1), live-clock FAIL (L1).
@@ -111,8 +112,8 @@ Notes: C4 (drop-backend 0.13.34: F59's sync; nothing F57b uses changed), N1 (the
 aborted by `forgetPreviousUser`'s reset), the `useV1DropId` note (test-only path).
 
 ## Gaps
-- The final verify isn't green yet: attempts 1 and 2 failed only on tests that pass alone (load and battery
-  throttling: F33's login-screen timeouts; the acceptance journey's 150 s sim wait; claim screens on a closed browser).
+- Flaky under load (attempts 1 and 2 of the final verify, green in attempt 3 on AC): F33's `login-screen.test.tsx`
+  timeouts; the acceptance journey's 150 s sim wait; claim screens on a closed browser. Each passes alone.
 - Home's return under 30 s still costs a ticket (S1): the live client's, moved to F57d.
 - The fixes after the panel weren't re-reviewed; each is red-proven.
 
