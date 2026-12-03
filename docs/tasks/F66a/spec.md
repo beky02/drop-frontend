@@ -27,6 +27,7 @@ owns:
   - apps/miniapp/src/features/{bid-log,result}/*.test.tsx
   - e2e/{auth,claim,my-drops,wait-room,detail,back}*.spec.ts
   - e2e/{claim,wait-room,detail,my-drops}.ts # my-drops: the ETB 0 cancel's state (review D3)
+  - e2e/live-demo.spec.ts # its journey waits out You're in's tap latch before Go to waiting room (the final verify)
   - e2e/live-backend.smoke.ts # the liveTicket helper
   - docs/tasks/F66a/**
   - packages/i18n/src/messages/myDrops/** # the approved "Cancelled" (home.cancelled) copied in for the chip, as the page's money lines are

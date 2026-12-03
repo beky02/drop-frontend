@@ -38,7 +38,9 @@ says "Cancelled"; the waiting room shows it's offline; and the gate fails closed
 - `features/wait/` (a new `wait-offline.tsx` + a few lines in `wait-screen.tsx`, + `wait-room.test.tsx`).
 - `lib/sign-in-pages.ts` (new), `lib/session-gate.tsx`, `lib/back.tsx` (+ tests): item 6.
 - `features/{bid-log,result}/*.test.tsx`, `e2e/live-backend.smoke.ts`: item 6.
-- e2e: `auth.spec.ts` (no `next` after log out), `claim.spec.ts`, `wait-room.spec.ts`, `my-drops.spec.ts` as needed.
+- e2e: `auth.spec.ts` (no `next` after log out), `claim.spec.ts`, `wait-room.spec.ts`, `my-drops.spec.ts` as needed;
+  `back.spec.ts` and `live-demo.spec.ts` (outside the first owns, found by the gate): their journeys wait out You're in's
+  tap latch before Go to waiting room, as a person reads You're in first.
 
 ## Acceptance criteria → tests
 | item | test | how |
