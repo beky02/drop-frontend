@@ -404,6 +404,30 @@ V2 task, whose plan gate takes or leaves them:
 - [ ] F28 or F29: if F23 kept `get("id")` in the V1 waiting room or live room (F21 hadn't merged), move them onto
   `useDropId()`.
 
+### From the PM's gap hunt (3 Dec 2026: release readiness, QA, the acceptance list)
+Verdict: **NO-GO for real users** (staging fine for internal testing). Acceptance list: 66 of 82 met, 2 partly, 0
+missing, 14 obsolete; analytics (§10) not built (the owner's no-telemetry stance). Tasks: F12h (the re-review, the
+blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `docs/legal/`).
+- [ ] The owner: native Amharic review of the 38 money lines marked `TODO(am-review)` in `docs/v2/money-copy.md`
+  (a blocker before real users).
+- [ ] The owner and ops: error monitoring (none today; one that scrubs personal data) and who is paged.
+- [ ] The owner with drop-backend: real SMS for production (AfroMessage token, budgets, the sender name). Phase 1 can't
+  sign anyone in without it.
+- [ ] Ops and Ethio Telecom: telebirr framing (Q7). `frame-ancestors 'none'` blocks a framed page; set
+  `DROP_FRAME_ANCESTORS` and the four production origins.
+- [ ] Ops: a rollback runbook (Vercel's instant rollback, and which mini-app version works with which API version).
+- [ ] The owner: the refund rule. The old PRD (§6) promises refunds after a system fault; the approved copy and the
+  backend refund only a cancelled drop (B25d). Pick one before the Terms are final.
+- [ ] The owner (copy): the join sheet says "From your balance" and "Paid from your DROP balance" without "demo", while
+  Wallet and Me say it.
+- [ ] The owner and drop-backend: product specs in Amharic (Detail shows English spec labels in Amharic; they come from
+  the API's product data).
+- [ ] The owner: should Winners search find nicknames? (Today it finds a prize or a code only, as its placeholder says.)
+- [ ] drop-backend and ops: the production share host (`/d/<code>` → `/v1/share/` isn't routed by the production API).
+- [ ] Ops: drop the placeholder `https://cdn.drop.example` from `DROP_IMAGE_ORIGINS`.
+- [ ] Watch the bundle: 3.8 kB headroom under the limit. F62 must load its diagnostics only when opted in.
+- [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
+
 ### From F59 (sync 0.13.34, merged 4325b31, 3 Dec 2026)
 - [x] (done 3 Dec, 14:32 EAT: main 3358e10, 40 passed, none skipped, on battery with `caffeinate -i`) **One full `pnpm smoke` on main with `SMOKE_ADMIN_TOKENS`, on AC power, under `smoke.lock`.** F59's smoke wasn't
   re-run on its final build: run 5 timed out when the Mac slept on battery. Do it before the next push.
