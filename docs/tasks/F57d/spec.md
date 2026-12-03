@@ -1,7 +1,7 @@
 ---
 id: F57d
 title: "The live client keeps a quiet socket through a short hide: no ticket on a return under 30 s"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: superseded # folded into F66 (the owner, 3 Dec 2026: "All fixes in one task")
 lane: A # after F62 (same file: packages/live/src/client.ts); the PM, 3 Dec 2026
 depends_on: [F62]
 frames: []
