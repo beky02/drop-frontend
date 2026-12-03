@@ -122,6 +122,18 @@ const confirm = () => screen.getByRole("button", { name: /^Confirm & request a c
 const claimWrites = (sent: { path: string; idempotencyKey: string | null }[]) =>
   sent.filter((request) => request.path === `/awards/${won}/claim`);
 
+/** `Element.prototype.scrollIntoView` (jsdom has none) as a spy, with `restore()` to put the original back. */
+function withScroll() {
+  const original = Element.prototype.scrollIntoView;
+  const spy = Object.assign(vi.fn(), {
+    restore: () => {
+      Element.prototype.scrollIntoView = original;
+    },
+  });
+  Element.prototype.scrollIntoView = spy;
+  return spy;
+}
+
 describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
   it("opens empty, says what's missing without sending, then sends the name trimmed and goes to H5", async () => {
     const page = await open("/claim");
@@ -231,13 +243,31 @@ describe("H4: a KYC name and the number (F32b AC 1, rule 9)", () => {
 
   it("with the keyboard up, focusing the number scrolls Confirm into view once it has risen (F66a, QA3)", async () => {
     await open("/claim", telebirrAccount);
-    const scrolled = vi.fn();
-    Element.prototype.scrollIntoView = scrolled;
-    fireEvent.focus(screen.getByRole("textbox", { name: "Phone number" }));
-    expect(scrolled).not.toHaveBeenCalled(); // not before the keyboard has risen
-    await run(400);
-    expect(scrolled).toHaveBeenCalledTimes(1);
-    expect(scrolled.mock.contexts[0]).toBe(confirm().parentElement);
+    const scrolled = withScroll();
+    try {
+      fireEvent.focus(screen.getByRole("textbox", { name: "Phone number" }));
+      expect(scrolled).not.toHaveBeenCalled(); // not before the keyboard has risen
+      await run(400);
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled.mock.contexts[0]).toBe(confirm().parentElement);
+    } finally {
+      scrolled.restore();
+    }
+  });
+
+  it("focus that moves on before the keyboard has risen scrolls nothing (review Q5)", async () => {
+    await open("/claim", telebirrAccount);
+    const scrolled = withScroll();
+    try {
+      const field = screen.getByRole("textbox", { name: "Phone number" });
+      fireEvent.focus(field);
+      await run(100);
+      fireEvent.blur(field);
+      await run(400);
+      expect(scrolled).not.toHaveBeenCalled();
+    } finally {
+      scrolled.restore();
+    }
   });
 
   it("a number that isn't an Ethiopian mobile one is refused before sending", async () => {

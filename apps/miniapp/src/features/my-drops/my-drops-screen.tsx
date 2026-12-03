@@ -418,7 +418,8 @@ function FinishedCard({ row }: { row: Row }) {
         ? t("forfeitLine", { bids, spent })
         : finished.kind === "lost" && row.leaderHandle
           ? t("lostLine", { winner: row.leaderHandle, bids, spent })
-          : finished.kind === "cancelled" && bids > 0 && row.outcome
+          : // Only when money came back: never "came back: ETB 0" beside Cancelled (review M3).
+            finished.kind === "cancelled" && bids > 0 && row.outcome && row.outcome.refundedSantim > 0
             ? t("cancelledLine", { bids, refund: etb(row.outcome.refundedSantim) })
             : null;
   return (

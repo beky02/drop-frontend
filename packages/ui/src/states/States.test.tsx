@@ -547,16 +547,26 @@ describe("States", () => {
       expect(digits(container.textContent)).toBe("2519142");
     });
 
-    it("a number with more digits than a masked one is not shown at all (rule 9 guard)", () => {
+    it.each([
+      "+251 912 345 142",
+      "+251-912-345-142",
+      "0912345142",
+      "912-345-142",
+      "912345142",
+      "9•• 345 142",
+      "+251 ９１２ ３４５ １４２",
+      "+251 9•• ••• •42",
+    ])("%s, not the own form, is not shown at all (rule 9 guard; review SEC3)", (phoneMasked) => {
       const { container } = renderIntl(
         <States
           state="unreachable"
-          phoneMasked="+251 912 345 142"
+          phoneMasked={phoneMasked}
           onCallAgain={() => {}}
           onChangePhone={() => {}}
         />,
       );
       expect(digits(container.textContent)).toBe("");
+      expect(container.textContent).not.toMatch(/\p{Nd}/u);
       expect(
         screen.getByText("We tried calling you twice. Check the number or ask us to call again."),
       ).toBeInTheDocument();
@@ -584,16 +594,16 @@ describe("States", () => {
       renderIntl(
         <States
           state="unreachable"
-          phoneMasked="+251 9•• ••• •07"
+          phoneMasked="+251 9•• ••• 107"
           onCallAgain={() => {}}
           onChangePhone={() => {}}
         />,
         "am",
       );
       const body = screen.getByText(/ሁለት ጊዜ ደውለናል/);
-      expect(body.textContent).toContain("+251\u00a09••\u00a0•••\u00a0•07");
+      expect(body.textContent).toContain("+251\u00a09••\u00a0•••\u00a0107");
       expect(body.textContent).not.toMatch(/9•• /);
-      expect(digits(body.textContent)).toBe("251907");
+      expect(digits(body.textContent)).toBe("2519107");
     });
 
     it("Call me again locks while busy, with Change phone number; both call back", () => {
@@ -779,12 +789,12 @@ describe("States' states (were stories, F38)", () => {
       render: () => (
         <States
           state="unreachable"
-          phoneMasked="+251 9•• ••• •42"
+          phoneMasked="+251 9•• ••• 142"
           onCallAgain={noop}
           onChangePhone={noop}
         />
       ),
-      check: (page) => expect(page.textContent?.replace(/\D/g, "")).toBe("251942"),
+      check: (page) => expect(page.textContent?.replace(/\D/g, "")).toBe("2519142"),
     },
   ]);
 });

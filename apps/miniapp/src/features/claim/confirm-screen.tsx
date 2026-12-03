@@ -59,6 +59,10 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
   const nameRef = useRef<HTMLDivElement>(null);
   const phoneRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<HTMLDivElement>(null);
+  /** The scroll that waits for the keyboard to rise: dropped when focus moves on first, or the screen goes (review Q5). */
+  const rising = useRef<number | undefined>(undefined);
+  const stopRising = () => window.clearTimeout(rising.current);
+  useEffect(() => stopRising, []);
   const editable = claim.nameEditable;
   const [name, setName] = useState(claim.recipientName ?? "");
   const [phone, setPhone] = useState(nationalOf(claim.contactPhone));
@@ -154,12 +158,14 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
           ref={phoneRef}
           className="flex flex-col gap-s-2"
           // With the keyboard up (a 360 × 460 viewport), Confirm stays reachable: scrolled into view once it has risen.
-          onFocus={() =>
-            window.setTimeout(
+          onFocus={() => {
+            stopRising();
+            rising.current = window.setTimeout(
               () => submitRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
               KEYBOARD_RISE_MS,
-            )
-          }
+            );
+          }}
+          onBlur={stopRising}
         >
           <p aria-hidden="true" className="text-body-s font-bold text-text">
             {t("phoneLabel")}

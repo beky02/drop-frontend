@@ -332,9 +332,12 @@ export async function reachWaitState(
         messages: room(TO_START_MS, { balanceSantim: 20000 }),
       });
       await expect(page.locator("[data-waiting]")).toBeVisible();
+      // As the network would: no new socket, and the open one closed (offline emulation may leave it be; review Q8).
+      await opened.live.refuse(60_000);
       await page.context().setOffline(true);
+      await opened.live.drop();
       await expect(page.getByText(copy.states.offTitle)).toBeVisible();
-      await expect(page.locator('[aria-labelledby="starts-in"]')).toHaveAttribute("data-stale", "");
+      await expect(page.locator("[data-start-boxes]")).toHaveAttribute("data-stale", "");
       return opened;
     }
     case "offline": {

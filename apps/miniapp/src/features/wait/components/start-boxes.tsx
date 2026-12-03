@@ -72,6 +72,7 @@ const Boxes = memo(function Boxes({
       aria-live="off"
       aria-label={label}
       data-start-boxes={clock === null ? "placeholder" : clock}
+      data-stale={stale ? "" : undefined}
       className="flex items-start justify-center gap-1.5"
     >
       {cells.map(({ unit, value }) => (

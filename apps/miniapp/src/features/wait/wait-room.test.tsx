@@ -689,25 +689,51 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
 });
 
 describe("offline (F66a, the QA's 4 s with no sign; Home's pattern)", () => {
-  it("the device goes offline: the offline banner over the room and the countdown dimmed; back online, both go", async () => {
+  const goOffline = (offline: boolean) => {
+    Object.defineProperty(window.navigator, "onLine", { value: !offline, configurable: true });
+    act(() => void window.dispatchEvent(new Event(offline ? "offline" : "online")));
+  };
+  const boxes = () => document.querySelector("[data-start-boxes]");
+  const bar = () => screen.getByRole("button", { name: /^Starts in / });
+
+  it("the device goes offline: the offline banner first, the countdown and the bar's dimmed; back online, both go", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     await open();
     expect(document.querySelector("[data-waiting]")).not.toBeNull();
     expect(screen.queryByText("You're offline")).toBeNull();
     try {
-      Object.defineProperty(window.navigator, "onLine", { value: false, configurable: true });
-      act(() => void window.dispatchEvent(new Event("offline")));
-      expect(screen.getByText("You're offline")).toBeInTheDocument();
-      expect(document.querySelector('[aria-labelledby="starts-in"]')).toHaveAttribute("data-stale");
+      goOffline(true);
+      const banner = screen.getByText("You're offline");
+      // Under the app bar, before the prize (Home's place, review D1).
+      expect(document.querySelector("[data-waiting]")?.firstElementChild).toContainElement(banner);
+      expect(boxes()).toHaveAttribute("data-stale");
+      expect(bar().querySelector("[data-stale]")).not.toBeNull(); // review D2
     } finally {
-      Object.defineProperty(window.navigator, "onLine", { value: true, configurable: true });
-      act(() => void window.dispatchEvent(new Event("online")));
+      goOffline(false);
     }
     expect(screen.queryByText("You're offline")).toBeNull();
-    expect(document.querySelector('[aria-labelledby="starts-in"]')).not.toHaveAttribute(
-      "data-stale",
-    );
+    expect(boxes()).not.toHaveAttribute("data-stale");
+    expect(bar().querySelector("[data-stale]")).toBeNull();
+  });
+
+  it("offline, the countdown keeps the server's time and claims no start (F43b scenario 9; review L2)", async () => {
+    world(1_200);
+    serve(fake, TV, [story.scheduled(-3), youBefore()]);
+    vi.setSystemTime(story.startedAtMs - 1_200 - 3_000); // 0:03 to go on the server's clock
+    await open();
+    expect(digits()).toBe("0:03");
+    try {
+      goOffline(true);
+      await run(1_000);
+      expect(digits()).toBe("0:02");
+      expect(boxes()).toHaveAttribute("data-stale");
+      await run(4_000);
+      expect(digits()).toBe("0:00");
+      expect(navigation.replace).not.toHaveBeenCalled();
+    } finally {
+      goOffline(false);
+    }
   });
 });
 

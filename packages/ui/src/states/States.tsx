@@ -472,14 +472,13 @@ function BreakCountdown({
   );
 }
 
-/** A masked number keeps 6 digits: the country code, the first national digit and the last two (`+251 9•• ••• •42`). */
-/** The own form's digits (`+251 9•• ••• 142`: 251, the first and the last three; F66a): a full number has twelve. */
-const MASKED_DIGITS = 7;
-/** A masked number has some digits (the country code, the first and the last two), never more than a mask keeps. */
-const looksMasked = (text: string | null): text is string => {
-  const digits = text?.replace(/\D/g, "").length ?? 0;
-  return digits > 0 && digits <= MASKED_DIGITS;
-};
+/**
+ * The contract's `phoneMaskedOwn` form, `+251 9•• ••• 142` (any space between the groups; F66a). Only this is shown, so
+ * a full number in any format, a part of one, another person's mask or digits of another script never are (rule 9,
+ * review SEC3).
+ */
+const OWN_FORM = /^\+251\s[0-9]••\s•••\s[0-9]{3}$/;
+const looksMasked = (text: string | null): text is string => text != null && OWN_FORM.test(text);
 
 /** No-break spaces: the number never splits across two lines at 360 px. The characters shown are the caller's. */
 const keepTogether = (text: string) => text.replace(/ /g, "\u00a0");
