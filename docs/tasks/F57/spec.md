@@ -107,8 +107,11 @@ Out:
     timeout), or a `you` that didn't arrive within ~1 s.
   - Apply a `you` only if its `seq` isn't older than the last one applied (the contract's rule).
   - money-reviewer and live-clock-reviewer confirm this.
-- Still open (`api-policy.md` §5): the return threshold (30 s proposed) and `/config`'s lifetime (60 s until
-  answered).
+- **`/config` (the owner, 3 Dec 2026):** "it should not be like polling way, it would be good if config called when it
+  is necessary, but every 5 minutes ok". So: no interval, ever. It is read at app start, then only when a screen needs
+  it and the copy is older than **5 minutes**, or right after the server says the app's view is out of date (a write
+  answered `FLAG_OFF`, or `CONSENT_REQUIRED` with a new version). A return to the app doesn't read it by itself.
+- Still open (`api-policy.md` §5): the return threshold (30 s proposed).
 
 ## Notes
 - Size M–L (~3–4 h). The owner's call (2 Dec 2026) puts this ahead of the general speed work that waits behind
