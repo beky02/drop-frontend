@@ -76,7 +76,7 @@ Its reconnect rules are out of scope: a follow-up.
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
-| 1 | done but one row | `e2e/api-calls.spec.ts` 12/12; every stance row met except "a return within 30 s: 0" on Home (1 ticket, the live client's: follow-up, the PM asked) and the join (F57c) |
+| 1 | done | `e2e/api-calls.spec.ts` 12/12; every stance row met except "a return within 30 s: 0" on Home (1 ticket, the live client's: F57d, accepted by the PM) and the join (F57c) |
 | 2 | done | the tests above, each red first; "a claim page polls nothing" (claim) |
 | 3 | done | money-reviewer's MAJOR (M1) fixed and red-proven; live-clock's MAJOR (L1) fixed and red-proven |
 | 4 | pending | the smoke (held: the Mac on battery) and the final verify |
@@ -89,7 +89,7 @@ Panel: quality PASS; spec FAIL (S1), contract-keeper FAIL (C1), money FAIL (M1),
 | L1 | live-clock | MAJOR | The return rule also swallowed the focus signal that resumes a retry paused while hidden: a bid's resend or a lookup could stay stuck after a short glance away | fixed: a short return resumes paused mutations and continues paused queries (no refetch); test red without it |
 | C1 | contract-keeper | MAJOR | A preferences answer left `onboarding.checklistHidden` behind (`= preferences.homeChecklistHidden`): Home's checklist could come back | fixed in `writeSavedPreferences`; test red without it |
 | M1 | money | MAJOR | A 5-minute wallet hid refunds for drops the app doesn't follow and demo credits | fixed: the bell's count changing (each comes with a notice) re-reads the wallet; the comment corrected; test red without it |
-| S1 | spec | MAJOR | "A return within 30 s: 0" is 1 on Home (a ticket) and no follow-up was filed | the cause is the live client (hidden, its replace timer keeps the 2 s cadence's slack), outside `owns`: asked the PM to accept it as a follow-up (below); the plan's row corrected |
+| S1 | spec | MAJOR | "A return within 30 s: 0" is 1 on Home (a ticket) and no follow-up was filed | accepted by the PM (3 Dec) and moved to **F57d** ("the live client keeps a quiet socket through a short hide"): the cause is the live client (hidden, its replace timer keeps the 2 s cadence's slack), outside `owns`; the plan's row corrected |
 | M2 / Q1 | money, quality | MINOR | `writeSavedPreferences` reset `/me`'s age, erased other writes' stale marks and cancelled their reads | fixed (age kept, the mark and the read restored); tests red without it |
 | M3 | money | MINOR | D3's "Balance now" rarely showed (it waits for a read on its page; the wallet lives 5 min) | fixed: the result's wallet read counts only answers on its page |
 | S2 | spec | MINOR | A claim page reopened within 2 min read nothing; the owner said "on open" | fixed: claim pages read on every open (`refetchOnMount: "always"`), no interval |
@@ -108,7 +108,7 @@ aborted by `forgetPreviousUser`'s reset), the `useV1DropId` note (test-only path
 
 ## Gaps
 - The smoke hasn't run (the Mac on battery); the final verify is pending.
-- Home's return under 30 s still costs a ticket (S1): the live client's.
+- Home's return under 30 s still costs a ticket (S1): the live client's, moved to F57d.
 - The fixes after the panel weren't re-reviewed; each is red-proven.
 
 ## Contract requests
@@ -116,9 +116,8 @@ None new. Request 024 (B31) will change the bell and the shared public reads; by
 024's direction undoes for the shared reads (follow-up below).
 
 ## Follow-ups (for the PM)
-- The live client keeps a quiet socket through a short hide: re-arm its stale and replace timers when the ping cadence
-  changes (`packages/live/src/client.ts`), so a return under 30 s on Home costs no ticket (review S1).
-- When B31 is synced: by-code token-less again, and "joined" from `/me/drops`, which a token-less seed needs for
-  signed-in screens to keep the one-call target (review C3, plan D7).
+- F57d (on the board, lane A after F62): the live client keeps a quiet socket through a short hide (review S1).
+- F64 (next in lane B: 0.13.35, B31): by-code token-less again with the drop reads, and "joined" from `/me/drops`,
+  which a token-less seed needs for signed-in screens to keep the one-call target (review C3, plan D7).
 - The budget for result, claim and Help opened by a code (review S6).
 - A direct test of the room's "lobby + a refused drop read with no data" branch (review L2).
