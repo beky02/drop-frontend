@@ -291,6 +291,13 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 
 ## 3. Contracts
 
+- [ ] **Backend load and cost asks (the owner, 3 Dec 2026: "don't overload our backend… be very brave"; sent to
+  drop-backend's PM).** (1) Replace the bell's 60 s `GET /me` poll: a per-user socket push of the unread count, or "on
+  return, no interval", or a tiny `GET /me/badge` with an ETag. (2) ETag + 304 on `/me`, `/wallet`, `/me/drops`,
+  `/me/notifications`, `/drops/{id}/me`, if it's cheaper for them than the body. (3) Public reads shareable at the
+  edge (`/winners`; the drop lists if `isRegistered` moves to `/me/drops` only), with us not sending the token there.
+  (4) `closed` carrying the result summary (low). (5) B30, the gateway's dropped sockets. Waiting for their answer;
+  each one that lands becomes a sync row here.
 - [ ] **→ [F59](F59/spec.md): sync 0.13.33 and 0.13.34 as one task** (0.13.34 merged on drop-backend 444bb93, 3 Dec) (drop-backend's PM, 3 Dec 2026). 0.13.33 (cbdc5a9, B29) is
   admin only and additive: `POST`/`GET /v1/admin/products`, `AdminProductCreate`, `ProductImageUrl`, `AdminProduct`; the
   mini-app is unchanged (no public route, WS event, ErrorCode or flag). New server setting `PRODUCT_IMAGE_HOSTS` (unset
