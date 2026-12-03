@@ -64,7 +64,7 @@ No screen changes (what Back does): the sheets look as they do.
 ## Acceptance criteria → tests
 | AC | test | proof |
 |---|---|---|
-| 1 | `e2e/back.spec.ts` "a card's Join → the sheet → Back → Detail without it → Back → Home"; "Detail's Join, bid prices, share: each Back closes the sheet, the next leaves Detail" | red on main's code (Back leaves Detail with the sheet) |
+| 1 | `e2e/back.spec.ts` "a card's Join → the sheet → Back → Detail without it → Back → Drops" (a Drops card: Home's cards build the same `cardHref(…, { sheet: "join" })`, spec review S4); "Detail's Join, bid prices, share: each Back closes the sheet, the next leaves Detail" | red on main's code (Back leaves Detail with the sheet) |
 | 2 | `e2e/back.spec.ts` "✕ then one Back leaves Detail"; F40's "after a join, Back from You're in lands on Detail without the join sheet" kept | red with ✕ replacing instead of going back (two Backs) |
 | 2 | `e2e/back.spec.ts` "join → You're in → Go to waiting room → phone Back / the waiting room's own Back → Detail without the sheet"; `joined-screen.test.tsx` "Go to waiting room hands over in place…" | red with a push link (Back lands on You're in) |
 | 3 | `detail-sheet-back.test.tsx`: the Q6 reset and the refusal cleared on Back; the key across Back and reopen; a 201 after Back still goes on | red with the reset only in `setSheet(null)`; red with a new key per open |
@@ -79,7 +79,7 @@ No screen changes (what Back does): the sheets look as they do.
 - Security: the helpers write URLs from `window.location` only (never a path from data, F40 SEC2).
 
 ## Out of scope
-D6's other sheets; the waiting room's Back (the owner hasn't decided); new copy.
+D6's other sheets; new copy. (The waiting room's Back is scope 6, done: D8.)
 
 ## Sub-tasks
 None.

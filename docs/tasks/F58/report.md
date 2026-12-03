@@ -21,7 +21,7 @@
 - **Risk:** money (a Back mid-join: the key, the Q6 reset, a 201 after Back), history (no second Detail, Forward),
   security (`back.tsx`: whole-URL writes only). Android's gesture and telebirr's WebView aren't run here (Gaps).
 - **Not done (the owner's, plan D6):** the same bug on Me's language and handle sheets, You're in's share sheet, the
-  top-up sheets in the waiting room and the room; the waiting room's Back.
+  top-up sheets in the waiting room and the room.
 
 ## Tests proven
 | test | what was broken | result |
@@ -39,6 +39,12 @@
 | "a 201 that lands after Back closed the sheet still goes on…" | `goOn` stops when not on the sheet's entry | red |
 | `e2e/back.spec.ts` scope 6, phone Back and the waiting room's own Back | a push link (today's) | red, 2: Back lands on `/drop/joined/` |
 | `joined-screen.test.tsx` "Go to waiting room hands over in place…" | a push link | red |
+| `detail-sheet-back.test.tsx` "a double tap on ✕ goes back once…" (D1, SEC1, Q1) | before the `closing` flag | red: two Backs |
+| "a close whose Back never lands doesn't lock the page…" (Q1) | the flag blocking opens too | red |
+| "a may-have-charged answer that lands after Back…: no move without a tap" (M1) | before the gate (the answer arms the re-read) | red: pushed to You're in |
+| "JOIN_CLOSED on the sheet's own entry closes it by one Back…" (M2) | `closeSheet` always in place | red |
+| "a live join on the sheet's own entry: the room replaces it…" (Q3) | `goOn` always a push | red |
+| `e2e/back.spec.ts` "a link opened first with the sheet…", "a reload on the sheet's entry…" (Q6, S5) | no stacking | red, 2 |
 
 ## Self-review
 - **Server is right / money:** the join's key stays `useJoin`'s (the page's); a Back changes nothing about the join in
@@ -56,3 +62,71 @@
 | `pnpm check` | typecheck, lint, i18n, format, static export PASS; the miniapp tests PASS except auth's `login-screen` and `code-screen` long-wait tests, which time out (5 s) in the full parallel run under the machine's load (load average ~35: a virtual machine at ~145% CPU and Spotlight indexing, not this task's) and pass alone (`src/features/auth`: 97); this branch doesn't touch auth |
 | `pnpm build` + `pnpm size` | PASS: the largest route 284.9 kB gzipped (+0.2 kB: the helpers) |
 | `pnpm build:mock` + e2e (back, detail, share, wait-room, drops, live-room) | PASS, 214 (back.spec 32, F58's 9 among them) |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1: a real browser: a card's Join → the sheet → Back → Detail without it → Back → where it came from; the same from Detail's Join, bid prices and share | MET | `e2e/back.spec.ts` (a Drops card: Home's build the same link, review S4); plus a link opened first, a reload, Forward |
+| 2: ✕ then one Back leaves Detail; join → You're in → Back → Detail without the sheet; join → You're in → Go to waiting room → Back (phone and its own) → Detail without the sheet | MET | `e2e/back.spec.ts` (✕; F40's join and live-join tests kept; scope 6's two journeys); `joined-screen.test.tsx` |
+| 3: unit tests: the Q6 reset and the refusal on Back; the key across a Back and a reopen; a 201 after Back | MET | `detail-sheet-back.test.tsx` (11), `lib/back.test.tsx` (the helpers); each red under its break |
+| 4: each test seen failing first; `pnpm verify` green; no BLOCKER or MAJOR | MET | Tests proven; the panel below (quality's one MAJOR fixed); the final verify below |
+
+## Screens
+None changed (design-match: no markup, class or copy differs; `e2e/screenshots` `detail-prices-en`, `joined-sms-off-am` reviewed).
+
+## Review findings
+Panel: money, quality, security, spec, design-match. Quality FAIL on one MAJOR (fixed); the others PASS. The fixes are
+proven red then green (Tests proven), not re-reviewed.
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 = D1 = SEC1 | quality (design-match, security) | MAJOR | a second close before the first Back lands (a double tap on ✕ or the scrim, ✕ + Escape, Android's forced close) went back twice and left Detail | fixed in 5c9b682f: the sheet shuts at once on a close and a second close goes nowhere until the URL's sheet changes; opens still go, so a Back that never lands can't lock the page |
+| D2 | design-match | MINOR (before F58) | a browser-forced close could flash the sheet open again before the popstate | fixed by the same flag (the sheet shuts at once) |
+| M1 | money | MINOR | a may-have-charged answer after the sheet closed armed the re-read, which then went on by itself | fixed in 5c9b682f: only while the sheet is open (scope 5 literal); a 201 still goes on (D5) |
+| M2, Q3 | money, quality | MINOR | JOIN_CLOSED on the sheet's own entry and the live join's replace untested | fixed in 5c9b682f: both tested |
+| Q6, S5 | quality, spec | MINOR | a link opened first and a reload untested in a browser; the stacking tick's comment | fixed in 5c9b682f: two e2e cases; the comment corrected (Detail mounts after Next's patch; the tick is kept as a guard) |
+| S5 (b) | spec | MINOR | the waiting room's fallback after the hand-over untested in e2e | not buildable in the mock (no scheduled drop the sample user joined; the mock's state doesn't survive a reload): the waiting room's Back is F40's `useBack("/me/drops/")`, whose fallback `back.test.tsx` covers, and the hand-over doesn't change it (Gaps) |
+| Q7, Q8, Q9 | quality | MINOR | the share test's history not reset; `HandOverLink` between You're in's route doc and its function; a `//` assertion always true | fixed in 5c9b682f |
+| S1 | spec | MINOR | main took F54's merge (it edits `drop-detail.test.tsx`, `e2e/detail.spec.ts`) | merged; the area unit tests (441) and back/detail/wait-room e2e (122) green together |
+| S2, S3, S4 | spec | MINOR | the waiting room still listed as out of scope; the report's missing sections; AC 1's wording | fixed (plan, report) |
+| S6 | spec | MINOR | README's F58 row | the PM's board |
+| Q2 | quality | MINOR | a sheet entry whose sheet stops being drawn (the drop ends, joined elsewhere) leaves one Back that looks like nothing | follow-up: closing it by itself would race `goOn`'s replace after a 201; needs its own design |
+| Q4 | quality | MINOR | the URL-driven test mock is looser than Next's patch (`__NA`, a null popstate) | follow-up |
+| Q5 | quality | MINOR | the Back-during-re-read test asserts negatives only | noted: its positive control is `drop-detail.test.tsx`'s "a live join confirmed only by the re-read…" (the room once) |
+
+Notes:
+- security: every history write is the whole URL from `window.location` with only `sheet` changed; the marker only on
+  entries the app pushed over its own page; no origin can change.
+- design-match, security: with a link opened first or a reload, `stackSheet` pushes without a user tap; Chromium's
+  history intervention may mark Detail skippable for the browser's own Back (Gaps).
+
+## Gaps
+- **Android's back gesture and telebirr's WebView** aren't run here: Playwright's `goBack()` is a traversal; Chrome's
+  CloseWatcher turns the gesture into the dialog's `cancel` (→ `onClose` → one Back, guarded); the host's Back is a
+  popstate. A device check is the owner's (the staging walk-through).
+- **Chromium's history intervention:** on a link opened first or a reload, the stacked entry is pushed with no tap, so
+  the browser's own Back might skip Detail there (falling back to today's behaviour). Card arrivals inside the app
+  follow a tap.
+- **The waiting room's fallback after the hand-over** (S5 b): reasoned, not run in e2e (above).
+- **The auth long-wait tests** time out under the machine's load in full parallel runs (F54's verify saw the same);
+  they pass alone.
+
+## What changed
+- Phone Back closes Detail's sheets (join, bid prices, share) and stays on Detail; Back again leaves it. Every way in
+  ends the same (Detail's buttons, a card's Join link, the room, a link opened first, a reload).
+- Closing by ✕, the backdrop or Escape goes back too, once (a second tap goes nowhere); after a join You're in or the
+  room replaces the sheet's entry.
+- A Back mid-join leaves the join as it was: one key, no move by itself after the sheet closed, a 201 still goes on.
+- You're in hands over to the waiting room in place, so Back from the waiting room lands on Detail without the sheet.
+
+## Deviations from the design
+None (no screen changed).
+
+## Contract requests
+None.
+
+## Follow-ups (for the backlog)
+- The same Back for Me's language and handle sheets, You're in's share sheet and the top-up sheets in the waiting room
+  and the room (plan D6, the owner's call), reusing `pushSheet`/`closeSheet`.
+- A sheet entry whose sheet stops being drawn: close it without racing `goOn` (Q2).
+- The URL-driven test mock closer to Next's patch (Q4).
+- A device check of phone Back on telebirr's WebView and Android's gesture (Gaps).

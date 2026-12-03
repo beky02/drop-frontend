@@ -363,7 +363,7 @@ for (const [how, goBack] of [
 }
 
 // F58 review Q6/S5: the ways in that rest on Next's own history handling.
-test.describe("phone Back and a sheet: links opened first, reloads, the waiting room's fallback (F58)", () => {
+test.describe("phone Back and a sheet: a link opened first, a reload (F58)", () => {
   test.beforeEach(async ({ page, request }, testInfo) => {
     await start(page, request, testInfo);
   });
@@ -395,23 +395,5 @@ test.describe("phone Back and a sheet: links opened first, reloads, the waiting 
     await at(page, "/drop/");
     await page.goBack();
     await at(page, "/drops/");
-  });
-
-  test("You're in reloaded (nothing behind it), then Go to waiting room: its own Back goes to its fallback, My drops", async ({
-    page,
-  }) => {
-    await page.goto(`/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}`);
-    await at(page, "/drop/");
-    await page
-      .getByRole("button", { name: new RegExp(`^${copy.dropDetail.join.split("{")[0]!.trim()}`) })
-      .first()
-      .click();
-    await page.getByRole("dialog").getByRole("button", { name: /ETB/ }).last().click();
-    await at(page, "/drop/joined/");
-    await page.reload(); // a new visit starts here: nothing behind You're in counts
-    await page.getByRole("link", { name: copy.join.joined.toWaiting }).click();
-    await at(page, "/drop/wait/");
-    await back(page);
-    await at(page, "/me/drops/");
   });
 });
