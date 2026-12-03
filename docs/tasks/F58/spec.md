@@ -1,6 +1,6 @@
 ---
 id: F58
-title: "Phone Back closes Detail's sheets (join, bid prices, share) instead of leaving Detail"
+title: "Phone Back closes Detail's sheets (join, bid prices, share) instead of leaving Detail; Back from the waiting room after a join lands on Detail"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the owner, 3 Dec 2026; lane B has F54
 depends_on: []
@@ -14,6 +14,8 @@ owns:
   - apps/miniapp/src/features/drop/drop-detail.tsx # setSheet, goOn
   - apps/miniapp/src/features/drop/drop-detail.test.tsx # F54 also touches this file (tests only): merge main first
   - apps/miniapp/src/lib/back.tsx # dropSheetFromUrl, if its job changes
+  - apps/miniapp/src/features/join/joined-screen.tsx # Go to waiting room (scope 6)
+  - apps/miniapp/src/features/join/joined-screen.test.tsx
   - apps/miniapp/src/lib/back.test.tsx
   - e2e/back*.spec.ts # the real browser's Back
   - docs/tasks/F58/**
@@ -44,22 +46,27 @@ put in the URL with `router.replace`, so no history entry sits under it. The own
 5. **Money stays safe:** closing the sheet by Back mid-join changes nothing about the join in flight. One key per
    action, its retry reuses it, and an unconfirmed join doesn't go on by itself after the sheet closes (review Q6: the
    reset that `setSheet(null)` does today must also happen when Back closes the sheet).
+6. **Back from the waiting room after a join lands on Detail, not You're in** (the owner, 3 Dec 2026: "Yes, the drop
+   page"). Today: Detail → join → You're in → Go to waiting room → Back → You're in. Wanted: … → Back → Detail (without
+   the sheet). The likely fix is that You're in hands over to the waiting room in place (replace), so You're in leaves
+   history once the user moves on. The waiting room's own Back control and phone Back must agree. Its fallback
+   (`/me/drops/`, when there's no history, e.g. opened from a link) stays. The same for a live join: the room after
+   the join toast, if it shows the same pattern.
 
 Out:
-- The waiting room's Back returning to You're in (the owner hasn't decided; BACKLOG §4 "From the staging
-  walk-through").
 - Other screens' sheets (the room opens none; Me's sheets) unless the plan finds the same bug: list them for the owner.
 - New copy.
 
 ## Acceptance criteria
 1. A Playwright test in a real browser (mock build, en): Home card → Join → the sheet → `page.goBack()` → Detail with no
    sheet → `page.goBack()` → Home. The same from Detail's own Join button, and for bid prices and share.
-2. ✕ then Back leaves Detail in one step; join → You're in → Back → Detail without the sheet.
+2. ✕ then Back leaves Detail in one step; join → You're in → Back → Detail without the sheet; join → You're in → Go to
+   waiting room → Back (phone and the screen's own) → Detail without the sheet.
 3. Unit tests: the Q6 reset when Back closes the join sheet; a join in flight keeps its key across a Back and a reopen.
 4. Each test seen failing first; `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: quality, spec, money,
    design-match.
 
 ## Notes
-- Size S (~1–1.5 h).
+- Size S (~1.5 h with scope 6).
 - Next.js 16 keeps `useSearchParams` in step with `window.history.pushState`/`replaceState`, and F40's record patches
   both. Either the router or the history API can carry the sheet: the plan picks one and says why.

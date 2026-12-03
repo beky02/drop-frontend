@@ -390,8 +390,7 @@ V2 task, whose plan gate takes or leaves them:
   product placeholder on `onError`.
 - [x] → [F58](F58/spec.md) (the owner, 3 Dec: "Yes, close the sheet"): with the join sheet open, phone Back leaves Detail (the sheet uses `router.replace`, F40) instead of
   closing the sheet.
-- [ ] The owner: Back from the waiting room returns to "You're in!" (history back after joining). Go to Detail or My
-  drops instead?
+- [x] → [F58](F58/spec.md) scope 6 (the owner, 3 Dec: "Yes, the drop page"): Back from the waiting room returns to "You're in!" (history back after joining).
 - [ ] Ops: each product photo's host must be in `DROP_IMAGE_ORIGINS` (`cms.smcyberzone.com` added;
   `www.samsungplaza.com.np` not); until B23f's media host, every new shop host needs a redeploy.
 - [ ] The funding gate's POSTPONED (until drop-backend B25a): My drops says "Ended", the result "This drop was cancelled ·
