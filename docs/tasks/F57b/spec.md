@@ -50,19 +50,21 @@ instead of re-reads); this task takes the rest of the stance.
    from it, so a page opened by a code costs 1 call.
 5. **A join in ≤ 2 calls:** the `POST` and the room's `sub` (You're in and the waiting room read nothing the join's
    answer and the socket already gave).
-6. The call budget (`e2e/api-calls.spec.ts`) gains these targets; the report gives F57's numbers next to F57b's.
+6. **No claim poll** (the owner, 3 Dec 2026: "On open only"). `GET /awards/{id}` is read when a claim page opens, plus
+   the app-wide return rule (a return after 30 s, past its 2-minute lifetime). It runs on no interval. This settles
+   the conflict with `docs/handoff/06-acceptance.md` §5 ("Prize status timeline updates when the team changes the
+   status"): the timeline shows the team's change the next time the page opens. Update F36's test to match, and say
+   so in the report.
+7. The call budget (`e2e/api-calls.spec.ts`) gains these targets; the report gives F57's numbers next to F57b's.
 
 Out:
-- **The claim's 30 s poll stays** until the owner decides. `docs/handoff/06-acceptance.md` §5 says "Prize status timeline
-  updates when the team changes the status", and F36 tests it; the stance said "no claim poll". The PM asked the owner on
-  3 Dec 2026.
 - The bell's 60 s poll (the contract's, until request 024 lands with drop-backend's B31).
 - Token-less public reads, if F57 didn't take them (a B31 follow-up after the sync).
 
 ## Acceptance criteria
-1. Each target in F57's stance table met on the mock journeys (the call budget fails above it), except the claim row.
+1. Each target in F57's stance table met on the mock journeys (the call budget fails above it), the claim row included.
 2. Tests, each seen failing first: a 20 s return reads nothing; a 40 s return reads only past-lifetime keys; a PATCH
-   doesn't re-read `/me`; a code-opened page makes one call; a join makes ≤ 2.
+   doesn't re-read `/me`; a code-opened page makes one call; a join makes ≤ 2; a claim page polls nothing.
 3. The server stays right: every money number on screen is the server's (a write's answer, `you`, or a read).
    money-reviewer and live-clock-reviewer confirm.
 4. `pnpm verify` green; the smoke passes; no BLOCKER or MAJOR open. Reviewers: quality, spec, money, live-clock,
