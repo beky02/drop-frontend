@@ -66,6 +66,37 @@ describe("consent routing (AC 4)", () => {
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
+  // F61 D4: the consent view links to the terms, so a user who owes consent can read them (the static export adds
+  // the trailing slash; the links carry `?lang`, which isn't part of the path).
+  it.each(["/legal/terms/", "/legal/privacy/"])(
+    "a first-time user on %s stays there and reads it",
+    async (pathname) => {
+      mock.db.me.consentVersion = null;
+      navigation.pathname = pathname;
+      const app = renderGate();
+      await signedIn(app);
+      expect(app.session.getSnapshot().consentRequired).toBe(true);
+      expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+      expect(navigation.replace).not.toHaveBeenCalled();
+    },
+  );
+
+  // Only the two pages, as typed (security review SEC1/SEC2, F61): a look-alike, another page under /legal/ or an encoded
+  // path a server may resolve elsewhere still goes to the consent view.
+  it.each([
+    "/legalx/",
+    "/legal-terms/",
+    "/legal/",
+    "/legal/other/",
+    "/legal/..%2fme/",
+    "/legal/terms/x/",
+  ])("a first-time user on %s is still sent to /welcome", async (pathname) => {
+    mock.db.me.consentVersion = null;
+    navigation.pathname = pathname;
+    renderGate();
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/welcome"));
+  });
+
   it("after consent (markConsented) nobody is sent to /welcome again", async () => {
     mock.db.me.consentVersion = null;
     const app = renderGate();
@@ -340,6 +371,21 @@ describe("protected routes and next= (F33a AC 2)", () => {
 
   it.each(["/welcome/", "/login/", "/login/code/", "/signup/"])(
     "a sign-in error on %s stays there: the sign-in pages are where it's recovered (A1 shows it itself)",
+    async (pathname) => {
+      const bridge = createMockTelebirr();
+      bridge.authOutcome = "failed";
+      navigation.pathname = pathname;
+      const app = renderGate(bootApp({ bridge }));
+      await waitFor(() => expect(app.session.getSnapshot().status).toBe("error"));
+      expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    },
+  );
+
+  // F61 (quality review Q1): a legal link opens a new tab, whose launch may fail (a 429, offline, a refused telebirr
+  // prompt). The Terms and Privacy need nothing from the server, so they stay readable under a failed sign-in.
+  it.each(["/legal/terms/", "/legal/privacy/"])(
+    "a sign-in error on %s keeps the page: the text needs no session",
     async (pathname) => {
       const bridge = createMockTelebirr();
       bridge.authOutcome = "failed";

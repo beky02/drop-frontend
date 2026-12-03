@@ -37,6 +37,15 @@ export const isProtected = (pathname: string): boolean => {
   );
 };
 
+/**
+ * The Terms and Privacy pages (F61): open to anyone, and a signed-in user who owes consent, or whose sign-in failed,
+ * reads them in place: the consent view links here, so its reader must be able to read the terms. Exactly these two
+ * paths, as typed: nothing else under `/legal/`, and no encoded or `..` path a server may resolve to another page
+ * (security review SEC1, F61).
+ */
+const LEGAL_PAGES = new Set(["/legal/terms", "/legal/privacy"]);
+const isLegal = (path: string) => LEGAL_PAGES.has(path);
+
 const ROUTE_PATHS = new Set<string>(ROUTES.map((route) => route.path));
 const BASE = "https://drop.invalid";
 
@@ -132,7 +141,8 @@ export function SessionGate({
   const onWelcome = path === WELCOME;
   const toWelcome =
     !onWelcome &&
-    ((status === "signed-in" && consentRequired) || (status === "anonymous" && isProtected(path)));
+    ((status === "signed-in" && consentRequired && !isLegal(path)) ||
+      (status === "anonymous" && isProtected(path)));
   const toNext = SIGN_IN_PAGES.has(path) && status === "signed-in" && !consentRequired;
   const redirect = toWelcome ? "welcome" : toNext ? "next" : null;
   useEffect(() => {
@@ -147,8 +157,9 @@ export function SessionGate({
   }, [redirect, pathname, router, status]);
 
   const failed = status === "error" ? error : retrying && status === "signing-in" ? retrying : null;
-  // A1 and the login pages are where a failed sign-in is recovered from: they stay (A1 shows it itself).
-  const shown = SIGN_IN_PAGES.has(path) ? null : failed;
+  // A1 and the login pages are where a failed sign-in is recovered from: they stay (A1 shows it itself). The Terms and
+  // Privacy need no session: they stay readable (F61, quality review Q1).
+  const shown = SIGN_IN_PAGES.has(path) || isLegal(path) ? null : failed;
   if (shown) {
     return (
       <SignInError
