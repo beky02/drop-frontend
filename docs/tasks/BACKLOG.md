@@ -980,7 +980,7 @@ Merged `c3b004f`; fixes `2f724a5` are in §1, axe's rule set (A9) is the owner's
   (F20c's "Left for the PM"); never run F24 beside F20e or F20f.
 
 ### Tooling and tests (small chores, no task)
-- [ ] **A smoke lock** (F57's report, 3 Dec 2026): two `pnpm smoke` runs against the shared local drop-backend collide (lane
+- [ ] (→ F69 cleans up after tests) **A smoke lock** (F57's report, 3 Dec 2026): two `pnpm smoke` runs against the shared local drop-backend collide (lane
   A's drops filled Home's "Starting soon" slots during lane B's F54 step). Until a script takes it, lanes take
   `$(git rev-parse --git-common-dir)/smoke.lock` by hand (`mkdir`, wait while it exists, remove it when done, even on
   failure), like `final-verify.lock`. Make `pnpm smoke` take it itself.
