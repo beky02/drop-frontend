@@ -57,20 +57,25 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
     ops: { "GET /winners": 1, "POST /live/ticket": 1 },
     due: [{ afterMs: 60_000, ops: { "GET /drops": 2 } }],
   },
-  // Before F57: 20; F57: 15; F57b: 14 (by-code seeds the drop). F57c takes the join to ≤ 2.
+  // Before F57: 20; F57: 15; F57b: 14 (by-code seeds the drop); F57c: 8 (the join's answer and the socket's you
+  // stand in: nothing re-read on Detail, You're in or the waiting room).
   "c-join": {
-    total: 14,
+    total: 8,
     ops: {
       "GET /config": 1,
-      "GET /drops/{dropId}": 1,
-      "GET /drops/{dropId}/me": 2,
       "GET /drops/by-code/{code}": 1,
       "GET /me": 2,
-      "GET /wallet": 4,
+      "GET /wallet": 1,
       "POST /auth/telebirr": 1,
       "POST /drops/{dropId}/registrations": 1,
       "POST /live/ticket": 1,
     },
+  },
+  // F57c AC 1, the owner's "a join ≤ 2": after Detail has loaded, the POST and `/me` (the join marked it:
+  // `onboarding.dropJoined`; You're in's SMS line and the handle read it).
+  "c-join-after-detail": {
+    total: 2,
+    ops: { "GET /me": 1, "POST /drops/{dropId}/registrations": 1 },
   },
   // Before F57: 12. Each bid's `you` stands in for re-reading (the owner's yes, F57 plan D13): the bids themselves.
   "d-room-3-bids": { total: 3, ops: { "POST /drops/{dropId}/bids": 3 } },
@@ -265,6 +270,7 @@ test.describe("the call budget per journey (F57)", () => {
     const atS = -Math.round((startAt - Date.now()) / 1000);
     await live.reply(lgTv, [story.scheduled(atS), youBefore(story, atS)]);
     await settle(page);
+    const detailLoaded = await mark(page);
     await join.click();
     await page
       .getByRole("dialog")
@@ -276,6 +282,8 @@ test.describe("the call budget per journey (F57)", () => {
     await expect(page).toHaveURL(/\/drop\/wait\/\?code=/);
     await settle(page);
     withinBudget("c-join", await countsSince(page, 0));
+    // F57c AC 1: after Detail has loaded, the POST and at most one other call.
+    withinBudget("c-join-after-detail", await countsSince(page, detailLoaded));
   });
 
   test("(d) the live room, 3 bids answered", async ({ page, request }, testInfo) => {
