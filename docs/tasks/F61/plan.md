@@ -58,7 +58,8 @@ banner, the source comments hidden, open to anyone, in both languages' UI (the t
   and their tests.
 - `apps/miniapp/src/lib/session-gate.tsx` (+ test); `apps/miniapp/src/routes.ts` (D9).
 - Outside `owns`: `packages/api/src/mocks/areas/config/fixtures.ts` (D7), `docs/v2/routes.md` (D9), `.prettierignore`
-  (the drafts are kept byte for byte).
+  (the drafts are kept byte for byte), `packages/i18n/src/messages/placeholder/{en,am}.json` (a route row's `titleKey`
+  must be a placeholder key: auth's "Terms"/"Privacy" copied by script, the same words, no new copy).
 - `e2e/legal.spec.ts`; `docs/tasks/F61/**`.
 
 ## Acceptance criteria → tests
