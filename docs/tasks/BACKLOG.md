@@ -115,6 +115,7 @@ before real users: F12h, after F60, F63 and F64 merge.**
 | F59 | contract-keeper, live-clock, money, spec, quality, design-match | live-clock MAJOR L1 (an older server's gate postpone ignored in the room) | `862da23b` on `task/F59-sync-0-13-34` (merged 4325b31), each proven red then green; not re-reviewed. Re-review: live-clock on the gap and resubscribe path |
 | F57b | quality, spec, money, live-clock, contract-keeper | MAJORs L1 (a retry paused while hidden), C1 (`onboarding.checklistHidden`), M1 (refunds and credits shown via the bell's count); S1 moved to F57d | `3b50966e` on `task/F57b-brave-pass` (merged cad5c704), each proven red then green; not re-reviewed. Re-review: money on the PATCH and join answers standing in for re-reads; live-clock on the return rule |
 
+| F63 | security (lead), quality, spec, contract-keeper | MAJORs Q1/C1 (a full or null localStorage counted as kept), Q2 (the smoke's kept shape) | `ee907b5f` on `task/F63-stay-signed-in` (merged c6997621), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts` (the kept token, the Web Lock, the revoke of a superseded token, telebirr never kept) |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -432,6 +433,18 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] Ops: drop the placeholder `https://cdn.drop.example` from `DROP_IMAGE_ORIGINS`.
 - [ ] Watch the bundle: 3.8 kB headroom under the limit. F62 must load its diagnostics only when opted in.
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
+
+### From F63 (stay signed in, merged c6997621, 3 Dec 2026)
+- [ ] C2: after a launch's 429, Try again should wait for `Retry-After`.
+- [ ] Q7: one constant for the mock preset key.
+- [ ] SEC3: `signIn` under the Web Lock too.
+- [ ] D7: log out signs other open tabs out at once (today on their next request).
+- [ ] **D5, to weigh with drop-backend:** a launch whose refresh answer is lost (a network drop) signs the user out and
+  removes the kept token, because the server may already have rotated it and a reuse would be refused. On 3G that costs
+  a new SMS code. Ask drop-backend whether a short grace for the previous refresh token (a common rotation pattern) is
+  acceptable, so a lost answer can be retried.
+- Plan notes for the owner: the refresh token in `localStorage` is the owner's trade-off ("Stay signed in"); a random
+  login marker is the only other thing kept.
 
 ### From F59 (sync 0.13.34, merged 4325b31, 3 Dec 2026)
 - [x] (done 3 Dec, 14:32 EAT: main 3358e10, 40 passed, none skipped, on battery with `caffeinate -i`) **One full `pnpm smoke` on main with `SMOKE_ADMIN_TOKENS`, on AC power, under `smoke.lock`.** F59's smoke wasn't
