@@ -719,6 +719,22 @@ describe("offline (F66a, the QA's 4 s with no sign; Home's pattern)", () => {
     expect(bar().querySelector("[data-stale]")).toBeNull();
   });
 
+  it("the socket goes quiet with the phone online: the digits and the bar dim, still counting, until a socket speaks again (F66b, F66a review L1)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    await open();
+    expect(boxes()).not.toHaveAttribute("data-stale");
+    const before = digits();
+    fake.silence(); // the network stops delivering; the phone still says it's online
+    await run(7_000); // past the stale window at the idle cadence (3 s + 3 s)
+    expect(boxes()).toHaveAttribute("data-stale");
+    expect(bar().querySelector("[data-stale]")).not.toBeNull();
+    expect(digits()).not.toBe(before); // the server's clock goes on
+    expect(screen.queryByText("You're offline")).toBeNull(); // the banner is the phone's own offline sign
+    await run(12_000); // the quiet socket is replaced; the new one answers
+    expect(boxes()).not.toHaveAttribute("data-stale");
+  });
+
   it("offline, the countdown keeps the server's time and claims no start (F43b scenario 9; review L2)", async () => {
     world(1_200);
     serve(fake, TV, [story.scheduled(-3), youBefore()]);
