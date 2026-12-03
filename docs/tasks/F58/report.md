@@ -63,6 +63,14 @@
 | `pnpm build` + `pnpm size` | PASS: the largest route 284.9 kB gzipped (+0.2 kB: the helpers) |
 | `pnpm build:mock` + e2e (back, detail, share, wait-room, drops, live-room) | PASS, 214 (back.spec 32, F58's 9 among them) |
 
+## Final verify (main 90710044 merged in, F54 with it; under the lock; on power; 11 GB free)
+| check | result |
+|---|---|
+| `pnpm verify` | PASS (exit 0), no flaky test (the auth long-wait tests passed with the machine's load down) |
+| `pnpm check` | turbo (miniapp 1945), root, i18n, generated types, format, static export |
+| size-limit | PASS: every route under 290 kB; the largest 284.8 kB gzipped |
+| Playwright | live 100, static 981 (back.spec 34: F58's 11), dev 2 |
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
