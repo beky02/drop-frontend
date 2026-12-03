@@ -331,7 +331,8 @@ const Room = memo(function Room({
   const { flags } = useConfig(api);
   const { user, myHandle, failed, retry, retrying } = useRoomUser(dropId, live, { api, session });
   const { signedIn } = useSettledSession(session);
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  // The socket's `you` owns the balance here (useRoomUser): not read again on a return (F57).
+  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, refetchOnWindowFocus: false });
   const resync = useLiveResync(dropId);
   const bidding = useBid(dropId, { api, session });
   /** 0:00 for this render's snapshot (the shared ticker): its own deadline, never an earlier one's. */

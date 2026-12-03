@@ -25,7 +25,54 @@ type Counts = Record<string, number>;
  * Each journey's budget: at most this many calls per operation (an operation not named: none), and in total. The
  * counts after F57's lifetimes, with no slack beyond what a journey's own timing can move.
  */
-const BUDGETS: Record<string, { total: number; ops: Counts }> = {};
+const BUDGETS: Record<string, { total: number; ops: Counts }> = {
+  // A cold start reads what Home shows, once each (main: the same 9; the session's sign-in and the cards' socket).
+  "a-cold-home": {
+    total: 9,
+    ops: {
+      "GET /config": 1,
+      "GET /drops": 2,
+      "GET /me": 1,
+      "GET /me/drops": 1,
+      "GET /wallet": 1,
+      "GET /winners": 1,
+      "POST /auth/telebirr": 1,
+      "POST /live/ticket": 1,
+    },
+  },
+  "a-cold-home-signed-out": {
+    total: 4,
+    ops: { "GET /config": 1, "GET /drops": 2, "GET /winners": 1 },
+  },
+  // Main: 9. The tabs reuse Home's reads within their lifetimes; Winners' pages are their own key (plan D10).
+  "b-tabs": { total: 2, ops: { "GET /winners": 1, "POST /live/ticket": 1 } },
+  // Main: 20. You're in and the waiting room each read the user's state once for themselves (money M1, plan D9).
+  "c-join": {
+    total: 15,
+    ops: {
+      "GET /config": 1,
+      "GET /drops/{dropId}": 2,
+      "GET /drops/{dropId}/me": 2,
+      "GET /drops/by-code/{code}": 1,
+      "GET /me": 2,
+      "GET /wallet": 4,
+      "POST /auth/telebirr": 1,
+      "POST /drops/{dropId}/registrations": 1,
+      "POST /live/ticket": 1,
+    },
+  },
+  // Main: 12. Each bid's `you` stands in for re-reading (the owner's yes, plan D13): the bids themselves.
+  "d-room-3-bids": { total: 3, ops: { "POST /drops/{dropId}/bids": 3 } },
+  // Main: 5. Past the 10 s lifetimes: the wallet and the bell's /me; the cards follow their drops again.
+  "e-hidden-home": {
+    total: 3,
+    ops: { "GET /me": 1, "GET /wallet": 1, "POST /live/ticket": 1 },
+  },
+  // Main: 5. The socket stayed open (closed only after 30 s hidden) and owns the room's state.
+  "e-hidden-room": { total: 0, ops: {} },
+  // Main: 3. A new socket needs a ticket; the snapshot's `you` stands in for the reads.
+  "f-socket-cut": { total: 1, ops: { "POST /live/ticket": 1 } },
+};
 
 /** Where the log is now: a journey counts from here. */
 async function mark(page: Page) {

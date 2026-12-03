@@ -29,6 +29,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
 import { useConfig } from "../../config/use-config";
 import { answerBy, deadlineIn, earliest, passed, type Deadline } from "../../lib/answer-by";
+import { useAppLive } from "../../lib/live";
 import { knownOwner } from "../../lib/owner";
 import type { Session } from "../../lib/session";
 import { bidAnswerOf, type BidAnswer } from "./bid-answer";
@@ -220,14 +221,17 @@ function useMyBids(dropId: string, { api, session }: BidDeps) {
  *   user's bids is in flight it does nothing (the button is `sending`).
  * - One resend with the same key after no answer, a short 429 or the busy 503 (the server's first decision for a key
  *   is final, so a resend gets a stored 201/409 back), only within 15 s of the tap (B3).
- * - `haptic("placed")` on the 201 (in the mutation's own callback, so it buzzes even if the room remounted); the
- *   user's state and wallet refetched after every answer, never patched (B12); `/me` (today's spend, for the limits)
- *   read only while safer play shows them, otherwise marked stale for its next reader (F57); My drops' rows and the
- *   drop's bid log marked stale (not on screen in the room).
+ * - `haptic("placed")` on the 201 (in the mutation's own callback, so it buzzes even if the room remounted). The
+ *   user's state and wallet after it are the server's numbers (B12; F57, the owner's yes): a 201's `you` follows on the
+ *   socket, so the live store waits for it (`expectYou`) and reads REST only if it doesn't come; a refusal or an
+ *   unknown outcome reads them at once. `/me` (today's spend, for the limits) is read only while safer play shows
+ *   them, otherwise marked stale for its next reader; My drops' rows and the drop's bid log are marked stale (not on
+ *   screen in the room). Never a local sum.
  * - `settling`: the 201's bid, for 3 s, so the bar stays `sending` until the user's state counts it (B6).
  */
 export function useBid(dropId: string, deps: BidDeps) {
   const { api } = deps;
+  const live = useAppLive();
   const { acting, owner, queryClient, pending, pendingSince, last, toast } = useMyBids(
     dropId,
     deps,
@@ -312,15 +316,14 @@ export function useBid(dropId: string, deps: BidDeps) {
     onSuccess: (_result, { as }) => {
       if (as.current()) haptic("placed");
     },
-    // Fire and forget: a returned promise would keep the bid pending until the refetches end (F04 review Q1). What is on
-    // screen is read again at once (the user's state, the wallet and its ledger); the rest when it next shows (F57).
-    onSettled: () => {
-      for (const queryKey of [
-        queryKeys.dropMe(dropId),
-        queryKeys.wallet,
-        queryKeys.myDropsRoot,
-        queryKeys.bidPagesAll(dropId),
-      ]) {
+    // Fire and forget: a returned promise would keep the bid pending until the refetches end (F04 review Q1). A 201:
+    // the live store waits for its `you` (the server's numbers) and reads the user's state and wallet only without one;
+    // anything else reads them now (F57). The rest is marked stale for when it next shows.
+    onSettled: (result) => {
+      const userState = [queryKeys.dropMe(dropId), queryKeys.wallet];
+      if (result && live) live.expectYou(dropId, result.accepted.seq);
+      else for (const queryKey of userState) void queryClient.invalidateQueries({ queryKey });
+      for (const queryKey of [queryKeys.myDropsRoot, queryKeys.bidPagesAll(dropId)]) {
         void queryClient.invalidateQueries({ queryKey });
       }
       void queryClient.invalidateQueries({

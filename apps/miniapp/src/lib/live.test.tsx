@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AppLiveProvider,
   REFETCH_EVERY_MS,
+  YOU_WAIT_MS,
   createAppLive,
   refetchUserState,
   type RefetchWhy,
@@ -155,7 +156,7 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(others[0]).toBeLessThan(200);
   });
 
-  it("no refetch when a you came after the sub: the server already said", async () => {
+  it("a you that came with the sub: nothing read, REST only marked stale — the server already said (F57)", async () => {
     const { live, refetch, story } = setup();
     fake.play({
       name: "you first",
@@ -166,7 +167,33 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     const view = follow(live);
     await run(100);
     expect(view().you?.seq).toBe(3410);
-    expect(refetch).not.toHaveBeenCalled();
+    expect(refetch.mock.calls).toEqual([[DROP, "you"]]);
+  });
+
+  it("the you that follows a snapshot within ~1 s stands in for the read; without one, the read goes after the wait (F57)", async () => {
+    const { live, refetch, story } = setup();
+    const other = liveStory({ dropId: OTHER, startedAtMs: story.startedAtMs });
+    fake.play({
+      name: "you after",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 300, do: "send", messages: [story.you(3410, 2200)] }],
+    });
+    fake.play({
+      name: "no you",
+      dropId: OTHER,
+      subReplies: [{ messages: [other.snapshot(120, 2200)] }],
+      steps: [],
+    });
+    follow(live);
+    follow(live, OTHER);
+    await run(YOU_WAIT_MS - 100);
+    expect(refetch).not.toHaveBeenCalled(); // nothing read while the `you` may still come
+    await run(200);
+    expect(refetch.mock.calls).toEqual([
+      [DROP, "you"],
+      [OTHER, "snapshot"],
+    ]);
   });
 
   it("a cancelled or postponed drop refetches at once, whatever the throttle; a close reads none of the money", async () => {
@@ -178,7 +205,8 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       name: "cancelled",
       dropId: DROP,
       subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
-      steps: [{ afterMs: 100, do: "send", messages: [story.cancelled(3410, 2201)] }],
+      // After the snapshot's read (no `you` came: at the wait's end, 1 s), inside its 2.5 s window.
+      steps: [{ afterMs: YOU_WAIT_MS + 100, do: "send", messages: [story.cancelled(3410, 2201)] }],
     });
     const other = liveStory({ dropId: OTHER, startedAtMs: story.startedAtMs });
     fake.play({
@@ -193,7 +221,7 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(calls(refetch, at, DROP)).toEqual([0, 100]);
     // The result comes from GET /drops/{id}/result (F08): the end reads none of the user's money; a drop they are in
     // marks their lists (`closed`: My drops, a win's pendingClaim; F57).
-    expect(calls(refetch, at, OTHER)).toEqual([0, 3000]);
+    expect(calls(refetch, at, OTHER)).toEqual([0, 3000 - YOU_WAIT_MS]);
     expect(refetch.mock.calls.filter(([id]) => id === OTHER).map(([, why]) => why)).toEqual([
       "snapshot",
       "closed",
@@ -214,10 +242,11 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     });
     follow(live);
     await run(2000);
-    expect(calls(refetch, at, DROP)).toEqual([0]); // the snapshot's at once; the cancel's (at 100 ms) waits 1,999 ms
+    // The cancel's (at 100 ms) waits 1,999 ms; the snapshot's wait for a `you` ends after the cancel, which reads anyway.
+    expect(refetch).not.toHaveBeenCalled();
     await run(5000);
-    const [, cancel] = calls(refetch, at, DROP);
-    expect(refetch).toHaveBeenCalledTimes(2);
+    expect(refetch.mock.calls).toEqual([[DROP, "ended"]]);
+    const [cancel] = at;
     expect(cancel).toBeGreaterThanOrEqual(2099);
     expect(cancel).toBeLessThan(2150);
 
@@ -237,8 +266,8 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     await run(500);
     second.session.publish("signing-in", { handOver: true });
     await run(5000);
-    // Only the first snapshot's refetch: the cancel's, due at 2.1 s, went with the old identity.
-    expect(calls(second.refetch, times, OTHER)).toEqual([0]);
+    // The cancel's, due at 2.1 s, went with the old identity (and so did the snapshot's wait for a `you`).
+    expect(second.refetch.mock.calls.filter(([, why]) => why === "ended")).toEqual([]);
   });
 
   it("a postponed drop refetches at once too (review Q4)", async () => {
@@ -264,14 +293,15 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       subReplies: [{ messages: [scheduled] }],
       steps: [
         {
-          afterMs: 100,
+          // After the snapshot's read (no `you` came: at the wait's end), inside its 2.5 s window.
+          afterMs: YOU_WAIT_MS + 100,
           do: "send",
           messages: [{ ...upcoming.postponed(0, 0), serverTime: scheduled.serverTime }],
         },
       ],
     });
     const view = follow(live);
-    await run(1000);
+    await run(YOU_WAIT_MS + 1000);
     expect(view().status).toBe("POSTPONED");
     expect(calls(refetch, at, DROP)).toEqual([0, 100]);
   });
@@ -301,11 +331,11 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     await run(1000);
     expect(view().status).toBe("CANCELLED");
     expect(view().end).toBeNull(); // the event never applied, so no onEnd
-    // At once (the resync's answer, ≈400 ms), not held to the 2.5 s window, and not skipped for the `you`.
-    const times = calls(refetch, at, DROP);
-    expect(times).toHaveLength(2);
-    expect(times[1]).toBeGreaterThanOrEqual(400);
-    expect(times[1]).toBeLessThan(500);
+    // At once (the resync's answer, ≈400 ms), not held to the 2.5 s window, and not skipped for the `you`; the first
+    // snapshot's wait for a `you` ends after it and reads nothing more.
+    expect(refetch.mock.calls).toEqual([[DROP, "ended"]]);
+    expect(at[0]).toBeGreaterThanOrEqual(400);
+    expect(at[0]).toBeLessThan(500);
   });
 
   it("refetchUserState invalidates the drop's /me and the wallet — never patches them; an end marks My drops too", () => {
@@ -385,10 +415,11 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     follow(live);
     follow(live, OTHER);
     await run(300);
-    // The room's own snapshot refresh first, then the close; nothing for the lobby's drop.
+    // The close (at once), then the snapshot's `you` came (only marked stale); nothing for the lobby's drop.
+    await run(YOU_WAIT_MS);
     expect(refetch.mock.calls).toEqual([
-      [DROP, "snapshot"],
       [DROP, "closed"],
+      [DROP, "you"],
     ]);
   });
 
@@ -469,16 +500,17 @@ describe("a new client when the session's identity changes (SEC2, F02d)", () => 
       steps: [{ afterMs: 100, do: "send", messages: [story.bid(3415, 2215)] }], // a gap: resubscribe
     });
     follow(live);
-    await run(1000);
+    await run(1500); // the first snapshot's read (no `you`: at ≈1 s), and the resync's trailing call due at ≈3.5 s
     session.publish("signing-in", { handOver: true });
     follow(live); // the new client, as the resubscribed useLiveDrop
     await run(4000);
     expect(fake.subs(DROP)).toBe(3);
+    // The next identity's first snapshot reads after its own wait for a `you` (≈1 s), not held to the old window.
     const times = calls(refetch, at, DROP);
     expect(times).toHaveLength(2);
     expect(times[0]).toBe(0);
-    expect(times[1]).toBeGreaterThanOrEqual(1000);
-    expect(times[1]).toBeLessThan(1150);
+    expect(times[1]).toBeGreaterThanOrEqual(1500);
+    expect(times[1]).toBeLessThan(1650);
   });
 
   it("a hand-over refetches a cancelled drop again for the next identity (review L1)", async () => {

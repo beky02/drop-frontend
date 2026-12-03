@@ -165,16 +165,23 @@ function WaitGate({
     refetchOnWindowFocus: false,
   });
   // Both read on opening, whatever the cache holds: REST's word counts only once it answered for this page (money M1
-  // below), so their lifetimes (F57) count only from an answer read here.
+  // below), so their lifetimes (F57) count only from an answer read here. Not on a return: the socket's `you` owns the
+  // user's state while the waiting room follows the drop, and the live store reads REST when no `you` comes.
   const dropMeHereStale = useStaleUntilReadHere(DROP_ME_STALE_MS);
   const walletHereStale = useStaleUntilReadHere(WALLET_STALE_MS);
   const dropMe = useQuery({
     ...dropMeQuery(api, dropId),
     enabled: signedIn,
     staleTime: dropMeHereStale,
+    refetchOnWindowFocus: false,
   });
   // The wallet goes out with the drop's read, not after it (perf P3); useRoomUser reads it from the cache.
-  useQuery({ ...walletQuery(api), enabled: signedIn, staleTime: walletHereStale });
+  useQuery({
+    ...walletQuery(api),
+    enabled: signedIn,
+    staleTime: walletHereStale,
+    refetchOnWindowFocus: false,
+  });
   // REST says SCHEDULED and not registered: that `sub` gets lifecycle messages only (0.13.0), no snapshot to wait for.
   const dropMeHere = useAnsweredHere(queryKeys.dropMe(dropId));
   const lifecycleOnly =

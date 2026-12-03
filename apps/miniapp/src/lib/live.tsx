@@ -2,10 +2,12 @@
 
 // The mini-app's live socket (F05b, packages/live README). One live client for the app:
 // - tickets go through the app's API client (the session's token; spectators get none);
-// - the user's own state is refetched when the socket says it may be out of date: after a snapshot of a drop the user
-//   is in (contract request 005) at most once per 2.5 s per drop, skipping a read already on its way or just answered
-//   (F57: one refresh per event), and when a drop is cancelled or postponed (the money moved; 0.5.0) after a random
-//   0–2 s, so thousands of rooms don't refetch in the same instant (0.6.0, F05g);
+// - the user's own state in a drop is the socket's `you` when it comes (F57, the owner's yes on 3 Dec: the server's
+//   numbers on the phone stand in for a re-read). After a snapshot of a drop the user is in, or the user's own bid, the
+//   store waits about a second for the `you` that follows: it came → `/drops/{id}/me` and `/wallet` are only marked
+//   stale, for the next screen that reads them; it didn't → they are read (a snapshot's at most once per 2.5 s per drop,
+//   skipping a read already on its way or just answered). A cancelled or postponed drop (the money moved; 0.5.0) is
+//   read after a random 0–2 s, so thousands of rooms don't refetch in the same instant (0.6.0, F05g);
 // - a new client whenever the session's identity changes, because a socket keeps the identity of its ticket (SEC2,
 //   F02d);
 // - the contract's validator and loopback `ws:` (the local fake live server) only in development and mock builds.
@@ -19,7 +21,7 @@ import {
   type MessageValidator,
 } from "@drop/live";
 import type { QueryClient } from "@tanstack/react-query";
-import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { api, exposeLive, session } from "./api";
 import type { Session } from "./session";
 
@@ -38,6 +40,13 @@ const loadValidator = DEV_TOOLS
 /** Per drop, at most one refetch of the user's state this often (D8): a hot final phase can resync ~5 times a second. */
 export const REFETCH_EVERY_MS = 2500;
 
+/**
+ * How long the store waits for the `you` that follows a snapshot of a joined drop or the user's bid before it reads
+ * REST instead (F57: "a you that didn't arrive within ~1 s"). The contract sends it right after each snapshot and each
+ * of the user's bids (it can even come first).
+ */
+export const YOU_WAIT_MS = 1000;
+
 /** After a cancel or postpone, the refetch waits a random delay below this (contract 0.6.0: 0–2 s). */
 export const ENDED_REFETCH_SPREAD_MS = 2000;
 
@@ -48,9 +57,12 @@ export const ENDED_REFETCH_SPREAD_MS = 2000;
  * - `latest`: the throttle's trailing call (another snapshot came within the window): always read, the state after it,
  *   cancelling an older read as before;
  * - `ended`: a cancel or postpone (the money moved): always read, cancelling an older read;
- * - `closed`: a drop the user is in closed: no money moved, but My drops' tab and `Me.pendingClaim` (a win) did.
+ * - `closed`: a drop the user is in closed: no money moved, but My drops' tab and `Me.pendingClaim` (a win) did;
+ * - `you`: the `you` after a snapshot or the user's bid came: the screens following the drop show the server's numbers
+ *   from it, so REST is only marked stale, for the next screen that reads it;
+ * - `noYou`: the `you` after the user's bid didn't come within `YOU_WAIT_MS`: read REST, cancelling an older read.
  */
-export type RefetchWhy = "snapshot" | "latest" | "ended" | "closed";
+export type RefetchWhy = "snapshot" | "latest" | "ended" | "closed" | "you" | "noYou";
 
 export interface AppLiveOptions {
   api: ApiClient;
@@ -72,6 +84,11 @@ export interface AppLive {
   subscribe(listener: () => void): () => void;
   /** Follow the session (rebuild on identity changes); returns the stop. StrictMode-safe. */
   start(): () => void;
+  /**
+   * The user's bid in `dropId` was accepted at `seq` (its 201): wait `YOU_WAIT_MS` for the `you` that follows (its
+   * `seq` at least this one). It came: REST only marked stale (`you`); it didn't: read (`noYou`).
+   */
+  expectYou(dropId: string, seq: number): void;
 }
 
 export function createAppLive({
@@ -97,6 +114,17 @@ export function createAppLive({
   const ended = new Set<string>();
   /** Drops the socket said the user is in (a snapshot's `isRegistered`): their close changes the user's lists (F57). */
   const joined = new Set<string>();
+  /** The waits for a `you`; a hand-over drops them (the next identity's own snapshots start their own). */
+  const youTimers = new Set<ReturnType<typeof setTimeout>>();
+  /** After `YOU_WAIT_MS`: whether the drop's `you` (at `seq` or later) is on the phone. */
+  function awaitYou(dropId: string, seq: number, then: (came: boolean) => void) {
+    const timer = setTimeout(() => {
+      youTimers.delete(timer);
+      const you = client.view(dropId).you;
+      then(you !== null && you.seq >= seq);
+    }, YOU_WAIT_MS);
+    youTimers.add(timer);
+  }
   /** The ended refetches still waiting out their jitter; a hand-over drops them (the next identity refetches its own). */
   const endedTimers = new Set<ReturnType<typeof setTimeout>>();
   function refetchEnded(dropId: string) {
@@ -155,7 +183,14 @@ export function createAppLive({
         }
         if (snapshot.isRegistered) joined.add(dropId);
         // Only a drop the user is in: an ended drop's public snapshot (a card's, a result's) moves nothing of theirs (F57).
-        if (you === null && snapshot.isRegistered) refetchSoon(dropId);
+        if (!snapshot.isRegistered) return;
+        // A `you` already here (it can overtake the snapshot) or one within `YOU_WAIT_MS`: the server's numbers.
+        if (you !== null && you.seq >= snapshot.seq) return refetch(dropId, "you");
+        awaitYou(dropId, snapshot.seq, (came) => {
+          if (ended.has(dropId)) return; // its cancel or postpone read it already
+          if (came) refetch(dropId, "you");
+          else refetchSoon(dropId);
+        });
       },
       onEnd: (dropId, end) => {
         if (end.type === "cancelled" || end.type === "postponed") refetchEnded(dropId);
@@ -187,6 +222,8 @@ export function createAppLive({
     trailing.clear();
     for (const timer of endedTimers) clearTimeout(timer);
     endedTimers.clear();
+    for (const timer of youTimers) clearTimeout(timer);
+    youTimers.clear();
     lastRefetch.clear();
     ended.clear();
     joined.clear();
@@ -204,6 +241,9 @@ export function createAppLive({
       follow(); // a change between creation and now
       return session.subscribe(follow);
     },
+    expectYou(dropId, seq) {
+      awaitYou(dropId, seq, (came) => refetch(dropId, came ? "you" : "noYou"));
+    },
   };
 }
 
@@ -215,7 +255,9 @@ export function createAppLive({
  * - the trailing call and an end read as the app's writes do, cancelling an older read; an end also marks My drops
  *   (the drop changes tab);
  * - a close of a drop the user is in reads nothing of the money: My drops (the tab) is invalidated, and `/me` (a win's
- *   `pendingClaim`) marked stale for its next reader.
+ *   `pendingClaim`) marked stale for its next reader;
+ * - a `you` that came (the server's numbers, on the screens that follow the drop) only marks the two stale; a bid's
+ *   `you` that didn't come reads them as a write does.
  */
 export const refetchUserState =
   (queryClient: QueryClient, now: () => number = Date.now) =>
@@ -226,6 +268,11 @@ export const refetchUserState =
       return;
     }
     const keys: QueryKey[] = [queryKeys.dropMe(dropId), queryKeys.wallet];
+    if (why === "you") {
+      for (const queryKey of keys)
+        void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+      return;
+    }
     for (const queryKey of keys) {
       if (why === "snapshot" && answersNow(queryClient, queryKey, now())) continue;
       void queryClient.invalidateQueries({ queryKey });
@@ -256,11 +303,22 @@ export function createMiniappLive(queryClient: QueryClient): AppLive {
   });
 }
 
+const AppLiveContext = createContext<AppLive | null>(null);
+
+/** The app's live store, for a write that waits for the socket's answer (the bid's `expectYou`); null outside one. */
+export function useAppLive(): AppLive | null {
+  return useContext(AppLiveContext);
+}
+
 /** Provides the store's current client to `useLiveDrop` (a new one after a rebuild: every consumer resubscribes). */
 export function AppLiveProvider({ live, children }: { live: AppLive; children: ReactNode }) {
   useEffect(() => live.start(), [live]);
   // Mock builds only: Playwright follows drops through `window.__dropLive` (F06 adds the screens).
   useEffect(() => exposeLive?.(live), [live]);
   const client = useSyncExternalStore(live.subscribe, live.getClient, live.getClient);
-  return <LiveProvider client={client}>{children}</LiveProvider>;
+  return (
+    <AppLiveContext.Provider value={live}>
+      <LiveProvider client={client}>{children}</LiveProvider>
+    </AppLiveContext.Provider>
+  );
 }

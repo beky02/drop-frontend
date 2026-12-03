@@ -29,8 +29,14 @@ export function useRoomUser(
 } {
   const { signedIn } = useSettledSession(session);
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
-  const dropMe = useQuery({ ...dropMeQuery(api, dropId), enabled: signedIn });
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  // While the room (or the waiting room) follows the drop, the socket's `you` owns the user's state in it (F57, the
+  // owner's yes): REST isn't read again on a return; the live store reads it when no `you` comes.
+  const dropMe = useQuery({
+    ...dropMeQuery(api, dropId),
+    enabled: signedIn,
+    refetchOnWindowFocus: false,
+  });
+  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, refetchOnWindowFocus: false });
 
   // The last `you`, and the newest REST answer it has seen: only answers after it can be newer.
   const [last, setLast] = useState<LastYou | null>(null);

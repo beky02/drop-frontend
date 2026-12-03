@@ -16,6 +16,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useToasts } from "../../state/toasts";
+import { YOU_WAIT_MS } from "../../lib/live";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { BID_SETTLE_MS, BID_TOAST_MS } from "./use-bid";
 
@@ -204,7 +205,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(toast()).toBeNull(); // …then gone
   });
 
-  it("after its own 201 the room reads /me again, for the server's receipts (0.13.31; F51)", async () => {
+  it("after its own 201 with no you on the socket, the room reads the drop's /me (the server's receipts) once the wait ends (0.13.31; F51, F57)", async () => {
     const room = await open();
     const ops = () => room.mock.log.map((entry) => entry.op);
     await tap();
@@ -212,7 +213,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
     const placed = ops().lastIndexOf("POST /drops/{dropId}/bids");
     expect(placed).toBeGreaterThanOrEqual(0);
-    await run(100);
+    await run(YOU_WAIT_MS + 100);
     // `/me` again after the 201 (the receipts a reader opens on are the server's; reviews L4, Q8: the order is what's pinned).
     expect(ops().slice(placed + 1)).toContain("GET /drops/{dropId}/me");
   });
@@ -228,18 +229,49 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     const meReads = (room: { mock: MockApi }, from: number) =>
       room.mock.log.slice(from).filter((entry) => entry.op === "GET /me").length;
 
-    it("a bid's answer, then a snapshot and a return within the window: the wallet and the drop's state read once", async () => {
+    it("a bid's answer with no you, then a snapshot and a return: the wallet and the drop's state read once", async () => {
       const room = await open();
       await run(3_000); // past the opening snapshot's refresh, as a bid a few seconds in
       const from = room.mock.log.length;
       await tap();
-      await run(100); // the 201, and the reads it starts
-      act(() => room.live.getClient().resync(DROP)); // a fresh snapshot (a gap, a re-sub)…
-      await run(100);
-      act(() => focusManager.setFocused(false)); // …and a return to the app, both within the window
+      await run(YOU_WAIT_MS + 100); // the 201; no `you` came, so the two are read
+      act(() => room.live.getClient().resync(DROP)); // a fresh snapshot (a gap, a re-sub) with its `you`…
+      await run(YOU_WAIT_MS + 100);
+      act(() => focusManager.setFocused(false)); // …and a return to the app
       act(() => focusManager.setFocused(true));
       await run(300);
       expect(userReads(room, from)).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]);
+    });
+
+    it("a bid's answer and its you within ~1 s: the room shows the server's numbers from the you, and reads neither (the owner's yes, 3 Dec)", async () => {
+      const room = await open();
+      await run(3_000);
+      const from = room.mock.log.length;
+      await tap();
+      await run(0);
+      expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+      act(() => {
+        fake.push(story.bid(3412, AT + 6));
+        fake.push(
+          story.you(3412, AT + 6, {
+            ...C5,
+            bidsUsed: 5,
+            spentSantim: 3800,
+            nextBidNumber: 6,
+            nextFeeSantim: 1500,
+            balanceSantim: 7500,
+            isLeader: true,
+          }),
+        );
+      });
+      await run(YOU_WAIT_MS + 100);
+      act(() => focusManager.setFocused(false)); // a return: the socket owns the user's state in the room
+      act(() => focusManager.setFocused(true));
+      await run(300);
+      expect(userReads(room, from)).toEqual([]);
+      expect(text(bar())).toBe("You're leading");
+      // The balance the room shows is the `you`'s, the server's number (never the old one less the fee, rule 3).
+      expect(screen.getByRole("link", { name: /Wallet ETB 75/ })).toBeInTheDocument();
     });
 
     it("a bid doesn't read /me while safer play is off (phase 1: no limits shown)", async () => {
