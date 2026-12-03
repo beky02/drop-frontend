@@ -28,17 +28,32 @@ async function logAfterMe(page: Page) {
   return log.filter((entry) => entry.op.startsWith("POST /auth/") || entry.op === "GET /me");
 }
 
+/** The public reads: sent without the token whatever the session, so the server can share them (B31; F64). */
+const PUBLIC_READS = [
+  "GET /drops",
+  "GET /drops/{dropId}",
+  "GET /drops/by-code/{code}",
+  "GET /winners",
+  "GET /drops/{dropId}/result",
+];
+
 /**
  * Everything else the page read (the wallet, its history, the shell's): the user's own, so every one carries the token
  * and none is refused. `logAfterMe` leaves them out, so this keeps a read sent before sign-in from passing (review SEC1).
+ * `publicOnly` gives the public reads instead.
  */
-async function userReads(page: Page) {
-  return page.evaluate(() =>
-    window
-      .__dropMocks!.log.filter(
-        (entry) => entry.op !== "GET /config" && !entry.op.startsWith("POST /auth/"),
-      )
-      .map(({ op, status, authenticated }) => ({ op, status, authenticated })),
+async function userReads(page: Page, publicOnly = false) {
+  return page.evaluate(
+    ({ publicReads, publicOnly }) =>
+      window
+        .__dropMocks!.log.filter(
+          (entry) =>
+            entry.op !== "GET /config" &&
+            !entry.op.startsWith("POST /auth/") &&
+            publicReads.includes(entry.op) === publicOnly,
+        )
+        .map(({ op, status, authenticated }) => ({ op, status, authenticated })),
+    { publicReads: PUBLIC_READS, publicOnly },
   );
 }
 
@@ -68,6 +83,10 @@ test.describe("session", () => {
     for (const read of await userReads(page)) {
       expect(read, read.op).toMatchObject({ authenticated: true });
       expect(read.status, read.op).not.toBe(401);
+    }
+    // The wallet's cheapest open fee reads the drop lists: public, never with the token (B31; F64).
+    for (const read of await userReads(page, true)) {
+      expect(read, read.op).toMatchObject({ authenticated: false });
     }
 
     await page.reload();
