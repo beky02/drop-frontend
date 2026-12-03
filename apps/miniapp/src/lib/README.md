@@ -8,7 +8,10 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   `MOCK_BASE_URL`, and the telebirr bridge is the mock; in live mode requests go to `NEXT_PUBLIC_API_BASE_URL` (default
   `http://localhost:8000/v1`) and the bridge is telebirr's real one. The choice is made at build time, never at runtime.
 - `session.ts` (F02b) — sign-in through telebirr (`getAuthCode()` → `POST /auth/telebirr`), tokens in memory and
-  `sessionStorage["drop.session"]` (never `localStorage`, a cookie, the URL or a log), `getToken()` for the client, and its
+  `sessionStorage["drop.session"]` (never a cookie, the URL or a log). Outside telebirr the refresh token is kept between
+  launches in `localStorage["drop.refresh"]` with its login marker, and nothing else ever goes there (F63, "Stay signed
+  in"): a launch with no session in its tab refreshes once, silently; every refresh, in any tab, runs under one lock and
+  sends only the kept token. `getToken()` for the client, and its
   `fetch`: a 401 triggers one shared `POST /auth/refresh` and the request is sent once more as it was (same
   Idempotency-Key). A refused refresh signs in again through telebirr; outside telebirr there is no session (`anonymous`).
   **A wait for a token always ends (F05d):** `POST /auth/refresh` and `POST /auth/telebirr` get 20 s each (then

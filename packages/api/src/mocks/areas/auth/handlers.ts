@@ -192,6 +192,12 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
         const { refreshToken } = await info.request.json();
         const { auth, counters } = db();
         const issued = /^mock-refresh-(\d+)$/.exec(refreshToken);
+        // A kept token from an earlier page load (F63; the browser mock only): this page's sessions start past it, and
+        // its own rules (single use, reuse) apply from here. An earlier page's used or revoked tokens aren't known to
+        // this one: a client resending an old copy after a reload isn't caught here (session.test.ts is; review C5).
+        if (issued && ctx.earlierPages && Number(issued[1]) > counters.session) {
+          counters.session = Number(issued[1]);
+        }
         if (!issued || Number(issued[1]) < 1 || Number(issued[1]) > counters.session) {
           return info
             .response(401)

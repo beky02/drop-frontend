@@ -30,6 +30,13 @@ export interface AppApiOptions {
   loadBridge: () => Promise<TelebirrBridge>;
   /** Where the session is kept across reloads. Default: sessionStorage (none while prerendering). */
   storage?: () => Storage | undefined;
+  /**
+   * Where the refresh token is kept between launches (F63, "Stay signed in"). Default: localStorage (none while
+   * prerendering); unused inside telebirr.
+   */
+  keep?: () => Storage | undefined;
+  /** One refresh at a time across this browser's tabs (F63). Default: the Web Locks API; without one nothing is kept. */
+  lock?: <T>(run: () => Promise<T>) => Promise<T>;
   /** The network. Default: the global fetch, looked up per request (MSW's interceptor sees it). */
   send?: (request: Request) => Promise<Response>;
   /**
@@ -37,6 +44,16 @@ export interface AppApiOptions {
    * (createSession's `insideTelebirr`). Only the mock build and the tests set it; a live build never does (phase 1).
    */
   insideTelebirr?: boolean;
+}
+
+/**
+ * The Web Locks API's one lock for the session's refreshes (Chrome 69+, Safari 15.4+). Where it's missing, none: the
+ * session then keeps nothing between launches (F63, review SEC2: tabs can't share a token safely without it).
+ */
+function browserLock(): (<T>(run: () => Promise<T>) => Promise<T>) | undefined {
+  if (typeof navigator === "undefined" || !navigator.locks) return undefined;
+  const locks = navigator.locks;
+  return (run) => locks.request("drop.session.refresh", run);
 }
 
 /**
@@ -49,6 +66,10 @@ export function createAppApi({
   startMocks,
   loadBridge,
   storage = () => (typeof window === "undefined" ? undefined : window.sessionStorage),
+  // F63 ("Stay signed in"): the kept refresh token alone, handed to the session (review SEC4: one line, not the file).
+  // eslint-disable-next-line no-restricted-properties
+  keep = () => (typeof window === "undefined" ? undefined : window.localStorage),
+  lock = browserLock(),
   send = (request) => globalThis.fetch(request),
   insideTelebirr = false,
 }: AppApiOptions): AppApi {
@@ -71,7 +92,16 @@ export function createAppApi({
     fetch: send,
     gateUnimplemented,
   });
-  const session = createSession({ authApi, baseUrl, loadBridge, storage, send, insideTelebirr });
+  const session = createSession({
+    authApi,
+    baseUrl,
+    loadBridge,
+    storage,
+    keep,
+    lock,
+    send,
+    insideTelebirr,
+  });
   const api = createApiClient({
     baseUrl,
     getToken: () => session.getToken(),
@@ -129,13 +159,30 @@ export const loadLiveDemo: (() => Promise<typeof import("./live-demo/panel")>) |
 /** The base every request of `api` goes to: the fairness page's public links are built on it too (F10b D5). */
 export const API_BASE_URL = API_MODE === "mock" ? MOCK_BASE_URL : LIVE_BASE_URL;
 
+/**
+ * The tab's mock preset puts it outside telebirr (lib/mocks.ts's MOCK_TELEBIRR_KEY, set by e2e before the page loads;
+ * named here, not imported, so no mock code reaches a live build).
+ */
+function mockOutsideTelebirr(): boolean {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      window.sessionStorage.getItem("drop.mocks.telebirr") === "outside"
+    );
+  } catch {
+    return false; // blocked storage: the mock world's default
+  }
+}
+
 const app = createAppApi(
   API_MODE === "mock"
     ? {
         baseUrl: API_BASE_URL,
         startMocks: () => import("./mocks").then((m) => m.startMocks()),
         loadBridge: loadTelebirr,
-        insideTelebirr: true,
+        // The mock world is inside the mock telebirr, unless the tab's preset puts it outside (a phase-1 build, F33a):
+        // then the session is phase 1's, the refresh token kept between launches included (F63).
+        insideTelebirr: !mockOutsideTelebirr(),
       }
     : { baseUrl: API_BASE_URL, loadBridge: loadTelebirr },
 );

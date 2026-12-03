@@ -37,6 +37,8 @@ export function bootApp({
   answer,
   mocked = false,
   insideTelebirr = true,
+  keep,
+  lock,
 }: {
   bridge?: TelebirrBridge;
   storage?: Storage;
@@ -58,6 +60,13 @@ export function bootApp({
    * False: phase 1 as a live build runs it (the stored session, else anonymous; a refused refresh signs out).
    */
   insideTelebirr?: boolean;
+  /**
+   * The browser's localStorage, shared by the tabs of a test (F63: where the refresh token is kept). None: the session
+   * lives in this tab only, as before F63.
+   */
+  keep?: Storage;
+  /** The browser's cross-tab lock (F63), shared by the tabs of a test. */
+  lock?: <T>(run: () => Promise<T>) => Promise<T>;
 } = {}) {
   const sent: Sent[] = [];
   const send = async (request: Request) => {
@@ -77,6 +86,8 @@ export function bootApp({
     storage: () => storage,
     send,
     insideTelebirr,
+    keep: () => keep,
+    ...(lock ? { lock } : {}),
     ...(mocked ? { startMocks: () => Promise.resolve() } : {}),
   });
   return { ...app, bridge, storage, sent };

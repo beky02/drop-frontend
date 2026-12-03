@@ -15,6 +15,8 @@ export interface MockContext {
   now(): Date;
   readonly baseUrl: string;
   readonly liveUrl: string;
+  /** A refresh token from an earlier page load of this browser is honoured (the browser mock, F63). */
+  readonly earlierPages: boolean;
   /** Answers still being computed, by idempotency scope: a duplicate in flight waits for the first one. */
   readonly inFlight: Map<string, Promise<StoredAnswer | null>>;
   /** The writes whose repeat isn't the stored answer, set by their area's handlers (verify and sign-up, 0.13.25). */
