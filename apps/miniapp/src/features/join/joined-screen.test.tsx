@@ -282,7 +282,10 @@ describe("You're in (C4, F27c AC 2)", () => {
     try {
       await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) }); // You're in, 300 ms after the tap
       expect(screen.queryByRole("link", { name: "Go to waiting room" })).toBeNull();
-      expect(screen.getByRole("button", { name: "Go to waiting room" })).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByRole("button", { name: "Go to waiting room" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
       await run(DOUBLE_TAP_MS - 300);
       expect(screen.getByRole("link", { name: "Go to waiting room" })).toBeInTheDocument();
     } finally {
