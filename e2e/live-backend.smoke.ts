@@ -1648,6 +1648,8 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
     (clock ?? "").split(":").reduce((total, part) => total * 60 + Number(part), 0);
   const toStart = (iso: string) => (Date.parse(iso) - Date.now()) / 1000;
 
+  /** When the move was applied: the shared public answers may predate it for their `s-maxage` (B31, below). */
+  let movedAt = Date.now();
   // The account's own socket on the drop (a room sub: it's registered): the gateway's `postponed`, as it sends it.
   const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
   expect(ticket.status(), await ticket.text()).toBe(200);
@@ -1690,6 +1692,7 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
       data: { startAt: newStart, reason, approvalId },
     });
     expect(applied.status(), await applied.text()).toBe(200);
+    movedAt = Date.now();
     const row = (await applied.json()) as Schemas["AdminDropRow"];
     expect(row.status).toBe("SCHEDULED");
     expect(Date.parse(row.startAt)).toBe(Date.parse(newStart));
@@ -1734,6 +1737,11 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
   await signedIn(page);
   const name = drop.product.name;
   const carries = /Moved to .+ · your entry carries over and isn't refunded/;
+  // The public reads below (the lists, Detail by its code) go without the token since 0.13.35, and their shared answer
+  // may be up to its `s-maxage` (5 s, B31) old: one cached before the move (the waiting room's own read) can still be
+  // served just after it. The screens are read fresh past that age (F64; the PM's (a), 3 Dec 2026). Contract request
+  // 025 asks drop-backend to drop the shared copy the moment an admin changes the drop.
+  await page.waitForTimeout(Math.max(0, movedAt + 6_000 - Date.now()));
   // Its card where every upcoming drop is listed (the Drops tab's Starting soon, F52): Home shows only the soonest few,
   // and other runs' drops on a shared drop-backend can fill them (F57's full run, 3 Dec). By its own link, not the name
   // every seed drop shares.

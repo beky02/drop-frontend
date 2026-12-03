@@ -118,12 +118,20 @@ Notes: stale comments in `use-shell-data.ts` and `dropsPart` fixed (contract-kee
 charged): as main.
 
 ## Gaps
+- **B31's shared window on Detail** (the smoke's F54 step, 3 Dec 2026): a Detail opened within 5 s of an admin's
+  change to a drop (a postpone, cancel, pause…) may get the shared copy from before it, and keeps those values for its
+  10-minute lifetime: its lifecycle-only socket gets no event for a change made before it subscribed. The waiting room
+  is right (its socket). The PM accepted the contract's ≤ 5 s (option (a)); request 025 asks drop-backend to drop the
+  shared copy on every admin change. The smoke reads the screens 6 s after the move.
 - A user in more than 20 active drops: drops past `/me/drops`' first page are unknown (shown without "joined", the
   Join the server's word; no cheapest fee).
 - Fixes after the panel (C1, S1, L1, C3, Q1–Q8, L2, SEC1–2) were not re-reviewed.
 
 ## Contract requests
 - 024 (bell on return, shared public reads): `synced` with 0.13.35.
+- [025](../../contract-requests/025-shared-copy-dropped-on-admin-change.md) (proposed, the PM's (a), 3 Dec 2026):
+  drop-backend drops its shared copy of a drop (`/drops/{id}`, by-code, the lists that hold it) the moment an admin
+  changes it.
 
 ## Follow-ups (for the PM)
 - L3: a room test for lobby → join sheet → 201 → room with a cached pre-join `/drops/{id}/me` (live-clock).
