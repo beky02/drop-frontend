@@ -6,6 +6,7 @@ import { ChevronRightIcon } from "../../icons";
 import { noBreak } from "../../no-break";
 import { safePhoto } from "../../photo";
 import { PlainLink, type KitLinkProps } from "../link";
+import { Photo } from "../../product-photo/Photo";
 
 type PrizeCardProps = {
   /** The product's name, cut to one line. */
@@ -42,7 +43,7 @@ export function PrizeCard({
     <div className="flex items-center gap-s-5 rounded-lg bg-white p-s-4">
       <div className="size-18 shrink-0 overflow-hidden rounded-box bg-stage">
         {photo ? (
-          <img
+          <Photo
             src={photo}
             alt=""
             decoding="async"

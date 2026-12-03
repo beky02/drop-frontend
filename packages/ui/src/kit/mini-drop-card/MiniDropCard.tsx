@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 import { cx } from "../../cx";
 import { safePhoto } from "../../photo";
 import { PlainLink, type KitLinkProps } from "../link";
+import { Photo } from "../../product-photo/Photo";
 
 type MiniDropCardProps = {
   /** The product's name, cut to one line. */
@@ -47,7 +48,7 @@ export function MiniDropCard({
     >
       <span className="size-12 shrink-0 overflow-hidden rounded-md bg-stage">
         {photo ? (
-          <img
+          <Photo
             src={photo}
             alt=""
             loading="lazy"

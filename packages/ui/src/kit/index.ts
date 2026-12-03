@@ -56,3 +56,4 @@ export { PlainLink, type KitLink, type KitLinkProps } from "./link";
 // Icons the V1 set lacks
 export { CloseIcon, CopyIcon, HelpIcon, HomeIcon, SearchIcon, TrophyIcon, UserIcon } from "./icons";
 export { safePhoto } from "../photo";
+export { Photo } from "../product-photo/Photo";

@@ -8,6 +8,7 @@ import { noBreak } from "../../no-break";
 import { safePhoto } from "../../photo";
 import { StatusPill } from "../status-pill/StatusPill";
 import { PlainLink, type KitLinkProps } from "../link";
+import { Photo } from "../../product-photo/Photo";
 
 type DropCardProps = {
   /**
@@ -88,7 +89,7 @@ export function DropCard({
     >
       <div className="relative h-62 overflow-hidden rounded-v2-btn bg-stage">
         {photo ? (
-          <img
+          <Photo
             src={photo}
             alt=""
             loading={priority ? "eager" : "lazy"}

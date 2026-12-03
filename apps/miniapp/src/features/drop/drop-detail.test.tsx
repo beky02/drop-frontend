@@ -795,3 +795,26 @@ describe("a moved drop on Detail and its join sheet (0.13.32, B25; F54)", () => 
     expect(document.body).not.toHaveTextContent(/Moved (to|from)/);
   });
 });
+
+describe("the players line counts in words that fit the number (the staging walk-through, 3 Dec 2026)", () => {
+  const playersOf = (count: number) => (mock: ReturnType<typeof createMockApi>) => {
+    mock.db.drops[lgTv]!.registeredCount = count;
+  };
+
+  it("en: 1 player, never 1 players; 1,284 players", async () => {
+    await open(`code=${dropCode(lgTv)}`, playersOf(1));
+    expect(screen.getByText("1 player")).toBeInTheDocument();
+    expect(screen.queryByText("1 players")).toBeNull();
+  });
+
+  it("en: a large count keeps its thousands separator", async () => {
+    await open(`code=${dropCode(lgTv)}`, playersOf(1284));
+    expect(screen.getByText("1,284 players")).toBeInTheDocument();
+  });
+
+  it("am: the count and the card's own word", async () => {
+    await open(`code=${dropCode(lgTv)}`, playersOf(1), "am");
+    const word = /other \{# ([^}]*)\}/.exec(dropDetailCopy.am.players)![1]!;
+    expect(screen.getByText(`1 ${word}`)).toBeInTheDocument();
+  });
+});

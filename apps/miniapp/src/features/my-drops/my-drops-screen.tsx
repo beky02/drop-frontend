@@ -22,7 +22,7 @@ import {
 import { useDateLine, useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
 import { serverNowMs } from "@drop/core-ts";
 import { ChevronRightIcon, States, useNow } from "@drop/ui";
-import { BackBar, Button, EmptyState, Skeleton, TrophyIcon, safePhoto } from "@drop/ui/kit";
+import { BackBar, Button, EmptyState, Photo, Skeleton, TrophyIcon, safePhoto } from "@drop/ui/kit";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, type ReactNode } from "react";
@@ -226,7 +226,7 @@ function Thumb({ url, size }: { url: string | null; size: "md" | "lg" }) {
       className={`${size === "lg" ? "size-16" : "size-14"} shrink-0 overflow-hidden rounded-box bg-stage`}
     >
       {photo ? (
-        <img
+        <Photo
           src={photo}
           alt=""
           decoding="async"

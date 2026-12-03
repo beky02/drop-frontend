@@ -21,7 +21,15 @@ import { remainingMs, serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useLiveDrop, type LiveDrop } from "@drop/live";
 import { CheckIcon, ShareIcon, States, useNow } from "@drop/ui";
-import { Button, CloseIcon, CountdownBoxes, EmptyState, Skeleton, safePhoto } from "@drop/ui/kit";
+import {
+  Button,
+  CloseIcon,
+  CountdownBoxes,
+  EmptyState,
+  Photo,
+  Skeleton,
+  safePhoto,
+} from "@drop/ui/kit";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -417,7 +425,7 @@ function Thumb({ url }: { url: string | undefined }) {
   return (
     <div className="size-13 shrink-0 overflow-hidden rounded-box bg-stage">
       {photo ? (
-        <img
+        <Photo
           src={photo}
           alt=""
           decoding="async"

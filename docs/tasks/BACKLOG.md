@@ -285,6 +285,12 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 
 ## 3. Contracts
 
+- [ ] **Sync 0.13.33 and 0.13.34 after F54, as one sync task** (drop-backend's PM, 3 Dec 2026). 0.13.33 (cbdc5a9, B29) is
+  admin only and additive: `POST`/`GET /v1/admin/products`, `AdminProductCreate`, `ProductImageUrl`, `AdminProduct`; the
+  mini-app is unchanged (no public route, WS event, ErrorCode or flag). New server setting `PRODUCT_IMAGE_HOSTS` (unset
+  on staging, required in production): keep it equal to our `DROP_IMAGE_ORIGINS`. 0.13.34 (B25a, in flight) removes the
+  funding gate: POSTPONED no longer produced, and it touches drop status and the WS `postponed` event, so it needs a
+  real sync.
 - [ ] **→ [F54](F54/spec.md): sync 0.13.32** (drop-backend main c9de52b, B25 part 1, migration 0023): the two-admin postpone;
   `postponedFromStartAt` on DropSummary/DropDetail/MyDropRow; WS `postponed` with `startAt` (a move) vs without (the gate's
   stop, until B25a); DROP_POSTPONED. The owner's answers at B25's gate: "No cap"; "No, any 2nd admin"; "Postponed drops
@@ -377,17 +383,19 @@ V2 task, whose plan gate takes or leaves them:
   `useDropId()`.
 
 ### From the staging walk-through (the owner and the PM, 2 Dec 2026)
-- [ ] Small fix (the owner: after the live test): Detail's players line says "1 players"; `dropDetail.players` (en) has no
+- [x] (fixed 816d15c, 3 Dec) Small fix (the owner: after the live test): Detail's players line says "1 players"; `dropDetail.players` (en) has no
   plural (`dropCard.players` has); Detail passes a formatted string (`detail-stage.tsx:128`), so ICU can't choose.
-- [ ] Small fix (the owner: after the live test): no screen has a broken-image fallback; a photo the CSP blocks or a
+- [x] (fixed 816d15c, 3 Dec: `Photo` in packages/ui) Small fix (the owner: after the live test): no screen has a broken-image fallback; a photo the CSP blocks or a
   dead link shows the browser's broken icon (seen in My drops → Finished, a `samsungplaza.com.np` photo). Show the
   product placeholder on `onError`.
-- [ ] The owner: with the join sheet open, phone Back leaves Detail (the sheet uses `router.replace`, F40) instead of
-  closing the sheet. Close it instead?
-- [ ] The owner: Back from the waiting room returns to "You're in!" (history back after joining). Go to Detail or My
-  drops instead?
+- [x] → [F58](F58/spec.md) (the owner, 3 Dec: "Yes, close the sheet"): with the join sheet open, phone Back leaves Detail (the sheet uses `router.replace`, F40) instead of
+  closing the sheet.
+- [x] → [F58](F58/spec.md) scope 6 (the owner, 3 Dec: "Yes, the drop page"): Back from the waiting room returns to "You're in!" (history back after joining).
 - [ ] Ops: each product photo's host must be in `DROP_IMAGE_ORIGINS` (`cms.smcyberzone.com` added;
-  `www.samsungplaza.com.np` not); until B23f's media host, every new shop host needs a redeploy.
+  `www.samsungplaza.com.np` approved by the owner on 3 Dec: "Allow that host"; waits for the owner's Vercel change and
+  redeploy). Until B23f's media host, every new shop host needs a redeploy. **The two lists change together:**
+  drop-backend's `PRODUCT_IMAGE_HOSTS` (render.yaml, 55d7749) and our `DROP_IMAGE_ORIGINS`; tell drop-backend's PM
+  on every change.
 - [ ] The funding gate's POSTPONED (until drop-backend B25a): My drops says "Ended", the result "This drop was cancelled ·
   Refunded" (the refund is right). B25a removes the gate; nothing to do unless it stays.
 

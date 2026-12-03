@@ -21,6 +21,7 @@ import {
   Button,
   EmptyState,
   MaskedPhone,
+  Photo,
   SearchIcon,
   Skeleton,
   TrophyIcon,
@@ -231,7 +232,7 @@ function Header({
   return (
     <div className="flex items-center gap-s-4 rounded-v2-card bg-white p-2.5">
       <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-stage">
-        {photo ? <img src={photo} alt="" className="h-12 w-auto object-contain" /> : null}
+        {photo ? <Photo src={photo} alt="" className="h-12 w-auto object-contain" /> : null}
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-body-l font-bold text-text">{drop.product.name}</p>

@@ -329,6 +329,11 @@ describe("H5 and H6: Change name or phone only while the details can change (F32
     );
   });
 
+  it("H5: Close goes Home once the claim is sent (the owner, 3 Dec 2026)", async () => {
+    await open("/claim/called", confirmed("DETAILS_CONFIRMED"));
+    expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/");
+  });
+
   it("H6 while a call is due: the link; once delivery is agreed: none", async () => {
     await open("/claim/status", confirmed("CALLING"));
     expect(screen.getByRole("link", { name: "Change name or phone" })).toBeInTheDocument();

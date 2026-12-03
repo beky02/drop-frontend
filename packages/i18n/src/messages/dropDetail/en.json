@@ -22,7 +22,7 @@
   "live": "LIVE",
   "upcoming": "UPCOMING",
   "enterLive": "Enter live drop",
-  "players": "{count} players",
+  "players": "{count, plural, one {# player} other {# players}}",
   "share": "Share",
   "back": "Back",
   "paused": "The drop is paused. The clock stands still.",

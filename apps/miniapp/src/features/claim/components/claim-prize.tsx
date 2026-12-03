@@ -2,7 +2,7 @@
 // ("Your prize" on H4; the recipient and the masked number on H6). H4's card is grey with a 56 px tile, H6's white with
 // a 52 px one (the boards). The photo is decorative: the name is beside it.
 import type { Schemas } from "@drop/api";
-import { safePhoto } from "@drop/ui/kit";
+import { Photo, safePhoto } from "@drop/ui/kit";
 
 export function ClaimPrize({
   drop,
@@ -25,7 +25,7 @@ export function ClaimPrize({
           grey ? "size-14 bg-white" : "size-13 bg-line-soft"
         }`}
       >
-        {photo ? <img src={photo} alt="" className="size-full object-contain" /> : null}
+        {photo ? <Photo src={photo} alt="" className="size-full object-contain" /> : null}
       </div>
       <div className="min-w-0">
         <p className="text-v2-body font-bold break-words text-text">{drop.product.name}</p>

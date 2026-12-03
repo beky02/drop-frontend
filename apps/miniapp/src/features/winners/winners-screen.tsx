@@ -20,6 +20,7 @@ import {
   Button,
   EmptyState,
   MaskedPhone,
+  Photo,
   SearchField,
   SearchIcon,
   Skeleton,
@@ -213,7 +214,7 @@ function WinnerHero({ winner }: { winner: Winner }) {
     <article data-hero className="flex flex-col gap-s-4 rounded-sheet bg-white p-s-4 shadow-float">
       <div className="relative flex h-50 items-center justify-center overflow-hidden rounded-v2-btn bg-line-soft">
         {photo ? (
-          <img
+          <Photo
             data-photo={photo === winner.deliveryPhotoUrl ? "delivery" : "product"}
             src={photo}
             alt=""
@@ -298,7 +299,7 @@ function WinnerRow({ winner }: { winner: Winner }) {
   return (
     <li data-winner-row className="flex gap-s-4 rounded-v2-card bg-white p-2.5 shadow-card">
       <span className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-box bg-line-soft">
-        {photo ? <img src={photo} alt="" className="h-18 w-auto object-contain" /> : null}
+        {photo ? <Photo src={photo} alt="" className="h-18 w-auto object-contain" /> : null}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {/* The board's first line: the Delivered pill (never shrunk), then the date (it wraps, never cut). */}
