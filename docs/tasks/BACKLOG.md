@@ -110,6 +110,12 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 
 ## 2. Waiting on someone outside this repo
 
+- [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
+  `privacyUrl` point to `https://drop-frontend-gamma.vercel.app/legal/{terms,privacy}?lang=…`; the mini-app has no
+  `/legal` route, so both open the 404 page (they're linked from Welcome, log in, sign up and Me). Decide: the
+  mini-app hosts the two pages (a small task; the owner supplies the text, en and am) or drop-backend points
+  `TERMS_URL`/`PRIVACY_URL` elsewhere. Either way they must open without signing in (F60). **The owner, 3 Dec: "Yes,
+  host them here" → [F61](F61/spec.md), blocked on the owner's text (en and am).**
 - [ ] **drop-backend, the staging gateway stalls (the PM, 2 Dec 2026).** Around 23:20 EAT `drop-staging-gateway` accepted
   sockets and sent nothing (no countdown anywhere, the room "offline") while `/healthz` and `/readyz` answered 200, so
   Render didn't restart it; the owner's manual restart fixed it. During the live drop after it, about 6 sockets in 13
@@ -285,6 +291,15 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 
 ## 3. Contracts
 
+- [ ] **Backend load and cost asks (the owner, 3 Dec 2026: "don't overload our backend… be very brave"; sent to
+  drop-backend's PM).** (1) Replace the bell's 60 s `GET /me` poll: a per-user socket push of the unread count, or "on
+  return, no interval", or a tiny `GET /me/badge` with an ETag. (2) ETag + 304 on `/me`, `/wallet`, `/me/drops`,
+  `/me/notifications`, `/drops/{id}/me`, if it's cheaper for them than the body. (3) Public reads shareable at the
+  edge (`/winners`; the drop lists if `isRegistered` moves to `/me/drops` only), with us not sending the token there.
+  (4) `closed` carrying the result summary (low). (5) B30, the gateway's dropped sockets. **drop-backend's answer (3 Dec): B31 takes (1)
+  as "on return, no interval" and (3) as proposed; (2) and (4) not now (§4 rows there); (5) is B30, in flight. Our
+  request: [024](../contract-requests/024-bell-on-return-and-shared-public-reads.md).** The gateway's paid plan (about
+  $7 a month) is the owner's call (drop-backend's runbook advises it before a demo).
 - [ ] **→ [F59](F59/spec.md): sync 0.13.33 and 0.13.34 as one task** (0.13.34 merged on drop-backend 444bb93, 3 Dec) (drop-backend's PM, 3 Dec 2026). 0.13.33 (cbdc5a9, B29) is
   admin only and additive: `POST`/`GET /v1/admin/products`, `AdminProductCreate`, `ProductImageUrl`, `AdminProduct`; the
   mini-app is unchanged (no public route, WS event, ErrorCode or flag). New server setting `PRODUCT_IMAGE_HOSTS` (unset

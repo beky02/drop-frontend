@@ -121,3 +121,52 @@ The owner, 3 Dec 2026: "you have to check all the api request from the first flo
 09:12:56–09:14:45 idle (hidden): none
 09:14:55 visible → /config · winners · wallet · live · /me · upcoming · /me/drops?tab=active
 ```
+
+## Second pass: every write, the join, the waiting room, a live drop, the result (3 Dec 2026, 09:18–10:10 EAT)
+
+The owner made a staging drop (DR-NA6RR, Galaxy A52, `--start-in 35 --min-registrations 1`).
+- The PM joined from the pane (butu) and bid twice; the owner then placed butu's other 8 bids.
+- kal and ddp bid from other accounts. ddp won at 10:09:02.
+- All the settings were set back afterwards: Drop alerts off, Show my phone on, Sound on, English, nickname unchanged,
+  photo switch off.
+
+**Totals:** 319 calls in 52 minutes, with **56 returns to the page**. The owner kept switching between the pane and
+other windows; each return is one `visibilitychange`.
+- `/me` 84, `/wallet` 59, `/drops/{id}/me` 42, `/me/drops` 21, `/config` 18, `/drops/{id}` 16, `/winners` 14.
+- `/drops` 21, of which about 8 were the PM's own status checks (not the app).
+- 4 requests were cancelled and sent again.
+- **The live room, 10:00:54–10:09:03 (8 minutes, 3 players, 23 bids, 10 of them butu's): about 65 calls.**
+
+| step | calls | verdict |
+|---|---|---|
+| Drop alerts on / off, Show my phone off / on | each: `PATCH /me/preferences` + `/me` **×2** | the duplicate `/me` reader (finding 2) |
+| Sound effects | none | stored on the phone |
+| Language en → am → en | each: `PATCH /me/preferences` + `/me` ×2 | as above |
+| Rename sheet: open, type 9 letters, close | `/me` on open; `/handles/check` once | the check is debounced; the sheet's `/me` is finding 2 |
+| Notifications → Unread → Mark all read | `?unread=true`; `POST /me/notifications/read`, then the unread list **×2** and `/me` ×2 | duplicates in one second |
+| Fairness: open the daily code (twice) | `/public/hash/daily/{day}` once | good |
+| Help from a drop | by-code, `/drops/{id}/me` | good |
+| Detail of an upcoming drop | by-code, drop, `/wallet`, `/me`, `POST /live/ticket` | the socket is right here (a start that moves) |
+| Bid prices sheet, share sheet | none | good |
+| Join (Pay ETB 10) | `POST …/registrations` → `/wallet`, drop; You're in → `/me`, `/wallet` **again**, `/drops/{id}/me`, `/config` | wallet twice in one second; with the owner's "use those numbers", the join's answer covers it |
+| Waiting room opens | `/drops/{id}/me` + `/wallet` **cancelled and sent again** (the snapshot's refresh), `/me` | 5 requests for 3 reads |
+| Waiting room, between events | none | good: the socket carries it |
+| **Each return to the page in the waiting room** | `/drops/{id}/me`, `/wallet`, `/me`, sometimes the drop and `/config` | **about 40 calls in 2 minutes** while the socket was up (finding 1; the 30 s return rule) |
+| A return after 42 s away (the socket had closed) | `POST /live/ticket`, then config, `dropMe` ×2, `wallet` ×2, drop, `/me` | the new socket's snapshot doubles the reads |
+| Waiting room → live room at the start | `/config`, drop, `/me`, `/drops/{id}/me`, `/wallet` | the room re-reads what the waiting room held |
+| **Each bid** (10) | `POST …/bids` 201 → `/drops/{id}/me`, `/wallet`, `/me` | 3 re-reads per bid; the 201 (`balanceAfterSantim`) and the socket's `you` already carry them (the owner's "use those numbers") |
+| **Outbid by kal** | **none** | right: the socket's `bid` and `you` did it |
+| "Reconnecting…" after a hidden stretch, then back | `/config`, drop, `dropMe`, `/me`, `wallet`, `POST /live/ticket`, then `dropMe`, `wallet` again | 8 calls for one return |
+| The end → the result page by itself | `POST /auth/refresh`, `/result`, drop, `/bids?limit=3`, `/config`, `/me` | the result was ready at once, so no polling |
+| Claim status: photo switch on / off | each: `PUT …/photo-consent` + `/awards/{id}` | fine |
+
+**What the second pass adds to the findings**
+- **The waiting room and the live room re-read on every return, even with the socket up.** That is finding 1 at its
+  worst: about 40 calls in 2 minutes. The 30 s return rule and "the socket owns the drop and `you`" (`api-policy.md`
+  rules 1 and 3) remove them.
+- **Every bid costs 4 calls.** With the owner's decision it costs 1 (the `POST`), or 2 when no `you` follows.
+- **A new socket's snapshot doubles the return's reads** (`dropMe` and `wallet` twice). Waiting for `you`
+  (`api-policy.md` §4) fixes it.
+- **Not traced:** logging out and back in (it would sign the pane out; the code map covers `POST /auth/logout`), a
+  claim's first confirm (`POST /awards/{id}/claim`, done by the owner on 2 Dec), a callback request, a support case,
+  sign-up, top-ups and limits (hidden in phase 1).
