@@ -298,6 +298,11 @@ before real users: F12h, after F60, F63 and F64 merge.**
 
 ## 3. Contracts
 
+- [ ] **Sync 0.13.36** (drop-backend 26c1eed, B26c with B25c folded in, 3 Dec 2026). Admin create only (breaking there): every
+  phase sends a `kind`, no `maxDurationS` or `minRegistrations`, `resetS` ≤ 3600, `fromS` ≤ 10800,
+  `AdminDropRow.minRegistrations` gone. **The mini-app has nothing to do** (`Phase.kind` stays required and nullable;
+  `DropDetail.maxDurationS` always null). Sync it with the next contract task, or with the admin app's first create task
+  (F11, after the owner's design). Not into F64, which is in its smoke.
 - [x] → [F64](F64/spec.md) (B31 landed as 0.13.35, drop-backend 589980a; request 024 in-contract). **Backend load and cost asks (the owner, 3 Dec 2026: "don't overload our backend… be very brave"; sent to
   drop-backend's PM).** (1) Replace the bell's 60 s `GET /me` poll: a per-user socket push of the unread count, or "on
   return, no interval", or a tiny `GET /me/badge` with an ETag. (2) ETag + 304 on `/me`, `/wallet`, `/me/drops`,
