@@ -72,6 +72,8 @@ None new: L1 reuses F66a's dimmed digits (`wait-went-offline`); the waiting room
 - `apps/miniapp/src/lib/live.tsx`, `live.test.tsx`; `lib/query-client.ts`, `query-client.test.ts`.
 - `apps/miniapp/src/features/wait/wait-screen.tsx`, `wait-room.test.tsx` (L1).
 - `apps/miniapp/src/features/drop/drop-detail.test.tsx` (item 9's Detail AC).
+- `apps/miniapp/src/test/live-room.tsx` (outside the owns, one line): the test harness's live store gets the app's
+  `dropChanged` (`markDropChanged`), so the app-level tests run the app's wiring.
 - `apps/miniapp/src/features/auth/{login-screen,code-screen}.test.tsx`, `lib/live-demo/sim.ts` (+ flag), e2e:
   `api-calls`, `acceptance`, `connection-screens`, `claim*`.
 

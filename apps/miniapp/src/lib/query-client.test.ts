@@ -183,3 +183,65 @@ describe("/config marked stale when the server says the app's view is out of dat
     expect(client.getQueryState(queryKeys.config)?.isInvalidated).toBe(false);
   });
 });
+
+// F66b item 9: a drop's start and status change; another read that shows them differently marks the drop's own read
+// stale for its next reader — never written (a list's answer may be the older one) and never read by itself.
+describe("a cached drop against another read's start and status (F66b item 9)", () => {
+  const ID = "d0000000-0000-4000-8000-0000000a1700";
+  const OLD = "2026-12-04T12:00:00Z";
+  const NEW = "2026-12-04T14:00:00Z";
+  const cached = (client: QueryClient, status = "SCHEDULED", startAt = OLD) =>
+    client.setQueryData(queryKeys.drop(ID), { id: ID, status, startAt, product: { name: "LG" } });
+  const stale = (client: QueryClient) => client.getQueryState(queryKeys.drop(ID))?.isInvalidated;
+  const read = (client: QueryClient, queryKey: readonly unknown[], data: unknown) =>
+    client.fetchQuery({ queryKey, queryFn: () => Promise.resolve(data) });
+
+  it("a list that shows a new start marks it stale; its data stays the drop's own", async () => {
+    const client = createAppQueryClient(appSession);
+    cached(client);
+    await read(client, queryKeys.drops("upcoming"), {
+      items: [{ id: ID, status: "SCHEDULED", startAt: NEW }],
+      nextCursor: null,
+    });
+    expect(stale(client)).toBe(true);
+    expect(client.getQueryData<{ startAt: string }>(queryKeys.drop(ID))?.startAt).toBe(OLD);
+  });
+
+  it("My drops' row with another status, and an infinite read's page, mark it too", async () => {
+    const rows = createAppQueryClient(appSession);
+    cached(rows);
+    await read(rows, queryKeys.myDrops("active"), {
+      items: [{ dropId: ID, status: "LIVE", startAt: OLD }],
+      nextCursor: null,
+    });
+    expect(stale(rows)).toBe(true);
+
+    const pages = createAppQueryClient(appSession);
+    cached(pages);
+    await read(pages, queryKeys.myDropsPages("finished"), {
+      pages: [{ items: [{ dropId: ID, status: "CANCELLED", startAt: OLD }], nextCursor: null }],
+      pageParams: [null],
+    });
+    expect(stale(pages)).toBe(true);
+  });
+
+  it("the same start and status (the same instant written another way), another drop, or none cached: nothing", async () => {
+    const client = createAppQueryClient(appSession);
+    cached(client);
+    await read(client, queryKeys.drops("upcoming"), {
+      items: [
+        { id: ID, status: "SCHEDULED", startAt: "2026-12-04T12:00:00.000Z" },
+        { id: "d0000000-0000-4000-8000-000000055000", status: "LIVE", startAt: NEW },
+      ],
+      nextCursor: null,
+    });
+    expect(stale(client)).toBe(false);
+
+    const empty = createAppQueryClient(appSession);
+    await read(empty, queryKeys.drops("live"), {
+      items: [{ id: ID, status: "LIVE", startAt: NEW }],
+      nextCursor: null,
+    });
+    expect(empty.getQueryState(queryKeys.drop(ID))).toBeUndefined();
+  });
+});

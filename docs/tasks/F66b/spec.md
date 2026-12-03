@@ -30,6 +30,7 @@ owns:
   - apps/miniapp/src/lib/query-client.test.ts
   - apps/miniapp/src/features/drop/drop-detail.test.tsx # item 9's Detail AC
   - packages/api/src/queries/drops.test.ts
+  - apps/miniapp/src/test/live-room.tsx # one line: the harness's live store wired as the app's (dropChanged)
   - docs/tasks/F66b/**
 ---
 # F66b — the live client's timers, the flaky tests, the drop's lifetime

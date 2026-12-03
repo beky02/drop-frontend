@@ -33,7 +33,12 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
   };
   const client = new QueryClient({
     ...queryClientConfig(),
-    queryCache: new QueryCache({ onError }),
+    queryCache: new QueryCache({
+      onError,
+      onSuccess: (data, query) => {
+        if (self.client && query.queryKey[0] !== "drop") markDropsShownOtherwise(self.client, data);
+      },
+    }),
     mutationCache: new MutationCache({
       onError: (error, variables) => {
         if ((variables as { as?: Acting } | undefined)?.as?.current() === false) return;
@@ -43,6 +48,45 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
   });
   self.client = client;
   return client;
+}
+
+/** A drop as another read lists it: Home's and Drops' lists (`id`), My drops (`dropId`). */
+interface Listed {
+  id: string;
+  status: string;
+  startAt: string;
+}
+
+/** The drops a read's answer lists, with their start and status: a page's `items`, or an infinite read's pages. */
+function listedDrops(data: unknown): Listed[] {
+  const pages = (data as { pages?: unknown[] } | null)?.pages;
+  const items = (pages ?? [data]).flatMap(
+    (page) => ((page as { items?: unknown[] } | null)?.items ?? []) as Record<string, unknown>[],
+  );
+  return items.flatMap((item) => {
+    const id = item.id ?? item.dropId;
+    return typeof id === "string" &&
+      typeof item.status === "string" &&
+      typeof item.startAt === "string"
+      ? [{ id, status: item.status, startAt: item.startAt }]
+      : [];
+  });
+}
+
+/**
+ * Another read shows a drop's start or status otherwise than its cached `GET /drops/{id}` (F66b item 9): the drop's
+ * reads are marked stale for their next reader. Never written from the list (B31's shared answers may be seconds old:
+ * the older one mustn't win) and never read by itself; a drop not cached is left alone.
+ */
+function markDropsShownOtherwise(client: QueryClient, data: unknown) {
+  for (const listed of listedDrops(data)) {
+    const drop = client.getQueryData<{ status?: string; startAt?: string }>(queryKeys.drop(listed.id));
+    if (drop === undefined) continue;
+    const moved = Date.parse(drop.startAt ?? "") !== Date.parse(listed.startAt);
+    if (drop.status !== listed.status || moved) {
+      void client.invalidateQueries({ queryKey: queryKeys.dropAll(listed.id), refetchType: "none" });
+    }
+  }
 }
 
 /**
