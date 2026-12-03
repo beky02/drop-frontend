@@ -106,3 +106,17 @@ Notes: quality Q5 — the F57 merge has one conflict hunk in `lib/live.tsx` (F59
 - An older server's gate postpone can't be produced by drop-backend 0.13.34; L1's path is proven by the client test
   with the fake server, not on a real backend.
 
+## Final gate
+`pnpm verify` on 435fa774 (review fixes 862da23b, main 681387a8 merged; under `final-verify.lock`, 13 GB free):
+**exit 0**. Vitest: config 59, i18n 37, core-ts 179, telebirr 15, ui 492, api 1710, practice 137, live 240, miniapp
+1946, scripts 385. Playwright: 100 passed; 980 passed, 1 flaky; 2 passed. Size: the largest route 284.68 kB gzipped
+(limit 290). The flake: `acceptance.spec.ts` "acceptance-drop-am" failed first at 765 ms (`page.evaluate`: the mock's
+`db` not on the page yet, a startup race while lane B's smoke loaded the machine), passed on retry; before any
+postpone code runs.
+
+## Real-backend smoke
+| run | build | result |
+|---|---|---|
+| 1 | 47ad840c (before the review fixes), drop-backend 0.13.34, `make seed-drop`, no admin tokens | **37 passed, 3 skipped** (F54's postpone and F12e's cancel: no `SMOKE_ADMIN_TOKENS`; F50 delivered: fulfilment off in dev) |
+| 2 | 862da23b, `--grep "F54\|F12e"` | not a run: the steps are serial (401 without the earlier login) |
+| 3, 4 | 862da23b, two dev admin tokens, `make seed-drop` + a 36/45-minute drop | steps 1–20 passed; F54 passed the move by two admins, the gateway's `postponed` in the waiting room (the banner and the new countdown with no reload), the balance unchanged and the DROP_POSTPONED notice, then failed on Home's card: Home shows the two soonest upcoming drops (`HOME_UPCOMING`) and two unstarted drops from my earlier seeds came first (environment, not F59's code) |
