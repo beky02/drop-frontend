@@ -30,7 +30,8 @@
 ## Automated gate
 | check | command | result |
 |---|---|---|
-| tests | `pnpm vitest run scripts/clean-test-caches.test.mjs` | PASS 18/18 |
+| tests | `pnpm vitest run scripts/clean-test-caches.test.mjs` | PASS 18/18; after the review fixes 31/31 |
+| the reviewers' repro | `/bin/sh -c "trap … INT; node scripts/clean-test-caches.mjs --artifacts --dry-run && … --after-verify --dry-run && echo playwright test …"` | after the fix: the output is listed (not skipped); the prune skipped only for lane A's real Playwright (pids 84793…) |
 | check | `pnpm check` | PASS: 30/30 turbo tasks, root tests included |
 | dry run on this Mac | `node scripts/clean-test-caches.mjs --dry-run` | listed: cache 2.3 GB in 246 entries, under the 3.0 GB cap; `test-results/` 45 B. Lane A's Playwright was running: "a real run would refuse now … playwright in f28a-live-room-resume-e71013 (pid 72071) …" |
 | final verify | `pnpm verify` | (after the review) |
@@ -57,9 +58,34 @@ Each guard broken once in `clean-test-caches.mjs`, then restored (`cmp` clean):
 | the cache folder's own path not resolved (`isInside` for `livesInside`) | "a cache folder that resolves outside the repo isn't pruned…" (the first draft had this bug; the test found it) |
 | any file an entry | "reads entries by hash…; other files aren't entries" |
 | the dry run deleting | "--dry-run lists what it would free and deletes nothing" |
+| **review fixes** | |
+| S1: the run's own chain kept | "pnpm's verify shell is a test by its words…", "--artifacts at the start of its own verify clears…", "--after-verify at the end of its own verify prunes…" |
+| SEC4: turbo counted only with `run` | "counts turbo's shorthand and a flag value before run…" |
+| SEC3: a missing process list read as empty | "no process list or no checkout list…" |
+| Q2: unknown arguments accepted | "a mistyped flag (--dryrun) deletes nothing and takes no lock" |
+| SEC5a: an unsigned lock kept | "a lock it made but couldn't sign (a full disk) is removed…" |
+| SEC5b: release unconditional | "its release leaves a lock that changed hands meanwhile…" |
+| Q4: a vanished file rethrown | "a cache file that vanishes while it's read is skipped…" |
+| a missing cache read as outside | "no cache folder yet: 'none', not a refusal" |
+| SEC2: a failed git not refused | "the repo is the script's own…" (first green: the folder-mismatch guard also caught it; a case started from the script's own folder was added, then red) |
 
 ## Review findings
-(pending)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| S1 | spec (quality Q1 BLOCKER, security SEC1 MAJOR) | BLOCKER | pnpm runs a script as `sh -c "…"`; verify's and smoke's lines hold `playwright test`, and that shell (this script's parent) counted as a test here: `--artifacts` and `--after-verify` would always skip | fixed: the run's own parent chain is left out (`withoutAncestors`, from `ps` pid/ppid); three tests with a verify-shaped chain (red with the chain kept); the reviewers' `sh -c` repro now clears the output and skips the prune only for lane A's real Playwright |
+| SEC2 | security (quality's note) | MINOR | the repo came from the cwd; a failed git fell back to the cwd (`realpath("")`) | fixed: git runs in the script's own repo, its answer must be that folder, a failure refuses; tests incl. started from the script's folder |
+| SEC3 | security (quality Q6) | MINOR | a failed `ps` or `git worktree list` read as "nothing runs"; no timeouts | fixed: counted as a build running; 10 s timeouts on `ps`, `lsof`, `git`; test |
+| SEC4 | security | MINOR | `turbo build` and `turbo -F x run build` weren't counted | fixed: any turbo unless only `dev`/`fake-live`/daemon; test |
+| SEC5 / Q3 | security, quality | MINOR | an unsigned lock (owner write failed: ENOSPC) left behind; release removed a lock that changed hands; Ctrl-C skipped the release | fixed: removed when unsigned; released only while its owner line is ours; SIGINT/SIGTERM release; tests for the first two (the signal path isn't unit-tested) |
+| Q2 | quality | MINOR | a mistyped `--dryrun` ran a real prune | fixed: unknown arguments refuse with the usage line; test |
+| Q4 | quality | MINOR | a file vanishing mid-read made it say "none" and do nothing | fixed: that file is skipped; test |
+| Q5 / S2 | quality, spec | MINOR | the bitwise `&`; a dry run refused for a test here; "nothing deleted" when the output was still cleared | fixed: two named results; the dry run lists and says "a real run would refuse now"; "turbo cache not pruned" |
+| Q7 | quality | MINOR | the wait asserted ≥ 60 s; `playwright-report/` unchecked; a quiet-mode error untested; `lsof` parsing untested | fixed: exactly 60 s; both folders; a warning-and-0 test; `parsePs`/`parseLsof` fixtures |
+
+Notes:
+- Security: a missing cache folder printed "resolves outside the repo": now "turbo cache: none" (test).
+- Security: the `final-verify.lock` with no owner since 23:27:34 is lane A's (its runs are live), not this script's.
+- Quality: "oldest" is the oldest written, not the least recently used (Gaps).
 
 ## Gaps
 - The busy check reads `ps` and `lsof` (macOS and Linux). A process whose folder `lsof` can't read counts as busy,

@@ -17,10 +17,12 @@ smoke clear their output at the start, and a green verify prunes the cache at th
   three files (`<hash>.tar.zst`, `<hash>-meta.json`, `<hash>-manifest.json`); only files of that shape are ever deleted.
   Its age is its newest file's mtime (turbo doesn't touch a file it reads).
 - **D2 "Refuses while a build runs":** for `test-results/`, a `playwright test` in the same checkout. For the shared cache,
-  a `turbo run` (other than `dev`), `next build` or `playwright test` in **any** checkout of the repo (the spec says
-  "the same checkout"; the cache is shared, so another lane's build would lose entries mid-run). A process belongs to the
-  checkout with the longest path containing its working directory (`lsof`), so the main checkout doesn't claim its
-  worktrees' processes.
+  any turbo (unless it only runs `dev`/`fake-live` or is the daemon), `next build` or `playwright test` in **any**
+  checkout of the repo (the spec says "the same checkout"; the cache is shared, so another lane's build would lose
+  entries mid-run). A command line is read per shell step, so another lane's `pnpm verify` shell counts too. A process
+  belongs to the checkout with the longest path containing its working directory (`lsof`), so the main checkout doesn't
+  claim its worktrees' processes. **This run's own chain** (pnpm's `sh -c "…playwright test…"` that started it) is left
+  out (review S1). When `ps` or `git worktree list` fails, it acts as if a build runs.
 - **D3 The lock:** the manual run takes `final-verify.lock` (`mkdir`, an `owner` file with "clean:test-caches", the
   branch and the time, as docs/v2/plan.md §2 says), waits while another holder has it (up to `--wait-min`, default 30),
   then refuses. `--no-wait` refuses at once.
@@ -29,6 +31,8 @@ smoke clear their output at the start, and a green verify prunes the cache at th
   else skips with a line saying why. It never fails a green verify (exit 0, a warning on error).
 - **D5 At the start of verify and smoke** (`--artifacts`): this checkout's `test-results/` and `playwright-report/`, no
   lock (they're this checkout's own), skipped if a `playwright test` already runs here.
+- **D6b The repo** is the one the script lives in (git run there, its answer checked against that folder), never the
+  folder it was started from; a failed git refuses (review SEC2). Unknown arguments refuse before anything (Q2).
 - **D6 Safe paths:** every target is checked to be inside its root (the cache folder, or the checkout) before it is
   removed; the cache folder must itself resolve inside the repo (a cache moved elsewhere by a symlink isn't pruned);
   `rm` removes a symlink, never what it points to.

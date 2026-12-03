@@ -2,6 +2,7 @@
 // output, safely: under final-verify.lock, never while a build or test runs, never outside its roots.
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -21,8 +22,13 @@ import {
   isInside,
   kindOf,
   main,
+  parseLsof,
+  parsePs,
   planPrune,
   removeInside,
+  repoPaths,
+  takeLock,
+  withoutAncestors,
 } from "./clean-test-caches.mjs";
 
 const dirs = [];
@@ -73,6 +79,8 @@ function deps(w, overrides = {}) {
       sleep: async () => {},
       log: (line) => lines.push(line),
       branch: "task/F69-test",
+      selfPid: 999_001,
+      parentPid: 999_000,
       ...overrides,
     },
   };
@@ -199,7 +207,7 @@ describe("it refuses while the lock is held (AC 1)", () => {
     });
     mkdirSync(d.lockDir);
     expect(await main(["--wait-min", "1", "--cap-gb", "0"], d)).not.toBe(0);
-    expect(slept).toBeGreaterThanOrEqual(60_000);
+    expect(slept).toBe(60_000);
     expect(left(w.cache)).toEqual(files.sort());
   });
 
@@ -268,9 +276,7 @@ describe("it refuses while a build or test runs (AC 1)", () => {
     });
     expect(await main(["--cap-gb", "0"], d)).not.toBe(0);
     expect(left(w.cache)).toEqual(files.sort());
-    expect(lines.join("\n")).toMatch(
-      /refused: turbo cache, .*next in repo \(pid 7\); nothing deleted/,
-    );
+    expect(lines.join("\n")).toMatch(/refused: turbo cache not pruned, .*next in repo \(pid 7\)/);
     expect(existsSync(d.lockDir)).toBe(false);
   });
 
@@ -349,5 +355,228 @@ describe("it never touches a path outside the repo (AC 1)", () => {
     expect(await main(["--cap-gb", "0"], e)).toBe(0);
     expect(left(v.cache)).toEqual([]);
     expect(existsSync(join(v.outside, "target.tar.zst"))).toBe(true);
+  });
+});
+
+// Review S1/Q1/SEC1 (BLOCKER): pnpm runs a script as `sh -c "…"`, and verify's and smoke's lines hold `playwright test`.
+// That shell is this script's parent while it runs: it must not count as a test here, or both automatic steps skip.
+describe("its own run doesn't count as a test or a build", () => {
+  const VERIFY_SHELL =
+    "sh -c trap 'if [ \"$?\" -eq 130 ]; then trap - INT; kill -s INT $$; fi' INT; node scripts/clean-test-caches.mjs --artifacts && pnpm run check && pnpm run build && playwright test --project=live && pnpm run build:mock && playwright test --project=static && node scripts/clean-test-caches.mjs --after-verify";
+  /** `pnpm verify` in `cwd`: pnpm (1000) → its shell (1001) → this script (1002, or absent from the list). */
+  const verifyChain = (cwd, { listed = true } = {}) => [
+    { pid: 1, ppid: 0, command: "/sbin/launchd", cwd: null },
+    { pid: 1000, ppid: 1, command: "node /x/pnpm/bin/pnpm.cjs verify", cwd },
+    { pid: 1001, ppid: 1000, command: VERIFY_SHELL, cwd },
+    ...(listed
+      ? [
+          {
+            pid: 1002,
+            ppid: 1001,
+            command: "node scripts/clean-test-caches.mjs --after-verify",
+            cwd,
+          },
+        ]
+      : []),
+  ];
+
+  it("pnpm's verify shell is a test by its words (another lane's counts), but not when it is this run's parent", () => {
+    expect(kindOf(VERIFY_SHELL)).toBe("playwright");
+    expect(withoutAncestors(verifyChain("/r"), 1002, 1001).map((proc) => proc.pid)).toEqual([1]);
+    // ps may not list this process itself: the walk starts from its parent.
+    expect(
+      withoutAncestors(verifyChain("/r", { listed: false }), 1002, 1001).map((proc) => proc.pid),
+    ).toEqual([1]);
+  });
+
+  it("--artifacts at the start of its own verify clears this checkout's output (both folders)", async () => {
+    const w = world();
+    mkdirSync(join(w.worktree, "test-results/.playwright-artifacts-0"), { recursive: true });
+    mkdirSync(join(w.worktree, "playwright-report"));
+    writeFileSync(join(w.worktree, "playwright-report/index.html"), "<html>");
+    const { deps: d } = deps(w, {
+      processes: () => verifyChain(w.worktree),
+      selfPid: 1002,
+      parentPid: 1001,
+    });
+    expect(await main(["--artifacts"], d)).toBe(0);
+    expect(existsSync(join(w.worktree, "test-results"))).toBe(false);
+    expect(existsSync(join(w.worktree, "playwright-report"))).toBe(false);
+  });
+
+  it("--after-verify at the end of its own verify prunes; another lane's verify shell still stops it", async () => {
+    const w = world();
+    entry(w.cache, "aaaaaaaaaaaaaaaa", 1000, 3);
+    const own = deps(w, {
+      processes: () => verifyChain(w.worktree),
+      selfPid: 1002,
+      parentPid: 1001,
+    });
+    expect(await main(["--after-verify", "--cap-gb", "0"], own.deps)).toBe(0);
+    expect(left(w.cache)).toEqual([]);
+
+    const files = entry(w.cache, "bbbbbbbbbbbbbbbb", 1000, 3);
+    const otherLane = verifyChain(w.mainRoot).map((proc) => ({
+      ...proc,
+      pid: proc.pid + 100,
+      ppid: proc.ppid + 100,
+    }));
+    const other = deps(w, {
+      processes: () => [...verifyChain(w.worktree), ...otherLane],
+      selfPid: 1002,
+      parentPid: 1001,
+    });
+    expect(await main(["--after-verify", "--cap-gb", "0"], other.deps)).toBe(0);
+    expect(left(w.cache)).toEqual(files.sort());
+    expect(other.lines.join("\n")).toMatch(/skipped, .*playwright in repo \(pid 1101\)/);
+  });
+});
+
+describe("more turbo spellings, and what isn't a build (review SEC4)", () => {
+  it("counts turbo's shorthand and a flag value before run; not dev, fake-live or the daemon", () => {
+    expect(kindOf("/x/@turbo/darwin-arm64/bin/turbo build")).toBe("turbo");
+    expect(kindOf("node /x/turbo/bin/turbo -F miniapp run build")).toBe("turbo");
+    expect(kindOf("node /x/turbo/bin/turbo --filter miniapp run build")).toBe("turbo");
+    expect(kindOf("/x/@turbo/darwin-arm64/bin/turbo daemon")).toBeNull();
+    expect(kindOf("node /x/turbo/bin/turbo run dev fake-live")).toBeNull();
+    expect(
+      kindOf("node /x/node_modules/.bin/../@playwright/test/cli.js test --project=static"),
+    ).toBe("playwright");
+  });
+});
+
+describe("when it can't tell what runs, it acts as if a build runs (review SEC3)", () => {
+  it("no process list or no checkout list: the cache isn't pruned, after a verify it's skipped, never a failure", async () => {
+    const w = world();
+    const files = entry(w.cache, "aaaaaaaaaaaaaaaa", 1000, 3);
+    const noPs = deps(w, { processes: () => null });
+    expect(await main(["--no-wait", "--cap-gb", "0"], noPs.deps)).toBe(1);
+    expect(left(w.cache)).toEqual(files.sort());
+    expect(noPs.lines.join("\n")).toMatch(/processes couldn't be listed/);
+    const noTrees = deps(w, { worktrees: () => null });
+    expect(await main(["--after-verify", "--cap-gb", "0"], noTrees.deps)).toBe(0);
+    expect(left(w.cache)).toEqual(files.sort());
+    expect(noTrees.lines.join("\n")).toMatch(/skipped, the repo's checkouts couldn't be listed/);
+  });
+
+  it("parses ps and lsof as macOS prints them", () => {
+    expect(
+      parsePs("  101     1 /sbin/launchd\n 2002   101 node /x/turbo run build --filter=miniapp\n"),
+    ).toEqual([
+      { pid: 101, ppid: 1, command: "/sbin/launchd" },
+      { pid: 2002, ppid: 101, command: "node /x/turbo run build --filter=miniapp" },
+    ]);
+    const cwds = parseLsof(
+      "p2002\nfcwd\nn/Users/me/drop-frontend\np3003\nfcwd\nn/Users/me/drop-frontend/.claude/worktrees/b\n",
+    );
+    expect([...cwds]).toEqual([
+      [2002, "/Users/me/drop-frontend"],
+      [3003, "/Users/me/drop-frontend/.claude/worktrees/b"],
+    ]);
+  });
+});
+
+describe("arguments, the lock's edges, a changing cache (review Q2–Q4, Q7, SEC2, SEC5)", () => {
+  it("a mistyped flag (--dryrun) deletes nothing and takes no lock", async () => {
+    const w = world();
+    const files = entry(w.cache, "aaaaaaaaaaaaaaaa", 1000, 3);
+    const { deps: d, lines } = deps(w);
+    expect(await main(["--dryrun", "--cap-gb", "0"], d)).toBe(1);
+    expect(await main(["--cap-gb"], d)).toBe(1);
+    expect(left(w.cache)).toEqual(files.sort());
+    expect(existsSync(d.lockDir)).toBe(false);
+    expect(lines.join("\n")).toMatch(/unknown argument: --dryrun[\s\S]*usage:/);
+  });
+
+  it("a lock it made but couldn't sign (a full disk) is removed, and the error is raised", async () => {
+    const w = world();
+    const lockDir = join(w.mainRoot, ".git/final-verify.lock");
+    const full = () => {
+      throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+    };
+    await expect(
+      takeLock(lockDir, {
+        waitMs: 0,
+        sleep: async () => {},
+        log: () => {},
+        owner: "me",
+        writeFile: full,
+      }),
+    ).rejects.toThrow(/ENOSPC/);
+    expect(existsSync(lockDir)).toBe(false);
+  });
+
+  it("its release leaves a lock that changed hands meanwhile (cleared as stale, taken by a lane)", async () => {
+    const w = world();
+    const lockDir = join(w.mainRoot, ".git/final-verify.lock");
+    const lines = [];
+    const release = await takeLock(lockDir, {
+      waitMs: 0,
+      sleep: async () => {},
+      log: (line) => lines.push(line),
+      owner: "clean:test-caches me",
+    });
+    writeFileSync(join(lockDir, "owner"), "task/F12h final verify\n");
+    release();
+    expect(existsSync(lockDir)).toBe(true);
+    expect(lines.join("\n")).toMatch(/changed hands/);
+  });
+
+  it("a cache file that vanishes while it's read is skipped; the rest are read", () => {
+    const w = world();
+    entry(w.cache, "aaaaaaaaaaaaaaaa", 1000, 3);
+    entry(w.cache, "bbbbbbbbbbbbbbbb", 1000, 2);
+    const lstat = (file) => {
+      if (file.includes("aaaaaaaaaaaaaaaa"))
+        throw Object.assign(new Error("ENOENT: gone"), { code: "ENOENT" });
+      return lstatSync(file);
+    };
+    expect(cacheEntries(w.cache, { lstat }).map((entry) => entry.hash)).toEqual([
+      "bbbbbbbbbbbbbbbb",
+    ]);
+  });
+
+  it("no cache folder yet: 'none', not a refusal", async () => {
+    const w = world();
+    rmSync(w.cache, { recursive: true });
+    const { deps: d, lines } = deps(w);
+    expect(await main(["--dry-run"], d)).toBe(0);
+    expect(lines.join("\n")).toMatch(/turbo cache: none/);
+  });
+
+  it("after a verify, an error is a warning and never fails the run", async () => {
+    const w = world();
+    rmSync(w.cache, { recursive: true });
+    writeFileSync(w.cache, "a file where the folder should be");
+    const { deps: d, lines } = deps(w);
+    expect(await main(["--after-verify"], d)).toBe(0);
+    expect(lines.join("\n")).toMatch(/^warning: /m);
+  });
+
+  it("the repo is the script's own, from git; it refuses when git can't say or names another folder", () => {
+    const w = world();
+    const git = (answers) => (args) => answers[args.join(" ")] ?? "";
+    const common = join(w.mainRoot, ".git");
+    expect(
+      repoPaths(
+        w.worktree,
+        git({
+          "rev-parse --show-toplevel": w.worktree,
+          "rev-parse --path-format=absolute --git-common-dir": common,
+        }),
+      ),
+    ).toEqual({ checkout: w.worktree, mainRoot: w.mainRoot, commonDir: common });
+    expect(() => repoPaths(w.worktree, git({}))).toThrow(/nothing deleted/);
+    // Started from the script's own folder, a failed git must not fall back to it either (realpath("") is the cwd).
+    expect(() => repoPaths(realpathSync(process.cwd()), git({}))).toThrow(/nothing deleted/);
+    expect(() =>
+      repoPaths(
+        w.worktree,
+        git({
+          "rev-parse --show-toplevel": w.outside,
+          "rev-parse --path-format=absolute --git-common-dir": common,
+        }),
+      ),
+    ).toThrow(/nothing deleted/);
   });
 });
