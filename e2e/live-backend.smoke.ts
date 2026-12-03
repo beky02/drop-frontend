@@ -1263,7 +1263,7 @@ test("F68: a launch whose refresh answer is lost retries once with the same toke
     "signed out after the lost answer: the running drop-backend must serve 0.13.37 (B16g, 7f66344)",
   ).toBeVisible({ timeout: 30_000 });
   expect(sent).toHaveLength(2);
-  expect(sent[1]).toBe(sent[0]); // the one retry: the same token
+  expect(sent[1] === sent[0], "the one retry sends the same token").toBe(true); // never printed (review note)
   expect(answers).toEqual(["200"]); // the retry's answer, kept
   const rotated = await appSession(next);
   run.accessToken = rotated.accessToken;

@@ -3,7 +3,15 @@
 // here; a 401 triggers one shared POST /auth/refresh and the request is sent once more, as it was, with the new token.
 // Requests wait for a sign-in or refresh in progress, so each of their steps is bounded (SESSION_TIMING), and a refresh
 // token that may have been used is never sent again (the contract's Sessions rule, F05d).
-import { ApiError, toProblem, unwrap, type ApiClient, type ApiProblem } from "@drop/api";
+import {
+  ApiError,
+  busyDelayMs,
+  rateLimitDelayMs,
+  toProblem,
+  unwrap,
+  type ApiClient,
+  type ApiProblem,
+} from "@drop/api";
 import { TelebirrError, type TelebirrBridge } from "@drop/telebirr";
 import { abortOverdue } from "./answer-by";
 
@@ -128,13 +136,14 @@ export const SESSION_TIMING = {
   refreshRequestMs: 12_000,
   /** The lost-answer retry waits at most this long for the device to come back online (inside the window). */
   refreshOnlineWaitMs: 10_000,
-  /** A 429 or 503 with `Retry-After` on the retry: waited, at most this long each time (twice at most). */
-  refreshRetryAfterMaxMs: 10_000,
   /** telebirr's `getAuthCode()` without an answer → the sign-in error (the user's decision: time to read a prompt). */
   authCodeMs: 60_000,
 } as const;
 
-/** How many `Retry-After` waits the lost-answer retry takes before it counts as a second loss (F68). */
+/**
+ * How many `Retry-After` waits the lost-answer retry takes (F68): each one the server's own, never shorter, and at most
+ * RATE_LIMIT_MAX_WAIT_S (the app's rule for every write, `rateLimitDelayMs` / `busyDelayMs`).
+ */
 const RETRY_NOT_USED_WAITS = 2;
 
 /**
@@ -611,10 +620,11 @@ export function createSession(options: SessionOptions): Session {
 
   /**
    * The token to retry with after a 401 for `used`: the current one if a refresh already replaced `used`, else
-   * one shared refresh. A refresh refused with a 401 ends the session (sessionEnded: signed out in phase 1, F33a D2); one that gets no answer
-   * throws (the request fails as NETWORK, G3 / C10); any other answer keeps the request's 401. After those two the token
-   * is spent unless the answer says it wasn't used (429, 503 with Retry-After), and the next 401 ends the session instead
-   * of refreshing: that 401 also proves the network is back, so a blip while offline doesn't replace the screen (F05d H2).
+   * one shared refresh (with the contract's one retry after a lost answer, F68). A refresh refused with a 401 ends the
+   * session (sessionEnded: signed out in phase 1, F33a D2); a second lost answer that got none throws (the request
+   * fails as NETWORK, G3 / C10); any other answer keeps the request's 401. After those the token is spent unless the
+   * answer says it wasn't used (429, 503 with Retry-After), and the next 401 ends the session instead of refreshing:
+   * that 401 also proves the network is back, so a blip while offline doesn't replace the screen (F05d H2).
    */
   function renew(used: string): Promise<string | null> {
     if (tokens && tokens.accessToken !== used) return Promise.resolve(tokens.accessToken);
@@ -646,18 +656,22 @@ export function createSession(options: SessionOptions): Session {
         ? { kind: "lost", network: false }
         : { kind: "other" };
     } catch (error) {
-      return toProblem(error).code === "NETWORK"
-        ? { kind: "lost", network: true }
-        : { kind: "spent" };
+      if (toProblem(error).code === "NETWORK") return { kind: "lost", network: true };
+      // A body that broke off while it was read (a dropped connection, F68 review C1) is a lost answer too; a body
+      // that isn't JSON may have used the token (C1 of F05d): spent.
+      const cause = error instanceof ApiError ? (error.cause ?? error) : error;
+      return cause instanceof SyntaxError ? { kind: "spent" } : { kind: "lost", network: true };
     }
   }
 
   /**
    * A refresh with the contract's lost-answer retry (0.13.37, B16g; F68), still under the caller's lock: after a lost
    * answer, once, with the same token, at once (back online, waiting at most `refreshOnlineWaitMs`), keeping the
-   * retry's answer. A 429 or 503 with Retry-After on the retry isn't a second loss: it waits and retries (twice at most,
-   * then it counts as one). A second lost answer is returned as lost: sign in again. `still`: the session it is for is
-   * still this tab's (a logout or a sign-in meanwhile stops it).
+   * retry's answer. A 429 or 503 with Retry-After on the retry isn't a second loss: it waits the server's time and
+   * retries (twice at most, never before that time). Still limited after that: the API's 429 shows the token unused (a
+   * used token is never limited, the contract), so it stays "not used"; a 503 can't say, so it is lost. A second lost
+   * answer is returned as lost: sign in again. `still`: the session it is for is still this tab's (a logout or a sign-in
+   * meanwhile stops it, with the first loss: "not used" only ever says the token is unused).
    */
   async function refreshWithRetry(token: string, still: () => boolean): Promise<RefreshAnswer> {
     const first = await refreshOnce(token);
@@ -667,13 +681,15 @@ export function createSession(options: SessionOptions): Session {
     if (!still()) return first;
     let answer = await refreshOnce(token);
     for (let waits = 0; answer.kind === "notUsed" && waits < RETRY_NOT_USED_WAITS; waits += 1) {
-      const seconds = "retryAfterS" in answer.problem ? answer.problem.retryAfterS : undefined;
-      await sleep(Math.min((seconds ?? 1) * 1000, SESSION_TIMING.refreshRetryAfterMaxMs));
-      if (!still()) return answer;
+      const busy = new ApiError(answer.problem);
+      const delay = rateLimitDelayMs(busy) ?? busyDelayMs(busy);
+      if (delay === null) break; // longer than the app waits: never sent before the server's time (review C2)
+      await sleep(delay);
+      if (!still()) return first;
       answer = await refreshOnce(token);
     }
-    // Still "not used" after its waits: the first send may have used the token and the window is closing: a loss.
-    return answer.kind === "notUsed" ? { kind: "lost", network: false } : answer;
+    if (answer.kind !== "notUsed") return answer;
+    return answer.problem.code === "RATE_LIMITED" ? answer : { kind: "lost", network: false };
   }
 
   async function refresh(): Promise<string | null> {
@@ -748,10 +764,12 @@ export function createSession(options: SessionOptions): Session {
   }
 
   /**
-   * A launch with no session in this tab and a kept token (F63 D5): one refresh with the kept token, under the lock.
-   * Offline: nothing sent, the token kept, the offline sign-in error. A 401 (expired, revoked, the 90-day cap), or no
-   * answer (it may have been used: the contract's rule), signs out with the token gone, no error screen; 429 or 503
-   * with Retry-After didn't use it: kept, the sign-in error with Try again.
+   * A launch with no session in this tab and a kept token (F63 D5): one refresh with the kept token, under the lock,
+   * with the contract's one retry after a lost answer (F68). Offline: nothing sent, the token kept, the offline sign-in
+   * error. A 401 (expired, revoked, the 90-day cap), or a second lost answer (it may have been used: the contract's
+   * rule), signs out with the token gone, no error screen; 429 or 503 with Retry-After didn't use it: kept, the sign-in
+   * error with Try again. A sign-in meanwhile (this tab's, or another login kept by another tab) wins: the launch's
+   * pair, if one came, is let go of (review SEC2).
    */
   async function launchRefresh(): Promise<void> {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return fail("offline");
@@ -764,7 +782,15 @@ export function createSession(options: SessionOptions): Session {
       writeKept(null); // spent from the moment it is sent
       // One refresh with the contract's lost-answer retry (F68): a second loss, a 401 or an answer that may have used
       // it signs out with the token gone; 429 or 503 with Retry-After didn't use it: kept, the sign-in error.
-      const answer = await refreshWithRetry(kept.refreshToken, () => true);
+      const answer = await refreshWithRetry(
+        kept.refreshToken,
+        () => tokens === null && readKept() === null,
+      );
+      if (tokens !== null || readKept() !== null) {
+        // Signed in meanwhile, here (that session stands) or by another tab (another login: this one's is over).
+        if (answer.kind === "session") void revoke(answer.next.refreshToken);
+        return tokens !== null ? undefined : signedOut();
+      }
       if (answer.kind === "session") return adopt(answer.next, "new", { as: kept.login });
       if (answer.kind === "notUsed") {
         writeKept(kept);

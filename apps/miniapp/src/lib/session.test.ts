@@ -874,7 +874,7 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
   });
 });
 
-describe("a refresh token that may have been used (F05d; contract: never sent twice)", () => {
+describe("a refresh token that may have been used (F05d; 0.13.37: its one retry, never a third send)", () => {
   /** The server rotated the first session's refresh token, and its answer never arrived. */
   const loseRefreshAnswer = () => {
     expireSessions();
@@ -882,7 +882,7 @@ describe("a refresh token that may have been used (F05d; contract: never sent tw
     loseRefreshTwice(); // the answer and its one retry (0.13.37) both lost
   };
 
-  it("a refresh whose answer was lost is never sent again: the next 401 signs in with a new code", async () => {
+  it("a refresh whose answer and its one retry were lost is never sent again: the next 401 signs in with a new code", async () => {
     const { api, session, storage, bridge } = boot();
     await session.start();
     loseRefreshAnswer();
@@ -1923,6 +1923,20 @@ describe("the lost-answer refresh retry (0.13.37, B16g; F68)", () => {
     app.sent
       .filter((request) => request.path === "/auth/refresh")
       .map((request) => (JSON.parse(request.body) as { refreshToken: string }).refreshToken);
+  /** The API's problem+json 429 RATE_LIMITED, or 503 INTERNAL, with its own `Retry-After`. */
+  const limited = (status: number, seconds: number) =>
+    raw(
+      status,
+      coded(status, status === 429 ? "RATE_LIMITED" : "INTERNAL"),
+      "application/problem+json",
+      {
+        "Retry-After": String(seconds),
+      },
+    );
+  /** Lets the requests in flight answer (the mock answers on real turns of the event loop, not on fake timers). */
+  const settle = async () => {
+    for (let turn = 0; turn < 50; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+  };
 
   it("a lost answer, then the retry's 200: still signed in, with the retry's tokens", async () => {
     const app = await signedIn();
@@ -1948,21 +1962,174 @@ describe("the lost-answer refresh retry (0.13.37, B16g; F68)", () => {
     expect(app.session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 2 });
   });
 
-  it("a lost answer, then a 429 with Retry-After on the retry, then a 200: signed in, the wait respected", async () => {
-    const at: number[] = [];
+  it("a lost answer, then a 429 with Retry-After on the retry: the server's wait, never less, then a 200: signed in (review S1)", async () => {
+    let refreshes = 0;
     const app = await signedIn({
       answer: (path) => {
         if (path !== "/auth/refresh") return undefined;
-        at.push(Date.now());
-        return at.length === 2 ? problem(429, "RATE_LIMITED") : undefined; // Retry-After: 1
+        refreshes += 1;
+        if (refreshes === 1) throw new TypeError("Failed to fetch"); // no answer
+        return refreshes === 2 ? limited(429, 3) : undefined; // Retry-After: 3, then the mock's 200
       },
     });
     expireSessions();
-    mock.db.auth.loseRefreshAnswers = 1;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const me = unwrap(app.api.GET("/me"));
+      await settle();
+      expect(refreshes).toBe(2);
+      await vi.advanceTimersByTimeAsync(2_999);
+      expect(refreshes).toBe(2); // not before the server's time
+      await vi.advanceTimersByTimeAsync(1);
+      vi.useRealTimers();
+      await expect(me).resolves.toMatchObject({ handle: "Selam_42" });
+      expect(refreshes).toBe(3);
+      expect(refreshBodies(app)).toEqual(["mock-refresh-1", "mock-refresh-1", "mock-refresh-1"]);
+      expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["the API's 429: the token stays (a used token is never limited)", 429, "mock-refresh-1"],
+    ["a 503: it can't say, so a loss: spent", 503, null],
+  ])(
+    "a lost answer, then a Retry-After longer than the app waits (30 s) on the retry: never resent early; %s (review C2)",
+    async (_, status, kept) => {
+      let refreshes = 0;
+      const app = await signedIn({
+        answer: (path) => {
+          if (path !== "/auth/refresh") return undefined;
+          refreshes += 1;
+          if (refreshes === 1) throw new TypeError("Failed to fetch");
+          return limited(status, 30);
+        },
+      });
+      expireSessions();
+      const result = await app.api.GET("/me");
+      expect(result.response.status).toBe(401); // the request's own answer
+      expect(refreshes).toBe(2);
+      expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+      expect(stored(app.storage)?.refreshToken ?? null).toBe(kept);
+    },
+  );
+
+  it("a body that breaks off after the headers (a dropped connection) is a lost answer: the retry signs in (review C1)", async () => {
+    let refreshes = 0;
+    const app = await signedIn({
+      answer: (path) => {
+        if (path !== "/auth/refresh" || ++refreshes > 1) return undefined;
+        const body = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"accessToken":"mock-acc'));
+            controller.error(new TypeError("connection reset"));
+          },
+        });
+        return new Response(body, { status: 200, headers: { "Content-Type": "application/json" } });
+      },
+    });
+    expireSessions();
     await expect(unwrap(app.api.GET("/me"))).resolves.toMatchObject({ handle: "Selam_42" });
-    expect(refreshBodies(app)).toEqual(["mock-refresh-1", "mock-refresh-1", "mock-refresh-1"]);
-    expect(at[2]! - at[1]!).toBeGreaterThanOrEqual(1000); // not a second loss: waited, then retried
-    expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    expect(refreshBodies(app)).toEqual(["mock-refresh-1", "mock-refresh-1"]);
+    expect(await app.session.getToken()).toBe("mock-access-2");
+  });
+
+  describe("back online (review Q1)", () => {
+    const offline = (value: boolean) =>
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(!value);
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+    /** The first refresh gets no answer (the device dropped), the next ones reach the mock. */
+    const dropFirst = () => {
+      let refreshes = 0;
+      return (path: string) => {
+        if (path === "/auth/refresh" && ++refreshes === 1) throw new TypeError("Failed to fetch");
+        return undefined;
+      };
+    };
+
+    it("offline at the loss: the retry waits for the device, then goes at once; the listener removed", async () => {
+      const app = await signedIn({ answer: dropFirst() });
+      expireSessions();
+      offline(true);
+      const removed = vi.spyOn(window, "removeEventListener");
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const me = unwrap(app.api.GET("/me"));
+      await settle();
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(refreshBodies(app)).toHaveLength(1); // still waiting for the device
+      offline(false);
+      window.dispatchEvent(new Event("online"));
+      vi.useRealTimers();
+      await expect(me).resolves.toMatchObject({ handle: "Selam_42" });
+      expect(refreshBodies(app)).toEqual(["mock-refresh-1", "mock-refresh-1"]);
+      expect(removed).toHaveBeenCalledWith("online", expect.any(Function));
+    });
+
+    it("offline through the whole wait: no retry; the request fails NETWORK, and the next 401 signs out", async () => {
+      const app = await signedIn({ answer: dropFirst() });
+      expireSessions();
+      offline(true);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const me = unwrap(app.api.GET("/me")).catch((error: unknown) => error);
+      await settle();
+      await vi.advanceTimersByTimeAsync(SESSION_TIMING.refreshOnlineWaitMs);
+      vi.useRealTimers();
+      expect(await me).toMatchObject({ problem: { code: "NETWORK" } });
+      expect(refreshBodies(app)).toHaveLength(1);
+      offline(false);
+      expect((await app.api.GET("/me")).response.status).toBe(401);
+      expect(refreshBodies(app)).toHaveLength(1); // never sent again
+      expect(app.session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 2 });
+    });
+
+    it("a logout while the retry waits for the device: no retry is sent (review SEC3)", async () => {
+      const app = await signedIn({ answer: dropFirst() });
+      expireSessions();
+      offline(true);
+      const me = app.api.GET("/me").catch(() => undefined);
+      await settle();
+      await app.session.signOut();
+      offline(false);
+      window.dispatchEvent(new Event("online"));
+      await me;
+      expect(refreshBodies(app)).toHaveLength(1);
+      expect(app.session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 2 });
+    });
+
+    it("a logout while the retry is out: its new pair is never adopted, its refresh token revoked (review SEC3)", async () => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let refreshes = 0;
+      const app = await signedIn({
+        answer: dropFirst(),
+        delay: (path) => (path === "/auth/refresh" && ++refreshes === 2 ? held : undefined),
+      });
+      expireSessions();
+      const me = app.api.GET("/me").catch(() => undefined);
+      await vi.waitFor(() => expect(refreshBodies(app)).toHaveLength(2));
+      await app.session.signOut();
+      release();
+      await me;
+      await vi.waitFor(() =>
+        expect(
+          app.sent
+            .filter((request) => request.path === "/auth/logout")
+            .map((request) => (JSON.parse(request.body) as { refreshToken: string }).refreshToken),
+        ).toContain("mock-refresh-2"),
+      );
+      expect(app.session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 2 });
+    });
+  });
+
+  it("the retry always lands inside the server's 30 s window: the request's timeout and the online wait add up to less (review SEC4)", () => {
+    // The contract's REFRESH_RETRY_WINDOW_S (30 s) counts from the server's rotation, at most one timeout before.
+    expect(SESSION_TIMING.refreshRequestMs + SESSION_TIMING.refreshOnlineWaitMs).toBeLessThan(
+      30_000,
+    );
   });
 
   it("two lost answers in a row: the token spent, never sent a third time; the next 401 signs out", async () => {
@@ -2018,6 +2185,44 @@ describe("the lost-answer refresh retry (0.13.37, B16g; F68)", () => {
       refreshToken: "mock-refresh-3",
       login,
     });
+  });
+
+  it("a launch's retry while another tab's login gets kept: the launch's pair revoked, this tab signed out (review SEC2)", async () => {
+    const keep = memoryStorage();
+    const lock = <T>(run: () => Promise<T>) => run();
+    await signedIn({ keep, lock });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let refreshes = 0;
+    const launched = boot({
+      insideTelebirr: false,
+      keep,
+      lock,
+      delay: (path) => (path === "/auth/refresh" && ++refreshes === 2 ? held : undefined),
+      answer: (path) => {
+        if (path === "/auth/refresh" && refreshes === 1) throw new TypeError("Failed to fetch");
+        return undefined;
+      },
+    });
+    const started = launched.session.start();
+    await vi.waitFor(() => expect(refreshes).toBe(2)); // the retry is out
+    const other = boot({ insideTelebirr: false, keep, lock }); // another tab signs in by phone
+    other.session.signIn({
+      accessToken: "mock-access-9",
+      refreshToken: "mock-refresh-9",
+      consentRequired: false,
+    });
+    release();
+    await started;
+    expect(launched.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+    expect(JSON.parse(keep.getItem(KEPT_STORAGE_KEY)!).refreshToken).toBe("mock-refresh-9");
+    await vi.waitFor(() =>
+      expect(
+        launched.sent
+          .filter((request) => request.path === "/auth/logout")
+          .map((request) => (JSON.parse(request.body) as { refreshToken: string }).refreshToken),
+      ).toEqual(["mock-refresh-2"]),
+    );
   });
 
   it("two tabs still send one refresh at a time: the second waits through the first's retry, then sends its token", async () => {

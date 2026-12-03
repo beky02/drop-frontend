@@ -34,8 +34,8 @@ tested.
   first loss stands, the same way. At launch (`launchRefresh`), the token is removed and the user is signed out, as
   before. So the one change in behaviour is the one retry.
 - **D4 Timeouts:** `SESSION_TIMING.refreshRequestMs` 12 s (the contract's 10–15 s) for `POST /auth/refresh`;
-  `authRequestMs` (20 s) stays for telebirr and logout. `pending()` stays bounded: 12 s + 10 s + 12 s (+ 2 × 10 s
-  Retry-After waits) < the live client's 100 s.
+  `authRequestMs` (20 s) stays for telebirr and logout. `pending()` stays bounded: 12 s + 10 s (online) + 12 s, plus
+  at most 2 × (a Retry-After ≤ 10 s + 12 s) = 78 s at worst, under the live client's 100 s.
 - **D5 Logout inside the window** is a plain logout: nothing to change (the app sends its current token).
 - **D6 The mock** (`packages/api/src/mocks/areas/auth`):
   - each rotation is recorded (when, the token it issued);
@@ -55,8 +55,13 @@ tested.
 - `lib/session.ts`: `SESSION_TIMING.refreshRequestMs`, `refreshOnlineWaitMs`; `refreshOnce`, `refreshWithRetry`;
   `refreshWith` and `launchRefresh` use them.
 - `packages/api/src/mocks/areas/auth/{store,handlers}.ts`: the rotations, the window, `loseRefreshAnswers`.
-- Tests: `lib/session.test.ts` (AC 1's six), the mock's `handlers.test.ts`, `e2e/auth.spec.ts` (a launch with a lost
-  answer stays signed in), `e2e/live-backend.smoke.ts` (D8).
+- Tests: `lib/session.test.ts` (AC 1's six and the review's), the mock's `handlers.test.ts`, `e2e/live-backend.smoke.ts`
+  (D8). No mock-build e2e: its service worker answers before Playwright's `route` sees a request (report, Gaps).
+- **After the panel:** a body that breaks off is a lost answer (C1); the Retry-After waits are the server's own via
+  `rateLimitDelayMs` / `busyDelayMs`, never shorter, and one past their 10 s cap isn't waited: the API's 429 keeps the
+  token (a used token is never limited), a 503 is a loss (C2/Q3/S2); a stop mid-retry returns the first loss (Q4,
+  SEC1); the launch stops on a sign-in here or another login kept, revoking its pair (Q5/SEC2); the mock's
+  `maxDurationS` is null (C3, outside the auth area: `mocks/areas/drops/fixtures.ts`).
 
 ## Screens and states
 None.
@@ -64,7 +69,8 @@ None.
 ## Files
 - `apps/miniapp/src/lib/session.ts`, `session.test.ts`.
 - `packages/api/src/mocks/areas/auth/{store,handlers,handlers.test}.ts`.
-- `e2e/auth.spec.ts`; `e2e/live-backend.smoke.ts` (outside `owns`: D8, the spec's AC 2).
+- `e2e/live-backend.smoke.ts` (outside `owns`: D8, the spec's AC 2); `lib/token-wait.test.tsx`,
+  `features/topup/refresh-handover.test.tsx` (tests that lost one answer to spend a token now lose the retry too).
 - `contracts/**`, the generated files, `scripts/sync-contracts.test.mjs` (the sync, done).
 - `docs/tasks/F68/**`.
 
