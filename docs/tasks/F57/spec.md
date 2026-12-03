@@ -1,7 +1,7 @@
 ---
 id: F57
 title: "API calls only when needed, across the whole mini-app: a lifetime for every read, one refresh per event, a call budget per journey"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # either lane; after F54 merges (both touch packages/api/src/queries/drops.ts)
 depends_on: [F54] # the order only: F54 syncs 0.13.32 and changes the drops queries
 frames: []

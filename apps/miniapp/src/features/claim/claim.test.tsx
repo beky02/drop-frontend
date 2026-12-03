@@ -3,7 +3,7 @@
 // kept after no answer for the same details. "Change name or phone" shows only while `detailsEditable`. H6's photo switch
 // shows the server's value after the PUT. Each page sends a claim in another status to its own page (plan D1). The full
 // own number shows on H4 and H5 only (rule 9).
-import type { ApiClient, Schemas } from "@drop/api";
+import { queryKeys, type ApiClient, type Schemas } from "@drop/api";
 import { createMockApi, FIXTURE_IDS, OWN_PHONE } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen } from "@testing-library/react";
@@ -141,6 +141,19 @@ describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
       recipientName: "Selam Bekele",
     });
     expect(replace).toHaveBeenCalledWith(`/claim/called/?code=${page.code}`);
+  });
+
+  it("a claim marks /me stale (Me's prize button follows its pendingClaim) without reading it here (F57)", async () => {
+    const page = await open("/claim");
+    page.client.setQueryData(queryKeys.me, { cached: "before the claim" });
+    fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
+    await run(600);
+    const from = page.mock.log.length;
+    fireEvent.click(confirm());
+    await run(600);
+    expect(claimWrites(page.sent)).toHaveLength(1);
+    expect(page.client.getQueryState(queryKeys.me)?.isInvalidated).toBe(true);
+    expect(page.mock.log.slice(from).map((entry) => entry.op)).not.toContain("GET /me");
   });
 
   it("the name follows config.claimName: a digit first, too short, too long or another sign is refused before sending", async () => {

@@ -81,8 +81,9 @@ async function reach(
     );
   }
   // Telebirr login is a /config flag, read once at boot: hold every request ("" ends every path) until both the flag
-  // and the account's verification are set; the other states need only /me held.
-  const held = await holdRequests(page, state === "telebirr" ? "" : "/me");
+  // and the account's verification are set. The demo-low balance likewise: the shell reads the wallet at boot, and
+  // within its lifetime Me reads the same answer (F57). The other states need only /me held.
+  const held = await holdRequests(page, state === "telebirr" || state === "demo-low" ? "" : "/me");
   await page.goto(state === "language" ? "/me/?sheet=language" : "/me/");
   await held.held();
   if (state === "loading") return;

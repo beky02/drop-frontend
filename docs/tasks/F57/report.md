@@ -67,3 +67,5 @@ Main's code is over budget in six of the eight journeys (every one but the two c
 | help "a cached /me is never quoted…", "the fresh /me read fails while an older one is cached…" (existing, F55) | the plain 10 s lifetime on Help's read (no read since the page opened): both red, which is why `useStaleUntilReadHere` exists |
 | wait-room "before the user's REST state answers for this page, a cached pre-join one shows no number (money M1)" (existing) | the plain lifetime on the waiting room's reads: red |
 | room-bid SEC1 hand-over tests (existing) | the harness without the app's hand-over rule: red (with lifetimes nothing re-read the previous identity's data) |
+| claim "a claim marks /me stale … without reading it here" | the claim's `/me` marking dropped: red |
+| `e2e/api-calls.spec.ts` budgets | main's code (the before counts): six of eight journeys over budget |
