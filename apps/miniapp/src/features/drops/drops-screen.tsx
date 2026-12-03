@@ -31,6 +31,7 @@ import {
 import { useDropsUi } from "./drops-ui";
 import { EndCard } from "./end-card";
 import { LiveSlotsProvider, useServerOffset } from "./live-slots";
+import { useJoined, useSelectJoined } from "./use-joined";
 
 export interface DropsDeps {
   api?: ApiClient;
@@ -85,11 +86,14 @@ function SortIcon() {
 function Body({
   live,
   upcoming,
+  joinedPending,
   signedIn,
   identity,
 }: {
   live: List;
   upcoming: List;
+  /** "Joined" is still unknown for a signed-in user: the cards, chips and the cheapest fee wait. */
+  joinedPending: boolean;
   signedIn: boolean;
   identity: number;
 }) {
@@ -103,7 +107,7 @@ function Body({
   const setFilter = useDropsUi((state) => state.setFilter);
   const liveId = useId();
   const soonId = useId();
-  const pending = live.isPending || upcoming.isPending;
+  const pending = live.isPending || upcoming.isPending || joinedPending;
   const slow = useSlow(pending && !live.isError && !upcoming.isError);
   const failed = firstLoadFailed(live) ? live : firstLoadFailed(upcoming) ? upcoming : null;
 
@@ -235,8 +239,11 @@ export function DropsScreen({ api = appApi, session = appSession }: DropsDeps) {
   const online = useOnline();
   const { identity } = useSession(session);
   const { settled, signedIn } = useSettledSession(session);
-  const live = useQuery({ ...dropsQuery(api, "live", signedIn), enabled: settled });
-  const upcoming = useQuery({ ...dropsQuery(api, "upcoming", signedIn), enabled: settled });
+  // The public lists (token-less, B31) with "joined" from the user's own read (F64).
+  const joined = useJoined({ api, session });
+  const select = useSelectJoined(joined);
+  const live = useQuery({ ...dropsQuery(api, "live"), enabled: settled, select });
+  const upcoming = useQuery({ ...dropsQuery(api, "upcoming"), enabled: settled, select });
   return (
     <LiveSlotsProvider>
       <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-2 pb-s-7">
@@ -247,7 +254,13 @@ export function DropsScreen({ api = appApi, session = appSession }: DropsDeps) {
         {online || (live.data === undefined && upcoming.data === undefined) ? null : (
           <Banner tone="offline" text={states("offTitle")} />
         )}
-        <Body live={live} upcoming={upcoming} signedIn={signedIn} identity={identity} />
+        <Body
+          live={live}
+          upcoming={upcoming}
+          joinedPending={joined.pending}
+          signedIn={signedIn}
+          identity={identity}
+        />
       </main>
     </LiveSlotsProvider>
   );

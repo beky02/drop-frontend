@@ -36,6 +36,7 @@ import { useToasts } from "../../state/toasts";
 import { JoinSheet } from "../join/join-sheet";
 import { joinRefusal, type JoinRefusal } from "../join/join-view";
 import { useJoin } from "../join/use-join";
+import { useJoined, withJoinedDrop } from "../drops/use-joined";
 import { ShareSheet } from "../share/share-sheet";
 import { shareLinkFor } from "../share/share-link";
 import { BidPricesSheet } from "./components/bid-prices-sheet";
@@ -78,7 +79,7 @@ export function DropDetailRoute(deps: DropDetailDeps) {
 }
 
 function DetailFromUrl({ api = appApi, session = appSession }: DropDetailDeps) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   switch (drop.kind) {
     case "id":
       return <DropDetailScreen key={drop.id} id={drop.id} api={api} session={session} />;
@@ -96,13 +97,30 @@ function DetailFromUrl({ api = appApi, session = appSession }: DropDetailDeps) {
   }
 }
 
+/**
+ * How old B31's shared drop answer may be (the contract's `s-maxage=5` for `GET /drops/{id}`), with a second's margin:
+ * a read this long after the last one is past the server's copy.
+ */
+export const SHARED_DROP_AGE_MS = 6_000;
+/** How many reads past the shared age, per disagreement with the socket, before Detail waits for the next event. */
+const LATE_LOOKS = 2;
+
 function DropDetailScreen({ id, api, session }: { id: string; api: ApiClient; session: Session }) {
   const { settled, signedIn } = useSettledSession(session);
-  const drop = useQuery({ ...dropQuery(api, id, signedIn), enabled: settled });
-  if (drop.data) {
+  const drop = useQuery({ ...dropQuery(api, id), enabled: settled });
+  // The drop's read is the shared, token-less one (B31): "joined" comes from the user's own active drops (F64), and the
+  // page waits for it, so the bar never offers a Join on a drop the user is in.
+  const joined = useJoined({ api, session });
+  const data = drop.data;
+  const { ids, complete } = joined;
+  const mine = useMemo(
+    () => (data ? withJoinedDrop(data, { ids, complete }) : data),
+    [data, ids, complete],
+  );
+  if (mine && !joined.pending) {
     return (
       <Detail
-        drop={drop.data}
+        drop={mine}
         readAt={drop.dataUpdatedAt}
         signedIn={signedIn}
         api={api}
@@ -194,6 +212,25 @@ function Detail({
       (movedTo !== null && movedTo !== drop.startAt);
     if (disagrees) void queryClient.invalidateQueries({ queryKey: queryKeys.dropAll(drop.id) });
   }, [liveStatus, ended, movedTo, drop.status, drop.startAt, drop.id, queryClient]);
+  // That read is the shared, token-less answer (B31), which may be up to its shared age old: one that still disagrees
+  // with the socket may be from before the event. Read once more past that age, at most twice per disagreement (F64
+  // review L1); a read that agrees ends it.
+  const stillDisagrees =
+    (liveStatus !== null && liveStatus !== drop.status) ||
+    (movedTo !== null && movedTo !== drop.startAt);
+  const lateLooks = useRef(0);
+  useEffect(() => {
+    if (!stillDisagrees) {
+      lateLooks.current = 0;
+      return;
+    }
+    if (lateLooks.current >= LATE_LOOKS) return;
+    const timer = window.setTimeout(() => {
+      lateLooks.current += 1;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.drop(drop.id) });
+    }, SHARED_DROP_AGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [stillDisagrees, readAt, drop.id, queryClient]);
 
   // The first read after a JOIN_CLOSED answer (F27a's join refetches the drop) is the one `closedBody` waits for:
   // recorded as it renders (state from a new read, not an effect).
@@ -312,7 +349,8 @@ function Detail({
     }
   };
 
-  // The join's own refetch (`useJoin`'s settle) brings the drop as registered: the user is in, as a 201 says.
+  // The join's own refetch (`useJoin`'s settle reads My drops again) brings the drop as registered: the user is in, as a
+  // 201 says.
   const mine = useQuery({
     ...dropMeQuery(api, drop.id),
     enabled: signedIn && unconfirmed && drop.isRegistered === true,

@@ -113,7 +113,7 @@ function FromUrl({
   api: ApiClient;
   session: Session;
 }) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   if (drop.kind === "id") {
     // Another drop is another claim: nothing of this one's state carries over.
     return (
@@ -164,7 +164,7 @@ function ClaimGate({
   // owner, 3 Dec 2026: "On open only"; F57b): the team's change shows the next time the page opens.
   const award = useQuery({ ...awardQuery(api, dropId), enabled, refetchOnMount: "always" });
   // The product's name and photo: the claim has none, and they never change.
-  const drop = useQuery({ ...dropQuery(api, dropId, true), enabled, staleTime: Infinity });
+  const drop = useQuery({ ...dropQuery(api, dropId), enabled, staleTime: Infinity });
 
   const claim = award.data;
   const linkTo = (to: ClaimPath, query: Record<string, string> = {}) =>

@@ -1,5 +1,5 @@
 ---
-status: in-contract # proposed → accepted → in-contract → synced · in-contract 0.13.35 (B31, drop-backend 589980a, 3 Dec 2026); synced by F64
+status: synced # proposed → accepted → in-contract → synced · in-contract 0.13.35 (B31, drop-backend 589980a, 3 Dec 2026); synced by F64
 requested_by: F57
 contract_version: 0.13.32 # synced here (F54); drop-backend's main is at 0.13.34 (F59 syncs it); B31 answers this
 ---

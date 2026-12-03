@@ -345,7 +345,8 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
     let sends = 0;
     const app = await openDetail({
       answer: (path) => {
-        if (path === `/drops/${lgTv}` && sends > 0) return problem(403, "FORBIDDEN");
+        // The account suspended: its own reads are refused (the drop's read is the shared one since B31, F64).
+        if (path === "/me/drops" && sends > 0) return problem(403, "FORBIDDEN");
         if (path === JOIN && ++sends > 2) return problem(403, "FORBIDDEN");
         return undefined;
       },

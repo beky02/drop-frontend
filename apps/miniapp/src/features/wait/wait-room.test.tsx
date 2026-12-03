@@ -713,7 +713,7 @@ describe("postponed (F29b AC4)", () => {
     // The cached drop still has the first start: not read here (F29b Q2's move half, F12a Q7: no GET /drops/{dropId}
     // goes out for the move), but marked stale, so Detail reads it fresh after Back (review C2).
     expect(dropReads()).toBe(readsBefore);
-    expect(app.client.getQueryState(queryKeys.drop(TV, true))?.isInvalidated).toBe(true);
+    expect(app.client.getQueryState(queryKeys.drop(TV))?.isInvalidated).toBe(true);
     // REST still has the first start: reading the drop again must not pull the countdown back.
     await act(() => app.client.invalidateQueries());
     await run(50);

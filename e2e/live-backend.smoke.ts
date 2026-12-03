@@ -83,7 +83,11 @@ const auth = () => ({ Authorization: `Bearer ${run.accessToken}` });
 /** An Idempotency-Key as the app makes one: a v4 UUID (rule 5). */
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** The app signed in as the new account: the session it keeps (sessionStorage `drop.session`), set once per tab. */
+/**
+ * The app signed in as the new account, set once per tab, in the shape it keeps since F63: this tab's copy
+ * (sessionStorage `drop.session`: the access token and the login) and the refresh token kept with that login
+ * (localStorage `drop.refresh`). Each tab writes both, so a page shares no other account's kept token (review Q2).
+ */
 async function signedIn(
   page: Page,
   session: { accessToken?: string; refreshToken?: string } = {
@@ -91,13 +95,18 @@ async function signedIn(
     refreshToken: run.refreshToken,
   },
 ) {
+  const login = `smoke-${randomUUID()}`;
   await page.addInitScript(
-    (value) => {
+    ({ copy, kept }) => {
       if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
+        window.sessionStorage.setItem("drop.session", copy);
+        window.localStorage.setItem("drop.refresh", kept);
       }
     },
-    JSON.stringify({ ...session, consentRequired: false }),
+    {
+      copy: JSON.stringify({ accessToken: session.accessToken, consentRequired: false, login }),
+      kept: JSON.stringify({ refreshToken: session.refreshToken, login }),
+    },
   );
 }
 
@@ -806,17 +815,24 @@ async function logInInTheApp(
   await page.getByRole("textbox").fill(await codeFor(request, phone, since));
 }
 
-/** The session the app keeps (sessionStorage `drop.session`, F02b), once signed in. */
+/**
+ * The session the app keeps, once signed in: this tab's access token (sessionStorage `drop.session`, F02b) and the
+ * refresh token kept between launches (localStorage `drop.refresh`, F63; a tab's copy has none of its own since).
+ */
 async function appSession(page: import("@playwright/test").Page) {
   await expect
     .poll(() => page.evaluate(() => window.sessionStorage.getItem("drop.session")))
     .not.toBeNull();
-  return JSON.parse(
-    (await page.evaluate(() => window.sessionStorage.getItem("drop.session")))!,
-  ) as {
-    accessToken: string;
-    refreshToken: string;
-  };
+  const [copy, kept] = await page.evaluate(() => [
+    window.sessionStorage.getItem("drop.session"),
+    window.localStorage.getItem("drop.refresh"),
+  ]);
+  const tab = JSON.parse(copy!) as { accessToken: string; refreshToken?: string };
+  const refreshToken =
+    tab.refreshToken ??
+    (JSON.parse(kept ?? "null") as { refreshToken: string } | null)?.refreshToken;
+  expect(refreshToken, "no refresh token kept").toBeTruthy();
+  return { accessToken: tab.accessToken, refreshToken: refreshToken! };
 }
 
 test("F33: a new phone account signs up in the app — A2, the SMS code on A3, A4's nickname and tick — with ETB 1,000 of demo money", async ({
@@ -921,6 +937,55 @@ test("F33: the same number logs in again in the app, then logs out from Me", asy
   });
   expect(refreshed.status()).toBe(401);
   await other.close();
+});
+
+// F64 (0.13.35, B31): the anonymous answers of the public reads are shared for a few seconds, a request with a token
+// gets a private one; the signed-in app sends its public reads without the token, so the server can share them.
+test("F64: B31's shared answers — a token-less list read is public (s-maxage), one with a token no-store; the signed-in app's lists go without it", async ({
+  page,
+  request,
+}) => {
+  const shared = await request.get(`${API}/drops?status=upcoming`);
+  expect(shared.status()).toBe(200);
+  const sharedCache = shared.headers()["cache-control"] ?? "";
+  expect(sharedCache, "B31: drop-backend's local main must include 0.13.35").toMatch(/\bpublic\b/);
+  expect(sharedCache).toMatch(/\bs-maxage=\d+/);
+  const own = await request.get(`${API}/drops?status=upcoming`, { headers: auth() });
+  expect(own.status()).toBe(200);
+  expect(own.headers()["cache-control"] ?? "").toMatch(/\bno-store\b/);
+  const ownItems = (await own.json()).items as object[];
+  const sharedItems = (await shared.json()).items as object[];
+  // Only with a drop listed does the contrast say anything (review SEC2): seed-drop adds an upcoming one.
+  expect(ownItems.length, "no upcoming drop: `make seed-drop` first").toBeGreaterThan(0);
+  expect(sharedItems.length).toBeGreaterThan(0);
+  expect(ownItems.every((drop) => "isRegistered" in drop)).toBe(true);
+  expect(sharedItems.some((drop) => "isRegistered" in drop)).toBe(false);
+
+  // Every header as sent (`allHeaders()`: `headers()` may leave security headers out, review SEC1).
+  const sent: Promise<{ url: string; authorization: string | undefined }>[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith(`${API}/drops?`) || request.url().startsWith(`${API}/me/drops`)) {
+      sent.push(
+        request.allHeaders().then((headers) => ({
+          url: request.url(),
+          authorization: headers.authorization,
+        })),
+      );
+    }
+  });
+  await signedIn(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeAttached();
+  await expect.poll(() => sent.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+  const requests = await Promise.all(sent);
+  const lists = requests.filter((r) => r.url.startsWith(`${API}/drops?`));
+  const mine = requests.filter((r) => r.url.startsWith(`${API}/me/drops`));
+  expect(lists.length).toBeGreaterThanOrEqual(2);
+  expect(lists.every((r) => r.authorization === undefined)).toBe(true);
+  // The positive control: the user's own read carries the token, so the reading above can see one.
+  expect(mine.length).toBeGreaterThan(0);
+  expect(mine.every((r) => r.authorization?.startsWith("Bearer "))).toBe(true);
+  console.log(`F64: shared ${sharedCache}; with a token ${own.headers()["cache-control"]}`);
 });
 
 test("F30e: Me on drop-backend (0.13.26) — the new phone account's own mask and Verified by SMS; GET /me's four fields", async ({
@@ -1129,6 +1194,40 @@ test("F47b: a fresh account on drop-backend (0.13.29) — GET /me's stats 0/0/0 
   await expect(meTile(page, 0, MESSAGES.en.me.sDrops)).toBeVisible({ timeout: 15_000 });
   await expect(meTile(page, 0, icuOther(MESSAGES.en.me.sWins))).toBeVisible();
   console.log("A fresh account: stats 0/0/0, Get started on Home, Me's tiles 0 and 0");
+});
+// F63 (the owner's "Stay signed in"): the account's refresh token is kept on the phone, so a new page in the same
+// browser is signed in after one silent refresh, with no SMS code. Its rotated tokens are the run's from here on (the
+// one it sent is spent: drop-backend allows no reuse).
+test("F63: a new page in the same browser stays signed in — one silent POST /auth/refresh, no SMS code", async ({
+  page,
+  context,
+}) => {
+  const copy = MESSAGES.en;
+  await signedIn(page);
+  await page.goto("/me/");
+  await expect(page.getByRole("button", { name: copy.me.logout })).toBeVisible();
+  // The live build keeps the refresh token with its login (signedIn seeds that shape).
+  await expect
+    .poll(() => page.evaluate(() => window.localStorage.getItem("drop.refresh")))
+    .not.toBeNull();
+  const next = await context.newPage();
+  const auth: string[] = [];
+  next.on("response", (answer) => {
+    if (answer.url().startsWith(`${API}/auth/`)) {
+      auth.push(
+        `${answer.request().method()} ${new URL(answer.url()).pathname} ${answer.status()}`,
+      );
+    }
+  });
+  await next.goto("/me/");
+  await expect(next.getByRole("button", { name: copy.me.logout })).toBeVisible();
+  expect(auth).toEqual(["POST /v1/auth/refresh 200"]);
+  const rotated = await appSession(next);
+  expect(rotated.refreshToken).not.toBe(run.refreshToken);
+  run.accessToken = rotated.accessToken;
+  run.refreshToken = rotated.refreshToken;
+  console.log("F63: a new page signed in after one refresh, no SMS code; the run's tokens rotated");
+  await next.close();
 });
 
 /** An amount as the app writes it: "ETB 990", "ETB 1,250" (any space). */
@@ -1599,6 +1698,8 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
     (clock ?? "").split(":").reduce((total, part) => total * 60 + Number(part), 0);
   const toStart = (iso: string) => (Date.parse(iso) - Date.now()) / 1000;
 
+  /** When the move was applied: the shared public answers may predate it for their `s-maxage` (B31, below). */
+  let movedAt = Date.now();
   // The account's own socket on the drop (a room sub: it's registered): the gateway's `postponed`, as it sends it.
   const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
   expect(ticket.status(), await ticket.text()).toBe(200);
@@ -1641,6 +1742,7 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
       data: { startAt: newStart, reason, approvalId },
     });
     expect(applied.status(), await applied.text()).toBe(200);
+    movedAt = Date.now();
     const row = (await applied.json()) as Schemas["AdminDropRow"];
     expect(row.status).toBe("SCHEDULED");
     expect(Date.parse(row.startAt)).toBe(Date.parse(newStart));
@@ -1685,6 +1787,11 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
   await signedIn(page);
   const name = drop.product.name;
   const carries = /Moved to .+ · your entry carries over and isn't refunded/;
+  // The public reads below (the lists, Detail by its code) go without the token since 0.13.35, and their shared answer
+  // may be up to its `s-maxage` (5 s, B31) old: one cached before the move (the waiting room's own read) can still be
+  // served just after it. The screens are read fresh past that age (F64; the PM's (a), 3 Dec 2026). Contract request
+  // 025 asks drop-backend to drop the shared copy the moment an admin changes the drop.
+  await page.waitForTimeout(Math.max(0, movedAt + 6_000 - Date.now()));
   // Its card where every upcoming drop is listed (the Drops tab's Starting soon, F52): Home shows only the soonest few,
   // and other runs' drops on a shared drop-backend can fill them (F57's full run, 3 Dec). By its own link, not the name
   // every seed drop shares.

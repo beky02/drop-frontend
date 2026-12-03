@@ -81,7 +81,7 @@ export function JoinedRoute(deps: JoinedDeps) {
 }
 
 function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   switch (drop.kind) {
     case "id":
       return (
@@ -170,7 +170,7 @@ function JoinedScreen({
   // Read on mount only without one or past its lifetime (F57c D3): the socket holds its live fields here, and the
   // effect below reads it again when the socket disagrees. A join marks it stale for Detail, not for this page.
   const drop = useQuery({
-    ...dropQuery(api, id, signedIn),
+    ...dropQuery(api, id),
     enabled: settled,
     refetchOnMount: readOnMountPastLifetime(DROP_STALE_MS),
   });

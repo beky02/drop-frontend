@@ -41,6 +41,11 @@ export interface MockApiOptions {
   user?: MockUser;
   /** Called with the user's consent and preferences after `POST /me/consent` or `PATCH /me/preferences`. */
   onUserChange?: (user: Required<MockUser>) => void;
+  /**
+   * The browser mock (F63, "Stay signed in"): a page load starts a fresh mock, so a refresh token an earlier page load
+   * issued (numbered past this one's sessions) is honoured, as drop-backend honours a kept token. Node tests: off.
+   */
+  earlierPages?: boolean;
 }
 
 export interface MockApi {
@@ -82,6 +87,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     now,
     baseUrl,
     liveUrl,
+    earlierPages: options.earlierPages ?? false,
     inFlight: new Map(),
     repeats: new Map(),
     before: new Map(),

@@ -492,24 +492,40 @@ describe("the live room from the server's state (F06a)", () => {
 
   // F12a L2: with the lobby on the socket, the room waits for REST's word; a drop read that fails for good was a
   // spinner for good.
-  it("the lobby, and the drop's read fails for good: Try again, which reads it again — no endless spinner (F12a L2)", async () => {
+  it("the lobby, and REST's word (the user's own /drops/{id}/me since B31) fails for good: Try again, which reads it again — no endless spinner (F12a L2; F64)", async () => {
     world();
     serve(fake, DROP, [story.lobby(3412, AT)]);
     const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
-    const failing = mock.scenario("drop:FORBIDDEN");
-    mock.handlers.unshift(failing);
+    mock.handlers.unshift(mock.scenario("myDrop:FORBIDDEN"));
     await open({ mock });
-    // F57b: the drop came with its code (by-code seeds it), so REST says joined at first: the room asks the socket
-    // again and re-reads the drop after each wait (all refused), then gives up with Try again.
+    await run(1_000); // a refused read (a coded answer) isn't retried
+    const reads = () => mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/me").length;
+    const before = reads();
+    expect(before).toBeGreaterThan(0);
+    const retry = screen.getByRole("button", { name: /try again/i });
+    expect(document.querySelector("button[data-state]")).toBeNull();
+    fireEvent.click(retry);
+    await run(1_000);
+    expect(reads()).toBe(before + 1); // read once more
+    // Refused again: back to Try again, never a spinner.
+    expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+    expect(document.querySelector("button[data-state]")).toBeNull();
+  });
+
+  it("the lobby while REST says joined: the socket is asked again and REST's word re-read after each wait, then Try again starts over (F12a L1/L2; F64)", async () => {
+    world();
+    serve(fake, DROP, [story.lobby(3412, AT)]);
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    await open({ mock });
+    // REST (the drop's /me) says joined; the socket keeps answering the lobby: asked again, re-read after each wait.
     await run(12_000);
-    const reads = () => mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    const reads = () => mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/me").length;
     const before = reads();
     const retry = screen.getByRole("button", { name: /try again/i });
     expect(document.querySelector("button[data-state]")).toBeNull();
     fireEvent.click(retry);
-    await run(1_300); // Try again starts the ladder over: the socket asked at once, the drop read after its first wait
-    expect(reads()).toBe(before + 1); // read once more
-    // Refused again through the ladder: back to Try again, never a spinner.
+    await run(1_300); // Try again starts the ladder over: the socket asked at once, REST read after its first wait
+    expect(reads()).toBe(before + 1);
     await run(12_000);
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
     expect(document.querySelector("button[data-state]")).toBeNull();

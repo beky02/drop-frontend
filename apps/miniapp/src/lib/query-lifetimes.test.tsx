@@ -59,8 +59,8 @@ function HomeLike({ api, session }: { api: ApiClient; session: Session }) {
   useQuery(configQuery(api));
   useQuery(walletQuery(api));
   useQuery(meQuery(api));
-  useQuery(dropsQuery(api, "live", true));
-  useQuery(dropsQuery(api, "upcoming", true));
+  useQuery(dropsQuery(api, "live"));
+  useQuery(dropsQuery(api, "upcoming"));
   useQuery(winnersQuery(api));
   return <p>home</p>;
 }

@@ -79,6 +79,7 @@ export async function startMockWorker({
     liveUrl: liveTicketUrl(liveUrl, liveScope),
     user: startingUser,
     onUserChange: saveUser,
+    earlierPages: true,
   });
   const images = http.get(
     `${PLACEHOLDER_IMAGE_BASE}*`,

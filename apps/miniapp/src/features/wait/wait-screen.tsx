@@ -106,7 +106,7 @@ function NoSession({ session }: { session: Session }) {
 }
 
 function WaitFromUrl({ api = appApi, session = appSession, topup }: WaitDeps) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   if (drop.kind === "resolving") return <WaitLoading />;
   if (drop.kind === "error") {
     return (
@@ -208,7 +208,7 @@ function WaitGate({
   // Read on mount only without one or past its lifetime, never on a return (F57, F57c D3): the socket holds its live
   // fields here, and the effects below read it on a change. A join marks it stale for Detail, not for this page.
   const drop = useQuery({
-    ...dropQuery(api, dropId, signedIn),
+    ...dropQuery(api, dropId),
     enabled: settled,
     ...SOCKET_OWNED_READ,
     refetchOnMount: readOnMountPastLifetime(DROP_STALE_MS),
@@ -287,10 +287,10 @@ function WaitGate({
   useEffect(() => {
     if (changed === null) return;
     void queryClient.invalidateQueries({
-      queryKey: dropQuery(api, dropId, signedIn).queryKey,
+      queryKey: dropQuery(api, dropId).queryKey,
       refetchType: "none",
     });
-  }, [changed, queryClient, api, dropId, signedIn]);
+  }, [changed, queryClient, api, dropId]);
   // A move only a fresh snapshot carries (made while the socket was cut off: the snapshot that answers the new `sub` has
   // the new start, but no `postponed` came, so no `moved`, and no `postponedFromStartAt`): read the drop again, once
   // per change, for the moved banner (F43b). A `postponed` the socket heard shows the banner itself and reads nothing
@@ -300,8 +300,8 @@ function WaitGate({
   const restStart = drop.data ? Date.parse(drop.data.startAt) : null;
   useEffect(() => {
     if (socketStart === null || restStart === null || socketStart === restStart) return;
-    void queryClient.invalidateQueries({ queryKey: dropQuery(api, dropId, signedIn).queryKey });
-  }, [socketStart, restStart, queryClient, api, dropId, signedIn]);
+    void queryClient.invalidateQueries({ queryKey: dropQuery(api, dropId).queryKey });
+  }, [socketStart, restStart, queryClient, api, dropId]);
 
   // D5: the socket gives the lobby (0.13.0), or a non-player's snapshot (before B21), while REST says joined (joined
   // meanwhile): ask it again for the room, once per visit.

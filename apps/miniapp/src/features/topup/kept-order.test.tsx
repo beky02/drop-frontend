@@ -927,9 +927,9 @@ describe("join keys and open sends are their owner's (F04d D5)", () => {
   it("5b N8: A unknown, B joins as themself, A again and a 403: still couldn't confirm", async () => {
     let sendsOfA = 0;
     const { answer, handTo } = people((path, who) => {
-      if (path === `/drops/${lgTv}`) {
-        return Response.json({ ...mock.db.drops[lgTv], isRegistered: false });
-      }
+      // Neither is shown in the drop by their own reads ("joined" comes from /me/drops since B31, F64): the mock's one
+      // database would show B's join to A.
+      if (path === "/me/drops") return Response.json({ items: [], nextCursor: null });
       if (path !== JOIN || who === "B") return undefined;
       sendsOfA += 1;
       return sendsOfA === 1 ? gateway() : problem(403, "FORBIDDEN");

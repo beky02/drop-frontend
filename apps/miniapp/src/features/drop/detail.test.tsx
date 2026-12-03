@@ -207,7 +207,7 @@ describe("the pinned bar by state", () => {
     expect(ops()).not.toContain("POST /drops/{dropId}/registrations");
   });
 
-  it("already joined (the server's isRegistered): Go to waiting room, a link", async () => {
+  it("already joined (the user's own /me/drops, F64): Go to waiting room, a link", async () => {
     mock.db.myDrops[lgTv] = {
       registeredAt: new Date().toISOString(),
       entryPaidSantim: 1000,
@@ -291,9 +291,9 @@ describe("reading the drop", () => {
     expect(await screen.findByRole("heading", { level: 1, name: 'LG 55" TV' })).toBeInTheDocument();
   });
 
-  it("fetched with the session once it has settled, never before", async () => {
+  it("fetched once the session has settled, never before, and without its token (B31's shared answer; F64)", async () => {
     await openLgTv();
-    expect(mock.log.find((entry) => entry.op === "GET /drops/{dropId}")?.authenticated).toBe(true);
+    expect(mock.log.find((entry) => entry.op === "GET /drops/{dropId}")?.authenticated).toBe(false);
     expect(ops().filter((op) => op === "GET /drops/{dropId}")).toHaveLength(1);
   });
 

@@ -5,7 +5,14 @@
 // the server: the snapshot and `you` from `useLiveDrop`, the REST user state while there is no `you` (F06 plan D1).
 // The bid locks until its 201/409 and says "Still checking" past the decision ceiling (use-bid, O26). No sheet opens
 // here (O38). The clock and the ages tick in their own components on the shared ticker.
-import { dropQuery, meQuery, walletQuery, type ApiClient, type Schemas } from "@drop/api";
+import {
+  dropMeQuery,
+  dropQuery,
+  meQuery,
+  walletQuery,
+  type ApiClient,
+  type Schemas,
+} from "@drop/api";
 import { useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
 import {
   useLiveDrop,
@@ -89,7 +96,7 @@ export function LiveRoute(deps: LiveRoomDeps) {
 }
 
 function LiveFromUrl({ api = appApi, session = appSession, topup }: LiveRoomDeps) {
-  const drop = useDropId(api, session);
+  const drop = useDropId(api);
   if (drop.kind === "resolving") return <RoomLoading />;
   if (drop.kind === "error") {
     return (
@@ -139,12 +146,23 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
   // Not read again on a return (F57): the socket holds the drop here, and the lobby ladder below reads it when REST and
   // the socket disagree.
   const drop = useQuery({
-    ...dropQuery(deps.api, dropId, signedIn),
+    ...dropQuery(deps.api, dropId),
     enabled: settled,
     ...SOCKET_OWNED_READ,
   });
-  // REST's word: SCHEDULED and not registered → the socket sends lifecycle messages only (0.13.0), no snapshot.
-  const lifecycleOnly = drop.data?.status === "SCHEDULED" && drop.data.isRegistered !== true;
+  // REST's "joined": the user's own `GET /drops/{id}/me` (the drop's read is the shared, token-less one since B31, F64),
+  // the key the room's user state reads (one call for both), held by the socket here as the drop is.
+  const mine = useQuery({
+    ...dropMeQuery(deps.api, dropId),
+    enabled: signedIn,
+    ...SOCKET_OWNED_READ,
+  });
+  /** REST's word on whether the user is in; undefined until it has answered (signed out: not in). */
+  const restJoined = signedIn ? mine.data?.isRegistered : false;
+  // REST's word: SCHEDULED and not registered → the socket sends lifecycle messages only (0.13.0), no snapshot. Until
+  // REST says joined, too (F64 review L2): a scheduled drop's room sends everyone to the waiting room, and a room sub
+  // left waiting for a snapshot that never comes would replace its socket (a ticket) on a slow `/me`.
+  const lifecycleOnly = drop.data?.status === "SCHEDULED" && restJoined !== true;
   const live = useLiveDrop(dropId, { lifecycleOnly });
   const router = useRouter();
   const { hold, onBreak } = useBidRoom(dropId, deps);
@@ -157,11 +175,18 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
   // can answer the lobby again, F12a L1); after the last wait, the error with Try again, never an endless spinner.
   // Meanwhile the room loads, never shown (rule 11).
   const lobby = notJoinedOf(live);
-  const restSaysJoined = drop.data?.isRegistered === true;
-  const notJoined = lobby && !restSaysJoined && drop.data !== undefined && !drop.isFetching;
+  const restSaysJoined = restJoined === true;
+  const notJoined =
+    lobby &&
+    restJoined === false &&
+    drop.data !== undefined &&
+    !drop.isFetching &&
+    !(signedIn && mine.isFetching);
   const askAgain = lobby && restSaysJoined;
   const resync = useLiveResync(dropId);
-  const refetchDrop = drop.refetch;
+  // REST read again on each ask: the user's own state, which says whether they are in (not the drop's status: the
+  // socket's, F64).
+  const rereadJoined = mine.refetch;
   const [asked, setAsked] = useState(0);
   // A lobby spell that ends (the room came, or REST disagrees) puts the ladder back at its start, so a later spell (a
   // reconnect answered by a lagging replica) asks at once and gets every wait again (F12f, live-clock L1). Adjusted
@@ -178,7 +203,7 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
     const last = asked === RESYNC_WAITS_MS.length;
     const step = () => {
       if (!last) {
-        if (asked > 0) void refetchDrop();
+        if (asked > 0) void rereadJoined();
         resync();
       }
       setAsked((n) => n + 1);
@@ -186,7 +211,7 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
     if (asked === 0) return step();
     const timer = setTimeout(step, RESYNC_WAITS_MS[asked - 1]);
     return () => clearTimeout(timer);
-  }, [askAgain, asked, resync, refetchDrop]);
+  }, [askAgain, asked, resync, rereadJoined]);
   const exit = hold
     ? null
     : roomExit({
@@ -212,8 +237,18 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
   // The lobby, whatever REST says or until it has: never the room (rule 11).
   if (!hold && gaveUp) return <RoomStuck onRetry={() => setAsked(0)} />;
   // The lobby waits for REST's word: a drop read that failed for good offers Try again, never a spinner (F12a L2).
-  if (!hold && lobby && drop.isError && drop.data === undefined)
-    return <RoomStuck onRetry={() => void drop.refetch()} busy={drop.isFetching} />;
+  const restFailed =
+    (drop.isError && drop.data === undefined) || (mine.isError && mine.data === undefined);
+  if (!hold && lobby && restFailed)
+    return (
+      <RoomStuck
+        onRetry={() => {
+          if (drop.isError) void drop.refetch();
+          if (mine.isError) void mine.refetch();
+        }}
+        busy={drop.isFetching || mine.isFetching}
+      />
+    );
   if (!hold && lobby) return <RoomLoading />;
   if (!shown) {
     if (live.connection === "offline") return <RoomOffline />;

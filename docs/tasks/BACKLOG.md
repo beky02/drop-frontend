@@ -115,6 +115,8 @@ before real users: F12h, after F60, F63 and F64 merge.**
 | F59 | contract-keeper, live-clock, money, spec, quality, design-match | live-clock MAJOR L1 (an older server's gate postpone ignored in the room) | `862da23b` on `task/F59-sync-0-13-34` (merged 4325b31), each proven red then green; not re-reviewed. Re-review: live-clock on the gap and resubscribe path |
 | F57b | quality, spec, money, live-clock, contract-keeper | MAJORs L1 (a retry paused while hidden), C1 (`onboarding.checklistHidden`), M1 (refunds and credits shown via the bell's count); S1 moved to F57d | `3b50966e` on `task/F57b-brave-pass` (merged cad5c704), each proven red then green; not re-reviewed. Re-review: money on the PATCH and join answers standing in for re-reads; live-clock on the return rule |
 
+| F63 | security (lead), quality, spec, contract-keeper | MAJORs Q1/C1 (a full or null localStorage counted as kept), Q2 (the smoke's kept shape) | `ee907b5f` on `task/F63-stay-signed-in` (merged c6997621), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts` (the kept token, the Web Lock, the revoke of a superseded token, telebirr never kept) |
+| F64 | contract-keeper, security, live-clock, quality, spec | MAJORs C1 (My drops' empty row), S1 (the bid log's token), L1 (Detail's re-read past the shared age) | `84832db3` on `task/F64-sync-0-13-35` (merged ccb7b322), each proven red then green; not re-reviewed. Re-review: security on which reads go token-less; live-clock on no clock from a shared answer |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -298,6 +300,12 @@ before real users: F12h, after F60, F63 and F64 merge.**
 
 ## 3. Contracts
 
+- [ ] **Request [025](../contract-requests/025-shared-copy-dropped-on-admin-change.md) (F64, proposed):** drop-backend evicts a drop's shared copies (`/drops/{id}`, by-code, the lists) when an admin or the engine changes it. drop-backend's PM agreed in principle (S–M, it crosses processes). Our client-side half is F66b item 9.
+- [ ] **Sync 0.13.36** (drop-backend 26c1eed, B26c with B25c folded in, 3 Dec 2026). Admin create only (breaking there): every
+  phase sends a `kind`, no `maxDurationS` or `minRegistrations`, `resetS` ≤ 3600, `fromS` ≤ 10800,
+  `AdminDropRow.minRegistrations` gone. **The mini-app has nothing to do** (`Phase.kind` stays required and nullable;
+  `DropDetail.maxDurationS` always null). Sync it with the next contract task, or with the admin app's first create task
+  (F11, after the owner's design). Not into F64, which is in its smoke.
 - [x] → [F64](F64/spec.md) (B31 landed as 0.13.35, drop-backend 589980a; request 024 in-contract). **Backend load and cost asks (the owner, 3 Dec 2026: "don't overload our backend… be very brave"; sent to
   drop-backend's PM).** (1) Replace the bell's 60 s `GET /me` poll: a per-user socket push of the unread count, or "on
   return, no interval", or a tiny `GET /me/badge` with an ETag. (2) ETag + 304 on `/me`, `/wallet`, `/me/drops`,
@@ -427,6 +435,21 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] Ops: drop the placeholder `https://cdn.drop.example` from `DROP_IMAGE_ORIGINS`.
 - [ ] Watch the bundle: 3.8 kB headroom under the limit. F62 must load its diagnostics only when opted in.
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
+
+### From F63 (stay signed in, merged c6997621, 3 Dec 2026)
+- [ ] C2: after a launch's 429, Try again should wait for `Retry-After`.
+- [ ] Q7: one constant for the mock preset key.
+- [ ] SEC3: `signIn` under the Web Lock too.
+- [ ] D7: log out signs other open tabs out at once (today on their next request).
+- [ ] **D5 → the owner said "Yes, allow it" (3 Dec 2026) to drop-backend's 30 s refresh grace** (the previous token
+  accepted within 30 s of its rotation while its successor is unused; a fresh pair). When drop-backend ships it: our
+  client retries once with the same old token within 30 s on a lost answer, signs out on 401, keeps the last answer.
+  Before that: a launch whose refresh answer is lost (a network drop) signs the user out and
+  removes the kept token, because the server may already have rotated it and a reuse would be refused. On 3G that costs
+  a new SMS code. Ask drop-backend whether a short grace for the previous refresh token (a common rotation pattern) is
+  acceptable, so a lost answer can be retried.
+- Plan notes for the owner: the refresh token in `localStorage` is the owner's trade-off ("Stay signed in"); a random
+  login marker is the only other thing kept.
 
 ### From F59 (sync 0.13.34, merged 4325b31, 3 Dec 2026)
 - [x] (done 3 Dec, 14:32 EAT: main 3358e10, 40 passed, none skipped, on battery with `caffeinate -i`) **One full `pnpm smoke` on main with `SMOKE_ADMIN_TOKENS`, on AC power, under `smoke.lock`.** F59's smoke wasn't
