@@ -103,6 +103,10 @@ the latch, as a person reads You're in first (72abcc2f). The money reviewer's ET
 | final `pnpm verify` (attempt 3, after merging main with F57c) | FAIL at Prettier on one test file only; fixed in c9dcea6d | the same |
 | **final `pnpm verify` (attempt 4)** | **PASS**: 1004 passed, 1 flaky (below); the size limits pass (largest 283.1 kB of 290 kB) | the same, at c9dcea6d |
 
+**Smoke: relevant** (the owner's rule, 3 Dec 2026: per task only when it touches the real-server paths). F66a touches
+the join (the double tap, the held sheet's balance, the bar's hand-over), the claim's contact number and the session gate
+and Log out; it runs once the Mac is on AC (the PM: battery under 50%).
+
 **The flaky test:** `connection-screens.spec.ts:494` "conn-wait-replaced-retrying" (en/am): 1 of 20 alone with no
 retries. A weak test, on main as it is: its last line reads the fake server's socket count once, right after the
 reloaded waiting room shows from its REST read, before the new socket has opened (`expect(...).toBeGreaterThan` with no
