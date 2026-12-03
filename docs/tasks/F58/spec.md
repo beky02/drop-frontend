@@ -1,7 +1,7 @@
 ---
 id: F58
 title: "Phone Back closes Detail's sheets (join, bid prices, share) instead of leaving Detail"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the owner, 3 Dec 2026; lane B has F54
 depends_on: []
 frames: ["V2Detail", "V2Join"]
