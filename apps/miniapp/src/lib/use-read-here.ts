@@ -19,3 +19,13 @@ export function useStaleUntilReadHere(lifetimeMs: number) {
     [openedAt, lifetimeMs],
   );
 }
+
+/**
+ * A `refetchOnMount` that reads on mount only without an answer or past the read's lifetime, not because something
+ * marked it stale (F57c D3): for a page whose socket holds the read's live fields (You're in, the waiting room) and that
+ * reads it again itself when the socket disagrees. A join marks the drop stale for Detail, not for these.
+ */
+export function readOnMountPastLifetime(lifetimeMs: number, now: () => number = Date.now) {
+  return <Q extends { state: { data: unknown; dataUpdatedAt: number } }>(query: Q) =>
+    query.state.data === undefined || now() - query.state.dataUpdatedAt > lifetimeMs;
+}

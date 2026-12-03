@@ -15,6 +15,7 @@ import { dropHref } from "../../lib/links";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { JoinedRoute } from "./joined-screen";
+import { joinMutationKey, type JoinAnswer } from "./use-join";
 
 let search = new URLSearchParams();
 const push = vi.fn();
@@ -135,6 +136,77 @@ const failing = (mock: Mock, name: Parameters<Mock["scenario"]>[0]) => {
 };
 /** Long enough for a query's two retries (1 s, then 2 s) to fail too. */
 const RETRIES_MS = 8000;
+
+/** This page load's join of `id` (Detail's 201), as the mutation cache holds it; `current`: the tapper still on screen. */
+const joinedHere = (client: QueryClient, id: string, answer: Partial<JoinAnswer>, current = true) =>
+  client.getMutationCache().build(
+    client,
+    { mutationKey: joinMutationKey(id) },
+    {
+      context: undefined,
+      data: {
+        dropId: id,
+        entryFeeSantim: 1000,
+        balanceAfterSantim: 6100,
+        registeredAt: new Date().toISOString(),
+        answeredAt: Date.now(),
+        ...answer,
+      },
+      error: null,
+      failureCount: 0,
+      failureReason: null,
+      isPaused: false,
+      status: "success",
+      variables: { as: { current: () => current, middleware: [] } },
+      submittedAt: Date.now(),
+    },
+  );
+
+describe("You're in after this page load's join (F57c D2)", () => {
+  const reads = (mock: Mock) =>
+    mock.log
+      .filter((entry) => entry.op === "GET /drops/{dropId}/me" || entry.op === "GET /wallet")
+      .map((entry) => entry.op);
+
+  it("reads nothing: You're in, the entry and the balance after it, from the join's answer", async () => {
+    const page = await open(lgTv, {
+      prepare: (mock) => joinedIn(mock, lgTv, 1500), // the server's own read would say ETB 15
+      seed: (client) =>
+        joinedHere(client, lgTv, { entryFeeSantim: 1200, balanceAfterSantim: 6100 }),
+    });
+    expect(title()).toBeInTheDocument();
+    expect(screen.getByText("Entry paid").parentElement).toHaveTextContent(/^Entry paidETB 12$/);
+    expect(screen.getByText("ETB 61")).toBeInTheDocument();
+    expect(reads(page.mock)).toEqual([]);
+  });
+
+  it("a wallet read or write newer than the join's answer wins for the balance", async () => {
+    await open(lgTv, {
+      seed: (client, mock) => {
+        joinedHere(client, lgTv, { balanceAfterSantim: 6100, answeredAt: Date.now() - 1000 });
+        client.setQueryData(queryKeys.wallet, { ...mock.db.wallet, balanceSantim: 5900 });
+      },
+    });
+    expect(title()).toBeInTheDocument();
+    expect(screen.getByText("ETB 59")).toBeInTheDocument();
+    expect(screen.queryByText("ETB 61")).toBeNull();
+  });
+
+  it("opened without it (a reload, a link): reads /drops/{id}/me and /wallet as before", async () => {
+    const page = await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
+    expect(title()).toBeInTheDocument();
+    expect(reads(page.mock).sort()).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]);
+  });
+
+  it("a join another identity tapped (a hand-over since) doesn't count: the page reads", async () => {
+    const page = await open(lgTv, {
+      prepare: (mock) => joinedIn(mock, lgTv),
+      seed: (client) => joinedHere(client, lgTv, {}, false),
+    });
+    expect(title()).toBeInTheDocument();
+    expect(reads(page.mock).sort()).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]);
+  });
+});
 
 describe("You're in (C4, F27c AC 2)", () => {
   it("the balance is a wallet read made after You're in opened, never the cached one", async () => {

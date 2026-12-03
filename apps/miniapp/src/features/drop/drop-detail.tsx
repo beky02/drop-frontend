@@ -162,7 +162,8 @@ function Detail({
     clientNow === null
       ? null
       : serverNowMs({ clientNowMs: clientNow, serverOffsetMs: live.serverOffsetMs ?? 0 });
-  const join = useJoin(drop.id, { api, session });
+  // V2 Detail moves on after a 200/201: the answer stands in, nothing re-read here (F57c D1).
+  const join = useJoin(drop.id, { api, session, leavesOnSuccess: true });
   const [refusal, setRefusal] = useState<(JoinRefusal & { nothingCharged: boolean }) | null>(null);
   /**
    * A join of this screen whose answer couldn't say (lost, or a code that may have acted): the server's re-read decides.

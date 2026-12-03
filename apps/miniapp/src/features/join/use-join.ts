@@ -14,7 +14,12 @@ import {
   keyedWriteResendDelayMs,
   resendKeyedWrite,
 } from "@drop/api";
-import { useMutation, useQueryClient, type MutateOptions } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueryClient,
+  type MutateOptions,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
@@ -86,7 +91,32 @@ export interface JoinVariables {
   attempts: { mayHaveCharged: boolean };
 }
 
-export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVariables>;
+/**
+ * A 200/201's answer, with when it landed on this phone (F57c): the wallet's write and You're in compare it with later
+ * reads (a newer one wins).
+ */
+export type JoinAnswer = Schemas["JoinResult"] & { answeredAt: number };
+
+export type JoinCallbacks = MutateOptions<JoinAnswer, Error, JoinVariables>;
+
+/** The join's mutation key: You're in finds this page load's answer for the drop by it (F57c D2). */
+export const joinMutationKey = (dropId: string) => ["join", dropId] as const;
+
+/**
+ * The server's balance after a 200/201 (`balanceAfterSantim`) written into the wallet's cache (F57c D1, the owner's
+ * "use those numbers"), stamped with the answer's time, after cancelling any older read still in flight (it can't land
+ * over it). The wallet is then marked stale: its next reader reads today's spend and the rest. Nothing is written when
+ * the wallet isn't cached (the readers read it).
+ */
+export async function writeJoinAnswer(queryClient: QueryClient, answer: JoinAnswer) {
+  await queryClient.cancelQueries({ queryKey: queryKeys.wallet, exact: true });
+  queryClient.setQueryData<Schemas["Wallet"]>(
+    queryKeys.wallet,
+    (old) => (old ? { ...old, balanceSantim: answer.balanceAfterSantim } : old),
+    { updatedAt: answer.answeredAt },
+  );
+  await queryClient.invalidateQueries({ queryKey: queryKeys.wallet, refetchType: "none" });
+}
 
 /**
  * Each action's hold on its key (F04e A7, review Q1): from its first send, token wait included, until the action is
@@ -104,6 +134,11 @@ export interface JoinDeps {
   session?: Session;
   /** Tests shorten the wait for `/me`; the app uses a minute. */
   maxWaitMs?: number;
+  /**
+   * The page moves on after a 200/201 (V2 Detail, F57c D1): its answer stands in, nothing is re-read; the wallet gets
+   * its balance and the rest is marked stale for its next reader. A refusal or an unknown outcome reads as before.
+   */
+  leavesOnSuccess?: boolean;
 }
 
 /**
@@ -156,6 +191,7 @@ export function useJoin(
     keys: allKeys = appJoinKeys,
     session = appSession,
     maxWaitMs = OWNER_MAX_WAIT_MS,
+    leavesOnSuccess = false,
   }: JoinDeps = {},
 ) {
   const acting = useActingAs(session);
@@ -165,7 +201,8 @@ export function useJoin(
   /** "Try again" waits for the last answer's `Retry-After` (F27a; F04f's row), as a deadline on both clocks. */
   const [heldUntil, setHeldUntil] = useState<Deadline | null>(null);
   const mutation = useMutation({
-    mutationFn: async ({ action, as, attempts }: JoinVariables) => {
+    mutationKey: joinMutationKey(dropId),
+    mutationFn: async ({ action, as, attempts }: JoinVariables): Promise<JoinAnswer> => {
       if (!action.owner) {
         try {
           action.owner = await ownerOf(queryClient, api, as, deadlineIn(maxWaitMs));
@@ -215,7 +252,7 @@ export function useJoin(
           : keys.openSends(dropId).join() === send; // else the next identity's send may need it
         if (ends) keys.clear(dropId);
         else keys.unmarkSent(dropId, send);
-        return joined;
+        return { ...joined, answeredAt: Date.now() };
       } catch (error) {
         const problem = toProblem(error);
         // UNKNOWN with a Retry-After is the contract's busy 503: nothing was changed.
@@ -254,17 +291,25 @@ export function useJoin(
     },
     // Fire and forget: TanStack awaits a returned promise before it reports the answer, so returning the refetches
     // would keep the button busy — and G3 or "You're in!" hidden — until they finish, retries and all (review Q1).
-    onSettled: (_data, error, { action }) => {
+    onSettled: (data, error, { action, as }) => {
       inFlight.current = false;
       letGo(action); // answered (onError let go already)
-      // What is on screen is read again at once; the rest when it next shows (F57): My drops gains the drop.
+      // A 200/201 on a page that moves on: its answer stands in (F57c D1). The tapping identity's only: a hand-over
+      // removed its cache.
+      const answered = data !== undefined && leavesOnSuccess;
+      if (answered && as.current()) void writeJoinAnswer(queryClient, data);
+      // What is on screen is read again at once; the rest when it next shows (F57): My drops gains the drop. After an
+      // answer that stands in, all of it when it next shows.
       for (const queryKey of [
-        queryKeys.wallet,
+        ...(answered ? [] : [queryKeys.wallet]),
         queryKeys.allDrops,
         queryKeys.dropAll(dropId),
         queryKeys.myDropsRoot,
       ]) {
-        void queryClient.invalidateQueries({ queryKey });
+        void queryClient.invalidateQueries({
+          queryKey,
+          refetchType: answered ? "none" : "active",
+        });
       }
       // The tick lives on `Me.entryFeeAcknowledged` (B20): read again after a ticked send, or when the server asked.
       // Otherwise `/me` is only marked stale (`onboarding.dropJoined`): its next reader reads it, not the bell now (F57).
