@@ -39,8 +39,8 @@ describe("waitLeaveFor", () => {
   });
 
   it("an end event decides before the status it may not have moved yet", () => {
-    // The funding gate's postpone (no new start): the result, which shows the refund (the owner, 28 Nov 2026).
-    expect(waitLeaveFor({ status: "SCHEDULED", end: end("postponed") }, DROP)).toBe(
+    // A drop the funding gate postponed before 0.13.34: the result, which shows its refund (the owner, 28 Nov 2026).
+    expect(waitLeaveFor({ status: "POSTPONED", end: null }, DROP)).toBe(
       "/drop/result/?code=DR-4P7ZK",
     );
     expect(waitLeaveFor({ status: "SCHEDULED", end: end("cancelled") }, DROP)).toBe(

@@ -785,14 +785,14 @@ describe("the live room from the server's state (F06a)", () => {
         );
       });
     }
-    it("the postponed event → the drop's detail", async () => {
+    it("a postpone is never an end (0.13.34, no funding gate): the room sends no one to the result or Detail", async () => {
       world();
       serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
       await open();
-      act(() => fake.push(story.postponed(3412, AT + 1)));
-      await run(0);
-      expect(navigation.replace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/drop\/\?code=[^&]+$/),
+      act(() => fake.push(story.postponed(3412, AT + 1, AT + 7200)));
+      await run(500);
+      expect(navigation.replace).not.toHaveBeenCalledWith(
+        expect.stringMatching(/^\/drop\/(result\/)?\?code=/),
       );
     });
     it("opened on a postponed drop → its detail", async () => {

@@ -141,7 +141,7 @@ export function createAppLive({
         if (you === null) refetchSoon(dropId);
       },
       onEnd: (dropId, end) => {
-        if (end.type === "cancelled" || end.type === "postponed") refetchEnded(dropId);
+        if (end.type === "cancelled") refetchEnded(dropId); // a postpone ends nothing (0.13.34)
       },
       // The session layer owns a refusal (D4): its fetch already refreshed a 401; there is no screen for a 403 yet.
       onTicketError: (problem: ApiProblem) =>

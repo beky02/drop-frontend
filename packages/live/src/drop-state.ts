@@ -61,8 +61,8 @@ export interface DropState {
   /** The `paused` event of the current pause (its `serverTime` is the pause time); null when not known (005). */
   readonly pause: Paused | null;
   /**
-   * How the drop ended: closed, cancelled, or postponed by the funding gate (0.5.0; it never starts). A V2 postpone
-   * (0.13.0, B25: `postponed` with `startAt`) ends nothing: it is `moved`.
+   * How the drop ended: closed or cancelled. A postpone ends nothing (0.13.34, B25a: no funding gate; every `postponed`
+   * is an admin's new start): it is `moved`.
    */
   readonly end: DropEnd | null;
   /**
@@ -70,7 +70,7 @@ export interface DropState {
    * latest `lobby` or `lobby.tick` (the clock and the counts). Null in the room: a snapshot replaces it.
    */
   readonly lobby: Lobby | LobbyTick | null;
-  /** The latest V2 postpone (`postponed` with `startAt`, ADR-F12): the drop stays SCHEDULED with the new start. */
+  /** The latest postpone (ADR-F12): the drop stays SCHEDULED with the new start. */
   readonly moved: Postponed | null;
   /** While resyncing: the newest bid past `snapshot.seq` whose clock and leader are shown (its row isn't yet). */
   readonly aheadSeq: number | null;
@@ -78,14 +78,20 @@ export interface DropState {
 
 export type Outcome = "applied" | "duplicate" | "gap" | "ignored";
 
-export type DropEnd = Closed | Cancelled | Postponed;
+export type DropEnd = Closed | Cancelled;
 
 /** The statuses each kind of end leaves a drop in: a snapshot keeps the end it agrees with. */
 const END_STATUSES: Record<DropEnd["type"], ReadonlySet<Snapshot["status"]>> = {
   closed: new Set(["CLOSED", "AWARDED", "NO_WINNER"]),
   cancelled: new Set(["CANCELLED"]),
-  postponed: new Set(["POSTPONED"]),
 };
+
+/**
+ * A postpone's new start (0.13.34 requires it). An older server's funding-gate postpone has none: not this contract's
+ * message, so it is ignored (never an end, never a start the drop hasn't got); REST still says what the drop is.
+ */
+const newStartOf = (message: Postponed) =>
+  typeof message.startAt === "string" ? message.startAt : null;
 
 export function emptyState(dropId: string): DropState {
   return {
@@ -324,17 +330,12 @@ export function applyMessage(
       return applied({ ...state, snapshot: { ...base, status: "CLOSED" }, end: message });
     case "cancelled":
       return applied({ ...state, snapshot: { ...base, status: "CANCELLED" }, end: message });
-    case "postponed":
-      // V2 (0.13.0, B25, ADR-F12): a new start; the drop stays SCHEDULED, entries carry over, nothing ends.
-      if (message.startAt !== undefined) {
-        return applied({
-          ...state,
-          snapshot: { ...base, startAt: message.startAt },
-          moved: message,
-        });
-      }
-      // Before B25 (the server's funding gate): every entry fee is back and the drop never starts.
-      return applied({ ...state, snapshot: { ...base, status: "POSTPONED" }, end: message });
+    case "postponed": {
+      // A new start (ADR-F12; 0.13.34: always): the drop stays SCHEDULED, entries carry over, nothing ends.
+      const startAt = newStartOf(message);
+      if (startAt === null) return result(state, "ignored");
+      return applied({ ...state, snapshot: { ...base, startAt }, moved: message });
+    }
     default:
       return result(state, "ignored");
   }
@@ -354,9 +355,9 @@ function outsideRoom(
     case "cancelled":
       return applied({ ...state, end: message });
     case "postponed":
-      return message.startAt !== undefined
-        ? applied({ ...state, moved: message })
-        : applied({ ...state, end: message });
+      return newStartOf(message) === null
+        ? result(state, "ignored")
+        : applied({ ...state, moved: message });
     case "paused":
       if (lobby === null) return result(state, "ignored");
       return applied({

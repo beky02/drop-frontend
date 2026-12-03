@@ -224,12 +224,12 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(calls(second.refetch, times, OTHER)).toEqual([0]);
   });
 
-  it("a postponed drop refetches at once too (review Q4)", async () => {
+  it("a postpone ends nothing (0.13.34, no funding gate): no ended refetch, the drop stays SCHEDULED with its new start", async () => {
     const { live, refetch } = setup();
     const at: number[] = [];
     const start = Date.now();
     refetch.mockImplementation(() => at.push(Date.now() - start));
-    // Before the start (the funding gate runs at T−30 min): a scheduled drop, then postponed.
+    // Before the start: a scheduled drop, then an admin moves it two hours on.
     const upcoming = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() + 1_800_000 });
     const scheduled = {
       ...upcoming.snapshot(0, 0),
@@ -249,14 +249,16 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
         {
           afterMs: 100,
           do: "send",
-          messages: [{ ...upcoming.postponed(0, 0), serverTime: scheduled.serverTime }],
+          messages: [{ ...upcoming.postponed(0, 0, 7200), serverTime: scheduled.serverTime }],
         },
       ],
     });
     const view = follow(live);
     await run(1000);
-    expect(view().status).toBe("POSTPONED");
-    expect(calls(refetch, at, DROP)).toEqual([0, 100]);
+    expect(view().status).toBe("SCHEDULED");
+    expect(view().end).toBeNull();
+    // The snapshot's own refetch only (005): no second one at once for an end that didn't happen.
+    expect(calls(refetch, at, DROP)).toEqual([0]);
   });
 
   it("a cancelled drop known only from a snapshot (its event lost to a resync) refetches at once, you or not (review S1)", async () => {

@@ -386,6 +386,24 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     );
   });
 
+  it("a drop the funding gate postponed (before 0.13.34): as a cancel, its chip and what came back, never lost (F59)", async () => {
+    await open("tab=finished", (mock) => {
+      delete mock.db.myDrops[won];
+      delete mock.db.myDrops[lost];
+      const gated = FIXTURE_IDS.cancelled;
+      mock.db.drops[gated]!.status = "POSTPONED";
+      mock.db.myDrops[gated] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+      mock.db.results[gated]!.refundedSantim = 1000;
+    });
+    expect(screen.getByText("Cancelled · refunded")).toBeInTheDocument();
+    expect(screen.queryByText(/^Lost/)).toBeNull();
+  });
+
   it("the pending lines stay out: a cancel with no bids and a no-winner row show their chip alone", async () => {
     await open("tab=finished", (mock) => {
       delete mock.db.myDrops[won];

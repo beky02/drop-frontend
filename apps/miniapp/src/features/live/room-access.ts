@@ -7,7 +7,7 @@ import { dropHref } from "../../lib/links";
 export interface RoomAccessInput {
   /** The drop's status: the socket's, else REST's (a lifecycle-only sub has no snapshot); null until either says. */
   readonly status: Snapshot["status"] | null;
-  /** An end event on the socket (`closed`, `cancelled`, `postponed`), else null. */
+  /** An end event on the socket (`closed`, `cancelled`; 0.13.34: a postpone ends nothing), else null. */
   readonly end: DropEnd["type"] | null;
   /** The server answered as to someone who hasn't paid: the lobby, or (before B21) a snapshot not registered. */
   readonly notJoined: boolean;
@@ -27,7 +27,8 @@ export function roomExit({
   drop,
 }: RoomAccessInput): string | null {
   if (end === "closed" || end === "cancelled") return dropHref("/drop/result", drop);
-  if (end === "postponed" || status === "POSTPONED") return dropHref("/drop", drop);
+  // A drop the funding gate postponed before 0.13.34: its Detail (it never starts).
+  if (status === "POSTPONED") return dropHref("/drop", drop);
   if (status !== null && OVER.has(status)) return dropHref("/drop/result", drop);
   if (status === "SCHEDULED") return dropHref("/drop/wait", drop);
   if (notJoined) {

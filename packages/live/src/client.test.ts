@@ -71,6 +71,14 @@ function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0) {
   return { fake, client, story, snapshots };
 }
 
+/** A `postponed` as the funding gate sent it before 0.13.34 (no new start): no longer the contract's. */
+function gatePostpone(message: object) {
+  const old = { ...message } as Record<string, unknown>;
+  delete old.startAt;
+  delete old.postponedFromStartAt;
+  return old as never;
+}
+
 /** Follow a drop; every view the client publishes is kept with the client time it came at. */
 function follow(client: LiveClient, dropId = DROP) {
   const views: { at: number; view: LiveDrop }[] = [];
@@ -965,7 +973,7 @@ describe("F05b — what the app hears from the client", () => {
     expect(drop.view.you?.seq).toBe(3416);
   });
 
-  it("onEnd fires once for a cancelled or postponed drop, and not again on a repeat", async () => {
+  it("onEnd fires once for a cancelled drop, not again on a repeat; a postpone ends nothing (0.13.34, no funding gate)", async () => {
     const fake = createFakeLive();
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
     const ends: [string, string][] = [];
@@ -977,7 +985,7 @@ describe("F05b — what the app hears from the client", () => {
       onEnd: (dropId, end) => ends.push([dropId, end.type]),
     });
     clients.push(listening);
-    // Before the start (the funding gate runs at T−30 min): nothing has run yet.
+    // Before the start: an admin moves it (0.13.34: every postpone is a new start).
     const upcoming = liveStory({ dropId: OTHER, startedAtMs: fake.serverNow() + 1_800_000 });
     const scheduled = {
       ...upcoming.snapshot(0, 0),
@@ -989,7 +997,7 @@ describe("F05b — what the app hears from the client", () => {
       resetS: null,
       nextPhaseAt: null,
     };
-    const postponed = { ...upcoming.postponed(0, 0), serverTime: scheduled.serverTime };
+    const postponed = { ...upcoming.postponed(0, 0, 86_400), serverTime: scheduled.serverTime };
     fake.play({
       name: "cancelled",
       dropId: DROP,
@@ -1010,11 +1018,9 @@ describe("F05b — what the app hears from the client", () => {
     const other = follow(listening, OTHER);
     await run(1000);
     expect(drop.view.status).toBe("CANCELLED");
-    expect(other.view.status).toBe("POSTPONED");
-    expect(ends).toEqual([
-      [DROP, "cancelled"],
-      [OTHER, "postponed"],
-    ]);
+    expect(other.view.status).toBe("SCHEDULED");
+    expect(other.view.end).toBeNull();
+    expect(ends).toEqual([[DROP, "cancelled"]]);
   });
 
   it("onTicketError gets each refused ticket's problem, never a network failure", async () => {
@@ -1824,7 +1830,7 @@ describe("contract 0.13 (F23)", () => {
     expect(client.view(DROP).end).toBeNull();
   });
 
-  it("postponed with a new start moves the room's start and ends nothing; without one (before B25) it ends the drop", async () => {
+  it("postponed moves the room's start and ends nothing; an older server's without a start is ignored (0.13.34)", async () => {
     const { fake, client, story } = setup();
     fake.play({
       name: "moved",
@@ -1850,12 +1856,19 @@ describe("contract 0.13 (F23)", () => {
       name: "funding-gate",
       dropId: DROP,
       subReplies: [{ messages: [old.story.scheduled(-1800)] }],
-      steps: [{ afterMs: 500, do: "send", messages: [old.story.postponed(0, -1799)] }],
+      steps: [
+        {
+          afterMs: 500,
+          do: "send",
+          messages: [gatePostpone(old.story.postponed(0, -1799, 86_400))],
+        },
+      ],
     });
-    const ended = follow(old.client);
+    const ignored = follow(old.client);
     await run(1500);
-    expect(ended.view.status).toBe("POSTPONED");
-    expect(ended.view.end).toMatchObject({ type: "postponed" });
+    expect(ignored.view.status).toBe("SCHEDULED");
+    expect(ignored.view.end).toBeNull();
+    expect(ignored.view.snapshot?.startAt).toBe(old.story.at(0));
   });
 
   it("a paused room reads the clock's time left from the pause's remainingMs", async () => {

@@ -84,8 +84,8 @@ export interface LiveClientOptions {
    */
   onSnapshot?: (dropId: string, snapshot: Snapshot, you: You | null) => void;
   /**
-   * A drop ended: `closed`, `cancelled` or `postponed` applied, once per end (not again on a repeat). On a cancelled
-   * or postponed drop the money moved and no `you` follows: refetch the user's state (contract 0.5.0).
+   * A drop ended: `closed` or `cancelled` applied, once per end (not again on a repeat). On a cancelled drop the money
+   * moved and no `you` follows: refetch the user's state (contract 0.5.0). A postpone ends nothing (0.13.34).
    */
   onEnd?: (dropId: string, end: DropEnd) => void;
   /**
