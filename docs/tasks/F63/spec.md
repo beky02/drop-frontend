@@ -23,6 +23,11 @@ owns:
   - apps/miniapp/src/lib/README.md
   - e2e/session.spec.ts
   - packages/api/src/mocks/areas/auth/handlers.ts # a new page's mock refreshes a kept token
+  # at the review (spec-verifier S2): the mock's option, the test harness, the config README
+  - packages/api/src/mocks/{index,respond,browser}.ts
+  - packages/api/src/mocks/areas/areas.test.ts
+  - apps/miniapp/src/test/app.ts
+  - packages/config/README.md
 ---
 # F63 — Stay signed in between launches
 

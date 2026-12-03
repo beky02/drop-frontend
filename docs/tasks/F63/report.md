@@ -36,3 +36,50 @@
 | `pnpm build` + `pnpm size` | PASS: the largest route 286.94 kB gzipped (limit 290; +0.7 kB) |
 | `pnpm build:mock` + e2e (auth-stay, session, auth, welcome, me, connection-room, acceptance, smoke) | PASS, 212 |
 | `pnpm contract:sync --check` | drift: drop-backend main has 0.13.35 (B31); F63 needs nothing from it, a sync is its own task |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 a new page signed in after one refresh, no SMS; logout → signed out; a 401 → signed out, token gone | MET | `e2e/auth-stay.spec.ts` (Home signed in after one `POST /auth/refresh 200`, no `/auth/otp`; logout; the refused refresh sent and the token gone) |
+| 2 rotation; two tabs never reuse a token; nothing else in localStorage; logout clears it | MET (D3, D4 readings for the PM) | `session.test.ts` F63 block (19 tests) |
+| 3 the smoke: a new page in the same context stays signed in | see "Real-backend smoke" | |
+| 4 verify green, no BLOCKER/MAJOR | see "Final gate" | Q1 and Q2 (MAJOR) fixed in ee907b5f |
+
+## Review findings
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality (contract C1) | MAJOR | a null or refusing localStorage dropped the copy's refresh token: signed out at the first 401 | fixed in ee907b5f: kept only when the write worked; red first |
+| Q2 | quality | MAJOR | the smoke's F12e rival page left its kept token in the context; the run account's page would sign in as the rival | fixed in ee907b5f: `signedIn` seeds the copy and the kept token together per tab |
+| SEC1 | security (lead) | MINOR | a live build's telebirr sign-in (phase 2) treated as kept: signed out at its first 401, lost on reload; a bridge sign-in could inherit a phone login | fixed in ee907b5f: `adopt` takes an explicit keep, the bridge's is none; red first |
+| SEC2 | security | MINOR | without Web Locks tabs could still send one token twice; the pre-F63 migration ran outside the lock | fixed in ee907b5f: no lock, nothing kept; no migration (a pre-F63 copy stays in its tab); red first |
+| SEC3 | security | MINOR | `signIn` and a refresh's answer can race across tabs | partly fixed in ee907b5f (an answer arriving after someone signed in is revoked, never written over their token); `signIn` under the lock: follow-up |
+| SEC4 | security | MINOR | the lint exception covered all of `api.ts` | fixed in ee907b5f: one disabled line |
+| C2 | contract | MINOR | Try again after a launch's 429/503 ignores Retry-After | follow-up (the token is safe: each early retry is answered "not used") |
+| C3 | contract | MINOR | no tests for 429/503 or a lost answer at launch, or a 429 after a 401 | fixed in ee907b5f: three tests (the restore's red shown) |
+| C4 | contract | MINOR | another login in the slot: this tab's token left alive | fixed in ee907b5f: revoked; the test asserts it |
+| C5 | contract | MINOR | the browser mock can't know an earlier page's used tokens | noted in the handler's comment |
+| C6 | contract (security, quality notes) | MINOR | start reads the slot outside the lock during another tab's refresh | fixed in ee907b5f: one wait on the lock before reading the tab as signed out |
+| Q3/Q4 | quality | MINOR | the reload test couldn't catch a stale send; the two-tabs test not exact | fixed in ee907b5f |
+| Q5/S6 | quality, spec | MINOR | auth-stay: Home not checked; the 401 test didn't check the refresh was sent | fixed in ee907b5f |
+| Q6 | quality | MINOR | `restore`'s comment on the wrong function | fixed (rewritten) |
+| Q7 | quality | MINOR | the mock preset key repeated in `api.ts` | follow-up (a constants module both import) |
+| Q8 | quality (spec S3) | MINOR | `e2e/session.spec.ts`'s title wrong for phase 1 | fixed: it says inside telebirr; phase 1 is auth-stay's |
+| S1 | spec | MINOR | D4's reading of AC 2 not listed for the PM | fixed: plan "For the PM" |
+| S2 | spec | MINOR | files outside owns | owns extended |
+| S4 | spec | MINOR | README's F63 row | the PM's table (lane mode) |
+| S5 | spec | MINOR | report sections; a red for the logout test | fixed: this report; the logout test asserts this tab's own request |
+| S7 | spec | MINOR | TDD §2.1 not cited | fixed in plan D1 |
+
+Notes: `navigator.locks.request` has no timeout (a suspended tab holding it would stall others' refreshes); Safari's
+ITP may cap script storage at 7 days; F02e — a reload whose copy's login isn't the kept one launch-refreshes as the kept
+login (a new identity, never mixed). None changed here.
+
+## Gaps
+- Not re-reviewed (MAJOR/MINOR fixes): ee907b5f.
+- The kept token's behaviour inside a real telebirr WebView (phase 2) and on a phone without Web Locks is reasoned and
+  unit-tested, not tried on a device.
+- The smoke (AC 3) and the final gate are below.
+
+## Contract requests
+None.
+

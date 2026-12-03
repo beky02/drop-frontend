@@ -11,8 +11,9 @@ a refresh token is sent once and never again, the identity hand-over (F02e), and
 
 ## Doc conflicts and decisions
 - **D1, where the token lives.** "Never localStorage" was F02b's plan-gate decision (F02a's security review), written
-  into `session.ts`, `lib/README.md`, the lint config and `e2e/session.spec.ts`; no TDD, ADR, CLAUDE.md or design-spec
-  rule says so, and a static export can't set an httpOnly cookie. The owner's "Stay signed in" (3 Dec 2026), with the
+  into `session.ts`, `lib/README.md`, the lint config and `e2e/session.spec.ts`; no ADR, CLAUDE.md or design-spec rule
+  says so. TDD §2.1 ("an httpOnly cookie where the WebView supports it, otherwise in memory"; a 7-day refresh token)
+  describes the telebirr flow, where F63 keeps nothing (D6); a static export can't set an httpOnly cookie. The owner's "Stay signed in" (3 Dec 2026), with the
   spec's security note (any script on the origin can read `localStorage`; the CSP allows only `'self'` and hashed
   inline scripts; a shared phone stays signed in until Log out), reverses it for the refresh token only. Named for the
   PM as the owner's explicit trade-off.
@@ -41,7 +42,15 @@ a refresh token is sent once and never again, the identity hand-over (F02e), and
   for `lib/session.ts` and `lib/api.ts`), `apps/miniapp/src/lib/README.md`, `e2e/session.spec.ts` (its "never
   localStorage" test), and the mock's `POST /auth/refresh` (`packages/api/src/mocks/areas/auth/handlers.ts`: a new
   page's fresh mock answers 401 to a kept token, so AC 1 can't pass without it).
-- **D9, the smoke** (AC 3) waits for the PM's go (drop-backend's migration window, 3 Dec).
+- **D9, the smoke** (AC 3) waited for the PM's go (drop-backend's migration window, 3 Dec), released at 14:29Z.
+- **D10, at the review** (security SEC1/SEC2, quality Q1, contract C1): "kept" is a property of the session — its
+  login, set only when the kept write worked (a full or null `localStorage` leaves the session in the tab, as before
+  F63), only for a phone sign-in or a launch (a telebirr session never), and only where `navigator.locks` exists (no
+  lock: nothing kept). A pre-F63 tab copy restores in its tab rather than migrating. The mock build's session follows
+  the tab's outside-telebirr preset (phase 1), and the browser mock honours a token from an earlier page load.
+- **For the PM:** D1 (the owner's trade-off), D3 (AC 2's "nothing else" includes the random login marker), D4 (AC 2's
+  "one refresh" read as "each token sent once": a second tab sends the rotated one; the access token isn't shared), D5
+  (offline / no answer at launch), D7 (other tabs sign out at their next refresh).
 
 ## Design
 - `lib/session.ts`: `SessionOptions.keep?: () => Storage | undefined` (where the refresh token is kept, unused inside
@@ -57,7 +66,14 @@ None new: a returning user sees Home signed in instead of signed out. The sign-i
 
 ## Files
 - `apps/miniapp/src/lib/session.ts`, `session.test.ts`: the kept token, the lock, the launch refresh.
-- `apps/miniapp/src/lib/api.ts`: `localStorage` and `navigator.locks` wired in.
+- `apps/miniapp/src/lib/api.ts`: `localStorage` and `navigator.locks` wired in; the mock build's session follows the
+  outside-telebirr preset.
+- `apps/miniapp/src/test/app.ts`: `bootApp` takes `keep` and `lock` (none by default: no test keeps by accident).
+- `packages/api/src/mocks/{index,respond,browser}.ts`, `areas/auth/handlers.ts`, `areas/areas.test.ts`: the browser
+  mock's `earlierPages`.
+- `packages/config/eslint.mjs` + `README.md`, `apps/miniapp/src/lib/README.md`: the "never localStorage" rule's
+  wording; one disabled line in `api.ts`.
+- `e2e/session.spec.ts`: its title (inside telebirr).
 - `e2e/auth-stay.spec.ts` (new): AC 1 in the mock build.
 - `e2e/live-backend.smoke.ts`: AC 3, one step.
 - `docs/tasks/F63/**`.
