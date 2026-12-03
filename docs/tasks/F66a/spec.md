@@ -1,7 +1,7 @@
 ---
 id: F66a
 title: "F66's first half: the QA fixes (log out, the double-tapped join, the claim's own number, the ETB 0 chip, the waiting room offline) and F60's kept pieces (the gate's fail-closed paths)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # split from F66 at its plan (3 Dec 2026): F66 measured 6–7 h, past its own ~6 h split line
 depends_on: [F63]
 frames: ["V2Auth", "V2Join", "V2Waiting", "E1Confirm", "E3Status", "V2MyDrops"]
@@ -17,6 +17,8 @@ owns:
   - apps/miniapp/src/lib/back.tsx
   - apps/miniapp/src/lib/{session-gate,back}.test.tsx
   - apps/miniapp/src/features/drop/** # the join's double tap (drop-detail.tsx and its tests)
+  - apps/miniapp/src/features/join/joined-screen.tsx # You're in's hand-over ignores a touch as it appears (the double tap's second, where Pay was); lane B's F57c also lists this file
+  - apps/miniapp/src/features/join/joined-screen.test.tsx
   - apps/miniapp/src/features/claim/**
   - apps/miniapp/src/features/my-drops/**
   - apps/miniapp/src/features/wait/** # the offline sign (a new component and a few render lines; lane B's F57c also edits wait-screen.tsx)

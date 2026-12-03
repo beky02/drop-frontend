@@ -22,7 +22,7 @@ import {
 import { remainingMs, serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useLiveDrop, type LiveDrop } from "@drop/live";
-import { CheckIcon, ShareIcon, States, useNow } from "@drop/ui";
+import { CheckIcon, ShareIcon, States, TAP_LATCH_MS, useNow } from "@drop/ui";
 import {
   Button,
   CloseIcon,
@@ -65,7 +65,19 @@ const SOON = new Set<Schemas["DropStatus"]>(["SCHEDULED", "DRAFT"]);
  * the drop page"). The waiting room's fallback (`/me/drops/`) stays for a visit with nothing behind it.
  */
 function HandOverLink({ href, ...props }: KitLinkProps) {
-  return <Link href={href} replace {...props} />;
+  // A touch that lands as You're in appears — a double-tapped Pay's second touch, where Pay was — is no tap on this
+  // button: for the kit's tap latch after it shows, a tap here does nothing (F66a, QA2: You're in was skipped).
+  const shownAt = useRef(Date.now());
+  return (
+    <Link
+      href={href}
+      replace
+      {...props}
+      onClick={(event) => {
+        if (Date.now() - shownAt.current < TAP_LATCH_MS) event.preventDefault();
+      }}
+    />
+  );
 }
 
 /** The route: the drop from the URL (`?code=`; an old `?id=` link is sent on to it, F41), read inside `<Suspense>` (static export). */

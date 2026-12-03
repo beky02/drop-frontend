@@ -174,9 +174,11 @@ test("a double-tapped Pay: You're in once, one registration; Back lands on Detai
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
   const pay = sheet.getByRole("button", { name: /ETB/ }).last();
+  await expect(pay).toBeEnabled();
   const box = (await pay.boundingBox())!;
-  // Two touches at the same spot, as a finger's double tap: the second lands after the first has been answered.
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // Two touches at the same spot, as a finger's double tap: the first once Pay can take it (the locator waits for
+  // that), the second 120 ms later, after the first has been answered, on whatever is under the finger then.
+  await pay.click();
   await page.waitForTimeout(120);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await at(page, "/drop/joined/");

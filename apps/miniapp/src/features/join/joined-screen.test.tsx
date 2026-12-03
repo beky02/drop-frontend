@@ -7,7 +7,7 @@ import { queryKeys, type Schemas } from "@drop/api";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { messages as joinCopy } from "@drop/i18n/messages/join";
 import { createMockTelebirr } from "@drop/telebirr/mock";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, screen } from "@testing-library/react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,6 +166,18 @@ describe("You're in (C4, F27c AC 2)", () => {
     expect(toWaiting).toHaveAttribute("data-replace");
     // The other way on stays a push (not in the owner's ask).
     expect(screen.getByRole("link", { name: /other drops/i })).not.toHaveAttribute("data-replace");
+  });
+
+  it("a touch as You're in appears (a double-tapped Pay's second, where Pay was) doesn't hand over; a tap after it does (F66a, QA2)", async () => {
+    await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
+    const toWaiting = screen.getByRole("link", { name: "Go to waiting room" });
+    const early = createEvent.click(toWaiting);
+    fireEvent(toWaiting, early);
+    expect(early.defaultPrevented).toBe(true);
+    await run(600);
+    const later = createEvent.click(toWaiting);
+    fireEvent(toWaiting, later);
+    expect(later.defaultPrevented).toBe(false);
   });
 
   it("entry paid is the server's (`entryPaidSantim`), not the drop's fee", async () => {
