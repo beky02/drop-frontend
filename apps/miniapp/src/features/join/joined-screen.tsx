@@ -8,6 +8,8 @@
 // the server's clock (core-ts and the pong offset, rule 4). A player the server doesn't list as joined goes back to
 // Detail; a drop that started goes to the room (plan D3).
 import {
+  DROP_ME_STALE_MS,
+  WALLET_STALE_MS,
   dropMeQuery,
   dropQuery,
   meQuery,
@@ -41,6 +43,7 @@ import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
+import { useStaleUntilReadHere } from "../../lib/use-read-here";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { shareLinkFor } from "../share/share-link";
 import { ShareSheet } from "../share/share-sheet";
@@ -137,9 +140,12 @@ function JoinedScreen({
   const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
   const drop = useQuery({ ...dropQuery(api, id, signedIn), enabled: settled });
-  // Read again on every open (plan D2): the cache's copy may be from before the join.
-  const mine = useQuery({ ...dropMeQuery(api, id), enabled: signedIn, refetchOnMount: "always" });
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, refetchOnMount: "always" });
+  // Read again on every open (plan D2): the cache's copy may be from before the join. Their lifetimes count only from an
+  // answer read here (F57), so a session that settles after the page opened still reads them.
+  const mineStale = useStaleUntilReadHere(DROP_ME_STALE_MS);
+  const walletStale = useStaleUntilReadHere(WALLET_STALE_MS);
+  const mine = useQuery({ ...dropMeQuery(api, id), enabled: signedIn, staleTime: mineStale });
+  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, staleTime: walletStale });
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
   // The drop's lifecycle for the server's now (the pong) and its start, pause, end or move.
   const live = useLiveDrop(signedIn ? id : null, { lifecycleOnly: true });

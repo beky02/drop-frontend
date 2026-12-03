@@ -294,8 +294,9 @@ describe("A4: pay the entry fee", () => {
     const before = mock.log.length;
     fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
     const joined = await dialog("You're in!");
+    // My drops gains the drop and `/me` its onboarding (F57: a lifetime no longer re-reads them on the next screen).
     expect(invalidatedKeys(invalidate)).toEqual(
-      expect.arrayContaining([["wallet"], ["drops"], ["drop", lgTv]]),
+      expect.arrayContaining([["wallet"], ["drops"], ["drop", lgTv], ["myDrops"], ["me"]]),
     );
     await waitFor(() =>
       expect(mock.log.slice(before + 1).map((entry) => entry.op)).toEqual(

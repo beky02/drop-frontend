@@ -1535,9 +1535,9 @@ test("F49: Home's and Drops' live cards on drop-backend — cut off, every live 
 // move must land 30 minutes or more away; `make seed-drop MINUTES=45` adds one), never the soon one the cancel step
 // takes: joined by API, then two dev admins move its start five minutes later. The gateway sends the move (`postponed`
 // with `startAt`, read on the account's own socket); its waiting room, open in the room's context, shows the moved
-// banner and counts to the new start with no reload; the balance doesn't move; then Home's card, Detail's bar, My drops'
+// banner and counts to the new start with no reload; the balance doesn't move; then the Drops tab's card, Detail's bar, My drops'
 // row and H3's DROP_POSTPONED row say it moved (the approved §8 lines).
-test("F54: a postponed drop on drop-backend — two admins move a joined drop's start; the gateway's move, the waiting room's banner and new countdown with no reload; Home's card, Detail's bar, My drops and H3's DROP_POSTPONED row", async ({
+test("F54: a postponed drop on drop-backend — two admins move a joined drop's start; the gateway's move, the waiting room's banner and new countdown with no reload; the Drops tab's card, Detail's bar, My drops and H3's DROP_POSTPONED row", async ({
   page,
   request,
 }) => {
@@ -1685,9 +1685,16 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
   await signedIn(page);
   const name = drop.product.name;
   const carries = /Moved to .+ · your entry carries over and isn't refunded/;
-  await page.goto("/");
+  // Its card where every upcoming drop is listed (the Drops tab's Starting soon, F52): Home shows only the soonest few,
+  // and other runs' drops on a shared drop-backend can fill them (F57's full run, 3 Dec). By its own link, not the name
+  // every seed drop shares.
+  await page.goto("/drops/");
+  const soon = page.getByRole("region", { name: new RegExp(`^${copy.drops.soon}`) });
   await expect(
-    page.getByRole("article").filter({ hasText: name }).filter({ hasText: carries }).first(),
+    soon
+      .getByRole("article")
+      .filter({ has: page.locator(`a[href*="code=${drop.code}"]`) })
+      .filter({ hasText: carries }),
   ).toBeVisible({ timeout: 15_000 });
   await page.goto(`/drop/?code=${drop.code}`);
   await expect(page.getByText(carries).first()).toBeVisible({ timeout: 15_000 }); // the bar's note
@@ -1706,7 +1713,7 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
     }),
   ).toHaveCount(1, { timeout: 15_000 });
   console.log(
-    `F54 postpone: ${drop.code} moved by two admins from ${firstStart} to ${newStart} — the gateway's postponed with both starts, the waiting room's banner and countdown with no reload, the balance unchanged; Home, Detail, My drops and H3 say it moved`,
+    `F54 postpone: ${drop.code} moved by two admins from ${firstStart} to ${newStart} — the gateway's postponed with both starts, the waiting room's banner and countdown with no reload, the balance unchanged; the Drops tab, Detail, My drops and H3 say it moved`,
   );
 });
 

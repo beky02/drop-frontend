@@ -6,6 +6,8 @@
 // live room, replaced without a reload; an end or a postpone without a new start → the result (its refund); not
 // registered → Detail. A V2 postpone (`moved`, B25) keeps the user here with the new countdown and the moved banner.
 import {
+  DROP_ME_STALE_MS,
+  WALLET_STALE_MS,
   dropMeQuery,
   dropQuery,
   meQuery,
@@ -37,9 +39,11 @@ import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import { reloadPage } from "../../lib/reload";
+import { SOCKET_OWNED_READ } from "../../lib/live";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useRetryWhenOnline } from "../../lib/use-retry-when-online";
+import { useStaleUntilReadHere } from "../../lib/use-read-here";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
@@ -155,10 +159,30 @@ function WaitGate({
   const router = useRouter();
   const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
-  const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
-  const dropMe = useQuery({ ...dropMeQuery(api, dropId), enabled: signedIn });
+  // Not read again on a return (F57): the socket holds the drop here, and the effects below read it on a change.
+  const drop = useQuery({
+    ...dropQuery(api, dropId, signedIn),
+    enabled: settled,
+    ...SOCKET_OWNED_READ,
+  });
+  // Both read on opening, whatever the cache holds: REST's word counts only once it answered for this page (money M1
+  // below), so their lifetimes (F57) count only from an answer read here. Not on a return: the socket's `you` owns the
+  // user's state while the waiting room follows the drop, and the live store reads REST when no `you` comes.
+  const dropMeHereStale = useStaleUntilReadHere(DROP_ME_STALE_MS);
+  const walletHereStale = useStaleUntilReadHere(WALLET_STALE_MS);
+  const dropMe = useQuery({
+    ...dropMeQuery(api, dropId),
+    enabled: signedIn,
+    staleTime: dropMeHereStale,
+    ...SOCKET_OWNED_READ,
+  });
   // The wallet goes out with the drop's read, not after it (perf P3); useRoomUser reads it from the cache.
-  useQuery({ ...walletQuery(api), enabled: signedIn });
+  useQuery({
+    ...walletQuery(api),
+    enabled: signedIn,
+    staleTime: walletHereStale,
+    ...SOCKET_OWNED_READ,
+  });
   // REST says SCHEDULED and not registered: that `sub` gets lifecycle messages only (0.13.0), no snapshot to wait for.
   const dropMeHere = useAnsweredHere(queryKeys.dropMe(dropId));
   const lifecycleOnly =

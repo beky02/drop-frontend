@@ -152,7 +152,9 @@ function Detail({
   const config = useConfig(api);
   const running = drop.status === "LIVE" || drop.status === "PAUSED";
   // The lobby (a running drop, design-spec §2.7) or its lifecycle (a scheduled one), for the clock and the server's now.
-  const live = useLiveDrop(signedIn ? drop.id : null, { lifecycleOnly: !running });
+  // A drop in a final status has nothing left to follow: no socket, no ticket (F57, the audit's finding 4).
+  const follows = signedIn && (running || drop.status === "SCHEDULED");
+  const live = useLiveDrop(follows ? drop.id : null, { lifecycleOnly: !running });
   // The bar and the dates switch on the second (the clocks in the stage read their own 250 ms tick, review L3); the
   // server's now via core-ts (rule 4). Before the first pong (or signed out: no socket) the phone's clock.
   const clientNow = useNow(1000);

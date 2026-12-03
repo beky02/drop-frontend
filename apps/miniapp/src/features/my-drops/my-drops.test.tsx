@@ -3,7 +3,7 @@
 // (the owner, 28 Nov 2026). Paging keeps the tab. A finished row reads the server's status before "won" (a FORFEITED
 // win has no Claim, plan D4). F30d (0.13.24): live mode lists the route's rows; the photo is `imageSmall ?? image`; a
 // LIVE row whose clock ran out says "result coming", never Bid back; the list reloads from the first page on focus.
-import type { ApiClient } from "@drop/api";
+import { MY_DROPS_STALE_MS, type ApiClient } from "@drop/api";
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { focusManager } from "@tanstack/react-query";
@@ -449,7 +449,7 @@ describe("My drops, pages and live mode (F30b AC 3)", () => {
     expect(page.mock.log.filter((entry) => entry.op === "GET /me/drops")).toHaveLength(1);
   });
 
-  it("back on the page (focus): the tab is read again from its first page, then the next with the fresh cursor", async () => {
+  it("back on the page (focus) past its 30 s lifetime: the tab is read again from its first page, then the next with the fresh cursor; within it, nothing (F57)", async () => {
     const queries: unknown[] = [];
     await open(
       "tab=active",
@@ -482,11 +482,17 @@ describe("My drops, pages and live mode (F30b AC 3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     await run(300);
     expect(queries).toHaveLength(2); // two pages loaded
-    const before = queries.length;
+    // A return within the lifetime reads nothing (F57: the contract's "reload when you need it exact", not every focus).
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
+    await run(300);
+    expect(queries).toHaveLength(2);
+    act(() => focusManager.setFocused(false));
+    await run(MY_DROPS_STALE_MS);
+    const before = queries.length;
+    act(() => focusManager.setFocused(true));
     await run(300);
     const again = queries.slice(before) as { tab: string; cursor?: string }[];
     expect(again[0]).toEqual({ tab: "active" }); // the first page: no cursor

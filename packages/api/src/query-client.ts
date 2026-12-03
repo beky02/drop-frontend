@@ -3,6 +3,14 @@ import type { QueryClientConfig } from "@tanstack/react-query";
 import { shouldRetryQuery } from "./retry";
 
 /**
+ * A read without a lifetime of its own counts as fresh this long (F57): a return to the app, a remount or a reconnect
+ * within it reads nothing. Every read names its own lifetime in its options (F57's refresh policy); this is the floor.
+ */
+export const DEFAULT_STALE_MS = 10_000;
+
+/**
+ * - Queries count as fresh for `DEFAULT_STALE_MS` unless their options say otherwise (F57): TanStack's focus, mount
+ *   and reconnect refetches stay on and read only a stale query. The app's own writes invalidate what they change.
  * - Queries retry only a network failure or a 5xx (shouldRetryQuery); a coded answer is final.
  * - `networkMode: "always"`: TanStack's default ("online") pauses queries and mutations while the browser
  *   says it is offline, so a screen would sit on its skeleton instead of G3, and a locked bid or join would
@@ -15,7 +23,7 @@ import { shouldRetryQuery } from "./retry";
 export function queryClientConfig(): QueryClientConfig {
   return {
     defaultOptions: {
-      queries: { retry: shouldRetryQuery, networkMode: "always" },
+      queries: { retry: shouldRetryQuery, networkMode: "always", staleTime: DEFAULT_STALE_MS },
       mutations: { networkMode: "always" },
     },
   };

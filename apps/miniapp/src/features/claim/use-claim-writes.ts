@@ -54,10 +54,11 @@ export function useClaimWrites({
 }) {
   const acting = useActingAs(session);
   const queryClient = useQueryClient();
-  const reread = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: queryKeys.award(dropId) }),
-    [queryClient, dropId],
-  );
+  const reread = useCallback(() => {
+    // `Me.pendingClaim` follows the claim (Me's prize button): marked stale for its next reader, not read here (F57).
+    void queryClient.invalidateQueries({ queryKey: queryKeys.me, refetchType: "none" });
+    return queryClient.invalidateQueries({ queryKey: queryKeys.award(dropId) });
+  }, [queryClient, dropId]);
   /**
    * The open claim action whose outcome is unknown: its details, its key, and the status it was sent from. A read
    * showing another status settles it (F09 review Q1): the next tap is a new action. Another number or name is another
