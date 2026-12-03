@@ -33,14 +33,14 @@
 | unit + lint + types + golden + i18n | `pnpm check` | PASS |
 | e2e (area) | `playwright test --project=static e2e/{home,detail,drops,wait-room,my-drops,notifications}.spec.ts` (mock build) | PASS, 186 |
 | live build, size | `pnpm build`, `pnpm size` | PASS; the largest route 284.61 kB |
-| smoke | the postpone step on drop-backend | pending: the Mac is on battery (the PM told) |
+| smoke, full | `make seed-drop`, `make seed-drop MINUTES=45`; `DROP_PORT_BASE=4173 SMOKE_ADMIN_TOKENS=… pnpm smoke` (no `--grep-invert`), drop-backend c9de52b+ (0.13.32), on AC power, after merging main c15d33f | **40 passed, none skipped**, F54's step among them |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | done | `contracts/VERSION` 0.13.32; `pnpm contract:sync --check` clean; `pnpm check` PASS |
 | 2 | done | a test per reader and per `postponed` form, each red with its reader broken (Tests proven); the moved screens in en and am |
-| 3 | pending | the smoke's postpone step: written, compiles; waits for the Mac on power |
+| 3 | done | "F54 postpone: DR-89VWN moved by two admins from 06:17:32.809Z to 06:22:32.809Z — the gateway's postponed with both starts, the waiting room's banner and countdown with no reload, the balance unchanged; Home, Detail, My drops and H3 say it moved" (the full run, 40 passed) |
 | 4 | pending | the final `pnpm verify`; the panel ran: contract-keeper, money, live-clock, quality, spec, design-match (Review findings) |
 
 ## Tests proven
@@ -95,8 +95,8 @@ design-match FAIL (D1).
 - The smoke's README: `make seed-drop MINUTES=45` beside the usual seed, for F54's postpone step.
 
 ## Gaps
-- The smoke step hasn't run yet: the Mac is on battery (drop-backend freezes if it sleeps). The review fixes after the
-  panel (a615172) weren't re-reviewed.
+- The review fixes after the panel (a615172) weren't re-reviewed; the smoke's rewritten step passed on drop-backend,
+  and each tightened test was red with its reader broken.
 - `drop-state.test.ts` lacks direct cases for the `startAt` form and for the no-`startAt` form outside the room; that
   file isn't in F54's `owns`. `client.test.ts` covers both forms in the room (proven red).
 - Detail's and You're in's re-read on a live move (`drop-detail.tsx`, `joined-screen.tsx`) are untested.
