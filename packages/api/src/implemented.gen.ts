@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.31) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.32) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -8,9 +8,7 @@
  */
 export const NOT_IMPLEMENTED = {
   /** An operation: `GET /drops/{dropId}/bids`. */
-  operations: {
-    "POST /admin/drops/{dropId}/postpone": "B25",
-  },
+  operations: {},
   /** A response: `GET /drops/{dropId}/bids 401`, or a component one: `#/components/responses/Name`. */
   responses: {},
   /** A request body: `POST /drops/{dropId}/registrations body`. */
@@ -27,28 +25,19 @@ export const NOT_IMPLEMENTED = {
    * `POST /awards/{dropId}/claim body.recipientName`, `GET /path 200.field`.
    */
   properties: {
-    "AdminApproval.startAt": "B25",
-    "AdminDropRow.postponedFromStartAt": "B25",
     "AdminPhase.kind": "B26c",
-    "DropSummary.postponedFromStartAt": "B25",
   },
   /**
    * An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,
    * `GET /wallet/ledger?group.VALUE`.
    */
-  values: {
-    "AdminApproval.action.postpone": "B25",
-    "Notification.type.DROP_POSTPONED": "B25",
-  },
+  values: {},
   /** A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`. */
   wsMessages: {},
   /** A WS `$defs` entry that isn't a message: `ws:lobbyFields`. */
   wsDefs: {},
   /** A WS property: `ws:snapshot.maxBids`, `ws:snapshot.phase.kind`. */
-  wsProperties: {
-    "ws:postponed.postponedFromStartAt": "B25",
-    "ws:postponed.startAt": "B25",
-  },
+  wsProperties: {},
   /** A WS enum value: `ws:phase.kind.VALUE`. */
   wsValues: {},
 } as const;
@@ -63,7 +52,7 @@ export const PENDING = [
   },
   {
     at: "AdminDropCreate",
-    task: "B25",
+    task: "B25a",
     change: "no T−30 rule for registration (no funding gate)",
   },
   {
@@ -73,12 +62,12 @@ export const PENDING = [
   },
   {
     at: "AdminDropCreate.minRegistrations",
-    task: "B25",
+    task: "B25c",
     change: "removed: admin create refuses minRegistrations",
   },
   {
     at: "AdminDropRow.minRegistrations",
-    task: "B25",
+    task: "B25c",
     change: "no longer sent",
   },
   {
@@ -88,24 +77,19 @@ export const PENDING = [
   },
   {
     at: "DropStatus",
-    task: "B25",
-    change: "POSTPONED is no longer produced: a postponed drop stays SCHEDULED",
+    task: "B25a",
+    change: "POSTPONED is no longer produced: the funding gate goes",
   },
   {
     at: "GET /drops",
-    task: "B25",
-    change: "a postponed drop stays SCHEDULED (upcoming); POSTPONED is no longer produced",
-  },
-  {
-    at: "MyDropRow.postponedFromStartAt",
-    task: "B25",
-    change: "set for a drop an admin postponed",
+    task: "B25a",
+    change: "POSTPONED is no longer produced (no funding gate)",
   },
   {
     at: "POST /admin/drops/{dropId}/{action}",
-    task: "B25",
+    task: "B25a",
     change:
-      "publish no longer waits for a funding gate (start at least 30 minutes away stays B25's call)",
+      "publish no longer waits for a funding gate (start at least 30 minutes away stays B25a's call)",
   },
   {
     at: "Winner.deliveryPhotoUrl",
@@ -120,8 +104,8 @@ export const PENDING = [
   },
   {
     at: "ws:postponed",
-    task: "B25",
-    change: "no longer ends the drop: a new start, entries carried over",
+    task: "B25a",
+    change: "the funding gate goes: every postponed message has startAt and postponedFromStartAt",
   },
 ] as const;
 

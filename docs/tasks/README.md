@@ -36,10 +36,11 @@ is finished** (the owner, 29 Nov 2026).
   a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
   offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
   Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **Stopped (the owner, 1 Dec 2026: "after merging lets stop any sessions"):** both lanes stand down after F56's merge.
-  **F54 is not merged**: its code is done on `task/F54-sync-0-13-32` (3a1e2e8, lane B's worktree), waiting for its smoke step
-  and final verify with the Mac on power. Resume it first next time.
-  (drop-backend B25: postponed drops; the last task the mini-app's screens waited for; M ~2 h). Next contract: drop-backend B25 (postpone; the owner's policy question at its plan).
+- **3 Dec 2026:** the owner resumed the lanes. **F54 merged** into local main 22bd61c (contract 0.13.32; the full smoke 40
+  passed, none skipped, with the two-admin postpone on drop-backend); its review fixes are not re-reviewed. Lane A has
+  **F58** (phone Back closes Detail's sheets; the waiting room's Back after a join). **F57** (API calls only when needed)
+  is ready for lane B on the owner's word. drop-backend: 0.13.33 (admin only) is out, 0.13.34 (B25a) is in flight; one
+  sync after it.
 - **Staging walk-through (the owner and the PM, 2 Dec 2026):** the join flow and a live drop work on Vercel + Render
   (after the owner set `DROP_WS_ORIGIN` to the gateway and restarted it). The owner: "api should be called when it is
   necessary" across the whole app → [F57](F57/spec.md) (151 calls in 13 minutes for one live drop), after F54. Two small
@@ -485,7 +486,7 @@ Owner's notes:
 | [F51](F51/spec.md) | Sync 0.13.31 (drop-backend B23b): the player's own bid receipts from the server (lane A, after F48b and F50) | V2BidLog, V2Help, V2MyDrops | F48b, F50 | done |
 | [F52](F52/spec.md) | Real-backend coverage: every screen drop-backend serves but no smoke step proves yet (the integration audit's list) (lane B) | many | F49 | done |
 | [F12g](F12g/spec.md) | The third combined re-review: BACKLOG §1's rows after F12f (F12f's own, F43 to F52), before real users (lane A) | — | F52 | done |
-| [F54](F54/spec.md) | Sync 0.13.32 (drop-backend B25 part 1): postponed drops on the server — "Moved to …", the waiting room's new countdown, DROP_POSTPONED (lane B) | V2Home, V2Detail, V2Join, V2Waiting, V2MyDrops, V2Notifications | F52 | todo |
+| [F54](F54/spec.md) | Sync 0.13.32 (drop-backend B25 part 1): postponed drops on the server — "Moved to …", the waiting room's new countdown, DROP_POSTPONED (lane B) | V2Home, V2Detail, V2Join, V2Waiting, V2MyDrops, V2Notifications | F52 | done |
 | [F55](F55/spec.md) | Live room and Help clean-up: a 4409 on a dropped socket ignored, the room's "over" off the shared ticker, Help's fresh receipts (lane A) | V2Live, V2Help | F12g | done |
 | [F56](F56/spec.md) | The mini-app's staging deploy on Vercel: a generated vercel.json (per-page CSP, headers, /d/<code> to the API), the release build, the checks (lane A, after F55) | — | F55 | done |
 | [F57](F57/spec.md) | API calls only when needed, across the whole mini-app: a lifetime for every read, one refresh per event, a call budget per journey (the owner's call after the staging walk-through; after F54) | — | F54 | todo |

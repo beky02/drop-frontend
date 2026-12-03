@@ -174,3 +174,45 @@ describe("the Drops tab (F26b)", () => {
     );
   });
 });
+
+// F54 (0.13.32, B25): a drop an admin moved stays upcoming with its first start in `postponedFromStartAt`; its card says
+// where it moved, with the carry-over for someone who joined (the approved §8 lines).
+describe("a moved drop's card (0.13.32, B25; F54)", () => {
+  const moveTv = (mock: ReturnType<typeof createMockApi>) => {
+    const tv = mock.db.drops[FIXTURE_IDS.lgTv]!;
+    tv.postponedFromStartAt = new Date(Date.parse(tv.startAt) - 86_400_000).toISOString();
+  };
+  const tvCard = () =>
+    screen
+      .getAllByRole("article")
+      .find((card) => within(card).queryByRole("heading", { name: /LG 55" TV/ }))!;
+
+  it("joined: Moved to its new time, and the entry carries over (dropCard.moved)", async () => {
+    await openDrops((mock) => {
+      moveTv(mock);
+      mock.db.myDrops[FIXTURE_IDS.lgTv] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+    });
+    expect(text(tvCard())).toMatch(/Moved to .+ · your entry carries over and isn't refunded/);
+    expect(text(tvCard())).not.toMatch(/Starts in/);
+  });
+
+  it("not joined: Moved to its new time only (dropCard.movedOpen)", async () => {
+    await openDrops((mock) => {
+      moveTv(mock);
+      delete mock.db.myDrops[FIXTURE_IDS.lgTv]; // not joined in the fixture either: said for the reader
+    });
+    expect(text(tvCard())).toMatch(/Moved to /);
+    expect(text(tvCard())).not.toMatch(/carries over|Starts in/);
+  });
+
+  it("not moved (null): Starts in, and no Moved line", async () => {
+    await openDrops();
+    expect(text(tvCard())).toMatch(/Starts in/);
+    expect(text(tvCard())).not.toMatch(/Moved/);
+  });
+});
