@@ -47,7 +47,17 @@ export const dropsPart = {
 } satisfies QueryPart;
 
 /** How long a tab's list counts as fresh: a quick app switch or Back doesn't refetch three tabs on 3G (perf P1). */
-export const DROPS_STALE_MS = 30_000;
+export const DROPS_STALE_MS = 60_000;
+
+/**
+ * A drop's lifetime (F57b, the owner's stance: "a drop's static part 10 min"): its product, terms and times change
+ * rarely; its live fields come from the socket where a screen follows the drop, and Detail reads it again when the
+ * socket disagrees (a start, an end, a move). A join invalidates it.
+ */
+export const DROP_STALE_MS = 10 * 60_000;
+
+/** A result's lifetime: an ended result only changes when its prize is delivered or forfeited (its screen polls). */
+export const RESULT_STALE_MS = 30_000;
 
 /** The most pages one list is read to (200 drops): a server that keeps answering a cursor can't loop the app. */
 const MAX_DROP_PAGES = 10;
@@ -110,7 +120,7 @@ export function dropQuery(api: ApiClient, id: string, signedIn: boolean) {
   return queryOptions({
     queryKey: keys.drop(id, signedIn),
     // Coming back from telebirr's sheet or the share sheet doesn't refetch it on 3G (perf P2); a join invalidates it.
-    staleTime: DROPS_STALE_MS,
+    staleTime: DROP_STALE_MS,
     queryFn: ({ signal }) =>
       unwrap(
         api.GET("/drops/{dropId}", {
@@ -126,12 +136,12 @@ export function dropQuery(api: ApiClient, id: string, signedIn: boolean) {
  * D1–D4's result (`GET /drops/{dropId}/result`): the status, the winner's handle, the total bids, the cancel reason and,
  * with a session, the caller's part (`mine`, `refundedSantim`). `signedIn` must say whether `api` sends a bearer token
  * now; enable it once the session has settled. With `signedIn: false` the request never carries a token (`asSpectator`,
- * F02e). Fresh for {@link DROPS_STALE_MS}: an ended result only changes when its prize is delivered or forfeited.
+ * F02e). Fresh for {@link RESULT_STALE_MS}.
  */
 export function resultQuery(api: ApiClient, id: string, signedIn: boolean) {
   return queryOptions({
     queryKey: keys.result(id, signedIn),
-    staleTime: DROPS_STALE_MS,
+    staleTime: RESULT_STALE_MS,
     // `null`: the drop isn't over, so there is no result yet (409 INVALID_STATE, contract 0.12.0). Every other
     // refusal stays an error.
     queryFn: ({ signal }) =>

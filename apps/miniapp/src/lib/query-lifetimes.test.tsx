@@ -1,8 +1,10 @@
-// F57 AC 2: a read goes to the server only when its answer may have changed. A return to the app within a read's
-// lifetime reads nothing; past it, only the reads whose lifetime has run out (docs/tasks/F57/plan.md, the refresh
-// policy): `/wallet` and the bell's `/me` after 10 s, the drop lists after 30 s, `/config` and `/winners` after 60 s.
-// A screen mounted again within the lifetime (the tab bar) reads nothing either. On the app's own wiring: its
-// QueryClient (the shared defaults), the shell's bell, the live store, the shared mock API under fake timers.
+// F57 AC 2 and F57b AC 2: a read goes to the server only when its answer may have changed. A return to the app after
+// less than 30 s away reads nothing (F57b's return rule); after that, only the reads whose lifetime has run out
+// (docs/tasks/F57b/plan.md): the bell's `/me` past 10 s, the drop lists past 60 s, `/me` and `/wallet` past 5 min,
+// `/winners` past 10 min, and `/config` never on a return by itself. A screen mounted again within the lifetime (the
+// tab bar) reads nothing either. On the app's own wiring: its QueryClient (the shared defaults and the return rule's
+// focus listener), the shell's bell, the live store, the shared mock API under fake timers; the page hidden and shown
+// as the browser does (`document.visibilityState` and its event).
 import {
   configQuery,
   dropsQuery,
@@ -46,6 +48,7 @@ beforeEach(() => {
   mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
 });
 afterEach(() => {
+  setVisibility("visible");
   focusManager.setFocused(undefined);
   vi.useRealTimers();
 });
@@ -73,38 +76,48 @@ async function open() {
   return app;
 }
 
+/** The page hidden or shown, as the browser says it (TanStack and the return rule listen on `window`). */
+function setVisibility(state: "hidden" | "visible") {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
 /** Away from the app for `ms`, then back (the page hidden, then visible). */
 async function awayFor(ms: number) {
-  act(() => focusManager.setFocused(false));
+  setVisibility("hidden");
   await run(ms);
-  act(() => focusManager.setFocused(true));
+  setVisibility("visible");
   await run(300);
 }
 
-describe("each read's lifetime (F57 AC 2)", () => {
-  it("a return within the lifetime reads nothing", async () => {
-    await open();
-    const from = mock.log.length;
-    await awayFor(5_000);
-    expect(readsSince(from)).toEqual([]);
-  });
-
-  it("past it, only the stale reads: after 20 s the wallet and the bell's /me, not the lists, /winners or /config", async () => {
+describe("each read's lifetime and the return rule (F57 AC 2, F57b AC 2)", () => {
+  it("a return after less than 30 s away reads nothing, whatever is past its lifetime (the bell's 10 s)", async () => {
     await open();
     const from = mock.log.length;
     await awayFor(20_000);
-    expect(readsSince(from)).toEqual(["GET /me", "GET /wallet"]);
+    expect(readsSince(from)).toEqual([]);
   });
 
-  it("past 30 s the drop lists too; past 60 s /config and /winners as well", async () => {
+  it("a return after 40 s reads only what is past its lifetime: the bell's /me, not the wallet, the lists, /winners or /config", async () => {
+    await open();
+    const from = mock.log.length;
+    await awayFor(40_000);
+    expect(readsSince(from)).toEqual(["GET /me"]);
+  });
+
+  it("past 60 s the drop lists too; past 5 min /me's and the wallet's; /config never on a return, /winners at 10 min", async () => {
     await open();
     let from = mock.log.length;
-    await awayFor(31_000);
+    await awayFor(61_000);
+    expect(readsSince(from)).toEqual(["GET /drops", "GET /drops", "GET /me"]);
+    from = mock.log.length;
+    await awayFor(301_000);
     expect(readsSince(from)).toEqual(["GET /drops", "GET /drops", "GET /me", "GET /wallet"]);
     from = mock.log.length;
-    await awayFor(61_000);
+    await awayFor(301_000); // over 10 min since /winners and /config were read
     expect(readsSince(from)).toEqual([
-      "GET /config",
       "GET /drops",
       "GET /drops",
       "GET /me",

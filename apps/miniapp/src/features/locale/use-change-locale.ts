@@ -9,6 +9,8 @@ import {
   type IdempotencyKey,
   keyedWriteResendDelayMs,
   resendAfterWait,
+  PREFERENCES_SCOPE,
+  writeSavedPreferences,
 } from "@drop/api";
 import { localeStore, toAppLocale, type Locale, type LocaleStore } from "@drop/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -57,15 +59,18 @@ export function useChangeLocale({
       ),
     // One change at a time: a quick second choice waits for the first to settle, so the server's last write is the
     // user's last tap (review Q5/L6).
-    scope: { id: "me-locale" },
+    scope: PREFERENCES_SCOPE,
     // A short 429 or the busy 503 goes again once with the same key after its Retry-After, as Me's switches (F41, F42).
     retry: resendAfterWait,
     retryDelay: keyedWriteResendDelayMs,
     onSuccess: (preferences, { as, key }) => {
       if (as.current() && latest.current === key) store.setLocale(toAppLocale(preferences.locale));
     },
-    onSettled: (_answer, _error, { key }) => {
-      if (latest.current === key) void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    // The answer is the saved preferences: written into `/me`; anything else reads it again (F57b).
+    onSettled: (saved, error, { key, as }) => {
+      if (latest.current !== key || !as.current()) return;
+      if (saved && !error) void writeSavedPreferences(queryClient, saved);
+      else void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     },
   });
   const { mutate } = mutation;

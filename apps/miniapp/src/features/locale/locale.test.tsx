@@ -90,6 +90,8 @@ const meAnswered = (times = 1) =>
     expect(mock.log.filter((e) => e.op === "GET /me" && e.status === 200)).toHaveLength(times),
   );
 const patches = () => mock.log.filter((e) => e.op === "PATCH /me/preferences");
+/** The `/me` reads answered so far. */
+const meReads = () => mock.log.filter((e) => e.op === "GET /me" && e.status === 200).length;
 
 describe("the locale from /me", () => {
   it("the server's locale wins over the cache once /me answers", async () => {
@@ -134,7 +136,9 @@ describe("changing the locale (AC 5)", () => {
     expect(patch?.body).toEqual({ locale: "en" });
     expect(isIdempotencyKey(patch?.idempotencyKey)).toBe(true);
     expect(cache.getItem(LOCALE_STORAGE_KEY)).toBe("en");
-    await meAnswered(2); // /me is invalidated, never patched
+    // The answer is the saved preferences: written into /me, not read again (F57b, the owner's "use those numbers").
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(meReads()).toBe(1);
   });
 
   it("each change is a new action with a new key", async () => {
@@ -182,7 +186,8 @@ describe("changing the locale (AC 5)", () => {
     expect(heading()).toBe("ሊጠናቀቅ ነው…"); // the earlier answer didn't put English back
     act(() => gates[1]!());
     await waitFor(() => expect(patches()).toHaveLength(2));
-    await meAnswered(2);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(meReads()).toBe(1); // the last answer is written into /me (F57b): no read
     expect(heading()).toBe("ሊጠናቀቅ ነው…");
     expect(patches().map((entry) => (entry.body as { locale: string }).locale)).toEqual([
       "en",
@@ -230,7 +235,7 @@ describe("changing the locale (AC 5)", () => {
 
     await open({ storage });
     expect(heading()).toBe("Almost there…");
-    await meAnswered(3);
+    await meAnswered(2); // the first page load's, then this one's (the PATCH's answer was written, not read: F57b)
     expect(heading()).toBe("Almost there…");
     expect(mock.log.filter((e) => e.op === "POST /auth/telebirr")).toHaveLength(1);
   });
@@ -262,8 +267,8 @@ describe("before consent (plan C3)", () => {
     await waitFor(() => expect(patches()).toHaveLength(1));
     expect(patches()[0]?.body).toEqual({ locale: "en" });
     await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
-    await meAnswered(2);
     await settle(app);
+    expect(meReads()).toBe(1); // the PATCH's answer is written into /me (F57b)
     expect(heading()).toBe("Almost there…");
     expect(sentPaths(app).filter((path) => path === "/me/preferences")).toHaveLength(1);
   });
@@ -389,8 +394,8 @@ describe("English is the default (ADR-F08)", () => {
 
     act(() => app.session.markConsented());
     await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
-    await meAnswered(2);
     await settle(app);
+    expect(meReads()).toBe(1); // the PATCH's answer is written into /me (F57b)
     expect(heading()).toBe("Almost there…");
     expect(patches()).toHaveLength(1);
   });
@@ -445,7 +450,8 @@ describe("English is the default (ADR-F08)", () => {
 
     act(() => app.session.markConsented());
     await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
-    await meAnswered(2);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(meReads()).toBe(1); // the PATCH's answer is written into /me (F57b)
   });
 });
 
@@ -461,27 +467,28 @@ describe("outside telebirr (plan C4)", () => {
 
 describe("the server's answer, not the request (AC 5)", () => {
   it("the screen follows the locale the PATCH answer carries", async () => {
-    let releaseMe!: () => void;
-    const meHeld = new Promise<void>((resolve) => (releaseMe = resolve));
     let patched = false;
-    const { app } = await open({
-      // The server answers `om` to a request for `en`; /me after it is held so only the answer can decide.
+    const { queryClient } = await open({
+      // The server answers `om` to a request for `en`: only the answer decides (no /me is read after it, F57b).
       answer: (path, request) => {
         if (path !== "/me/preferences") return undefined;
         patched = true;
         void request;
         return Response.json({ ...mock.db.me.preferences, locale: "om" });
       },
-      delay: (path) => (patched && path === "/me" ? meHeld : undefined),
     });
     await meAnswered();
     fireEvent.click(screen.getByRole("button", { name: "en" }));
     await waitFor(() => expect(patched).toBe(true));
-    await waitFor(() => expect(sentPaths(app).filter((p) => p === "/me")).toHaveLength(2));
+    // The answer is written into /me: its saved locale, not the request's (F57b, the owner's "use those numbers").
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData<{ preferences: { locale: string } }>(queryKeys.me)?.preferences
+          .locale,
+      ).toBe("om"),
+    );
     expect(heading()).toBe("ሊጠናቀቅ ነው…");
-    releaseMe();
-    await meAnswered(2); // the held /me finishes inside this test
-    expect(heading()).toBe("ሊጠናቀቅ ነው…");
+    expect(meReads()).toBe(1);
   });
 });
 

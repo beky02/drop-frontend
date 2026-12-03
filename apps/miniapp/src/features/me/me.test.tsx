@@ -135,6 +135,16 @@ describe("Me (F30a)", () => {
     expect(isIdempotencyKey(sent[0]?.idempotencyKey)).toBe(true);
   });
 
+  it("a switch costs the PATCH alone: its answer, the saved preferences, shows; /me isn't read again (F57b)", async () => {
+    const { mock } = await openMe();
+    const from = mock.log.length;
+    act(() => toggle("Drop alerts").click());
+    await waitFor(() => expect(toggle("Drop alerts")).toHaveAttribute("aria-checked", "true"));
+    expect(toggle("Drop alerts")).not.toHaveAttribute("aria-busy");
+    await new Promise((resolve) => setTimeout(resolve, 50)); // anything the answer would start
+    expect(mock.log.slice(from).map((entry) => entry.op)).toEqual(["PATCH /me/preferences"]);
+  });
+
   // F41: a preference is a keyed write too; the busy answer (503 INTERNAL + Retry-After) goes again once with its key.
   it("a busy 503 on a switch goes again once after its Retry-After, with the same key, and lands (F41)", async () => {
     const { mock } = await openMe({

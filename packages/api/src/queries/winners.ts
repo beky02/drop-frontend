@@ -12,8 +12,8 @@ const keys = {
   winnersPages: (q: string) => ["winnersPages", q, false] as const,
 };
 
-/** The winners' lifetime (F57): a new winner comes when a drop is won, and nothing the app writes changes the list. */
-export const WINNERS_STALE_MS = 60_000;
+/** The winners' lifetime (F57b: 10 min): a new winner comes when a drop is won; nothing the app writes changes it. */
+export const WINNERS_STALE_MS = 10 * 60_000;
 
 /** `winners`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). The list is public. */
 export const winnersPart = {

@@ -13,6 +13,8 @@ import {
   type IdempotencyKey,
   keyedWriteResendDelayMs,
   resendAfterWait,
+  PREFERENCES_SCOPE,
+  writeSavedPreferences,
 } from "@drop/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
@@ -66,10 +68,11 @@ export function useHideChecklist({ api = appApi, session = appSession }: HomeDep
     // A short 429 or the busy 503 goes again once with the same key after its Retry-After, as Me's switches (F41, F42).
     retry: resendAfterWait,
     retryDelay: keyedWriteResendDelayMs,
-    onSuccess: () => {
+    scope: PREFERENCES_SCOPE,
+    onSuccess: (saved, { as }) => {
       key.current = null;
-      // Not awaited: the card goes on the 200, not after `/me`'s refetch (review Q5).
-      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      // The answer is the saved preferences: written into `/me`, not read again (F57b); the card goes on the 200.
+      if (as.current()) void writeSavedPreferences(queryClient, saved);
     },
     onError: (error) => {
       // A definite refusal: the next tap is a new action with a new key (review Q6). No answer, a 429 or the busy 503

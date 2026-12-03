@@ -1,5 +1,5 @@
 // The `me` area's reads (`/me…`, F22a's path rule): the user's own profile and drops, and the preferences write.
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { Middleware } from "openapi-fetch";
 import type { ApiClient } from "../client";
 import { idempotencyHeader, type IdempotencyKey } from "../idempotency";
@@ -27,16 +27,17 @@ export const mePart = { keys, spectatorRoots: [] } satisfies QueryPart;
 export const ME_REFETCH_MS = 60_000;
 
 /**
- * How long `/me` counts as fresh for a screen (F57): the bell's own cadence. A screen change doesn't read it again; the
- * app's writes that change it invalidate it, and the bell keeps it current.
+ * How long `/me` counts as fresh for a screen (F57b, the owner's stance: 5 min). It changes through the user's own
+ * writes, which invalidate it or write their answer into it, and the bell (every 60 s, and on a return) keeps its
+ * unread count current.
  */
-export const ME_STALE_MS = ME_REFETCH_MS;
+export const ME_STALE_MS = 5 * 60_000;
 
 /** The bell's lifetime (F57): a return to the app reads `/me` again once its copy is older than this. */
 export const ME_FOCUS_STALE_MS = 10_000;
 
-/** My drops' lifetime (F57): the drop lists' 30 s; the app's joins, bids and live ends invalidate it. */
-export const MY_DROPS_STALE_MS = 30_000;
+/** My drops' lifetime (F57b: 2 min); the app's joins, bids and live ends invalidate it. */
+export const MY_DROPS_STALE_MS = 2 * 60_000;
 
 /**
  * The bell's refetch policy (F32a; `GET /me/notifications`: "refetch on focus and every 60 s", no live updates in phase
@@ -112,6 +113,25 @@ export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
       readMyDrops(api, { tab, ...(pageParam === null ? {} : { cursor: pageParam }) }, signal),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+}
+
+/** One mutation scope for every preferences `PATCH`: they go one at a time, so their answers land in order (F57b). */
+export const PREFERENCES_SCOPE = { id: "me-preferences" } as const;
+
+/**
+ * A preferences `PATCH`'s answer is the saved preferences (the contract): written into `/me`'s cache in place of reading
+ * `/me` again (F57b, the owner's "use those numbers"). A `/me` read in flight is cancelled first, so an answer from
+ * before the write can't land over it. Nothing else of `/me` changes. Only the tapping identity's answer: the caller
+ * checks that it is still the one on screen (a hand-over removed its cache).
+ */
+export async function writeSavedPreferences(
+  queryClient: QueryClient,
+  preferences: components["schemas"]["Preferences"],
+) {
+  await queryClient.cancelQueries({ queryKey: keys.me, exact: true });
+  queryClient.setQueryData<components["schemas"]["Me"]>(keys.me, (me) =>
+    me ? { ...me, preferences } : me,
+  );
 }
 
 /**
