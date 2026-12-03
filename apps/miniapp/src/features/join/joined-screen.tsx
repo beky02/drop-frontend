@@ -184,9 +184,12 @@ function JoinedScreen({
     enabled: signedIn && answer === null,
     staleTime: mineStale,
   });
+  // The balance is read too after an answer that may be the server's stored one (a resend's, a kept key's): its
+  // balance is from then (review M1).
+  const balanceFromAnswer = answer !== null && !answer.mayBeReplay;
   const wallet = useQuery({
     ...walletQuery(api),
-    enabled: signedIn && answer === null,
+    enabled: signedIn && !balanceFromAnswer,
     staleTime: walletStale,
   });
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
@@ -196,18 +199,20 @@ function JoinedScreen({
   const joinedHere = useAnsweredHere(mine, queryKeys.dropMe(id));
   // The balance waits for its own read; a failed one offers Try again, never the cached balance (review M1, Q2).
   const balanceHere = useAnsweredHere(wallet, queryKeys.wallet);
-  // After this page load's join: in, with its entry (for ALREADY_JOINED, the existing registration's), and the balance
-  // after it, or a newer one (the join's own write into the wallet, a later read or write: F57c D2).
+  // After this page load's join: in, with its entry (for ALREADY_JOINED, the existing registration's; the same in a
+  // stored answer), and the balance after it, or a newer one (the join's own write into the wallet, a later read or
+  // write: F57c D2); after a possible replay, the balance read here (review M1).
   const joined = answer
     ? { isRegistered: true, entryPaidSantim: answer.entryFeeSantim }
     : joinedHere;
-  const balanceSantim = answer
-    ? wallet.data && wallet.dataUpdatedAt >= answer.answeredAt
-      ? wallet.data.balanceSantim
-      : answer.balanceAfterSantim
-    : (balanceHere?.balanceSantim ?? null);
+  const balanceSantim =
+    answer !== null && balanceFromAnswer
+      ? wallet.data && wallet.dataUpdatedAt >= answer.answeredAt
+        ? wallet.data.balanceSantim
+        : answer.balanceAfterSantim
+      : (balanceHere?.balanceSantim ?? null);
   const balanceFailed =
-    answer === null && balanceHere === null && wallet.isError && !wallet.isFetching;
+    !balanceFromAnswer && balanceHere === null && wallet.isError && !wallet.isFetching;
   // The socket's word first (the server's own, as the waiting room reads it): a start the drop's re-read hasn't caught
   // up with still goes to the room (review L2).
   const status = live.status ?? drop.data?.status ?? null;

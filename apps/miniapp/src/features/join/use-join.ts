@@ -81,6 +81,11 @@ export interface JoinVariables {
      * server records it since 0.13.18, B20b).
      */
     acknowledge: boolean;
+    /**
+     * The key was made at this tap: nothing was sent with it before (no kept key, no join still open). A kept key's
+     * 200/201 may be the server's stored answer, whose `balanceAfterSantim` is from then (F57c review M1).
+     */
+    fresh: boolean;
   };
   /** Whose tap it was: every resend and "Try again" is sent as that identity, or not at all (F04c K1). */
   as: Acting;
@@ -93,9 +98,12 @@ export interface JoinVariables {
 
 /**
  * A 200/201's answer, with when it landed on this phone (F57c): the wallet's write and You're in compare it with later
- * reads (a newer one wins).
+ * reads (a newer one wins). `mayBeReplay`: an earlier send of this key may have reached the server (a resend, Try
+ * again, a kept key), so this may be its stored answer and its balance from then (the contract: a retry with the key
+ * "returns this stored response again"). Then the balance is read, never taken from it (review M1); "joined" and the
+ * entry (the registration's own) still hold.
  */
-export type JoinAnswer = Schemas["JoinResult"] & { answeredAt: number };
+export type JoinAnswer = Schemas["JoinResult"] & { answeredAt: number; mayBeReplay: boolean };
 
 export type JoinCallbacks = MutateOptions<JoinAnswer, Error, JoinVariables>;
 
@@ -181,8 +189,9 @@ export function keepsJoinKey(error: unknown): boolean {
  *   when this send's mark is gone because a 200/201 ended the join meanwhile, a 403 `FORBIDDEN`, a FLAG_OFF or a 404
  *   reads as unknown. While one is open a refusal keeps the key. A 200/201 of the identity on screen ends them all; a
  *   previous identity's ends the key only if no other send is open.
- * - Whatever the answer, the wallet, every list and this drop are refetched (never patched): the balance, "Joined" and
- *   the count on screen are the server's — also after an unknown outcome, when it may have charged.
+ * - Whatever the answer, the wallet, every list and this drop are refetched: the balance, "Joined" and the count on
+ *   screen are the server's — also after an unknown outcome, when it may have charged. A page that moves on after a
+ *   fresh 200/201 (`leavesOnSuccess`) takes the answer's balance instead and marks the rest stale (F57c D1).
  */
 export function useJoin(
   dropId: string,
@@ -198,6 +207,14 @@ export function useJoin(
   const queryClient = useQueryClient();
   /** A tap (or Try again) is on its way: a second one before React re-renders sends nothing (F27a). */
   const inFlight = useRef(false);
+  /** The page that joins is still there: only then does it move on with a 200/201's answer (F57c review Q2). */
+  const hostMounted = useRef(true);
+  useEffect(() => {
+    hostMounted.current = true;
+    return () => {
+      hostMounted.current = false;
+    };
+  }, []);
   /** "Try again" waits for the last answer's `Retry-After` (F27a; F04f's row), as a deadline on both clocks. */
   const [heldUntil, setHeldUntil] = useState<Deadline | null>(null);
   const mutation = useMutation({
@@ -216,6 +233,7 @@ export function useJoin(
         const kept = keys.get(dropId);
         if (kept) {
           action.key = kept;
+          action.fresh = false;
           action.acknowledge ||= keys.acknowledged(dropId);
         }
         keys.set(dropId, action.key);
@@ -252,7 +270,7 @@ export function useJoin(
           : keys.openSends(dropId).join() === send; // else the next identity's send may need it
         if (ends) keys.clear(dropId);
         else keys.unmarkSent(dropId, send);
-        return { ...joined, answeredAt: Date.now() };
+        return { ...joined, answeredAt: Date.now(), mayBeReplay: !action.fresh || earlier };
       } catch (error) {
         const problem = toProblem(error);
         // UNKNOWN with a Retry-After is the contract's busy 503: nothing was changed.
@@ -294,22 +312,21 @@ export function useJoin(
     onSettled: (data, error, { action, as }) => {
       inFlight.current = false;
       letGo(action); // answered (onError let go already)
-      // A 200/201 on a page that moves on: its answer stands in (F57c D1). The tapping identity's only: a hand-over
-      // removed its cache.
-      const answered = data !== undefined && leavesOnSuccess;
-      if (answered && as.current()) void writeJoinAnswer(queryClient, data);
-      // What is on screen is read again at once; the rest when it next shows (F57): My drops gains the drop. After an
-      // answer that stands in, all of it when it next shows.
+      // A 200/201 on a page that moves on (still there when it lands: one left before it re-reads what now shows,
+      // review Q2): its answer stands in (F57c D1). The wallet takes its balance only from a fresh answer (never a
+      // replay's, review M1) and for the tapping identity (a hand-over removed its cache); otherwise it is read.
+      const leaves = data !== undefined && leavesOnSuccess && hostMounted.current;
+      const writes = leaves && !data.mayBeReplay && as.current();
+      if (writes) void writeJoinAnswer(queryClient, data);
+      if (!writes) void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
+      // What is on screen is read again at once; the rest when it next shows (F57): My drops gains the drop. On a page
+      // that moves on, all of it when it next shows.
       for (const queryKey of [
-        ...(answered ? [] : [queryKeys.wallet]),
         queryKeys.allDrops,
         queryKeys.dropAll(dropId),
         queryKeys.myDropsRoot,
       ]) {
-        void queryClient.invalidateQueries({
-          queryKey,
-          refetchType: answered ? "none" : "active",
-        });
+        void queryClient.invalidateQueries({ queryKey, refetchType: leaves ? "none" : "active" });
       }
       // The tick lives on `Me.entryFeeAcknowledged` (B20): read again after a ticked send, or when the server asked.
       // Otherwise `/me` is only marked stale (`onboarding.dropJoined`): its next reader reads it, not the bell now (F57).
@@ -357,7 +374,13 @@ export function useJoin(
         (open?.action.key === key && open.action.acknowledge);
       mutate(
         {
-          action: { key, owner, settled, acknowledge: acknowledge || keptTick },
+          action: {
+            key,
+            owner,
+            settled,
+            acknowledge: acknowledge || keptTick,
+            fresh: stored == null && open === null,
+          },
           as: acting,
           attempts,
         },

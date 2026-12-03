@@ -100,6 +100,10 @@ function page(storage: Storage | null = memoryStorage()) {
     wrapper,
     /** The page's own deps, stable across renders (as `open` passes them). */
     deps: { api, keys, session },
+    /** Another identity takes the session (a hand-over): the tap's no longer current. */
+    handOver: () => {
+      (snapshot as { identity: number }).identity += 1;
+    },
     keys: keys.of(USER),
     /** The detail screen's join; unmount it for Back. */
     open: (deps: Partial<JoinDeps> = {}) =>
@@ -156,6 +160,91 @@ describe("a 200/201 on a Detail that leaves (F57c D1)", () => {
     expect(state.data).toEqual({ ...wallet, balanceSantim: 7500 }); // the server's number
     expect(state.dataUpdatedAt).toBeGreaterThanOrEqual(before);
     expect(state.isInvalidated).toBe(true); // today's spend: its next reader reads it
+  });
+
+  /** The leaving Detail's join, with the wallet on screen (the chip): a re-read would go out at once. */
+  const detail = (app: ReturnType<typeof page>) =>
+    renderHook(
+      () => {
+        useQuery(walletQuery(app.api));
+        return useJoin(DROP, { ...app.deps, leavesOnSuccess: true });
+      },
+      { wrapper: app.wrapper },
+    );
+  const paths = (app: ReturnType<typeof page>) =>
+    app.sent.map((out) => `${out.request.method} ${new URL(out.request.url).pathname}`);
+  const balance = (app: ReturnType<typeof page>) =>
+    (app.client.getQueryData(queryKeys.wallet) as Schemas["Wallet"]).balanceSantim;
+
+  it.each([
+    ["higher", 17_500],
+    ["lower", 5_000],
+  ])(
+    "a 201 after a lost answer may be the server's stored one: the balance now (%s than its 7500) is read, never overwritten (review M1)",
+    async (_, now) => {
+      const app = page();
+      app.client.setQueryData(queryKeys.wallet, { ...wallet, balanceSantim: now });
+      const view = detail(app);
+      act(() => view.result.current.join());
+      await waitFor(() => expect(app.sent).toHaveLength(1));
+      await app.answer(0, "offline"); // the answer lost: the server may have joined
+      await waitFor(() => expect(app.sent).toHaveLength(2));
+      await app.answer(1, joined()); // the resend's 201: maybe the stored one, its balance from then
+      await jump(50);
+      expect(balance(app)).toBe(now);
+      expect(paths(app)).toContain("GET /v1/wallet"); // the balance now, read
+    },
+  );
+
+  it("a kept key's 201 (a reload's open join) may be the stored one too: the balance is read (review M1)", async () => {
+    const app = page();
+    app.keys.set(DROP, newIdempotencyKey());
+    app.client.setQueryData(queryKeys.wallet, { ...wallet, balanceSantim: 17_500 });
+    const view = detail(app);
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    await app.answer(0, joined());
+    await jump(50);
+    expect(balance(app)).toBe(17_500);
+    expect(paths(app)).toContain("GET /v1/wallet");
+  });
+
+  it("a wallet read from before the answer, still out, can't land over the server's balance (review M3)", async () => {
+    const app = page();
+    app.client.setQueryData(queryKeys.wallet, wallet, { updatedAt: Date.now() - 10 * 60_000 }); // stale: read now
+    const view = detail(app);
+    await waitFor(() => expect(paths(app)).toEqual(["GET /v1/wallet"]));
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(2));
+    await app.answer(1, joined());
+    await jump(50);
+    await app.answer(0, Response.json(wallet)); // the older read's ETB 85 lands late
+    await jump(50);
+    expect(balance(app)).toBe(7500);
+  });
+
+  it("the identity that tapped has gone when the answer lands: nothing written (review M3)", async () => {
+    const app = page();
+    app.client.setQueryData(queryKeys.wallet, wallet);
+    const view = detail(app);
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    app.handOver();
+    await app.answer(0, joined());
+    await jump(50);
+    expect(balance(app)).toBe(8500);
+  });
+
+  it("a refusal with leavesOnSuccess reads as before: the wallet re-read, nothing written (review M3)", async () => {
+    const app = page();
+    app.client.setQueryData(queryKeys.wallet, wallet);
+    const view = detail(app);
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    await app.answer(0, refused(409, "JOIN_CLOSED"));
+    await jump(50);
+    expect(balance(app)).toBe(8500);
+    expect(paths(app)).toContain("GET /v1/wallet");
   });
 });
 
