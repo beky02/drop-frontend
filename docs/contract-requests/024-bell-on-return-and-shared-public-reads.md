@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: in-contract # proposed → accepted → in-contract → synced · in-contract 0.13.35 (B31, drop-backend 589980a, 3 Dec 2026); synced by F64
 requested_by: F57
 contract_version: 0.13.32 # synced here (F54); drop-backend's main is at 0.13.34 (F59 syncs it); B31 answers this
 ---
@@ -100,3 +100,15 @@ None. No clock, fee or limit maths change.
   them as soon as F57 takes "joined" from `/me/drops`, with no contract change; the saving at the server comes when
   B31 sends `s-maxage`.
 - Nothing is faked meanwhile: no header the contract doesn't define, no cached body the server didn't mark shareable.
+
+## Answered (drop-backend 0.13.35, B31, 3 Dec 2026)
+- A as asked: the bell reads on return and after the user's own actions, never on an interval.
+- B with two departures:
+  - the shared answers send `Vary: Authorization, Origin` (not `Vary: Origin`);
+  - an answer that shows a phone mask or a delivery photo is never shared, so an opt-out hides it at once. Write no
+    "within N seconds" copy.
+  - N: lists 5 s, Detail 5 s, by-code 5 s, `/winners` 10 s, a result 30 s.
+  - Staging has no shared cache in front, so the server keeps a bounded per-process copy with single-flight. **The saving
+    comes only from reads sent without the token.**
+- C as asked. D adds: never take the clock offset from a shared read's anonymous answer; count `deadlineAt` down from
+  the socket.

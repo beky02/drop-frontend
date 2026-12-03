@@ -491,6 +491,7 @@ Owner's notes:
 | [F56](F56/spec.md) | The mini-app's staging deploy on Vercel: a generated vercel.json (per-page CSP, headers, /d/<code> to the API), the release build, the checks (lane A, after F55) | — | F55 | done |
 | [F57](F57/spec.md) | API calls only when needed, across the whole mini-app: a lifetime for every read, one refresh per event, a call budget per journey (the owner's call after the staging walk-through; after F54) | — | F54 | todo |
 | [F57b](F57b/spec.md) | API calls, the owner's brave pass: 5-min /me and /wallet, the 30 s return rule, write answers instead of re-reads, by-code seeds the drop, a join in ≤ 2 calls (lane B, after F57) | — | F57 | todo |
+| [F64](F64/spec.md) | Sync 0.13.35 (B31): the bell without an interval; public reads without the token so the server can share them; 'joined' from /me/drops (lane B, after F57b, before F57c) | — | F57b | todo |
 | [F57c](F57c/spec.md) | A join in ≤ 2 calls: You're in and the waiting room show the join's answer and the socket's `you` instead of re-reading (split from F57b at its plan; lane B after F57b; its spec lands with F57b's merge) | — | F57b | todo |
 | [F57d](F57d/spec.md) | The live client keeps a quiet socket through a short hide: no ticket on a return under 30 s (F57b review S1; lane A after F62, same file) | — | F62 | todo |
 | [F58](F58/spec.md) | Phone Back closes Detail's sheets (join, bid prices, share) instead of leaving Detail; the waiting room's Back after a join lands on Detail (the owner, 3 Dec; lane A) | V2Detail, V2Join | — | todo |
