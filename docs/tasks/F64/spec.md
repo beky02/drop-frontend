@@ -40,7 +40,8 @@ contract as we asked:
   window.
 - **The saving comes only from reads sent without the token.**
 
-With F60 (sign in first) every read would carry a token, so without this task B31 saves nothing.
+Signed-in players send their token on every read today, so without this task B31 saves nothing for them. (F60,
+sign in first, was superseded on 3 Dec 2026: signed-out visitors browse too, which makes the shared reads matter more.)
 
 ## Scope
 1. `pnpm contract:sync` to 0.13.35. Request 024 → `synced`.

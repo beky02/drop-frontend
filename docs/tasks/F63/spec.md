@@ -2,8 +2,8 @@
 id: F63
 title: "Stay signed in between launches (phase 1): the refresh token kept on the phone, one silent refresh per launch, safe across tabs"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
-lane: A # right after F60, before F62 (the PM, 3 Dec 2026): sign-in-first must not ship without it
-depends_on: [F60]
+lane: A # next in lane A, before F62 (the PM, 3 Dec 2026; F60 was superseded)
+depends_on: []
 frames: ["V2Auth"]
 touches_money: false
 touches_live: false
@@ -15,7 +15,6 @@ owns:
   - apps/miniapp/src/lib/session.test.ts
   - apps/miniapp/src/lib/api.ts # the storage choice
   - apps/miniapp/src/lib/session-gate.tsx # "a stored session" now includes the kept refresh token
-  - apps/miniapp/app/layout.tsx # F60's inline script reads the same storage (only if it must)
   - e2e/auth*.spec.ts
   - e2e/live-backend.smoke.ts # one step: a new page in the same browser is still signed in
   - docs/tasks/F63/**
@@ -26,13 +25,14 @@ owns:
 `sessionStorage`, "never localStorage"; the one shared refresh; `revoke`); `lib/api.ts`'s `storage`;
 `POST /auth/refresh` and `POST /auth/logout` in the contract (refresh rotates the token; an unknown, expired or revoked
 one is 401); drop-backend's B16 (O34): **each refresh token lives 30 days, sliding; a session ends 90 days after its
-login at most**; F60's spec (sign in first; its inline script hides the page when there is no stored session).
+login at most**; 
 
 ## Goal
 The owner, 3 Dec 2026, asked whether people should stay signed in between app launches in phase 1: **"Stay signed in"**.
 - Today the session lives in `sessionStorage`, so it ends whenever the app or tab closes.
-- With F60 (sign in first), every launch would cost a new SMS code. That's AfroMessage cost, drop-backend's daily code
-  limit per number, and friction.
+- So a returning player who wants to join or bid must sign in again with a new SMS code each visit: AfroMessage cost,
+  drop-backend's daily code limit per number, and friction. (F60's sign-in-first, which made this worse, was
+  superseded on 3 Dec 2026; the owner's "Stay signed in" stands on its own.)
 - drop-backend's refresh token is built for staying signed in (30 days sliding).
 
 ## Scope
@@ -40,7 +40,7 @@ The owner, 3 Dec 2026, asked whether people should stay signed in between app la
    `sessionStorage` for reloads), so a stolen copy of storage gives only what one refresh gives. The plan may choose
    otherwise with the security reviewer, and says why.
 2. **At launch:** no access token but a kept refresh token → one silent `POST /auth/refresh` before the gate decides.
-   That's one call per launch instead of an SMS. Success → signed in, `next` honoured as F60 says. A 401 (expired,
+   That's one call per launch instead of an SMS. Success → signed in, `next` honoured as today. A 401 (expired,
    revoked, the 90-day cap) → the kept token is removed and Welcome shows. No error screen for that ordinary case.
 3. **Rotation:** every refresh's new refresh token replaces the kept one at once. Never keep two.
 4. **Several tabs or windows:** one refresh at a time across them (a lock through `storage` events or
@@ -50,8 +50,6 @@ The owner, 3 Dec 2026, asked whether people should stay signed in between app la
    (the team ends the sessions).
 6. **Inside telebirr (phase 2, `flags.telebirrLogin`)** the bridge signs in by itself as today. Keep the token there
    too only if it changes nothing for the bridge's flow; say so in the plan.
-7. **F60's first-paint rule** ("no stored session" hides the page until the gate decides) counts the kept refresh token
-   as a stored session, so a returning user sees no blank page wait beyond the one refresh.
 
 Out:
 - Changing drop-backend's lifetimes (30 days sliding, 90 days max: theirs).
@@ -68,7 +66,6 @@ Out:
 
 ## Notes
 - Size S–M (~1.5–2 h).
-- Ship F60 and F63 in the same push: sign-in-first alone would ask for a code at every launch.
 - Security note for the reviewer: `localStorage` is readable by any script on the origin. The mini-app's CSP allows
   only `'self'` scripts and per-page hashed inline ones (F56), with no third-party script, so the exposure is the same
   as today's `sessionStorage` for as long as the token lives. A shared phone stays signed in until someone logs out.

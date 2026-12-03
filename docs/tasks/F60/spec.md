@@ -1,7 +1,7 @@
 ---
 id: F60
 title: "Sign in first: every screen needs an account except sign-in, Practice, How it works and Fairness; a shared drop link lands on that drop after sign-in"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: superseded # the owner reversed it, 3 Dec 2026: "lets remove the sign in first options, i think is bad decision. the user mostly want to explore first before sign in". Branch task/F60-sign-in-first kept, unmerged
 lane: A # after F59 (the PM, 3 Dec 2026); lane B has F57
 depends_on: [F59] # the lane's order only
 frames: ["V2Auth", "V2Home"]
@@ -20,6 +20,10 @@ owns:
   - docs/tasks/F60/**
 ---
 # F60 — Sign in first
+
+> **Superseded (the owner, 3 Dec 2026):** "lets remove the sign in first options, i think is bad decision. the user mostly
+> want to explore first before sign in". Signed-out browsing stays as F36 made it. The branch is kept unmerged; its
+> report lists anything worth keeping.
 
 **Read first:** `lib/session-gate.tsx` (`isProtected`: today only `/me/**`, `/claim/**`, the waiting room, joining,
 You're in and the live room; anonymous users elsewhere browse); `features/auth/use-with-next.ts` (F33's safe `?next=`);
