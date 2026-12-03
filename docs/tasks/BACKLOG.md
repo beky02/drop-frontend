@@ -291,7 +291,7 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 
 ## 3. Contracts
 
-- [ ] **Backend load and cost asks (the owner, 3 Dec 2026: "don't overload our backend… be very brave"; sent to
+- [x] → [F64](F64/spec.md) (B31 landed as 0.13.35, drop-backend 589980a; request 024 in-contract). **Backend load and cost asks (the owner, 3 Dec 2026: "don't overload our backend… be very brave"; sent to
   drop-backend's PM).** (1) Replace the bell's 60 s `GET /me` poll: a per-user socket push of the unread count, or "on
   return, no interval", or a tiny `GET /me/badge` with an ETag. (2) ETag + 304 on `/me`, `/wallet`, `/me/drops`,
   `/me/notifications`, `/drops/{id}/me`, if it's cheaper for them than the body. (3) Public reads shareable at the
