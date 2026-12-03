@@ -489,6 +489,7 @@ Owner's notes:
 | [F55](F55/spec.md) | Live room and Help clean-up: a 4409 on a dropped socket ignored, the room's "over" off the shared ticker, Help's fresh receipts (lane A) | V2Live, V2Help | F12g | done |
 | [F56](F56/spec.md) | The mini-app's staging deploy on Vercel: a generated vercel.json (per-page CSP, headers, /d/<code> to the API), the release build, the checks (lane A, after F55) | — | F55 | done |
 | [F57](F57/spec.md) | API calls only when needed, across the whole mini-app: a lifetime for every read, one refresh per event, a call budget per journey (the owner's call after the staging walk-through; after F54) | — | F54 | todo |
+| [F58](F58/spec.md) | Phone Back closes Detail's sheets (join, bid prices, share) instead of leaving Detail (the owner, 3 Dec; lane A) | V2Detail, V2Join | — | todo |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 

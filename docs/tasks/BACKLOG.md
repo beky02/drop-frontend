@@ -388,8 +388,8 @@ V2 task, whose plan gate takes or leaves them:
 - [x] (fixed 816d15c, 3 Dec: `Photo` in packages/ui) Small fix (the owner: after the live test): no screen has a broken-image fallback; a photo the CSP blocks or a
   dead link shows the browser's broken icon (seen in My drops → Finished, a `samsungplaza.com.np` photo). Show the
   product placeholder on `onError`.
-- [ ] The owner: with the join sheet open, phone Back leaves Detail (the sheet uses `router.replace`, F40) instead of
-  closing the sheet. Close it instead?
+- [x] → [F58](F58/spec.md) (the owner, 3 Dec: "Yes, close the sheet"): with the join sheet open, phone Back leaves Detail (the sheet uses `router.replace`, F40) instead of
+  closing the sheet.
 - [ ] The owner: Back from the waiting room returns to "You're in!" (history back after joining). Go to Detail or My
   drops instead?
 - [ ] Ops: each product photo's host must be in `DROP_IMAGE_ORIGINS` (`cms.smcyberzone.com` added;
