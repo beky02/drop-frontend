@@ -27,6 +27,10 @@
 | mock build | `pnpm build:mock` | PASS |
 | area e2e | `playwright test --project=static` api-calls, home, drops, detail, drop-code, me, wallet, shell, my-drops, live-room, wait-room, acceptance | first run 355 passed, 3 failed (the call budget: (c) +2 `/me/drops`, (j) the fake's unanswered sub): budget (c) 16 with its reason, (j) answers the sub; (j) alone 4/4 at 0 calls |
 | after the review fixes | `pnpm check`, build, size, mock build, area e2e (+ bid-log) | PASS: unit miniapp 1,985, api 1,737, root 385; largest route `/drop/live` 286.53 kB; e2e 372 passed, none flaky |
+| final, attempt 1 | `pnpm verify` (main merged: board and docs only), on AC, under `final-verify.lock` | FAIL, two real fallouts (not flakes): `session.spec` counted the Wallet's token-less list reads as the user's; `back.spec`'s live join forgot the registration after Drops had read `/me/drops`. Everything else green (unit, build, size, e2e live 100, static 995) |
+| fixes | `session.spec`: the public reads checked token-less; `back.spec`: holds `/me/drops` until the registration is forgotten | the two specs 44/44 |
+| final, attempt 2 | `pnpm verify` at 17f99c9, on AC, under `final-verify.lock` | **PASS**: unit miniapp 1,985, api 1,737, root 385; e2e live 100, static 997, dev 2, no flakes; build; size, the largest route `/drop/live` 286.53 kB |
+| smoke | `pnpm smoke` (`DROP_PORT_BASE=4173`, under `smoke.lock`) | **held** by the PM (drop-backend's migration window, 0024); runs on its release |
 
 ## Call budget (AC 3): the mock journeys
 `e2e/api-calls.spec.ts` on the mock build (`API-CALLS` lines):
@@ -81,7 +85,13 @@ live client replace its socket every ~12 s (10 tickets in 2 min), which the real
 - **Docs:** plan D3 updated at implementation (Detail from `/me/drops`, the room from the drop's `/me`).
 
 ## Acceptance criteria
-(filled at the end)
+| AC | status | evidence |
+|---|---|---|
+| 1 | MET | `contracts/VERSION` 0.13.35; `pnpm contract:sync --check`: in sync; request 024 `synced` |
+| 2 | MET | the tests in "Tests proven", each red first: no token on the five public reads (`queries.test.ts`, `bid-log.test.tsx`), the bell without an interval (`me-refetch.test.tsx`), "joined" from `/me/drops` (`home-screen.test.tsx`, `drop-detail.test.tsx`), no clock from a shared answer (`queries.test.ts`) |
+| 3 | MET | `e2e/api-calls.spec.ts` (j): Home, Drops, Winners and Me idle 2 min while visible, 0 requests each |
+| 4 | PENDING | the smoke's F64 step (Cache-Control shared vs `no-store`; the signed-in app's lists token-less) waits for the PM's release |
+| 5 | MET (verify) | `pnpm verify` attempt 2 green; the panel ran (contract-keeper, security, live-clock, quality, spec); its 3 MAJORs fixed with tests, not re-reviewed |
 
 ## Review findings
 | id | reviewer | severity | summary | decision |
