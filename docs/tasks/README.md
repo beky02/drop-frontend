@@ -498,6 +498,7 @@ Owner's notes:
 | [F60](F60/spec.md) | Sign in first: every screen needs an account except sign-in, Practice, How it works and Fairness; a shared link lands on its drop after sign-in (the owner, 3 Dec; lane A after F59) | V2Auth, V2Home | F59 | todo |
 | [F61](F61/spec.md) | Terms and Privacy pages in the mini-app (/legal/terms, /legal/privacy, en and am), open signed out (**waits for the owner's text**) | — | — | blocked |
 | [F62](F62/spec.md) | Live diagnostics on staging (opt-in, in memory): why each socket was replaced, slow pongs, tickets — for drop-backend's B30a (lane A, after F60) | — | F60 | todo |
+| [F63](F63/spec.md) | Stay signed in between launches (phase 1): the refresh token kept on the phone, one silent refresh per launch, safe across tabs (the owner, 3 Dec; lane A right after F60; ships with F60) | V2Auth | F60 | todo |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 
