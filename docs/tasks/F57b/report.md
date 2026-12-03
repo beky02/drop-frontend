@@ -21,6 +21,14 @@
 - **Split:** the join in ≤ 2 calls is F57c (plan D1). Outside `owns`: live-slots, home-data's checklist write,
   claim-route and claim-view, the `session` passed to `useDropId` in drop-detail and claim-route.
 
+## Automated gate
+| check | command | result |
+|---|---|---|
+| unit + lint + types + golden + i18n | `pnpm check` | PASS (one Prettier warning on a test, fixed) |
+| e2e, every static spec | `playwright test --project=static` | first run 923 passed, 70 failed: the e2e helpers held or failed the drop's own read, which by-code now replaces (fixed: they hold or fail its first read, by its code; the room's stuck state waits for its ladder); the seven affected specs after: 237/237 |
+| call budget | `playwright test --project=static e2e/api-calls.spec.ts` | 12/12 |
+| live build, size | `pnpm build`, `pnpm size` | PASS; the largest route 286.07 kB (F57: 285.62 kB) |
+
 ## Call budget (AC 1): the mock journeys
 | journey | before F57 | F57 | F57b | target |
 |---|---|---|---|---|
@@ -48,6 +56,7 @@ Its reconnect rules are out of scope: a follow-up.
 | use-drop-id "signed in, a ?code= costs one call…" | the seed dropped: red (`GET /drops/{id}` sent) |
 | live-cards "a page hidden under 30 s keeps its cards followed…" | the provider's immediate hide (main's): red (3 `unsub`s at once) |
 | query-client "/config marked stale … a FLAG_OFF / CONSENT_REQUIRED answer" | the mark dropped: both red |
-| query-client "the return rule (F57b)…" | written against the listener's contract; covered red by the lifetimes test above |
+| query-client "the return rule (F57b)…" | every return reported (the 30 s check dropped): red |
 | claim "H6 polls nothing; the timeline shows the team's change the next time the page opens" | the 30 s poll (main's): red (10 extra reads in 5 min) |
-| me-refetch "the bell's count changing marks the inbox stale" | written with the change; covered by the e2e budget's reads |
+| me-refetch "the bell's count changing marks the inbox stale" | the mark dropped: red |
+| claim Q4 "a new status settles an action…" (rewritten: statuses read on returns, no poll) | ran green with the poll gone; its premise (a read showing another status) now comes from a return |
