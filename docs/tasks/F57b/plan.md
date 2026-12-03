@@ -21,9 +21,9 @@ budget pins each target on the mock journeys.
 - **D2 Lifetimes** (the stance table): `/me` 5 min (screens); `/wallet` 5 min (outside drops: the room and the
   waiting room are the socket's, F57); `/winners` 10 min; the drop lists 60 s; `/drops/{id}` 10 min (its live fields
   come from the socket where a screen follows the drop, and Detail re-reads it when the socket disagrees); `/me/drops`
-  2 min; the ledger 5 min; the inbox 2 min, and marked stale when the bell's unread count changes. Not in the table,
-  kept: `/drops/{id}/me` 10 s (the socket owns it inside drops), result 30 s with its poll, the claim's 30 s poll
-  (the owner's call, 06-acceptance §5), by-code ∞.
+  2 min; the ledger 5 min; the inbox 2 min, and marked stale (with the wallet, review M1) when the bell's unread count
+  changes. Not in the table, kept: `/drops/{id}/me` 10 s (the socket owns it inside drops), result 30 s with its poll,
+  by-code ∞. The claim: D10.
 - **D3 The bell** keeps its 60 s interval (the contract's, until request 024 is synced) and reads on a return past
   its 10 s, now only on a return after 30 s away (D4).
 - **D4 The return rule:** the app's focus listener (TanStack's `focusManager`) reports a return only after the page
@@ -96,21 +96,24 @@ budget pins each target on the mock journeys.
 | target | journey |
 |---|---|
 | a page within its lifetimes: 0 | (b) the tabs: 0 but G3's own winners key and a card's ticket |
-| a return within 30 s: 0 | (e) hidden 20 s, Home and the room: 0 |
+| a return within 30 s: 0 | (e) hidden 20 s: the room 0; Home 1 (the live client's ticket, a follow-up: review S1) |
 | a return after 30 s: only past-lifetime reads | (e') hidden 40 s on Home: the bell's `/me` only |
 | between events in the rooms: 0 | (d), (e), (f) as F57 |
 | a bid: 1 | (d): 3 bids, 3 calls |
 | a settings switch: 1 | (g) new: Me's switch: the `PATCH` only |
 | a page opened by a code: 1 | (h) new: Detail by its code, signed in: by-code only (after the cold start's own reads) |
 | a join ≤ 2 | F57c (D1) |
-| a claim page: no poll | (i) new: H6 open 2 min: one read |
+| a claim page: no poll | (i) new: H4 open 35 s: 0 reads |
 
 ## Screens and states
 None (nothing a user sees changes).
 
 ## Files
 - `packages/api/src/queries/{config,me,wallet,drops,winners,notifications}.ts`, `queries.test.ts`.
-- `apps/miniapp/src/lib/query-client.ts` (+ test), `lib/use-drop-id.ts` (+ test), `shell/use-shell-data.ts`.
+- `apps/miniapp/src/lib/query-client.ts` (+ test), `lib/use-drop-id.ts` (+ test), `shell/use-shell-data.ts`; the drop
+  pages pass their `session` to `useDropId` (`wait-screen`, `result-screen`, `joined-screen`, `bid-log-screen`,
+  `room-screen`, and outside the screen glob `drop-detail.tsx`, `claim-route.tsx`); `result-screen`'s wallet read
+  counts only answers on its page (review M3).
 - `features/me/use-save-preference.ts`, `features/locale/use-change-locale.ts`, `features/home/home-data.ts`
   (outside `owns`: not `use-*.ts`; its `useHideChecklist` write, one line), `features/join/use-sms-reminders.ts`.
 - Outside `owns`: `features/drops/live-slots.tsx` (D8), `features/home/home-data.ts` (above),
@@ -124,7 +127,7 @@ None (nothing a user sees changes).
 |---|---|
 | 1 | `e2e/api-calls.spec.ts`: the targets above (the join's: F57c) |
 | 2 (claim) | `claim.test.tsx` "H6 polls nothing; the timeline shows the team's change the next time the page opens" |
-| 2 | `lib/query-client.test.ts` "a 20 s return reads nothing; a 40 s return reads only past-lifetime keys" (the real listener, `visibilitychange` and the clock); `use-save-preference`'s test "a PATCH doesn't re-read /me: the answer is the saved preferences"; `use-drop-id`'s test "a page opened by a code reads by-code only: the drop's cache is seeded"; the join's ≤ 2: F57c. Each red first |
+| 2 | `lib/query-lifetimes.test.tsx` "a return after less than 30 s away reads nothing…", "a return after 40 s reads only what is past its lifetime…"; `lib/query-client.test.ts` "the return rule (F57b)…", "a retry paused while hidden resumes on any return…"; `me.test.tsx` "a switch costs the PATCH alone…"; `use-drop-id.test.ts` "signed in, a ?code= costs one call…"; the join's ≤ 2: F57c. Each red first (report) |
 | 3 | money and live tests green; the `PATCH` answer is the server's; money-reviewer, live-clock-reviewer |
 | 4 | `pnpm verify`, the smoke; the panel: quality, spec, money, live-clock, contract-keeper |
 
