@@ -439,7 +439,10 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] Q7: one constant for the mock preset key.
 - [ ] SEC3: `signIn` under the Web Lock too.
 - [ ] D7: log out signs other open tabs out at once (today on their next request).
-- [ ] **D5, to weigh with drop-backend:** a launch whose refresh answer is lost (a network drop) signs the user out and
+- [ ] **D5 → the owner said "Yes, allow it" (3 Dec 2026) to drop-backend's 30 s refresh grace** (the previous token
+  accepted within 30 s of its rotation while its successor is unused; a fresh pair). When drop-backend ships it: our
+  client retries once with the same old token within 30 s on a lost answer, signs out on 401, keeps the last answer.
+  Before that: a launch whose refresh answer is lost (a network drop) signs the user out and
   removes the kept token, because the server may already have rotated it and a reuse would be refused. On 3G that costs
   a new SMS code. Ask drop-backend whether a short grace for the previous refresh token (a common rotation pattern) is
   acceptable, so a lost answer can be retried.
