@@ -505,7 +505,8 @@ Owner's notes:
 | [F66a](F66a/spec.md) | Fixes part 1: the QA fixes (log out without `next`, the double-tapped join, the claim's own number, the ETB 0 chip, the waiting room offline) and F60's kept gate pieces (split from F66 at its plan, 6–7 h; lane A; its spec lands with its merge) | V2Auth, V2Join, V2Waiting, E1Confirm, E3Status, V2MyDrops | F63 | in_progress |
 | [F66b](F66b/spec.md) | Fixes part 2: the live client's timers (no ticket on a quick return), the flaky tests, a drop's start and status not cached as static (lane A, after F66a) | — | F66a | todo |
 | [F67](F67/spec.md) | Tests that don't flake under load: fake timers for the sign-in waits, the acceptance sim without a 150 s real wait (lane A, after F65) | — | F65 | superseded (in F66) |
-| [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64), before real users (lane B, after F57c; once F63, F64 and F66 have merged) | — | F64, F63, F66b | todo |
+| [F68](F68/spec.md) | Sync 0.13.36 + 0.13.37 (B26c, B16g): a lost refresh answer retried once inside drop-backend's 30 s window (lane B, now) | — | F63 | todo |
+| [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64), before real users (lane B, after F57c; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68 | todo |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 
