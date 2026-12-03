@@ -55,6 +55,7 @@ import { GetReady, type CoverState } from "./components/get-ready";
 import { StartBoxes, useToStart } from "./components/start-boxes";
 import { waitLeaveFor } from "./leave-for";
 import { readiness } from "./readiness";
+import { useOnline, WaitOffline } from "./wait-offline";
 import { BackLink } from "../../lib/back";
 import { DropLookupError } from "../../components/drop-lookup-error";
 
@@ -578,6 +579,7 @@ function WaitingRoom({
   userRetrying: boolean;
   onPaid: () => void;
 } & Deps) {
+  const online = useOnline(); // F66a: the offline sign
   const t = useT("waitingRoom");
   const router = useRouter();
   const { signedIn } = useSettledSession(session);
@@ -640,10 +642,13 @@ function WaitingRoom({
             prizeSantim={price}
           />
         ) : null}
+        <WaitOffline online={online} />
         {moved ? <MovedBanner startAt={startAt} serverOffsetMs={live.serverOffsetMs} /> : null}
         <section
           aria-labelledby="starts-in"
-          className="flex flex-col items-center gap-s-3 rounded-v2-card bg-white p-s-5 text-center"
+          // Dimmed while offline (F66a): the clock keeps counting on the server's time, but nothing is heard.
+          data-stale={online ? undefined : ""}
+          className={`flex flex-col items-center gap-s-3 rounded-v2-card bg-white p-s-5 text-center ${online ? "" : "opacity-60"}`}
         >
           <h2 id="starts-in" className="text-caption font-bold text-text-3">
             {t("startsIn")}

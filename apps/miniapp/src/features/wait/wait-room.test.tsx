@@ -688,6 +688,29 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
   });
 });
 
+describe("offline (F66a, the QA's 4 s with no sign; Home's pattern)", () => {
+  it("the device goes offline: the offline banner over the room and the countdown dimmed; back online, both go", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    await open();
+    expect(document.querySelector("[data-waiting]")).not.toBeNull();
+    expect(screen.queryByText("You're offline")).toBeNull();
+    try {
+      Object.defineProperty(window.navigator, "onLine", { value: false, configurable: true });
+      act(() => void window.dispatchEvent(new Event("offline")));
+      expect(screen.getByText("You're offline")).toBeInTheDocument();
+      expect(document.querySelector('[aria-labelledby="starts-in"]')).toHaveAttribute("data-stale");
+    } finally {
+      Object.defineProperty(window.navigator, "onLine", { value: true, configurable: true });
+      act(() => void window.dispatchEvent(new Event("online")));
+    }
+    expect(screen.queryByText("You're offline")).toBeNull();
+    expect(document.querySelector('[aria-labelledby="starts-in"]')).not.toHaveAttribute(
+      "data-stale",
+    );
+  });
+});
+
 describe("postponed (F29b AC4)", () => {
   const MOVED =
     /^This drop moved to .+\. Your entry carries over and isn't refunded, even if you can't make the new time\.$/;
