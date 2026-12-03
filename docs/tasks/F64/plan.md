@@ -1,0 +1,88 @@
+# F64 plan: sync 0.13.35 (B31), the bell without an interval, token-less public reads
+
+auto-approved (chain + lane mode, lane B; the PM, 3 Dec 2026: "Run F64 straight after F57b merges (chain mode)"). Branch
+`task/F64-sync-0-13-35` from local main cad5c70 (F57b merged). Contract syncs from drop-backend's main have the owner's
+standing approval.
+
+## Understanding
+drop-backend's B31 answered our request 024: the bell is read on a return and after the user's own actions, never on an
+interval; and the anonymous answers of the drop lists, a drop, by-code, `/winners` and a result are shared for a few
+seconds. A shared answer only helps if the app sends those reads without the token, so this task makes them token-less
+with public cache keys, takes "joined" from the user's own reads (`GET /me/drops`, `GET /drops/{id}/me`) instead of the
+public answers' `isRegistered`, drops the bell's 60 s poll, and checks no clock offset comes from a shared answer.
+
+## Doc conflicts and decisions
+- **D1 Token-less reads** (scope 3): `dropsQuery(api, tab)`, `dropQuery(api, id)` and `dropByCodeQuery(api, code)` lose
+  their `signedIn` argument: always `asSpectator`, keys `["drops", tab, false]`, `["drop", id, false]`,
+  `["drop-code", code, false]` (public: a sign-in or a hand-over keeps them). `winnersQuery` already is.
+  `resultQuery(api, id, { mine })`: the token only where the screen needs `mine` or `refundedSantim` (the result
+  screen, signed in); the bid log's read of the winner is token-less. The bid log's pages keep the session while a drop
+  runs (the contract: its players only), unchanged.
+- **D2 By-code seeds the public drop key** (F57b D7 reversed as its follow-up said): the token-less answer is the
+  anonymous `GET /drops/{id}`, so it seeds `["drop", id, false]` for everyone; a page opened by a code still costs one
+  call for the drop.
+- **D3 "Joined" from the user's own reads** (scope 4):
+  - the lists (Home, Drops, My drops' live strip, Me's and Wallet's cheapest open fee): `useJoined(api, session)`
+    (features/drops) reads `myDropsQuery("active")` (SCHEDULED, LIVE, PAUSED: every drop one can join or play) and
+    `withJoined(items, joined)` puts `isRegistered` back on each item for the existing cards, chips and actions, so
+    their code stays as it is. Unknown until My drops answers (signed out: never), as before a session.
+  - Detail's bar and stage: `GET /drops/{id}/me` (the drop's own screen; a join invalidates it with the drop).
+  - The live room's gate (lifecycle-only, REST's "joined" for the lobby ladder): its own `dropMe` read (outside the
+    spec's `owns`: `features/live/room-screen.tsx`).
+  - The waiting room and You're in already read `dropMe`.
+- **D4 The bell** (scope 2): `meBellRefetch` loses its `refetchInterval`; it reads on a return under the app's return
+  rule (past its 10 s) and when `/me` was marked by the user's own actions (mark read reads it; a join, a bid's
+  outcome and a claim mark it, read when a tab page shows the bell again). F57b's wallet re-read on the bell's count
+  change now fires on those reads only: a refund for an unfollowed drop shows on the next return (the contract: money
+  also goes by SMS).
+- **D5 No clock from a shared answer** (scope 5): every `X-Server-Time` reader is a token-bearing answer —
+  `login-state.ts` (auth), `handle-sheet.tsx` (`/me`), My drops' and Home's Your drops' `readAtServerMs`
+  (`/me/drops`). The live room counts down from the socket's offset; the cards from the slots' socket offset. No
+  change; a test pins that the public reads carry no clock reading.
+- **D6 Privacy** (scope 6): no phone mask or delivery photo is read from a shared answer (drop-backend's rule: those
+  answers are `no-store`). No copy.
+
+## Design
+- `packages/api/src/queries/drops.ts`, `winners.ts` (unchanged), `me.ts` (the bell): D1, D2, D4.
+- `packages/api/src/client.ts`: unchanged (`asSpectator` already removes the token).
+- `features/drops/use-joined.ts` (new): `useJoined`, `withJoined`.
+- Call sites: every `dropsQuery`/`dropQuery`/`dropByCodeQuery`/`resultQuery` user drops the argument; the lists go
+  through `withJoined`; Detail reads `dropMe`; the room gate reads `dropMe`.
+- `lib/use-drop-id.ts`: seeds the public key.
+- e2e: the call budget's idle tab pages (AC 3) and the journeys' counts; the smoke: a token-less `GET /drops` answers
+  `public, max-age=0, s-maxage=…`, one with a token `no-store`.
+
+## Files
+- `contracts/**`, `packages/api/src/{schema.d.ts,implemented.gen.ts}`, `packages/live/src/ws-types.ts`: the sync (done).
+- `packages/api/src/queries/{drops,me}.ts`, `queries.test.ts`.
+- `apps/miniapp/src/features/drops/{use-joined.ts,cheapest-fee.ts,drops-screen.tsx}`, `features/home/**`,
+  `features/drop/**`, `features/my-drops/**`, `features/result/**`, `features/bid-log/**`, `features/help/**`,
+  `lib/use-drop-id.ts`, `shell/use-shell-data.ts`.
+- Outside `owns` (D3 and the signature change): `features/live/room-screen.tsx` (the gate's "joined"),
+  `features/wait/wait-screen.tsx`, `features/join/joined-screen.tsx`, `features/claim/claim-route.tsx`,
+  `features/me/me-screen.tsx`, `features/wallet/wallet-screen.tsx` (the call sites: the argument dropped; the cheapest
+  fee through `withJoined`).
+- `e2e/api-calls.spec.ts`, `e2e/live-backend.smoke.ts`; tests that read `isRegistered` from the public answers.
+- `docs/contract-requests/024-…` (synced), `docs/tasks/F64/**`.
+
+## Acceptance criteria → tests
+| AC | proof |
+|---|---|
+| 1 | `contracts/VERSION` 0.13.35; `pnpm contract:sync --check` clean |
+| 2 | `queries.test.ts` "the public reads go without the token…" (each of the five, the result's `mine` case); `me-refetch.test.tsx` "the bell never reads on an interval; a mark-read reads it"; `drops-screen.test.tsx`/`drop-detail.test.tsx` "joined from /me/drops" and "from /drops/{id}/me"; `queries.test.ts` "no public read carries a clock reading". Each red first |
+| 3 | `e2e/api-calls.spec.ts` "(j) the tab pages idle 2 min while visible: no request" |
+| 4 | the smoke under smoke.lock (drop-backend's local main at B31) |
+| 5 | `pnpm verify`; the panel: contract-keeper, security, live-clock, quality, spec |
+
+## Risks
+- **Joined shown wrong:** a card or Detail without the user's own read shows "not joined" until it answers (the Join
+  button stays the server's word: an ALREADY_JOINED join is a 200, nothing charged). The join invalidates My drops and
+  the drop's `/me`, so it shows at once after.
+- **Security:** fewer requests carry the token; no user data moves into a public key (the public answers carry none).
+- **Live:** no change to the clock or the socket; the room's gate reads `dropMe` for REST's word.
+
+## Out of scope
+A CDN (drop-backend's and the owner's); F57c's join.
+
+## Sub-tasks
+None.

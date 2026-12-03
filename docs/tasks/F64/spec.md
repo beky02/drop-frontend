@@ -1,7 +1,7 @@
 ---
 id: F64
 title: "Sync 0.13.35 (drop-backend B31): the bell without an interval; public reads without the token so the server can share them; 'joined' from /me/drops"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F57b, before F57c (the PM, 3 Dec 2026)
 depends_on: [F57b]
 backend: [B31]
