@@ -3,7 +3,7 @@ id: F12h
 title: "The fourth combined re-review: BACKLOG §1's rows after F12g (F12g's own, F55, F56, F54, F58, F57, F59, F57b, and F63/F64/F57c/F66a/F66b/F68 once merged), before real users"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F57c, once F63, F64 and F66 have merged (the PM, 3 Dec 2026); the release-readiness review's blocker
-depends_on: [F64, F63, F66b, F68]
+depends_on: [F64, F63, F66b, F68, F61]
 touches_money: true
 touches_live: true
 touches_ui: false # flip if a fix changes a screen

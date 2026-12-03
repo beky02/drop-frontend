@@ -497,7 +497,7 @@ Owner's notes:
 | [F58](F58/spec.md) | Phone Back closes Detail's sheets (join, bid prices, share) instead of leaving Detail; the waiting room's Back after a join lands on Detail (the owner, 3 Dec; lane A) | V2Detail, V2Join | — | todo |
 | [F59](F59/spec.md) | Sync 0.13.33 + 0.13.34 (B29, B25a): no funding gate; a postponed drop is always a move; old POSTPONED drops still render (lane A, after F58) | V2Home, V2Detail, V2Waiting, V2MyDrops, V2Result | F58 | todo |
 | [F60](F60/spec.md) | Sign in first: every screen needs an account except sign-in, Practice, How it works and Fairness; a shared link lands on its drop after sign-in (the owner's call, 3 Dec; **reversed the same day**: explore first) | V2Auth, V2Home | F59 | superseded |
-| [F61](F61/spec.md) | Terms and Privacy pages in the mini-app (/legal/terms, /legal/privacy, en and am), open signed out (**waits for the owner's text**) | — | — | blocked |
+| [F61](F61/spec.md) | Terms and Privacy pages (/legal/terms, /legal/privacy), showing the English drafts marked "draft" for the friends test (the owner, 3 Dec; lane B after F68) | — | F68 | todo |
 | [F62](F62/spec.md) | Live diagnostics on staging (opt-in, in memory): why each socket was replaced, slow pongs, tickets — for drop-backend's B30a (lane A, after F66b) | — | F66b | todo |
 | [F63](F63/spec.md) | Stay signed in between launches (phase 1): the refresh token kept on the phone, one silent refresh per launch, safe across tabs (the owner, 3 Dec; lane A next) | V2Auth | — | todo |
 | [F65](F65/spec.md) | Keep F60's independent pieces: the gate fails closed on encoded and dot segments, a route table test, more `next` cases, the smoke's ticket helper (lane A, after F63) | — | F63 | superseded (in F66) |
@@ -506,7 +506,7 @@ Owner's notes:
 | [F66b](F66b/spec.md) | Fixes part 2: the live client's timers (no ticket on a quick return), the flaky tests, a drop's start and status not cached as static (lane A, after F66a) | — | F66a | todo |
 | [F67](F67/spec.md) | Tests that don't flake under load: fake timers for the sign-in waits, the acceptance sim without a 150 s real wait (lane A, after F65) | — | F65 | superseded (in F66) |
 | [F68](F68/spec.md) | Sync 0.13.36 + 0.13.37 (B26c, B16g): a lost refresh answer retried once inside drop-backend's 30 s window (lane B, now) | — | F63 | todo |
-| [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64), before real users (lane B, after F57c; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68 | todo |
+| [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64), before real users (lane B, after F57c; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61 | todo |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 
