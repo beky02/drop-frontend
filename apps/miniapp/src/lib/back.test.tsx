@@ -4,8 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   backHistory,
   createBackHistory,
+  closeSheet,
   dropSheetFromUrl,
   isInAppPath,
+  onSheetEntry,
+  pushSheet,
+  stackSheet,
   useBack,
   type BackHistory,
 } from "./back";
@@ -212,5 +216,95 @@ describe("dropSheetFromUrl", () => {
     window.history.replaceState({ __NA: true }, "", "/drop/?code=DR-7K2Q9");
     dropSheetFromUrl();
     expect(window.location.search).toBe("?code=DR-7K2Q9");
+  });
+});
+
+// F58 (the owner, 3 Dec 2026): a sheet is its own history entry over its page without it, so phone Back closes it.
+describe("a sheet's own entry (F58)", () => {
+  const here = () => `${window.location.pathname}${window.location.search}`;
+
+  it("pushSheet: a new entry with the sheet, a fresh state (never Next's own, or it wouldn't follow); Back is the page without it", async () => {
+    window.history.replaceState({ __NA: true, tree: "t" }, "", "/drop/?code=DR-7K2Q9");
+    const before = window.history.length;
+    const push = vi.spyOn(window.history, "pushState");
+    pushSheet("prices");
+    expect(window.history.length).toBe(before + 1);
+    expect(here()).toBe("/drop/?code=DR-7K2Q9&sheet=prices");
+    expect(push.mock.calls[0]![0]).toEqual({ __dropSheet: true });
+    expect(onSheetEntry()).toBe(true);
+    await traverse(() => window.history.back());
+    expect(here()).toBe("/drop/?code=DR-7K2Q9");
+    expect(onSheetEntry()).toBe(false);
+  });
+
+  it("pushSheet over a sheet replaces it: switching sheets never stacks two", () => {
+    window.history.replaceState(null, "", "/drop/?code=DR-7K2Q9");
+    pushSheet("prices");
+    const before = window.history.length;
+    pushSheet("join");
+    expect(window.history.length).toBe(before);
+    expect(here()).toBe("/drop/?code=DR-7K2Q9&sheet=join");
+    expect(onSheetEntry()).toBe(true);
+  });
+
+  it("closeSheet on the app's sheet entry goes back: no entry left behind", async () => {
+    window.history.replaceState(null, "", "/drops/");
+    window.history.pushState(null, "", "/drop/?code=DR-7K2Q9");
+    pushSheet("share");
+    await traverse(() => closeSheet());
+    expect(here()).toBe("/drop/?code=DR-7K2Q9");
+    // One Back more leaves the page: the sheet left nothing between them.
+    await traverse(() => window.history.back());
+    expect(here()).toBe("/drops/");
+  });
+
+  it("closeSheet on an entry the app didn't stack (nothing under it) takes the sheet out in place", () => {
+    window.history.replaceState({ __NA: true }, "", "/drop/?code=DR-7K2Q9&sheet=join");
+    const before = window.history.length;
+    closeSheet();
+    expect(here()).toBe("/drop/?code=DR-7K2Q9");
+    expect(window.history.length).toBe(before);
+  });
+
+  it("stackSheet: a sheet that arrived in the URL (a card's Join link) becomes the page without it, then the sheet on top; once", async () => {
+    window.history.replaceState(null, "", "/drops/");
+    window.history.pushState({ __NA: true }, "", "/drop/?code=DR-7K2Q9&sheet=join");
+    stackSheet();
+    expect(here()).toBe("/drop/?code=DR-7K2Q9&sheet=join");
+    expect(onSheetEntry()).toBe(true);
+    stackSheet(); // already the app's sheet entry (a reload keeps the state): nothing more
+    await traverse(() => window.history.back());
+    expect(here()).toBe("/drop/?code=DR-7K2Q9");
+    // Never a second page under the sheet: the next Back leaves it.
+    await traverse(() => window.history.back());
+    expect(here()).toBe("/drops/");
+  });
+
+  it("stackSheet without a sheet in the URL does nothing", () => {
+    window.history.replaceState(null, "", "/drop/?code=DR-7K2Q9");
+    const before = window.history.length;
+    stackSheet();
+    expect(window.history.length).toBe(before);
+  });
+
+  it("the record counts the sheet's entry: Back from it is in-app", () => {
+    record = createBackHistory(window);
+    window.history.replaceState(null, "", "/drop/?code=DR-7K2Q9");
+    pushSheet("join");
+    expect(record.canGoBack()).toBe(true);
+    // The marker stays beside the record's stamp.
+    expect(onSheetEntry()).toBe(true);
+  });
+
+  it("a path that starts with // stays this page's (the whole URL, never a path; review SEC2)", () => {
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.origin}//drop/?code=DR-7K2Q9&sheet=join`,
+    );
+    expect(() => stackSheet()).not.toThrow();
+    // This page still, by its whole URL: never a write that reads `//drop/` as another host (review Q9).
+    expect(window.location.href).toBe(`${window.location.origin}//drop/?code=DR-7K2Q9&sheet=join`);
+    expect(onSheetEntry()).toBe(true);
   });
 });

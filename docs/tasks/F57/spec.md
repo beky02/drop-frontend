@@ -77,9 +77,7 @@ on what matters, and drop-backend isn't asked the same thing several times a sec
    Record the counts before (main) and after in `report.md`; the test fails above the new budget.
 
 Out:
-- Showing the balance from a bid's own answer (`balanceAfterSantim`) instead of re-reading `/wallet`: the house rule
-  is "invalidate, never patch the cache". It needs the owner's yes (open question below); without it the wallet is
-  still read again after every money write.
+- (Moved into scope: the owner said yes on 3 Dec 2026, see "Decided" below.)
 - The live client's own reconnect rules (`packages/live/src/client.ts`) and the gateway's dropped sockets
   (drop-backend's, BACKLOG §2).
 - A contract change (for example the unread count on the socket so the bell needn't poll): a contract request if the
@@ -99,9 +97,18 @@ Out:
 5. `pnpm verify` green; no BLOCKER or MAJOR open. Reviewers: quality, spec, money, live-clock, contract-keeper.
 6. The real-backend smoke still passes (39 steps) with the new lifetimes.
 
-## Open questions (the owner's)
-- Show the balance from the bid's or the join's own answer (`balanceAfterSantim`, the server's number) instead of
-  reading `/wallet` again? Saves a call per bid; changes the "never patch the cache" house rule. Default: no.
+## Decided (the owner, 3 Dec 2026)
+- **"Yes, use those numbers"**: screens show the server's numbers already on the phone instead of re-reading. These
+  are the bid's and the join's own answer (`balanceAfterSantim`, `bidNumber`) and the live socket's `you`
+  (`balanceSantim`, `bidsUsed`, `spentSantim`, `nextFeeSantim`, `isLeader`). They are the server's own numbers, so
+  CLAUDE.md rule 2 holds; they are never a local sum or an optimistic guess. This replaces the house rule
+  "invalidate, never patch the cache" for these numbers only.
+  - Re-read (`/wallet`, `/drops/{id}/me`) only when no server number came: an unknown outcome (no answer, a 5xx, a
+    timeout), or a `you` that didn't arrive within ~1 s.
+  - Apply a `you` only if its `seq` isn't older than the last one applied (the contract's rule).
+  - money-reviewer and live-clock-reviewer confirm this.
+- Still open (`api-policy.md` §5): the return threshold (30 s proposed) and `/config`'s lifetime (60 s until
+  answered).
 
 ## Notes
 - Size M–L (~3–4 h). The owner's call (2 Dec 2026) puts this ahead of the general speed work that waits behind

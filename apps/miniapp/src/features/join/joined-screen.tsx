@@ -29,6 +29,7 @@ import {
   Photo,
   Skeleton,
   safePhoto,
+  type KitLinkProps,
 } from "@drop/ui/kit";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import Link from "next/link";
@@ -54,6 +55,15 @@ export interface JoinedDeps {
 
 const RUNNING = new Set<Schemas["DropStatus"]>(["LIVE", "PAUSED"]);
 const SOON = new Set<Schemas["DropStatus"]>(["SCHEDULED", "DRAFT"]);
+
+/**
+ * You're in hands over to the waiting room in its place: once the user moves on it leaves history, so Back from the
+ * waiting room (phone Back and its own control agree) lands on Detail without the sheet (F58 scope 6, the owner: "Yes,
+ * the drop page"). The waiting room's fallback (`/me/drops/`) stays for a visit with nothing behind it.
+ */
+function HandOverLink({ href, ...props }: KitLinkProps) {
+  return <Link href={href} replace {...props} />;
+}
 
 /** The route: the drop from the URL (`?code=`; an old `?id=` link is sent on to it, F41), read inside `<Suspense>` (static export). */
 export function JoinedRoute(deps: JoinedDeps) {
@@ -318,7 +328,7 @@ function Joined({
         </section>
       </main>
       <div className="flex flex-col gap-s-2 px-s-7 pt-s-7 pb-[calc(18px+env(safe-area-inset-bottom))]">
-        <Button href={wait as `/${string}`} Link={Link}>
+        <Button href={wait as `/${string}`} Link={HandOverLink}>
           {t("joined.toWaiting")}
         </Button>
         <div className="flex gap-s-3">

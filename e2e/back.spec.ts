@@ -217,3 +217,183 @@ test("signed out, a link to the room, sign in: one Back goes to the room's fallb
   await back(page);
   await at(page, "/me/drops/");
 });
+
+// F58 (the owner, 3 Dec 2026: "Yes, close the sheet"): phone Back with a sheet open on Detail closes the sheet and
+// stays on Detail; Back again leaves Detail. Every way in ends as Detail without the sheet, then the sheet on top.
+test.describe("phone Back closes Detail's sheets (F58)", () => {
+  test.beforeEach(async ({ page, request }, testInfo) => {
+    await start(page, request, testInfo);
+  });
+
+  const sheetParam = (page: Page) => new URL(page.url()).searchParams.get("sheet");
+
+  /** Back with the sheet open: Detail without it, drawn, and no sheet over it. */
+  async function backClosesTheSheet(page: Page) {
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await at(page, "/drop/");
+    expect(sheetParam(page)).toBeNull();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+
+  test("a card's Join → the join sheet → Back closes it, on Detail → Back → Drops", async ({
+    page,
+  }) => {
+    await page.goto("/drops/");
+    await at(page, "/drops/");
+    await page.locator('a[href*="sheet=join"]:visible').first().click();
+    await at(page, "/drop/");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(sheetParam(page)).toBe("join");
+    await backClosesTheSheet(page);
+    await page.goBack();
+    await at(page, "/drops/");
+  });
+
+  for (const [name, opener] of [
+    [
+      "the join sheet (the bar's Join)",
+      (page: Page) =>
+        page
+          .getByRole("button", {
+            name: new RegExp(`^${copy.dropDetail.join.split("{")[0]!.trim()}`),
+          })
+          .first(),
+    ],
+    [
+      "bid prices",
+      (page: Page) => page.getByRole("button", { name: new RegExp(copy.dropDetail.seePrices) }),
+    ],
+    [
+      "share",
+      (page: Page) => page.getByRole("button", { name: copy.dropDetail.share, exact: true }),
+    ],
+  ] as const) {
+    test(`Detail's own button opens ${name}: Back closes it, on Detail; Back again leaves Detail`, async ({
+      page,
+    }) => {
+      await page.goto("/drops/");
+      await at(page, "/drops/");
+      await page
+        .locator(`a[href^="/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}"]:visible`)
+        .first()
+        .click();
+      await at(page, "/drop/");
+      await opener(page).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await backClosesTheSheet(page);
+      await page.goBack();
+      await at(page, "/drops/");
+    });
+  }
+
+  test("closed with ✕, the sheet leaves no entry behind: one Back leaves Detail", async ({
+    page,
+  }) => {
+    await page.goto("/drops/");
+    await at(page, "/drops/");
+    await page
+      .locator(`a[href^="/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}"]:visible`)
+      .first()
+      .click();
+    await at(page, "/drop/");
+    await page.getByRole("button", { name: new RegExp(copy.dropDetail.seePrices) }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: copy.common.close }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(sheetParam(page)).toBeNull();
+    await page.goBack();
+    await at(page, "/drops/");
+  });
+
+  test("Forward after Back opens the sheet again; Back closes it again (no second Detail)", async ({
+    page,
+  }) => {
+    await page.goto("/drops/");
+    await at(page, "/drops/");
+    await page.locator('a[href*="sheet=join"]:visible').first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await backClosesTheSheet(page);
+    await page.goForward();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await backClosesTheSheet(page);
+    await page.goBack();
+    await at(page, "/drops/");
+  });
+});
+
+// F58 scope 6 (the owner, 3 Dec 2026: "Yes, the drop page"): after a join, You're in hands over to the waiting room in
+// its place, so Back from the waiting room (phone Back and its own control agree) lands on Detail without the sheet.
+for (const [how, goBack] of [
+  ["phone Back", (page: Page) => page.goBack()],
+  ["the waiting room's own Back", (page: Page) => back(page)],
+] as const) {
+  test(`join → You're in → Go to waiting room → ${how} → Detail without the sheet (F58 scope 6)`, async ({
+    page,
+    request,
+  }, testInfo) => {
+    await start(page, request, testInfo);
+    await page.goto("/drops/");
+    await at(page, "/drops/");
+    await page
+      .locator(`a[href^="/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}"]:visible`)
+      .first()
+      .click();
+    await at(page, "/drop/");
+    await page
+      .getByRole("button", { name: new RegExp(`^${copy.dropDetail.join.split("{")[0]!.trim()}`) })
+      .first()
+      .click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: /ETB/ }).last().click();
+    await at(page, "/drop/joined/");
+    await page.getByRole("link", { name: copy.join.joined.toWaiting }).click();
+    await at(page, "/drop/wait/");
+    await goBack(page);
+    await at(page, "/drop/");
+    expect(new URL(page.url()).searchParams.get("sheet")).toBeNull();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("LG");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // One more Back leaves Detail for where it was opened from.
+    await page.goBack();
+    await at(page, "/drops/");
+  });
+}
+
+// F58 review Q6/S5: the ways in that rest on Next's own history handling.
+test.describe("phone Back and a sheet: a link opened first, a reload (F58)", () => {
+  test.beforeEach(async ({ page, request }, testInfo) => {
+    await start(page, request, testInfo);
+  });
+
+  test("a link opened first with the sheet: Back closes it on Detail; Detail's own Back then goes to its fallback", async ({
+    page,
+  }) => {
+    await page.goto(`/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}&sheet=join`);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await at(page, "/drop/");
+    expect(new URL(page.url()).searchParams.get("sheet")).toBeNull();
+    await back(page, copy.dropDetail.back);
+    await at(page, "/");
+  });
+
+  test("a reload on the sheet's entry keeps one Detail under it: Back closes it, Back again leaves Detail", async ({
+    page,
+  }) => {
+    await page.goto("/drops/");
+    await at(page, "/drops/");
+    await page.locator('a[href*="sheet=join"]:visible').first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await at(page, "/drop/");
+    await page.goBack();
+    await at(page, "/drops/");
+  });
+});

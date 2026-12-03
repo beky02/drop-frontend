@@ -176,6 +176,60 @@ export function dropSheetFromUrl(win: Window = window) {
   win.history.replaceState(win.history.state, "", url.href);
 }
 
+/** The marker on a sheet's own entry: the app put it over its page without the sheet (F58). */
+const SHEET = "__dropSheet";
+
+/** Whether the entry the user is on is a sheet the app put over its page (so Back, or closing it, lands on that page). */
+export function onSheetEntry(win: Window = window): boolean {
+  const state: unknown = win.history.state;
+  return (
+    state !== null &&
+    typeof state === "object" &&
+    (state as Record<string, unknown>)[SHEET] === true
+  );
+}
+
+/** This page's URL with the sheet set or taken out: the whole URL, never a path (a `//` path reads as a host; SEC2). */
+function withSheet(win: Window, name: string | null) {
+  const url = new URL(win.location.href);
+  if (name === null) url.searchParams.delete("sheet");
+  else url.searchParams.set("sheet", name);
+  return url.href;
+}
+
+/**
+ * Opens `name` as its own entry over the page without it, so phone Back closes it (F58, the owner: "Yes, close the
+ * sheet"): a push, or a replace when a sheet is already on top (switching never stacks two). A fresh state, never a
+ * copy of the entry's: Next's patch reads a state carrying its own `__NA` as its internal write and wouldn't tell
+ * `useSearchParams`; it copies its tree in itself, and its traverse and restore keep the marker beside it.
+ */
+export function pushSheet(name: string, win: Window = window) {
+  const state = { [SHEET]: true };
+  if (onSheetEntry(win)) win.history.replaceState(state, "", withSheet(win, name));
+  else win.history.pushState(state, "", withSheet(win, name));
+}
+
+/**
+ * Closes the sheet: Back to the page under it when the app put it there (✕, the backdrop, Escape and Android's back
+ * gesture end as a Back would: no entry left behind); otherwise the sheet leaves the URL in place.
+ */
+export function closeSheet(win: Window = window) {
+  if (onSheetEntry(win)) win.history.back();
+  else win.history.replaceState({}, "", withSheet(win, null));
+}
+
+/**
+ * A sheet that arrived in the URL (a card's Join link, the room's, a reload of an older entry, a link opened first): the
+ * entry becomes the page without it and the sheet goes on top, so Back closes it. An entry already the app's sheet (a
+ * reload keeps the state) is left as it is: never a second page under it.
+ */
+export function stackSheet(win: Window = window) {
+  const name = new URL(win.location.href).searchParams.get("sheet");
+  if (name === null || onSheetEntry(win)) return;
+  win.history.replaceState({}, "", withSheet(win, null));
+  pushSheet(name, win);
+}
+
 /**
  * A back control's link: `href` is its fallback (and what a long press or a new tab opens); a tap goes back as
  * `useBack` says. Fits the kit's `Link` (BackBar's back link) and the screens' own back links.
