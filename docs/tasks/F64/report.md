@@ -25,7 +25,8 @@
 | check | `pnpm check` | PASS after Prettier on five files (attempt 2): unit miniapp 1,978, api 1,737, live 240, ui 492, root 385; lint 0 errors; i18n and contract types OK |
 | live build, size | `pnpm build`, `pnpm size` | PASS; the largest route `/drop/live` 286.43 kB (F57b: 286.23 kB), `/drop` 286.31 kB, `/` 284.44 kB |
 | mock build | `pnpm build:mock` | PASS |
-| area e2e | `playwright test --project=static` api-calls, home, drops, detail, drop-code, me, wallet, shell, my-drops, live-room, wait-room, acceptance | (running) |
+| area e2e | `playwright test --project=static` api-calls, home, drops, detail, drop-code, me, wallet, shell, my-drops, live-room, wait-room, acceptance | first run 355 passed, 3 failed (the call budget: (c) +2 `/me/drops`, (j) the fake's unanswered sub): budget (c) 16 with its reason, (j) answers the sub; (j) alone 4/4 at 0 calls |
+| after the review fixes | `pnpm check`, build, size, mock build, area e2e (+ bid-log) | PASS: unit miniapp 1,985, api 1,737, root 385; largest route `/drop/live` 286.53 kB; e2e 372 passed, none flaky |
 
 ## Call budget (AC 3): the mock journeys
 `e2e/api-calls.spec.ts` on the mock build (`API-CALLS` lines):
