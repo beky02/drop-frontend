@@ -301,6 +301,19 @@ before real users: F12h, after F60, F63 and F64 merge.**
 
 ## 3. Contracts
 
+- [ ] **0.13.37 (drop-backend B16g, on its branch, not merged yet, 3 Dec 2026): the 30 s refresh retry** (the owner's "Yes,
+  allow it"). Descriptions only. The client rule:
+  - single-flight;
+  - on a lost answer (a timeout, a dropped connection, a gateway error without a problem body, a 500 INTERNAL), retry
+    once at once (back online) with the same old token, under the Web Lock, and keep the retry's answer;
+  - a 10–15 s timeout on the refresh request;
+  - abort the abandoned request and ignore a late answer;
+  - a 429 or 503 with `Retry-After` on the retry → wait and retry, not a second loss;
+  - one retry per rotation; a second loss in a row or a 401 → log in again;
+  - logout inside the window is a plain logout (204);
+  - the mock must allow the one retry.
+  When /pm confirms the merge: one task syncing 0.13.36 + 0.13.37 and adding the retry (an F63 follow-up; security
+  review).
 - [ ] **Request [025](../contract-requests/025-shared-copy-dropped-on-admin-change.md) (F64, proposed):** drop-backend evicts a drop's shared copies (`/drops/{id}`, by-code, the lists) when an admin or the engine changes it. drop-backend's PM agreed in principle (S–M, it crosses processes). Our client-side half is F66b item 9.
 - [ ] **Sync 0.13.36** (drop-backend 26c1eed, B26c with B25c folded in, 3 Dec 2026). Admin create only (breaking there): every
   phase sends a `kind`, no `maxDurationS` or `minRegistrations`, `resetS` ≤ 3600, `fromS` ≤ 10800,
