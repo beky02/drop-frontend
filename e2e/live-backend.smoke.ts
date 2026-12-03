@@ -1230,6 +1230,50 @@ test("F63: a new page in the same browser stays signed in — one silent POST /a
   await next.close();
 });
 
+// F68 (0.13.37, B16g): a refresh whose answer is lost after the server rotated is retried once, at once, with the same
+// token, and the server accepts it within its 30 s window: the launch stays signed in, no SMS code.
+test("F68: a launch whose refresh answer is lost retries once with the same token and stays signed in (0.13.37)", async ({
+  page,
+  context,
+}) => {
+  const copy = MESSAGES.en;
+  await signedIn(page);
+  await page.goto("/me/");
+  await expect(page.getByRole("button", { name: copy.me.logout })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.localStorage.getItem("drop.refresh")))
+    .not.toBeNull();
+  const next = await context.newPage();
+  const sent: string[] = [];
+  let lost = false;
+  await next.route(`${API}/auth/refresh`, async (route) => {
+    sent.push((route.request().postDataJSON() as { refreshToken: string }).refreshToken);
+    if (lost) return route.continue();
+    lost = true;
+    await route.fetch(); // the server rotates the token...
+    await route.abort("connectionreset"); // ...and its answer never reaches the app
+  });
+  const answers: string[] = [];
+  next.on("response", (answer) => {
+    if (answer.url() === `${API}/auth/refresh`) answers.push(String(answer.status()));
+  });
+  await next.goto("/me/");
+  await expect(
+    next.getByRole("button", { name: copy.me.logout }),
+    "signed out after the lost answer: the running drop-backend must serve 0.13.37 (B16g, 7f66344)",
+  ).toBeVisible({ timeout: 30_000 });
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toBe(sent[0]); // the one retry: the same token
+  expect(answers).toEqual(["200"]); // the retry's answer, kept
+  const rotated = await appSession(next);
+  run.accessToken = rotated.accessToken;
+  run.refreshToken = rotated.refreshToken;
+  console.log(
+    "F68: the lost answer's retry signed the launch in with the same token; the run's tokens rotated",
+  );
+  await next.close();
+});
+
 /** An amount as the app writes it: "ETB 990", "ETB 1,250" (any space). */
 /** An amount as the app writes it (core-ts `formatEtb`, any space), at the end of a row's text (review M2). */
 const etbText = (santim: number) =>
