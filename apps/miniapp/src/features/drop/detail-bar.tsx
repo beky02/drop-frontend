@@ -20,6 +20,7 @@ export function DetailBar({
   nowMs,
   reminderNowMs,
   busy,
+  leaving = false,
   closedNote,
   onJoin,
   links,
@@ -34,6 +35,12 @@ export function DetailBar({
   reminderNowMs: number | null;
   /** The join is busy or held for its Retry-After: Join waits (F27a). */
   busy: boolean;
+  /**
+   * The server said the user is in and the page is on its way to You're in or the room: the way to the waiting room or
+   * the room is busy, never a link under a double tap's second touch (F66a, QA2). A join held for its Retry-After isn't
+   * this: a user the re-read shows as in keeps the link (review M2).
+   */
+  leaving?: boolean;
   /** `states.closedBody`, when the last join was refused after the end and nothing may have charged. */
   closedNote: string | null;
   onJoin: () => void;
@@ -92,9 +99,13 @@ export function DetailBar({
         <StickyActionBar
           left={<Left label={t("status")} value={t("youIn")} tone="in" />}
           button={
-            <Button href={links.wait as `/${string}`} Link={Link}>
-              {t("openRoom")}
-            </Button>
+            leaving ? (
+              <Button loading>{t("openRoom")}</Button>
+            ) : (
+              <Button href={links.wait as `/${string}`} Link={Link}>
+                {t("openRoom")}
+              </Button>
+            )
           }
           note={
             drop.postponedFromStartAt
@@ -110,9 +121,13 @@ export function DetailBar({
       return (
         <StickyActionBar
           button={
-            <Button href={links.live as `/${string}`} Link={Link}>
-              {t("enterLive")}
-            </Button>
+            leaving ? (
+              <Button loading>{t("enterLive")}</Button>
+            ) : (
+              <Button href={links.live as `/${string}`} Link={Link}>
+                {t("enterLive")}
+              </Button>
+            )
           }
         />
       );

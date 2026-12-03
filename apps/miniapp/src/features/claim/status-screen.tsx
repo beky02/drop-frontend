@@ -6,7 +6,6 @@
 // The same page shows G7 while UNREACHABLE (V1's state: "Call me again", "Change phone number") and the forfeited claim.
 // `?refused=1`: H4's write was refused for the claim's state (409), so the notice says it can't be changed in the app.
 import { toProblem } from "@drop/api";
-import { maskMsisdn } from "@drop/core-ts";
 import { useDateLine, useT } from "@drop/i18n";
 import { States, noBreak, useNow } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
@@ -17,6 +16,7 @@ import { ShellLink } from "../../shell/shell-link";
 import { ClaimPage, type ClaimDeps, type ClaimScreenProps } from "./claim-route";
 import { TIMELINE, timelineStep } from "./claim-view";
 import { ClaimPrize } from "./components/claim-prize";
+import { maskedOwn } from "./own-number";
 import { useClaimWrites } from "./use-claim-writes";
 import { usePhotoConsent } from "./use-photo-consent";
 
@@ -32,7 +32,7 @@ function Timeline({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
   const dateLine = useDateLine();
   const now = useNow(60_000);
   const refused = useSearchParams().get("refused") === "1";
-  const masked = claim.contactPhone ? maskMsisdn(claim.contactPhone) : null;
+  const masked = claim.contactPhone ? maskedOwn(claim.contactPhone) : null;
   const step = timelineStep(claim.status);
   const nowMs = now ?? Date.parse(claim.confirmedAt ?? claim.claimDeadline);
   const slot = claim.agreedSlot;
@@ -203,7 +203,8 @@ function Unreachable({ claim, linkTo, api, session }: ClaimScreenProps) {
     <div className="flex flex-1 flex-col justify-center px-page-x">
       <States
         state="unreachable"
-        phoneMasked={claim.contactPhone === null ? null : maskMsisdn(claim.contactPhone)}
+        // The user's own screen: the contract's own form (F66a D3, the PM).
+        phoneMasked={claim.contactPhone === null ? null : maskedOwn(claim.contactPhone)}
         onCallAgain={() => void writes.callAgain(claim.status)}
         callBusy={writes.callbackPending}
         onChangePhone={() => router.push(linkTo("/claim"))}

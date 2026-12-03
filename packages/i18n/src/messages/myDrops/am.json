@@ -28,6 +28,7 @@
   "wonLine": "በ{bids, plural, other {#}} ቢድ አሸንፈዋል · ወጪ {spent}",
   "lostLine": "አሸናፊ፦ {winner} · {bids, plural, other {#}} ቢድ አድርገዋል · ወጪ {spent}",
   "cancelledChip": "ተሰርዟል · ተመልሷል",
+  "cancelledPlainChip": "ተሰርዟል",
   "cancelledLine": "መግቢያና {bids, plural, other {#}} ቢድ ተመልሰዋል፦ {refund}",
   "noWinnerChip": "አሸናፊ የለም",
   "forfeitLine": "{bids, plural, other {#}} ቢድ አድርገዋል · ወጪ {spent}",

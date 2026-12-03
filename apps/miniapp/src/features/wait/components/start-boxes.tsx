@@ -33,15 +33,26 @@ type Unit = "unitDays" | "unitHrs" | "unitMin" | "unitSec";
 export function StartBoxes({
   startAt,
   serverOffsetMs,
+  stale = false,
 }: {
   startAt: string;
   serverOffsetMs: number | null;
+  /** Offline (F66a): the digits dimmed by the caption colour and a lighter weight, not opacity (AA contrast, F43b). */
+  stale?: boolean;
 }) {
   const left = useToStart(startAt, serverOffsetMs);
-  return <Boxes days={left?.days ?? 0} clock={left?.clock ?? null} />;
+  return <Boxes days={left?.days ?? 0} clock={left?.clock ?? null} stale={stale} />;
 }
 
-const Boxes = memo(function Boxes({ days, clock }: { days: number; clock: string | null }) {
+const Boxes = memo(function Boxes({
+  days,
+  clock,
+  stale,
+}: {
+  days: number;
+  clock: string | null;
+  stale: boolean;
+}) {
   const t = useT("common");
   // `m:ss` under an hour, `h:mm:ss` from an hour or with days: cut at the colons; the hours box reads 00 under an hour.
   const [sec, min, hrs = "0"] = clock?.split(":").reverse() ?? [];
@@ -61,13 +72,14 @@ const Boxes = memo(function Boxes({ days, clock }: { days: number; clock: string
       aria-live="off"
       aria-label={label}
       data-start-boxes={clock === null ? "placeholder" : clock}
+      data-stale={stale ? "" : undefined}
       className="flex items-start justify-center gap-1.5"
     >
       {cells.map(({ unit, value }) => (
         <span key={unit} aria-hidden="true" className="flex flex-col items-center gap-0.5">
           <span
             data-box={unit}
-            className="flex h-11 min-w-14 items-center justify-center rounded-box bg-paper px-s-1 text-h2 font-extrabold text-text tabular-nums inset-shadow-ring-1"
+            className={`flex h-11 min-w-14 items-center justify-center rounded-box bg-paper px-s-1 text-h2 tabular-nums inset-shadow-ring-1 ${stale ? "font-medium text-text-3" : "font-extrabold text-text"}`}
           >
             {value === null ? NO_DIGITS : value.padStart(2, "0")}
           </span>
