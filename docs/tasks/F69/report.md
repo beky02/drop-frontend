@@ -82,6 +82,10 @@ Each guard broken once in `clean-test-caches.mjs`, then restored (`cmp` clean):
 | Q5 / S2 | quality, spec | MINOR | the bitwise `&`; a dry run refused for a test here; "nothing deleted" when the output was still cleared | fixed: two named results; the dry run lists and says "a real run would refuse now"; "turbo cache not pruned" |
 | Q7 | quality | MINOR | the wait asserted ≥ 60 s; `playwright-report/` unchecked; a quiet-mode error untested; `lsof` parsing untested | fixed: exactly 60 s; both folders; a warning-and-0 test; `parsePs`/`parseLsof` fixtures |
 
+**S1 re-check** (spec-verifier, on S1 alone, commit e5eace8b): CONFIRMED. Its `sh -c` simulation (pids 86398, 86592)
+listed the output and skipped the prune only for lane A's real Playwright and a separate `pnpm check` in this checkout,
+never its own shell. The other fixes are MINOR and weren't re-reviewed (their tests went red first).
+
 Notes:
 - Security: a missing cache folder printed "resolves outside the repo": now "turbo cache: none" (test).
 - Security: the `final-verify.lock` with no owner since 23:27:34 is lane A's (its runs are live), not this script's.
