@@ -33,6 +33,7 @@
 | unit + lint + types + golden + i18n | `pnpm check` | PASS |
 | e2e (area) | `playwright test --project=static e2e/{home,detail,drops,wait-room,my-drops,notifications}.spec.ts` (mock build) | PASS, 186 |
 | live build, size | `pnpm build`, `pnpm size` | PASS; the largest route 284.61 kB |
+| final | `pnpm verify` under the lock, after merging main c15d33f (33046908) | attempt 1 FAIL: four `code-screen.test.tsx` tests (F48's area) timed out at 5 s under load (load average ~23, lane A's F58 running); the file passed 21/21 twice alone. Attempt 2 PASS: unit miniapp 1,925, root 385; e2e live 100, static 971, dev 2; build; size, the largest route 284.63 kB |
 | smoke, full | `make seed-drop`, `make seed-drop MINUTES=45`; `DROP_PORT_BASE=4173 SMOKE_ADMIN_TOKENS=… pnpm smoke` (no `--grep-invert`), drop-backend c9de52b+ (0.13.32), on AC power, after merging main c15d33f | **40 passed, none skipped**, F54's step among them |
 
 ## Acceptance criteria
@@ -41,7 +42,7 @@
 | 1 | done | `contracts/VERSION` 0.13.32; `pnpm contract:sync --check` clean; `pnpm check` PASS |
 | 2 | done | a test per reader and per `postponed` form, each red with its reader broken (Tests proven); the moved screens in en and am |
 | 3 | done | "F54 postpone: DR-89VWN moved by two admins from 06:17:32.809Z to 06:22:32.809Z — the gateway's postponed with both starts, the waiting room's banner and countdown with no reload, the balance unchanged; Home, Detail, My drops and H3 say it moved" (the full run, 40 passed) |
-| 4 | pending | the final `pnpm verify`; the panel ran: contract-keeper, money, live-clock, quality, spec, design-match (Review findings) |
+| 4 | done | the final `pnpm verify` green (attempt 2); the panel's BLOCKER and MAJORs fixed (Review findings); no BLOCKER or MAJOR open |
 
 ## Tests proven
 | test | how it went red |
@@ -95,6 +96,9 @@ design-match FAIL (D1).
 - The smoke's README: `make seed-drop MINUTES=45` beside the usual seed, for F54's postpone step.
 
 ## Gaps
+- Flaky under load (attempt 1 of the final verify, F48's file, not F54's): `code-screen.test.tsx` "Send SMS again
+  answered 503 with a long Retry-After…" timed out at 5,082 ms and three tests after it in the file failed with it;
+  21/21 alone, twice, and green in attempt 2.
 - The review fixes after the panel (a615172) weren't re-reviewed; the smoke's rewritten step passed on drop-backend,
   and each tightened test was red with its reader broken.
 - `drop-state.test.ts` lacks direct cases for the `startAt` form and for the no-`startAt` form outside the room; that
