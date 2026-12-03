@@ -49,3 +49,10 @@
 - **Security:** the helpers write whole URLs from `window.location` (never a path from data, F40 SEC2).
 - **Copy, screens:** none changed.
 - **Docs:** the plan's Files and AC→tests match.
+
+## Automated gate (lean)
+| check | result |
+|---|---|
+| `pnpm check` | typecheck, lint, i18n, format, static export PASS; the miniapp tests PASS except auth's `login-screen` and `code-screen` long-wait tests, which time out (5 s) in the full parallel run under the machine's load (load average ~35: a virtual machine at ~145% CPU and Spotlight indexing, not this task's) and pass alone (`src/features/auth`: 97); this branch doesn't touch auth |
+| `pnpm build` + `pnpm size` | PASS: the largest route 284.9 kB gzipped (+0.2 kB: the helpers) |
+| `pnpm build:mock` + e2e (back, detail, share, wait-room, drops, live-room) | PASS, 214 (back.spec 32, F58's 9 among them) |
