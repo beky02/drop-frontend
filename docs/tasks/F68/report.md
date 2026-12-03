@@ -41,6 +41,9 @@
 | contract | `pnpm contract:sync --check` | PASS: 0.13.37, no drift |
 | lean gate, attempt 1 | `pnpm check`, build, size, mock build, e2e auth, session, welcome, api-calls, shell, me | FAIL: the mock's reuse test sent the first token again inside 30 s (now the one retry): it uses the issued token first |
 | lean gate, attempt 2 | the same | **PASS**: unit miniapp 2,028, api 1,741, root 385; e2e 151 passed, none flaky; the largest route `/drop/live` 287.56 kB (F57c: 287.31 kB) |
+| final verify, attempt 1 | `pnpm verify` (main 4e946abb merged in) | FAIL at typecheck: a stale `.next/types/validator.ts` from F61's build in the same worktree named `app/legal/*` (not on this branch). The generated folder was removed; no code change |
+| final verify, attempt 2 | `pnpm verify` | **PASS** (22:47–22:59): 30/30 turbo tasks; unit miniapp 2,066, api 1,741, ui 499, live 240, core-ts 179, practice 137; e2e 1,005 + 2 passed, none flaky; `/drop/live` 287.78 kB (limit 290) |
+| smoke | `DROP_PORT_BASE=4173 caffeinate -i pnpm smoke`, both seeds and two admins' tokens, drop-backend main a998ca8 (0.13.37, the API reloaded after B16g) | **PASS** (23:00–23:07): 42 passed, 1 skipped (F32b: no seeded award on the `/winners` pages it reads, a known dev-data quirk, not a refresh path). F63 ✓ and **F68 ✓**: "the lost answer's retry signed the launch in with the same token; the run's tokens rotated" |
 
 ## Tests proven
 | test | broken to see it fail |
@@ -73,7 +76,11 @@
 - **Docs:** plan D3 updated at implementation (F05d's rule kept after a second loss).
 
 ## Acceptance criteria
-(filled at the end)
+| AC | status | evidence |
+|---|---|---|
+| 1 | PASS | `session.test.ts` "the lost-answer refresh retry (0.13.37, B16g; F68)": the retry's 200 keeps the session with its tokens; a 401 after a loss signs out; a 429 with Retry-After then a 200 signs in after the wait; two losses sign out; a late answer is ignored; two tabs send one refresh at a time. Each seen red (Tests proven) |
+| 2 | PASS | the smoke on drop-backend 0.13.37: F63's step ✓ and the new F68 lost-answer step ✓ (`route.fetch()` reaches the server, which rotates; the answer is aborted; the one retry with the same token signs the launch in) |
+| 3 | PASS | `pnpm verify` green (attempt 2); no BLOCKER or MAJOR open (the panel's findings fixed, table below); reviewers security (lead), contract-keeper, quality, spec |
 
 ## Review findings
 | id | reviewer | severity | summary | decision |
@@ -96,12 +103,12 @@ comparison no longer prints them on a failure.
 
 ## Smoke
 **Relevant**: F68 touches the session's refresh and a contract sync (the owner's rule, 3 Dec 2026: the drop-backend
-smoke only for real-server paths). It runs on AC power, with the F68 lost-answer step.
+smoke only for real-server paths). Run on AC power on 3 Dec 2026, 23:00–23:07: 42 passed, 1 skipped (F32b, dev data).
+The two seeds left DR-STMY7 (postponed by F54 to 20:50 UTC, 23:50 EAT); DR-NFG52 was cancelled by F12e's step.
 
 ## Gaps
 - No mock-build e2e for the lost answer: the mock build's service worker answers before Playwright's `route` sees a
   request. The unit tests and the real-backend smoke step cover it.
-- The smoke waits for AC power (the PM).
 
 ## Contract requests
 None.
