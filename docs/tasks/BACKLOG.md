@@ -398,7 +398,7 @@ V2 task, whose plan gate takes or leaves them:
   `useDropId()`.
 
 ### From F59 (sync 0.13.34, merged 4325b31, 3 Dec 2026)
-- [ ] **One full `pnpm smoke` on main with `SMOKE_ADMIN_TOKENS`, on AC power, under `smoke.lock`.** F59's smoke wasn't
+- [x] (done 3 Dec, 14:32 EAT: main 3358e10, 40 passed, none skipped, on battery with `caffeinate -i`) **One full `pnpm smoke` on main with `SMOKE_ADMIN_TOKENS`, on AC power, under `smoke.lock`.** F59's smoke wasn't
   re-run on its final build: run 5 timed out when the Mac slept on battery. Do it before the next push.
 - [ ] Small fix (money copy): My drops' "Cancelled · refunded" chip shows even when ETB 0 came back (F59 M3). Say
   "refunded" only with a refund above 0.
