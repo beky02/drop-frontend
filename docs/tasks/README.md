@@ -500,6 +500,7 @@ Owner's notes:
 | [F61](F61/spec.md) | Terms and Privacy pages in the mini-app (/legal/terms, /legal/privacy, en and am), open signed out (**waits for the owner's text**) | — | — | blocked |
 | [F62](F62/spec.md) | Live diagnostics on staging (opt-in, in memory): why each socket was replaced, slow pongs, tickets — for drop-backend's B30a (lane A, after F60) | — | F60 | todo |
 | [F63](F63/spec.md) | Stay signed in between launches (phase 1): the refresh token kept on the phone, one silent refresh per launch, safe across tabs (the owner, 3 Dec; lane A next) | V2Auth | — | todo |
+| [F65](F65/spec.md) | Keep F60's independent pieces: the gate fails closed on encoded and dot segments, a route table test, more `next` cases, the smoke's ticket helper (lane A, after F63) | — | F63 | todo |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 
