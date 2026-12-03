@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { bootApp, expireSessions, problem, refuseNextRefresh } from "../test/app";
 import { ROUTES } from "../routes";
 import { createAppQueryClient } from "./query-client";
-import { beginLogOut, isProtected, SessionGate } from "./session-gate";
+import { isProtected, logOut, SessionGate } from "./session-gate";
 
 const navigation = vi.hoisted(() => ({ pathname: "/wallet/", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -145,10 +145,28 @@ describe("Log out lands on plain Welcome (F66a, QA1: 03-flows §1b, the next sig
       consentRequired: false,
     });
     await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
-    beginLogOut();
-    await act(() => app.session.signOut());
+    await act(() => logOut(app.session));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
     expect(navigation.replace).toHaveBeenLastCalledWith("/welcome");
+  });
+
+  it("a Log out with no session to end leaves no mark: a later session that ends by itself keeps next (review SEC2, Q4)", async () => {
+    navigation.pathname = "/me/";
+    const app = renderGate(bootApp({ insideTelebirr: false }));
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("anonymous"));
+    await act(() => logOut(app.session)); // nothing to sign out of
+    app.session.signIn({
+      accessToken: "phone-access",
+      refreshToken: "phone-refresh",
+      consentRequired: false,
+    });
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
+    navigation.replace.mockClear();
+    await act(() => app.session.signOut()); // as a refused refresh ends it
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
+    expect(navigation.replace).toHaveBeenLastCalledWith(
+      `/welcome?next=${encodeURIComponent("/me/")}`,
+    );
   });
 
   it("a session that ends without a Log out (signed out by another reason) still comes back with next", async () => {
@@ -160,7 +178,7 @@ describe("Log out lands on plain Welcome (F66a, QA1: 03-flows §1b, the next sig
       consentRequired: false,
     });
     await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
-    await act(() => app.session.signOut()); // no beginLogOut(): as a refused refresh ends it
+    await act(() => app.session.signOut()); // not Log out: as a refused refresh ends it
     await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
     expect(navigation.replace).toHaveBeenLastCalledWith(
       `/welcome?next=${encodeURIComponent("/me/")}`,
@@ -187,6 +205,23 @@ describe("which routes need an account (F66a)", () => {
       "/drop%2Flive/",
     ]) {
       expect([path, isProtected(path)]).toEqual([path, true]);
+    }
+  });
+
+  it("a protected page by its exported file or with a doubled slash is protected; an open one stays open (review SEC1)", () => {
+    for (const path of [
+      "/drop/live/index.html",
+      "/drop/wait/index.html",
+      "/drop/joined/index.html",
+      "/me/index.html",
+      "//me/",
+      "//claim/status/",
+      "/drop//live/",
+    ]) {
+      expect([path, isProtected(path)]).toEqual([path, true]);
+    }
+    for (const path of ["/index.html", "/drops/index.html", "//drops/", "/practice//live/"]) {
+      expect([path, isProtected(path)]).toEqual([path, false]);
     }
   });
 });

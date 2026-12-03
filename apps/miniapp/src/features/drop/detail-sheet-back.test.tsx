@@ -164,6 +164,21 @@ describe("phone Back with the join sheet open (F58)", () => {
     expect(joins(room.mock)).toHaveLength(1);
   });
 
+  it("a double-tapped Pay on a live drop: one join, one toast, one hand-over to the room, never Enter live drop meanwhile (review L3)", async () => {
+    const room = await open(`code=${dropCode(galaxy)}&sheet=join`, (mock) => {
+      delete mock.db.myDrops[galaxy];
+    });
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & enter" }));
+    await run(500); // the 201, then the re-read: the drop reads as registered
+    fireEvent.click(within(sheet()).getByRole("button", { name: /Pay ETB 10 & enter/ }));
+    await run(500);
+    expect(joins(room.mock)).toHaveLength(1);
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.replace).toHaveBeenCalledWith(`/drop/live/?code=${dropCode(galaxy)}`);
+    expect(useToasts.getState().toasts).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Enter live drop" })).toBeNull();
+  });
+
   it("Back while the re-read is out: an unconfirmed join no longer goes on by itself (review Q6)", async () => {
     let holding = false;
     let release!: () => void;

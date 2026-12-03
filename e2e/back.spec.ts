@@ -176,19 +176,21 @@ test("a double-tapped Pay: You're in once, one registration; Back lands on Detai
   await expect(sheet).toBeVisible();
   const pay = sheet.getByRole("button", { name: /ETB/ }).last();
   await expect(pay).toBeEnabled();
+  await pay.hover(); // the sheet has slid up: the spot is where Pay stays (review Q1)
   const box = (await pay.boundingBox())!;
-  // Two touches at the same spot, as a finger's double tap: the first once Pay can take it (the locator waits for
-  // that), the second 120 ms later, after the first has been answered, on whatever is under the finger then.
+  const joins = () =>
+    page.evaluate(
+      () =>
+        window.__dropMocks!.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations")
+          .length,
+    );
+  // Two touches at the same spot, as a finger's double tap: the first on Pay, the second as soon as the join has been
+  // answered (QA2's window: on main the bar's Open waiting room was under the finger then), on whatever is there.
   await pay.click();
-  await page.waitForTimeout(120);
+  await expect.poll(joins, { intervals: [20] }).toBe(1);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await at(page, "/drop/joined/");
-  const joins = await page.evaluate(
-    () =>
-      window.__dropMocks!.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations")
-        .length,
-  );
-  expect(joins).toBe(1);
+  expect(await joins()).toBe(1);
   await page.goBack();
   await at(page, "/drop/");
   expect(new URL(page.url()).searchParams.get("sheet")).toBeNull();

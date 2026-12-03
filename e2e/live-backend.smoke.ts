@@ -188,7 +188,9 @@ async function liveTicket(request: APIRequestContext) {
   for (let attempt = 0; ; attempt += 1) {
     const ticket = await request.post(`${API}/live/ticket`, { headers: auth() });
     if (ticket.status() !== 429 || attempt === 4) return ticket;
-    const wait = Number(ticket.headers()["retry-after"] ?? "5");
+    // Seconds; an HTTP date (or nothing readable) waits the default 5 s, never 0 (review Q9).
+    const said = Number(ticket.headers()["retry-after"] ?? "5");
+    const wait = Number.isFinite(said) ? said : 5;
     await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(wait, 1), 20) * 1000));
   }
 }

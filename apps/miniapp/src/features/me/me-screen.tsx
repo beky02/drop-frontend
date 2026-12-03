@@ -52,7 +52,7 @@ import {
   TrophyIcon,
   WalletIcon,
 } from "./components/me-icons";
-import { beginLogOut } from "../../lib/session-gate";
+import { logOut } from "../../lib/session-gate";
 import { ProfileCard } from "./components/profile-card";
 import { SmartButtonLink } from "./components/smart-button-link";
 import { SwitchRow } from "./components/switch-row";
@@ -132,10 +132,8 @@ function LogOut({ session }: { session: Session }) {
     <>
       <button
         type="button"
-        onClick={() => {
-          beginLogOut(); // plain Welcome after it, never a way back to Me (F66a, QA1)
-          void session.signOut();
-        }}
+        // Plain Welcome after it, never a way back to Me (F66a, QA1).
+        onClick={() => void logOut(session)}
         className="mt-[14px] flex min-h-[52px] w-full items-center justify-center gap-s-3 rounded-v2-card bg-white text-v2-body font-bold text-red-text inset-shadow-ring-1 focus-ring active:bg-red-tint"
       >
         <LogOutIcon />

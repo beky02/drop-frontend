@@ -21,6 +21,8 @@ owns:
   - apps/miniapp/src/features/wait/wait-screen.tsx # a newer startAt or status from its read
   - e2e/acceptance*.spec.ts
   - e2e/api-calls*.spec.ts
+  - apps/miniapp/src/features/claim/*.test.tsx # item 8: the claim screens wait on state, not time (flake-triager names them)
+  - e2e/claim*.spec.ts # the same
   - docs/tasks/F66b/**
 ---
 # F66b — the live client's timers, the flaky tests, the drop's lifetime

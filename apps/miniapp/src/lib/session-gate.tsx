@@ -28,7 +28,9 @@ export const isProtected = (pathname: string): boolean => {
   // `/practice/..%2Fme/` reaches Me through nginx's decoding, while the router's pathname keeps it as typed: such a
   // path is protected (security review SEC1, F60; F66a).
   if (UNRESOLVED.test(pathname)) return true;
-  const path = normalise(pathname);
+  // A static host serves a page by its exported file too (`/drop/live/index.html`), and nginx merges a doubled slash:
+  // read as the page they name (security review SEC1, F66a). An unknown path stays open: not-found (F34b AC 3).
+  const path = normalise(pathname.replace(/\/{2,}/g, "/").replace(/\/index\.html$/, "/"));
   return (
     PROTECTED.has(path) ||
     PROTECTED_TREES.some((tree) => path === tree || path.startsWith(`${tree}/`))
@@ -73,8 +75,14 @@ const welcomeFor = (pathname: string | null) => {
 
 /** Set by Me's Log out just before it signs out: the gate's next trip to Welcome carries no `next` (F66a, QA1). */
 let loggingOut = false;
-export const beginLogOut = (): void => {
-  loggingOut = true;
+/**
+ * Me's Log out: the user's own sign-out, so the gate's trip to Welcome carries no `next` (F66a, QA1). Marked only when
+ * there is a session to end (its sign-out publishes "anonymous" at once): a sign-out that does nothing leaves no mark
+ * for a later, unrelated end (review SEC2, Q4).
+ */
+export const logOut = (session: Session): Promise<void> => {
+  loggingOut = session.getSnapshot().status === "signed-in";
+  return session.signOut();
 };
 
 /** This page's `?next=` when it is safe (D6), else null. Read from the URL only in effects and handlers. */
@@ -128,15 +136,14 @@ export function SessionGate({
   const toNext = SIGN_IN_PAGES.has(path) && status === "signed-in" && !consentRequired;
   const redirect = toWelcome ? "welcome" : toNext ? "next" : null;
   useEffect(() => {
-    if (status === "anonymous") {
-      // The user's own Log out (Me, F66a QA1): plain Welcome, so the next sign-in goes Home (03-flows §1b); a session
-      // that ended by itself keeps the way back to the page it was on.
-      const ownLogOut = loggingOut;
-      loggingOut = false;
-      if (redirect === "welcome")
-        return void router.replace(ownLogOut ? WELCOME : welcomeFor(pathname));
-    }
-    if (redirect) router.replace(redirect === "welcome" ? welcomeFor(pathname) : leaveSignIn());
+    // The user's own Log out (Me, F66a QA1): plain Welcome, so the next sign-in goes Home (03-flows §1b); a session
+    // that ended by itself keeps the way back to the page it was on. The mark is spent on the first anonymous run.
+    const ownLogOut = status === "anonymous" && loggingOut;
+    if (status === "anonymous") loggingOut = false;
+    if (redirect)
+      router.replace(
+        redirect === "next" ? leaveSignIn() : ownLogOut ? WELCOME : welcomeFor(pathname),
+      );
   }, [redirect, pathname, router, status]);
 
   const failed = status === "error" ? error : retrying && status === "signing-in" ? retrying : null;

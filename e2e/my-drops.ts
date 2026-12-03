@@ -17,6 +17,8 @@ export const MY_DROPS_STATES = [
   "moved",
   "finished",
   "finished-more",
+  // A cancel that gave back ETB 0 (a free entry, no bids): "Cancelled", never refunded (F66a, F59 M3; review D3).
+  "finished-cancel-zero",
   "forfeited",
   "empty-live",
   "empty",
@@ -48,7 +50,11 @@ async function scriptSocket(page: Page, ctx: Ctx, joined: boolean, overdue = fal
 
 export async function reachMyDropsState(page: Page, locale: Locale, state: MyDropsState, ctx: Ctx) {
   const copy = MESSAGES[locale].myDrops;
-  const finished = state === "finished" || state === "finished-more" || state === "forfeited";
+  const finished =
+    state === "finished" ||
+    state === "finished-more" ||
+    state === "finished-cancel-zero" ||
+    state === "forfeited";
   await scriptSocket(page, ctx, !state.startsWith("empty"), state === "result-coming");
   await presetLocale(page, locale);
   if (state === "error" || state === "offline") {
@@ -99,6 +105,12 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
         db.claims[ids.won]!.status = "DETAILS_CONFIRMED";
         join(ids.noWinner);
       }
+      if (state === "finished-cancel-zero") {
+        join(ids.cancelled);
+        db.myDrops[ids.cancelled]!.entryPaidSantim = 0;
+        db.myDrops[ids.cancelled]!.spentSantim = 0;
+        db.results[ids.cancelled]!.refundedSantim = 0;
+      }
       if (state === "forfeited") db.drops[ids.won]!.status = "FORFEITED";
       if (state === "empty-live" || state === "empty") {
         for (const id of Object.keys(db.myDrops)) delete db.myDrops[id];
@@ -130,6 +142,8 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
     await expect(page.getByRole("article").first()).toBeVisible();
   }
   if (state === "result-coming") await expect(page.getByText(copy.resultComing)).toBeVisible();
+  if (state === "finished-cancel-zero")
+    await expect(page.getByText(copy.cancelledPlainChip, { exact: true })).toBeVisible();
   if (
     state === "active" ||
     state === "leading" ||
