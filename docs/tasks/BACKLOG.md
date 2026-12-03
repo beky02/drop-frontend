@@ -110,6 +110,11 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
 
 ## 2. Waiting on someone outside this repo
 
+- [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
+  `privacyUrl` point to `https://drop-frontend-gamma.vercel.app/legal/{terms,privacy}?lang=…`; the mini-app has no
+  `/legal` route, so both open the 404 page (they're linked from Welcome, log in, sign up and Me). Decide: the
+  mini-app hosts the two pages (a small task; the owner supplies the text, en and am) or drop-backend points
+  `TERMS_URL`/`PRIVACY_URL` elsewhere. Either way they must open without signing in (F60).
 - [ ] **drop-backend, the staging gateway stalls (the PM, 2 Dec 2026).** Around 23:20 EAT `drop-staging-gateway` accepted
   sockets and sent nothing (no countdown anywhere, the room "offline") while `/healthz` and `/readyz` answered 200, so
   Render didn't restart it; the owner's manual restart fixed it. During the live drop after it, about 6 sockets in 13
