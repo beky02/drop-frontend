@@ -67,14 +67,20 @@ const SOON = new Set<Schemas["DropStatus"]>(["SCHEDULED", "DRAFT"]);
 function HandOverLink({ href, ...props }: KitLinkProps) {
   // A touch that lands as You're in appears — a double-tapped Pay's second touch, where Pay was — is no tap on this
   // button: for the kit's tap latch after it shows, a tap here does nothing (F66a, QA2: You're in was skipped).
-  const shownAt = useRef(Date.now());
+  const armed = useRef(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      armed.current = true;
+    }, TAP_LATCH_MS);
+    return () => window.clearTimeout(id);
+  }, []);
   return (
     <Link
       href={href}
       replace
       {...props}
       onClick={(event) => {
-        if (Date.now() - shownAt.current < TAP_LATCH_MS) event.preventDefault();
+        if (!armed.current) event.preventDefault();
       }}
     />
   );

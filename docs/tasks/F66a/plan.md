@@ -55,8 +55,8 @@ says "Cancelled"; the waiting room shows it's offline; and the gate fails closed
 |---|---|---|---|
 | E1Confirm | the own number grouped | `e2e/claim.spec.ts` | `claim-confirm-*` (existing state) |
 | E3Status | the own-screen mask | `e2e/claim.spec.ts` | `claim-status-*` |
-| V2MyDrops | an ETB 0 cancel | unit | — |
-| V2Waiting | offline | `e2e/wait-room.spec.ts` | `wait-offline-{en,am}` |
+| V2MyDrops | an ETB 0 cancel | `e2e/my-drops.spec.ts` (review D3) | `my-drops-finished-cancel-zero-{en,am}` |
+| V2Waiting | went offline | `e2e/wait-room.spec.ts` | `wait-went-offline-{en,am}` |
 
 ## Risks
 Money (one registration on a double tap; the latch never blocks a retry after a failure); privacy (rule 9: E3's own
