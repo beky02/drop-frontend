@@ -13,6 +13,14 @@ export const createStore = () => ({
     accessTokensValidFrom: 0,
     usedRefreshTokens: [] as string[],
     /**
+     * Each refresh's rotation (0.13.37, B16g): when (ms) and the token it issued, by the token it used. A used token sent
+     * again within REFRESH_RETRY_WINDOW_MS, while the token it issued is unused and no retry was taken, is the one
+     * lost-answer retry: a fresh pair, the first issued token replaced.
+     */
+    refreshRotations: {} as Record<string, { atMs: number; issued: string; retried: boolean }>,
+    /** How many refreshes rotate and then lose their answer (a network error): the server used the token (F68). */
+    loseRefreshAnswers: 0,
+    /**
      * The phone login (F33): the live code's number, when it expires (ms), wrong tries left, and whether it was used;
      * the right code is always MOCK_OTP_CODE. Null before any `POST /auth/otp/request`.
      */
