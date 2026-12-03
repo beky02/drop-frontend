@@ -8,6 +8,7 @@
 // with the new countdown and the moved banner.
 import {
   DROP_ME_STALE_MS,
+  DROP_STALE_MS,
   WALLET_STALE_MS,
   dropMeQuery,
   dropQuery,
@@ -40,11 +41,11 @@ import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import { reloadPage } from "../../lib/reload";
-import { SOCKET_OWNED_READ } from "../../lib/live";
+import { SOCKET_OWNED_READ, YOU_WAIT_MS } from "../../lib/live";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useRetryWhenOnline } from "../../lib/use-retry-when-online";
-import { useStaleUntilReadHere } from "../../lib/use-read-here";
+import { readOnMountPastLifetime, useStaleUntilReadHere } from "../../lib/use-read-here";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
@@ -150,6 +151,36 @@ function useAnsweredHere(queryKey: QueryKey): boolean {
  * Decides what shows: the waiting room, a read state, or nothing but the way out (F07a D3, D4). Once it leaves it never
  * shows the waiting room again, whatever arrives before the next page.
  */
+/**
+ * How long the waiting room waits for the socket to answer its `sub` before reading REST anyway (F57c D4): an
+ * unregistered user's scheduled drop gets no snapshot, and a socket that can't connect says nothing.
+ */
+export const ANSWER_WAIT_MS = 3_000;
+
+/**
+ * When the waiting room reads REST for the user's state (F57c D4): only when the socket's `you` doesn't come.
+ * `YOU_WAIT_MS` after the socket answered the `sub` with a snapshot; at once on the lobby (not in the room), an offline
+ * socket or a stop; after `ANSWER_WAIT_MS` with no answer at all. Latched once due (`setDue`, the page's state, which the
+ * reads above `useLiveDrop` already use).
+ */
+function useRestDue(
+  live: LiveDrop,
+  signedIn: boolean,
+  [due, setDue]: [boolean, (due: boolean) => void],
+) {
+  const youCame = live.you !== null;
+  const answered = live.snapshot !== null;
+  const atOnce =
+    !youCame && (live.mode === "lobby" || live.connection === "offline" || live.stopped !== null);
+  // Adjusted as the page renders, never from an effect: the reads go out on this render.
+  if (signedIn && atOnce && !due) setDue(true);
+  useEffect(() => {
+    if (!signedIn || due || youCame) return;
+    const timer = setTimeout(() => setDue(true), answered ? YOU_WAIT_MS : ANSWER_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [signedIn, due, youCame, answered, setDue]);
+}
+
 function WaitGate({
   dropId,
   code,
@@ -161,26 +192,32 @@ function WaitGate({
   const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
   // Not read again on a return (F57): the socket holds the drop here, and the effects below read it on a change.
+  // On mount only without one or past its lifetime (F57c D3): a join marks it stale for Detail; here the socket holds its
+  // live fields and the effects below read it on a change.
   const drop = useQuery({
     ...dropQuery(api, dropId, signedIn),
     enabled: settled,
     ...SOCKET_OWNED_READ,
+    refetchOnMount: readOnMountPastLifetime(DROP_STALE_MS),
   });
-  // Both read on opening, whatever the cache holds: REST's word counts only once it answered for this page (money M1
-  // below), so their lifetimes (F57) count only from an answer read here. Not on a return: the socket's `you` owns the
-  // user's state while the waiting room follows the drop, and the live store reads REST when no `you` comes.
+  // REST for the user's state only when the socket's `you` doesn't come (F57c D4: `useRestDue` below).
+  const restDue = useState(false);
+  const [readRest] = restDue;
+  // Then both read, whatever the cache holds: REST's word counts only once it answered for this page (money M1 below),
+  // so their lifetimes (F57) count only from an answer read here. Not on a return: the socket's `you` owns the user's
+  // state while the waiting room follows the drop, and the live store reads REST when no `you` comes.
   const dropMeHereStale = useStaleUntilReadHere(DROP_ME_STALE_MS);
   const walletHereStale = useStaleUntilReadHere(WALLET_STALE_MS);
   const dropMe = useQuery({
     ...dropMeQuery(api, dropId),
-    enabled: signedIn,
+    enabled: signedIn && readRest,
     staleTime: dropMeHereStale,
     ...SOCKET_OWNED_READ,
   });
-  // The wallet goes out with the drop's read, not after it (perf P3); useRoomUser reads it from the cache.
+  // The wallet goes out with the drop's state, not after it (perf P3); useRoomUser reads it from the cache.
   useQuery({
     ...walletQuery(api),
-    enabled: signedIn,
+    enabled: signedIn && readRest,
     staleTime: walletHereStale,
     ...SOCKET_OWNED_READ,
   });
@@ -189,9 +226,10 @@ function WaitGate({
   const lifecycleOnly =
     drop.data?.status === "SCHEDULED" && dropMeHere && dropMe.data?.isRegistered === false;
   const live = useLiveDrop(dropId, { lifecycleOnly });
+  useRestDue(live, signedIn, restDue);
   const resync = useLiveResync(dropId);
   // Started here, not in the waiting room below: `/wallet` and `/me` go out with the drop's read, not after it (perf P3).
-  const room = useRoomUser(dropId, live, { api, session });
+  const room = useRoomUser(dropId, live, { api, session, readRest });
   // REST's word only once it answered *for this page*: a cached answer can be from before the join (the live room's,
   // watching), the join's refetch may still be on its way, and a failed refetch keeps the old data (money M1, quality Q1).
   const walletHere = useAnsweredHere(queryKeys.wallet);
