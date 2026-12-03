@@ -8,11 +8,18 @@ import type { QueryPart } from "./keys";
 export type LedgerGroup = "TOPUP" | "ENTRY" | "BID" | "REFUND";
 
 const keys = {
+  /** `GET /wallet`, and the root of the ledger's keys: invalidating it after a money write marks both (F57). */
   wallet: ["wallet"] as const,
-  /** `GET /wallet/ledger?group=&q=`: one view's pages (F34a); every view under `["ledger"]`. */
-  ledger: (group: LedgerGroup | null, q: string | null) => ["ledger", group, q] as const,
-  ledgerRoot: ["ledger"] as const,
+  /** `GET /wallet/ledger?group=&q=`: one view's pages (F34a); every view under `["wallet", "ledger"]`. */
+  ledger: (group: LedgerGroup | null, q: string | null) => ["wallet", "ledger", group, q] as const,
+  ledgerRoot: ["wallet", "ledger"] as const,
 };
+
+/** The wallet's lifetime (F57, the spec's ~10 s): the app's money writes and the live store invalidate it. */
+export const WALLET_STALE_MS = 10_000;
+
+/** The ledger's lifetime (F57): it moves with the wallet, whose invalidations reach it (its key is under the wallet's). */
+export const LEDGER_STALE_MS = 30_000;
 
 /** `wallet`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const walletPart = { keys, spectatorRoots: [] } satisfies QueryPart;
@@ -21,6 +28,7 @@ export const walletPart = { keys, spectatorRoots: [] } satisfies QueryPart;
 export function walletQuery(api: ApiClient) {
   return queryOptions({
     queryKey: keys.wallet,
+    staleTime: WALLET_STALE_MS,
     queryFn: ({ signal }) => unwrap(api.GET("/wallet", { signal })),
   });
 }
@@ -39,6 +47,7 @@ export function ledgerPagesQuery(
 ) {
   return infiniteQueryOptions({
     queryKey: keys.ledger(group, q),
+    staleTime: LEDGER_STALE_MS,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       unwrap(

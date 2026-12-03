@@ -19,6 +19,9 @@ const keys = {
 /** `notifications`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const notificationsPart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
+/** The inbox's lifetime (F57): the shared 10 s; a read call invalidates it, and the bell polls the count. */
+export const NOTIFICATIONS_STALE_MS = 10_000;
+
 /**
  * H3's pages (`GET /me/notifications`, B22): newest first, 50 a page, the next one from the last page's `nextCursor`
  * with the same tab, until it is null. `unread=true` only on the Unread tab. Each page carries the `unreadCount`.
@@ -26,6 +29,7 @@ export const notificationsPart = { keys, spectatorRoots: [] } satisfies QueryPar
 export function notificationsPagesQuery(api: ApiClient, tab: NotificationsTab) {
   return infiniteQueryOptions({
     queryKey: keys.notifications(tab),
+    staleTime: NOTIFICATIONS_STALE_MS,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       unwrap(

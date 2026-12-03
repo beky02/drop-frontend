@@ -28,6 +28,7 @@ import type { Session } from "../lib/session";
 import { SessionGate } from "../lib/session-gate";
 import type { ApiClient } from "@drop/api";
 import { memoryStorage, problem } from "./app";
+import { ForgetPreviousUser } from "./providers";
 import { PageCopy, rootCopy, type TestCopy } from "./copy";
 
 /** What a route under test is mounted with: the app's API client and session (no bid prompts since F28a: O38). */
@@ -115,15 +116,19 @@ export async function renderLiveRoom(
   /** Each mount of the route: a new `n` unmounts the room and mounts it again (Back and forward). */
   const tree = (n: number) => (
     <QueryClientProvider client={client}>
-      <I18nProvider {...rootCopy(copy)} store={store}>
-        <AppLiveProvider live={live}>
-          <SessionGate session={app.session}>
-            <PageCopy copy={copy}>
-              <Fragment key={n}>{route({ api: app.api, session: app.session })}</Fragment>
-            </PageCopy>
-          </SessionGate>
-        </AppLiveProvider>
-      </I18nProvider>
+      {/* Providers' hand-over rule (F02d): the previous identity's reads leave the cache, as in the app (F57: with
+          lifetimes, a remount no longer reads them again on its own). */}
+      <ForgetPreviousUser client={client} session={app.session}>
+        <I18nProvider {...rootCopy(copy)} store={store}>
+          <AppLiveProvider live={live}>
+            <SessionGate session={app.session}>
+              <PageCopy copy={copy}>
+                <Fragment key={n}>{route({ api: app.api, session: app.session })}</Fragment>
+              </PageCopy>
+            </SessionGate>
+          </AppLiveProvider>
+        </I18nProvider>
+      </ForgetPreviousUser>
     </QueryClientProvider>
   );
   let mounts = 0;

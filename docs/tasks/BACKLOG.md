@@ -296,8 +296,10 @@ again. **Still not re-reviewed: only F12g's own row (the last one) and any row a
   return, no interval", or a tiny `GET /me/badge` with an ETag. (2) ETag + 304 on `/me`, `/wallet`, `/me/drops`,
   `/me/notifications`, `/drops/{id}/me`, if it's cheaper for them than the body. (3) Public reads shareable at the
   edge (`/winners`; the drop lists if `isRegistered` moves to `/me/drops` only), with us not sending the token there.
-  (4) `closed` carrying the result summary (low). (5) B30, the gateway's dropped sockets. Waiting for their answer;
-  each one that lands becomes a sync row here.
+  (4) `closed` carrying the result summary (low). (5) B30, the gateway's dropped sockets. **drop-backend's answer (3 Dec): B31 takes (1)
+  as "on return, no interval" and (3) as proposed; (2) and (4) not now (§4 rows there); (5) is B30, in flight. Our
+  request: [024](../contract-requests/024-bell-on-return-and-shared-public-reads.md).** The gateway's paid plan (about
+  $7 a month) is the owner's call (drop-backend's runbook advises it before a demo).
 - [ ] **→ [F59](F59/spec.md): sync 0.13.33 and 0.13.34 as one task** (0.13.34 merged on drop-backend 444bb93, 3 Dec) (drop-backend's PM, 3 Dec 2026). 0.13.33 (cbdc5a9, B29) is
   admin only and additive: `POST`/`GET /v1/admin/products`, `AdminProductCreate`, `ProductImageUrl`, `AdminProduct`; the
   mini-app is unchanged (no public route, WS event, ErrorCode or flag). New server setting `PRODUCT_IMAGE_HOSTS` (unset
@@ -880,6 +882,10 @@ Merged `c3b004f`; fixes `2f724a5` are in §1, axe's rule set (A9) is the owner's
   (F20c's "Left for the PM"); never run F24 beside F20e or F20f.
 
 ### Tooling and tests (small chores, no task)
+- [ ] **A smoke lock** (F57's report, 3 Dec 2026): two `pnpm smoke` runs against the shared local drop-backend collide (lane
+  A's drops filled Home's "Starting soon" slots during lane B's F54 step). Until a script takes it, lanes take
+  `$(git rev-parse --git-common-dir)/smoke.lock` by hand (`mkdir`, wait while it exists, remove it when done, even on
+  failure), like `final-verify.lock`. Make `pnpm smoke` take it itself.
 - [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`
   (`F05c Q6`). `retry()` during a refresh (`F05e Q5`) is under F04f.
 - [ ] The demo panel's mock (**F06h** folds in what touches its files): fold pushes into the fake server's reply (`F06e L1`); refund on `cancelled`

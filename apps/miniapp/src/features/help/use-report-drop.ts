@@ -7,8 +7,15 @@
 // read that failed (no answer, a 5xx, after the client's retries) is `failed`, never quietly a report without it
 // (quality review Q2). The receipts are the ones read after Help opened, never a cached `/me` from before the last bid
 // (the room's, while it is read again): until then the report waits (F55, F51 L3).
-import { dropByCodeQuery, dropMeQuery, normalizeDropCode, type ApiClient } from "@drop/api";
+import {
+  DROP_ME_STALE_MS,
+  dropByCodeQuery,
+  dropMeQuery,
+  normalizeDropCode,
+  type ApiClient,
+} from "@drop/api";
 import { useQuery } from "@tanstack/react-query";
+import { useStaleUntilReadHere } from "../../lib/use-read-here";
 
 export type ReportDrop = {
   id: string;
@@ -21,11 +28,14 @@ export type ReportDrop = {
 
 export function useReportDrop(api: ApiClient, rawCode: string | null, signedIn: boolean) {
   const code = rawCode ? normalizeDropCode(rawCode) : null;
+  const staleUntilReadHere = useStaleUntilReadHere(DROP_ME_STALE_MS);
   const drop = useQuery({ ...dropByCodeQuery(api, code ?? ""), enabled: code !== null });
   const found = drop.data ?? null;
   const mine = useQuery({
     ...dropMeQuery(api, found?.id ?? ""),
     enabled: signedIn && found !== null,
+    // A read made since Help opened, whatever the cache holds (F55): the report quotes it, never a cached one (F57).
+    staleTime: staleUntilReadHere,
   });
   // The user's state read since Help opened: an answer, or a failure (TanStack counts a failure as fetched too, and a
   // failure shows as `failed`), never a cached `/me` alone.

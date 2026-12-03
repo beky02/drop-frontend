@@ -257,13 +257,22 @@ export function useJoin(
     onSettled: (_data, error, { action }) => {
       inFlight.current = false;
       letGo(action); // answered (onError let go already)
-      for (const queryKey of [queryKeys.wallet, queryKeys.allDrops, queryKeys.dropAll(dropId)]) {
+      // What is on screen is read again at once; the rest when it next shows (F57): My drops gains the drop.
+      for (const queryKey of [
+        queryKeys.wallet,
+        queryKeys.allDrops,
+        queryKeys.dropAll(dropId),
+        queryKeys.myDropsRoot,
+      ]) {
         void queryClient.invalidateQueries({ queryKey });
       }
       // The tick lives on `Me.entryFeeAcknowledged` (B20): read again after a ticked send, or when the server asked.
-      if (action.acknowledge || toProblem(error).code === "ENTRY_FEE_ACK_REQUIRED") {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
-      }
+      // Otherwise `/me` is only marked stale (`onboarding.dropJoined`): its next reader reads it, not the bell now (F57).
+      const ackChanged = action.acknowledge || toProblem(error).code === "ENTRY_FEE_ACK_REQUIRED";
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.me,
+        refetchType: ackChanged ? "active" : "none",
+      });
     },
   });
 

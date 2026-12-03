@@ -15,6 +15,9 @@ const keys = {
 /** `awards`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const awardsPart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
+/** A claim's lifetime (F57): the claim screen polls the call desk's changes, and the claim writes invalidate it. */
+export const AWARD_STALE_MS = 30_000;
+
 /**
  * H4–H6 and G7's claim (`GET /awards/{dropId}`, a session only): its status, the recipient's name, the contact phone, the calls,
  * the agreed slot and the deadline. Only the winner gets an answer; everyone else 403 FORBIDDEN (contract 0.11.0), also
@@ -23,6 +26,7 @@ export const awardsPart = { keys, spectatorRoots: [] } satisfies QueryPart;
 export function awardQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: keys.award(id),
+    staleTime: AWARD_STALE_MS,
     queryFn: ({ signal }) =>
       unwrap(api.GET("/awards/{dropId}", { params: { path: { dropId: id } }, signal })),
   });

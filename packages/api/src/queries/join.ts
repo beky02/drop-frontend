@@ -17,10 +17,14 @@ const keys = {
 /** `join`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const joinPart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
+/** `/drops/{dropId}/me`'s lifetime (F57, the spec's ~10 s): a join, a bid and the live store invalidate it. */
+export const DROP_ME_STALE_MS = 10_000;
+
 /** `GET /drops/{dropId}/me`: the user's own state in a drop (joined, bids used, spent, next fee, leading). */
 export function dropMeQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: keys.dropMe(id),
+    staleTime: DROP_ME_STALE_MS,
     queryFn: ({ signal }) =>
       unwrap(api.GET("/drops/{dropId}/me", { params: { path: { dropId: id } }, signal })),
   });

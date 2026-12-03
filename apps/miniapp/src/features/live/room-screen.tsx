@@ -35,6 +35,7 @@ import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import { reloadPage } from "../../lib/reload";
+import { SOCKET_OWNED_READ } from "../../lib/live";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useRetryWhenOnline } from "../../lib/use-retry-when-online";
@@ -135,7 +136,13 @@ const notJoinedOf = (live: LiveDrop) =>
  */
 function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | null } & Deps) {
   const { settled, signedIn } = useSettledSession(deps.session);
-  const drop = useQuery({ ...dropQuery(deps.api, dropId, signedIn), enabled: settled });
+  // Not read again on a return (F57): the socket holds the drop here, and the lobby ladder below reads it when REST and
+  // the socket disagree.
+  const drop = useQuery({
+    ...dropQuery(deps.api, dropId, signedIn),
+    enabled: settled,
+    ...SOCKET_OWNED_READ,
+  });
   // REST's word: SCHEDULED and not registered → the socket sends lifecycle messages only (0.13.0), no snapshot.
   const lifecycleOnly = drop.data?.status === "SCHEDULED" && drop.data.isRegistered !== true;
   const live = useLiveDrop(dropId, { lifecycleOnly });
@@ -325,7 +332,8 @@ const Room = memo(function Room({
   const { flags } = useConfig(api);
   const { user, myHandle, failed, retry, retrying } = useRoomUser(dropId, live, { api, session });
   const { signedIn } = useSettledSession(session);
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  // The socket's `you` owns the balance here (useRoomUser): not read again on a return (F57).
+  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, ...SOCKET_OWNED_READ });
   const resync = useLiveResync(dropId);
   const bidding = useBid(dropId, { api, session });
   /** 0:00 for this render's snapshot (the shared ticker): its own deadline, never an earlier one's. */

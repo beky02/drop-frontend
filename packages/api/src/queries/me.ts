@@ -14,6 +14,8 @@ const keys = {
   me: ["me"] as const,
   /** `GET /me/drops?tab=`: the user's own drops (B22). */
   myDrops: (tab: MyDropsTab) => ["myDrops", tab] as const,
+  /** Both tabs and their pages: what a join, a bid or a live end invalidates (F57). */
+  myDropsRoot: ["myDrops"] as const,
   /** My drops' pages (F30b): under the tab's key, so invalidating the tab refreshes both. */
   myDropsPages: (tab: MyDropsTab) => ["myDrops", tab, "pages"] as const,
 };
@@ -25,13 +27,29 @@ export const mePart = { keys, spectatorRoots: [] } satisfies QueryPart;
 export const ME_REFETCH_MS = 60_000;
 
 /**
+ * How long `/me` counts as fresh for a screen (F57): the bell's own cadence. A screen change doesn't read it again; the
+ * app's writes that change it invalidate it, and the bell keeps it current.
+ */
+export const ME_STALE_MS = ME_REFETCH_MS;
+
+/** The bell's lifetime (F57): a return to the app reads `/me` again once its copy is older than this. */
+export const ME_FOCUS_STALE_MS = 10_000;
+
+/** My drops' lifetime (F57): the drop lists' 30 s; the app's joins, bids and live ends invalidate it. */
+export const MY_DROPS_STALE_MS = 30_000;
+
+/**
  * The bell's refetch policy (F32a; `GET /me/notifications`: "refetch on focus and every 60 s", no live updates in phase
  * 1): spread it on the one reader that shows `unreadNotifications`, the shell's (`use-shell-data.ts`). TanStack runs an
  * interval per observer, so a policy on `meQuery` itself would poll once per reader (review Q1). The cache is shared:
- * every other reader shows what the bell's reads bring. `"always"`: the shell reads `/me` with `staleTime: Infinity`.
+ * every other reader shows what the bell's reads bring. A return reads it again once it is older than 10 s (F57): a
+ * copy younger than that is the answer a focus read would bring. The staleness is per reader, so screens keep 60 s.
+ * The header mounts again on every return to a tab: that reads nothing unless `/me` was marked stale (review Q1).
  */
 export const meBellRefetch = {
-  refetchOnWindowFocus: "always",
+  staleTime: ME_FOCUS_STALE_MS,
+  refetchOnWindowFocus: true,
+  refetchOnMount: (query: { state: { isInvalidated: boolean } }) => query.state.isInvalidated,
   refetchInterval: ME_REFETCH_MS,
 } as const;
 
@@ -39,6 +57,7 @@ export const meBellRefetch = {
 export function meQuery(api: ApiClient) {
   return queryOptions({
     queryKey: keys.me,
+    staleTime: ME_STALE_MS,
     queryFn: ({ signal }) => unwrap(api.GET("/me", { signal })),
   });
 }
@@ -72,8 +91,9 @@ async function readMyDrops(
 export function myDropsQuery(api: ApiClient, tab: MyDropsTab) {
   return queryOptions({
     queryKey: keys.myDrops(tab),
-    // 0.13.24: a drop that starts or ends between reads may be missed or doubled; read again on focus.
-    refetchOnWindowFocus: "always",
+    // 0.13.24: a drop that starts or ends between reads may be missed or doubled ("reload the tab from the first page
+    // when you need it exact"): read again on a return past its lifetime, and after every write that changes it (F57).
+    staleTime: MY_DROPS_STALE_MS,
     queryFn: ({ signal }) => readMyDrops(api, { tab }, signal),
   });
 }
@@ -85,8 +105,8 @@ export function myDropsQuery(api: ApiClient, tab: MyDropsTab) {
 export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
   return infiniteQueryOptions({
     queryKey: keys.myDropsPages(tab),
-    // 0.13.24: reload from the first page on focus (an infinite query's refetch starts there).
-    refetchOnWindowFocus: "always",
+    // 0.13.24: reload from the first page (an infinite query's refetch starts there) on a return past its lifetime.
+    staleTime: MY_DROPS_STALE_MS,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       readMyDrops(api, { tab, ...(pageParam === null ? {} : { cursor: pageParam }) }, signal),

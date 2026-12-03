@@ -1,7 +1,7 @@
 // The bid (F06b) on the app's real wiring: the session, the QueryClient and its mutation cache, the live store on
 // F05a's in-memory fake live server, and the shared mock API (its POST /bids: ladder fee from the balance, the stored
 // 201/409 replayed to a repeated key). Fake timers drive the socket, the retries and the toasts.
-import { isIdempotencyKey } from "@drop/api";
+import { isIdempotencyKey, queryKeys, type ApiClient } from "@drop/api";
 import { FIXTURE_IDS, createMockApi, type MockApi, dropCode } from "@drop/api/mocks";
 import {
   FAKE_LIVE_URL,
@@ -16,7 +16,11 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useToasts } from "../../state/toasts";
+import { YOU_WAIT_MS } from "../../lib/live";
 import { renderLiveRoom, serve } from "../../test/live-room";
+import { useShellAccount } from "../../shell/use-shell-data";
+import type { Session } from "../../lib/session";
+import { LiveRoute } from "./room-screen";
 import { BID_SETTLE_MS, BID_TOAST_MS } from "./use-bid";
 
 const navigation = vi.hoisted(() => {
@@ -109,6 +113,12 @@ const shown = (node: Element | null | undefined) => {
   for (const hidden of copy.querySelectorAll(".sr-only")) hidden.remove();
   return text(copy);
 };
+
+/** Home's header chip, as the shell reads the wallet (F57 review M1: a screen opened after the room). */
+function Chip({ api, session }: { api: ApiClient; session: Session }) {
+  const { balanceSantim } = useShellAccount({ api, session });
+  return <p>chip {String(balanceSantim)}</p>;
+}
 
 /** C5 as the mock server has it: Selam_42 has bid 4 times (ETB 28), Meron_19 leads, bid 5 is ETB 10. */
 const C5 = { bidsUsed: 4, spentSantim: 2800, nextBidNumber: 5, nextFeeSantim: 1000 };
@@ -204,7 +214,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(toast()).toBeNull(); // …then gone
   });
 
-  it("after its own 201 the room reads /me again, for the server's receipts (0.13.31; F51)", async () => {
+  it("after its own 201 with no you on the socket, the room reads the drop's /me (the server's receipts) once the wait ends (0.13.31; F51, F57)", async () => {
     const room = await open();
     const ops = () => room.mock.log.map((entry) => entry.op);
     await tap();
@@ -212,9 +222,142 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
     const placed = ops().lastIndexOf("POST /drops/{dropId}/bids");
     expect(placed).toBeGreaterThanOrEqual(0);
-    await run(100);
+    await run(YOU_WAIT_MS + 100);
     // `/me` again after the 201 (the receipts a reader opens on are the server's; reviews L4, Q8: the order is what's pinned).
     expect(ops().slice(placed + 1)).toContain("GET /drops/{dropId}/me");
+  });
+
+  describe("one refresh per event (F57 AC 2)", () => {
+    /** The user's state and the wallet read since `from`. */
+    const userReads = (room: { mock: MockApi }, from: number) =>
+      room.mock.log
+        .slice(from)
+        .map((entry) => entry.op)
+        .filter((op) => op === "GET /wallet" || op === "GET /drops/{dropId}/me")
+        .sort();
+    const meReads = (room: { mock: MockApi }, from: number) =>
+      room.mock.log.slice(from).filter((entry) => entry.op === "GET /me").length;
+
+    it("a bid's answer with no you, then a snapshot and a return: the wallet and the drop's state read once", async () => {
+      const room = await open();
+      await run(3_000); // past the opening snapshot's refresh, as a bid a few seconds in
+      const from = room.mock.log.length;
+      await tap();
+      await run(YOU_WAIT_MS + 100); // the 201; no `you` came, so the two are read
+      // A fresh snapshot (a gap, a re-sub) whose `you` doesn't come either: the store's read after the wait finds the
+      // two just answered and leaves them (review Q2: a reply without a `you`, so the skip is what's tested)…
+      serve(fake, DROP, [story.snapshot(3412, AT + 8)]);
+      act(() => room.live.getClient().resync(DROP));
+      await run(YOU_WAIT_MS + 100);
+      act(() => focusManager.setFocused(false)); // …and a return to the app
+      act(() => focusManager.setFocused(true));
+      await run(300);
+      expect(userReads(room, from)).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]);
+    });
+
+    it("a bid's answer and its you within ~1 s: the room shows the server's numbers from the you, and reads neither (the owner's yes, 3 Dec)", async () => {
+      const room = await open();
+      await run(3_000);
+      const from = room.mock.log.length;
+      await tap();
+      await run(0);
+      expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+      act(() => {
+        fake.push(story.bid(3412, AT + 6));
+        fake.push(
+          story.you(3412, AT + 6, {
+            ...C5,
+            bidsUsed: 5,
+            spentSantim: 3800,
+            nextBidNumber: 6,
+            nextFeeSantim: 1500,
+            balanceSantim: 7500,
+            isLeader: true,
+          }),
+        );
+      });
+      await run(YOU_WAIT_MS + 100);
+      act(() => focusManager.setFocused(false)); // a return: the socket owns the user's state in the room
+      act(() => focusManager.setFocused(true));
+      await run(300);
+      expect(userReads(room, from)).toEqual([]);
+      expect(text(bar())).toBe("You're leading");
+      // The balance the room shows is the `you`'s, the server's number (never the old one less the fee, rule 3).
+      expect(screen.getByRole("link", { name: /Wallet ETB 75/ })).toBeInTheDocument();
+    });
+
+    it("a screen opened within the you's wait after a 201 reads the wallet: the balance after the bid, never the cached one (review M1)", async () => {
+      let page: "room" | "chip" = "room";
+      // No `you` with the sub: REST's wallet, read as the room opened, is fresh and not marked stale when the bid goes.
+      const room = await open({
+        you: null,
+        route: (deps) =>
+          page === "room" ? (
+            <LiveRoute {...deps} />
+          ) : (
+            <Chip api={deps.api} session={deps.session} />
+          ),
+      });
+      await run(3_000);
+      await tap();
+      await run(0);
+      expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+      act(() => {
+        fake.push(story.bid(3412, AT + 6));
+        fake.push(
+          story.you(3412, AT + 6, {
+            ...C5,
+            bidsUsed: 5,
+            spentSantim: 3800,
+            nextBidNumber: 6,
+            nextFeeSantim: 1500,
+            balanceSantim: 7500,
+            isLeader: true,
+          }),
+        );
+      });
+      await run(500); // the user leaves the room inside the wait: Home's header chip mounts
+      const from = room.mock.log.length;
+      page = "chip";
+      room.remount();
+      await run(300);
+      expect(room.mock.log.slice(from).filter((entry) => entry.op === "GET /wallet")).toHaveLength(
+        1,
+      );
+      expect(screen.getByText("chip 7500")).toBeInTheDocument();
+    });
+
+    it("a 201 marks My drops' rows and the drop's bid log stale for their next reader (F57 D6)", async () => {
+      const room = await open();
+      room.client.setQueryData(queryKeys.myDrops("active"), { cached: true });
+      room.client.setQueryData(queryKeys.bidPages(DROP, true), { cached: true });
+      await tap();
+      await run(100);
+      expect(room.client.getQueryState(queryKeys.myDrops("active"))?.isInvalidated).toBe(true);
+      expect(room.client.getQueryState(queryKeys.bidPages(DROP, true))?.isInvalidated).toBe(true);
+    });
+
+    it("a bid doesn't read /me while safer play is off (phase 1: no limits shown)", async () => {
+      const room = await open();
+      await run(3_000);
+      const from = room.mock.log.length;
+      await tap();
+      await run(100);
+      expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+      expect(meReads(room, from)).toBe(0);
+    });
+
+    it("with safer play on, a bid reads /me again (today's spend for the limits)", async () => {
+      const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+      mock.db.config.flags.saferPlay = true;
+      const room = await open({ mock });
+      await run(3_000);
+      const from = room.mock.log.length;
+      await tap();
+      await run(100);
+      expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+      expect(meReads(room, from)).toBe(1);
+    });
   });
 
   it("a newer bid while the toast shows: the toast (title and fee only, rule 2) stays as it came, not read again (A2)", async () => {
@@ -506,9 +649,9 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       await run(100);
       expect(spoken(toast())).toBe("Bid not placed. You weren't charged.");
       const after = room.mock.log.slice(before).map((entry) => entry.op);
-      expect(after).toEqual(
-        expect.arrayContaining(["GET /drops/{dropId}/me", "GET /wallet", "GET /me"]),
-      );
+      // `/me` only while safer play shows the limits (F57: phase 1 has them off).
+      expect(after).toEqual(expect.arrayContaining(["GET /drops/{dropId}/me", "GET /wallet"]));
+      expect(after).not.toContain("GET /me");
     });
 
     it("ON_BREAK: G6 with the break's countdown in place of the room", async () => {
