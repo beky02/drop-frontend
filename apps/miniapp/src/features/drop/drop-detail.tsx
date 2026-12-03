@@ -36,6 +36,7 @@ import { useToasts } from "../../state/toasts";
 import { JoinSheet } from "../join/join-sheet";
 import { joinRefusal, type JoinRefusal } from "../join/join-view";
 import { useJoin } from "../join/use-join";
+import { markPayTap } from "../join/pay-tap";
 import { useJoined, withJoinedDrop } from "../drops/use-joined";
 import { ShareSheet } from "../share/share-sheet";
 import { shareLinkFor } from "../share/share-link";
@@ -379,6 +380,7 @@ function Detail({
   const pay = (acknowledge: boolean) => {
     // The server said the user is in: the key is spent, so a tap now must not join again (review M4).
     if (goingOn) return;
+    markPayTap(); // You're in waits out a double tap's window from here (F66a, QA2)
     setPaidFrom(balance);
     setRefusal(null);
     // A new tap's own answer decides: an earlier tap's re-read doesn't go on while it is out (review M1).

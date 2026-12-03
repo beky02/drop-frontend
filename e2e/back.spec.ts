@@ -3,7 +3,6 @@ import type { Page, TestInfo } from "@playwright/test";
 import type {} from "../apps/miniapp/src/lib/mocks";
 import { FIXTURE_IDS, OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { liveStory } from "../packages/live/src/testing/index";
-import { TAP_LATCH_MS } from "../packages/ui/src/button/use-tap-latch";
 import { expect, test } from "./fixtures";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { MESSAGES, presetLocale } from "./routes";
@@ -185,10 +184,10 @@ test("a double-tapped Pay: You're in once, one registration; Back lands on Detai
         window.__dropMocks!.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations")
           .length,
     );
-  // Two touches at the same spot, as a finger's double tap: the first on Pay, the second as soon as the join has been
-  // answered (QA2's window: on main the bar's Open waiting room was under the finger then), on whatever is there.
+  // Two touches at the same spot, as a finger's double tap (~150 ms apart): the second lands on whatever is there then —
+  // the busy sheet, or You're in's way on, disabled for the rest of the double tap's window (F66a, QA2).
   await pay.click();
-  await expect.poll(joins, { intervals: [20] }).toBe(1);
+  await page.waitForTimeout(150);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await at(page, "/drop/joined/");
   expect(await joins()).toBe(1);
@@ -387,8 +386,7 @@ for (const [how, goBack] of [
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: /ETB/ }).last().click();
     await at(page, "/drop/joined/");
-    // A person reads You're in before tapping on: it ignores a tap for the kit's tap latch after it shows (F66a, QA2).
-    await page.waitForTimeout(TAP_LATCH_MS);
+    // The link once a double tap's window has passed (disabled until then, F66a): the locator waits for it.
     await page.getByRole("link", { name: copy.join.joined.toWaiting }).click();
     await at(page, "/drop/wait/");
     await goBack(page);

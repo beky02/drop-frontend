@@ -8,7 +8,6 @@ import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 import { DEMO_ROOMS, demoRoom, type DemoRoomName } from "../packages/live/src/testing/index";
 import { dropCode } from "../packages/api/src/mocks/areas/drops/fixtures";
 import { OPERATIONS } from "../packages/api/src/mocks/operations";
-import { TAP_LATCH_MS } from "../packages/ui/src/button/use-tap-latch";
 import {
   DEMO_PANEL_STATES,
   DEMO_PILL,
@@ -396,8 +395,6 @@ test("the demo journey: Home → join → waiting room → live → result → H
   await join.getByRole("button", { name: "Pay ETB 10 & join" }).click();
   // C4 You're in (F27c) → the waiting room, in the same page load (a reload resets the mock).
   await expect(page.getByRole("heading", { level: 1, name: "You're in!" })).toBeVisible();
-  // A person reads You're in before tapping on: it ignores a tap for the kit's tap latch after it shows (F66a, QA2).
-  await page.waitForTimeout(TAP_LATCH_MS);
   await page.getByRole("link", { name: "Go to waiting room" }).click();
 
   // C5 counts down to the start; Get ready shows the balance after the fee (ETB 85 − 10) in "covers N of M" (F29b).

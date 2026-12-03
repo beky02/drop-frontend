@@ -6,7 +6,8 @@
   `next`.
 - **Double tap (QA2)**: `features/drop/drop-detail.tsx`'s `goingOn` latch (set in `goOn`): the join sheet stays drawn
   and busy, and `detail-bar.tsx`'s joined/enter-live buttons are busy (no link) until the route changes; You're in's
-  Go to waiting room (`features/join/joined-screen.tsx`) ignores a tap for the kit's tap latch after it shows.
+  Go to waiting room (`features/join/joined-screen.tsx`) shows disabled for what is left of a double tap's window
+  after the Pay tap (`features/join/pay-tap.ts`, 400 ms; below).
 - **The claim's own number (QA3)**: `confirm-screen.tsx` groups E1's number (sent normalised) and scrolls Confirm into
   view 350 ms after the field is focused; `own-number.ts`'s `maskedOwn` (`+251 9•• ••• 142`) on E3's timeline and
   contact line and on G7 (the PM, D3); G7's rule-9 guard in `packages/ui` admits the own form's seven digits and still
@@ -98,3 +99,18 @@ the latch, as a person reads You're in first (72abcc2f). The money reviewer's ET
 | size-limit | PASS: 285.1 kB the largest first load (limit 290 kB) | `pnpm size` |
 | `pnpm check` after merging main (F64) | PASS bar Prettier on one file (fixed in 4fe64535): 2031 + 385 tests | `pnpm check` |
 | final `pnpm verify` (attempt 1) | cut by a Mac sleep (battery, 20:19–20:23, lid): two tests at ~936 s, then the claim tests after them; not a code failure. Re-run waits for the PM | `pnpm verify` under final-verify.lock |
+
+## You're in's double-tap window (the PM, 3 Dec 2026)
+- **The number: 400 ms, counted from the Pay tap** (`DOUBLE_TAP_MS` in `features/join/pay-tap.ts`), not from You're in
+  appearing. Detail marks the time at the tap (`markPayTap()` in `pay()`); You're in shows Go to waiting room
+  **disabled** (the kit's disabled look, `aria-disabled`) for what is left of the window, then the link. If You're in
+  appears 300 ms after the tap, it is disabled for 100 ms; if it appears after 400 ms, or was opened with no Pay tap
+  just before (a reload, a link), never.
+- **The reason:** QA2's second touch is the same finger's double tap, within ~300 ms of the first, landing where Pay
+  was. Before You're in appears it lands on Detail's held, busy sheet (the `goingOn` latch); after, on You're in's
+  button, disabled until 400 ms after Pay. A deliberate tap on Go to waiting room after that always works, and is never
+  silently ignored: the earlier version (500 ms from You're in appearing, a dead link) is replaced.
+- **Tests:** `joined-screen.test.tsx` "opened within a double tap's window of the Pay tap: … disabled, then the link"
+  (red against a stub window) and "opened with no Pay tap just before: the link at once"; `e2e/back.spec.ts`'s double
+  tap (two touches ~150 ms apart at Pay's spot) 10/10 on four workers; the journeys that tap Go to waiting room
+  (back, live-demo, acceptance, api-calls) wait for the link by its role, with no fixed wait.
