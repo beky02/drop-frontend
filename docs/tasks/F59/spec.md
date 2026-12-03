@@ -1,7 +1,7 @@
 ---
 id: F59
 title: "Sync contracts 0.13.33 + 0.13.34 (drop-backend B29, B25a): no funding gate — a postponed drop is always an admin's move with a new start; old POSTPONED drops still render"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F58 (the PM, 3 Dec 2026); lane B has F57
 depends_on: [F58] # the lane's order only
 backend: [B29, B25a]

@@ -114,9 +114,26 @@ Notes: quality Q5 — the F57 merge has one conflict hunk in `lib/live.tsx` (F59
 `db` not on the page yet, a startup race while lane B's smoke loaded the machine), passed on retry; before any
 postpone code runs.
 
+**After merging main with F57 (0efc5213; merge 976ea3d9: `lib/live.tsx`'s onEnd keeps F59's cancel-only refetch and
+F57's close branch, the "cancel or postpone" wording fixed, F57's postpone test timing with F59's expectations):**
+`pnpm verify` **exit 0** under the lock, no flakes. Vitest: api 1732, live 240, miniapp 1966, the rest as above;
+Playwright: 100, 989, 2 passed. Size: the largest route 285.6 kB gzipped (limit 290). `pnpm check` before it: only the
+auth code-screen long-wait tests failed under load 9.35 (the known machine-load flake); that file passes alone, twice
+(21/21), and F59 touches no auth file.
+
 ## Real-backend smoke
 | run | build | result |
 |---|---|---|
 | 1 | 47ad840c (before the review fixes), drop-backend 0.13.34, `make seed-drop`, no admin tokens | **37 passed, 3 skipped** (F54's postpone and F12e's cancel: no `SMOKE_ADMIN_TOKENS`; F50 delivered: fulfilment off in dev) |
 | 2 | 862da23b, `--grep "F54\|F12e"` | not a run: the steps are serial (401 without the earlier login) |
 | 3, 4 | 862da23b, two dev admin tokens, `make seed-drop` + a 36/45-minute drop | steps 1–20 passed; F54 passed the move by two admins, the gateway's `postponed` in the waiting room (the banner and the new countdown with no reload), the balance unchanged and the DROP_POSTPONED notice, then failed on Home's card: Home shows the two soonest upcoming drops (`HOME_UPCOMING`) and two unstarted drops from my earlier seeds came first (environment, not F59's code) |
+| 5 | 976ea3d9 (merged with F57), under `smoke.lock`, two dev admin tokens, `make seed-drop` + a 36-minute drop, started 08:31Z once drop-backend listed nothing upcoming | not a run: Chromium's launch timed out (180 s) — the Mac slept (lid closed, on battery) until 10:49Z and is still on battery, so no re-run (the smoke's precondition is AC power) |
+
+**What the smoke proves for F59:** run 1 (every step but the two admin-token steps and F50's fulfilment-off step) on the
+F59 code before the review fixes; runs 3 and 4 the postpone path itself on the fixed build (two admins' move, the
+gateway's `postponed`, the waiting room's banner and new countdown with no reload, nothing charged, the notice).
+**Not run on drop-backend with the final build:** F54's remaining screens (Home's card, Detail's bar, My drops, H3),
+F12e's cancel with its refunds (needs the admin tokens), and the chain after step 20. The review fixes after run 1 touch
+only an older server's postpone (unreachable on 0.13.34), the room's exit for a POSTPONED status, comments and tests;
+F57 (merged) ran its own smoke 40/40. **Follow-up:** one full `pnpm smoke` with `SMOKE_ADMIN_TOKENS` on AC under
+`smoke.lock` on local main.
