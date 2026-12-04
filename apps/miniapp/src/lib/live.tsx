@@ -17,6 +17,8 @@ import type { QueryKey } from "@tanstack/react-query";
 import {
   LiveProvider,
   createLiveClient,
+  createLiveLog,
+  liveLogOn,
   type DropFacts,
   type LiveClient,
   type LiveClientOptions,
@@ -96,6 +98,8 @@ export interface AppLiveOptions {
   createClient?: (options: LiveClientOptions) => LiveClient;
   /** The ended refetch's jitter source in [0, 1). Default Math.random. */
   random?: () => number;
+  /** F62: the live log for staging (`?livelog=1`, any build), handed to every client made. Default: off. */
+  log?: LiveClientOptions["log"];
 }
 
 export interface AppLive {
@@ -120,6 +124,7 @@ export function createAppLive({
   loadValidator,
   createClient = createLiveClient,
   random = Math.random,
+  log,
 }: AppLiveOptions): AppLive {
   const listeners = new Set<() => void>();
   const lastRefetch = new Map<string, number>();
@@ -195,6 +200,7 @@ export function createAppLive({
     createClient({
       api,
       allowLoopbackWs: devTools,
+      log,
       // 0.13.0 (B21): no spectator tickets. Signed out (no telebirr here) or a failed sign-in → no ticket until the
       // session's next work (a retry, a sign-in) brings one; signing in or a refresh waits (`waitForSession`).
       hasSession: () => {
@@ -420,6 +426,8 @@ export function createMiniappLive(queryClient: QueryClient): AppLive {
     ...appLiveCallbacks(queryClient),
     devTools: DEV_TOOLS,
     loadValidator,
+    // F62: off unless this visit asked with `?livelog=1`; read with `window.__dropSocketLog()` in the console.
+    log: liveLogOn() ? createLiveLog().push : undefined,
   });
 }
 

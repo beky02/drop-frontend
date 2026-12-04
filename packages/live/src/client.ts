@@ -16,10 +16,23 @@ import {
   type DropEnd,
   type DropState,
 } from "./drop-state";
+import type { LiveCloseCause, LiveLogEntry } from "./diagnostics";
 import { SOCKET_OPEN, type LiveSocket, type LiveSocketConstructor } from "./socket";
 import { createTimeSync } from "./time-sync";
 import { toView, type Connection, type LiveDrop, type Stopped } from "./view";
 import type { ClientMessage, ServerMessage, Snapshot, You } from "./ws-types";
+
+/** A log entry before the client stamps its time (F62). */
+type Unstamped<E = LiveLogEntry> = E extends unknown ? Omit<E, "at"> : never;
+
+/** A ticket request's outcome for the log (F62): the problem's HTTP status, or its code when there's none (`NETWORK`). */
+function outcome(failure: unknown): number | string {
+  const problem = toProblem(failure);
+  return ("status" in problem && problem.status) || problem.code;
+}
+
+/** A pong this long after its ping is logged (F62, B30a: "pong round trips over 1 s"). */
+const SLOW_PONG_MS = 1000;
 
 /** `null` for a valid server message, else why not (`@drop/live/validate` makes one from the contract's schema). */
 export type MessageValidator = (message: unknown) => string | null;
@@ -161,6 +174,11 @@ export interface LiveClientOptions {
    * however short the work (F05f L1). Without it, work is seen at the attempt's start and when the timeout fires.
    */
   onSessionWork?: (began: () => void) => () => void;
+  /**
+   * F62: the opt-in log (`diagnostics.ts`, staging's B30a): each socket's open and close with its cause, each ticket's
+   * outcome, pongs over 1 s, visibility and network. Off (undefined): each site costs one check.
+   */
+  log?: (entry: LiveLogEntry) => void;
 }
 
 export interface FollowOptions {
@@ -259,8 +277,19 @@ export function createLiveClient({
   allowLoopbackWs = false,
   waitForSession,
   onSessionWork,
+  log,
 }: LiveClientOptions): LiveClient {
   const sync = createTimeSync();
+  /** F62: the log's entry, stamped now; undefined while off, so `note?.(…)` doesn't even build its argument. */
+  const note = log
+    ? (entry: Unstamped) => {
+        try {
+          log({ at: Date.now(), ...entry } as LiveLogEntry);
+        } catch {
+          // A log that throws must never stop a close, a retry or a hide's timer (review L2).
+        }
+      }
+    : undefined;
   const channels = new Map<string, Channel>();
   const idle = new Map<string, LiveDrop>();
 
@@ -280,6 +309,8 @@ export function createLiveClient({
   let unanswered = 0;
   /** When the last ping went (Date.now), and the cadence the next one was scheduled at. */
   let lastPingAt = 0;
+  /** When this socket opened (F62: how long it lived). */
+  let openedAt = 0;
   let pingCadenceMs: number = LIVE_TIMING.pingIdleMs;
   /** No session at the last attempt: nothing connects until there is one (0.13.0). */
   let noSession = false;
@@ -382,7 +413,10 @@ export function createLiveClient({
   function tightenTimers() {
     if (!open) return;
     clearTimeout(replaceTimer);
-    replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs + cadenceSlackMs());
+    replaceTimer = setTimeout(
+      () => replaceSocket("silent"),
+      LIVE_TIMING.replaceAfterMs + cadenceSlackMs(),
+    );
     for (const channel of channels.values()) {
       if (channel.syncedOn === generation && !channel.quiet) armStale(channel);
     }
@@ -403,7 +437,10 @@ export function createLiveClient({
         heard(channel);
       }
     } else {
-      channel.snapshotTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.snapshotWaitMs);
+      channel.snapshotTimer = setTimeout(
+        () => replaceSocket("snapshot-wait"),
+        LIVE_TIMING.snapshotWaitMs,
+      );
     }
     send({ type: "sub", dropId: channel.dropId });
     refresh(channel);
@@ -443,7 +480,10 @@ export function createLiveClient({
 
   function onFrame(gen: number, data: unknown) {
     clearTimeout(replaceTimer);
-    replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs + cadenceSlackMs());
+    replaceTimer = setTimeout(
+      () => replaceSocket("silent"),
+      LIVE_TIMING.replaceAfterMs + cadenceSlackMs(),
+    );
     // Any frame on the socket a drop is synced on is a sign of life for it — even one we can't use.
     for (const channel of channels.values()) if (channel.syncedOn === gen) heard(channel);
     handle(gen, data);
@@ -467,6 +507,10 @@ export function createLiveClient({
 
     if (message.type === "pong") {
       unanswered = 0;
+      if (note) {
+        const rttMs = Date.now() - message.t0;
+        if (rttMs > SLOW_PONG_MS) note({ kind: "pong", rttMs });
+      }
       const before = sync.offsetMs;
       sync.pong(message, Date.now());
       if (sync.offsetMs !== before) channels.forEach(schedulePhaseForce);
@@ -594,14 +638,21 @@ export function createLiveClient({
     return old;
   }
 
-  /** The socket is quiet, unanswered or never opened: close it and connect again. */
-  function replaceSocket(network = false) {
+  /** Close this socket ourselves, logged with why (F62). */
+  function closeSocket(cause: LiveCloseCause, code: number, reason: string) {
+    if (socket)
+      note?.({ kind: "close", cause, code, reason, livedMs: open ? Date.now() - openedAt : null });
     const old = teardownSocket();
     try {
-      old?.close(4000, "replaced");
+      old?.close(code, reason);
     } catch {
       // already closed
     }
+  }
+
+  /** The socket is quiet, unanswered or never opened (`cause`: the rule that fired): close it and connect again. */
+  function replaceSocket(cause: LiveCloseCause, network = false) {
+    closeSocket(cause, 4000, "replaced");
     retry(network);
   }
 
@@ -695,6 +746,17 @@ export function createLiveClient({
       if (attemptGen === gen) attemptGen = null;
       if (ticketAbort === abort) ticketAbort = null;
     }
+    // Our own abort isn't a network failure (reviews L3, Q3): torn down meanwhile, or the attempt's own timeout.
+    note?.({
+      kind: "ticket",
+      status: ticket
+        ? 200
+        : gen !== generation
+          ? "ABORTED"
+          : abort.signal.aborted
+            ? "TIMEOUT"
+            : outcome(failure),
+    });
     // Torn down meanwhile: a follower who came back since has started its own attempt (`attempting()` is per
     // generation), so this one just ends.
     if (gen !== generation) return;
@@ -728,11 +790,13 @@ export function createLiveClient({
       return;
     }
     // Until it opens, the replace timer is the open timeout.
-    replaceTimer = setTimeout(() => replaceSocket(true), LIVE_TIMING.openTimeoutMs);
+    replaceTimer = setTimeout(() => replaceSocket("open-timeout", true), LIVE_TIMING.openTimeoutMs);
     socket = next;
     next.onopen = () => {
       if (gen !== generation) return;
       open = true;
+      openedAt = Date.now();
+      note?.({ kind: "open" });
       // However it opened while hidden, the same 30 s grace as a hide (a backstop for review L1).
       if (pageHidden() && hiddenTimer === undefined) {
         hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
@@ -740,7 +804,7 @@ export function createLiveClient({
       networkFailed = false;
       clearTimeout(replaceTimer);
       replaceTimer = setTimeout(
-        () => replaceSocket(),
+        () => replaceSocket("silent"),
         LIVE_TIMING.replaceAfterMs + cadenceSlackMs(),
       );
       ping();
@@ -755,6 +819,13 @@ export function createLiveClient({
     next.onclose = (event) => {
       if (gen !== generation) return;
       const wasOpen = open;
+      note?.({
+        kind: "close",
+        cause: "server-close",
+        code: event.code,
+        reason: event.reason,
+        livedMs: wasOpen ? Date.now() - openedAt : null,
+      });
       teardownSocket();
       // 4409: the same user has more than 5 connections on one server and this, their oldest, was closed (R3).
       if (event.code === 4409) replaced = true;
@@ -813,7 +884,7 @@ export function createLiveClient({
   function ping() {
     clearTimeout(pingTimer);
     if (!open) return;
-    if (unanswered >= LIVE_TIMING.pongsMissedDead) return replaceSocket();
+    if (unanswered >= LIVE_TIMING.pongsMissedDead) return replaceSocket("pongs-missed");
     unanswered += 1;
     lastPingAt = Date.now();
     send({ type: "ping", t0: sync.ping(lastPingAt) });
@@ -857,15 +928,11 @@ export function createLiveClient({
     if (!pageHidden() || channels.size === 0) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
-    const old = teardownSocket();
-    try {
-      old?.close(1000, "hidden");
-    } catch {
-      // already closed
-    }
+    closeSocket("hidden", 1000, "hidden");
     retry(false);
   }
   const onVisibility = () => {
+    note?.({ kind: document.visibilityState });
     if (document.visibilityState !== "visible") {
       clearTimeout(hiddenTimer);
       hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
@@ -879,13 +946,21 @@ export function createLiveClient({
     if (pingCadenceMs < cadenceBefore) tightenTimers();
     retryNow();
   };
-  const onOffline = () => refreshAll();
+  // F62: the network's changes are logged; they close nothing here.
+  const onOnline = () => {
+    note?.({ kind: "online" });
+    retryNow();
+  };
+  const onOffline = () => {
+    note?.({ kind: "offline" });
+    refreshAll();
+  };
 
   function watchWindow(on: boolean) {
     if (typeof window === "undefined" || watchingWindow === on) return;
     watchingWindow = on;
     const method = on ? "addEventListener" : "removeEventListener";
-    window[method]("online", retryNow);
+    window[method]("online", onOnline);
     window[method]("offline", onOffline);
     document[method]("visibilitychange", onVisibility);
   }
@@ -911,12 +986,7 @@ export function createLiveClient({
   }
 
   function shutDown() {
-    const old = teardownSocket();
-    try {
-      old?.close(1000, "done");
-    } catch {
-      // already closed
-    }
+    closeSocket("done", 1000, "done");
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
     clearTimeout(hiddenTimer);
