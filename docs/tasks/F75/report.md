@@ -1,5 +1,37 @@
 # F75 report: API calls at 10,000 players, part 1 (the live drop)
 
+## Review brief
+- **The start and events (D4, D5, R2):**
+  - the room reads REST for the user's state only when no `you` comes, or after a refusal but "too late"
+    (`features/live/use-rest-due.ts`, moved from the waiting room; `room-screen.tsx`);
+  - REST money counts only once read on this page (`use-room-user.ts` `hereOnly`);
+  - the drop, `/me` and `/config` are read on mount only without data (`SOCKET_OWNED_READ`, `useConfig(…, { readOnMount: false })`).
+- **The close (D1):**
+  - the room holds its existing "Ended" state for a random 0–10 s, then opens the result (`useSpreadExit`). A cancel or
+    a cold open leaves at once;
+  - the result reads GET /result, plus the lost view's public latest bids;
+  - e2e runs with no delay except F75's own budgets (`e2e/fixtures.ts`, mock builds only).
+- **One writer (R1, `lib/user-numbers.ts` `writeUserNumbers`, a lazy chunk for the store):**
+  - a `you` writes the cached wallet and drop/me, and a 201 writes its balance;
+  - newest wins: a read of the same key already on its way is cancelled;
+  - nothing is marked stale except drop/me when its receipts fall behind;
+  - facts are written without the stale mark, and the close leaves `/me` alone.
+- **A closed drop's snapshot reads nothing (D7).** The cancel's reads spread over 10 s (R3), with request 026 written.
+- **Final data (R8, `packages/api` queries, `bid-log-screen.tsx`):**
+  - AWARDED is final;
+  - a 60 min gcTime for by-code, the result, latest bids, an ended drop's log, drop/me and drop;
+  - the result's lifetime is forever except for the winner's AWARDED result;
+  - the pending poll is jittered from the start (D8).
+- **The read log (R7):** `?readlog=1`, a lazy chunk, `window.__dropReadLog()`.
+- **Risk:**
+  - money: the writer's ordering, and the read-here gate (D4);
+  - live: the exit delay, the REST gate's timers and the refused-bid rule;
+  - D1 deviates from the spec's "render from `closed`", told to the PM on 4 Dec, no answer yet.
+- **Outside owns:** `config/use-config.ts` and `bid-log-screen.tsx` (now in the spec's owns), and `e2e/fixtures.ts`
+  (one init script).
+- **Not done:** Home and the lists (F75b); a result rendered from `closed` (needs 026); the 20:14:33 me/drops repeat
+  (lane B's files).
+
 ## Tests proven
 Each new test fails with the behaviour it guards undone, and passes with it.
 - `lib/live.test.tsx` "F75 D7: a closed drop's snapshot … reads nothing": `onSnapshot` going on to wait for a `you`
@@ -21,9 +53,9 @@ Each new test fails with the behaviour it guards undone, and passes with it.
   fast phase without its jitter gives 3 s gaps (red on the first version of the test, before the gaps were measured).
 - `lib/live.test.tsx` "F75 R1: a you's numbers go into the cached wallet and drop/me…" and "the receipts…": the writer
   marking stale instead of writing → both red.
-- `lib/live.test.tsx` "F75 R1: newest wins…": no re-apply after a read requested before the write → red (the read's
-  8,500 replaced the written 7,500). It also first caught a read started before the writer watched the cache (fixed:
-  the writer watches from when it's made, and treats a read in flight at the write as earlier).
+- `lib/live.test.tsx` "F75 R1: newest wins…": writing without cancelling the read on its way → red (its late 8,500
+  replaced the written 7,500). The first version (tracking read starts, re-applying over a late answer) was proven the
+  same way, then replaced by the cancel for size (D11).
 - `lib/read-log.test.ts` "each read's cause…": the cause decided at once, not after TanStack's listeners → the focus
   read classified as `refetch` (red); deciding it once the notice has finished → green.
 - e2e `api-calls-live.spec.ts` on main d13eb4e2's build (today's code), then on F75's:
@@ -39,3 +71,40 @@ Each new test fails with the behaviour it guards undone, and passes with it.
 ## Contract requests
 - [026: the close and the cancel without a REST read](../../contract-requests/026-close-and-cancel-without-reads.md)
   (proposed). Needs a drop-backend task; until then the close's one jittered read and the cancel's 10 s spread.
+
+## Self-review
+- Server is right: nothing optimistic. The writer writes only server numbers (a `you`, a 201's `balanceAfterSantim`);
+  bids still lock until 201/409.
+- Money: integer santim, nothing computed (no balance minus fee). Every number on screen is a `you`, a bid answer, or
+  REST read on this page (D4's `hereOnly`, the room's `walletHere`).
+- Clock: no new countdown. The room's exit delay is a one-shot timer, cleared on unmount.
+- Idempotency: unchanged.
+- New values: `walletHere` feeds `topupRoomSantim` and the balance fallback; REST's state is gated by `answeredHere`.
+- Async tests wait for their reads: the e2e settles on the mock log, and the units advance by `YOU_WAIT_MS` /
+  `CLOSE_SPREAD_MS`.
+- Static export: no server feature. The read log's recorder is a dynamic `import()`.
+- Boundaries and privacy: the read log holds keys only, with long digit runs hidden, and never data.
+- Copy: no new string.
+- Screens: none added or changed. The room's existing "Ended" state shows up to 10 s longer after a close (e2e (3) and
+  room unit D1).
+- Docs: the plan's D11–D15 and Files match the code.
+
+## The 20:14:30 and 20:14:46 bursts (scope 4)
+The page left the room and came back; it wasn't idle traffic (plan D10). The room can't make 4 of the 7 reads at
+20:14:30–33:
+- me/drops: only Home, Drops, My drops, Me and Detail read it;
+- drops?status: only Home, Drops and My drops read it;
+- the room has no shell.
+
+The reads match page by page:
+- 20:14:30 (wallet, me, me/drops, drop) is Detail's mount;
+- 20:14:32.9 (drops?status ×2, me/drops) is a list page;
+- 20:14:46 (me, drop/me, wallet) is the room's own mount set, which F75 now makes free: (1) and the D5 unit, a mount
+  past every lifetime reads nothing.
+
+Why the live log shows nothing:
+- the socket stayed open because a live card on Detail or Home kept following the A17 (one socket for the app);
+- the live log has no page entries, so a Back, a swipe or a tap leaves no trace there.
+
+Handed on: the 20:14:33.457 me/drops repeat, 0.5 s after the lists answered, is in lane B's files (My drops' overdue
+rule or the lists' `onSuccess`). Told to the PM for F75b. Follow-up: F62's log could note page changes.

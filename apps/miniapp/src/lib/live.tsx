@@ -29,6 +29,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { api, exposeLive, session } from "./api";
 import { readLogOn } from "./read-log";
+import type { UserNumbers } from "./user-numbers";
 import type { Session } from "./session";
 
 /**
@@ -332,125 +333,6 @@ export const refetchUserState =
     if (why === "ended") void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
   };
 
-/**
- * The server's numbers for the user in a drop (F75 R1): a `you`'s, or a bid's 201 (`balanceAfterSantim` as
- * `balanceSantim`). Whole server values only: never a balance minus a fee, never a spend added up here.
- */
-export interface UserNumbers {
-  readonly balanceSantim?: number;
-  readonly todaySpentSantim?: number;
-  readonly dailyLimitSantim?: number;
-  readonly isRegistered?: boolean;
-  readonly entryPaidSantim?: number;
-  readonly bidsUsed?: number;
-  readonly spentSantim?: number;
-  readonly nextBidNumber?: number | null;
-  readonly nextFeeSantim?: number | null;
-  readonly isLeader?: boolean;
-  readonly maxBids?: number;
-}
-
-/** `GET /wallet`'s fields a `you` carries (the cap, waiting top-ups and room are read where they show). */
-const WALLET_FIELDS = ["balanceSantim", "todaySpentSantim", "dailyLimitSantim"] as const;
-/** `GET /drops/{id}/me`'s fields a `you` carries: all but the receipts (`bids`). */
-const DROP_ME_FIELDS = [
-  "isRegistered",
-  "entryPaidSantim",
-  "bidsUsed",
-  "spentSantim",
-  "nextBidNumber",
-  "nextFeeSantim",
-  "isLeader",
-  "maxBids",
-] as const;
-
-type Patch = Record<string, unknown>;
-const pick = (numbers: UserNumbers, fields: readonly (keyof UserNumbers)[]): Patch => {
-  const patch: Patch = {};
-  for (const field of fields) if (numbers[field] !== undefined) patch[field] = numbers[field];
-  return patch;
-};
-
-/** Per query client: each key's last write, and when each key's latest read started (the query cache's `fetch`). */
-interface Writes {
-  written: Map<string, { at: number; patch: Patch }>;
-  started: Map<string, number>;
-}
-const writesFor = new WeakMap<QueryClient, Writes>();
-
-/**
- * The writes kept per query client, and once per client the rule that keeps them (F75 R1, newest wins): a read
- * requested at or before a key's last write takes that write's fields again when it answers, keeping the read's age.
- */
-function writesOf(queryClient: QueryClient): Writes {
-  let writes = writesFor.get(queryClient);
-  if (writes) return writes;
-  const state: Writes = (writes = { written: new Map(), started: new Map() });
-  writesFor.set(queryClient, state);
-  queryClient.getQueryCache().subscribe((event) => {
-    if (event.type !== "updated") return;
-    const { queryHash } = event.query;
-    if (event.action.type === "fetch") {
-      state.started.set(queryHash, Date.now());
-      return;
-    }
-    if (event.action.type !== "success") return;
-    const last = state.written.get(queryHash);
-    const started = state.started.get(queryHash);
-    const data = event.query.state.data as Patch | null | undefined;
-    if (!last || started === undefined || started > last.at || data == null) return;
-    if (Object.entries(last.patch).every(([field, value]) => data[field] === value)) return;
-    queryClient.setQueryData(
-      event.query.queryKey,
-      { ...data, ...last.patch },
-      { updatedAt: event.query.state.dataUpdatedAt },
-    );
-  });
-  return writes;
-}
-
-/**
- * The one writer of the user's own numbers (F75 R1; F75b calls it too): the server's numbers go into the cached
- * `/wallet` and `/drops/{id}/me`, never marked stale, so no screen reads them again for an event (10,000 players), and a
- * write counts as an answer since the page opened (F57's read here). Only into what the cache holds: nothing is made
- * up. The receipts a `you` doesn't carry (`MyDropState.bids`: the bid log's "(you)", Help's receipts): when the written
- * `bidsUsed` runs past them, drop/me is also marked for the next screen that shows them (the live flow's reads are
- * gated: they don't react).
- */
-export const writeUserNumbers = (queryClient: QueryClient) => {
-  // Watching from now (the app makes it with its query client), so a read's start is known when a write comes.
-  const writes = writesOf(queryClient);
-  return (dropId: string, numbers: UserNumbers): void => {
-    const at = Date.now();
-    const write = (queryKey: QueryKey, patch: Patch) => {
-      if (Object.keys(patch).length === 0) return;
-      const query = queryClient.getQueryCache().find<Patch>({ queryKey, exact: true });
-      const data = query?.state.data;
-      if (!query || data == null) return;
-      // A read on its way whose start wasn't seen began before this write.
-      if (query.state.fetchStatus === "fetching" && !writes.started.has(query.queryHash)) {
-        writes.started.set(query.queryHash, at - 1);
-      }
-      writes.written.set(query.queryHash, { at, patch });
-      queryClient.setQueryData<Patch>(queryKey, { ...data, ...patch });
-    };
-    write(queryKeys.wallet, pick(numbers, WALLET_FIELDS));
-    write(queryKeys.dropMe(dropId), pick(numbers, DROP_ME_FIELDS));
-    const mine = queryClient.getQueryData<{ bids?: unknown }>(queryKeys.dropMe(dropId));
-    if (
-      typeof numbers.bidsUsed === "number" &&
-      Array.isArray(mine?.bids) &&
-      mine.bids.length < numbers.bidsUsed
-    ) {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.dropMe(dropId),
-        exact: true,
-        refetchType: "none",
-      });
-    }
-  };
-};
-
 /** How long an event's facts win over a re-read (F71): B31a's shared copy lags a change by up to 5 s, and a second. */
 export const EVENT_WINS_MS = 6_000;
 
@@ -538,7 +420,9 @@ export const markDropChanged = (queryClient: QueryClient) => (dropId: string, fa
 /** The app's answers to the socket, in one place for the app and its test harness (review S3). */
 export const appLiveCallbacks = (queryClient: QueryClient) => ({
   refetch: refetchUserState(queryClient),
-  write: writeUserNumbers(queryClient),
+  // The writer is its own chunk (F75 R1): only a page that follows a drop the user is in gets a `you` to write.
+  write: (dropId: string, numbers: UserNumbers) =>
+    void import("./user-numbers").then((m) => m.writeUserNumbers(queryClient)(dropId, numbers)),
   dropChanged: markDropChanged(queryClient),
 });
 

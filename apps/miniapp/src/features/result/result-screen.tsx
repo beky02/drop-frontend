@@ -181,7 +181,8 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
     const now = Date.now();
     pacing.current.first ??= now;
     pacing.current.jitter ??= Math.floor(Math.random() * PENDING_JITTER_MS);
-    const every = now - pacing.current.first < PENDING_FAST_FOR_MS ? PENDING_REFETCH_MS : PENDING_SLOW_MS;
+    const every =
+      now - pacing.current.first < PENDING_FAST_FOR_MS ? PENDING_REFETCH_MS : PENDING_SLOW_MS;
     return every + pacing.current.jitter;
   };
   // An ended drop and its result are read once per session (F75 D6, R8): kept an hour, and the drop read on mount only

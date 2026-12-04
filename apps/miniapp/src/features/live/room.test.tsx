@@ -961,9 +961,13 @@ describe("the live room from the server's state (F06a)", () => {
       queryKeys.dropMe(DROP),
     ]) {
       const data = room.client.getQueryData(queryKey);
-      if (data !== undefined) act(() => void room.client.setQueryData(queryKey, data, { updatedAt: old }));
+      if (data !== undefined)
+        act(() => void room.client.setQueryData(queryKey, data, { updatedAt: old }));
     }
-    act(() => void room.client.invalidateQueries({ queryKey: queryKeys.drop(DROP), refetchType: "none" }));
+    act(
+      () =>
+        void room.client.invalidateQueries({ queryKey: queryKeys.drop(DROP), refetchType: "none" }),
+    );
     const from = room.mock.log.length;
     act(() => room.remount());
     await run(YOU_WAIT_MS + 1_000);

@@ -150,7 +150,10 @@ function BidLog({ dropId, code, api, session }: { dropId: string; code: string |
   // "(you)": the user's own seqs, the server's receipts (`MyDropState.bids`, 0.13.31; F51), never a guess by handle; an
   // API before 0.13.31 sends none, so no row says it.
   const mine = useQuery({ ...dropMeQuery(api, dropId, final), enabled: settled && signedIn });
-  const log = useInfiniteQuery({ ...bidPagesQuery(api, dropId, signedIn, final), enabled: settled });
+  const log = useInfiniteQuery({
+    ...bidPagesQuery(api, dropId, signedIn, final),
+    enabled: settled,
+  });
   const back = inApp(
     dropHref("/drop/result", { id: dropId, code: drop.data?.code ?? code }), // the page's code until the read (F41 L1)
     "/drops/",

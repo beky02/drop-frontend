@@ -99,8 +99,12 @@ default) and can overrule them:
       - a bid's 201 writes `balanceAfterSantim` into the wallet;
       - whole server values only: never balance minus fee, never a computed spend.
     - Where it writes: only into what the cache holds; nothing is created.
-    - Newest wins: a read requested at or before the last write takes that write's fields again when it answers. The
-      writer notes when each read started from the query cache's `fetch` action.
+    - Newest wins: a read of the same key already on its way was requested before the write, so it is cancelled and
+      the write lands once it has stopped. (A first version tracked each read's start and re-applied the write over a
+      late answer; cancelling is simpler and smaller.)
+    - Its own module, `lib/user-numbers.ts`. The live store loads it with the first `you` it writes, and the room
+      imports it for the 201. Every route's first load stays as main's: `/drop` was 105 B over 290 kB with the writer
+      in `lib/live.tsx`.
     - The store calls it where it marked them stale before: a snapshot with its `you`, a `you` that came after a
       snapshot or the user's bid. `refetchUserState("you")` marks nothing now.
     - One exception: the receipts. `you` carries no `MyDropState.bids` (the bid log's "(you)", Help's receipts). When
@@ -211,8 +215,9 @@ after a close. It is the room's existing state (F28a `live-room` screens: `ended
   - `config/use-config.test.ts` if it exists (D5).
 - `apps/miniapp/src/lib/read-log.ts` (new, first load: the switch) and `read-log-record.ts` (new, lazy chunk: the recorder
   and `window.__dropReadLog`); `read-log.test.ts` (D14 = R7).
-- `apps/miniapp/src/lib/live.tsx` also: `writeUserNumbers` (D11), `SOCKET_OWNED_READ.refetchOnMount` (D12), the 10 s cancel
-  spread (D13), the read log's switch in `createMiniappLive` (D14).
+- `apps/miniapp/src/lib/user-numbers.ts` (new): `writeUserNumbers` (D11). `apps/miniapp/src/lib/live.tsx` also: the
+  store's `write` (a lazy import of it), `SOCKET_OWNED_READ.refetchOnMount` (D12), the 10 s cancel spread (D13), the
+  read log's switch in `createMiniappLive` (D14).
 - `apps/miniapp/src/features/live/use-bid.ts` also: a 201 writes its balance (D11).
 - `packages/api/src/queries/drops.ts`, `bids.ts`, `join.ts` also: AWARDED final, `FINAL_GC_MS`, `final` for the bid log's
   pages and drop/me (D15); `packages/api/src/queries.test.ts` (the lifetimes table).

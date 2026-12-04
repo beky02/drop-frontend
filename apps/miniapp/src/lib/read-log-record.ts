@@ -42,8 +42,7 @@ declare global {
 /** Within this long of a screen's mount, a focus or the network's return, a read counts as started by it. */
 const SAME_MOMENT_MS = 50;
 
-const keyText = (queryKey: readonly unknown[]) =>
-  JSON.stringify(queryKey).replace(/\d{6,}/g, "…");
+const keyText = (queryKey: readonly unknown[]) => JSON.stringify(queryKey).replace(/\d{6,}/g, "…");
 
 const line = ({ at, cause, screens, key }: ReadLogEntry) =>
   `${new Date(at).toISOString()} ${cause} screens=${screens} ${key}`;

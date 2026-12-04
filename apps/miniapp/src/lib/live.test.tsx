@@ -17,10 +17,9 @@ import {
   createMiniappLive,
   markDropChanged,
   refetchUserState,
-  writeUserNumbers,
   type RefetchWhy,
-  type UserNumbers,
 } from "./live";
+import { writeUserNumbers, type UserNumbers } from "./user-numbers";
 import type { SessionSnapshot, SessionStatus } from "./session";
 
 // F62 (review S1/Q2): whether the app makes the live log, watched; it still makes the real one.
@@ -751,29 +750,34 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       const queryClient = new QueryClient();
       queryClient.setQueryData(queryKeys.dropMe(DROP), MINE);
       writeUserNumbers(queryClient)(DROP, { ...YOU, bidsUsed: 5, nextBidNumber: 6 });
-      expect(queryClient.getQueryData(queryKeys.dropMe(DROP))).toMatchObject({ bidsUsed: 5, bids: MINE.bids });
+      expect(queryClient.getQueryData(queryKeys.dropMe(DROP))).toMatchObject({
+        bidsUsed: 5,
+        bids: MINE.bids,
+      });
       expect(queryClient.getQueryState(queryKeys.dropMe(DROP))?.isInvalidated).toBe(true);
     });
 
-    it("newest wins: a wallet read requested before the write answers with the write's numbers; one requested after stands", async () => {
+    it("newest wins: a wallet read requested before the write can't answer over it (cancelled); one requested after stands", async () => {
       const queryClient = new QueryClient();
       queryClient.setQueryData(queryKeys.wallet, WALLET);
       let answer!: (value: unknown) => void;
-      const before = queryClient.fetchQuery({
-        queryKey: queryKeys.wallet,
-        queryFn: () => new Promise((resolve) => (answer = resolve)),
-        staleTime: 0,
-      });
+      void queryClient
+        .fetchQuery({
+          queryKey: queryKeys.wallet,
+          queryFn: () => new Promise((resolve) => (answer = resolve)),
+          staleTime: 0,
+        })
+        .catch(() => {}); // cancelled
       await run(10);
       writeUserNumbers(queryClient)(DROP, YOU);
-      answer({ ...WALLET, balanceSantim: 8_500, topupRoomSantim: 991_000 }); // from before the bid
-      await before;
-      expect(queryClient.getQueryData(queryKeys.wallet)).toMatchObject({
+      await run(0);
+      answer({ ...WALLET, balanceSantim: 8_500 }); // from before the bid, too late
+      await run(10);
+      expect(queryClient.getQueryData(queryKeys.wallet)).toEqual({
+        ...WALLET,
         balanceSantim: 7_500,
         todaySpentSantim: 3_800,
-        topupRoomSantim: 991_000, // the read's own fields kept
       });
-      await run(10);
       await queryClient.fetchQuery({
         queryKey: queryKeys.wallet,
         queryFn: () => Promise.resolve({ ...WALLET, balanceSantim: 6_500 }), // a later bid elsewhere
@@ -801,7 +805,10 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
         fake.push(story.you(3411, 2201, { balanceSantim: 6_500 }));
       });
       await run(YOU_WAIT_MS + 100);
-      expect(write.mock.calls.at(-1)).toEqual([DROP, expect.objectContaining({ balanceSantim: 6_500 })]);
+      expect(write.mock.calls.at(-1)).toEqual([
+        DROP,
+        expect.objectContaining({ balanceSantim: 6_500 }),
+      ]);
       expect(refetch.mock.calls.at(-1)).toEqual([DROP, "you"]);
     });
   });
