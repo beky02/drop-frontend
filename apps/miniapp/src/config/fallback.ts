@@ -26,8 +26,9 @@ export const FALLBACK_CONFIG: AppSettings = {
   money: { demo: true },
   consent: {
     currentVersion: "2026-11-19",
-    termsUrl: { am: "https://drop.et/am/terms", en: "https://drop.et/en/terms" },
-    privacyUrl: { am: "https://drop.et/am/privacy", en: "https://drop.et/en/privacy" },
+    // The app's own pages on whatever host serves it (F70, from F61), as drop-backend's config sends them.
+    termsUrl: { am: "/legal/terms?lang=am", en: "/legal/terms?lang=en" },
+    privacyUrl: { am: "/legal/privacy?lang=am", en: "/legal/privacy?lang=en" },
   },
   phone: { countryCode: "+251", nationalLength: 9, leadingDigits: ["7", "9"] },
   otp: { codeLength: 6, ttlS: 300, resendAfterS: 60, maxTries: 3, lockoutS: 600, voice: false },

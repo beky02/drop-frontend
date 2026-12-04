@@ -6,6 +6,7 @@
 // The same page shows G7 while UNREACHABLE (V1's state: "Call me again", "Change phone number") and the forfeited claim.
 // `?refused=1`: H4's write was refused for the claim's state (409), so the notice says it can't be changed in the app.
 import { toProblem } from "@drop/api";
+import { maskOwnMsisdn } from "@drop/core-ts";
 import { useDateLine, useT } from "@drop/i18n";
 import { States, noBreak, useNow } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
@@ -16,7 +17,6 @@ import { ShellLink } from "../../shell/shell-link";
 import { ClaimPage, type ClaimDeps, type ClaimScreenProps } from "./claim-route";
 import { TIMELINE, timelineStep } from "./claim-view";
 import { ClaimPrize } from "./components/claim-prize";
-import { maskedOwn } from "./own-number";
 import { useClaimWrites } from "./use-claim-writes";
 import { usePhotoConsent } from "./use-photo-consent";
 
@@ -27,12 +27,18 @@ export function StatusScreen(props: ClaimScreenProps) {
   return <Timeline {...props} />;
 }
 
+/** The user's own number as their own screen shows it, the contract's `phoneMaskedOwn` form, on one line; else none. */
+const ownNumber = (e164: string | null) => {
+  const masked = e164 === null ? null : maskOwnMsisdn(e164);
+  return masked === null ? null : noBreak(masked);
+};
+
 function Timeline({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
   const t = useT("claimStatus");
   const dateLine = useDateLine();
   const now = useNow(60_000);
   const refused = useSearchParams().get("refused") === "1";
-  const masked = claim.contactPhone ? maskedOwn(claim.contactPhone) : null;
+  const masked = ownNumber(claim.contactPhone);
   const step = timelineStep(claim.status);
   const nowMs = now ?? Date.parse(claim.confirmedAt ?? claim.claimDeadline);
   const slot = claim.agreedSlot;
@@ -204,7 +210,7 @@ function Unreachable({ claim, linkTo, api, session }: ClaimScreenProps) {
       <States
         state="unreachable"
         // The user's own screen: the contract's own form (F66a D3, the PM).
-        phoneMasked={claim.contactPhone === null ? null : maskedOwn(claim.contactPhone)}
+        phoneMasked={ownNumber(claim.contactPhone)}
         onCallAgain={() => void writes.callAgain(claim.status)}
         callBusy={writes.callbackPending}
         onChangePhone={() => router.push(linkTo("/claim"))}

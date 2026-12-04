@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskMsisdn, normalizeMsisdn } from "./phone";
+import { maskMsisdn, maskOwnMsisdn, normalizeMsisdn } from "./phone";
 
 describe("maskMsisdn", () => {
   it.each([
@@ -76,4 +76,22 @@ describe("normalizeMsisdn", () => {
   ])("refuses %j", (typed) => {
     expect(normalizeMsisdn(typed)).toBeNull();
   });
+});
+
+// F70 (moved from the claim screen, F66a review Q6): the user's own number on their own screen, the contract's
+// `phoneMaskedOwn` form; never the masked-for-others form; E.164 only, as the contract sends it.
+describe("maskOwnMsisdn", () => {
+  it.each([
+    ["+251912345142", "+251 9•• ••• 142"],
+    ["+251700000389", "+251 7•• ••• 389"],
+  ])("%s → %s", (e164, shown) => {
+    expect(maskOwnMsisdn(e164)).toBe(shown);
+  });
+
+  it.each(["0912345142", "251912345142", "+25191234514", "+2519123451420", "+251 912 345 142", ""])(
+    "%s, not E.164 as the contract sends it: none (the screen names no number)",
+    (e164) => {
+      expect(maskOwnMsisdn(e164)).toBeNull();
+    },
+  );
 });

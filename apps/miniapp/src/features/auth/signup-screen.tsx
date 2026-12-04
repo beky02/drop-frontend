@@ -30,6 +30,7 @@ import { useChangeLocale, type LocaleDeps } from "../locale/use-change-locale";
 import { AuthTopBar } from "./components/auth-top-bar";
 import { SwapIcon } from "./components/auth-icons";
 import { CheckCard } from "./components/check-card";
+import { LegalLine } from "./components/legal-line";
 import { LanguageToggle } from "./components/language-toggle";
 import { Switch } from "./components/switch";
 import { loginNotice, signupTokenHolder, useSignupToken } from "./login-state";
@@ -124,8 +125,10 @@ export function SignupScreen(deps: LocaleDeps) {
     // revokes the one held (0.13.25).
     retry: (failures, error) => failures < 3 && resendDelayMs(error) !== null,
     retryDelay: (_failures, error) => resendDelayMs(error) ?? 0,
-    onSuccess: ({ data }) => {
-      session.signIn(data); // throws on an answer without a session: the error line, the token kept
+    onSuccess: async ({ data }) => {
+      // Adopted under the cross-tab lock (F70): Create stays busy until it lands. An answer without a session, or a
+      // sign-in that fails, is the error line, with the token kept.
+      await session.signIn(data);
       leaving.current = true;
       signupTokenHolder.set(null); // the gate takes the user on
     },
@@ -257,6 +260,9 @@ export function SignupScreen(deps: LocaleDeps) {
           <CheckCard checked={adult} onChange={setAdult} disabled={create.isPending}>
             {t("ageText")}
           </CheckCard>
+          {/* What the box accepts, readable (F70, the PM): log in's linked Terms · Privacy line, outside the label, so
+              a tap on a link opens the page and never ticks the box. Its 48 px links give the gap under the card. */}
+          <LegalLine api={api} />
         </div>
       </div>
       <div className="mt-auto flex flex-col gap-s-3 px-page-x-auth pt-s-8 pb-[18px]">

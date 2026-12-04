@@ -78,6 +78,24 @@ test.describe("stay signed in between launches (F63)", () => {
     expect((await ops(next)).some((op) => op.startsWith("POST /auth/refresh"))).toBe(false);
   });
 
+  // F70 (F63 D7): the other open pages of that login sign out at once (the browser's BroadcastChannel), not at their
+  // next request; they send no second /auth/logout.
+  test("Log out in one page signs the other open page out at once", async ({ context }) => {
+    const first = await phase1Page(context);
+    await logIn(first);
+    const second = await phase1Page(context);
+    await second.goto("/me/");
+    await expect(second).toHaveURL(/\/me\/$/); // signed in by its launch refresh, the same login
+    await expect(second.getByRole("button", { name: copy.me.logout })).toBeVisible();
+
+    const before = await ops(second);
+    await first.getByRole("button", { name: copy.me.logout }).click();
+    await expect(first).toHaveURL(/\/welcome\//);
+    await expect(second).toHaveURL(/\/welcome\//);
+    // The channel signed it out, not a request of its own: nothing sent since the click (review Q6), no second log out.
+    expect((await ops(second)).slice(before.length)).toEqual([]);
+  });
+
   test("a kept token the server refuses (401): signed out, the token gone, no error screen", async ({
     context,
   }) => {

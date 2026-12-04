@@ -53,9 +53,10 @@ export interface Session {
   start(): Promise<void>;
   /**
    * A session the phone login got (verify's SIGNED_IN, signup's 201; F33b/F33c): stored, and a new identity (F02d).
-   * Throws if `value` isn't a session (nothing changes).
+   * Throws at once if `value` isn't a session (nothing changes). Adopted under the cross-tab lock (F70, F63 SEC3), so
+   * it never lands in the middle of a refresh: it resolves once adopted (the gate takes the user on then).
    */
-  signIn(value: unknown): void;
+  signIn(value: unknown): Promise<void>;
   /**
    * Log out (F33): this tab forgets the session at once — the stored tokens, the previous user's data (a new identity),
    * signed out — then `POST /auth/logout` with the refresh token, bounded; a refusal or no answer changes nothing more.
@@ -95,6 +96,18 @@ export interface Session {
   getSnapshot(): SessionSnapshot;
 }
 
+/** A message between one browser's tabs (F70, F63 D7): the user logged out of `login` in another tab. */
+export interface SessionMessage {
+  type: "logout";
+  login: string;
+}
+
+/** The tabs' channel: a message reaches every other tab of this app, never its own. Anything may arrive on it. */
+export interface SessionChannel {
+  post(message: SessionMessage): void;
+  subscribe(listener: (message: unknown) => void): () => void;
+}
+
 export interface SessionOptions {
   /** A client without a token or this session's refresh: for `/auth/telebirr` and `/auth/refresh` only. */
   authApi: ApiClient;
@@ -111,6 +124,11 @@ export interface SessionOptions {
   keep?: () => Storage | undefined;
   /** One refresh at a time across the browser's tabs (F63 D4: the Web Locks API); without it, this tab alone. */
   lock?: <T>(run: () => Promise<T>) => Promise<T>;
+  /**
+   * The browser's channel between this app's tabs (F70, F63 D7: `BroadcastChannel`): a log out ends the other tabs of
+   * that login at once. Only used while a token is kept; none: they sign out at their next request.
+   */
+  channel?: SessionChannel | null;
   /** The network: globalThis.fetch. */
   send: (request: Request) => Promise<Response>;
   /**
@@ -310,6 +328,10 @@ function backOnline(ms: number): Promise<boolean> {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** A "not used" answer's wait: its `Retry-After` (the API's 429, or its busy 503), at least 1 s (the contract). */
+const retryAfterMs = (problem: ApiProblem) =>
+  Math.max(1, ("retryAfterS" in problem ? problem.retryAfterS : undefined) ?? 1) * 1000;
+
 const bearerOf = (request: Request) =>
   /^Bearer\s+(\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? null;
 
@@ -329,6 +351,8 @@ export function createSession(options: SessionOptions): Session {
     }
   };
   const lock: <T>(run: () => Promise<T>) => Promise<T> = options.lock ?? ((run) => run());
+  /** The tabs' channel, only where a token is kept (a login the tabs share; F70). */
+  const channel = keep ? (options.channel ?? null) : null;
   /**
    * The login this session's refresh token is kept under (F63 D3), or null: the token lives in this tab (a telebirr
    * sign-in, a storage that refused it, a copy from before F63) as before F63. The one rule for "kept" (review Q1, SEC1).
@@ -356,6 +380,12 @@ export function createSession(options: SessionOptions): Session {
   let starting: Promise<void> | null = null;
   /** The sign-in or refresh in progress: getToken waits for it, and every 401 shares the same refresh. */
   let inFlight: Promise<unknown> | null = null;
+  /** A launch refresh answered "not used" (429/503 with Retry-After): Try again not before then (`performance.now()`). */
+  let relaunchAt = 0;
+  /** Try again's wait for that time: one at a time, and not `inFlight` (nothing else waits on it; review Q3). */
+  let relaunching: Promise<void> | null = null;
+  /** The launch refresh out now, and whether its login logged out in another tab meanwhile (review SEC3). */
+  let launching: { login: string; loggedOut: boolean } | null = null;
   let refreshing: Promise<string | null> | null = null;
 
   /**
@@ -777,28 +807,69 @@ export function createSession(options: SessionOptions): Session {
     publish({ status: "signing-in", consentRequired: false });
     const signedOut = () => publish({ status: "anonymous", consentRequired: false });
     await lock(async () => {
+      // Signed in while this waited for the lock (a phone sign-in in this tab went first): the slot is that sign-in's
+      // now, never this launch's to send (review SEC2).
+      if (tokens !== null) return;
       const kept = readKept();
       if (!kept) return signedOut(); // another tab's launch spent it, or logged out meanwhile
       writeKept(null); // spent from the moment it is sent
-      // One refresh with the contract's lost-answer retry (F68): a second loss, a 401 or an answer that may have used
-      // it signs out with the token gone; 429 or 503 with Retry-After didn't use it: kept, the sign-in error.
-      const answer = await refreshWithRetry(
-        kept.refreshToken,
-        () => tokens === null && readKept() === null,
-      );
-      if (tokens !== null || readKept() !== null) {
-        // Signed in meanwhile, here (that session stands) or by another tab (another login: this one's is over).
-        if (answer.kind === "session") void revoke(answer.next.refreshToken);
-        return tokens !== null ? undefined : signedOut();
+      const run = { login: kept.login, loggedOut: false };
+      launching = run;
+      try {
+        // One refresh with the contract's lost-answer retry (F68): a second loss, a 401 or an answer that may have used
+        // it signs out with the token gone; 429 or 503 with Retry-After didn't use it: kept, the sign-in error.
+        const answer = await refreshWithRetry(
+          kept.refreshToken,
+          () => tokens === null && readKept() === null && !run.loggedOut,
+        );
+        if (run.loggedOut) {
+          // That login logged out in another tab while this was out (review SEC3): its answer let go of, never kept.
+          if (answer.kind === "session") void revoke(answer.next.refreshToken);
+          return signedOut();
+        }
+        if (tokens !== null || readKept() !== null) {
+          // Signed in meanwhile, here (that session stands) or by another tab (another login: this one's is over).
+          if (answer.kind === "session") void revoke(answer.next.refreshToken);
+          return tokens !== null ? undefined : signedOut();
+        }
+        if (answer.kind === "session") return adopt(answer.next, "new", { as: kept.login });
+        if (answer.kind === "notUsed") {
+          writeKept(kept);
+          relaunchAt = performance.now() + retryAfterMs(answer.problem);
+          return fail("failed");
+        }
+        signedOut();
+      } finally {
+        launching = null;
       }
-      if (answer.kind === "session") return adopt(answer.next, "new", { as: kept.login });
-      if (answer.kind === "notUsed") {
-        writeKept(kept);
-        return fail("failed");
-      }
-      signedOut();
     });
   }
+
+  /**
+   * Try again after a launch refresh: not before the server's time when it answered "busy" (429/503 with Retry-After;
+   * F70, F63 C2), the button busy meanwhile. Signed in meanwhile (a phone sign-in): nothing to try again.
+   */
+  async function relaunch(): Promise<void> {
+    const wait = relaunchAt - performance.now();
+    if (wait > 0) await sleep(wait);
+    if (tokens !== null) return;
+    return track(launchRefresh());
+  }
+
+  /** While a token is kept, its newest copy (another tab may have rotated it since): this login's, never another's. */
+  function newestRefreshToken(current: Tokens): string {
+    const kept = login !== null ? readKept() : null;
+    return kept && kept.login === login ? kept.refreshToken : current.refreshToken;
+  }
+
+  // Another tab logged out of this login (F70, F63 D7): this tab signs out now, with no second `/auth/logout` (that tab
+  // revoked it). Another login's tabs, and anything else on the channel, change nothing.
+  channel?.subscribe((message) => {
+    const said = message as Partial<SessionMessage> | null;
+    if (said?.type !== "logout" || typeof said.login !== "string") return;
+    if (launching?.login === said.login) launching.loggedOut = true; // its answer is let go of (review SEC3)
+    if (login !== null && said.login === login && tokens) sessionOver();
+  });
 
   /** `POST /auth/logout`, bounded; whatever it answers, or none, changes nothing here. */
   async function revoke(refreshToken: string): Promise<void> {
@@ -876,7 +947,9 @@ export function createSession(options: SessionOptions): Session {
       // that couldn't run, F63 D5): that refresh again.
       const attempt =
         inFlight ??
-        (keeping() && !tokens && readKept() ? track(launchRefresh()) : track(signInWithBridge()));
+        (keeping() && !tokens && readKept()
+          ? (relaunching ??= relaunch().finally(() => (relaunching = null)))
+          : track(signInWithBridge()));
       return attempt.then(
         () => undefined,
         () => undefined,
@@ -886,16 +959,28 @@ export function createSession(options: SessionOptions): Session {
     signIn(value) {
       const session = sessionOf(value);
       if (!session) throw new Error("not a session");
-      adopt(session, "new", keeping() ? { as: newLogin() } : null);
+      // Under the cross-tab lock (F70, F63 SEC3): never in the middle of a refresh, here or in another tab, so the kept
+      // slot is never written over by a refresh's answer, nor that answer by this. A session this tab held until now (a
+      // launch refresh that finished first) is let go of: its token revoked, as a sign-in that wins always did (F63).
+      return track(
+        lock(async () => {
+          // A spent token too: `/auth/logout` ends its whole family, which a refresh with a lost answer may have rotated
+          // (review SEC4, as signOut does); it is never sent to `/auth/refresh` again.
+          const replaced = tokens ? newestRefreshToken(tokens) : null;
+          adopt(session, "new", keeping() ? { as: newLogin() } : null);
+          if (replaced) void revoke(replaced);
+        }),
+      );
     },
 
     async signOut() {
       const current = tokens;
       if (!current) return; // no session here: nothing to forget, no new identity
-      // While a token is kept, its newest copy (another tab may have rotated it since): this login's, never another's.
-      const kept = login !== null ? readKept() : null;
-      const revoking = kept && kept.login === login ? kept.refreshToken : current.refreshToken;
+      const revoking = newestRefreshToken(current);
+      const loggedOut = login;
       sessionOver();
+      // The other tabs of this login sign out now, not at their next request (F70, F63 D7).
+      if (loggedOut !== null) channel?.post({ type: "logout", login: loggedOut });
       // Also a token a refresh may have used (its answer lost, or one in flight): `POST /auth/logout` with a rotated
       // token ends its whole family, so the session that refresh started ends too (the contract's /auth/logout). Never
       // sent to /auth/refresh again (Sessions); a refresh in flight also revokes what it gets back (refresh()).

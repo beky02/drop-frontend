@@ -10,11 +10,12 @@ import { useFormatEtb, useT } from "@drop/i18n";
 import { States, noBreak, useNow } from "@drop/ui";
 import { Banner, FilterChips, Skeleton } from "@drop/ui/kit";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { memo, useId, useSyncExternalStore } from "react";
+import { memo, useId } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSession } from "../../lib/session-gate";
+import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useSlow } from "../home/use-slow";
@@ -42,24 +43,6 @@ type List = UseQueryResult<{ items: Schemas["DropSummary"][] }>;
 
 /** The cards re-render with their drop, not with the list's minute tick (review Q5). */
 const Card = memo(DropListCard);
-
-const subscribeOnline = (listener: () => void) => {
-  window.addEventListener("online", listener);
-  window.addEventListener("offline", listener);
-  return () => {
-    window.removeEventListener("online", listener);
-    window.removeEventListener("offline", listener);
-  };
-};
-
-/** The phone's network state; online in the exported HTML. */
-function useOnline() {
-  return useSyncExternalStore(
-    subscribeOnline,
-    () => navigator.onLine,
-    () => true,
-  );
-}
 
 /** A list whose first load failed (a failed refetch keeps the loaded list; the banner says why). */
 const firstLoadFailed = (list: List) => list.isError && list.data === undefined;

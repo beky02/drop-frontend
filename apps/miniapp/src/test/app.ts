@@ -5,6 +5,7 @@ import type { MockServer } from "@drop/api/mocks/node";
 import type { TelebirrBridge } from "@drop/telebirr";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { createAppApi } from "../lib/api";
+import type { SessionChannel } from "../lib/session";
 
 /** sessionStorage for one "tab": a reload is a new app on the same storage. */
 export function memoryStorage(): Storage {
@@ -39,6 +40,7 @@ export function bootApp({
   insideTelebirr = true,
   keep,
   lock,
+  channel = null,
 }: {
   bridge?: TelebirrBridge;
   storage?: Storage;
@@ -67,6 +69,8 @@ export function bootApp({
   keep?: Storage;
   /** The browser's cross-tab lock (F63), shared by the tabs of a test. */
   lock?: <T>(run: () => Promise<T>) => Promise<T>;
+  /** This tab's end of the browser's channel between tabs (F70), from a shared one; none by default. */
+  channel?: SessionChannel | null;
 } = {}) {
   const sent: Sent[] = [];
   const send = async (request: Request) => {
@@ -88,6 +92,7 @@ export function bootApp({
     insideTelebirr,
     keep: () => keep,
     ...(lock ? { lock } : {}),
+    channel,
     ...(mocked ? { startMocks: () => Promise.resolve() } : {}),
   });
   return { ...app, bridge, storage, sent };

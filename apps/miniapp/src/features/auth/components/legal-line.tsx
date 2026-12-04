@@ -3,7 +3,7 @@
 import type { ApiClient } from "@drop/api";
 import { useLocale, useT, type Locale } from "@drop/i18n";
 import { useConfig } from "../../../config/use-config";
-import { safeHttps } from "../../me/safe-https";
+import { safeLinkHref } from "../../../lib/safe-link";
 
 /**
  * The auth screens' legal line (the V2Auth boards): "18+ only. By continuing you accept the Terms · Privacy", the two
@@ -14,7 +14,7 @@ export function LegalLine({ api }: { api: ApiClient }) {
   const locale = useLocale() as Locale;
   const config = useConfig(api);
   const link = (url: string | undefined, text: string) => {
-    const href = safeHttps(url);
+    const href = safeLinkHref(url);
     return href ? (
       <a
         href={href}

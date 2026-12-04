@@ -16,7 +16,8 @@ import {
 // F61: the Terms and Privacy pages at the URLs `/config` serves (`/legal/<page>?lang=en|am`), in a mock build. Each
 // opens signed out, signed in and owing consent, shows the owner's English draft under its own "DRAFT for legal
 // review" banner, never its source comments (not even in the page source), and is reached from the links on Welcome,
-// log in and Me. Sign up (A4) names Terms and Privacy in its checkbox without links, as its board does (report.md). AC 2 (the text word for word) is features/legal/legal-screen.test.tsx's.
+// log in and Me. Sign up shows log in's linked line under its checkbox since F70 (signup-screen.test.tsx). AC 2 (the
+// text word for word) is features/legal/legal-screen.test.tsx's.
 
 const DOCS = [
   { doc: "terms", heading: "DROP Terms of Use" },
