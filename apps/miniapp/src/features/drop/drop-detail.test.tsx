@@ -982,4 +982,3 @@ describe("a drop read before it moved (F66b item 9)", () => {
     expect(room.reads()).toBe(before + 1);
   });
 });
-
