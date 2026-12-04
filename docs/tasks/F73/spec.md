@@ -1,7 +1,7 @@
 ---
 id: F73
 title: "A small trim of /drop/live's first load: move what the live room doesn't need at first paint behind a dynamic import, so F62 has room under the 290 kB gate"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # now, beside F71 on lane A; no file of F71's or F62's (the PM, 4 Dec 2026)
 depends_on: [F72]
 frames: []

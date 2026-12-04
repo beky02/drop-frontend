@@ -7,7 +7,7 @@
 // `useT()` (`t("live.verified")`). A missing one is a raw key on screen and a `MISSING_MESSAGE` in the console
 // (e2e/messages.spec.ts; the Detail and room test mounts throw on it). `States` reads `live.dailyLink` (G6 with
 // `onLimits`) and `claim.editPhone` (G7): only a page that renders those variants needs `live` / `claim` for them.
-import type { Namespaces } from "@drop/i18n";
+import type { Locale, Namespaces } from "@drop/i18n";
 import { messages as auth } from "@drop/i18n/messages/auth";
 import { messages as claim } from "@drop/i18n/messages/claim";
 import { messages as claimCallBack } from "@drop/i18n/messages/claimCallBack";
@@ -46,6 +46,21 @@ import { messages as wait } from "@drop/i18n/messages/wait";
 import { messages as waitingRoom } from "@drop/i18n/messages/waitingRoom";
 import { messages as welcome } from "@drop/i18n/messages/welcome";
 
+/**
+ * Only `keys` of another screen's namespace, in both languages (F73): for a page that reads a line of it, so its payload
+ * doesn't carry the rest. Typed as the whole namespace, as `inLocale` is: a key left out is a missing message, which the
+ * strict test mounts and e2e/messages.spec.ts catch. Unlike a namespace left out, a nested `<WithMessages>` can't fill
+ * it in: the merge keeps the parent's namespace whole (with-messages.tsx), so the page must list every key of it that
+ * its screen and anything the screen loads later read (F73 review Q3).
+ */
+function only<T extends Record<string, unknown>>(
+  namespace: Record<Locale, T>,
+  keys: readonly (keyof T & string)[],
+): Record<Locale, T> {
+  const pick = (messages: T) => Object.fromEntries(keys.map((key) => [key, messages[key]])) as T;
+  return { en: pick(namespace.en), am: pick(namespace.am) };
+}
+
 export const PAGE_MESSAGES = {
   /** `/`: V2 Home (F26a): its own lines, the cards' (`dropCard`), the no-drops end card (`drops`). */
   home: { home, dropCard, drops },
@@ -61,8 +76,11 @@ export const PAGE_MESSAGES = {
   joined: { join, detail, share },
   /** `/drop/wait`: the waiting room (V2, F29b), V1's lines it keeps (`wait`), the top-up sheet (`join`, `live`, `topup`). */
   wait: { waitingRoom, wait, detail, home, join, live, topup },
-  /** `/drop/live`: the V2 room (F28a): its own lines, V1's live lines it still reads, not-found (`detail`), phase 2's lazy top-up sheet (`join`, `topup`). */
-  live: { live, liveRoom, detail, join, topup },
+  /**
+   * `/drop/live`: the V2 room (F28a): its own lines, V1's live lines it still reads, and of `detail` only not-found (F73).
+   * Phase 2's lazy top-up sheet brings its own `join` and `topup` (features/live/room-topup-sheet.tsx, F73).
+   */
+  live: { live, liveRoom, detail: only(detail, ["notFound"]) },
   /** `/drop/result`: the result (`result`, `resultStates`), its claim (`claim`), the copy toast (`detail`), `live.pausedStatus`. */
   result: { result, resultStates, claim, detail, home, live },
   /** `/drop/bids`: G5 the bid log (F31a): its lines, `fairness.noBids`/`moreFailed`, the gate's `dropDetail.joinLive`/`liveWarn` and `home.joinFree`, not-found (`detail`). */
