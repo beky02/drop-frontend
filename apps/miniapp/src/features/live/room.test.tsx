@@ -1205,7 +1205,9 @@ describe("F73 — phase 2's room top-up brings its own copy (not in the room's p
         await run(50);
         expect(screen.getByRole("dialog", { name: title })).toBeInTheDocument();
       });
-      expect(within(screen.getByRole("dialog", { name: title })).getAllByText(pick).length).toBeGreaterThan(0);
+      expect(
+        within(screen.getByRole("dialog", { name: title })).getAllByText(pick).length,
+      ).toBeGreaterThan(0);
     });
   }
 });
