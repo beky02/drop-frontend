@@ -63,9 +63,9 @@ function browserLock(): (<T>(run: () => Promise<T>) => Promise<T>) | undefined {
 }
 
 /**
- * The browser's channel between this app's tabs (F70, F63 D7), opened only when the session first uses it (a kept
- * token): a page that keeps nothing never opens one. Where `BroadcastChannel` is missing, none: the other tabs sign out
- * at their next request, as before.
+ * The browser's channel between this app's tabs (F70, F63 D7), opened when the session subscribes: on a page that can
+ * keep a token (outside telebirr, with Web Locks), at boot; never inside telebirr or without locks (review Q4). Where
+ * `BroadcastChannel` is missing, none: the other tabs sign out at their next request, as before.
  */
 function browserChannel(): SessionChannel | null {
   if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") return null;

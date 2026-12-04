@@ -88,10 +88,12 @@ test.describe("stay signed in between launches (F63)", () => {
     await expect(second).toHaveURL(/\/me\/$/); // signed in by its launch refresh, the same login
     await expect(second.getByRole("button", { name: copy.me.logout })).toBeVisible();
 
+    const before = await ops(second);
     await first.getByRole("button", { name: copy.me.logout }).click();
     await expect(first).toHaveURL(/\/welcome\//);
-    await expect(second).toHaveURL(/\/welcome\//, { timeout: 1_000 });
-    expect((await ops(second)).some((op) => op.startsWith("POST /auth/logout"))).toBe(false);
+    await expect(second).toHaveURL(/\/welcome\//);
+    // The channel signed it out, not a request of its own: nothing sent since the click (review Q6), no second log out.
+    expect((await ops(second)).slice(before.length)).toEqual([]);
   });
 
   test("a kept token the server refuses (401): signed out, the token gone, no error screen", async ({

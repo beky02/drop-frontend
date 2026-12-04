@@ -698,6 +698,10 @@ describe("G7, forfeited and not yours", () => {
     const page = await open("/claim/status", confirmed("UNREACHABLE"));
     // G7 is the user's own screen too: the contract's own form, never the others' mask (F66a D3, the PM).
     expect(screen.getByText(/We tried calling/)).toHaveTextContent("+251 9•• ••• 142");
+    // On one line: no-break spaces inside the number (F66a; core-ts masks, the screen applies noBreak; F70 review Q5).
+    expect(screen.getByText(/We tried calling/).textContent).toContain(
+      "+251\u00a09••\u00a0•••\u00a0142",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
     await run(600);
     expect(

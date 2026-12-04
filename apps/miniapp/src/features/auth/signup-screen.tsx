@@ -261,10 +261,8 @@ export function SignupScreen(deps: LocaleDeps) {
             {t("ageText")}
           </CheckCard>
           {/* What the box accepts, readable (F70, the PM): log in's linked Terms · Privacy line, outside the label, so
-              a tap on a link opens the page and never ticks the box. */}
-          <div className="mt-s-3">
-            <LegalLine api={api} />
-          </div>
+              a tap on a link opens the page and never ticks the box. Its 48 px links give the gap under the card. */}
+          <LegalLine api={api} />
         </div>
       </div>
       <div className="mt-auto flex flex-col gap-s-3 px-page-x-auth pt-s-8 pb-[18px]">
