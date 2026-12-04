@@ -70,6 +70,10 @@ contract's shared-cache lines (public reads carry `s-maxage` 5–10 s, `/config`
 - **Lifetimes that expire together** (§2b): don't let config and `/me` run out for everyone at the start; read config once
   per app open, and `/me` once a session plus the bell on return, jittered.
 - **Scope 2's patching** calls F75's writer in `lib/live.tsx`; it doesn't build a second one.
+- **R8. Cache classes for this task's reads** (review §5, the PM's decision of 5 Dec): config **once per app open**
+  (re-read only on `FLAG_OFF` or `CONSENT_REQUIRED`); `/me` **once a session** plus the player's own writes and the bell
+  on return, jittered; the lists and winners keep today's lifetimes but are patched by events, never re-read because of
+  one; the ledger, notifications, awards and My drops are read when their screen opens. No persistence across app opens.
 - Not here: the socket's lifetime and Home's cards' hide rule (F76).
 
 ## Acceptance criteria

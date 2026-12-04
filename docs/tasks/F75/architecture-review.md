@@ -145,3 +145,25 @@ Only server answers may write.
   existing stale state keeps the bid button off meanwhile.
 - **Home cards while scrolling.** Their sub and unsub messages count toward 1008 (30 messages in 10 s). Keeping the socket
   60 s after the last screen leaves avoids re-subscribing.
+
+## 5. Cache policy by data class (decided by the PM, 5 Dec 2026)
+The owner: "If we have to cache the result data after the first, then let's do it. Let's check APIs that can be cached",
+and the PM decides the technical calls. Today's lifetimes are in `packages/api/src/queries/*`. No query sets `gcTime`, so
+everything leaves memory 5 min after its last screen closes and is read again on return, even with `staleTime: Infinity`.
+
+| Class | Reads | Rule | Today |
+|---|---|---|---|
+| **Final** (the drop has ended: AWARDED, NO_WINNER, CANCELLED, and any later final status) | drop, by-code, the result, latest bids, the bid log's pages, drop/me of an ended drop | **Read once per app session.** `staleTime: Infinity` as soon as the data is final, `gcTime` 60 min, never re-read on mount, focus or reconnect, and no event invalidates it. Exception: the result screen's own polling while a claim or delivery is pending (as today) | drop: Infinity once final (F66b); by-code: Infinity; latest bids: Infinity; the result: 30 s; the bid log: 10 s; drop/me: 10 s; `gcTime` 5 min for all |
+| **Rarely changes, app-wide** | config | **Once per app open.** Re-read only when a server answer says it's out of date (`FLAG_OFF`, `CONSENT_REQUIRED`). The server also sends `max-age=60` with an ETag | 5 min |
+| **The player's profile** | `/me` (handle, preferences, onboarding) | **Once a session**, plus the player's own writes. The bell's unread count is re-read on a return to the app, with jitter | 5 min, 10 s for the bell |
+| **Socket-owned** while a drop is followed | the followed drop's live part, wallet, drop/me | **Written by the one writer** (§4.1); read only without data | marked stale for the next reader |
+| **Public lists** | drop lists, winners | Lifetimes as today (60 s, 10 min). Events patch the rows (status, start); events don't make the lists re-read | re-read after an end event (§2c) |
+| **The player's history** | wallet ledger, notifications, awards, My drops | Read when its screen opens, lifetimes as today (2–5 min). Events patch My drops; they don't re-read it | as today |
+
+**Not now:**
+- **Keeping data across app opens** (localStorage or IndexedDB). It costs ~2–3 kB on every route, and `/drop/live` has 3.3 kB
+  left. It's also a privacy risk on shared phones, and the in-memory cache already removes repeats within a session.
+  Revisit for public final data only, after F75 and F75b measure what's left.
+- **Long HTTP caching of final reads by the server** (e.g. `max-age` + `immutable` once a drop has ended). It would help
+  app restarts and an edge cache, but the result carries the winner's mask, which is `no-store` on purpose. A later
+  contract request, if the measurements show reopened ended drops matter.

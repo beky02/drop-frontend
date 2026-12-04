@@ -88,6 +88,10 @@ Config was read 4 times (each past its 5 min lifetime): within the rules, listed
   drop/me and wallet reads spread over 10 s.
 - **R7. A read log, `?readlog=1`** (§4.7), beside F62's live log and off by default: each fetch's key, how many screens hold
   it, and what started it. Lazy-loaded like F62's accessor, so `/drop/live`'s first load doesn't grow.
+- **R8. Final data is read once per session** (review §5, the PM's decision of 5 Dec): once a drop is final, its drop,
+  result, latest bids, bid log pages and drop/me get `staleTime: Infinity` and `gcTime` 60 min, are never re-read on mount,
+  focus or reconnect, and no event invalidates them. The result screen's polling while a claim or delivery is pending
+  stays. A budget: an ended drop reopened in the same session makes 0 reads, even after 10 min.
 - Not here: the socket's lifetime (F76) and the reads outside the live flow (F75b).
 
 ## Acceptance criteria
