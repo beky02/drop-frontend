@@ -83,7 +83,7 @@ Each break was applied alone, its tests run, then restored (`mutate62.sh`).
 | 1 empty and off without `?livelog=1` | PASS | `diagnostics.test.ts` (4 switch tests); `live.test.tsx` "F62: the app makes the live log only on ?livelog=1" (S1) and the store's forwarding test |
 | 1 nothing secret in an entry | PASS | `client-log.test.ts` "no entry holds a ticket, token, socket URL …" |
 | 2 nothing about when a socket is replaced changes | PASS | the existing `client.test.ts` and `client-hidden.test.ts` unchanged, and the live e2e specs 83 passed |
-| 3 `pnpm verify` green | WAITING | the size gate: after F73 merges into main |
+| 3 `pnpm verify` green; no BLOCKER or MAJOR | PASS | final verify green with F73 in (1 flaky outside F62, Gaps); both MAJORs fixed |
 
 ## Review findings
 Panel: spec (FAIL → S1), quality (FAIL → Q1), live-clock (PASS), security (PASS); one lean fix pass (fe23ca9a), no
@@ -104,8 +104,22 @@ re-review (the owner's one-pass rule): the fixes go to F12i with F71's.
 | L1 | live-clock | MINOR | the off path still stamps `openedAt` and checks `socket` | reworded in the brief: no behaviour, one `Date.now()` per open |
 | S4 | spec | MINOR | BACKLOG routes F12h m1 "→ F62" though D3 keeps it out | follow-up for the PM (below) |
 
+## Final verify (main 3b33c37b merged, F73 in: aa49d349) — green
+| check | result | command |
+|---|---|---|
+| final `pnpm verify` | **PASS**: check, build; e2e 106 passed, 1,037 passed + 1 flaky (below), 2 passed | `caffeinate -i pnpm verify` under final-verify.lock, on AC |
+| size-limit | PASS: `/drop/live` **286.66 kB** (main with F73: 285.96, F62 +0.70 kB; 3.34 kB left of 290), `/drop` 289.41, `/` 288.19 | `pnpm size` (in verify) |
+
+## Smoke (local drop-backend) — green
+`pnpm smoke` 43 passed (6.6 min) under smoke.lock, after `make seed-drop` and `make seed-drop MINUTES=36`, two dev admin
+tokens, `DROP_PORT_BASE=4173`, on AC. The socket's own paths are unchanged with the log off.
+
 ## Gaps
-- The size gate: `/drop/live` 216 B over until F73's trim; the final `pnpm verify` waits for it (D4).
+- Flaky once: `e2e/live-room.spec.ts:142` live-joined-toast-am passed on retry. First error, at `e2e/live-room.ts:283`: a
+  `sheet=join` URL came up after the live join (`expected [] … received ["…/drop/?code=DR-0M5R0&sheet=join"]`). That
+  is the join-while-live race already seen on main (29 Nov, F28a L3: REST's `/me` not yet saying joined while the socket
+  is still on the lobby). F62's log is off in e2e and changes no timing, so this is not F62's; it's left for the PM's
+  flake triage.
 - `pnpm check` after the fixes: 1 failed of 2,151 in `handle-sheet.test.tsx` (the rename sheet, F30c: "Checking…" still
   showing) at load 23.8 (another lane's run); 27/27 three times alone right after. Not F62's area: load. The final
   verify runs check again.
@@ -116,3 +130,19 @@ re-review (the owner's one-pass rule): the fixes go to F12i with F71's.
   whether a frozen WebView replaces sockets on return" stays open, answered by the staging run's log.
 - **The PM / the owner:** the staging usage note is `window.__dropSocketLog.text()` (D7), not `__dropLiveLog`.
 - A test of its own for `onopen`'s and `tightenTimers`' `silent` sites (S3), if wanted.
+
+## What changed
+- Every socket close in the live client has a cause: the `LIVE_TIMING` rule that replaced it (`open-timeout`,
+  `snapshot-wait`, `silent`, `pongs-missed`), a hide, the server's close with its code and reason, or `done`. No timer,
+  retry or backoff moved.
+- An opt-in log for staging (`?livelog=1`, remembered for the visit; one per page): opens, closes, each ticket's outcome
+  (`TIMEOUT`/`ABORTED` for our own), pongs over 1 s, visibility and network, the last 500 entries in memory only.
+- `window.__dropSocketLog()` and `.text()` in the console, from a chunk that loads only once the log is on; `/drop/live`
+  +0.70 kB.
+
+## Deviations from the design
+- The accessor is `window.__dropSocketLog`, not the spec's `__dropLiveLog` (D7: the release build's `__dropLive` mock
+  marker). The PM agreed (4 Dec) and gives drop-backend's PM that name for B30a.
+
+## Contract requests
+None.

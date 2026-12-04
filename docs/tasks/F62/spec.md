@@ -1,7 +1,7 @@
 ---
 id: F62
 title: "Live diagnostics on staging (opt-in, in memory): why each socket was replaced, slow pongs, tickets — for drop-backend's B30a"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F66 (the PM, 3 Dec 2026)
 depends_on: [F66b] # the lane's order only (both touch packages/live/src/client.ts)
 frames: []
