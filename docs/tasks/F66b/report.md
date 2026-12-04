@@ -74,6 +74,10 @@ No app race found. The triager's other notes (one heavy run at a time; the Docke
 | the call budget | "e-hidden-home" 0; every other row as before | `e2e/api-calls.spec.ts` |
 | **final `pnpm verify`** (main merged: F70's board, F69's task skill) | **PASS**: unit and check green; e2e 1,037 static + 106 live + 2 dev passed, none flaky; the largest route 288.56 kB (limit 290) | `caffeinate -i pnpm verify` under final-verify.lock (owner file written) |
 | **smoke** (relevant: the live client) | **PASS**: 42 passed, 1 skipped (F32b: the seed's award already claimed, as in F57c's and F66a's runs), on AC | `caffeinate -i pnpm smoke` under smoke.lock, DROP_PORT_BASE=4173 |
+| final verify, after merging main with F70 (attempt 1) | cut by a clamshell sleep (battery, lid closed, 10:16–10:36): three root tests stalled 36–970 s; stopped and told the PM | the same |
+| **final verify, main with F70 merged (attempt 2)** | **PASS**: e2e 1,038 static + 106 live + 2 dev, none flaky; the largest route 288.92 kB (limit 290); lid open, battery 74 % | `caffeinate -i pnpm verify` under final-verify.lock |
+| smoke, with F70 (run 1) | FAIL at F44 (below, Gaps); 27 passed, 15 did not run | `caffeinate -i pnpm smoke` |
+| **smoke, with F70 (run 2)** | **PASS: 43 passed** (F32b ran too), battery 65 % | the same |
 
 ## Review findings
 | id | reviewer | severity | summary | decision |
@@ -119,6 +123,9 @@ None new (L1 reuses F66a's dimmed digits; touches_ui false).
   after the app's own reload (`sw-offline-gap` annotation): a test-environment workaround; on a phone the reload and the
   network come back together. If a WebView ever shows an error page after the `online` reload, that is an app task.
 - A frozen WebView's overdue timers (D1): F62's log first.
+- The smoke's F44 failed once (with F70 merged), then passed on the re-run: the room was live (Warm-up, 3:29) but its
+  phase line didn't match the server's snapshot kind within the step's 15 s poll, which takes a new ticket each second
+  against drop-backend's ~30 a minute per user. Not reproduced; the same code passed it before F70 and after.
 - L3 and L5 (above): follow-ups.
 
 ## What changed
