@@ -2131,11 +2131,41 @@ describe("the lost-answer refresh retry (0.13.37, B16g; F68)", () => {
     });
   });
 
-  it("the retry always lands inside the server's 30 s window: the request's timeout and the online wait add up to less (review SEC4)", () => {
+  it("the retry is sent within 22 s of the first send (the request's timeout and the online wait), inside the server's 30 s window (review SEC4)", () => {
     // The contract's REFRESH_RETRY_WINDOW_S (30 s) counts from the server's rotation, at most one timeout before.
     expect(SESSION_TIMING.refreshRequestMs + SESSION_TIMING.refreshOnlineWaitMs).toBeLessThan(
       30_000,
     );
+  });
+
+  // F72 (F12h review C2): a 429 or 503 on the retry is waited out and resent only while the send can still reach the
+  // server inside its 30 s window, which counts from its rotation (after the first send): never one that would land past.
+  it("a busy 503 on the retry is resent only while it can reach the server's 30 s window (F72, review C2)", async () => {
+    let sent = 0;
+    const never = new Promise<void>(() => {});
+    const app = await signedIn({
+      delay: (path) => (path === "/auth/refresh" && ++sent === 1 ? never : undefined),
+      answer: (path) => (path === "/auth/refresh" ? limited(503, 9) : undefined),
+    });
+    expireSessions();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      const me = app.api.GET("/me");
+      await settle();
+      await vi.advanceTimersByTimeAsync(SESSION_TIMING.refreshRequestMs); // the first answer never comes: lost
+      await settle();
+      expect(sent).toBe(2); // the retry, at once (12 s after the first send)
+      await vi.advanceTimersByTimeAsync(9_000);
+      await settle();
+      expect(sent).toBe(3); // busy: one wait, one resend (21 s)
+      await vi.advanceTimersByTimeAsync(20_000);
+      await settle();
+      expect(sent).toBe(3); // the next would go at 30 s, past what can still land inside the window: none
+      vi.useRealTimers();
+      expect((await me).response.status).toBe(401); // lost: the request's own answer comes back
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("two lost answers in a row: the token spent, never sent a third time; the next 401 signs out", async () => {
@@ -2378,8 +2408,9 @@ describe("the session's follow-ups (F70)", () => {
       const other = tab(browser);
       await other.session.start();
       expect(other.session.getSnapshot()).toMatchObject({ status: "signed-in" });
+      // A tab that never ran the first login (signed in before its launch): its log out names only its own login. (A tab
+      // that did run it and then signs someone else in ends the first login's tabs: F72's SEC-N1 test.)
       const someoneElse = tab(browser, { storage: memoryStorage() });
-      await someoneElse.session.start();
       await someoneElse.session.signIn({
         accessToken: "phone-access",
         refreshToken: "phone-refresh",
@@ -2476,6 +2507,43 @@ describe("the session's follow-ups (F70)", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe("F12h's session minors (F72)", () => {
+    it("a sign-in that replaces a kept login signs that login's other tabs out at once (review SEC-N1)", async () => {
+      const { browser, first } = await signedIn();
+      const second = tab(browser);
+      await second.session.start(); // the same login, by its launch refresh
+      expect(second.session.getSnapshot()).toMatchObject({ status: "signed-in" });
+      await first.session.signIn({
+        accessToken: "phone-access",
+        refreshToken: "phone-refresh",
+        consentRequired: false,
+      });
+      await settle();
+      expect(second.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+      expect(await first.session.getToken()).toBe("phone-access");
+    });
+
+    it("a tab still waiting for the lock refuses a login logged out meanwhile (review SEC-N2)", async () => {
+      const { browser } = await signedIn();
+      const { login, refreshToken } = kept(browser.keep);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      void browser.lock(() => held); // another tab's refresh holds the lock
+      const waiting = tab(browser);
+      const starting = waiting.session.start(); // its launch waits for the lock
+      await settle();
+      browser.channel().post({ type: "logout", login }); // that login logged out in another tab
+      await settle();
+      // A third tab re-kept that login's token before it heard the log out.
+      browser.keep.setItem(KEPT_STORAGE_KEY, JSON.stringify({ refreshToken, login }));
+      release();
+      await starting;
+      await settle();
+      expect(waiting.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+      expect(waiting.sent.filter((request) => request.path === "/auth/refresh")).toHaveLength(0);
     });
   });
 

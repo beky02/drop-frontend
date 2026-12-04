@@ -7,11 +7,12 @@ import { OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { bridgeIs } from "./auth";
 import { expect, test } from "./fixtures";
 import { MESSAGES, presetLocale } from "./routes";
+import { KEPT_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 
 const copy = MESSAGES.en;
 /** The mock's right code (packages/api/src/mocks/areas/auth: MOCK_OTP_CODE). */
 const RIGHT_CODE = "123456";
-const KEPT = "drop.refresh";
+const KEPT = KEPT_STORAGE_KEY; // the app's own key (F72, F12h review Q3)
 
 /** A page of this browser outside telebirr (phase 1), as a live build runs. */
 async function phase1Page(context: BrowserContext) {

@@ -141,6 +141,27 @@ describe("phone Back with the join sheet open (F58)", () => {
     back.mockRestore();
   });
 
+  // F72 (F12h review Q2): the second close can come from the join's own answer. A JOIN_CLOSED landing after ✕, while
+  // that close's Back is still on its way, asks to close again: it goes nowhere (never two Backs).
+  it("a JOIN_CLOSED landing after ✕, its Back still on its way, sends no second Back (F12h review Q2)", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const room = await open(`code=${dropCode(lgTv)}&sheet=join`, undefined, (path) =>
+      path.endsWith("/registrations") ? held : undefined,
+    );
+    room.use("join:JOIN_CLOSED", { once: true });
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {}); // its Back never lands
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await run(50);
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Close" }));
+    expect(back).toHaveBeenCalledTimes(1);
+    release();
+    await run(500);
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(joins(room.mock)).toHaveLength(1);
+    back.mockRestore();
+  });
+
   it("a close whose Back never lands doesn't lock the page: Join opens its sheet again (quality review Q1)", async () => {
     await open(`code=${dropCode(lgTv)}&sheet=prices`);
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
