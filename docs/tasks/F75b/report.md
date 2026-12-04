@@ -5,10 +5,10 @@ Re-planned on 5 Dec after main widened the spec (the architecture review, bindin
 - **Cache classes** (packages/api): config once per app open (`CONFIG_STALE_MS = Infinity`, no return read); `/me` once a
   session (`ME_STALE_MS = Infinity`); `readOnMountWhenMarked` for the private reads' readers around the drop (header,
   Home, Drops' `useJoined`, Me): a mount reads only without data or once marked. F57's read-here screens untouched.
-- **The bell** (shell/use-shell-data.ts): the count marks only the inbox; an unread money notice in an inbox answer reads
-  the wallet once (R6); the return's `/me` read waits a random 0–10 s (R8).
-- **No REST read to confirm an end** (R5): drop-card.tsx, my-drops-screen.tsx (live-join row), drop-detail.tsx,
-  joined-screen.tsx (an end event or ended status re-reads nothing; start/pause/move still do until F75's writer).
+- **The bell**: the count marks only the inbox (shell/use-shell-data.ts); an unread money notice in an inbox answer reads
+  the wallet once (R6; the app's query cache, lib/query-client.ts); the return's `/me` read waits a random 0–10 s (R8).
+- **No REST read to confirm an end** (R5): drop-card.tsx and my-drops-screen.tsx's live-join row leave at once (latched)
+  and mark the lists; drop-detail.tsx, joined-screen.tsx re-read nothing for an end (start/pause/move still do).
 - **Home's cards** (drops/ended-drop.ts, live-clock.tsx, drop-card.tsx, home-screen.tsx, drops-screen.tsx,
   home/your-drops.tsx): no slot for a drop its cache says ended; wait for a stale list's answer.
 - **My drops' two keys, one read** (queries/me.ts); Your drops' deadline re-read spread (my-drops/use-overdue.ts).
@@ -17,7 +17,7 @@ Re-planned on 5 Dec after main widened the spec (the architecture review, bindin
 - **Not here / deviations:** F75's single writer (no second one here; join's write stays until it lands); My drops kept
   as two keys with one read (D6); read-here copies and the Me smart button's end re-read (follow-ups); F76's socket rules.
 - Size (gate 290 kB): `/drop` 289.41 → 289.95, `/` 288.19 → 288.94, `/drop/live` 286.68 → 287.12 (every route +0.44:
-  the bell's rules and the read policies). Under the gate, 50 B left on `/drop`: a risk when F75 merges.
+  the bell's rules and the read policies). Under the gate, ~50 B left on `/drop` (before the review fixes): a risk when F75 merges.
 
 ## Self-review
 - Server is right: no number shown before the server's; nothing patched from a local sum; the money-notice rule reads the
@@ -62,3 +62,82 @@ Each test passed with its fix, then failed with the fix taken out, then passed a
 
 (n) moves the mock's live deadline an hour away: with the 6 min clock jump the socket catches up after the deadline, and
 Your drops reads My drops once by F30d's rule (the row's state is unknown then: a missing number, now spread 0–10 s).
+
+## Automated gate
+| check | result | command |
+|---|---|---|
+| unit, lint, typecheck, i18n, contract types, prettier | PASS (after a prettier fix): 30/30 turbo tasks; the area files again after the review fixes (61 files, 1,180 tests; a load spike from lane A timed out 9 tests once, all passed alone) | `pnpm check`, `pnpm vitest run …` |
+| live build | PASS | `pnpm build` |
+| size-limit | PASS: `/drop` 289.95, `/` 288.94, `/drop/live` 287.12, `/me` 286.54 kB (gate 290) | `pnpm size` |
+| area e2e (mock) | PASS: 332 passed (api-calls, home, drops, me, my-drops, shell, wallet, messages, detail) on 4dc844bd | `pnpm build:mock && playwright test --project=static …` |
+| real-backend smoke | PASS: 40 passed, 3 skipped (the admin-token ones), on 4dc844bd, under smoke.lock | `make seed-drop` then `DROP_PORT_BASE=4173 pnpm smoke` |
+| final `pnpm verify` | see below | |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 budgets red then green | MET | (k), (l), (n) red on main (wallet ×2; 1 ticket; config/me/me-drops/wallet), green here; (m) green on main, kept as a guard (spec review S2) |
+| 2 money numbers from server answers | MET (money review: PASS) | F57's read-here screens untouched; nothing writes or computes a balance; D5's reading of AC 2 named for the PM |
+| 3 verify, smoke, gates | MET pending the final verify | smoke PASS; sizes under 290 kB |
+
+## Review findings
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| L1 | live-clock | BLOCKER | Your drops' row showed "You're leading" from the old read once a cached drop closed (the slot let go) | fixed 470be3ac: the end is latched and the row says "result coming"; your-drops test red then green |
+| S1 (Q2, L2, M1) | spec, quality, live-clock, money | MAJOR | with the end re-read gone, an ended drop's card and My drops' live-join row stayed under Live with their Join | fixed 470be3ac: they leave at once (the event, an ended status or the cache; latched) and mark the lists; drops-screen and my-drops tests red then green |
+| Q1 | quality | MAJOR | the money-notice rule lived in the header, absent on the inbox's page: it never fired | fixed 470be3ac: in the app's query cache; query-client test red then green |
+| Q4 | quality | MINOR | screens' `/me` readers read a marked `/me` on a return, skipping the jitter | fixed: `meQuery` `refetchOnWindowFocus: false`; queries test red then green |
+| C1 (M3) | contract, money | MINOR | DROP_POSTPONED moves no money | fixed (and tested) |
+| C2 | contract | MINOR | the money set untyped | fixed: typed by the contract's enum |
+| C3 | contract | MINOR | config's comment wrong on `max-age`; `minAppBuild` reaches an open session only at the next app open | comment fixed; the trade-off named for the PM (plan D3) |
+| Q3 | quality | MINOR | the bell's return wait: comment wrong, and lost when the header unmounts | comment fixed and a hidden page skips at fire time; the unmount case: follow-up |
+| Q5 | quality | MINOR | `readOnMountWhenMarked` redundant on `/me` readers, doc says config | fixed |
+| Q6 | quality | MINOR | cards' cache listener not batched | fixed (`notifyManager.batchCalls`) |
+| Q7 | quality | MINOR | `listSettled` wiring on Home/Drops untested | follow-up |
+| Q8 | quality | MINOR | You're in test's loose bound | fixed (`toBe`) |
+| Q9 | quality | MINOR | a sleep before (k)'s bid; spies restored inline | `vi.restoreAllMocks()` in afterEach; the 500 ms tap is journey (d)'s own pattern, kept |
+| Q10 (L4) | quality, live-clock | MINOR | `refetchQueries` cancels a read in flight | fixed (`cancelRefetch: false`) |
+| L3 | live-clock | MINOR | a card's "ended" flips back after the cache forgets the drop | fixed (latched) |
+| L5 | live-clock | MINOR | a disabled list counts as settled | follow-up |
+| L6 | live-clock | MINOR | My drops' live-join row without the gates | ended gate added; `listSettled` there: follow-up |
+| L7 | live-clock | MINOR | no test of an end while followed showing the right card | card/row tests added; exact clock text: follow-up |
+| S2 | spec | MINOR | (m) green on main; (k) never takes the room's Back-without-history path | (m) recorded as a guard; a cold-room (k) variant: follow-up |
+| S3 | spec | MINOR | You're in's own read-here copy not folded in | follow-up, with the waiting room's (F75's) so the three become one together |
+| S4 | spec | MINOR | docs out of step | fixed (spec `verifying`, plan Files, lane A handover); README is the PM's in lane mode |
+| M2 | money | MINOR | a credit for an unfollowed drop reaches the header when the inbox is read, the wallet opens, an action, or a return past 5 min | by design (D5, the review's R6); AC 2's reading named for the PM |
+| C4 | contract | MINOR | contracts 0.13.38 vs drop-backend 0.13.40 | not this task: a `contracts: sync` PR (the PM) |
+
+Notes: My drops' live card re-read My drops at an end beside the live store's own read: now it marks only (live-clock note).
+
+## Gaps
+- The review fixes (470be3ac) were not re-reviewed: each has a test proven red then green.
+- The smoke and the area e2e ran on 4dc844bd, before the review fixes; the final verify covers the fixes' e2e.
+- The interim until F75's writer lands: an ended drop's list row stays in the list's cache (the card hides it); a start,
+  pause or move still re-reads Detail and You're in.
+
+## Follow-ups
+- Q3: the bell's return wait survives tab navigation (own the timer outside the header).
+- Q7/L5/L6/L7: test `listSettled` on Home and Drops with a held list read; a disabled list isn't settled; the live-join
+  row's `listSettled`; an end while followed, with the clock's exact text.
+- S2: a (k) variant that opens the room cold (Back to My drops, then Home): `GET /me/drops` ≤ 1.
+- S3: the three read-here copies into `use-read-here.ts`, with lane A (the waiting room is F75's).
+- The Me smart button's My drops re-read when its drop ends (waits on F75's writer patching My drops rows).
+- Join's `writeJoinAnswer` onto F75's writer once it lands (plan D9).
+- `/drop` at 289.95 kB: ~50 B under the gate before F75 merges.
+
+## Contract requests
+None.
+
+## What changed
+- Config once per app open, `/me` once a session (the bell's return read jittered), the private reads around the drop
+  read on mount only without data or once marked.
+- The bell reads the wallet only for an unread money notice (the app's query cache), never on a moved count.
+- No REST read to confirm an end: cards and My drops' live-join row leave at once; Detail and You're in read nothing.
+- Home's cards take no slot (ticket, sub) for an ended drop, and wait for a stale list's answer.
+- My drops' first page read once for both keys; Your drops' deadline re-read spread over 0–10 s.
+
+## Deviations from the design
+- touches_ui: false, but an ended drop's card now leaves Live at once (before: after a list re-read): the server's word
+  shown sooner, no new state or copy.
+- D6: My drops kept as two keys with one read (the review asked for one key).
+
