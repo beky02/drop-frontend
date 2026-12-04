@@ -23,14 +23,15 @@
 | size | `pnpm build` + `pnpm size`, main 3a2e912f vs the branch | **PASS**: `/drop/live` 288.97 → 285.41 kB; 29 routes ±0.00; `/drop/wait`, `/help`, `/me/drops` +0.01: their first-load scripts and CSS are the same files, byte for byte, and their HTML is the same length (35,273, 20,978 and 14,539 bytes on main and the branch) but gzips 6, 1 and 1 bytes larger: a renamed chunk reference, not code |
 | final verify (before F71) | `caffeinate -i pnpm verify` on 0ab5900b (main 3a2e912f in), battery 53 → 45 %, lid open, under final-verify.lock | **PASS** (~18:00–18:16): 30/30 turbo tasks; unit mini-app 2,144, root 429; e2e 106 + 1,038 + 2 passed, none flaky; `/drop/live` 285.41 kB; the prune freed 243.5 MB, 3.0 GB kept |
 | with F71 | main 6e2829d3 (F71 16bc617c) merged in at f35b2f8b, no conflict; `caffeinate -i pnpm verify` on 564fdb40, on AC | **RED, load only** (19:55–20:10): `pnpm check` stopped at 11 mini-app unit failures (7 at the 5 s timeout) in code-screen, join, me and handle-sheet, none F73's or F71's files, while lane A's vitest ran beside it; the 4 files alone 132/132. Size from a fresh build: **`/drop/live` 285.96 kB** (F71 alone 289.52: −3.56). Retry at the PM's word |
+| with F71, retry | the same, once, with lane A quiet (the PM) | **PASS** (20:08–20:23): 30/30 turbo tasks; unit mini-app 2,152; e2e 106 + 1,038 + 2 passed, none flaky; **`/drop/live` 285.96 kB** (F71 alone 289.52: −3.56), `/drop` 288.72 (F71's); the prune freed 437.5 MB, 3.0 GB kept |
 | lean gate | `pnpm check`; `playwright --project=live`; `pnpm build:mock`; `playwright --project=static` live-room, connection-room, connection-screens, messages, live-demo, wait-room, live-socket | **PASS**: turbo 30/30, mini-app 2,143 unit tests, root 429; the first run's only red was Prettier on the appended test (fixed db541f0a, `prettier --check .` clean); live e2e 106 passed; static e2e 218 passed, none flaky |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
-| 1 | PASS | `pnpm size`: `/drop/live` 288.97 → 285.41 kB (−3.56; with F71's +0.55 ≈ 285.96, under the spec's 286.5); no route's code grew (the size row) |
+| 1 | PASS | `pnpm size`: `/drop/live` 288.97 → 285.41 kB (−3.56); with F71 in, 289.52 → 285.96 (under the spec's 286.5); no route's code grew (the size row) |
 | 2 | PASS | `room.test.tsx` "the room's page carries `live`, `liveRoom` and, of `detail`, only `notFound`"; "in en/am: the lazy sheet opens with its `topup` lines and shows a `join` one" (title, Pay ETB 50, `join.topupError`, on the trimmed page copy in the strict mount); "R2 … not-found" on `only(detail, …)`; e2e static 218 (live-room, connection, messages, live-demo, wait-room, live-socket) and live 106 |
-| 3 | PASS before F71; with F71 waits for AC | `pnpm verify` green on 0ab5900b; F73 merges second (F71 in main 16bc617c, merged in f35b2f8b): the re-run and re-measure on AC |
+| 3 | PASS | `pnpm verify` green on 0ab5900b and, with F71 in (merged f35b2f8b), on d1a186cb after one load-only red; `/drop/live` re-measured 285.96 kB |
 
 ## Tests proven
 | test | what was broken | result |
@@ -60,6 +61,8 @@ Notes:
 
 ## Gaps
 - The fixes (0ab5900b) had no second review pass (tests only, as the workflow says).
+- The first verify with F71 in went red on 11 unit timeouts (sign-in, join, Me) while lane A's tests ran beside it;
+  132/132 alone; the one retry with lane A quiet passed.
 
 ## Follow-ups
 - Phase 2 (perf note): the room's top-up tap waits for the sheet's chunk with `fallback={null}`; a busy state on the tap
