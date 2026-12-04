@@ -1,6 +1,6 @@
 ---
 id: F12h
-title: "The fourth combined re-review: BACKLOG §1's rows after F12g (F12g's own, F55, F56, F54, F58, F57, F59, F57b, and F63/F64/F57c/F66a/F66b/F68 once merged), before real users"
+title: "The fourth combined re-review: BACKLOG §1's rows after F12g (F12g's own, F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, and F66b once merged), before real users"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F57c, once F63, F64 and F66 have merged (the PM, 3 Dec 2026); the release-readiness review's blocker
 depends_on: [F64, F63, F66b, F68, F61, F70]
@@ -18,7 +18,8 @@ owns:
 
 **Read first:** BACKLOG §1 (the owner's rule: one review pass per task, each fix proven red then green, and **one
 combined re-review before real users**); `docs/tasks/F12g/report.md` (the last re-review: its method and verdict table);
-the reports of F55, F56, F54, F58, F57, F59 and F57b (each row's fixes and commits); the release-readiness review of
+the reports of F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70 and F66b (each row's fixes and
+commits); the release-readiness review of
 3 Dec 2026 (NO-GO for real users: these rows are its first blocker).
 
 ## Goal
@@ -26,11 +27,12 @@ Every review fix since F12g has had only its own task's single review pass. F57'
 them. Before real users, re-review them all on main's code at once, as F12a/c/f/g did.
 
 ## Scope
-1. For each row from F12g's own to F57b (and F63's and F64's once merged), the reviewers the row names, on main's code:
-   - money: F57, F57b, F54, F58;
-   - live-clock: F57, F57b, F59, F54, F55;
-   - security: F56, F58 (and F63);
-   - contract: F59, F64;
+1. For each row from F12g's own to the last merged (F57b, F63, F64, F57c, F66a, F68, F61, F70, and F66b), the reviewers
+   the row names, on main's code. **The money BLOCKER fixes first**: F57 (`fb9de994`), F57c and F66a.
+   - money: F57, F57b, F54, F58, F57c, F66a;
+   - live-clock: F57, F57b, F59, F54, F55, F57c, F66a, F66b;
+   - security: F56, F58, F63, F64, F68, F61, F70 (the session's refresh, sign-in and logout paths together);
+   - contract: F59, F64, F68, F66b;
    - quality on all.
 2. For each original BLOCKER or MAJOR, a verdict: still holds, no longer applies, or regressed. Give the file:line and
    the guarding test.
