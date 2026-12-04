@@ -9,11 +9,10 @@ import { remainingMs, serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { CountdownBoxes, DropCard } from "@drop/ui/kit";
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardAction, detailHref } from "./drop-card-action";
-import { listsAgainAfterEnd, useEndedInCache } from "./ended-drop";
+import { useEndedInCache } from "./ended-drop";
 import { isRunning } from "./drops-filter";
 import { LiveCardClock, useFollowedDrop } from "./live-clock";
 import { useLiveSlots, useServerOffset } from "./live-slots";
@@ -123,13 +122,8 @@ function LiveDropCard({
   const endedInCache = useEndedInCache(drop.id);
   const { ref, live, followed } = useFollowedDrop(drop.id, { listSettled, ended: endedInCache });
   const cta = useCta(drop);
-  const queryClient = useQueryClient();
-  const ended = live.end !== null || endedInCache;
-  // The drop ended (closed, cancelled) on the socket, or its own cache says so: the lists again, so the card leaves Live
-  // (review L2); after a random 0–10 s, not in the close's second for every player (F75b).
-  useEffect(() => {
-    if (ended) listsAgainAfterEnd(queryClient, drop.id);
-  }, [ended, queryClient, drop.id]);
+  // An end reads no list (F75b, the review's R5: never a REST read to confirm an end, the close's second for every
+  // player): the event's facts reach the list rows through the live store's writer (F75), and the card leaves Live then.
   // The lobby's counts once it has them (B21), else the list's.
   const players = live.lobby?.registeredCount ?? drop.registeredCount;
   // No count from either: no bids line (never a made-up "0 bids", review C6).

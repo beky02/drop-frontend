@@ -38,6 +38,7 @@ import { joinRefusal, type JoinRefusal } from "../join/join-view";
 import { useJoin } from "../join/use-join";
 import { markPayTap } from "../join/pay-tap";
 import { useJoined, withJoinedDrop } from "../drops/use-joined";
+import { ENDED_STATUSES } from "../drops/ended-drop";
 import { ShareSheet } from "../share/share-sheet";
 import { shareLinkFor } from "../share/share-link";
 import { BidPricesSheet } from "./components/bid-prices-sheet";
@@ -201,18 +202,19 @@ function Detail({
     shown.current = { readAt, status: drop.status, serverNow };
   });
 
-  // The socket says the drop started, paused, resumed, ended or moved: read it again, the server's drop decides the
-  // stage, the pill and the bar (review L2). Once per change: the read that agrees (or not) changes none of these.
-  const liveStatus = live.status;
-  const ended = live.end !== null;
+  // The socket says the drop started, paused, resumed or moved and the drop's read still says otherwise: read it again,
+  // the server's drop decides the stage, the pill and the bar (review L2). Once per change: the read that agrees (or not)
+  // changes none of these. An end reads nothing (F75b, the review's R5: no REST read to confirm an end, every player's
+  // same second): its facts reach the drop's read through the live store's writer.
+  const ended = live.end !== null || (live.status !== null && ENDED_STATUSES.has(live.status));
+  const liveStatus = ended ? null : live.status;
   const movedTo = live.moved?.startAt ?? null;
   useEffect(() => {
     const disagrees =
       (liveStatus !== null && liveStatus !== drop.status) ||
-      ended ||
       (movedTo !== null && movedTo !== drop.startAt);
     if (disagrees) void queryClient.invalidateQueries({ queryKey: queryKeys.dropAll(drop.id) });
-  }, [liveStatus, ended, movedTo, drop.status, drop.startAt, drop.id, queryClient]);
+  }, [liveStatus, movedTo, drop.status, drop.startAt, drop.id, queryClient]);
   // That read is the shared, token-less answer (B31), which may be up to its shared age old: one that still disagrees
   // with the socket may be from before the event. Read once more past that age, at most twice per disagreement (F64
   // review L1); a read that agrees ends it.

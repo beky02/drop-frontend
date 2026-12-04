@@ -29,28 +29,6 @@ export const WALLET_STALE_MS = 5 * 60_000;
 /** The ledger's lifetime (F57b: 5 min): it moves with the wallet, whose invalidations reach it (its key is under it). */
 export const LEDGER_STALE_MS = 5 * 60_000;
 
-/** A wallet read on its way, or answered this recently and not marked since, is this moment's answer (F75b). */
-export const WALLET_ANSWERED_NOW_MS = 2_500;
-
-/**
- * Whether the wallet's cache already holds this moment's answer: a read on its way, or one answered within
- * `WALLET_ANSWERED_NOW_MS` and not marked stale since (F57's throttle rule, `answersNow` in the live store; the same
- * window). A second read now would bring the same balance: the bell's moved count reads the wallet only without one
- * (F75b, staging's pair 0.3 s apart).
- */
-export function walletAnsweredNow(
-  state: { fetchStatus: string; isInvalidated: boolean; dataUpdatedAt: number } | undefined,
-  nowMs: number,
-): boolean {
-  if (!state) return false;
-  if (state.fetchStatus === "fetching") return true;
-  return (
-    !state.isInvalidated &&
-    state.dataUpdatedAt > 0 &&
-    nowMs - state.dataUpdatedAt < WALLET_ANSWERED_NOW_MS
-  );
-}
-
 /** `wallet`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const walletPart = { keys, spectatorRoots: [] } satisfies QueryPart;
 

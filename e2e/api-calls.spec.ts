@@ -701,7 +701,8 @@ test.describe("the call budget around the drop (F75b)", () => {
         const drop = window.__dropMocks?.db.drops;
         if (!drop) return void setTimeout(away, 5);
         for (const row of Object.values(drop)) {
-          if (row.status === "LIVE") row.deadlineAt = new Date(Date.now() + 3_600_000).toISOString();
+          if (row.status === "LIVE")
+            row.deadlineAt = new Date(Date.now() + 3_600_000).toISOString();
         }
       };
       away();

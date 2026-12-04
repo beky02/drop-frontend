@@ -223,6 +223,20 @@ describe("My drops, empty (F30b AC 3)", () => {
     );
   });
 
+  it("the open live drop closes while shown: no list is read (F75b, the review's R5: the close is every player's same second)", async () => {
+    const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2_200_000 });
+    serve(fake, galaxy, [story.lobby(3411, 2200)]);
+    const page = await open("tab=active", (mock) => {
+      delete mock.db.myDrops[galaxy];
+    });
+    expect(screen.getByText("Live now · you can still join")).toBeInTheDocument();
+    const lists = () => page.mock.log.filter((entry) => entry.op === "GET /drops").length;
+    const before = lists();
+    fake.push(story.closed(3411, 2201, "Meron_19"));
+    await run(12_000);
+    expect(lists()).toBe(before);
+  });
+
   it("a free live drop says Free, never ETB 0 (review M1)", async () => {
     await open("tab=active", (mock) => {
       delete mock.db.myDrops[galaxy];

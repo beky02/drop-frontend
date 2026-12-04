@@ -29,71 +29,68 @@ Read from the code against the timeline (`docs/tasks/F75/staging-run-2026-12-04.
 The 20:14:30 / 20:14:46 bursts happened in the room, with no Home, list or Me reader mounted: lane A's (F75 item 4).
 
 ## Doc conflicts and decisions
-- **D1 Owns.** Outside the spec's `owns`, with the reason (lane A owns none of them):
-  `apps/miniapp/src/shell/use-shell-data.ts` (the bell's wallet re-read is there),
-  `apps/miniapp/src/lib/query-client.ts` (the app's QueryCache hook: My drops' two keys share their first page),
-  `apps/miniapp/src/features/my-drops/use-overdue.ts` (Home's Your drops' timed re-read of My drops).
-- **D2 "Private reads only on a user action, a return or a missing number" (scope 2).** For the readers around the drop
-  (the shell, Home, Drops, Me, `useJoined`): a mount reads `/me`, `/wallet`, `/me/drops` only with no answer yet or when
-  a write or the server marked it (`isInvalidated`), never because its lifetime ran out on a navigation. A return to the
-  app (the return rule: 30 s away) still reads what is past its lifetime. Screens that quote money from an answer read
-  since their page opened keep their rule (F57: `useStaleUntilReadHere` in the waiting room, You're in, the result,
-  Help): the policy goes on the readers, not into the query options, so theirs is untouched. The wallet page (H1) and
-  the top-up keep their own reads.
-- **D3 Config's lifetime: 30 min, never read by a screen's mount.** Read at app start (no copy yet), on the server's word
-  (`FLAG_OFF`, `CONSENT_REQUIRED` mark it), and on a return to the app once 30 min old. Why: it rarely changes; its
-  `max-age=60` is for shared caches; a flag switched off is caught at once by `FLAG_OFF`, consent by `CONSENT_REQUIRED`;
-  `minAppBuild` changes with a deploy. A screen's mount is the problem: the room and the result mount in the same second
-  for every player (staging: 20:05:00, 20:18:30). Replaces F57b's 5 min ("every 5 minutes ok", the owner, 3 Dec, was a
-  ceiling, not a need); sign up's own `staleTime: 0` read stays (the consent version). **This changes F57's derived rule**
-  (F57 spec: "only when a screen needs it and the copy is older than 5 minutes … a return to the app doesn't read it by
-  itself"): a mount no longer reads it past its lifetime (the shared moments), and a return past 30 min does (a long
-  WebView session gets a flag switched on; returns are spread across players). The owner's words stand ("not like
-  polling … called when it is necessary"); F75b's scope 3 hands this choice to the plan. Named for the PM to confirm.
-- **D4 The bell's wallet re-read** skips a wallet read already on its way or answered within the last 2.5 s: that read is
-  this moment's answer (F57's throttle rule, `lib/live.tsx` `answersNow`, the same window). A credit that lands in those
-  milliseconds shows on the next action or return (it errs low, as `WALLET_STALE_MS` says; the money also comes by SMS).
-- **D5 My drops' two keys.** When My drops' pages (`["myDrops", tab, "pages"]`) answer, their first page is written into
-  Home's key (`["myDrops", tab]`, the same request) with the answer's time: the next reader reads nothing. Not the other
-  way (it would drop the pages already shown).
-- **D6 Home's live cards.** A card follows its drop (a slot, so a ticket and a `sub`) only when (a) the drop's own cache
-  doesn't say it has ended (`FINAL_DROP_STATUSES`: an event's facts or a read; final never goes back), and (b) its list
-  isn't being read again because it was stale: it waits for the answer (once it follows, a later re-read doesn't stop it:
-  no `unsub`/`sub` churn on a return). A card whose drop ended (the socket or the cache) marks the lists stale at once and
-  reads them after a random 0–10 s (one per drop): the close is a shared moment. Your drops' timed re-read of My drops
-  (a deadline passed while the socket isn't speaking) waits the same random 0–10 s.
-- **D7 The `you` that marks the wallet** (row 20:09:38) is in `lib/live.tsx` (F75's). Told lane A (4 Dec): F75b can add
-  `writeServerBalance` to `wallet.ts` if F75 wants it (equal balance: nothing; different: written and marked); their
-  call. Until then journey (n) keeps the user out of live drops so it measures this task's readers.
+**Re-planned on 5 Dec 2026** after main's board widened this spec (the PM's architecture review,
+`docs/tasks/F75/architecture-review.md`, and its cache classes of 5 Dec; merged into this branch at 80c69ec6). The review
+is binding here; where it differs from the first plan, it wins.
+- **D1 Owns.** The widened `owns` now covers `features/drop`, `features/join`, `features/my-drops` and `shell/`. Still
+  outside: none. (`apps/miniapp/src/lib/query-client.ts` is no longer touched: My drops' share moved into `me.ts`.)
+- **D2 Private reads around the drop** (`/wallet`, `/me/drops`): the header, Home, Drops (`useJoined`) and Me read them
+  on mount only without an answer or once marked (`readOnMountWhenMarked`), never because a lifetime ran out on a
+  navigation; a return still reads the wallet past its 5 min. F57's read-here screens (waiting room, You're in, result,
+  Help) keep their rule: the policy is on the readers.
+- **D3 Config: once per app open** (the review's class, R8): `staleTime: Infinity`, no return read; re-read only when a
+  server answer marks it (`FLAG_OFF`, `CONSENT_REQUIRED`). Supersedes F57's 5 min (and the first plan's 30 min).
+- **D4 `/me`: once a session** (R8): `staleTime: Infinity`; the player's own writes mark it; the bell reads it on a
+  return (30 s away) once 10 s old, **after a random wait under 10 s** (`BELL_RETURN_SPREAD_MS`, the shell's own focus
+  listener; TanStack's focus refetch is off for it): a "drop starting" SMS brings everyone back together.
+- **D5 The bell re-reads the wallet only for money notices** (R6): a moved count marks the inbox only. An inbox answer
+  that brings an unread money notice (DROP_CANCELLED, DROP_POSTPONED, DEMO_CREDIT) reads the wallet once per notice per
+  session (the shell's QueryCache listener). A credit the inbox hasn't been read for shows on the wallet screen, the
+  player's own action, a return past 5 min, or by SMS (it errs low, as before).
+- **D6 My drops' two keys** (the review's "one key, not two"): kept as two keys with **one read**: the pages' first page
+  is written into Home's key from the pages' own `queryFn` (`client.setQueryData`). A single key would make Home refetch
+  every page My drops loaded; listed as a deviation for the PM.
+- **D7 No REST read to confirm an end** (R5): Home's and Drops' cards and My drops' live-join row read no list on an end;
+  Detail and You're in don't re-read the drop or drop/me for an end (the `end` event or an ended status); a start, a
+  pause or a move still re-reads while the drop's read disagrees (until F75's writer writes those facts). The event's
+  facts reach the drop and list rows through F75's writer (lane A told).
+- **D8 Home's cards: no ticket for an ended drop** (scope 4): no slot while the drop's own cache says it ended
+  (`useEndedInCache`, passed in by the card) or while its list is read again because it was out of date (once followed,
+  a re-read doesn't stop it).
+- **D9 The writer is F75's** (R4.1, "F75b calls it rather than building a second one"): F75b adds no balance writer;
+  join's `writeJoinAnswer` (balance written, wallet marked) stays until F75's writer lands (follow-up).
+- **D10 Your drops' timed re-read** (a LIVE row's deadline passed while its socket isn't speaking, F30d): spread over a
+  random 0–10 s; it is the row's missing number, not a lifetime.
+- **Not here:** the three "read here" copies (wait-screen is F75's; agree with lane A: follow-up), the Me smart button's
+  My drops re-read when its drop ends (not in R5's list; it waits on F75's writer patching My drops rows: follow-up),
+  the socket's lifetime and Home's cards' hide rule (F76).
 
 ## Design
 No contract change, no new endpoint, no copy. Query keys unchanged.
-- `packages/api/src/query-client.ts`: `readOnMountWhenMarked` (`refetchOnMount`: no data or `isInvalidated`), exported.
-- `packages/api/src/queries/config.ts`: `CONFIG_STALE_MS` 30 min, `refetchOnMount: readOnMountWhenMarked`,
-  `refetchOnWindowFocus: true` (the return rule).
-- `packages/api/src/queries/wallet.ts`: `walletAnsweredNow(state, nowMs)` (D4).
-- `packages/api/src/queries/me.ts`: `firstPageFromPages` helper for D5.
-- `apps/miniapp/src/lib/query-client.ts`: QueryCache `onSuccess`: My drops' pages → Home's key (D5).
-- `apps/miniapp/src/shell/use-shell-data.ts`: wallet reader `readOnMountWhenMarked`; the bell's re-read skips (D4).
-- `features/home/home-data.ts`, `features/drops/use-joined.ts`, `features/me/me-screen.tsx`: `readOnMountWhenMarked` on
-  `/me`, `/me/drops`, `/wallet` (D2).
-- `features/drops/live-clock.tsx` `useFollowedDrop(dropId, { listSettled })`; `features/drops/ended-drop.ts` (new):
-  `useEndedInCache(dropId)`, `useListsAgainWhenEnded(dropId, ended)` (D6); `drop-card.tsx`, `home-screen.tsx`,
-  `drops-screen.tsx`, `home/your-drops.tsx` pass the list's state; `my-drops/use-overdue.ts` spreads its re-read.
-- Money: no amount computed; the readers show the same server answers, read less often (F57's rule held: D2).
+- `packages/api`: `readOnMountWhenMarked` (query-client.ts); `CONFIG_STALE_MS = Infinity`, no focus read (config.ts);
+  `ME_STALE_MS = Infinity`, `BELL_RETURN_SPREAD_MS`, the bell's TanStack focus refetch off, My drops' first page shared
+  (me.ts).
+- `shell/use-shell-data.ts`: the wallet reader's mount policy; the count marks only the inbox; money notices read the
+  wallet (`useMoneyNotices`); the bell's jittered return read (`useBellOnReturn`).
+- `features/home` (home-data, home-screen, your-drops), `features/drops` (use-joined, live-clock, drop-card,
+  drops-screen, ended-drop), `features/me/me-screen.tsx`: D2, D8.
+- `features/drop/drop-detail.tsx`, `features/join/joined-screen.tsx`, `features/my-drops/my-drops-screen.tsx`: D7;
+  `features/my-drops/use-overdue.ts`: D10.
 
 ## Screens and states
 None change (touches_ui: false). No screenshots.
 
 ## Files
 - `docs/tasks/F75b/{plan,report,spec}.md`.
-- `packages/api/src/query-client.ts` (+ test), `queries/config.ts`, `queries/wallet.ts`, `queries/me.ts` (+ tests).
-- `apps/miniapp/src/lib/query-client.ts` (+ test) — D1.
-- `apps/miniapp/src/shell/use-shell-data.ts` (+ test) — D1.
-- `apps/miniapp/src/features/home/{home-data.ts,home-screen.tsx,your-drops.tsx}` (+ tests).
-- `apps/miniapp/src/features/drops/{use-joined.ts,live-clock.tsx,drop-card.tsx,drops-screen.tsx,ended-drop.ts}` (+ tests).
+- `packages/api/src/{query-client.ts,index.ts,queries.test.ts}`, `queries/{config,me,wallet}.ts` (+ config, me tests).
+- `apps/miniapp/src/shell/use-shell-data.ts`; tests in `features/notifications/me-refetch.test.tsx`,
+  `lib/query-lifetimes.test.tsx`, `config/use-config.test.tsx`.
+- `apps/miniapp/src/features/home/{home-data.ts,home-screen.tsx,your-drops.tsx}`.
+- `apps/miniapp/src/features/drops/{use-joined.ts,live-clock.tsx,drop-card.tsx,drops-screen.tsx,ended-drop.ts}`
+  (+ `ended-drop.test.ts`, `live-cards.test.tsx`, `drops-screen.test.tsx`).
 - `apps/miniapp/src/features/me/me-screen.tsx`.
-- `apps/miniapp/src/features/my-drops/use-overdue.ts` — D1.
+- `apps/miniapp/src/features/drop/drop-detail.tsx` (+ test), `features/join/joined-screen.tsx` (+ test),
+  `features/my-drops/{my-drops-screen.tsx,use-overdue.ts}` (+ `my-drops.test.tsx`).
 - `e2e/api-calls.spec.ts`: journeys (k)–(n).
 
 ## Acceptance criteria → tests

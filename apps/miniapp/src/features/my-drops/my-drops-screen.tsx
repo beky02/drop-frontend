@@ -514,13 +514,9 @@ function LiveJoinRow({ drop }: { drop: Schemas["DropSummary"] }) {
   const number = useFormatNumber();
   const { ref, live, followed } = useFollowedDrop(drop.id);
   const href = cardHref("/drop", drop, { sheet: "join" }) ?? "/drops/";
-  // Joining closed or the drop ended while the page is open (review L2): the live list is read again, and the row
-  // goes once the server says (unmounting it here would stop following it, and it would come back).
-  const closed = followed && (live.end !== null || live.lobby?.joinOpen === false);
-  const client = useQueryClient();
-  useEffect(() => {
-    if (closed) void client.invalidateQueries({ queryKey: queryKeys.allDrops });
-  }, [closed, client]);
+  // Joining closed or the drop ended while the page is open: the row goes when the list says so (its next read, or the
+  // live store's writer putting the event's facts into its rows, F75). No read here (F75b, the review's R5: never a REST
+  // read to confirm an end, the close's second for every player).
   return (
     <>
       <p className="mx-s-1 mt-s-7 mb-s-3 text-caption font-bold text-text-3">{t("liveNowJoin")}</p>

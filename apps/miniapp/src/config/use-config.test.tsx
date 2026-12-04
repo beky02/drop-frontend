@@ -50,15 +50,15 @@ describe("useConfig", () => {
     expect(result.current).toEqual({ ...FALLBACK_CONFIG, fromServer: false });
   });
 
-  it("is fresh for 30 minutes, and a mount past them reads nothing (F75b): only a mark (the server's word) does", async () => {
+  it("is read once per app open (F75b, the PM's cache classes): a mount however late reads nothing; only a mark (the server's word) does", async () => {
     const app = bootApp();
     const qc = client();
     const first = renderHook(() => useConfig(app.api), { wrapper: wrap(qc) });
     await waitFor(() => expect(first.result.current.fromServer).toBe(true));
-    expect(CONFIG_STALE_MS).toBe(30 * 60_000);
-    // The copy aged past its lifetime: a screen mounting (the room, the result: every player's same second) reads nothing.
+    expect(CONFIG_STALE_MS).toBe(Infinity);
+    // An hour later, a screen mounting (the room, the result: every player's same second) reads nothing.
     const state = qc.getQueryState(queryKeys.config)!;
-    qc.setQueryData(queryKeys.config, state.data, { updatedAt: Date.now() - CONFIG_STALE_MS - 1 });
+    qc.setQueryData(queryKeys.config, state.data, { updatedAt: Date.now() - 3_600_000 });
     renderHook(() => useConfig(app.api), { wrapper: wrap(qc) });
     expect(qc.isFetching()).toBe(0);
     expect(app.sent.filter((s) => s.path === "/config")).toHaveLength(1);
