@@ -128,6 +128,27 @@ describe("A3 (F33 AC 4)", () => {
     );
   });
 
+  // F70 (review Q2): the session adopts a sign-in under the cross-tab lock, which another tab's refresh may hold. The
+  // screen stays busy until it lands, and a sign-in that fails clears nothing (the screen's error line, the code kept).
+  it("busy until the sign-in lands; one that fails clears nothing", async () => {
+    const { session } = await open();
+    let fail!: (error: Error) => void;
+    const held = new Promise<void>((_resolve, reject) => (fail = reject));
+    const signIn = vi.spyOn(session, "signIn").mockReturnValue(held);
+    type(MOCK_OTP_CODE);
+    await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    expect(input()).toHaveAttribute("readonly"); // still busy: the answer came, the sign-in hasn't landed
+    expect(loginState.read()).not.toBeNull();
+    await act(async () => {
+      fail(new Error("the lock was refused"));
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(input()).not.toHaveAttribute("readonly");
+    expect(loginState.read()).not.toBeNull(); // nothing cleared: the code can go again
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
   it("signed in: an older sign-up's token is dropped (it is nobody's now; F33 SEC1, F12a SEC2)", async () => {
     signupTokenHolder.set("mock-signup-older");
     const { session } = await open();

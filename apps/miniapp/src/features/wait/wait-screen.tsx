@@ -56,7 +56,8 @@ import { GetReady, type CoverState } from "./components/get-ready";
 import { StartBoxes, useToStart } from "./components/start-boxes";
 import { waitLeaveFor } from "./leave-for";
 import { readiness } from "./readiness";
-import { useOnline, WaitOffline } from "./wait-offline";
+import { useOnline } from "../../lib/use-online";
+import { WaitOffline } from "./wait-offline";
 import { BackLink } from "../../lib/back";
 import { DropLookupError } from "../../components/drop-lookup-error";
 

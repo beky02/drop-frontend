@@ -14,6 +14,7 @@ describe("@drop/core-ts", () => {
       "formatEtb",
       "limitCheck",
       "maskMsisdn",
+      "maskOwnMsisdn",
       "maxSpend",
       "newDeadline",
       "nextFee",

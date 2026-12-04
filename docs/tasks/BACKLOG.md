@@ -121,6 +121,7 @@ before real users: F12h, after F60, F63 and F64 merge.**
 | F66a | money, live-clock, security, quality, spec, design-match | **money BLOCKER M1** (the held join sheet redrew the balance), the tap latch (400 ms from the Pay tap) | `the review fixes` and the later fixes on `task/F66a-qa-fixes` (merged c804f87e), each proven red then green; **a BLOCKER fix not re-reviewed**. Re-review: money on the held sheet's balance; security on the gate's encoded segments and the own-number masks |
 | F68 | security (lead), contract-keeper, quality, spec | quality MAJOR Q1 (no tests for the online wait or a logout mid-retry), spec MAJOR S1 (the 429 test couldn't tell Retry-After from the fallback) | `865ace58` on `task/F68-refresh-retry` (merged 28f01052), each proven red then green; not re-reviewed. Re-review: security on the refresh retry (`lib/session.ts`) |
 | F61 | spec, quality, design-match, security | quality MAJOR Q1 (a failed sign-in covered the legal pages); SEC1/SEC2 the exact `/legal` exemption | `2eb3c885` on `task/F61-legal-pages` (merged 120dcbad), each proven red then green; not re-reviewed. Re-review: security on the gate's `/legal` exemption |
+| F70 | security (lead), quality, spec, design-match | quality MAJOR Q1 (a test didn't pin which token was revoked); security minors SEC1 (a dot-segment path past the same-origin check), SEC2 (a launch queued behind a sign-in could spend its token), SEC3 (a tab mid-launch could re-keep a logged-out login), SEC4 (a spent replaced token not revoked) | `0d2ee80b`, `3d71e9d6`, `ce23c54b` on `task/F70-small-follow-ups` (merged 0d272f85), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts` (signIn under the lock, the cross-tab logout channel) and `safeLinkHref` |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -458,6 +459,14 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [x] → F70: Q3: one shared `useOnline`. Q6: `maskedOwn` into `core-ts`.
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
+
+### From F70 (small follow-ups, merged 0d272f85, 4 Dec 2026)
+- [ ] A copy decision (the owner): sign up's legal line repeats the checkbox's "18+ only."; a line without it?
+- [ ] A `signup-consent-am` screen state, to see the consent-changed line's fit at 360 × 800.
+- [ ] `login-screen.test.tsx`'s four Retry-After countdown tests failed once in `pnpm check` under lane A's final verify
+  (fake timers under load; 13/13 alone, three times). Watch it; a second failure → flake-triager.
+- [ ] Try again's Retry-After wait shows no countdown: a server wait of a minute keeps it busy a minute (the spec's rule).
+- [ ] core-ts's tests fail while collecting when run directly in `packages/core-ts` (two vitest copies); fine through turbo.
 
 ### From F61 (Terms and Privacy pages, 3 Dec 2026)
 - [ ] The contact blocks (Terms §15, Privacy §13) render as one line: mark line breaks in the final text.
