@@ -2303,6 +2303,11 @@ describe("the session's follow-ups (F70)", () => {
   const kept = (keep: Storage) => JSON.parse(keep.getItem(KEPT_STORAGE_KEY) ?? "null");
   const refreshes = () => mock.log.filter((entry) => entry.op === "POST /auth/refresh");
   const logouts = () => mock.log.filter((entry) => entry.op === "POST /auth/logout");
+  /** The refresh tokens an app sent to `/auth/logout` (the mock's log redacts them). */
+  const logoutBodies = (app: ReturnType<typeof boot>) =>
+    app.sent
+      .filter((request) => request.path === "/auth/logout")
+      .map((request) => JSON.parse(request.body) as { refreshToken: string });
   const settle = async () => {
     for (let turn = 0; turn < 50; turn += 1) await new Promise((resolve) => setImmediate(resolve));
   };
@@ -2331,6 +2336,40 @@ describe("the session's follow-ups (F70)", () => {
       expect(await second.session.getToken()).toBeNull();
       expect(logouts()).toHaveLength(1);
       expect(browser.keep.getItem(KEPT_STORAGE_KEY)).toBeNull();
+    });
+
+    it("a tab whose launch refresh is out when that login logs out: its answer let go of, signed out, nothing kept (review SEC3)", async () => {
+      const browser = newBrowser();
+      mock.db.counters.session = 1;
+      let releaseLogout!: () => void;
+      const logoutHeld = new Promise<void>((resolve) => (releaseLogout = resolve));
+      const first = tab(browser, {
+        delay: (path) => (path === "/auth/logout" ? logoutHeld : undefined),
+      });
+      await first.session.start();
+      await first.session.signIn({
+        accessToken: "mock-access-1",
+        refreshToken: "mock-refresh-1",
+        consentRequired: false,
+      });
+      let releaseRefresh!: () => void;
+      const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
+      const second = tab(browser, {
+        delay: (path) => (path === "/auth/refresh" ? refreshHeld : undefined),
+      });
+      const launching = second.session.start();
+      await settle(); // its refresh is out
+      const loggingOut = first.session.signOut();
+      await settle(); // the message is out; the server hasn't seen the log out yet
+      releaseRefresh(); // the launch's answer lands first: a new pair for the login that just logged out
+      await launching;
+      await settle();
+      expect(second.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+      expect(browser.keep.getItem(KEPT_STORAGE_KEY)).toBeNull();
+      releaseLogout();
+      await loggingOut;
+      await settle();
+      expect(logoutBodies(second)).toEqual([{ refreshToken: "mock-refresh-2" }]); // the pair it got, revoked
     });
 
     it("another login's tab stays signed in", async () => {
@@ -2396,6 +2435,11 @@ describe("the session's follow-ups (F70)", () => {
           await vi.advanceTimersByTimeAsync(2_999);
           expect(answered).toBe(1); // nothing sent before the server's time
           expect(done).toBe(false); // the button stays busy
+          // …but nothing else waits on it: a request meanwhile goes without a token at once (review Q3).
+          expect(launched.session.pending()).toBeNull();
+          await expect(
+            Promise.race([launched.session.getToken(), settle().then(() => "blocked")]),
+          ).resolves.toBeNull();
           await vi.advanceTimersByTimeAsync(1);
           vi.useRealTimers();
           await retried;
@@ -2464,8 +2508,76 @@ describe("the session's follow-ups (F70)", () => {
         refreshToken: "phone-refresh",
         login: expect.any(String),
       });
-      // The launch's pair (mock-refresh-2) was replaced in this tab: revoked, never left to linger.
-      expect(logouts()).toHaveLength(1);
+      // The launch's pair (mock-refresh-2) was replaced in this tab: revoked, never left to linger; the sign-in's own
+      // token is never the one sent (review Q1).
+      expect(logoutBodies(launched)).toEqual([{ refreshToken: "mock-refresh-2" }]);
+    });
+
+    it("a launch that queued behind a sign-in in this tab never touches the sign-in's token (review SEC2)", async () => {
+      const browser = newBrowser();
+      mock.db.counters.session = 1;
+      let holding = false;
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const first = tab(browser, {
+        delay: (path) => (holding && path === "/auth/refresh" ? held : undefined),
+      });
+      await first.session.start();
+      await first.session.signIn({
+        accessToken: "mock-access-1",
+        refreshToken: "mock-refresh-1",
+        consentRequired: false,
+      });
+      // The first tab's refresh holds the lock, the kept token out of the slot meanwhile.
+      holding = true;
+      expireSessions();
+      const read = first.api.GET("/me");
+      await settle();
+      // A second tab opens (it waits for that refresh before reading itself as signed out, review C6), and a phone
+      // sign-in in it queues for the lock first; its launch refresh comes after.
+      const second = tab(browser);
+      const starting = second.session.start();
+      await settle();
+      const signingIn = second.session.signIn({
+        accessToken: "phone-access",
+        refreshToken: "phone-refresh",
+        consentRequired: false,
+      });
+      release();
+      await read;
+      await starting;
+      await signingIn;
+      await settle();
+      expect(await second.session.getToken()).toBe("phone-access");
+      expect(kept(browser.keep)).toEqual({
+        refreshToken: "phone-refresh",
+        login: expect.any(String),
+      });
+      const sentBySecond = second.sent
+        .filter((request) => request.path === "/auth/refresh")
+        .map((request) => (JSON.parse(request.body) as { refreshToken: string }).refreshToken);
+      expect(sentBySecond).not.toContain("phone-refresh");
+    });
+
+    it("a phone sign-in after a lost refresh answer revokes the spent token's family too (review SEC4)", async () => {
+      mock.db.counters.session = 1;
+      const app = boot({ insideTelebirr: false });
+      await app.session.start();
+      await app.session.signIn({
+        accessToken: "mock-access-1",
+        refreshToken: "mock-refresh-1",
+        consentRequired: false,
+      });
+      expireSessions();
+      loseRefreshTwice(); // the token went out and may have been used: spent
+      await app.api.GET("/me").catch(() => undefined);
+      await app.session.signIn({
+        accessToken: "phone-access",
+        refreshToken: "phone-refresh",
+        consentRequired: false,
+      });
+      await settle();
+      expect(logoutBodies(app)).toEqual([{ refreshToken: "mock-refresh-1" }]);
     });
 
     it("an answer without a session still throws at once (the screens show their error line)", async () => {

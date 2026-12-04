@@ -382,6 +382,10 @@ export function createSession(options: SessionOptions): Session {
   let inFlight: Promise<unknown> | null = null;
   /** A launch refresh answered "not used" (429/503 with Retry-After): Try again not before then (`performance.now()`). */
   let relaunchAt = 0;
+  /** Try again's wait for that time: one at a time, and not `inFlight` (nothing else waits on it; review Q3). */
+  let relaunching: Promise<void> | null = null;
+  /** The launch refresh out now, and whether its login logged out in another tab meanwhile (review SEC3). */
+  let launching: { login: string; loggedOut: boolean } | null = null;
   let refreshing: Promise<string | null> | null = null;
 
   /**
@@ -803,27 +807,41 @@ export function createSession(options: SessionOptions): Session {
     publish({ status: "signing-in", consentRequired: false });
     const signedOut = () => publish({ status: "anonymous", consentRequired: false });
     await lock(async () => {
+      // Signed in while this waited for the lock (a phone sign-in in this tab went first): the slot is that sign-in's
+      // now, never this launch's to send (review SEC2).
+      if (tokens !== null) return;
       const kept = readKept();
       if (!kept) return signedOut(); // another tab's launch spent it, or logged out meanwhile
       writeKept(null); // spent from the moment it is sent
-      // One refresh with the contract's lost-answer retry (F68): a second loss, a 401 or an answer that may have used
-      // it signs out with the token gone; 429 or 503 with Retry-After didn't use it: kept, the sign-in error.
-      const answer = await refreshWithRetry(
-        kept.refreshToken,
-        () => tokens === null && readKept() === null,
-      );
-      if (tokens !== null || readKept() !== null) {
-        // Signed in meanwhile, here (that session stands) or by another tab (another login: this one's is over).
-        if (answer.kind === "session") void revoke(answer.next.refreshToken);
-        return tokens !== null ? undefined : signedOut();
+      const run = { login: kept.login, loggedOut: false };
+      launching = run;
+      try {
+        // One refresh with the contract's lost-answer retry (F68): a second loss, a 401 or an answer that may have used
+        // it signs out with the token gone; 429 or 503 with Retry-After didn't use it: kept, the sign-in error.
+        const answer = await refreshWithRetry(
+          kept.refreshToken,
+          () => tokens === null && readKept() === null && !run.loggedOut,
+        );
+        if (run.loggedOut) {
+          // That login logged out in another tab while this was out (review SEC3): its answer let go of, never kept.
+          if (answer.kind === "session") void revoke(answer.next.refreshToken);
+          return signedOut();
+        }
+        if (tokens !== null || readKept() !== null) {
+          // Signed in meanwhile, here (that session stands) or by another tab (another login: this one's is over).
+          if (answer.kind === "session") void revoke(answer.next.refreshToken);
+          return tokens !== null ? undefined : signedOut();
+        }
+        if (answer.kind === "session") return adopt(answer.next, "new", { as: kept.login });
+        if (answer.kind === "notUsed") {
+          writeKept(kept);
+          relaunchAt = performance.now() + retryAfterMs(answer.problem);
+          return fail("failed");
+        }
+        signedOut();
+      } finally {
+        launching = null;
       }
-      if (answer.kind === "session") return adopt(answer.next, "new", { as: kept.login });
-      if (answer.kind === "notUsed") {
-        writeKept(kept);
-        relaunchAt = performance.now() + retryAfterMs(answer.problem);
-        return fail("failed");
-      }
-      signedOut();
     });
   }
 
@@ -835,7 +853,7 @@ export function createSession(options: SessionOptions): Session {
     const wait = relaunchAt - performance.now();
     if (wait > 0) await sleep(wait);
     if (tokens !== null) return;
-    return launchRefresh();
+    return track(launchRefresh());
   }
 
   /** While a token is kept, its newest copy (another tab may have rotated it since): this login's, never another's. */
@@ -849,6 +867,7 @@ export function createSession(options: SessionOptions): Session {
   channel?.subscribe((message) => {
     const said = message as Partial<SessionMessage> | null;
     if (said?.type !== "logout" || typeof said.login !== "string") return;
+    if (launching?.login === said.login) launching.loggedOut = true; // its answer is let go of (review SEC3)
     if (login !== null && said.login === login && tokens) sessionOver();
   });
 
@@ -928,7 +947,9 @@ export function createSession(options: SessionOptions): Session {
       // that couldn't run, F63 D5): that refresh again.
       const attempt =
         inFlight ??
-        (keeping() && !tokens && readKept() ? track(relaunch()) : track(signInWithBridge()));
+        (keeping() && !tokens && readKept()
+          ? (relaunching ??= relaunch().finally(() => (relaunching = null)))
+          : track(signInWithBridge()));
       return attempt.then(
         () => undefined,
         () => undefined,
@@ -943,7 +964,9 @@ export function createSession(options: SessionOptions): Session {
       // launch refresh that finished first) is let go of: its token revoked, as a sign-in that wins always did (F63).
       return track(
         lock(async () => {
-          const replaced = tokens && !refreshSpent ? newestRefreshToken(tokens) : null;
+          // A spent token too: `/auth/logout` ends its whole family, which a refresh with a lost answer may have rotated
+          // (review SEC4, as signOut does); it is never sent to `/auth/refresh` again.
+          const replaced = tokens ? newestRefreshToken(tokens) : null;
           adopt(session, "new", keeping() ? { as: newLogin() } : null);
           if (replaced) void revoke(replaced);
         }),
