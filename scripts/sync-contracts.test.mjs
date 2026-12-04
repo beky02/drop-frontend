@@ -661,7 +661,8 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(tables.properties).not.toHaveProperty("Phase.kind");
     for (const key of ["ws:phase.kind", "ws:lobbyFields.phase.kind"])
       expect(tables.wsProperties).not.toHaveProperty(key);
-    expect(tables.properties).toMatchObject({ "AdminPhase.kind": "B26c" });
+    // 0.13.36 served admin create's kinds (B26c with B25c): no property is marked (F68).
+    expect(tables.properties).toEqual({});
     expect(pending.filter((entry) => entry.task === "B26b")).toEqual([]);
     // 0.13.26 served Me's four fields (B22d part 1) and 0.13.29 the rest (B22e: stats, onboarding, the checklist's
     // preference, the smsReminders default): their marks and pendings are gone (F47).
@@ -688,14 +689,10 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(tables.requestBodies).not.toHaveProperty("POST /drops/{dropId}/registrations body");
     expect(pending.length).toBeGreaterThan(0);
     // 0.13.34 (B25a) removed the funding gate: its five pendings are gone (no T−30 rule, POSTPONED no longer produced on
-    // DropStatus and GET /drops, admin publish, WS postponed). B21h, B23f, B25c and B26c's stay (F59).
-    expect(pending.filter((entry) => entry.task === "B25a")).toEqual([]);
-    expect([...new Set(pending.map((entry) => entry.task))].sort()).toEqual([
-      "B21h",
-      "B23f",
-      "B25c",
-      "B26c",
-    ]);
+    // DropStatus and GET /drops, admin publish, WS postponed) (F59). 0.13.36 (B26c, B25c) served admin create's: their
+    // six go; B21h's and B23f's stay (F68).
+    expect(pending.filter((entry) => ["B25a", "B25c", "B26c"].includes(entry.task))).toEqual([]);
+    expect([...new Set(pending.map((entry) => entry.task))].sort()).toEqual(["B21h", "B23f"]);
     const committed = readFileSync(join(REPO, GENERATED.marks), "utf8");
     expect(committed).toBe(await generateMarks(openapi, ws, CURRENT));
     const generated = evaluate(committed);

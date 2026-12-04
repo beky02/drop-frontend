@@ -1,4 +1,4 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.35) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.37) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -253,7 +253,7 @@ export interface Phase {
   fromS: number;
   resetS: number;
   /**
-   * The phase's name (B26b, 0.13.28), as openapi Phase.kind: in this order, each at most once, the last FINAL or LAST. Show phases by kind, not by index (FINAL and LAST in red; LAST is 'Last call': read its resetS, 10 s by default); the server's kind is the authority, never infer it from the index or the reset. null on every phase of a drop of 6-8 phases (admin create accepts them until B26c): a null kind has no phase word and no FINAL/LAST red (show a neutral phase, its number), never a name taken from the index. Never hashed.
+   * The phase's name (B26b, 0.13.28), as openapi Phase.kind: in this order, each at most once, the last FINAL or LAST. Show phases by kind, not by index (FINAL and LAST in red; LAST is 'Last call': read its resetS, 10 s by default); the server's kind is the authority, never infer it from the index or the reset. null only on every phase of a drop of 6-8 phases made before 0.13.36 (admin create takes 1-5 phases, each with its kind, since): a null kind has no phase word and no FINAL/LAST red (show a neutral phase, its number), never a name taken from the index. Never hashed.
    */
   kind: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST" | null;
 }
@@ -279,7 +279,7 @@ export interface LobbyFields {
   phase: {
     index: number;
     /**
-     * The phase's name (B26b, 0.13.28): the kind of the drop's phase at index, as phase.kind (null only for a drop of 6-8 phases: a neutral phase, never a name taken from the index)
+     * The phase's name (B26b, 0.13.28): the kind of the drop's phase at index, as phase.kind (null only for a drop of 6-8 phases made before 0.13.36: a neutral phase, never a name taken from the index)
      */
     kind: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST" | null;
     resetS: number;

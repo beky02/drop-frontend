@@ -69,11 +69,13 @@ describe("mock sessions", () => {
     const first = await signIn();
     const second = await unwrap(refresh(first.refreshToken));
     expect(second.accessToken).not.toBe(first.accessToken);
+    // The token its rotation issued is used, so the first one again isn't 0.13.37's one lost-answer retry.
+    const third = await unwrap(refresh(second.refreshToken));
 
     expect(codeOf(await refresh(first.refreshToken))).toEqual([401, "UNAUTHENTICATED"]);
     // Reuse means theft (B04): the newest refresh token and every access token issued so far stop working.
-    expect(codeOf(await refresh(second.refreshToken))).toEqual([401, "UNAUTHENTICATED"]);
-    token = second.accessToken;
+    expect(codeOf(await refresh(third.refreshToken))).toEqual([401, "UNAUTHENTICATED"]);
+    token = third.accessToken;
     expect(codeOf(await api.GET("/me"))).toEqual([401, "UNAUTHENTICATED"]);
   });
 

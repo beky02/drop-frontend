@@ -119,6 +119,8 @@ before real users: F12h, after F60, F63 and F64 merge.**
 | F64 | contract-keeper, security, live-clock, quality, spec | MAJORs C1 (My drops' empty row), S1 (the bid log's token), L1 (Detail's re-read past the shared age) | `84832db3` on `task/F64-sync-0-13-35` (merged ccb7b322), each proven red then green; not re-reviewed. Re-review: security on which reads go token-less; live-clock on no clock from a shared answer |
 | F57c | money, live-clock, contract-keeper, quality, spec | **money BLOCKER M1** (a replayed join answer could write an old balance), live-clock L1 | `509dddb4` on `task/F57c-join-in-two-calls` (merged d9cf2555), each proven red then green (the replay test with the balance higher and lower); **a BLOCKER fix not re-reviewed**. Re-review: money on the join's answer standing in for re-reads |
 | F66a | money, live-clock, security, quality, spec, design-match | **money BLOCKER M1** (the held join sheet redrew the balance), the tap latch (400 ms from the Pay tap) | `the review fixes` and the later fixes on `task/F66a-qa-fixes` (merged c804f87e), each proven red then green; **a BLOCKER fix not re-reviewed**. Re-review: money on the held sheet's balance; security on the gate's encoded segments and the own-number masks |
+| F68 | security (lead), contract-keeper, quality, spec | quality MAJOR Q1 (no tests for the online wait or a logout mid-retry), spec MAJOR S1 (the 429 test couldn't tell Retry-After from the fallback) | `865ace58` on `task/F68-refresh-retry` (merged 28f01052), each proven red then green; not re-reviewed. Re-review: security on the refresh retry (`lib/session.ts`) |
+| F61 | spec, quality, design-match, security | quality MAJOR Q1 (a failed sign-in covered the legal pages); SEC1/SEC2 the exact `/legal` exemption | `2eb3c885` on `task/F61-legal-pages` (merged 120dcbad), each proven red then green; not re-reviewed. Re-review: security on the gate's `/legal` exemption |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -458,6 +460,10 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
 ### From F61 (Terms and Privacy pages, 3 Dec 2026)
+- [ ] The contact blocks (Terms §15, Privacy §13) render as one line: mark line breaks in the final text.
+- [ ] `FALLBACK_CONFIG`'s Terms/Privacy URLs (used only when `/config` can't be read) still point at the old `drop.et`
+  examples: point them at `/legal/terms` and `/legal/privacy`.
+- [ ] The Amharic Terms and Privacy, after the owner approves the English.
 - [ ] Small fix: sign up (A4) accepts "DROP's Terms and Privacy" in the checkbox's plain-text label with no links (as the
   V2AuthProfile board draws it). Show the existing linked `LegalLine` (log in's Terms · Privacy line) **under** the
   checkbox, not inside the label (a tap on an in-label link can tick the box). No new copy. A person should be able to
@@ -974,7 +980,7 @@ Merged `c3b004f`; fixes `2f724a5` are in §1, axe's rule set (A9) is the owner's
   (F20c's "Left for the PM"); never run F24 beside F20e or F20f.
 
 ### Tooling and tests (small chores, no task)
-- [ ] **A smoke lock** (F57's report, 3 Dec 2026): two `pnpm smoke` runs against the shared local drop-backend collide (lane
+- [ ] (→ F69 cleans up after tests) **A smoke lock** (F57's report, 3 Dec 2026): two `pnpm smoke` runs against the shared local drop-backend collide (lane
   A's drops filled Home's "Starting soon" slots during lane B's F54 step). Until a script takes it, lanes take
   `$(git rev-parse --git-common-dir)/smoke.lock` by hand (`mkdir`, wait while it exists, remove it when done, even on
   failure), like `final-verify.lock`. Make `pnpm smoke` take it itself.

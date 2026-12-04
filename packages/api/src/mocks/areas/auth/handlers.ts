@@ -24,6 +24,9 @@ import {
 } from "./store";
 import type { OPERATIONS } from "./operations";
 
+/** drop-backend's lost-answer retry window (0.13.37, B16g: `REFRESH_RETRY_WINDOW_S`, 30 s). */
+export const REFRESH_RETRY_WINDOW_MS = 30_000;
+
 type S = components["schemas"];
 type SignupBody = paths["/auth/signup"]["post"]["requestBody"]["content"]["application/json"];
 
@@ -95,6 +98,21 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
         headers: { ...PROBLEM_INIT.headers, "Retry-After": String(Math.ceil(left / 1000)) },
       },
     );
+  };
+  /** A refresh's new pair, its rotation recorded by the token it used (0.13.37, B16g). */
+  const rotate = (used: string): S["Session"] => {
+    const next = session();
+    const { auth } = db();
+    const retried = auth.refreshRotations[used]?.retried ?? false;
+    auth.refreshRotations[used] = { atMs: now().getTime(), issued: next.refreshToken, retried };
+    return next;
+  };
+  /** With `loseRefreshAnswers` left, this refresh's answer is lost after the server used the token (F68). */
+  const loseThisAnswer = (): boolean => {
+    const { auth } = db();
+    if (auth.loseRefreshAnswers <= 0) return false;
+    auth.loseRefreshAnswers -= 1;
+    return true;
   };
   const session = (): S["Session"] => {
     const n = ++db().counters.session;
@@ -215,6 +233,21 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
               PROBLEM_INIT,
             );
         }
+        // 0.13.37 (B16g): the one lost-answer retry, within the window of its rotation, while the token it issued is
+        // unused and no retry was taken: a fresh pair, the first issued token replaced (presenting it later is reuse).
+        const rotation = auth.refreshRotations[refreshToken];
+        if (
+          auth.usedRefreshTokens.includes(refreshToken) &&
+          rotation &&
+          !rotation.retried &&
+          now().getTime() - rotation.atMs <= REFRESH_RETRY_WINDOW_MS &&
+          !auth.usedRefreshTokens.includes(rotation.issued)
+        ) {
+          rotation.retried = true;
+          auth.usedRefreshTokens.push(rotation.issued);
+          const next = rotate(refreshToken);
+          return loseThisAnswer() ? Response.error() : info.response(200).json(next);
+        }
         if (auth.usedRefreshTokens.includes(refreshToken)) {
           for (let n = 1; n <= counters.session; n += 1) {
             if (!auth.usedRefreshTokens.includes(`mock-refresh-${n}`)) {
@@ -230,7 +263,8 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
             );
         }
         auth.usedRefreshTokens.push(refreshToken);
-        return info.response(200).json(session());
+        const next = rotate(refreshToken);
+        return loseThisAnswer() ? Response.error() : info.response(200).json(next);
       }),
     ),
 
