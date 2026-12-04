@@ -26,7 +26,7 @@ tests and reviewers in `docs/tasks/F12f/report.md`): every original BLOCKER and 
 incomplete and are now whole (F40's SEC1, F12e's SEC3). **Re-reviewed (1 Dec 2026): F12g**, F12f's own row and every row from F43 through F52, plus five commits their lines
 missed (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12g/report.md`): every original BLOCKER and
 MAJOR still holds; F44's SEC4 was incomplete (a multi-certificate dev CA) and F47b's step order had regressed: both whole
-again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55 through F66b, plus F70b (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12h/report.md`; five reviewers on main c85ef115): every original BLOCKER and MAJOR still holds or no longer applies (F57b S1 moved to F57d; F66a L1 done by F66b; F63 SEC3's sign-in half done by F70); none regressed, none new above MINOR; the three money BLOCKER fixes (F57 `fb9de994`, F57c `3aa64e46`, F66a) hold; the session's refresh, sign-in, logout channel and `safeLinkHref` compose. Corrected by F12h: F57c's money fix (`3aa64e46`, not `509dddb4`), F54's findings (a smoke BLOCKER and MAJORs, not MINORs only). **Still not re-reviewed: every row after F66b and F70b: F72 (merged with no review pass at all) and F71 onward. → F12i (F72 first).** The release-readiness review's first blocker (3 Dec 2026) is cleared.
+again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55 through F66b, plus F70b (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12h/report.md`; five reviewers on main c85ef115): every original BLOCKER and MAJOR still holds or no longer applies (F57b S1 moved to F57d; F66a L1 done by F66b; F63 SEC3's sign-in half done by F70); none regressed, none new above MINOR; the three money BLOCKER fixes (F57 `fb9de994`, F57c `3aa64e46`, F66a) hold; the session's refresh, sign-in, logout channel and `safeLinkHref` compose. Corrected by F12h: F57c's money fix (`3aa64e46`, not `509dddb4`), F54's findings (a smoke BLOCKER and MAJORs, not MINORs only). **Re-reviewed (4 Dec 2026, evening): F12i**, F72 (its first review), F71, F73 and F62 (verdicts in `docs/tasks/F12i/report.md`; six reviewers on main 4892c201): no BLOCKER or MAJOR, new or regressed; every original MAJOR holds (F73 Q1, F62 S1/Q2); one regression from F72 (the English legal line wrapped, D1) fixed by F12i. **Still not re-reviewed: F12i's own fix (`e439ae83`) and every row after it.** The release-readiness review's first blocker (3 Dec 2026) is cleared.
 
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |
@@ -124,6 +124,7 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F71 | contract-keeper (lead), live-clock, quality, spec | no BLOCKER or MAJOR; MINORs L1/Q1, L2, L4/Q2, C2, Q3, Q5/S1, Q6, C4 fixed, C1/S2/L3 and C3/S3 documented | `b0f51f5a` on `task/F71-sync-0-13-38` (merged 16bc617c): the MINOR fixes, each red first; **not re-reviewed**. The 4 Dec live-demo.spec red wasn't reproduced (no code change) | live-clock and contract on `lib/live.tsx`'s kept facts and `packages/live/src/client.ts`'s onDropChanged |
 | F73 | spec, quality | quality MAJOR Q1 (the room test never showed a `join` line, so the trimmed copy wasn't proven); MINORs Q2–Q4 | `0ab5900b` on `task/F73-live-trim` (merged 8f6b4ac4): Q1–Q4, each red first; **not re-reviewed** | quality on the room's trimmed messages and the lazy sheet's preload |
 | F62 | live-clock, security, spec, quality | spec and quality MAJOR S1/Q2 (the app's `?livelog=1` switch line untested); MINORs Q1 (one log per page), L2 (try/catch around the log), L3 (TIMEOUT/ABORTED tickets), SEC1 (quoted text), Q5, S2 and test hygiene | `fe23ca9a` on `task/F62-live-diagnostics` (merged 8e50b591): each red first; **not re-reviewed** | live-clock on the close causes (no timer moved), security on the log's content |
+| F12i | security, money, live-clock, contract, design-match, quality | design-match D1 (a regression from F72: "Terms · Privacy" wrapped onto two lines in English on Welcome and log in); quality Q3, Q4 | `e439ae83` on `task/F12i-rereview` (merged 9b385b38): each box reaches 6 px toward the "·", 1 px around it; e2e asserts one line and both 48 × 48 boxes (red on F72's: 8 en states); the log-out test reads the app's session key; **not re-reviewed** | design-match and quality on `features/auth/components/legal-line.tsx` |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -321,6 +322,7 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
   When /pm confirms the merge: one task syncing 0.13.36 + 0.13.37 and adding the retry (an F63 follow-up; security
   review).
 - [ ] **→ [F71](F71/spec.md): 0.13.38 (drop-backend B31a, merged 5810133, 4 Dec 2026): request [025](../contract-requests/025-shared-copy-dropped-on-admin-change.md) in-contract.** A publish, postpone, cancel, pause, resume, start or close ends the server's shared copies of `/drops/{id}`, by-code and every `/drops` page within about a second, just before the drop's socket event; up to 5 s while the server can't hear changes. Descriptions only. Client: nothing to build; keep applying a socket event's own fields (`postponed` carries `startAt` and `postponedFromStartAt`). F64's smoke keeps its 6 s wait until staging's API and worker run B31a (the owner's redeploy).
+- [ ] **0.13.39 (drop-backend B28a, merged 4817d9b on its local main, 4 Dec 2026; not pushed): descriptions only, answers no request.** Staging's admin endpoints get their own public https service (`drop-staging-admin`, the owner's decision; the admin token is the only check there; production unchanged). Mini-app: nothing. Sync it together with **0.13.40** (B21j), not alone. Admin (V14, after the owner's design): a hosted console's origin needs drop-backend's `ADMIN_CORS_ORIGINS` first (their backlog row); the free admin service sleeps after 15 min and may be suspended, so ask drop-backend's PM before testing against it.
 - [ ] **→ F68: sync 0.13.36** (drop-backend 26c1eed, B26c with B25c folded in, 3 Dec 2026). Admin create only (breaking there): every
   phase sends a `kind`, no `maxDurationS` or `minRegistrations`, `resetS` ≤ 3600, `fromS` ≤ 10800,
   `AdminDropRow.minRegistrations` gone. **The mini-app has nothing to do** (`Phase.kind` stays required and nullable;
@@ -466,6 +468,15 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [x] → F70: Q3: one shared `useOnline`. Q6: `maskedOwn` into `core-ts`.
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
+
+### From F12i (the fifth combined re-review, merged 9b385b38, 4 Dec 2026)
+The 18 MINORs from F12i's findings tables (file:line in `docs/tasks/F12i/report.md`), grouped for one follow-up task:
+- [ ] Session: SEC-M1, SEC-M2/Q6, SEC-M3, Q5.
+- [ ] Release check: SEC-M4.
+- [ ] Money tests and the wallet comment: N1, N2, N3 (`wallet.ts`: "errs low (only credits)" and "by SMS" are wrong), N4/Q2.
+- [ ] The live client: L1, L2, L3/Q1, contract N1 and N2, Q8, Q9.
+- [ ] Tests: Q7; Q4's two remaining literal storage keys.
+- [ ] **The owner:** contract N3 (= F71's L6): ask drop-backend whether a re-sub's snapshot can be overtaken by a broadcast it predates; a `/contract-request` only at the owner's word.
 
 ### From F12h (the fourth combined re-review, merged 8fabd04a, 4 Dec 2026)
 The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/spec.md) except m1 (→ the late-timer guard, after F62's staging log; F62 didn't take it) and C3/C4.
