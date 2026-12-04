@@ -4,11 +4,11 @@
 // - tickets go through the app's API client (the session's token; spectators get none);
 // - the user's own state in a drop is the socket's `you` when it comes (F57, the owner's yes on 3 Dec: the server's
 //   numbers on the phone stand in for a re-read). After a snapshot of a drop the user is in, or the user's own bid, the
-//   store waits about a second for the `you` that follows: it came → `/drops/{id}/me` and `/wallet` are only marked
-//   stale, for the next screen that reads them; it didn't → they are read (a snapshot's at most once per 2.5 s per drop,
-//   skipping a read already on its way or just answered). A cancelled drop, or one the funding gate stopped before
-//   0.13.34 (POSTPONED, by its snapshot; the money moved; 0.5.0), is read after a random 0–2 s, so thousands of rooms
-//   don't refetch in the same instant (0.6.0, F05g);
+//   store waits about a second for the `you` that follows: it came → its numbers are written into the cached
+//   `/drops/{id}/me` and `/wallet` (F75 R1, `writeUserNumbers`, the one writer); it didn't → they are read (a snapshot's
+//   at most once per 2.5 s per drop, skipping a read already on its way or just answered). A cancelled drop, or one the
+//   funding gate stopped before 0.13.34 (POSTPONED, by its snapshot; the money moved; 0.5.0), is read after a random
+//   0–10 s, so 10,000 rooms don't refetch in the same second (0.6.0, F05g; F75 R3 until request 026's final `you`);
 // - a new client whenever the session's identity changes, because a socket keeps the identity of its ticket (SEC2,
 //   F02d);
 // - the contract's validator and loopback `ws:` (the local fake live server) only in development and mock builds.
@@ -23,10 +23,12 @@ import {
   type LiveClient,
   type LiveClientOptions,
   type MessageValidator,
+  type You,
 } from "@drop/live";
 import type { QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { api, exposeLive, session } from "./api";
+import { readLogOn } from "./read-log";
 import type { Session } from "./session";
 
 /**
@@ -49,6 +51,9 @@ const loadValidator = DEV_TOOLS
 export const SOCKET_OWNED_READ = {
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
+  // Read on mount only without data (F75 R2): at the start every player's room mounts in the same second. A read that
+  // a page turns on later (`enabled`) still goes out when its data is stale.
+  refetchOnMount: false,
 } as const;
 
 /** Per drop, at most one refetch of the user's state this often (D8): a hot final phase can resync ~5 times a second. */
@@ -64,8 +69,11 @@ export const YOU_WAIT_MS = 1000;
 /** The statuses a closed drop's snapshot carries (ws `closed`'s ends). */
 const CLOSED_STATUSES: ReadonlySet<string> = new Set(["CLOSED", "AWARDED", "NO_WINNER"]);
 
-/** After a cancel (or an old POSTPONED snapshot), the refetch waits a random delay below this (0.6.0: 0–2 s). */
-export const ENDED_REFETCH_SPREAD_MS = 2000;
+/**
+ * After a cancel (or an old POSTPONED snapshot), the refetch waits a random delay below this (0.6.0: 0–2 s; F75 R3: 10 s,
+ * so 10,000 players' drop/me and wallet reads spread over ten seconds until request 026's final `you` carries them).
+ */
+export const ENDED_REFETCH_SPREAD_MS = 10_000;
 
 /**
  * Why the user's state in a drop is refetched (F57):
@@ -75,8 +83,8 @@ export const ENDED_REFETCH_SPREAD_MS = 2000;
  *   cancelling an older read as before;
  * - `ended`: a cancel, or an old POSTPONED snapshot (the money moved): always read, cancelling an older read;
  * - `closed`: a drop the user is in closed: no money moved, but My drops' tab and `Me.pendingClaim` (a win) did;
- * - `you`: the `you` after a snapshot or the user's bid came: the screens following the drop show the server's numbers
- *   from it, so REST is only marked stale, for the next screen that reads it;
+ * - `you`: the `you` after a snapshot or the user's bid came: its numbers were written into the cache (`write`, F75 R1),
+ *   so nothing is read or marked;
  * - `noYou`: the `you` after the user's bid didn't come within `YOU_WAIT_MS`: read REST, cancelling an older read.
  */
 export type RefetchWhy = "snapshot" | "latest" | "ended" | "closed" | "you" | "noYou";
@@ -86,6 +94,8 @@ export interface AppLiveOptions {
   session: Pick<Session, "subscribe" | "getSnapshot" | "pending" | "onWork">;
   /** The user's state in a drop may be out of date: refetch it (invalidate; refetchUserState). */
   refetch: (dropId: string, why: RefetchWhy) => void;
+  /** A `you`'s numbers, the server's: written into the cached user state (F75 R1, `writeUserNumbers`). Default: none. */
+  write?: (dropId: string, numbers: UserNumbers) => void;
   /**
    * The socket said the drop's start or status changed, with the server's facts (F66b item 9; F71): the drop's own read
    * takes them (markDropChanged). Default: nothing.
@@ -119,6 +129,7 @@ export function createAppLive({
   api,
   session,
   refetch,
+  write,
   dropChanged,
   devTools,
   loadValidator,
@@ -149,14 +160,19 @@ export function createAppLive({
   }
   /** The waits for a `you`; a hand-over drops them (the next identity's own snapshots start their own). */
   const youTimers = new Set<ReturnType<typeof setTimeout>>();
-  /** After `YOU_WAIT_MS`: whether the drop's `you` (at `seq` or later) is on the phone. */
-  function awaitYou(dropId: string, seq: number, then: (came: boolean) => void) {
+  /** After `YOU_WAIT_MS`: the drop's `you` (at `seq` or later) when it is on the phone, else null. */
+  function awaitYou(dropId: string, seq: number, then: (you: You | null) => void) {
     const timer = setTimeout(() => {
       youTimers.delete(timer);
       const you = client.view(dropId).you;
-      then(you !== null && you.seq >= seq);
+      then(you !== null && you.seq >= seq ? you : null);
     }, YOU_WAIT_MS);
     youTimers.add(timer);
+  }
+  /** The `you` came: its numbers into the cache, nothing read (F75 R1). */
+  function youCame(dropId: string, you: You) {
+    write?.(dropId, you);
+    refetch(dropId, "you");
   }
   /** The ended refetches still waiting out their jitter; a hand-over drops them (the next identity refetches its own). */
   const endedTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -223,10 +239,10 @@ export function createAppLive({
         // no wait for one, no read (F75 D7; staging 4 Dec 20:19:22, a wallet read 1.2 s after Home's card subscribed).
         if (CLOSED_STATUSES.has(snapshot.status)) return markClosed(dropId);
         // A `you` already here (it can overtake the snapshot) or one within `YOU_WAIT_MS`: the server's numbers.
-        if (you !== null && you.seq >= snapshot.seq) return refetch(dropId, "you");
+        if (you !== null && you.seq >= snapshot.seq) return youCame(dropId, you);
         awaitYou(dropId, snapshot.seq, (came) => {
           if (ended.has(dropId)) return; // its cancel read it already
-          if (came) refetch(dropId, "you");
+          if (came) youCame(dropId, came);
           else refetchSoon(dropId);
         });
       },
@@ -283,43 +299,157 @@ export function createAppLive({
       return session.subscribe(follow);
     },
     expectYou(dropId, seq) {
-      awaitYou(dropId, seq, (came) => refetch(dropId, came ? "you" : "noYou"));
+      awaitYou(dropId, seq, (came) => (came ? youCame(dropId, came) : refetch(dropId, "noYou")));
     },
   };
 }
 
 /**
- * `refetch` for the app: invalidate (never patch) the drop's `GET /drops/{id}/me` and `GET /wallet` (with the ledger
- * under it), what is on screen read again at once (F57, one refresh per event; `RefetchWhy`):
+ * `refetch` for the app: invalidate the drop's `GET /drops/{id}/me` and `GET /wallet` (with the ledger under it) when
+ * no server numbers came, what is on screen read again at once (F57, one refresh per event; `RefetchWhy`):
  * - after a snapshot, a key already being read, or answered within `REFETCH_EVERY_MS` and not marked stale since, is
  *   left alone: a return's read, a bid's or a join's that just answered is this moment's answer;
  * - the trailing call and an end read as the app's writes do, cancelling an older read; an end also marks My drops
  *   (the drop changes tab);
- * - a close of a drop the user is in reads nothing of the money: My drops (the tab) is invalidated, and `/me` (a win's
- *   `pendingClaim`) marked stale for its next reader;
- * - a `you` that came (the server's numbers, on the screens that follow the drop) only marks the two stale; a bid's
- *   `you` that didn't come reads them as a write does.
+ * - a close of a drop the user is in reads nothing of the money: My drops (the tab) is invalidated (read only where it
+ *   shows), `/me` left alone (F75 R1);
+ * - a `you` that came: nothing, its numbers were written (`writeUserNumbers`, F75 R1); a bid's `you` that didn't come
+ *   reads them as a write does.
  */
 export const refetchUserState =
   (queryClient: QueryClient, now: () => number = Date.now) =>
   (dropId: string, why: RefetchWhy) => {
     if (why === "closed") {
       void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.me, refetchType: "none" });
       return;
     }
+    if (why === "you") return;
     const keys: QueryKey[] = [queryKeys.dropMe(dropId), queryKeys.wallet];
-    if (why === "you") {
-      for (const queryKey of keys)
-        void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
-      return;
-    }
     for (const queryKey of keys) {
       if (why === "snapshot" && answersNow(queryClient, queryKey, now())) continue;
       void queryClient.invalidateQueries({ queryKey });
     }
     if (why === "ended") void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
   };
+
+/**
+ * The server's numbers for the user in a drop (F75 R1): a `you`'s, or a bid's 201 (`balanceAfterSantim` as
+ * `balanceSantim`). Whole server values only: never a balance minus a fee, never a spend added up here.
+ */
+export interface UserNumbers {
+  readonly balanceSantim?: number;
+  readonly todaySpentSantim?: number;
+  readonly dailyLimitSantim?: number;
+  readonly isRegistered?: boolean;
+  readonly entryPaidSantim?: number;
+  readonly bidsUsed?: number;
+  readonly spentSantim?: number;
+  readonly nextBidNumber?: number | null;
+  readonly nextFeeSantim?: number | null;
+  readonly isLeader?: boolean;
+  readonly maxBids?: number;
+}
+
+/** `GET /wallet`'s fields a `you` carries (the cap, waiting top-ups and room are read where they show). */
+const WALLET_FIELDS = ["balanceSantim", "todaySpentSantim", "dailyLimitSantim"] as const;
+/** `GET /drops/{id}/me`'s fields a `you` carries: all but the receipts (`bids`). */
+const DROP_ME_FIELDS = [
+  "isRegistered",
+  "entryPaidSantim",
+  "bidsUsed",
+  "spentSantim",
+  "nextBidNumber",
+  "nextFeeSantim",
+  "isLeader",
+  "maxBids",
+] as const;
+
+type Patch = Record<string, unknown>;
+const pick = (numbers: UserNumbers, fields: readonly (keyof UserNumbers)[]): Patch => {
+  const patch: Patch = {};
+  for (const field of fields) if (numbers[field] !== undefined) patch[field] = numbers[field];
+  return patch;
+};
+
+/** Per query client: each key's last write, and when each key's latest read started (the query cache's `fetch`). */
+interface Writes {
+  written: Map<string, { at: number; patch: Patch }>;
+  started: Map<string, number>;
+}
+const writesFor = new WeakMap<QueryClient, Writes>();
+
+/**
+ * The writes kept per query client, and once per client the rule that keeps them (F75 R1, newest wins): a read
+ * requested at or before a key's last write takes that write's fields again when it answers, keeping the read's age.
+ */
+function writesOf(queryClient: QueryClient): Writes {
+  let writes = writesFor.get(queryClient);
+  if (writes) return writes;
+  const state: Writes = (writes = { written: new Map(), started: new Map() });
+  writesFor.set(queryClient, state);
+  queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== "updated") return;
+    const { queryHash } = event.query;
+    if (event.action.type === "fetch") {
+      state.started.set(queryHash, Date.now());
+      return;
+    }
+    if (event.action.type !== "success") return;
+    const last = state.written.get(queryHash);
+    const started = state.started.get(queryHash);
+    const data = event.query.state.data as Patch | null | undefined;
+    if (!last || started === undefined || started > last.at || data == null) return;
+    if (Object.entries(last.patch).every(([field, value]) => data[field] === value)) return;
+    queryClient.setQueryData(
+      event.query.queryKey,
+      { ...data, ...last.patch },
+      { updatedAt: event.query.state.dataUpdatedAt },
+    );
+  });
+  return writes;
+}
+
+/**
+ * The one writer of the user's own numbers (F75 R1; F75b calls it too): the server's numbers go into the cached
+ * `/wallet` and `/drops/{id}/me`, never marked stale, so no screen reads them again for an event (10,000 players), and a
+ * write counts as an answer since the page opened (F57's read here). Only into what the cache holds: nothing is made
+ * up. The receipts a `you` doesn't carry (`MyDropState.bids`: the bid log's "(you)", Help's receipts): when the written
+ * `bidsUsed` runs past them, drop/me is also marked for the next screen that shows them (the live flow's reads are
+ * gated: they don't react).
+ */
+export const writeUserNumbers = (queryClient: QueryClient) => {
+  // Watching from now (the app makes it with its query client), so a read's start is known when a write comes.
+  const writes = writesOf(queryClient);
+  return (dropId: string, numbers: UserNumbers): void => {
+    const at = Date.now();
+    const write = (queryKey: QueryKey, patch: Patch) => {
+      if (Object.keys(patch).length === 0) return;
+      const query = queryClient.getQueryCache().find<Patch>({ queryKey, exact: true });
+      const data = query?.state.data;
+      if (!query || data == null) return;
+      // A read on its way whose start wasn't seen began before this write.
+      if (query.state.fetchStatus === "fetching" && !writes.started.has(query.queryHash)) {
+        writes.started.set(query.queryHash, at - 1);
+      }
+      writes.written.set(query.queryHash, { at, patch });
+      queryClient.setQueryData<Patch>(queryKey, { ...data, ...patch });
+    };
+    write(queryKeys.wallet, pick(numbers, WALLET_FIELDS));
+    write(queryKeys.dropMe(dropId), pick(numbers, DROP_ME_FIELDS));
+    const mine = queryClient.getQueryData<{ bids?: unknown }>(queryKeys.dropMe(dropId));
+    if (
+      typeof numbers.bidsUsed === "number" &&
+      Array.isArray(mine?.bids) &&
+      mine.bids.length < numbers.bidsUsed
+    ) {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.dropMe(dropId),
+        exact: true,
+        refetchType: "none",
+      });
+    }
+  };
+};
 
 /** How long an event's facts win over a re-read (F71): B31a's shared copy lags a change by up to 5 s, and a second. */
 export const EVENT_WINS_MS = 6_000;
@@ -344,7 +474,8 @@ const contradicts = (drop: DropRead, facts: DropFacts) =>
 
 /**
  * The drop's own read takes the facts where it says otherwise (keeping the read's age: its other fields are as old),
- * and is marked stale for its next reader.
+ * never marked stale for them (F75 R1: no screen reads it again for an event). An event without facts (a resync's new
+ * start, which a snapshot can't say as a move) has nothing to write: then it is marked for its next reader.
  */
 function takeFacts(queryClient: QueryClient, dropId: string, facts: DropFacts) {
   const key = queryKeys.drop(dropId);
@@ -352,13 +483,15 @@ function takeFacts(queryClient: QueryClient, dropId: string, facts: DropFacts) {
   if (state?.data && contradicts(state.data, facts)) {
     queryClient.setQueryData(key, { ...state.data, ...facts }, { updatedAt: state.dataUpdatedAt });
   }
-  void queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" });
+  if (Object.keys(facts).length === 0) {
+    void queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" });
+  }
 }
 
 /**
  * The facts kept per drop for this query client, and once per client the rule that keeps them: a drop read that
  * answers within `EVENT_WINS_MS` of the event and still says what the event changed (B31a's degraded case, or a read
- * already on its way when the event came, F66b L3) takes them again and is marked stale again.
+ * already on its way when the event came, F66b L3) takes them again (F75 R1: never marked stale for them).
  */
 function keptFacts(queryClient: QueryClient): Map<string, Kept> {
   let kept = keptFor.get(queryClient);
@@ -381,8 +514,8 @@ function keptFacts(queryClient: QueryClient): Map<string, Kept> {
 /**
  * A drop's start or status changed, with the server's own facts (the socket; F66b item 9, F71): its own read takes them
  * at once and keeps them over a re-read for `EVENT_WINS_MS` (drop-backend's 0.13.38: a socket event's own fields win),
- * and is marked stale, never read here (the next reader that reads by staleness reads it again; the waiting room and You're in read on
- * mount only past their lifetime, F57c D3). Never the user's own `/me` in the drop (review Q3).
+ * never marked stale or read here (F75 R1: at 10,000 players no screen reads it again for an event; its lifetime and
+ * the facts it holds decide). Never the user's own `/me` in the drop (review Q3).
  */
 export const markDropChanged = (queryClient: QueryClient) => (dropId: string, facts: DropFacts) => {
   const kept = keptFacts(queryClient);
@@ -405,6 +538,7 @@ export const markDropChanged = (queryClient: QueryClient) => (dropId: string, fa
 /** The app's answers to the socket, in one place for the app and its test harness (review S3). */
 export const appLiveCallbacks = (queryClient: QueryClient) => ({
   refetch: refetchUserState(queryClient),
+  write: writeUserNumbers(queryClient),
   dropChanged: markDropChanged(queryClient),
 });
 
@@ -422,6 +556,9 @@ function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number)
 
 /** The app's live store: the app's API client and session, its query client for the refetch. */
 export function createMiniappLive(queryClient: QueryClient): AppLive {
+  // F75 R7: off unless this visit asked with `?readlog=1`; the recorder is its own chunk. Read with
+  // `window.__dropReadLog()` in the console.
+  if (readLogOn()) void import("./read-log-record").then((read) => read.recordReads(queryClient));
   return createAppLive({
     api,
     session,

@@ -5,6 +5,8 @@ import { toProblem } from "../problem";
 import { dropCode } from "../mocks/areas/drops/fixtures";
 import { FIXTURE_IDS } from "../mocks/fixtures";
 import { createMockApi } from "../mocks/index";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import * as bidsQueries from "./bids";
 import * as drops from "./drops";
 import { describeQueries } from "./test-kit";
 
@@ -174,7 +176,7 @@ describe("dropsQuery reads every page (F25b; contract: pages of 20, the cursor w
   });
 });
 
-describe("F75 D6: an ended drop is read once per session (10,000 players)", () => {
+describe("F75 D6, R8: an ended drop is read once per session (10,000 players)", () => {
   const api = createApiClient({ baseUrl: "https://api.test/v1", getToken: () => null });
   const result = (status: string, won: boolean | null) =>
     ({ status, mine: won === null ? null : { won } }) as never;
@@ -191,7 +193,46 @@ describe("F75 D6: an ended drop is read once per session (10,000 players)", () =
     expect(drops.resultQuery(api, FIXTURE_IDS.lost, true).staleTime).toBe(drops.resultStaleTime);
   });
 
-  it("a drop's code is kept for the session: opened again by its code, nothing read", () => {
-    expect(drops.dropByCodeQuery(api, "DR-7K2Q9").gcTime).toBe(Infinity);
+  it("final data is kept for an hour after its last screen (TanStack's default: 5 min): a code, a result (R8)", () => {
+    expect(drops.FINAL_GC_MS).toBe(60 * 60_000);
+    expect(drops.dropByCodeQuery(api, "DR-7K2Q9").gcTime).toBe(drops.FINAL_GC_MS);
+    expect(drops.resultQuery(api, FIXTURE_IDS.lost, true).gcTime).toBe(drops.FINAL_GC_MS);
+  });
+});
+
+describe("F75 R8: an ended drop reopened in the same session reads nothing, even after 10 min", () => {
+  it("the result screen's reads (by-code, the result, the latest bids), their screens closed for 10 min, then open again", async () => {
+    vi.useFakeTimers();
+    try {
+      const mock = createMockApi();
+      const api = createApiClient({
+        baseUrl: "https://api.drop.test/v1",
+        getToken: () => "t",
+        fetch: mock.fetch,
+      });
+      const client = new QueryClient();
+      const options = [
+        drops.dropByCodeQuery(api, dropCode(FIXTURE_IDS.lost)),
+        drops.resultQuery(api, FIXTURE_IDS.lost, true),
+        bidsQueries.latestBidsQuery(api, FIXTURE_IDS.lost),
+      ] as const;
+      const open = () =>
+        options.map((option) => {
+          const observer = new QueryObserver(client, option as never);
+          return observer.subscribe(() => {});
+        });
+      const close = open();
+      await vi.advanceTimersByTimeAsync(100);
+      const first = mock.log.length;
+      expect(first).toBe(3);
+      for (const unsubscribe of close) unsubscribe();
+      await vi.advanceTimersByTimeAsync(10 * 60_000); // past TanStack's own 5 min
+      const again = open();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(mock.log.length).toBe(first);
+      for (const unsubscribe of again) unsubscribe();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -17,4 +17,25 @@ Each new test fails with the behaviour it guards undone, and passes with it.
   read (red).
 - `room-bid.test.tsx` "F75 D4: a refused bid (the fee moved) reads the user's state once": no refusal rule → nothing
   read, the room stuck on its last `you` (red).
-- `result.test.tsx` "F75 D8: the first half minute is jittered too": see the e2e and gate sections.
+- `result.test.tsx` "F75 D8: the first half minute is jittered too": with `Math.random` at 0.5 the gaps are 4 s; the
+  fast phase without its jitter gives 3 s gaps (red on the first version of the test, before the gaps were measured).
+- `lib/live.test.tsx` "F75 R1: a you's numbers go into the cached wallet and drop/me…" and "the receipts…": the writer
+  marking stale instead of writing → both red.
+- `lib/live.test.tsx` "F75 R1: newest wins…": no re-apply after a read requested before the write → red (the read's
+  8,500 replaced the written 7,500). It also first caught a read started before the writer watched the cache (fixed:
+  the writer watches from when it's made, and treats a read in flight at the write as earlier).
+- `lib/read-log.test.ts` "each read's cause…": the cause decided at once, not after TanStack's listeners → the focus
+  read classified as `refetch` (red); deciding it once the notice has finished → green.
+- e2e `api-calls-live.spec.ts` on main d13eb4e2's build (today's code), then on F75's:
+
+  | budget | main d13eb4e2 | F75 |
+  |---|---|---|
+  | (1) the start | red: drop, drop/me, wallet | `{}` |
+  | (2) 10 events | `{}` (green already: no read per event before F75) | `{}` |
+  | (3) the close | red: the room left at once, no Ended state held | result 1, latest bids 1, after the 3 s delay |
+  | (4) a result again after 31 s | red: the result read again | `{}`; bid log: its log and drop/me only |
+  | (5) reopened after 31 s | not reached (3 failed first) | `{}` |
+
+## Contract requests
+- [026: the close and the cancel without a REST read](../../contract-requests/026-close-and-cancel-without-reads.md)
+  (proposed). Needs a drop-backend task; until then the close's one jittered read and the cancel's 10 s spread.

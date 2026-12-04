@@ -286,7 +286,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(screen.getByRole("link", { name: /Wallet ETB 75/ })).toBeInTheDocument();
     });
 
-    it("a screen opened within the you's wait after a 201 reads the wallet: the balance after the bid, never the cached one (review M1)", async () => {
+    it("a screen opened within the you's wait after a 201 shows the balance after the bid, written from the 201 (F75 R1), never the cached one and never read (review M1)", async () => {
       let page: "room" | "chip" = "room";
       // No `you` with the sub: REST's wallet, read as the room opened, is fresh and not marked stale when the bid goes.
       const room = await open({
@@ -324,7 +324,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       room.remount();
       await run(YOU_WAIT_MS * 0.3);
       expect(room.mock.log.slice(from).filter((entry) => entry.op === "GET /wallet")).toHaveLength(
-        1,
+        0,
       );
       expect(screen.getByText("chip 7500")).toBeInTheDocument();
     });

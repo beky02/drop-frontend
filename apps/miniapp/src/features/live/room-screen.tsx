@@ -217,6 +217,7 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
     ...dropMeQuery(deps.api, dropId),
     enabled: signedIn && (lobbySeen || drop.data?.status === "SCHEDULED"),
     ...SOCKET_OWNED_READ,
+    refetchOnMount: true, // a decision: read on mount past its lifetime (R2's exception)
   });
   /** REST's word on whether the user is in; undefined until it has answered (signed out: not in). */
   const restJoined = signedIn ? mine.data?.isRegistered : false;
@@ -472,6 +473,7 @@ const Room = memo(function Room({
     enabled: signedIn && (readRest || flags.topup),
     staleTime: walletHereStale,
     ...SOCKET_OWNED_READ,
+    refetchOnMount: true, // phase 2's top-up needs this page's `topupRoomSantim` (a `you` doesn't carry it)
   });
   const walletHere = wallet.isFetchedAfterMount && wallet.isSuccess ? wallet.data : undefined;
   const resync = useLiveResync(dropId);

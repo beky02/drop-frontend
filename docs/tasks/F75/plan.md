@@ -46,7 +46,7 @@ default) and can overrule them:
     `/config` (the share host) only when the cache has none.
   - `useConfig` gets an optional `{ readOnMount: false }`. That is `config/use-config.ts`, **outside owns**: lane B's
     config area, but separate from F75b's lifetime change (CONFIG_STALE_MS in packages/api).
-- **D6 An ended drop's reads are kept for the session:**
+- **D6 An ended drop's reads are kept for the session** (gcTime: see D15, 60 min):
   - `gcTime: Infinity` on `dropByCodeQuery` (a code never moves) and `latestBidsQuery`;
   - the result page's observers of the drop and the result keep those reads too;
   - a result's lifetime is Infinity except for the winner of an AWARDED drop, whose claim moves it (lead's spec fix
@@ -90,6 +90,59 @@ default) and can overrule them:
   - Proof here: the 10-events budget asserts the room makes no read at all, lists included. The room's return mount
     is the start's mount, which D4 and D5 make free.
   - Follow-up: F62's log could note page changes (the path, no query) so the next staging run shows them.
+- **The architecture review's binding items** (spec, merged from main 6846d082 after this plan's first version):
+  - **D11 = R1, one writer.** `writeUserNumbers(queryClient)` in lib/live.tsx; F75b calls it.
+    - What it writes:
+      - a `you` writes into the cached wallet (`balanceSantim`, `todaySpentSantim`, `dailyLimitSantim`) and the cached
+        drop/me (`isRegistered`, `entryPaidSantim`, `bidsUsed`, `spentSantim`, `nextBidNumber`, `nextFeeSantim`,
+        `isLeader`, `maxBids`);
+      - a bid's 201 writes `balanceAfterSantim` into the wallet;
+      - whole server values only: never balance minus fee, never a computed spend.
+    - Where it writes: only into what the cache holds; nothing is created.
+    - Newest wins: a read requested at or before the last write takes that write's fields again when it answers. The
+      writer notes when each read started from the query cache's `fetch` action.
+    - The store calls it where it marked them stale before: a snapshot with its `you`, a `you` that came after a
+      snapshot or the user's bid. `refetchUserState("you")` marks nothing now.
+    - One exception: the receipts. `you` carries no `MyDropState.bids` (the bid log's "(you)", Help's receipts). When
+      a written `bidsUsed` runs past the cached receipts, drop/me is also marked stale for the next screen that shows
+      them. The room's reads are gated (D4) and don't react.
+    - Lifecycle facts are written without the stale mark (`takeFacts`). The close leaves `/me` alone; My drops (F75b's
+      area) keeps its active-only invalidation.
+    - The wallet fields `you` lacks (`topupRoomSantim`, the cap, waiting top-ups) are read when the top-up sheet or the
+      wallet opens: F75b's, noted for the PM.
+  - **D12 = R2.** `SOCKET_OWNED_READ` gets `refetchOnMount: false` ("only without data"). The room's `/me` and config
+    use it (D5).
+    - The two decisions that need a fresh read override it: the gate's drop when cached SCHEDULED, and REST's "joined"
+      when the cache was marked by a join.
+    - A gated read that turns on reads whenever its data is stale (TanStack's enable check), as before.
+  - **D13 = R3.**
+    - Contract request 026 is written up (`docs/contract-requests/026-…`, `/contract-request`):
+      - `closed` carries the result's public fields;
+      - a final private `you` after the close carries `mine` and `refundedSantim`;
+      - `cancelled` gets a final `you`.
+    - Until it lands: the close's one read (D1), and a cancel's drop/me and wallet reads spread over 10 s
+      (`ENDED_REFETCH_SPREAD_MS` 2 s → 10 s).
+  - **D14 = R7, the read log.**
+    - `?readlog=1` (remembered for the visit as F62's switch), any build, off by default.
+    - The first load gets only the switch. The recorder (a query-cache subscription) and the accessor
+      `window.__dropReadLog()` / `.text()` load as their own chunk from `createMiniappLive`.
+    - Each entry: the time, the query key, how many screens hold it, and what started it. The cause is inferred:
+      - `first`: no data yet;
+      - `invalidated`: marked;
+      - `mount`: an observer added in the same moment;
+      - `focus` and `reconnect`: TanStack's managers;
+      - `interval`: an observer with `refetchInterval`;
+      - otherwise `refetch` (an explicit refetch or a retry).
+    - Never an answer's data. The keys hold drop ids, tabs and codes, no personal data. The recorder backfills reads
+      already in flight when it loads.
+  - **D15 = R8, final data.**
+    - Final means AWARDED, NO_WINNER, CANCELLED and every later final status. AWARDED is now final for the drop's read
+      too: this changes F66b's C2, by the PM's decision of 5 Dec.
+    - Its drop, by-code, result, latest bids, bid log pages and drop/me get `staleTime: Infinity` and `gcTime`
+      `FINAL_GC_MS` = 60 min. This replaces D6's `Infinity` gcTime.
+    - The bid log passes `final` (from its drop read) to `bidPagesQuery` and `dropMeQuery`. The result keeps its
+      lifetime exception for the winner's own AWARDED result (the claim moves it) and its pending poll.
+    - Budget: an ended drop reopened after 10 min reads nothing (a unit test with fake timers; e2e (5) covers 31 s).
 - Backlog rows taken (the lead's brief): F22b Q2 (wait → live aborts reads in flight: moot once the room reads none
   at the start); F59's join.ts:12 comment. Left: F12i L1/L2/N1/N2 (lib/live.tsx's event-window code, which F75
   doesn't change); F12h Q5; F08a P1/P2 (already built: the 10 s slow phase with its jitter; D8 adds the fast phase's).
@@ -156,6 +209,15 @@ after a close. It is the room's existing state (F28a `live-room` screens: `ended
   - `features/result/result.test.tsx` (D5, D6, D8);
   - `packages/api/src/queries/drops.test.ts`, `bids.test.ts` (D6);
   - `config/use-config.test.ts` if it exists (D5).
+- `apps/miniapp/src/lib/read-log.ts` (new, first load: the switch) and `read-log-record.ts` (new, lazy chunk: the recorder
+  and `window.__dropReadLog`); `read-log.test.ts` (D14 = R7).
+- `apps/miniapp/src/lib/live.tsx` also: `writeUserNumbers` (D11), `SOCKET_OWNED_READ.refetchOnMount` (D12), the 10 s cancel
+  spread (D13), the read log's switch in `createMiniappLive` (D14).
+- `apps/miniapp/src/features/live/use-bid.ts` also: a 201 writes its balance (D11).
+- `packages/api/src/queries/drops.ts`, `bids.ts`, `join.ts` also: AWARDED final, `FINAL_GC_MS`, `final` for the bid log's
+  pages and drop/me (D15); `packages/api/src/queries.test.ts` (the lifetimes table).
+- `features/bid-log/bid-log-screen.tsx` also: `final` from its cached drop for its reads (D15).
+- `docs/contract-requests/026-close-and-cancel-without-reads.md` (new): request 026 (D13).
 - `e2e/api-calls-live.spec.ts` (new): the budgets (scope 5).
 - `docs/tasks/F75/*`.
 

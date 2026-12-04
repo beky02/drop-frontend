@@ -5,6 +5,7 @@
 // How it was won, Your result. Won: the rows and the claim. Cancelled (and a POSTPONED result: the owner, 28 Nov 2026):
 // the refund. No winner: no refund (O7). Not decided yet: said so, and asked again, less often after half a minute.
 import {
+  FINAL_GC_MS,
   dropQuery,
   latestBidsQuery,
   meQuery,
@@ -183,21 +184,17 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
     const every = now - pacing.current.first < PENDING_FAST_FOR_MS ? PENDING_REFETCH_MS : PENDING_SLOW_MS;
     return every + pacing.current.jitter;
   };
-  // An ended drop and its result are read once per session (F75 D6): kept, and the drop read on mount only while it
-  // isn't over (after a close, its status is the socket's, F71). The result's own lifetime says when it is read again.
+  // An ended drop and its result are read once per session (F75 D6, R8): kept an hour, and the drop read on mount only
+  // while it isn't over (after a close, its status is the socket's, F71). The result's own lifetime says when it is read
+  // again.
   const drop = useQuery({
     ...dropOptions,
     enabled: settled,
     refetchInterval: askAgainIn,
     refetchOnMount: (query) => !isOver(query.state.data?.status),
-    gcTime: Infinity,
+    gcTime: FINAL_GC_MS,
   });
-  const result = useQuery({
-    ...resultOptions,
-    enabled: settled,
-    refetchInterval: askAgainIn,
-    gcTime: Infinity,
-  });
+  const result = useQuery({ ...resultOptions, enabled: settled, refetchInterval: askAgainIn });
   const view =
     result.data !== undefined && drop.data ? resultView(result.data, drop.data.status) : null;
   // The last beats (public): only the lost view tells them, and only with a winning bid (review Q4).

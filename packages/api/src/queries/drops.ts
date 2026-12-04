@@ -58,17 +58,25 @@ export const DROPS_STALE_MS = 60_000;
 export const DROP_STALE_MS = DROPS_STALE_MS;
 
 /**
- * The statuses a drop never leaves (the contract's DropStatus): its read stays fresh for good. AWARDED isn't one: it
- * still moves to FULFILLED or FORFEITED. POSTPONED is the old funding gate's final stop (0.13.34). CLOSED isn't one
- * either: reserved, it would be an ended drop whose result is still coming (review C2).
+ * The statuses of a drop that has ended (F75 R8, the PM's cache policy of 5 Dec 2026: final data is read once per app
+ * session): its read stays fresh for good. AWARDED is one now (it still moves to FULFILLED or FORFEITED, which the
+ * claim's own screens read; was review C2). POSTPONED is the old funding gate's final stop (0.13.34). CLOSED isn't one:
+ * reserved, it would be an ended drop whose result is still coming (review C2).
  */
 export const FINAL_DROP_STATUSES: ReadonlySet<components["schemas"]["DropStatus"]> = new Set([
+  "AWARDED",
   "NO_WINNER",
   "FULFILLED",
   "FORFEITED",
   "CANCELLED",
   "POSTPONED",
 ]);
+
+/**
+ * How long final data stays in memory after its last screen closed (F75 R8): an ended drop reopened within the hour reads
+ * nothing (TanStack's default is 5 min). For an ended drop's read, by-code, result, latest bids, bid log and drop/me.
+ */
+export const FINAL_GC_MS = 60 * 60_000;
 
 /** A drop read's lifetime: forever once final, else {@link DROP_STALE_MS}. */
 export const dropStaleTime = (query: {
@@ -177,6 +185,7 @@ export function resultQuery(api: ApiClient, id: string, mine: boolean) {
   return queryOptions({
     queryKey: keys.result(id, mine),
     staleTime: resultStaleTime,
+    gcTime: FINAL_GC_MS, // a result is final data (F75 R8)
     // `null`: the drop isn't over, so there is no result yet (409 INVALID_STATE, contract 0.12.0). Every other
     // refusal stays an error.
     queryFn: ({ signal }) =>
@@ -224,8 +233,8 @@ export function dropByCodeQuery(
   return queryOptions({
     queryKey: keys.byCode(code),
     staleTime: Infinity,
-    // Kept for the session (F75 D6): a code never moves, so a drop opened again by its code reads nothing.
-    gcTime: Infinity,
+    // Kept (F75 R8): a code never moves, so a drop opened again by its code reads nothing.
+    gcTime: FINAL_GC_MS,
     queryFn: ({ signal }) => {
       // Paths are logged (0.13.7): only text that reads as a code leaves, in its normal form, whoever calls this
       // (review SEC2). Anything else is no drop, and nothing is sent.
