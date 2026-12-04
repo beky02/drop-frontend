@@ -8,8 +8,10 @@ import { safeLinkHref } from "../../../lib/safe-link";
 /**
  * The auth screens' legal line (the V2Auth boards): "18+ only. By continuing you accept the Terms · Privacy", the two
  * `/config` links for the locale, `https:` only (anything else is plain text), in a new tab, each a 48 px target.
+ * `linksOnly`: just "Terms · Privacy", for sign up, whose 18+ checkbox already says what is accepted (F70b, the owner,
+ * 4 Dec 2026: "Links only").
  */
-export function LegalLine({ api }: { api: ApiClient }) {
+export function LegalLine({ api, linksOnly = false }: { api: ApiClient; linksOnly?: boolean }) {
   const t = useT("auth");
   const locale = useLocale() as Locale;
   const config = useConfig(api);
@@ -30,7 +32,7 @@ export function LegalLine({ api }: { api: ApiClient }) {
   };
   return (
     <p className="text-center text-micro text-text-3">
-      {t("legal")}{" "}
+      {linksOnly ? null : <>{t("legal")} </>}
       {/* The two links stay together: a line that wraps breaks before them, never between them. */}
       <span className="whitespace-nowrap">
         {link(config.consent.termsUrl[locale], t("terms"))} <span aria-hidden="true">·</span>{" "}

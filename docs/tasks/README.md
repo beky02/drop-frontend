@@ -508,9 +508,10 @@ Owner's notes:
 | [F68](F68/spec.md) | Sync 0.13.36 + 0.13.37 (B26c, B16g): a lost refresh answer retried once inside drop-backend's 30 s window (lane B, now) | — | F63 | todo |
 | [F69](F69/spec.md) | Test caches don't fill the disk: prune the turbo cache and clear test artifacts after each verify; `pnpm clean:test-caches` (the owner, 3 Dec; lane B, now) | — | — | todo |
 | [F70](F70/spec.md) | Small follow-ups in one task: sign up's legal links, fallback legal URLs, log out ends other tabs, Try again waits for Retry-After, signIn under the lock, small refactors (lane B; merged 0d272f85, 4 Dec 2026) | V2Auth | — | done |
-| [F70b](F70b/spec.md) | Sign up's legal line is links only: Terms · Privacy under the 18+ checkbox (the owner: "Links only"; lane B, now; merges after F66b) | V2Auth | F70 | todo |
+| [F70b](F70b/spec.md) | Sign up's legal line is links only: Terms · Privacy under the 18+ checkbox (the owner: "Links only"; lane B; merged 5a443bb3, 4 Dec 2026) | V2Auth | F70 | done |
 | [F71](F71/spec.md) | Sync 0.13.38 (B31a, request 025): a drop's shared copies end about a second after a change; a lifecycle event's own fields win over a re-read (lane A, after F66b, before F62) | — | F66b | todo |
-| [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | todo |
+| [F72](F72/spec.md) | F12h's minors and the small leftovers in one task: the replaced login's other tabs, a logout while waiting for the lock, the retry's 503 waits, the tap latch's clock, the legal links' targets, test hygiene (lane B, now) | V2Auth | F12h | todo |
+| [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 

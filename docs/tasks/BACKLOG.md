@@ -26,9 +26,7 @@ tests and reviewers in `docs/tasks/F12f/report.md`): every original BLOCKER and 
 incomplete and are now whole (F40's SEC1, F12e's SEC3). **Re-reviewed (1 Dec 2026): F12g**, F12f's own row and every row from F43 through F52, plus five commits their lines
 missed (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12g/report.md`): every original BLOCKER and
 MAJOR still holds; F44's SEC4 was incomplete (a multi-certificate dev CA) and F47b's step order had regressed: both whole
-again. **Still not re-reviewed: only F12g's own row and every row after it (F55, F56, F54, F58, F57, F59, F57b; F57's
-money BLOCKER fix included). The release-readiness review (3 Dec 2026) makes their combined re-review a blocker
-before real users: F12h, after F60, F63 and F64 merge.**
+again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55 through F66b, plus F70b (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12h/report.md`; five reviewers on main c85ef115): every original BLOCKER and MAJOR still holds or no longer applies (F57b S1 moved to F57d; F66a L1 done by F66b; F63 SEC3's sign-in half done by F70); none regressed, none new above MINOR; the three money BLOCKER fixes (F57 `fb9de994`, F57c `3aa64e46`, F66a) hold; the session's refresh, sign-in, logout channel and `safeLinkHref` compose. Corrected by F12h: F57c's money fix (`3aa64e46`, not `509dddb4`), F54's findings (a smoke BLOCKER and MAJORs, not MINORs only). **Still not re-reviewed: nothing merged before F66b and F70b; every row after them (F71 onward).** The release-readiness review's first blocker (3 Dec 2026) is cleared.
 
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |
@@ -109,15 +107,14 @@ before real users: F12h, after F60, F63 and F64 merge.**
 | F12g | the re-review itself | none new above MINOR; F44 SEC4 incomplete → SEC2, F47b's step order regressed → QB1 | `101be689` (SEC2: a multi-certificate dev CA refused), `e71f24ed` (C1: mock receipts spaced), `2cf9c8d9` (QA3–QA5), `7b771501` (QB1: Don't show last, pinned by `e2e/smoke-order.test.ts`) (merged cdfe836), each proven red then green; not re-reviewed |
 | F55 | live-clock, money, quality, spec | MINORs only (12 fixed, 1 rejected unreachable, 2 follow-ups) | the review fixes on `task/F55-live-help-cleanup` (merged e197de8), each proven red then green; not re-reviewed. Re-review: live-clock on the room's "over" off the shared ticker, money on Help's fresh receipts |
 | F56 | security, quality, spec | MINORs only (SEC4 a follow-up, Q2 a gap) | the review fixes on `task/F56-vercel-deploy` (merged e9f33a0), each proven red then green; not re-reviewed. Re-review: security on `deploy/vercel/**` (the Build Output routes, the origin and mock refusals). **Unproven until the owner's first Vercel deploy** (the routes as Vercel applies them: the README's post-deploy check) |
-| F54 | contract, money, live-clock, quality, spec, design-match | MINORs only (the smoke's postpone needs a drop 30+ min out) | `a6151725` on `task/F54-sync-0-13-32` (merged 22bd61c), each proven red then green; not re-reviewed. Re-review: live-clock on the `postponed` readers; money on "your entry carries over" |
+| F54 | contract, money, live-clock, quality, spec, design-match | a smoke BLOCKER (C1/L1/Q1) and MAJORs (L2, D1/Q2), fixed in `a6151725` (corrected by F12h: the row said MINORs only); the smoke's postpone needs a drop 30+ min out | `a6151725` on `task/F54-sync-0-13-32` (merged 22bd61c), each proven red then green; not re-reviewed. Re-review: live-clock on the `postponed` readers; money on "your entry carries over" |
 | F58 | quality, spec, money, design-match, security | quality MAJOR (a double close; also design-match and security), money: a late may-have-charged answer | `5c9b682f` on `task/F58-back-closes-sheets` (merged 617aa64), each proven red then green; not re-reviewed. Re-review: money on a join answered after the sheet closed; security on `next` and history |
 | F57 | quality, spec, money, live-clock, contract-keeper | **money BLOCKER M1** (a 201 must mark the user's state stale at once), live-clock L1 | `fb9de994` on `task/F57-calls-when-needed` (merged 0efc5213), each proven red then green; **a BLOCKER fix not re-reviewed**. Re-review: money on the bid's 201 standing in for re-reads (`use-bid.ts`, `lib/live.tsx`); live-clock on the snapshot and `you` ordering |
 | F59 | contract-keeper, live-clock, money, spec, quality, design-match | live-clock MAJOR L1 (an older server's gate postpone ignored in the room) | `862da23b` on `task/F59-sync-0-13-34` (merged 4325b31), each proven red then green; not re-reviewed. Re-review: live-clock on the gap and resubscribe path |
 | F57b | quality, spec, money, live-clock, contract-keeper | MAJORs L1 (a retry paused while hidden), C1 (`onboarding.checklistHidden`), M1 (refunds and credits shown via the bell's count); S1 moved to F57d | `3b50966e` on `task/F57b-brave-pass` (merged cad5c704), each proven red then green; not re-reviewed. Re-review: money on the PATCH and join answers standing in for re-reads; live-clock on the return rule |
-
 | F63 | security (lead), quality, spec, contract-keeper | MAJORs Q1/C1 (a full or null localStorage counted as kept), Q2 (the smoke's kept shape) | `ee907b5f` on `task/F63-stay-signed-in` (merged c6997621), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts` (the kept token, the Web Lock, the revoke of a superseded token, telebirr never kept) |
 | F64 | contract-keeper, security, live-clock, quality, spec | MAJORs C1 (My drops' empty row), S1 (the bid log's token), L1 (Detail's re-read past the shared age) | `84832db3` on `task/F64-sync-0-13-35` (merged ccb7b322), each proven red then green; not re-reviewed. Re-review: security on which reads go token-less; live-clock on no clock from a shared answer |
-| F57c | money, live-clock, contract-keeper, quality, spec | **money BLOCKER M1** (a replayed join answer could write an old balance), live-clock L1 | `509dddb4` on `task/F57c-join-in-two-calls` (merged d9cf2555), each proven red then green (the replay test with the balance higher and lower); **a BLOCKER fix not re-reviewed**. Re-review: money on the join's answer standing in for re-reads |
+| F57c | money, live-clock, contract-keeper, quality, spec | **money BLOCKER M1** (a replayed join answer could write an old balance), live-clock L1 | `3aa64e46` (money M1) and `509dddb4` (live-clock L1/C2; corrected by F12h) on `task/F57c-join-in-two-calls` (merged d9cf2555), each proven red then green (the replay test with the balance higher and lower); **a BLOCKER fix not re-reviewed**. Re-review: money on the join's answer standing in for re-reads |
 | F66a | money, live-clock, security, quality, spec, design-match | **money BLOCKER M1** (the held join sheet redrew the balance), the tap latch (400 ms from the Pay tap) | `the review fixes` and the later fixes on `task/F66a-qa-fixes` (merged c804f87e), each proven red then green; **a BLOCKER fix not re-reviewed**. Re-review: money on the held sheet's balance; security on the gate's encoded segments and the own-number masks |
 | F68 | security (lead), contract-keeper, quality, spec | quality MAJOR Q1 (no tests for the online wait or a logout mid-retry), spec MAJOR S1 (the 429 test couldn't tell Retry-After from the fallback) | `865ace58` on `task/F68-refresh-retry` (merged 28f01052), each proven red then green; not re-reviewed. Re-review: security on the refresh retry (`lib/session.ts`) |
 | F61 | spec, quality, design-match, security | quality MAJOR Q1 (a failed sign-in covered the legal pages); SEC1/SEC2 the exact `/legal` exemption | `2eb3c885` on `task/F61-legal-pages` (merged 120dcbad), each proven red then green; not re-reviewed. Re-review: security on the gate's `/legal` exemption |
@@ -454,7 +451,9 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] Ops: drop the placeholder `https://cdn.drop.example` from `DROP_IMAGE_ORIGINS`.
 - [ ] Watch the bundle: 3.8 kB headroom under the limit (3 Dec); **1.08 kB on 4 Dec** (`/drop/live` 288.92 kB of 290 with F66b
   and F70). F62 must load its diagnostics only when opted in; F70b and F71 should add ~0. The next task that would cross it
-  needs a trim first (the owner's speed work waits, so a trim only to stay under the gate).
+  needs a trim first (the owner's speed work waits, so a trim only to stay under the gate). **F71's lean gate: 289.37 kB
+  (0.63 kB left)**; F72 adds the session's few lines. Before F62: a small trim task (find what `/drop/live` carries that it
+  doesn't need at first paint), sized by the PM once F71 and F72 merge.
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
 
 ### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
@@ -462,6 +461,30 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [x] → F70: Q3: one shared `useOnline`. Q6: `maskedOwn` into `core-ts`.
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
+
+### From F12h (the fourth combined re-review, merged 8fabd04a, 4 Dec 2026)
+The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/spec.md) except m1 (→ F62) and C3/C4.
+- [ ] SEC-N1: a sign-in replacing a kept login revokes its family but doesn't post on the channel: that login's other tabs
+  show the previous user until their next refresh or 401. Post `{type:"logout", login}` for the replaced login.
+- [ ] SEC-N2: a tab still waiting for the lock in `launchRefresh` ignores a logout (fails closed at the next refresh): remember
+  logged-out logins for the page's life.
+- [ ] C2: after a lost refresh answer, a 503 on the retry is waited out and resent up to twice, possibly past the server's 30 s
+  window (harmless: sign in again); bound the waits or reword SEC4's test title.
+- [ ] → F62: m1: `tightenTimers` can push a due stale timer out by ~3 s on a return (ties in with F62's frozen-WebView guard).
+- [ ] m2: the tap latch's `doubleTapLeft()` uses the wall clock uncapped: cap it (`Math.min(DOUBLE_TAP_MS, …)`) or use
+  `performance.now()`.
+- [ ] MN1: `queries/wallet.ts`'s comment still says a credit shows "within the bell's 60 s"; since F64 no interval (a return,
+  the user's action, or a mount past 5 min). Reword; a shorter bound is the owner's call.
+- [ ] MN2: one exact-string assertion that a held join sheet with enough balance still reads "ETB 85 → ETB 75" after the 201.
+- [ ] C1: e2e (j) (F64) answers the registered mock user's `sub` with a lobby the server never sends: snapshot + you, as (e).
+- [ ] Q1: the sign-in tests' `longTimers()` skips every query-core timer, not only the cache collection.
+- [ ] Q2: `drop-detail.tsx`'s `if (closing) return;` isn't guarded alone.
+- [ ] Q3: the smoke and `auth-stay.spec.ts` hard-code `"drop.session"` / `"drop.refresh"`: import the constants.
+- [ ] Q4: `smoke-order.test.ts` matches `/^test\("/` only: allow backticks and indentation.
+- [ ] Q5: F57's BLOCKER test waits a hard-coded 800 ms: derive it from `YOU_WAIT_MS`.
+- [ ] (security, from F56) SEC4: the release check's loopback pattern misses 127/8, 0.0.0.0, other spellings and a base not
+  ending in `/v1` (nginx's predeploy only; `build:vercel` already refuses `http:`).
+- [x] → F71: C4, the 0.13.38 sync. C3: no change needed.
 
 ### From F66b (timers, flakes, the drop's lifetime, merged 27f3d5e0, 4 Dec 2026)
 - [ ] → F71: L3: a `GET /drops/{id}` in flight when a lifecycle message comes clears the stale mark with its older answer: re-mark
@@ -477,6 +500,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 ### From F70 (small follow-ups, merged 0d272f85, 4 Dec 2026)
 - [x] → F70b: the owner, 4 Dec 2026: "Links only". Sign up's line under the checkbox is just Terms · Privacy (no new copy).
 - [ ] A `signup-consent-am` screen state, to see the consent-changed line's fit at 360 × 800.
+- [ ] (F70b D1) The legal line's two 48 px link targets overlap by ~5–10 px around the "·" (Welcome, log in, sign up):
+  widen the gap or trim the padding toward the dot, in the next auth polish.
 - [ ] `login-screen.test.tsx`'s four Retry-After countdown tests failed once in `pnpm check` under lane A's final verify
   (fake timers under load; 13/13 alone, three times). Watch it; a second failure → flake-triager.
 - [ ] Try again's Retry-After wait shows no countdown: a server wait of a minute keeps it busy a minute (the spec's rule).
