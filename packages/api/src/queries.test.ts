@@ -400,7 +400,7 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
   });
 
   it.each([
-    ["GET /config (the owner: 5 min, never on a return)", configQuery(api).staleTime, 5 * 60 * S],
+    ["GET /config (F75b: 30 min; never by a mount alone)", configQuery(api).staleTime, 30 * 60 * S],
     ["GET /me (screens)", meQuery(api).staleTime, 5 * 60 * S],
     ["GET /me/drops (Home's strip, Me)", myDropsQuery(api, "active").staleTime, 2 * 60 * S],
     ["GET /me/drops (My drops' pages)", myDropsPagesQuery(api, "finished").staleTime, 2 * 60 * S],
@@ -437,9 +437,13 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
     expect(meBellRefetch.refetchOnMount({ state: { isInvalidated: true } })).toBe(true);
   });
 
-  it("/config is never read on a return by itself, nor on an interval (the owner, 3 Dec 2026)", () => {
-    expect(configQuery(api).refetchOnWindowFocus).toBe(false);
-    expect((configQuery(api) as { refetchInterval?: unknown }).refetchInterval).toBeUndefined();
+  it("/config is never read on an interval (the owner, 3 Dec 2026: 'not like polling'), nor by a screen's mount alone; a return reads it once 30 min old (F75b)", () => {
+    const options = configQuery(api);
+    expect((options as { refetchInterval?: unknown }).refetchInterval).toBeUndefined();
+    expect(options.refetchOnWindowFocus).toBe(true);
+    const mount = options.refetchOnMount as (query: unknown) => boolean;
+    expect(mount({ state: { data: {}, isInvalidated: false } })).toBe(false);
+    expect(mount({ state: { data: {}, isInvalidated: true } })).toBe(true);
   });
 
   it('no read refetches on a return however fresh (no "always")', () => {

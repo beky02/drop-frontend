@@ -40,10 +40,7 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
         const root = query.queryKey[0];
         if (!self.client) return;
         if (root === "drops") markDropsShownOtherwise(self.client, data, "id");
-        else if (root === "myDrops") {
-          markDropsShownOtherwise(self.client, data, "dropId");
-          shareMyDropsFirstPage(self.client, data, query);
-        }
+        else if (root === "myDrops") markDropsShownOtherwise(self.client, data, "dropId");
       },
     }),
     mutationCache: new MutationCache({
@@ -107,28 +104,6 @@ function markDropsShownOtherwise(client: QueryClient, data: unknown, idField: "i
       });
     }
   }
-}
-
-/**
- * My drops' pages (`["myDrops", tab, "pages"]`, the My drops page) and Home's first page (`["myDrops", tab]`, Your drops
- * and "joined") are the same request: when the pages are read from their first page, that page is written into Home's
- * key with the answer's time, so its next reader reads nothing (F75b: on staging the room's Back without history opened
- * My drops, then Home read the same page again 6 s later). A next page isn't (its first page was read earlier), and Home's
- * answer never replaces the pages (they may show more than the first).
- */
-function shareMyDropsFirstPage(
-  client: QueryClient,
-  data: unknown,
-  query: { queryKey: readonly unknown[]; state: { dataUpdatedAt: number; fetchMeta: unknown } },
-) {
-  const [, tab, part] = query.queryKey;
-  if (part !== "pages" || (tab !== "active" && tab !== "finished")) return;
-  if ((query.state.fetchMeta as { fetchMore?: unknown } | null)?.fetchMore) return;
-  const answer = data as { pages?: unknown[]; pageParams?: unknown[] } | null;
-  if (!answer?.pages?.length || answer.pageParams?.[0] !== null) return;
-  client.setQueryData(queryKeys.myDrops(tab), answer.pages[0], {
-    updatedAt: query.state.dataUpdatedAt || Date.now(),
-  });
 }
 
 /**

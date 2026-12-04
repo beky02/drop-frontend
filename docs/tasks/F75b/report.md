@@ -33,3 +33,15 @@ Each test passed with its fix, then failed with the fix taken out, then passed a
 | ended-drop.test.ts "marks both lists at once and reads the shown ones after the random wait" | the delay set to 0 |
 | ended-drop.test.ts "once per drop … a list read meanwhile isn't read again" | `stale: true` removed from the refetch |
 | my-drops.test.tsx "a silent socket, the row read with its deadline ahead…" (now with `Math.random` pinned) | the spread set to 0 (it first stayed green: the test waited the whole spread; tightened to assert no read at the deadline) |
+
+## The journeys (e2e/api-calls.spec.ts, mock build)
+| journey | main (d072c930) | F75b | budget |
+|---|---|---|---|
+| (k) leave a room for the lists and come back (one bid, a notice meanwhile) | wallet ×2, me, me/drops, drop/me: **red** | wallet, me, me/drops, drop/me: once each | each ≤ 1 |
+| (l) Home just after a drop ended (closed, result, Back) | **1 ticket** (and its `sub`): **red** | 0 tickets, no `sub`; lists ×2, me, me/drops (marked by the close) | 0 tickets |
+| (m) Home → Drops → Home within a minute | nothing | nothing | 0 reads (green on main: kept as a guard) |
+| (n) a long session: 6 min, Drops → Me → Home, no write, no return | config, me, me/drops, wallet: **red** | lists ×2 (public, past 60 s), 2 tickets (the clock jump's reconnect) | 0 private reads |
+| the 16 F57 journeys (a)–(j) | as their budgets | unchanged, all within | unchanged |
+
+(n) moves the mock's live deadline an hour away: with the 6 min clock jump the socket catches up after the deadline, and
+Your drops reads My drops once by F30d's rule (the row's state is unknown then: a missing number, now spread 0–10 s).

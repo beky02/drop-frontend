@@ -45,7 +45,11 @@ The 20:14:30 / 20:14:46 bursts happened in the room, with no Home, list or Me re
   `max-age=60` is for shared caches; a flag switched off is caught at once by `FLAG_OFF`, consent by `CONSENT_REQUIRED`;
   `minAppBuild` changes with a deploy. A screen's mount is the problem: the room and the result mount in the same second
   for every player (staging: 20:05:00, 20:18:30). Replaces F57b's 5 min ("every 5 minutes ok", the owner, 3 Dec, was a
-  ceiling, not a need); sign up's own `staleTime: 0` read stays (the consent version).
+  ceiling, not a need); sign up's own `staleTime: 0` read stays (the consent version). **This changes F57's derived rule**
+  (F57 spec: "only when a screen needs it and the copy is older than 5 minutes … a return to the app doesn't read it by
+  itself"): a mount no longer reads it past its lifetime (the shared moments), and a return past 30 min does (a long
+  WebView session gets a flag switched on; returns are spread across players). The owner's words stand ("not like
+  polling … called when it is necessary"); F75b's scope 3 hands this choice to the plan. Named for the PM to confirm.
 - **D4 The bell's wallet re-read** skips a wallet read already on its way or answered within the last 2.5 s: that read is
   this moment's answer (F57's throttle rule, `lib/live.tsx` `answersNow`, the same window). A credit that lands in those
   milliseconds shows on the next action or return (it errs low, as `WALLET_STALE_MS` says; the money also comes by SMS).

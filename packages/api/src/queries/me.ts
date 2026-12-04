@@ -97,7 +97,10 @@ export function myDropsQuery(api: ApiClient, tab: MyDropsTab) {
 
 /**
  * My drops' pages (`GET /me/drops?tab=&cursor=`, B22; F30b): pages of 20, the next one from the last page's
- * `nextCursor` with the same tab, until it is null.
+ * `nextCursor` with the same tab, until it is null. The first page is the same request as `myDropsQuery`'s (Home's
+ * Your drops, "joined"): its answer is written there too, so that key's next reader reads nothing (F75b: on staging
+ * the room's Back without history opened My drops, then Home read the same page again 6 s later). A next page isn't
+ * (its first page was read earlier), and `myDropsQuery`'s answer never replaces the pages (they may show more).
  */
 export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
   return infiniteQueryOptions({
@@ -105,8 +108,15 @@ export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
     // 0.13.24: reload from the first page (an infinite query's refetch starts there) on a return past its lifetime.
     staleTime: MY_DROPS_STALE_MS,
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) =>
-      readMyDrops(api, { tab, ...(pageParam === null ? {} : { cursor: pageParam }) }, signal),
+    queryFn: async ({ pageParam, signal, client }) => {
+      const page = await readMyDrops(
+        api,
+        { tab, ...(pageParam === null ? {} : { cursor: pageParam }) },
+        signal,
+      );
+      if (pageParam === null) client.setQueryData(keys.myDrops(tab), page);
+      return page;
+    },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }

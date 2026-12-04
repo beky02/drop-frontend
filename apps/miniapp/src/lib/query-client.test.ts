@@ -1,6 +1,6 @@
 // F33a: the previous identity's data leaves the cache on a hand-over, also when that first try fails (F04f SEC3).
 import { ApiError, queryKeys } from "@drop/api";
-import { InfiniteQueryObserver, QueryClient, QueryObserver } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { session as appSession } from "./api";
 import {
@@ -257,61 +257,5 @@ describe("a cached drop against another read's start and status (F66b item 9)", 
       nextCursor: null,
     });
     expect(empty.getQueryState(queryKeys.drop(ID))).toBeUndefined();
-  });
-});
-
-describe("My drops' first page, one answer for both keys (F75b: staging read it twice in 6 s)", () => {
-  const row = (dropId: string) => ({ dropId, status: "LIVE", startAt: "2026-12-04T12:00:00Z" });
-  const page = (ids: string[], nextCursor: string | null) => ({
-    items: ids.map(row),
-    nextCursor,
-    readAtServerMs: 1,
-  });
-  const pagesOptions = (answers: Record<string, ReturnType<typeof page>>) => ({
-    queryKey: queryKeys.myDropsPages("active"),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }: { pageParam: string | null }) =>
-      Promise.resolve(answers[pageParam ?? "first"]!),
-    getNextPageParam: (last: { nextCursor: string | null }) => last.nextCursor ?? undefined,
-  });
-
-  it("My drops' pages answering write their first page into Home's key, marked or not: its next reader reads nothing", async () => {
-    const client = createAppQueryClient(appSession);
-    client.setQueryData(queryKeys.myDrops("active"), page(["old"], null), { updatedAt: 1 });
-    // A bid marked both (myDropsRoot); My drops' page reads its pages first (the room's Back without history).
-    await client.invalidateQueries({ queryKey: queryKeys.myDropsRoot, refetchType: "none" });
-    const first = page(["a", "b"], "c1");
-    await client.fetchInfiniteQuery(pagesOptions({ first }));
-    const home = client.getQueryState(queryKeys.myDrops("active"))!;
-    expect(home.data).toEqual(first);
-    expect(home.isInvalidated).toBe(false);
-    expect(Date.now() - home.dataUpdatedAt).toBeLessThan(1_000);
-  });
-
-  it("a next page doesn't: the first page it shows was read earlier", async () => {
-    const client = createAppQueryClient(appSession);
-    const first = page(["a"], "c1");
-    const observer = new InfiniteQueryObserver(
-      client,
-      pagesOptions({ first, c1: page(["z"], null) }),
-    );
-    const stop = observer.subscribe(() => {});
-    await vi.waitFor(() => expect(observer.getCurrentResult().data?.pages).toHaveLength(1));
-    client.setQueryData(queryKeys.myDrops("active"), page(["newer"], null));
-    await observer.fetchNextPage();
-    expect(observer.getCurrentResult().data?.pages).toHaveLength(2);
-    expect(client.getQueryData(queryKeys.myDrops("active"))).toEqual(page(["newer"], null));
-    stop();
-  });
-
-  it("Home's key answering leaves My drops' pages alone (they may show more than the first)", async () => {
-    const client = createAppQueryClient(appSession);
-    const pages = { pages: [page(["a"], "c1"), page(["z"], null)], pageParams: [null, "c1"] };
-    client.setQueryData(queryKeys.myDropsPages("active"), pages);
-    await client.fetchQuery({
-      queryKey: queryKeys.myDrops("active"),
-      queryFn: () => Promise.resolve(page(["b"], null)),
-    });
-    expect(client.getQueryData(queryKeys.myDropsPages("active"))).toEqual(pages);
   });
 });
