@@ -476,7 +476,8 @@ The 18 MINORs from F12i's findings tables (file:line in `docs/tasks/F12i/report.
 - [ ] Money tests and the wallet comment: N1, N2, N3 (`wallet.ts`: "errs low (only credits)" and "by SMS" are wrong), N4/Q2.
 - [ ] The live client: L1, L2, L3/Q1, contract N1 and N2, Q8, Q9.
 - [ ] Tests: Q7; Q4's two remaining literal storage keys.
-- [ ] **The owner:** contract N3 (= F71's L6): ask drop-backend whether a re-sub's snapshot can be overtaken by a broadcast it predates; a `/contract-request` only at the owner's word.
+- [x] Contract N3 (= F71's L6), answered by drop-backend's PM (4 Dec 2026): **no request needed.** On one socket a re-sub's snapshot can't be overtaken by a broadcast it predates: the gateway buffers the drop's messages from `sub` until the snapshot is sent (`app/modules/live/hub.py` `_sync`, TDD §3.3; tests `test_buffered_messages_the_snapshot_covers_are_dropped`, `test_snapshot_cache_is_never_older_than_the_socket`). Seq can't protect it (a pause carries the last bid's seq), the ordering does. Limits: per socket only (ignore anything still arriving on a replaced socket), and around an engine handover delivery is at-least-once (the rule: on a disagreement, `sub` again; the snapshot wins). drop-backend states it in words in 0.13.40 (B21j): sync with it.
+- [ ] With the live-client follow-ups above: confirm (a test, if missing) that nothing from a replaced socket is applied after the replacement.
 
 ### From F12h (the fourth combined re-review, merged 8fabd04a, 4 Dec 2026)
 The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/spec.md) except m1 (→ the late-timer guard, after F62's staging log; F62 didn't take it) and C3/C4.
