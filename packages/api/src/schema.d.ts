@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.37) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.38) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -1308,7 +1308,7 @@ export interface paths {
         };
         /**
          * Lists for Home tabs (A2)
-         * @description live = LIVE, PAUSED (oldest start first); upcoming = SCHEDULED (soonest start first); results = CLOSED, AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (newest start first: every final status). A postponed drop stays SCHEDULED with its new start and `postponedFromStartAt` (B25, 0.13.32), so it stays among the upcoming ones. POSTPONED is no longer produced (0.13.34, B25a: no funding gate); an old drop the gate stopped keeps it and is listed in results. DRAFT drops are never listed. Pages of 20; pass `nextCursor` back as `cursor` with the same `status`. The bearer token is optional: with a valid one, every item carries `isRegistered` (a private answer); without one the answer is shared and may be up to 5 s old (see the `Cache-Control` rule; take "joined" from `GET /me/drops`).
+         * @description live = LIVE, PAUSED (oldest start first); upcoming = SCHEDULED (soonest start first); results = CLOSED, AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (newest start first: every final status). A postponed drop stays SCHEDULED with its new start and `postponedFromStartAt` (B25, 0.13.32), so it stays among the upcoming ones. POSTPONED is no longer produced (0.13.34, B25a: no funding gate); an old drop the gate stopped keeps it and is listed in results. DRAFT drops are never listed. Pages of 20; pass `nextCursor` back as `cursor` with the same `status`. The bearer token is optional: with a valid one, every item carries `isRegistered` (a private answer); without one the answer is shared and may be up to 5 s old (about a second after an admin's or the engine's change to a drop: publish, postpone, cancel, pause, resume, start, close; see the `Cache-Control` rule). Take "joined" from `GET /me/drops`.
          */
         get: {
             parameters: {
@@ -1380,7 +1380,7 @@ export interface paths {
         };
         /**
          * The drop a code names (links into the app, typing a code)
-         * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-` (`DR-7K2Q9`, `dr-7k2q9`, `7K2Q9` and `DR7K2Q9` name the same drop); Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching: without one the answer is shared and may be up to 5 s old). Anything else in the path (another length, U, a space or other punctuation) isn't a code: 404, never 422, and answered without a database read. Paths are logged: send what was typed only once it reads as a code (normalise it first), never other typed text such as a phone number; the ingress logs a path that isn't code-shaped as `/v1/drops/by-code/-`. Every link into the app uses `<webHost>/drop?code=<code>` (a share link opens the share page first, `GET /share/{code}`, which sends people there).
+         * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-` (`DR-7K2Q9`, `dr-7k2q9`, `7K2Q9` and `DR7K2Q9` name the same drop); Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching: without one the answer is shared and may be up to 5 s old, about a second after an admin's or the engine's change to the drop). Anything else in the path (another length, U, a space or other punctuation) isn't a code: 404, never 422, and answered without a database read. Paths are logged: send what was typed only once it reads as a code (normalise it first), never other typed text such as a phone number; the ingress logs a path that isn't code-shaped as `/v1/drops/by-code/-`. Every link into the app uses `<webHost>/drop?code=<code>` (a share link opens the share page first, `GET /share/{code}`, which sends people there).
          */
         get: {
             parameters: {
@@ -1451,7 +1451,7 @@ export interface paths {
         };
         /**
          * Drop detail with product, ladder, phases and rules (A3)
-         * @description The bearer token is optional; with a valid one the body carries `isRegistered` (a private answer). Without one the answer is shared and may be up to 5 s old (see the `Cache-Control` rule): its counts, `status`, `joinOpen`, `startAt` and a LIVE drop's `deadlineAt` included (a join and every bid are decided by the server's clock; in the live room count down from the socket). Take "joined" from `GET /me/drops`, or `GET /drops/{dropId}/me` on the drop's own screens.
+         * @description The bearer token is optional; with a valid one the body carries `isRegistered` (a private answer). Without one the answer is shared and may be up to 5 s old (see the `Cache-Control` rule): its counts, a LIVE drop's `deadlineAt`, a `joinOpen` that turns with time, a prize's end and the winner's handle included (a join and every bid are decided by the server's clock; in the live room count down from the socket). An admin's or the engine's change to the drop (publish, postpone, cancel, pause, resume, start, close) ends the shared copy within about a second (up to 5 s while the server can't hear such changes), so its `status`, `startAt` and `postponedFromStartAt` don't lag a change by more than that. Take "joined" from `GET /me/drops`, or `GET /drops/{dropId}/me` on the drop's own screens.
          */
         get: {
             parameters: {
