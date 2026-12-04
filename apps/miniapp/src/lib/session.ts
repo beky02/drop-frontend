@@ -163,6 +163,12 @@ export const SESSION_TIMING = {
  * RATE_LIMIT_MAX_WAIT_S (the app's rule for every write, `rateLimitDelayMs` / `busyDelayMs`).
  */
 const RETRY_NOT_USED_WAITS = 2;
+/**
+ * The last moment after the first send that a lost answer's resend may start (F72, F12h review C2): the server's 30 s
+ * retry window counts from its rotation, which comes after the first send, and 2 s are left for the trip. A resend that
+ * would go later isn't sent: a 429 stays "not used" (it proved the token unused), a 503 is lost (sign in again).
+ */
+const RETRY_SEND_BY_MS = 28_000;
 
 /**
  * Inside telebirr (`insideTelebirr`), the session asks telebirr by itself at most `max` times in `windowMs` (by
@@ -386,6 +392,8 @@ export function createSession(options: SessionOptions): Session {
   let relaunching: Promise<void> | null = null;
   /** The launch refresh out now, and whether its login logged out in another tab meanwhile (review SEC3). */
   let launching: { login: string; loggedOut: boolean } | null = null;
+  /** Every login another tab logged out of while this page lived: never launched or adopted here (F72, F12h SEC-N2). */
+  const loggedOut = new Set<string>();
   let refreshing: Promise<string | null> | null = null;
 
   /**
@@ -704,6 +712,7 @@ export function createSession(options: SessionOptions): Session {
    * meanwhile stops it, with the first loss: "not used" only ever says the token is unused).
    */
   async function refreshWithRetry(token: string, still: () => boolean): Promise<RefreshAnswer> {
+    const firstSentAt = performance.now();
     const first = await refreshOnce(token);
     if (first.kind !== "lost" || !still()) return first;
     // Still offline after the wait: the retry isn't sent (it couldn't land); the first loss stands.
@@ -714,6 +723,7 @@ export function createSession(options: SessionOptions): Session {
       const busy = new ApiError(answer.problem);
       const delay = rateLimitDelayMs(busy) ?? busyDelayMs(busy);
       if (delay === null) break; // longer than the app waits: never sent before the server's time (review C2)
+      if (performance.now() - firstSentAt + delay >= RETRY_SEND_BY_MS) break; // past the window (F72, F12h C2)
       await sleep(delay);
       if (!still()) return first;
       answer = await refreshOnce(token);
@@ -812,6 +822,9 @@ export function createSession(options: SessionOptions): Session {
       if (tokens !== null) return;
       const kept = readKept();
       if (!kept) return signedOut(); // another tab's launch spent it, or logged out meanwhile
+      // A login logged out in another tab while this waited, re-kept by a third that hadn't heard yet: never launched
+      // (F72, F12h SEC-N2). Nothing is sent; the slot is left (its family is revoked, so it fails closed elsewhere).
+      if (loggedOut.has(kept.login)) return signedOut();
       writeKept(null); // spent from the moment it is sent
       const run = { login: kept.login, loggedOut: false };
       launching = run;
@@ -867,6 +880,7 @@ export function createSession(options: SessionOptions): Session {
   channel?.subscribe((message) => {
     const said = message as Partial<SessionMessage> | null;
     if (said?.type !== "logout" || typeof said.login !== "string") return;
+    loggedOut.add(said.login); // a launch still waiting for the lock refuses it (F72, F12h SEC-N2)
     if (launching?.login === said.login) launching.loggedOut = true; // its answer is let go of (review SEC3)
     if (login !== null && said.login === login && tokens) sessionOver();
   });
@@ -967,8 +981,11 @@ export function createSession(options: SessionOptions): Session {
           // A spent token too: `/auth/logout` ends its whole family, which a refresh with a lost answer may have rotated
           // (review SEC4, as signOut does); it is never sent to `/auth/refresh` again.
           const replaced = tokens ? newestRefreshToken(tokens) : null;
+          const replacedLogin = tokens ? login : null;
           adopt(session, "new", keeping() ? { as: newLogin() } : null);
           if (replaced) void revoke(replaced);
+          // That login's other tabs sign out now, as after a log out (F72, F12h SEC-N1).
+          if (replacedLogin !== null) channel?.post({ type: "logout", login: replacedLogin });
         }),
       );
     },
