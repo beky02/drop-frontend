@@ -1,0 +1,74 @@
+F75's evidence: one tab on Vercel staging, 4 Dec 2026, the page loaded at 19:58:44.874Z (UTC).
+API host: the staging API on Render. Ids are shown as {id}, codes as {code}, and query values are dropped (only their names are kept).
+Statuses: 58 × 200 (reads), 20 × 201 (the bids, POST /v1/drops/{id}/bids). None failed.
+Format: start time (UTC), duration, path.
+
+19:58:45.027 141ms /v1/me
+19:58:45.027 2ms /v1/config
+19:58:45.027 129ms /v1/drops/by-code/{code}
+19:58:45.163 130ms /v1/live/ticket
+20:05:00.139 324ms /v1/drops/{id}
+20:05:00.139 324ms /v1/config
+20:05:00.469 468ms /v1/auth/refresh
+20:05:00.938 143ms /v1/wallet
+20:05:00.938 141ms /v1/drops/{id}/me
+20:05:00.938 191ms /v1/me
+20:05:23.958 309ms /v1/drops/{id}/bids   (POST, bid 1 of 10 in the A20; bids 2–10 at 20:07:07–20:07:59)
+20:09:23.938 648ms /v1/me/drops?tab
+20:09:23.938 183ms /v1/drops?status
+20:09:30.068 274ms /v1/wallet
+20:09:30.069 156ms /v1/me/drops?tab
+20:09:30.069 274ms /v1/me
+20:09:30.069 148ms /v1/drops?status
+20:09:30.346 137ms /v1/wallet
+20:09:33.012 130ms /v1/winners
+20:09:33.014 253ms /v1/live/ticket
+20:09:37.810 209ms /v1/drops/by-code/{code}
+20:09:38.024 140ms /v1/wallet
+20:09:59.621 138ms /v1/drops/{id}
+20:10:11.687 251ms /v1/drops/{id}/me
+20:10:11.688 132ms /v1/config
+20:10:11.688 141ms /v1/wallet
+20:10:13.676 286ms /v1/drops/{id}/bids   (POST, bid 1 of 10 in the A17; bids 2–10 at 20:11:21–20:12:32)
+20:14:30.046 1286ms /v1/wallet
+20:14:30.046 1286ms /v1/me
+20:14:30.047 1086ms /v1/me/drops?tab
+20:14:30.047 1086ms /v1/drops/{id}
+20:14:32.952 504ms /v1/drops?status
+20:14:32.952 504ms /v1/drops?status
+20:14:33.457 827ms /v1/me/drops?tab
+20:14:46.722 485ms /v1/me
+20:14:46.723 586ms /v1/drops/{id}/me
+20:14:46.723 580ms /v1/wallet
+20:18:29.763 640ms /v1/drops/{id}/result
+20:18:29.763 193ms /v1/drops/{id}
+20:18:30.408 151ms /v1/me
+20:18:30.408 149ms /v1/drops/{id}/bids?limit&order
+20:18:30.408 149ms /v1/config
+20:19:20.289 384ms /v1/me/drops?tab
+20:19:20.289 370ms /v1/drops?status
+20:19:20.289 432ms /v1/drops?status
+20:19:20.304 358ms /v1/live/ticket
+20:19:22.565 141ms /v1/wallet
+20:19:24.198 188ms /v1/drops/by-code/{code}
+20:19:24.387 295ms /v1/drops/{id}/result
+20:19:24.684 165ms /v1/drops/{id}/bids?limit&order
+20:19:29.979 292ms /v1/drops/{id}/me
+20:19:29.979 537ms /v1/drops/{id}/bids?limit&order
+20:19:29.979 193ms /v1/drops/{id}/result
+20:19:42.433 232ms /v1/winners
+20:19:45.363 152ms /v1/drops/by-code/{code}
+20:19:45.516 369ms /v1/drops/{id}/result
+20:19:45.889 133ms /v1/drops/{id}/bids?limit&order
+20:19:48.840 296ms /v1/drops/{id}/me
+20:19:48.840 331ms /v1/drops/{id}/bids?limit&order
+20:19:48.840 177ms /v1/drops/{id}/result
+
+The live log for the same page (F62, ?livelog=1):
+19:58:45.293 ticket status=200 · 19:58:45.646 open · 20:05:55.704 hidden · 20:06:19.327 visible
+20:09:31.207 close cause="done" livedMs=645561 (left the A20 room) · 20:09:33.407 ticket 200 · 20:09:33.853 open
+20:09:43.832 hidden · 20:10:07.919 visible · pongs over 1 s: 20:10:53 1308, 20:11:14 2859, 20:11:21 1032, 20:15:52 2273,
+20:15:53 1305, 20:16:00 2739, 20:17:07 1092 · 20:18:30.918 close cause="done" livedMs=537065 (the A17 ended)
+20:19:20.820 ticket 200 · 20:19:21.333 open · 20:19:21.833 close cause="done" livedMs=500 (Home's live card)
+No visibility, online or offline entry between 20:10:07 and 20:18:30, so the 20:14:30 and 20:14:46 bursts weren't a
+return to the page.
