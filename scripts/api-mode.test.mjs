@@ -388,11 +388,35 @@ describe("checkApiMode --release (F12e review SEC2)", () => {
     "http://localhost:8001/v1",
     "http://[::1]:8000/v1",
     "https://localhost/v1",
+    // Every spelling of this machine, and a base not ending in /v1 (F72, F56 review SEC4).
+    "http://127.0.0.2:8000/v1",
+    "http://127.1.2.3/api",
+    "http://0.0.0.0:8000/v1",
+    "http://[0:0:0:0:0:0:0:1]:8000/v1",
+    "http://[::ffff:127.0.0.1]:8000/v1",
+    "http://LOCALHOST:8000/v1",
+    "http://localhost.:8000/v1",
+    "http://localhost:8000/",
+    "http://127.0.0.1:8000",
   ])("a release check fails on any base on this machine: %s (F56; F12e SEC1-N1)", (base) => {
     const local = { "out/_next/static/chunks/api.js": `var b="${base}";` };
     expect(
       checkApiMode(app({ ...CLEAN, ...local }), "live", portsFor(), { release: true }),
     ).toEqual([expect.stringContaining("out/_next/static/chunks/api.js: the API base is")]);
+  });
+});
+
+describe("checkApiMode --release: what isn't this machine (F72, F56 review SEC4)", () => {
+  it.each([
+    "https://api.drop.et/v1",
+    "http://localhostfoo.example/v1",
+    "http://localhost.evil.example/v1",
+    "http://127.0.0.1.nip.io/v1",
+  ])("%s passes", (base) => {
+    const shipped = { "out/_next/static/chunks/api.js": `var b="${base}";` };
+    expect(
+      checkApiMode(app({ ...CLEAN, ...shipped }), "live", portsFor(), { release: true }),
+    ).toEqual([]);
   });
 });
 

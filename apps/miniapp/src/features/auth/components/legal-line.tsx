@@ -35,7 +35,11 @@ export function LegalLine({ api, linksOnly = false }: { api: ApiClient; linksOnl
       {linksOnly ? null : <>{t("legal")} </>}
       {/* The two links stay together: a line that wraps breaks before them, never between them. */}
       <span className="whitespace-nowrap">
-        {link(config.consent.termsUrl[locale], t("terms"))} <span aria-hidden="true">·</span>{" "}
+        {/* The "·" keeps the links' 48 px boxes apart (each reaches 8 px past its word; F72, F70b D1). */}
+        {link(config.consent.termsUrl[locale], t("terms"))}{" "}
+        <span aria-hidden="true" className="mx-s-2">
+          ·
+        </span>{" "}
         {link(config.consent.privacyUrl[locale], t("privacy"))}
       </span>
     </p>

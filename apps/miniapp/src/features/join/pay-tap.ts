@@ -6,16 +6,18 @@
  */
 export const DOUBLE_TAP_MS = 400;
 
+/** When Pay was tapped, on the monotonic clock: the wall clock can jump back (a network time fix; F72, F12h m2). */
 let payTappedAt: number | null = null;
 
 /** Detail's Pay, at the tap. */
 export function markPayTap(): void {
-  payTappedAt = Date.now();
+  payTappedAt = performance.now();
 }
 
-/** What is left of the window, in ms: 0 when it has passed or there was no Pay tap. */
+/** What is left of the window, in ms: 0 when it has passed or there was no Pay tap; never more than the window. */
 export function doubleTapLeft(): number {
-  return payTappedAt === null ? 0 : Math.max(0, payTappedAt + DOUBLE_TAP_MS - Date.now());
+  if (payTappedAt === null) return 0;
+  return Math.min(DOUBLE_TAP_MS, Math.max(0, payTappedAt + DOUBLE_TAP_MS - performance.now()));
 }
 
 /** Tests only: no Pay tap behind the next screen. */

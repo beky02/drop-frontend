@@ -1,6 +1,7 @@
 // F33 AC 2: A2 on the app's wiring against the shared mock — what is sent, where the number goes, and each 429's wait.
 import { OWN_PHONE } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
+import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
@@ -41,7 +42,11 @@ function longTimers() {
       ms?: number,
       ...rest: unknown[]
     ) => {
-      if ((ms ?? 0) > 60_000 && !new Error().stack?.includes("@tanstack/query-core"))
+      // TanStack's cache collection (its `removable` module, the gcTime) only: a TanStack retry's sleep counts (F72, Q1).
+      if (
+        (ms ?? 0) > 60_000 &&
+        !/query-core\/build\/[^/]+\/removable\./.test(new Error().stack ?? "")
+      )
         seen.push(ms ?? 0);
       return real(run, ms, ...rest);
     }) as typeof setTimeout);
@@ -74,6 +79,38 @@ const send = () => screen.getByRole("button", { name: /Send code/ });
 const requests = () => mock.log.filter((entry) => entry.op === "POST /auth/otp/request");
 /** The number's line (its example's no-break spaces read as spaces by Testing Library's normaliser). */
 const BAD = "Enter 9 digits starting with 9 or 7, for example 911 234 142.";
+
+// F72 (F12h review Q1): the watcher misses only TanStack's cache collection, never a TanStack retry's long sleep (a
+// resend added as a mutation `retry` with a long Retry-After would be one).
+describe("longTimers itself", () => {
+  it("sees a TanStack retry's sleep over a minute; skips only the cache collection", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: 300_000 } } });
+    const timers = longTimers();
+    try {
+      let calls = 0;
+      void client
+        .getMutationCache()
+        .build(client, {
+          mutationFn: async () => {
+            calls += 1;
+            if (calls === 1) throw new Error("busy");
+            return "ok";
+          },
+          retry: 1,
+          retryDelay: 120_000,
+        })
+        .execute(undefined)
+        .catch(() => undefined);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(timers.seen).toContain(120_000);
+      await client.prefetchQuery({ queryKey: ["unwatched"], queryFn: () => 1 }); // no observer: collected after gcTime
+      expect(timers.seen).not.toContain(300_000);
+    } finally {
+      timers.stop();
+      client.clear();
+    }
+  });
+});
 
 describe("A2 (F33 AC 2)", () => {
   it("sends the number in the body only — never the URL — keeps the code's times in the tab, and goes to A3", async () => {

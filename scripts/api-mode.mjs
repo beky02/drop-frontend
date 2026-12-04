@@ -69,9 +69,18 @@ export const MOCK_MARKERS = [
 /** The contract's local server: the API base of a build that doesn't set NEXT_PUBLIC_API_BASE_URL (src/lib/api.ts). */
 export const LOCAL_API_BASE = "http://localhost:8000/v1";
 const THIS_MACHINE = new Set(["localhost", "127.0.0.1", "[::1]"]);
-/** An API base on this machine as a build inlines it (`http://localhost:8000/v1`, `http://127.0.0.1:8001/v1`, …). */
+/**
+ * This machine as a URL can spell it (F72, F56 review SEC4): `localhost` in any case and with a trailing dot, all of
+ * 127/8, 0.0.0.0, `[::1]` and its long forms, and `[::ffff:127.x.y.z]`.
+ */
+const LOOPBACK_HOST = String.raw`(?:localhost\.?|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[(?:0{0,4}:){2,7}0{0,3}1\]|\[::ffff:127(?:\.\d{1,3}){3}\])`;
+/**
+ * An API base on this machine as a build inlines it (`http://localhost:8000/v1`, `http://127.0.0.2:8001/api`, …), whatever
+ * its path: the host and port, then a path, a quote or the end, so `localhost.example` or `127.0.0.1.nip.io` isn't one.
+ */
 const LOOPBACK_API_BASE = new RegExp(
-  String.raw`https?://(?:${[...THIS_MACHINE].map((host) => host.replace(/[.[\]]/g, "\\$&")).join("|")})(?::\d{1,5})?/v1\b`,
+  String.raw`https?://${LOOPBACK_HOST}(?::\d{1,5})?(?=[/"'\x60\s]|$)`,
+  "i",
 );
 
 /**

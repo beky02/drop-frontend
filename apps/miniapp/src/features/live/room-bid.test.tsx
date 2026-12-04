@@ -316,11 +316,13 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
           }),
         );
       });
-      await run(500); // the user leaves the room inside the wait: Home's header chip mounts
+      // The user leaves the room inside the `you`'s wait (both waits from YOU_WAIT_MS, so the test stays inside it if the
+      // wait shortens: F72, F12h review Q5): Home's header chip mounts.
+      await run(YOU_WAIT_MS / 2);
       const from = room.mock.log.length;
       page = "chip";
       room.remount();
-      await run(300);
+      await run(YOU_WAIT_MS * 0.3);
       expect(room.mock.log.slice(from).filter((entry) => entry.op === "GET /wallet")).toHaveLength(
         1,
       );

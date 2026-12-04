@@ -19,7 +19,9 @@ const keys = {
  * The wallet's lifetime outside drops (F57b, the owner's stance: 5 min). The user's own joins, bids and top-ups invalidate
  * it with their answers; inside a drop the socket's `you` carries the balance, and a followed drop's cancel or postpone
  * reads it. Money the app isn't watching (a refund for a drop it doesn't follow, a demo credit) comes with a notice:
- * the bell's count changing reads it again (`useShellAccount`, review M1), so it shows within the bell's 60 s.
+ * the bell's count changing reads it again (`useShellAccount`, review M1). Since F64 the bell has no interval (contract
+ * B31): such a credit shows when the user comes back to the app, after their own action, or when a screen mounts past
+ * this lifetime (F72, F12h MN1). It errs low (only credits arrive this way), and the money also comes by SMS.
  */
 export const WALLET_STALE_MS = 5 * 60_000;
 

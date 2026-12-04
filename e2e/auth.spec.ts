@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import {
   AUTH_STATES,
@@ -14,7 +15,18 @@ import {
 } from "./auth";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
-import { LOCALES, MESSAGES, presetLocale } from "./routes";
+import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
+
+/** The legal line's two links: their 48 px tap boxes meet without overlapping around the "·" (F72, F70b D1). */
+async function legalLinksApart(page: Page, locale: Locale) {
+  const copy = MESSAGES[locale].auth;
+  const terms = await page.getByRole("link", { name: copy.terms, exact: true }).boundingBox();
+  const privacy = await page.getByRole("link", { name: copy.privacy, exact: true }).boundingBox();
+  expect(terms).not.toBeNull();
+  expect(privacy).not.toBeNull();
+  expect(terms!.height).toBeGreaterThanOrEqual(48);
+  expect(terms!.x + terms!.width).toBeLessThanOrEqual(privacy!.x + 0.5);
+}
 
 // F33a in a mock build (the static project serves one): A1 for someone signed out, the protected routes' way to it,
 // and Log out.
@@ -67,6 +79,7 @@ for (const locale of LOCALES) {
         await checkScreen(page, testInfo, { name: `auth-${state}`, locale });
         // The legal line in full (F70b: only sign up's is links only).
         await expect(page.getByText(MESSAGES[locale].auth.legal)).toBeVisible();
+        await legalLinksApart(page, locale);
       });
     }
   });
@@ -86,6 +99,7 @@ for (const locale of LOCALES) {
           ownPhone: `+251${NEW_NUMBER}`,
         });
         await expect(page.getByText(MESSAGES[locale].auth.legal)).toBeVisible(); // in full (F70b)
+        await legalLinksApart(page, locale);
       });
     }
     for (const state of CODE_STATES) {
@@ -104,6 +118,7 @@ for (const locale of LOCALES) {
         await expect(page.getByRole("link", { name: copy.terms, exact: true })).toBeVisible();
         await expect(page.getByRole("link", { name: copy.privacy, exact: true })).toBeVisible();
         await expect(page.getByText(copy.legal)).toHaveCount(0);
+        await legalLinksApart(page, locale);
       });
     }
   });

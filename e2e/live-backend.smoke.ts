@@ -17,6 +17,7 @@ import { SMOKE_ORIGIN } from "../playwright.smoke.config";
 import { MESSAGES } from "./routes";
 import { isLocalBackend } from "./local-backend";
 import { devCaPath, untrustable } from "./smoke-dev-ca.setup";
+import { KEPT_STORAGE_KEY, SESSION_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 
 // F25's real-backend smoke (`pnpm smoke`, README § "Real-backend smoke"): the mini-app's live build against
 // drop-backend running locally (contract 0.13.27 or later since F45's inbox rows, seeded with `make seed`). It proves the
@@ -104,13 +105,14 @@ async function signedIn(
 ) {
   const login = `smoke-${randomUUID()}`;
   await page.addInitScript(
-    ({ copy, kept }) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", copy);
-        window.localStorage.setItem("drop.refresh", kept);
+    ({ copy, kept, keys }) => {
+      if (!window.sessionStorage.getItem(keys.session)) {
+        window.sessionStorage.setItem(keys.session, copy);
+        window.localStorage.setItem(keys.kept, kept);
       }
     },
     {
+      keys: { session: SESSION_STORAGE_KEY, kept: KEPT_STORAGE_KEY }, // the app's own (F72, F12h review Q3)
       copy: JSON.stringify({ accessToken: session.accessToken, consentRequired: false, login }),
       kept: JSON.stringify({ refreshToken: session.refreshToken, login }),
     },
