@@ -72,6 +72,8 @@ No app race found. The triager's other notes (one heavy run at a time; the Docke
 | lean gate (main merged: F68, F61, F69) | PASS: check (after Prettier on four files), build, size, mock build, 260 e2e (api-calls, acceptance, connection-screens, claim, wait-room, detail, back, auth, live-demo) | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, `npx playwright test --project=static …` |
 | size-limit | PASS: the largest `/drop/live` 288.48 kB (main: 288.12 kB, +0.36 kB; limit 290) | `pnpm size` |
 | the call budget | "e-hidden-home" 0; every other row as before | `e2e/api-calls.spec.ts` |
+| **final `pnpm verify`** (main merged: F70's board, F69's task skill) | **PASS**: unit and check green; e2e 1,037 static + 106 live + 2 dev passed, none flaky; the largest route 288.56 kB (limit 290) | `caffeinate -i pnpm verify` under final-verify.lock (owner file written) |
+| **smoke** (relevant: the live client) | **PASS**: 42 passed, 1 skipped (F32b: the seed's award already claimed, as in F57c's and F66a's runs), on AC | `caffeinate -i pnpm smoke` under smoke.lock, DROP_PORT_BASE=4173 |
 
 ## Review findings
 | id | reviewer | severity | summary | decision |
@@ -118,3 +120,26 @@ None new (L1 reuses F66a's dimmed digits; touches_ui false).
   network come back together. If a WebView ever shows an error page after the `online` reload, that is an app task.
 - A frozen WebView's overdue timers (D1): F62's log first.
 - L3 and L5 (above): follow-ups.
+
+## What changed
+- Home's return under 30 s costs no call: the live client already kept a quiet socket through a hide (pinned in a new
+  jsdom test); the e2e's ticket was its unanswered `sub`. When the ping cadence quickens, the stale and replace timers
+  now shrink at once (review L1).
+- A drop that isn't final lives 60 s (a final one forever); the socket's start, postpone, pause, resume, close and cancel,
+  and a list or My drops showing another start or status, mark the drop's own read stale — nothing read, nothing written.
+- The waiting room dims its countdown on a quiet socket, as Detail does (L1 of F66a).
+- The flaky tests: the sign-in tests' long waits jump the clock and watch for any long timer the app sets; the acceptance
+  journey runs a short test drop (1.4 min for both locales); the 4409 test and the claim offline state wait on state.
+
+## Deviations from the design
+None (no screen changes).
+
+## Contract requests
+None (request 025, drop-backend dropping its shared copy on an admin change, already raised by F64).
+
+## Follow-ups
+- L3: a `GET /drops/{id}` in flight when a lifecycle message comes clears the stale mark with its older answer: re-mark
+  once that read settles.
+- L5: a resync's snapshot or lobby showing a new status calls no `onLifecycle`: compare before and after.
+- F62: its staging log shows whether a frozen WebView replaces sockets on return; a late-timer guard is its follow-up if so.
+- For the PM (the flake-triager): one heavy run at a time; the Docker stack costs ~2 cores idle; AC power for verifies.
