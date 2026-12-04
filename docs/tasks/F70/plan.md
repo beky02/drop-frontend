@@ -38,8 +38,9 @@ small refactors: one `useOnline`, `maskedOwn` in core-ts, one mock preset consta
 - `features/auth/signup-screen.tsx`: `<LegalLine api={api} />` after the `CheckCard`.
 - `config/fallback.ts`: the legal URLs; `features/me/safe-https.ts`: same-origin paths.
 - `lib/session.ts`: `SessionOptions.channel?: SessionChannel | null` (`post`, `subscribe`); `signOut` posts the logout;
-  the subscription signs a kept session of that login out; `notBefore` from a "not used" launch; `retry()` waits for it;
-  `signIn` under `lock`, returning the tracked promise.
+  the subscription signs a kept session of that login out (and lets a launch of that login go, review SEC3);
+  `relaunchAt` from a "not used" launch; `retry()` waits for it (not `inFlight`: nothing else waits, review Q3);
+  `signIn` under `lock`, returning the tracked promise; the screens await it (review Q2).
 - `lib/api.ts`: `channel` (default `browserChannel()`, null without `BroadcastChannel`) passed to the session;
   `MOCK_TELEBIRR_KEY` imported. `src/test/app.ts`: `bootApp({ channel })`, null by default.
 - Refactors as D6.
@@ -50,19 +51,23 @@ small refactors: one `useOnline`, `maskedOwn` in core-ts, one mock preset consta
 | V2AuthProfile (A4) | `/signup` | default, taken, invalid, ticked (the links under the checkbox) | e2e auth.spec's sign-up states (existing) | `signup-*-{en,am}` |
 
 ## Files
-- `apps/miniapp/src/features/auth/signup-screen.tsx` (+ its test): the links.
+- `apps/miniapp/src/features/auth/signup-screen.tsx` (+ its test): the links; awaits the sign-in (Q2).
+- `apps/miniapp/src/features/auth/code-screen.tsx` (+ its test): awaits the sign-in (Q2).
 - `apps/miniapp/src/config/fallback.ts` (+ a test): the URLs.
 - `apps/miniapp/src/lib/session.ts`, `session.test.ts`: D3, D4, D5.
 - `apps/miniapp/src/lib/use-online.ts` (new); `packages/core-ts/src/phone.ts` (+ test, index export).
 - `e2e/auth-stay.spec.ts`: a log out in one page ends the other page's session (the real `BroadcastChannel`).
 - **Outside `owns`** (each needed by an item):
-  - `features/me/safe-https.ts` (+ test): D2's same-origin path;
+  - `features/me/safe-https.ts` → `lib/safe-link.ts` (`safeLinkHref`, + test; review Q7): D2's same-origin path; its
+    callers `features/me/me-screen.tsx` (+ `me.test.tsx`, which waits for `/config`'s link) and `auth/components/legal-line.tsx`;
   - `lib/api.ts`: the channel (D3), the preset constant (D6);
   - `lib/mocks.ts`, `lib/mock-preset.ts` (new): the constant;
   - `src/test/app.ts`: `bootApp`'s channel;
   - `features/home/home-screen.tsx`, `features/drops/drops-screen.tsx`, `features/wait/wait-offline.tsx`
     (+ `wait-screen.tsx`'s import): the shared `useOnline`;
-  - `features/claim/status-screen.tsx`, `own-number.ts` and its test (removed): `maskedOwn` moved.
+  - `features/claim/status-screen.tsx`, `own-number.ts` and its test (removed): `maskedOwn` moved; `claim.test.tsx`
+    pins the number on one line (Q5);
+  - `e2e/legal.spec.ts`: its header comment (S2).
 - `docs/tasks/F70/**`.
 
 ## Acceptance criteria → tests

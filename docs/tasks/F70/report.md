@@ -52,12 +52,59 @@
 | `safe-https.test.ts` "//evil…", "/\evil…", "/\t/evil…" | the origin check dropped | red, 3 |
 | `fallback.test.ts` "are this host's /legal pages", `safe-https` same-origin paths | before the change | red |
 | core-ts `maskOwnMsisdn` (8) and the index's export list | before it existed | red |
+| **review fixes** | | |
+| Q1: "during a launch refresh…" now pins the revoked token (`mock-refresh-2`) | `replaced` read after `adopt` (it would revoke the new sign-in) | red, 3 |
+| SEC2: "a launch that queued behind a sign-in in this tab never touches the sign-in's token" | no early return under the lock | red |
+| SEC3: "a tab whose launch refresh is out when that login logs out…" | `run.loggedOut` ignored | red |
+| SEC4: "a phone sign-in after a lost refresh answer revokes the spent token's family too" | `!refreshSpent` kept | red |
+| Q3: "429/503…": `pending()` null and `getToken()` at once during the wait | the wait tracked | red, 2 |
+| SEC1: `safe-link.test.ts` "/.//evil…", "/%2e//evil…", "/legal/..//evil…" | before the fix | red, 3 |
+| Q2: code screen "busy until the sign-in lands; one that fails clears nothing", sign up "Create stays busy until the sign-in lands…" | `void session.signIn` (no await) | red, 2 |
+| Q5: claim G7's number with no-break spaces | both `noBreak`s removed (`ownNumber`'s and G7's own `keepTogether`; either alone keeps it, so only both turn it red) | red |
+| Q6: e2e "Log out in one page…" (nothing sent by the second page since the click) | the log out message not posted (mock rebuilt) | red (the second page stayed on Me) |
+
+## Screens
+| frame | state | am | en | matches? |
+|---|---|---|---|---|
+| V2AuthProfile (A4) | default | `e2e/screenshots/signup-default-am.png` | `signup-default-en.png` | yes, plus log in's legal line under the checkbox (the PM's call, D1) |
+| V2AuthProfile (A4) | taken | `signup-taken-am.png` | `signup-taken-en.png` | the same |
+| V2AuthProfile (A4) | invalid | `signup-invalid-am.png` | `signup-invalid-en.png` | the same |
+| V2AuthProfile (A4) | ticked | `signup-ticked-am.png` | `signup-ticked-en.png` | the same |
 
 ## Review findings
-(pending)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MAJOR | the sign-in-under-lock test counted logouts, never which token: revoking the new sign-in would pass | fixed in 0d2ee80b: the body pinned (`mock-refresh-2`); red with `replaced` read after `adopt` |
+| SEC1 | security | MINOR | dot segments (`/.//host`, `/%2e//host`, `/legal/..//host`) resolve to `//host` and passed the same-origin check | fixed in 3d71e9d6: a resolved path starting `//` is refused; tests red first |
+| SEC2 | security | MINOR | a launch refresh queued behind a sign-in in this tab spent the sign-in's kept token | fixed in 0d2ee80b: signed in already → the launch does nothing; test red first |
+| SEC3 | security | MINOR | a tab mid-launch ignored the logout message and could re-keep the logged-out login | fixed in 0d2ee80b: the launch notes its login; a logout of it lets the answer go (revoked), signed out, nothing kept; test red first |
+| SEC4 | security (quality's note) | MINOR | `signIn` didn't revoke a spent token it replaced | fixed in 0d2ee80b: revoked as `signOut` does (only to `/auth/logout`); test red first |
+| Q2 | quality (security's note) | MINOR | the screens didn't wait for the sign-in: no busy state during a lock wait, a rejection lost silently | fixed in ce23c54b: both await it in `onSuccess` (busy until it lands; a failure is the error line, nothing cleared); tests red first |
+| Q3 | quality (security's note) | MINOR | Try again's wait had no cap and blocked `getToken`/`pending()` the whole time | partly: the full server wait stays (the spec: "busy until the server's wait has passed"), but it is no longer `inFlight` (nothing else waits on it; double taps share it); test red first |
+| Q4 | quality (security's note) | MINOR | api.ts's comment said the channel opens only with a kept token; the session subscribes at boot where a token can be kept | fixed: the comment says when it opens (outside telebirr, with Web Locks) |
+| Q5 / S3 | quality, spec | MINOR | no test kept the own number on one line after the move | fixed: G7's text asserted with no-break spaces (red only with both `noBreak` guards removed) |
+| Q6 | quality | MINOR | the e2e relied on a 1 s timeout | fixed: default timeout, and nothing sent by the second page since the click |
+| Q7 | quality | MINOR | `safeHttps` no longer said what it does | fixed in 3d71e9d6: `safeLinkHref` in `src/lib/safe-link.ts` |
+| D1 | design-match | MINOR | the line sat ~26 px under the card, looser than the page's 14–16 px | fixed: the extra margin dropped (its 48 px links give the gap) |
+| S1 | spec | MINOR | no Screens section | fixed (above) |
+| S2 | spec | MINOR | legal.spec's header said sign up has no links | fixed |
+| S4 | spec | MINOR | plan drift (`notBefore`, files) | fixed in plan.md |
+
+Notes:
+- Security: F63 SEC3 also asked for `clear` under the lock; left out (a log out must be instant: plan Out of scope), and a
+  log out now reaches the other tabs at once (D3), which covers the tab that would have re-kept it (SEC3's fix).
+- Design: the line repeats the checkbox's "18+" meaning (the PM's call, no new copy); a copy without "18+ only." would
+  be a later copy decision. The consent-changed error line in Amharic isn't in the screen set (estimated to fit; D1's
+  8 px back helps).
+- Spec: running core-ts's tests directly in `packages/core-ts` fails while collecting (two vitest copies); through turbo,
+  as the gate runs them, they pass. Not this task's.
 
 ## Gaps
-(pending)
+- The cross-tab logout uses `BroadcastChannel` (Safari 15.4+, Chrome); without it the other tabs sign out at their next
+  request, as before. The telebirr WebView keeps no token, so there is no channel there.
+- Q3's long waits: a server `Retry-After` of a minute keeps Try again busy for a minute (the spec's rule), with no
+  countdown on the button.
 
 ## Follow-ups
-(pending)
+- A copy decision: sign up's legal line without its "18+ only." (it repeats the checkbox).
+- A `signup-consent-am` screen state, to see the consent-changed line's fit at 360 × 800.
