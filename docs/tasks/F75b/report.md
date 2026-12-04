@@ -120,9 +120,11 @@ Notes: My drops' live card re-read My drops at an end beside the live store's ow
 - Q7/L5/L6/L7: test `listSettled` on Home and Drops with a held list read; a disabled list isn't settled; the live-join
   row's `listSettled`; an end while followed, with the clock's exact text.
 - S2: a (k) variant that opens the room cold (Back to My drops, then Home): `GET /me/drops` ≤ 1.
-- S3: the three read-here copies into `use-read-here.ts`, with lane A (the waiting room is F75's).
+- S3: the three read-here copies into `use-read-here.ts`, with lane A (the waiting room is F75's): filed by the PM in
+  BACKLOG §4 (859d34dd), after F75 and F75b merge.
 - The Me smart button's My drops re-read when its drop ends (waits on F75's writer patching My drops rows).
-- Join's `writeJoinAnswer` onto F75's writer once it lands (plan D9).
+- Join's `writeJoinAnswer` onto F75's writer (`writeUserNumbers`) once it lands (plan D9): filed in BACKLOG §4
+  (859d34dd).
 - `/drop` at 289.95 kB: ~50 B under the gate before F75 merges.
 
 ## Contract requests
@@ -139,5 +141,5 @@ None.
 ## Deviations from the design
 - touches_ui: false, but an ended drop's card now leaves Live at once (before: after a list re-read): the server's word
   shown sooner, no new state or copy.
-- D6: My drops kept as two keys with one read (the review asked for one key).
+- D6: My drops kept as two keys with one read (the review asked for one key); accepted by the PM on 5 Dec 2026.
 

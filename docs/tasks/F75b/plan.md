@@ -52,7 +52,7 @@ is binding here; where it differs from the first plan, it wins.
   screens only.
 - **D6 My drops' two keys** (the review's "one key, not two"): kept as two keys with **one read**: the pages' first page
   is written into Home's key from the pages' own `queryFn` (`client.setQueryData`). A single key would make Home refetch
-  every page My drops loaded; listed as a deviation for the PM.
+  every page My drops loaded. **Accepted by the PM (5 Dec 2026):** two keys with one read; the budget proves the one read.
 - **D7 No REST read to confirm an end** (R5): Home's and Drops' cards and My drops' live-join row read no list on an end
   and **leave at once** (the event, an ended status or the drop's own cache; latched: a drop never un-ends), marking the
   lists for their next reader (review S1/Q2/L2); Your drops' row says "result coming" (review L1); My drops' live card
