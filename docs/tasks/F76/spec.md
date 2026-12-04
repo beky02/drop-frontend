@@ -31,10 +31,14 @@ each, with the bid button off for 1–2 s on 3G. At 10,000 players that's a reco
 against. Holding a socket costs the server what a visible viewer costs (designed for 20,000 a drop).
 
 ## Scope (the review's policy; tune the numbers in the plan with reasons)
-1. **While hidden:** keep the socket 5 min if a followed drop is LIVE or PAUSED or starts within 10 min, else 30 s. Ping
-   every 15 s while hidden; don't replace it for silence while hidden (nothing reconnects while hidden, `client.ts:668`).
-2. **On return:** ping at once, and replace the socket if no message arrives within 2 s (today 6–9 s). The existing
-   stale state keeps the bid button off until then.
+1. **While hidden:** keep the socket 5 min if a followed drop is LIVE or PAUSED or starts within 10 min, else 30 s, and
+   **`unsub` its drops when the page hides** (drop-backend's option: no fan-out while hidden, so no bandwidth, data or
+   battery spent on bids nobody sees); on return, `sub` again and the fresh snapshot covers what was missed, with no
+   ticket. No app ping while hidden: the server's protocol ping (uvicorn, every 20 s, answered by the browser's network
+   layer) keeps the line open and closes dead ones in 20–40 s. Don't replace the socket for silence while hidden
+   (`client.ts:668`). Keep hide/show sub traffic well under 1008 (30 messages in 10 s).
+2. **On return:** `sub` again and ping at once; replace the socket if no message arrives within **5 s** (drop-backend:
+   staging's pongs reached 2.9 s; today 6–9 s). The existing stale state keeps the bid button off until the snapshot.
 3. **After the last screen leaves:** keep the socket 60 s while visible (today 1 s), so navigation (room → result → lists →
    another room) reuses it and Home's cards don't fetch tickets right after a close.
 4. **When the server caused the failure** (1013, a ticket 503, no snapshot): full jitter with a 30 s cap; Retry-After is
@@ -44,10 +48,14 @@ against. Holding a socket costs the server what a visible viewer costs (designed
    suggests "Reconnect here" (a new client; the contract only forbids reconnecting automatically). **The owner's call**
    (copy); without it, leave 4409 as it is.
 
-## Needs from drop-backend (the PM asks)
-- The ingress idle timeout (nginx's default is 60 s; a hidden socket pinged every 15 s stays under it).
-- How dead sockets get cleaned up (a ping from the server?), and how 1013 treats a frozen WebView's socket.
-- Whether holding hidden sockets 5 min changes their 20,000-a-drop sizing.
+## From drop-backend (answered 4 Dec 2026)
+- Idle timeouts: production nginx `proxy_read_timeout`/`proxy_send_timeout` 60 s on `/v1/live`; staging (Render behind
+  Cloudflare) states none. The server's protocol ping every 20 s keeps both from firing.
+- Dead sockets: no pong within 20 s → the server closes it (20–40 s for a suspended app). A WebView that stays connected
+  but stops reading is closed with 1013 after 256 queued messages (~50 s at 5 bid messages a second); a session check about
+  every minute sends 4401 if the session ended.
+- Sizing: the caps are per gateway process (20,000 sockets, 5 per user). One held socket per player instead of a new one
+  per return keeps the count flat and cuts ticket churn; unsub-while-hidden removes the fan-out cost.
 
 ## Acceptance criteria
 1. Unit tests on the client's fake clock for each rule (1–5), each red on today's timings.
