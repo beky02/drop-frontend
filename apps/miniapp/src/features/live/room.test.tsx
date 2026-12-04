@@ -15,9 +15,13 @@ import { LIVE_TIMING } from "@drop/live";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TAP_LATCH_MS } from "@drop/ui";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { useDevicePrefs } from "../../state/device-prefs";
 import { useToasts } from "../../state/toasts";
 import { renderLiveRoom, serve } from "../../test/live-room";
+// The room loads phase 2's top-up sheet lazily: loaded here first, so the tap's import resolves at once (F73).
+import "./room-topup-sheet";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 
 const navigation = vi.hoisted(() => {
@@ -1183,31 +1187,53 @@ describe("live-room polish (F06f)", () => {
   });
 });
 
-describe("F73 — phase 2's room top-up brings its own copy (not in the room's page)", () => {
-  for (const [locale, button, title, pick] of [
-    ["en", /^Top up ETB \d+ to bid$/, "Top up with telebirr", "Choose an amount"],
-    ["am", /^ለመጫረት ETB \d+ ይሙሉ$/, "በtelebirr ይሙሉ", "መጠን ይምረጡ"],
+describe("F73 — the room's page copy is trimmed; phase 2's top-up sheet brings its own", () => {
+  it("the room's page carries `live`, `liveRoom` and, of `detail`, only `notFound`", () => {
+    expect(Object.keys(PAGE_MESSAGES.live)).toEqual(["live", "liveRoom", "detail"]);
+    expect(Object.keys(PAGE_MESSAGES.live.detail.en)).toEqual(["notFound"]);
+    expect(Object.keys(PAGE_MESSAGES.live.detail.am)).toEqual(["notFound"]);
+  });
+
+  /** An accessible name with its no-break spaces read as spaces. */
+  const named = (label: string) => (name: string) => name.replace(/ /g, " ") === label;
+  for (const [locale, button, title, pay, error] of [
+    [
+      "en",
+      "Top up ETB 50 to bid",
+      "Top up with telebirr",
+      "Pay ETB 50 with telebirr",
+      "We couldn't start the top-up. Please try again.",
+    ],
+    [
+      "am",
+      "ለመጫረት ETB 50 ይሙሉ",
+      "በtelebirr ይሙሉ",
+      "ETB 50 በtelebirr ይክፈሉ",
+      "ሙሌቱን መጀመር አልቻልንም። እባክዎ እንደገና ይሞክሩ።",
+    ],
   ] as const) {
-    it(`in ${locale}: the room's page has no top-up lines, yet the lazy sheet opens with them`, async () => {
+    it(`in ${locale}: the lazy sheet opens with its \`topup\` lines and shows a \`join\` one`, async () => {
       world();
       const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
       mock.db.config.flags.topup = true; // phase 2
-      mock.db.wallet.balanceSantim = 400; // short of the next ETB 10 fee
+      mock.db.wallet.balanceSantim = 400; // short of the next ETB 10 fee: the smallest chip, ETB 50
       serve(fake, DROP, [story.snapshot(3411, AT), story.you(3411, AT, { balanceSantim: 400 })]);
-      // The strict mount throws on a missing message: the page's copy alone can't show the sheet.
-      await open({ mock, locale });
+      // The strict mount throws on a missing message: the page's trimmed copy alone can't show the sheet.
+      await open({
+        mock,
+        locale,
+        // The order gets no answer: `join.topupError`.
+        delay: (path) =>
+          path === "/wallet/topups" ? Promise.reject(new TypeError("Failed to fetch")) : undefined,
+      });
       await run(3_000); // the refetch after the first snapshot
-      const topup = screen.getByRole("button", {
-        name: (name) => button.test(name.replace(/\u00a0/g, " ")),
-      });
-      fireEvent.click(topup);
-      await vi.waitFor(async () => {
-        await run(50);
-        expect(screen.getByRole("dialog", { name: title })).toBeInTheDocument();
-      });
-      expect(
-        within(screen.getByRole("dialog", { name: title })).getAllByText(pick).length,
-      ).toBeGreaterThan(0);
+      fireEvent.click(screen.getByRole("button", { name: named(button) }));
+      await run(50);
+      const sheet = screen.getByRole("dialog", { name: title }); // `topup.title`
+      await run(TAP_LATCH_MS);
+      fireEvent.click(within(sheet).getByRole("button", { name: named(pay) })); // `topup.pay`
+      await run(500);
+      expect(within(sheet).getByText(error)).toBeInTheDocument(); // `join.topupError`
     });
   }
 });

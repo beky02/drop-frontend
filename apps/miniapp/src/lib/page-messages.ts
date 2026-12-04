@@ -49,7 +49,9 @@ import { messages as welcome } from "@drop/i18n/messages/welcome";
 /**
  * Only `keys` of another screen's namespace, in both languages (F73): for a page that reads a line of it, so its payload
  * doesn't carry the rest. Typed as the whole namespace, as `inLocale` is: a key left out is a missing message, which the
- * strict test mounts and e2e/messages.spec.ts catch, as for a namespace left out.
+ * strict test mounts and e2e/messages.spec.ts catch. Unlike a namespace left out, a nested `<WithMessages>` can't fill
+ * it in: the merge keeps the parent's namespace whole (with-messages.tsx), so the page must list every key of it that
+ * its screen and anything the screen loads later read (F73 review Q3).
  */
 function only<T extends Record<string, unknown>>(
   namespace: Record<Locale, T>,
