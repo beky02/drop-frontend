@@ -16,7 +16,8 @@ Re-planned on 5 Dec after main widened the spec (the architecture review, bindin
   5 min, the wallet screen); live (cards not following ended drops; Detail/You're in show an end from the event's facts).
 - **Not here / deviations:** F75's single writer (no second one here; join's write stays until it lands); My drops kept
   as two keys with one read (D6); read-here copies and the Me smart button's end re-read (follow-ups); F76's socket rules.
-- Size: `/drop` 289.41 → see the gate (0.3 kB left before the rework); Home +0.69 kB.
+- Size (gate 290 kB): `/drop` 289.41 → 289.95, `/` 288.19 → 288.94, `/drop/live` 286.68 → 287.12 (every route +0.44:
+  the bell's rules and the read policies). Under the gate, 50 B left on `/drop`: a risk when F75 merges.
 
 ## Self-review
 - Server is right: no number shown before the server's; nothing patched from a local sum; the money-notice rule reads the
