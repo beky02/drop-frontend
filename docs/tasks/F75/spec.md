@@ -78,7 +78,7 @@ Config was read 4 times (each past its 5 min lifetime): within the rules, listed
 4. **Find the 20:14:30 and 20:14:46 bursts** (10 reads while sitting in a room with nothing on the socket; see the
    evidence) and remove their cause if it's here; if it's in F75b's files, hand it to lane B.
 5. `e2e/api-calls-live.spec.ts`: per-flow budgets, each red on today's code: the start (0 reads), 10 events in the room
-   (0), the close (≤ 1, after a delay), a result visited twice (≤ 3 in all), an ended drop reopened (0).
+   (0), the close (≤ 1 private + ≤ 1 token-less, after a delay), a result visited twice (≤ 3 in all), an ended drop reopened (0).
 6. Out: Home, the lists, me, wallet, config lifetimes (F75b). No contract change; if the close needs a field the socket
    doesn't carry (e.g. the player's own part), write it up with `/contract-request` and keep the one jittered read.
 
@@ -86,7 +86,7 @@ Config was read 4 times (each past its 5 min lifetime): within the rules, listed
 - **R1. Write the numbers, don't mark stale** (review §4.1). A `you` or a bid 201 writes wallet and drop/me into the cache
   (`setQueryData`, whole server values, the newest wins: a read requested before the last write must not overwrite it;
   write only into a wallet the cache already holds; never balance minus fee). Lifecycle facts are written without the
-  stale mark. The close leaves `/me` alone. **One writer, in `lib/live.tsx`**; F75b calls it. F57's "read here" holds
+  stale mark. The close leaves `/me` alone. **One writer** (`apps/miniapp/src/lib/user-numbers.ts`, `writeUserNumbers`: kept out of `lib/live.tsx` so `/drop` stays under its gate); F75b calls it. F57's "read here" holds
   because a write counts as an answer since the page opened.
 - **R2. Screens in the live flow read only when nothing is cached** (§4.2): `SOCKET_OWNED_READ` gets `refetchOnMount`
   "only without data"; the room's `/me` and config use it (`use-room-user.ts:44`, `room-screen.tsx:370`).
@@ -106,7 +106,9 @@ Config was read 4 times (each past its 5 min lifetime): within the rules, listed
 1. The budgets in 5 hold, each proven red then green.
 2. Every money number on screen still comes from an answer read since its page opened, a bid or join answer, or a `you`
    (F57; money-reviewer).
-3. Tonight's live flow replayed: no read at the start, none per event, ≤ 1 at each close.
+3. Tonight's live flow replayed: no read at the start, none per event, and at each close ≤ 1 private read (GET /result) + ≤ 1
+   token-less read (the lost view's latest bids), both after the random 0–10 s delay (the PM accepted D1 and D2, 5 Dec
+   2026); 0 once request 026 lands.
 4. `pnpm verify` green; the smoke (API, live, money); `/drop/live` stays under 290 kB.
 
 ## Notes
