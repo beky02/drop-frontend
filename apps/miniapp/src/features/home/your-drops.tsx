@@ -13,7 +13,7 @@ import { MiniDropCard } from "@drop/ui/kit";
 import { useId, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
-import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
+import { LiveClockText, listSettled, useFollowedDrop } from "../drops/live-clock";
 import { useOverdue, type ReadAt } from "../my-drops/use-overdue";
 import { useMyDrops, type HomeDeps } from "./home-data";
 import { SectionHeader } from "./section-header";
@@ -101,8 +101,17 @@ function RowCard({
 }
 
 /** A live row: follows its drop (sharing its DropCard's slot) for the clock and the user's fresh numbers (`you`). */
-function LiveRow({ row, readAt }: { row: Row; readAt: ReadAt | null }) {
-  const { ref, live, followed } = useFollowedDrop(row.dropId);
+function LiveRow({
+  row,
+  readAt,
+  listSettled,
+}: {
+  row: Row;
+  readAt: ReadAt | null;
+  listSettled: boolean;
+}) {
+  // No slot while My drops is read again because it was out of date, nor for a drop its cache says ended (F75b).
+  const { ref, live, followed } = useFollowedDrop(row.dropId, { listSettled });
   const overdue = useOverdue(row, live, followed, readAt);
   return (
     <div ref={ref} className="flex">
@@ -142,7 +151,7 @@ export function YourDrops(deps: HomeDeps) {
         {rows.map((row) => (
           <li key={row.dropId} className="flex">
             {isRunning(row) ? (
-              <LiveRow row={row} readAt={readAt} />
+              <LiveRow row={row} readAt={readAt} listSettled={listSettled(mine)} />
             ) : (
               <RowCard row={row} badge={<StartBadge row={row} />} />
             )}

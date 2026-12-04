@@ -4,7 +4,7 @@
 // (design-spec §2.7): a live drop's clock, phase and counts through the cards' slots, an upcoming drop's countdown to
 // its start; one action priced from the drop (drop-card-action.ts); "Moved to …" for a postponed drop (the owner,
 // 27 Nov: `dropCard.moved` / `movedOpen`).
-import { queryKeys, type Schemas } from "@drop/api";
+import type { Schemas } from "@drop/api";
 import { remainingMs, serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardAction, detailHref } from "./drop-card-action";
+import { listsAgainAfterEnd } from "./ended-drop";
 import { isRunning } from "./drops-filter";
 import { LiveCardClock, useFollowedDrop } from "./live-clock";
 import { useLiveSlots, useServerOffset } from "./live-slots";
@@ -110,15 +111,24 @@ function Frame({
   return <div ref={refFor}>{children}</div>;
 }
 
-function LiveDropCard({ drop, priority }: { drop: Drop; priority: boolean }) {
-  const { ref, live, followed } = useFollowedDrop(drop.id);
+function LiveDropCard({
+  drop,
+  priority,
+  listSettled,
+}: {
+  drop: Drop;
+  priority: boolean;
+  listSettled: boolean;
+}) {
+  const { ref, live, followed, endedInCache } = useFollowedDrop(drop.id, { listSettled });
   const cta = useCta(drop);
   const queryClient = useQueryClient();
-  const ended = live.end !== null;
-  // The drop ended (closed, cancelled) on the socket: the lists again, so the card leaves Live now (review L2).
+  const ended = live.end !== null || endedInCache;
+  // The drop ended (closed, cancelled) on the socket, or its own cache says so: the lists again, so the card leaves Live
+  // (review L2); after a random 0–10 s, not in the close's second for every player (F75b).
   useEffect(() => {
-    if (ended) void queryClient.invalidateQueries({ queryKey: queryKeys.allDrops });
-  }, [ended, queryClient]);
+    if (ended) listsAgainAfterEnd(queryClient, drop.id);
+  }, [ended, queryClient, drop.id]);
   // The lobby's counts once it has them (B21), else the list's.
   const players = live.lobby?.registeredCount ?? drop.registeredCount;
   // No count from either: no bids line (never a made-up "0 bids", review C6).
@@ -160,10 +170,21 @@ function UpcomingDropCard({ drop, priority }: { drop: Drop; priority: boolean })
   );
 }
 
-/** A drop's card on Home or Drops: live (followed through a slot) or upcoming. */
-export function DropListCard({ drop, priority = false }: { drop: Drop; priority?: boolean }) {
+/**
+ * A drop's card on Home or Drops: live (followed through a slot) or upcoming. `listSettled`: false while the list it came
+ * from is read again because it was out of date: a live card waits for its answer before following (F75b).
+ */
+export function DropListCard({
+  drop,
+  priority = false,
+  listSettled = true,
+}: {
+  drop: Drop;
+  priority?: boolean;
+  listSettled?: boolean;
+}) {
   return isRunning(drop) ? (
-    <LiveDropCard drop={drop} priority={priority} />
+    <LiveDropCard drop={drop} priority={priority} listSettled={listSettled} />
   ) : (
     <UpcomingDropCard drop={drop} priority={priority} />
   );

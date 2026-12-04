@@ -524,3 +524,196 @@ test.describe("the call budget per journey (F57)", () => {
     withinBudget("f-socket-cut", await countsSince(page, from));
   });
 });
+
+// F75b: around the drop at 10,000 players (the 4 Dec staging run, docs/tasks/F75/staging-run-2026-12-04.txt). Every read
+// the client makes is made by every player; these journeys hold each read to once per navigation, the private reads
+// (`/me`, `/wallet`, `/me/drops`) to a user action, a return to the app or a missing number, and Home's live cards to no
+// ticket for a drop already known to have ended.
+
+/** The private reads: the user's own, never shared by the server. */
+const PRIVATE_OPS = ["GET /me", "GET /me/drops", "GET /wallet"] as const;
+
+/** A journey where every operation may be called at most once (the spec's "each read ≤ 1"). */
+function eachAtMostOnce(journey: string, counts: Counts) {
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  console.log(`API-CALLS ${journey} ${JSON.stringify({ total, ...counts })}`);
+  if (process.env.API_CALLS_RECORD === "1") return;
+  expect(
+    Object.entries(counts).filter(([, n]) => n > 1),
+    `${journey}: an operation called more than once`,
+  ).toEqual([]);
+}
+
+/** The joined live drop's socket as drop-backend answers it for the mock's user (bids 1–4): the room and their `you`. */
+async function joinedRoomOnSocket(fake: ReturnType<typeof fakeLive>) {
+  const story = liveStory({ dropId: FIXTURE_IDS.galaxy, startedAtMs: Date.now() - AT * 1000 });
+  await fake.reply(FIXTURE_IDS.galaxy, [
+    story.snapshot(3411, AT),
+    story.you(3411, AT, { bidsUsed: 4, spentSantim: 2800, nextBidNumber: 5, nextFeeSantim: 1000 }),
+  ]);
+  return story;
+}
+
+/** Your drops' card for the live drop: its link to the room. */
+const yourLiveRow = (page: Page) => page.locator('a[href^="/drop/live/"]').first();
+
+test.describe("the call budget around the drop (F75b)", () => {
+  test("(k) leave a room for the lists and come back: each read at most once", async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    await asUser(page, testInfo);
+    const fake = fakeLive(request, scopeFor(testInfo));
+    await fake.reset();
+    const story = await joinedRoomOnSocket(fake);
+    await page.goto("/");
+    await homeShown(page);
+    await settle(page);
+    await alignMock(page, { bidsUsed: 4 });
+    await yourLiveRow(page).click();
+    await expect(page).toHaveURL(/\/drop\/live\//);
+    await expect(bar(page)).toHaveAttribute("data-state", "back");
+    await settle(page);
+    // One bid, answered by the server's own messages, as on staging (10 bids in the A20 before leaving it).
+    await page.waitForTimeout(500);
+    await bar(page).click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            window.__dropMocks!.log.filter((entry) => entry.op === "POST /drops/{dropId}/bids")
+              .length,
+        ),
+      )
+      .toBe(1);
+    const at = (Date.now() - story.startedAtMs) / 1000;
+    await fake.push(
+      story.bid(3412, at),
+      story.you(3412, at, { ...LEADING_YOU, bidsUsed: 5, spentSantim: 3800 }),
+    );
+    await expect(bar(page)).toHaveAttribute("data-state", "leading");
+    // A notice arrived meanwhile (an outbid elsewhere): the bell's count moves on the next `/me`.
+    await page.evaluate(() => {
+      const notice = window.__dropMocks!.db.notifications.find((n) => n.readAt !== null);
+      if (notice) notice.readAt = null;
+    });
+    await settle(page);
+    const from = await mark(page);
+    await page.getByRole("link", { name: copy.common.back }).click();
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await homeShown(page);
+    await settle(page, 1_000);
+    await nav(page, copy.common.navDrops).click();
+    await expect(page).toHaveURL(/\/drops\/$/);
+    await settle(page, 1_000);
+    await nav(page, copy.common.navHome).click();
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await settle(page, 1_000);
+    await yourLiveRow(page).click();
+    await expect(page).toHaveURL(/\/drop\/live\//);
+    await expect(bar(page)).toBeVisible();
+    await settle(page);
+    eachAtMostOnce("k-room-lists-room", await countsSince(page, from));
+  });
+
+  test("(l) Home just after a drop ended: no ticket and no sub for it", async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    await asUser(page, testInfo);
+    const fake = fakeLive(request, scopeFor(testInfo));
+    await fake.reset();
+    const story = await joinedRoomOnSocket(fake);
+    await page.goto("/");
+    await homeShown(page);
+    await settle(page);
+    await yourLiveRow(page).click();
+    await expect(page).toHaveURL(/\/drop\/live\//);
+    await expect(bar(page)).toBeVisible();
+    // The drop closes: the server agrees from now on (its lists no longer show it live).
+    await page.evaluate((drop) => {
+      const db = window.__dropMocks!.db;
+      db.drops[drop]!.status = "AWARDED";
+    }, FIXTURE_IDS.galaxy);
+    await fake.push(story.closed(3411, AT + 1, "Meron_19"));
+    await expect(page).toHaveURL(/\/drop\/result\//);
+    await settle(page);
+    // The socket closes once nothing follows a drop (the live client's linger), as on staging (50 s later).
+    await expect
+      .poll(async () => (await fake.state()).connections.filter((c) => c.open).length, {
+        timeout: 20_000,
+      })
+      .toBe(0);
+    const subsBefore = (await fake.state()).subs[FIXTURE_IDS.galaxy] ?? 0;
+    const from = await mark(page);
+    // The result replaced the room: Back is Home.
+    await page.getByRole("link", { name: copy.common.back }).click();
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await homeShown(page);
+    await settle(page);
+    const counts = await countsSince(page, from);
+    console.log(`API-CALLS l-home-ended ${JSON.stringify(counts)}`);
+    expect(counts["POST /live/ticket"] ?? 0, "a ticket for a drop that ended").toBe(0);
+    expect((await fake.state()).subs[FIXTURE_IDS.galaxy] ?? 0).toBe(subsBefore);
+  });
+
+  test("(m) Home → Drops → Home within a minute: no repeat read", async ({
+    page,
+    request,
+  }, testInfo) => {
+    await asUser(page, testInfo);
+    const fake = fakeLive(request, scopeFor(testInfo));
+    await fake.reset();
+    await joinedRoomOnSocket(fake);
+    await page.goto("/");
+    await homeShown(page);
+    await settle(page);
+    const from = await mark(page);
+    await nav(page, copy.common.navDrops).click();
+    await expect(page).toHaveURL(/\/drops\/$/);
+    await settle(page, 1_000);
+    await nav(page, copy.common.navHome).click();
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await settle(page);
+    const counts = await countsSince(page, from);
+    console.log(`API-CALLS m-home-drops-home ${JSON.stringify(counts)}`);
+    expect(
+      Object.entries(counts).filter(([op]) => op.startsWith("GET ")),
+      "a read again within a minute",
+    ).toEqual([]);
+  });
+
+  test("(n) a long session: no private read without an action or a return", async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    await page.clock.install({ time: Date.now() });
+    await page.clock.resume();
+    await asUser(page, testInfo);
+    await fakeLive(request, scopeFor(testInfo)).reset();
+    await page.goto("/");
+    await homeShown(page);
+    await settle(page);
+    const from = await mark(page);
+    // Past every private read's lifetime (My drops 2 min; `/me` and the wallet 5 min), with no write and no return.
+    await page.clock.fastForward("06:00");
+    for (const [label, path] of [
+      [copy.common.navDrops, /\/drops\/$/],
+      [copy.common.navMe, /\/me\/$/],
+      [copy.common.navHome, /:\d+\/$/],
+    ] as const) {
+      await nav(page, label).click();
+      await expect(page).toHaveURL(path);
+      await settle(page, 1_000);
+    }
+    const counts = await countsSince(page, from);
+    console.log(`API-CALLS n-long-session ${JSON.stringify(counts)}`);
+    expect(
+      PRIVATE_OPS.filter((op) => (counts[op] ?? 0) > 0),
+      "a private read without an action or a return",
+    ).toEqual([]);
+  });
+});

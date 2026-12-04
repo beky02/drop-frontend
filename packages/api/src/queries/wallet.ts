@@ -20,13 +20,36 @@ const keys = {
  * it with their answers; inside a drop the socket's `you` carries the balance, and a followed drop's cancel or postpone
  * reads it. Money the app isn't watching (a refund for a drop it doesn't follow, a demo credit) comes with a notice:
  * the bell's count changing reads it again (`useShellAccount`, review M1). Since F64 the bell has no interval (contract
- * B31): such a credit shows when the user comes back to the app, after their own action, or when a screen mounts past
- * this lifetime (F72, F12h MN1). It errs low (only credits arrive this way), and the money also comes by SMS.
+ * B31): such a credit shows when the user comes back to the app, after their own action, or when a screen that reads by
+ * this lifetime mounts past it (the wallet page; F72, F12h MN1). The header, Home and Me read it on mount only without
+ * an answer or once marked (F75b). It errs low (only credits arrive this way), and the money also comes by SMS.
  */
 export const WALLET_STALE_MS = 5 * 60_000;
 
 /** The ledger's lifetime (F57b: 5 min): it moves with the wallet, whose invalidations reach it (its key is under it). */
 export const LEDGER_STALE_MS = 5 * 60_000;
+
+/** A wallet read on its way, or answered this recently and not marked since, is this moment's answer (F75b). */
+export const WALLET_ANSWERED_NOW_MS = 2_500;
+
+/**
+ * Whether the wallet's cache already holds this moment's answer: a read on its way, or one answered within
+ * `WALLET_ANSWERED_NOW_MS` and not marked stale since (F57's throttle rule, `answersNow` in the live store; the same
+ * window). A second read now would bring the same balance: the bell's moved count reads the wallet only without one
+ * (F75b, staging's pair 0.3 s apart).
+ */
+export function walletAnsweredNow(
+  state: { fetchStatus: string; isInvalidated: boolean; dataUpdatedAt: number } | undefined,
+  nowMs: number,
+): boolean {
+  if (!state) return false;
+  if (state.fetchStatus === "fetching") return true;
+  return (
+    !state.isInvalidated &&
+    state.dataUpdatedAt > 0 &&
+    nowMs - state.dataUpdatedAt < WALLET_ANSWERED_NOW_MS
+  );
+}
 
 /** `wallet`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const walletPart = { keys, spectatorRoots: [] } satisfies QueryPart;

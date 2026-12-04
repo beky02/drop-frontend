@@ -9,7 +9,8 @@ import { formatCountdown } from "@drop/core-ts";
 import { useLiveDrop, type LiveDrop } from "@drop/live";
 import { NO_TIME, useNow } from "@drop/ui";
 import { ClockPanel, type PhaseKind } from "@drop/ui/kit";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useEndedInCache } from "./ended-drop";
 import { useLiveSlot, useLiveSlots } from "./live-slots";
 
 export type CardPhase = { phaseKind: PhaseKind; resetS: number };
@@ -31,12 +32,26 @@ export function cardPhase(live: LiveDrop): CardPhase | null {
   return kind ? { phaseKind: kind, resetS: snapshot.resetS } : null;
 }
 
-/** A card's live drop: its slot's `ref`, and the drop's live view while the slot is granted (else none). */
-export function useFollowedDrop(dropId: string) {
-  const { ref, granted } = useLiveSlot(dropId);
+/**
+ * A card's live drop: its slot's `ref`, and the drop's live view while the slot is granted (else none). F75b: no slot
+ * (so no ticket and no `sub`) for a drop whose own cache says it ended (`endedInCache`), nor before the list it came from
+ * has answered when that list was out of date (`listSettled: false` while it is read again because it was stale): the
+ * card waits for the list's word. Once it has followed, a later re-read of the list doesn't stop it (no `unsub`/`sub` on a
+ * return to the app).
+ */
+export function useFollowedDrop(dropId: string, { listSettled = true }: { listSettled?: boolean } = {}) {
+  const endedInCache = useEndedInCache(dropId);
+  const [cleared, setCleared] = useState(listSettled);
+  // State adjusted while rendering (React's pattern for state that follows a value): once settled, it stays.
+  if (listSettled && !cleared) setCleared(true);
+  const { ref, granted } = useLiveSlot(cleared && !endedInCache ? dropId : null);
   const live = useLiveDrop(granted ? dropId : null);
-  return { ref, live, followed: granted };
+  return { ref, live, followed: granted, endedInCache };
 }
+
+/** A list read whose cards wait (`useFollowedDrop`'s `listSettled`): it is being read again because it was out of date. */
+export const listSettled = (list: { isStale: boolean; isFetching: boolean }) =>
+  !(list.isStale && list.isFetching);
 
 /**
  * A followed drop's time left and phase on the one ticker. Without a live value (not followed, the socket cut off or

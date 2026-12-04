@@ -9,7 +9,7 @@ describeQueries("config", config, {
 });
 
 describe("configQuery (F25)", () => {
-  it("is fresh for 5 minutes (the owner, F57b) and never carries a token (public: the same answer for everyone)", async () => {
+  it("is fresh for 30 minutes (F75b), read by a mount only without a copy or once marked, and never carries a token (public: the same answer for everyone)", async () => {
     const seen: (string | null)[] = [];
     const fetch = vi.fn(async (request: Request) => {
       seen.push(request.headers.get("Authorization"));
@@ -21,7 +21,12 @@ describe("configQuery (F25)", () => {
       fetch,
     });
     const options = config.configQuery(api);
-    expect(options.staleTime).toBe(5 * 60_000);
+    expect(options.staleTime).toBe(30 * 60_000);
+    expect(options.refetchOnWindowFocus).toBe(true);
+    const mount = options.refetchOnMount as (query: unknown) => boolean;
+    expect(mount({ state: { data: undefined, isInvalidated: false } })).toBe(true);
+    expect(mount({ state: { data: {}, isInvalidated: false } })).toBe(false);
+    expect(mount({ state: { data: {}, isInvalidated: true } })).toBe(true);
     await options.queryFn!({ signal: new AbortController().signal } as never);
     expect(seen).toEqual([null]);
   });

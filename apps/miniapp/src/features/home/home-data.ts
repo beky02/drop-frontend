@@ -5,6 +5,7 @@ import {
   meQuery,
   myDropsQuery,
   isOutcomeUnknown,
+  readOnMountWhenMarked,
   newIdempotencyKey,
   patchPreferences,
   queryKeys,
@@ -31,14 +32,20 @@ export interface HomeDeps {
 /** `/me` (shared with the shell and LocaleSync): onboarding decides the Get started card. */
 export function useMe({ api = appApi, session = appSession }: HomeDeps = {}) {
   const { signedIn } = useSettledSession(session);
-  // Read again on each visit: a join elsewhere changes `onboarding.dropJoined` without invalidating `/me` (review Q4).
-  return useQuery({ ...meQuery(api), enabled: signedIn });
+  // Read on a visit only without an answer or once marked (F75b: private reads only after the user's action, on a return
+  // or when missing): a join marks `/me` (`onboarding.dropJoined`, use-join.ts), as a bid and a close do.
+  return useQuery({ ...meQuery(api), refetchOnMount: readOnMountWhenMarked, enabled: signedIn });
 }
 
 /** Your drops (`GET /me/drops?tab=active`, B22): only with a session. */
 export function useMyDrops({ api = appApi, session = appSession }: HomeDeps = {}) {
   const { signedIn } = useSettledSession(session);
-  return useQuery({ ...myDropsQuery(api, "active"), enabled: signedIn });
+  // A join, a bid and a close mark it; a mount past its 2 min alone reads nothing (F75b); a return does.
+  return useQuery({
+    ...myDropsQuery(api, "active"),
+    refetchOnMount: readOnMountWhenMarked,
+    enabled: signedIn,
+  });
 }
 
 /** The latest winners (`GET /winners`, B23): public, read once the session has settled. */

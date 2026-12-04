@@ -21,6 +21,7 @@ import { ShellLink } from "../../shell/shell-link";
 import { useSlow } from "../home/use-slow";
 import { cheapestOpenFeeSantim } from "./cheapest-fee";
 import { DropListCard } from "./drop-card";
+import { listSettled } from "./live-clock";
 import {
   filterOptions,
   isRunning,
@@ -153,6 +154,8 @@ function Body({
   }
 
   const shown = ordered(liveDrops, soonDrops).filter((drop) => matches(drop, filter, serverNow));
+  // Both lists are shown merged: a live card waits while either is read again because it was out of date (F75b).
+  const settled = listSettled(live) && listSettled(upcoming);
   const shownLive = shown.filter(isRunning);
   const shownSoon = shown.filter((drop) => !isRunning(drop));
   const labels: Record<DropsFilter, string> = {
@@ -191,7 +194,7 @@ function Body({
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {shownLive.map((drop, i) => (
               <li key={drop.id}>
-                <Card drop={drop} priority={i === 0} />
+                <Card drop={drop} priority={i === 0} listSettled={settled} />
               </li>
             ))}
           </ul>
@@ -205,7 +208,11 @@ function Body({
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {shownSoon.map((drop, i) => (
               <li key={drop.id}>
-                <Card drop={drop} priority={shownLive.length === 0 && i === 0} />
+                <Card
+                  drop={drop}
+                  priority={shownLive.length === 0 && i === 0}
+                  listSettled={settled}
+                />
               </li>
             ))}
           </ul>

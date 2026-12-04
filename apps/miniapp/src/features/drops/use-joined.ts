@@ -1,6 +1,6 @@
 "use client";
 
-import { myDropsQuery, type ApiClient, type Schemas } from "@drop/api";
+import { myDropsQuery, readOnMountWhenMarked, type ApiClient, type Schemas } from "@drop/api";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import type { Session } from "../../lib/session";
@@ -38,7 +38,13 @@ export function useJoined(
   { read = true }: { read?: boolean } = {},
 ): Joined {
   const { settled, signedIn } = useSettledSession(session);
-  const mine = useQuery({ ...myDropsQuery(api, "active"), enabled: read && signedIn });
+  // Read on mount only without an answer or once marked (a join, a bid, a close), never because its lifetime ran out on
+  // a navigation (F75b); a return to the app reads it past them.
+  const mine = useQuery({
+    ...myDropsQuery(api, "active"),
+    refetchOnMount: readOnMountWhenMarked,
+    enabled: read && signedIn,
+  });
   const data = signedIn ? mine.data : undefined;
   const ids = useMemo(() => (data ? new Set(data.items.map((row) => row.dropId)) : null), [data]);
   const complete = data !== undefined && data.nextCursor === null;

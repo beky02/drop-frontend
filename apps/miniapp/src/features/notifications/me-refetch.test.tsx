@@ -115,6 +115,32 @@ describe("the bell's refetch (F32a AC 3)", () => {
     expect(walletReads()).toBe(before + 1); // the header's balance, read again (its 5 min aside)
   });
 
+  it("back on a tab after bids, the wallet is read once, not again when the same /me's count moves (F75b: staging's pair 0.3 s apart)", async () => {
+    const app = await open();
+    const walletReads = () => mock.log.filter((entry) => entry.op === "GET /wallet").length;
+    const before = walletReads();
+    // The room's bids marked both; a notice came meanwhile. The header mounts again (back from the room): both are read.
+    mock.db.notifications.find((notice) => notice.readAt === null)!.readAt =
+      new Date().toISOString();
+    await act(async () => {
+      await app.client.invalidateQueries({ queryKey: queryKeys.wallet, refetchType: "none" });
+      await app.client.invalidateQueries({ queryKey: queryKeys.me, refetchType: "none" });
+    });
+    app.remount();
+    await run(300);
+    expect(screen.getByText("bell 1")).toBeInTheDocument();
+    // The wallet's own read is this moment's answer: the moved count doesn't read it again.
+    expect(walletReads()).toBe(before + 1);
+    // Later, the count moving with no wallet read near it reads the wallet (a credit comes with a notice, review M1).
+    await run(5_000);
+    mock.db.notifications.find((notice) => notice.readAt === null)!.readAt =
+      new Date().toISOString();
+    await act(() => app.client.invalidateQueries({ queryKey: queryKeys.me }));
+    await run(300);
+    expect(screen.getByText("bell 0")).toBeInTheDocument();
+    expect(walletReads()).toBe(before + 2);
+  });
+
   it("the header mounting again (back on a tab from a page without it) reads nothing within /me's lifetime (F57 review Q1)", async () => {
     const app = await open();
     const before = meReads();

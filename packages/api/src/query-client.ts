@@ -9,6 +9,17 @@ import { shouldRetryQuery } from "./retry";
 export const DEFAULT_STALE_MS = 10_000;
 
 /**
+ * A `refetchOnMount` for a read that a mount reads only without an answer yet, or once something marked it stale (a
+ * write, the server's word), never because its lifetime ran out on a navigation (F75b, 10,000 players: a mount is a
+ * navigation, often the same second for every player). A return to the app still reads what is past its lifetime (the
+ * return rule), and the app's writes invalidate what they change. For the private reads around the drop (`/me`,
+ * `/wallet`, `/me/drops`) on the readers that don't quote money read since their page opened, and for `/config`.
+ */
+export const readOnMountWhenMarked = (query: {
+  state: { data: unknown; isInvalidated: boolean };
+}): boolean => query.state.data === undefined || query.state.isInvalidated;
+
+/**
  * - Queries count as fresh for `DEFAULT_STALE_MS` unless their options say otherwise (F57): TanStack's focus, mount
  *   and reconnect refetches stay on and read only a stale query. The app's own writes invalidate what they change.
  * - Queries retry only a network failure or a 5xx (shouldRetryQuery); a coded answer is final.

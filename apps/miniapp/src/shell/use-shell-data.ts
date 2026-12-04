@@ -1,6 +1,14 @@
 "use client";
 
-import { meBellRefetch, meQuery, queryKeys, walletQuery, type ApiClient } from "@drop/api";
+import {
+  meBellRefetch,
+  meQuery,
+  queryKeys,
+  readOnMountWhenMarked,
+  walletAnsweredNow,
+  walletQuery,
+  type ApiClient,
+} from "@drop/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { api as appApi, session as appSession } from "../lib/api";
@@ -19,7 +27,13 @@ export interface ShellDeps {
  */
 export function useShellAccount({ api = appApi, session = appSession }: ShellDeps = {}) {
   const { signedIn } = useSettledSession(session);
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  // Read on mount only without an answer or once marked (a write, the bell below), never because its 5 min ran out on a
+  // navigation (F75b); a return to the app reads it past them.
+  const wallet = useQuery({
+    ...walletQuery(api),
+    refetchOnMount: readOnMountWhenMarked,
+    enabled: signedIn,
+  });
   // The unread count is the server's (B22): the bell reads `/me` again on a return to the app once its copy is 10 s old
   // (`meBellRefetch`, F32a, F57), and after the user's own actions (an inbox read call invalidates it); never on an
   // interval (0.13.35, B31; F64). The rest of `/me` changes through the app's own writes, which invalidate it.
@@ -27,14 +41,18 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
   const unread = me.data?.unreadNotifications;
   // The inbox lives 2 min (F57b); a new notice shows in the bell's count first: the inbox is read again (if it is open)
   // or marked stale (its next opening reads it). So is the wallet (5 min): a refund for a drop the app doesn't follow
-  // and a demo credit each come with a notice (DROP_CANCELLED, DROP_POSTPONED, DEMO_CREDIT; review M1).
+  // and a demo credit each come with a notice (DROP_CANCELLED, DROP_POSTPONED, DEMO_CREDIT; review M1); unless a wallet
+  // read is on its way or has just answered: that is this moment's balance (F75b: on staging the header's own read and
+  // the count's landed 1 ms apart, and the wallet was read twice).
   const queryClient = useQueryClient();
   const seenUnread = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (typeof unread !== "number") return;
     if (seenUnread.current !== undefined && seenUnread.current !== unread) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notificationsRoot });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
+      if (!walletAnsweredNow(queryClient.getQueryState(queryKeys.wallet), Date.now())) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
+      }
     }
     seenUnread.current = unread;
   }, [unread, queryClient]);

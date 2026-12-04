@@ -16,6 +16,7 @@ import { api as appApi, session as appSession } from "../../lib/api";
 import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { DropListCard } from "../drops/drop-card";
+import { listSettled } from "../drops/live-clock";
 import { LiveSlotsProvider } from "../drops/live-slots";
 import { useJoined, useSelectJoined } from "../drops/use-joined";
 import { GetStarted, useShowsGetStarted } from "./get-started";
@@ -116,7 +117,7 @@ function Lists({
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {liveDrops.map((drop, i) => (
               <li key={drop.id}>
-                <DropListCard drop={drop} priority={i === 0} />
+                <DropListCard drop={drop} priority={i === 0} listSettled={listSettled(live)} />
               </li>
             ))}
           </ul>
@@ -133,7 +134,11 @@ function Lists({
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {soonDrops.slice(0, HOME_UPCOMING).map((drop, i) => (
               <li key={drop.id}>
-                <DropListCard drop={drop} priority={liveDrops.length === 0 && i === 0} />
+                <DropListCard
+                  drop={drop}
+                  priority={liveDrops.length === 0 && i === 0}
+                  listSettled={listSettled(upcoming)}
+                />
               </li>
             ))}
           </ul>

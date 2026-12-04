@@ -4,6 +4,7 @@
 // win has no Claim, plan D4). F30d (0.13.24): live mode lists the route's rows; the photo is `imageSmall ?? image`; a
 // LIVE row whose clock ran out says "result coming", never Bid back; the list reloads from the first page on focus.
 import { MY_DROPS_STALE_MS, type ApiClient } from "@drop/api";
+import { MY_DROPS_AGAIN_SPREAD_MS } from "./use-overdue";
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { focusManager } from "@tanstack/react-query";
@@ -681,7 +682,9 @@ describe("My drops on 0.13.24 (F30d)", () => {
       within(card("Galaxy A17")).getByRole("link", { name: "Bid back · ETB 10" }),
     ).toBeInTheDocument();
     await run(4_000); // past the deadline read: never "ended" from the phone's guess
-    expect(reads()).toBe(2); // read again once
+    // Read again once, after a random 0–10 s (F75b: the deadline is every player's same second).
+    await run(MY_DROPS_AGAIN_SPREAD_MS);
+    expect(reads()).toBe(2);
     await run(300);
     // The server answered after the deadline, the drop still LIVE: now it is past it for good.
     expect(within(card("Galaxy A17")).getByText("Drop ended · result coming")).toBeInTheDocument();
@@ -706,8 +709,8 @@ describe("My drops on 0.13.24 (F30d)", () => {
       }),
     );
     page.mock.db.drops[galaxy]!.deadlineAt = new Date(Date.now() + 60_000).toISOString(); // a bid on the server
-    await run(3_500);
-    expect(reads).toBe(2); // the old deadline passed: read again
+    await run(3_500 + MY_DROPS_AGAIN_SPREAD_MS); // the old deadline passed, and the spread's random wait
+    expect(reads).toBe(2); // read again
     const live = () => card("Galaxy A17");
     expect(within(live()).queryByText("Drop ended · result coming")).toBeNull(); // no guess meanwhile
     expect(within(live()).getByRole("link", { name: "Bid back · ETB 10" })).toBeInTheDocument();
