@@ -1,7 +1,7 @@
 ---
 id: F72
 title: "F12h's minors and the small leftovers in one task: the replaced login's other tabs, a logout while waiting for the lock, the retry's 503 waits, the tap latch's clock, the legal links' targets, test hygiene"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # now, beside F71 on lane A (no shared files); F62 after F71 on lane A (the PM, 4 Dec 2026)
 depends_on: [F12h]
 frames: ["V2Auth"]
