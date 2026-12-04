@@ -46,6 +46,17 @@ A build fails closed: if the built code contains the mocks but the shell didn't 
 `node scripts/api-mode.mjs check apps/miniapp --expect live` checks any `out/` before it is deployed.
 `pnpm size` measures the live build only (run `pnpm build` first).
 
+## Test caches
+
+Tests clean up after themselves (F69). `pnpm verify` and `pnpm smoke` start by clearing this checkout's
+`test-results/` and `playwright-report/` (a killed Playwright run leaves hidden `.playwright-artifacts-*` folders there),
+and a green `pnpm verify` ends by pruning the turbo cache, which every worktree shares in the main checkout's
+`.turbo/cache`, to its newest 3 GB, oldest first (skipped while any checkout builds or tests). Run it yourself with
+`pnpm clean:test-caches` (`--dry-run` lists what it would free; `--cap-gb <n>` changes the cap). It takes
+`final-verify.lock` (waiting while another lane holds it), refuses while a build or test runs, and deletes only hash-named
+cache entries and those two folders. **Lanes:** after a task merges, run `pnpm clean:test-caches` in its worktree.
+Playwright keeps a trace only for a failed test, and no video.
+
 ## Real-backend smoke
 
 `pnpm smoke` runs the mini-app's live build against drop-backend running locally (F25): the app reads `/config`

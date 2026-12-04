@@ -1,7 +1,7 @@
 ---
 id: F69
 title: "Test caches don't fill the disk: prune the turbo cache and clear test artifacts automatically after each verify; a `pnpm clean:test-caches`"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # now, while lane B waits for F66b (the PM, 3 Dec 2026)
 depends_on: []
 frames: []
