@@ -318,7 +318,7 @@ before real users: F12h, after F60, F63 and F64 merge.**
   - the mock must allow the one retry.
   When /pm confirms the merge: one task syncing 0.13.36 + 0.13.37 and adding the retry (an F63 follow-up; security
   review).
-- [ ] **Request [025](../contract-requests/025-shared-copy-dropped-on-admin-change.md) (F64, proposed):** drop-backend evicts a drop's shared copies (`/drops/{id}`, by-code, the lists) when an admin or the engine changes it. drop-backend's PM agreed in principle (S–M, it crosses processes). Our client-side half is F66b item 9.
+- [ ] **→ [F71](F71/spec.md): 0.13.38 (drop-backend B31a, merged 5810133, 4 Dec 2026): request [025](../contract-requests/025-shared-copy-dropped-on-admin-change.md) in-contract.** A publish, postpone, cancel, pause, resume, start or close ends the server's shared copies of `/drops/{id}`, by-code and every `/drops` page within about a second, just before the drop's socket event; up to 5 s while the server can't hear changes. Descriptions only. Client: nothing to build; keep applying a socket event's own fields (`postponed` carries `startAt` and `postponedFromStartAt`). F64's smoke keeps its 6 s wait until staging's API and worker run B31a (the owner's redeploy).
 - [ ] **→ F68: sync 0.13.36** (drop-backend 26c1eed, B26c with B25c folded in, 3 Dec 2026). Admin create only (breaking there): every
   phase sends a `kind`, no `maxDurationS` or `minRegistrations`, `resetS` ≤ 3600, `fromS` ≤ 10800,
   `AdminDropRow.minRegistrations` gone. **The mini-app has nothing to do** (`Phase.kind` stays required and nullable;

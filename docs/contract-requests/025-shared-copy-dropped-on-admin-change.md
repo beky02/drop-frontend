@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: in-contract # proposed → accepted → in-contract → synced; 0.13.38 (drop-backend B31a, merged 5810133, 4 Dec 2026)
 requested_by: F64
 contract_version: 0.13.35
 ---
