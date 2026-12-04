@@ -140,6 +140,29 @@ describe("A4 (F33 AC 5)", () => {
     expect(box).not.toBeChecked();
   });
 
+  // F70 (review Q2): the sign-in lands under the cross-tab lock; Create stays busy until then, and a sign-in that fails
+  // keeps the token (the error line; Create can go again).
+  it("Create stays busy until the sign-in lands; one that fails keeps the token", async () => {
+    const { session } = await open();
+    let fail!: (error: Error) => void;
+    const held = new Promise<void>((_resolve, reject) => (fail = reject));
+    const signIn = vi.spyOn(session, "signIn").mockReturnValue(held);
+    await typeName("Abebe_7");
+    await screen.findAllByText("This nickname is free");
+    tick();
+    const token = signupTokenHolder.get();
+    fireEvent.click(create());
+    await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
+    expect(create()).toHaveAttribute("aria-busy", "true");
+    expect(signupTokenHolder.get()).toBe(token);
+    await act(async () => {
+      fail(new Error("the lock was refused"));
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(create()).not.toHaveAttribute("aria-busy");
+    expect(signupTokenHolder.get()).toBe(token);
+  });
+
   it("the SMS switch: the owner's lines (money-copy §9, 30 Nov 2026), as its name and description (F47)", async () => {
     await open();
     const sms = await screen.findByRole("switch", { name: "SMS notices" });

@@ -125,8 +125,10 @@ export function SignupScreen(deps: LocaleDeps) {
     // revokes the one held (0.13.25).
     retry: (failures, error) => failures < 3 && resendDelayMs(error) !== null,
     retryDelay: (_failures, error) => resendDelayMs(error) ?? 0,
-    onSuccess: ({ data }) => {
-      void session.signIn(data); // throws on an answer without a session: the error line, the token kept
+    onSuccess: async ({ data }) => {
+      // Adopted under the cross-tab lock (F70): Create stays busy until it lands. An answer without a session, or a
+      // sign-in that fails, is the error line, with the token kept.
+      await session.signIn(data);
       leaving.current = true;
       signupTokenHolder.set(null); // the gate takes the user on
     },

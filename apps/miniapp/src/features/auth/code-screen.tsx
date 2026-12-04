@@ -137,9 +137,11 @@ export function CodeScreen(deps: LocaleDeps) {
     // mints a fresh session or sign-up token and revokes the one held (0.13.25).
     retry: (failures, error) => failures < 3 && busyDelayMs(error) !== null,
     retryDelay: (_failures, error) => busyDelayMs(error) ?? 0,
-    onSuccess: ({ data }) => {
+    onSuccess: async ({ data }) => {
       if (data.result === "SIGNED_IN") {
-        void session.signIn(data.session); // throws on an answer without a session: the error line, nothing cleared
+        // Adopted under the cross-tab lock (F70): Verify stays busy until it lands. An answer without a session, or a
+        // sign-in that fails, is the error line, with nothing cleared.
+        await session.signIn(data.session);
         leaving.current = true;
         loginState.clear();
         signupTokenHolder.set(null); // an older sign-up's token is nobody's now
