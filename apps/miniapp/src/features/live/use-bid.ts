@@ -236,7 +236,8 @@ export function useBid(dropId: string, deps: BidDeps) {
     dropId,
     deps,
   );
-  const config = useConfig(api);
+  // The cached copy, never read on mount (F75 D5: the room mounts for every player in the same second).
+  const config = useConfig(api, { readOnMount: false });
   const ceilingMs = config.bid.decisionCeilingMs;
   const saferPlay = config.flags.saferPlay;
   // "Placing bid…" until the ceiling + 1 s after the tap, then "Still checking your bid…" (still locked, O26).

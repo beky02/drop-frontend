@@ -216,10 +216,12 @@ export function createAppLive({
           return refetchEnded(dropId);
         }
         if (snapshot.isRegistered) joined.add(dropId);
-        // A close the event didn't bring (it came during a resync): the user's lists moved all the same (review L1).
-        if (snapshot.isRegistered && CLOSED_STATUSES.has(snapshot.status)) markClosed(dropId);
         // Only a drop the user is in: an ended drop's public snapshot (a card's, a result's) moves nothing of theirs (F57).
         if (!snapshot.isRegistered) return;
+        // A close the event didn't bring (it came during a resync, or a card followed a drop that had just closed): the
+        // user's lists moved all the same (review L1). Nothing of the money did, and no `you` follows a closed drop:
+        // no wait for one, no read (F75 D7; staging 4 Dec 20:19:22, a wallet read 1.2 s after Home's card subscribed).
+        if (CLOSED_STATUSES.has(snapshot.status)) return markClosed(dropId);
         // A `you` already here (it can overtake the snapshot) or one within `YOU_WAIT_MS`: the server's numbers.
         if (you !== null && you.seq >= snapshot.seq) return refetch(dropId, "you");
         awaitYou(dropId, snapshot.seq, (came) => {

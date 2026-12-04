@@ -1,7 +1,7 @@
 // The live room (F06a) on the app's real wiring: the session, the QueryClient, the live store and its refetch after
 // snapshots, F05a's in-memory fake live server and the shared mock API. Fake timers drive the socket, the ticker and
 // the 3 s rules.
-import { queryKeys } from "@drop/api";
+import { dropMeQuery, queryKeys } from "@drop/api";
 import { FIXTURE_IDS, createMockApi, dropCode } from "@drop/api/mocks";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import {
@@ -16,10 +16,12 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TAP_LATCH_MS } from "@drop/ui";
+import { YOU_WAIT_MS } from "../../lib/live";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { useDevicePrefs } from "../../state/device-prefs";
 import { useToasts } from "../../state/toasts";
 import { renderLiveRoom, serve } from "../../test/live-room";
+import { CLOSE_SPREAD_MS } from "./room-screen";
 // The room loads phase 2's top-up sheet lazily: loaded here first, so the tap's import resolves at once (F73).
 import "./room-topup-sheet";
 import { createMockTelebirr } from "@drop/telebirr/mock";
@@ -771,7 +773,7 @@ describe("the live room from the server's state (F06a)", () => {
       await open();
       expect(navigation.replace).not.toHaveBeenCalled();
       act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));
-      await run(0);
+      await run(CLOSE_SPREAD_MS); // the room's own delay after a close, below this (F75 D1)
       expect(navigation.replace).toHaveBeenCalledWith(
         expect.stringMatching(/^\/drop\/result\/\?code=/),
       );
@@ -789,8 +791,26 @@ describe("the live room from the server's state (F06a)", () => {
       await run(500); // a refused read (a coded answer) isn't retried
       expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}")).toBe(true);
       act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));
-      await run(0);
+      await run(CLOSE_SPREAD_MS); // the room's own delay after a close (F75 D1)
       expect(navigation.replace).toHaveBeenCalledWith(`/drop/result/?code=${dropCode(DROP)}`);
+    });
+    it("F75 D1: after a close the room shows its end for its own random delay, then the result (10,000 players don't read in one second)", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.5); // this room's delay: 5 s of CLOSE_SPREAD_MS
+      world();
+      serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+      const room = await open();
+      const from = room.mock.log.length;
+      act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));
+      await run(4_900);
+      expect(navigation.replace).not.toHaveBeenCalled();
+      expect(text(bar())).toBe("Drop ended"); // the room's own end, never a blank page
+      expect(document.querySelector("[data-digits]")?.textContent).toBe("0:00");
+      await run(200);
+      expect(navigation.replace).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/drop\/result\/\?code=/),
+      );
+      // Nothing read by the room meanwhile: the result's read is the next page's, after the delay.
+      expect(room.mock.log.slice(from).map((entry) => entry.op)).toEqual([]);
     });
     it("cancelled → the result", async () => {
       world();
@@ -926,6 +946,63 @@ describe("the live room from the server's state (F06a)", () => {
     expect(notices()).toHaveTextContent(/Final phase in/);
   });
 
+  it("F75 D5: a mount past every lifetime reads nothing (the drop, /me, /config, /wallet, /drops/{id}/me): the start, every player's room in one second", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3411, AT), story.you(3411, AT)]);
+    const room = await open();
+    await run(1_000);
+    // Every read the room holds as old as at the start (the waiting room's), the drop marked stale by `started`.
+    const old = Date.now() - 6 * 60_000;
+    for (const queryKey of [
+      queryKeys.drop(DROP),
+      queryKeys.me,
+      queryKeys.config,
+      queryKeys.wallet,
+      queryKeys.dropMe(DROP),
+    ]) {
+      const data = room.client.getQueryData(queryKey);
+      if (data !== undefined) act(() => void room.client.setQueryData(queryKey, data, { updatedAt: old }));
+    }
+    act(() => void room.client.invalidateQueries({ queryKey: queryKeys.drop(DROP), refetchType: "none" }));
+    const from = room.mock.log.length;
+    act(() => room.remount());
+    await run(YOU_WAIT_MS + 1_000);
+    expect(text(bar())).toBe("Bid back · ETB 10"); // the `you`'s numbers
+    expect(room.mock.log.slice(from).map((entry) => entry.op)).toEqual([]);
+  });
+
+  it("F75 D4: REST's money only once read on this page: a cached wallet and drop state never show; read when no `you` comes", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3411, AT)]); // no `you` after the sub
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    const room = await renderLiveRoom(fake, { mock });
+    // Answers from another page, before this one opened: a balance and bids the server no longer has.
+    const before = Date.now() - 1_000;
+    const mine = await act(() => room.client.fetchQuery(dropMeQuery(room.api, DROP)));
+    act(() => {
+      room.client.setQueryData(
+        queryKeys.wallet,
+        { ...mock.db.wallet, balanceSantim: 999_900 },
+        { updatedAt: before },
+      );
+      room.client.setQueryData(
+        queryKeys.dropMe(DROP),
+        { ...mine, bidsUsed: 8, nextBidNumber: 9, nextFeeSantim: 3_000 },
+        { updatedAt: before },
+      );
+    });
+    await run(50);
+    const from = room.mock.log.length;
+    expect(text(bar())).toBe("Checking your bids…");
+    expect(document.body.textContent).not.toMatch(/9,999/);
+    await run(YOU_WAIT_MS);
+    await run(50);
+    const reads = room.mock.log.slice(from).map((entry) => entry.op);
+    expect(reads).toContain("GET /wallet");
+    expect(reads).toContain("GET /drops/{dropId}/me");
+    expect(text(bar())).toBe("Bid back · ETB 10"); // the mock's state, read here
+  });
+
   it("before the user's own state answers: 'Checking your bids…', locked; then the REST state", async () => {
     world();
     let release!: () => void;
@@ -935,6 +1012,7 @@ describe("the live room from the server's state (F06a)", () => {
     expect(text(bar())).toBe("Checking your bids…");
     expect(bar()).toHaveAttribute("aria-disabled", "true");
     expect(statusLine()).toBeNull();
+    await run(YOU_WAIT_MS); // no `you` within the wait: REST is due (F75 D4)
     act(() => release());
     await run(50);
     // The mock's Galaxy A17: 4 bids, ETB 28, bid 5 at ETB 10, Meron_19 leading.

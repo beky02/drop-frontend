@@ -143,7 +143,12 @@ after a close. It is the room's existing state (F28a `live-room` screens: `ended
 - `packages/api/src/queries/drops.ts`, `bids.ts`, `join.ts`: D6; the comment.
 - `apps/miniapp/src/config/use-config.ts` (**outside owns**: lane B's config area; F75b changes the lifetime in
   packages/api, not this file's signature): `readOnMount` (D5).
-- `apps/miniapp/src/features/bid-log/bid-log-screen.tsx` (**outside owns**, neither lane's): the result's key (D6).
+- `apps/miniapp/src/features/bid-log/bid-log-screen.tsx` (**outside owns**, neither lane's): the result screen's
+  answer when it has one, else the shared token-less one as before (D6; F64 D1 kept).
+- `apps/miniapp/src/features/live/use-bid.ts`: its `/config` (the decision ceiling) read only when missing (D5).
+- `e2e/fixtures.ts` (**outside owns**, shared e2e setup; one init script): every e2e test runs the room with no close
+  delay, as before F75 (`sessionStorage["drop.mocks.closeDelayMs"] = "0"`, read in mock builds only). F75's own
+  budgets set their delay. So the room's 0–10 s doesn't slow or break the room → result tests.
 - Tests:
   - `lib/live.test.tsx` (D7);
   - `features/live/room.test.tsx` (D1, D4, D5);

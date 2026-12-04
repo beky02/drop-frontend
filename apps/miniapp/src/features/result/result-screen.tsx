@@ -54,12 +54,27 @@ export interface ResultDeps {
 }
 type Deps = Required<ResultDeps>;
 
-/** A result not decided yet is asked again this often for half a minute (F08a D3)… */
+/**
+ * A result not decided yet is asked again this often for half a minute (F08a D3), with this screen's jitter (F75 D8:
+ * screens that land together don't ask together)…
+ */
 export const PENDING_REFETCH_MS = 3_000;
 /** …then this often, with up to {@link PENDING_JITTER_MS} of jitter, so a crowd of rooms doesn't ask in step (P2). */
 export const PENDING_SLOW_MS = 10_000;
 export const PENDING_JITTER_MS = 2_000;
 const PENDING_FAST_FOR_MS = 30_000;
+
+/** A drop that is over: its read's other fields (the product, the fee, the code) don't change any more (F75 D6). */
+const OVER: ReadonlySet<string> = new Set([
+  "CLOSED",
+  "AWARDED",
+  "NO_WINNER",
+  "FULFILLED",
+  "FORFEITED",
+  "CANCELLED",
+  "POSTPONED",
+]);
+const isOver = (status: string | undefined) => status !== undefined && OVER.has(status);
 
 /** An in-app link from `dropHref` (null: no drop to link) as the kit's path; the drops list when there is none. */
 const inApp = (href: string | null): `/${string}` =>
@@ -155,7 +170,8 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
     jitter: null,
   });
   // Not decided while the drop runs: both reads are asked again, so the result lands and the pending line follows the
-  // drop (paused, resumed, closed: review L1) — every 3 s for half a minute, then every 10 s and this screen's jitter.
+  // drop (paused, resumed, closed: review L1) — every 3 s for half a minute, then every 10 s, each plus this screen's
+  // jitter (F75 D8: never faster than before).
   const askAgainIn = (): number | false => {
     const data = queryClient.getQueryData(resultOptions.queryKey);
     const status = queryClient.getQueryData(dropOptions.queryKey)?.status;
@@ -163,12 +179,25 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
     if (shown?.kind !== "pending" || !shown.polling) return false;
     const now = Date.now();
     pacing.current.first ??= now;
-    if (now - pacing.current.first < PENDING_FAST_FOR_MS) return PENDING_REFETCH_MS;
     pacing.current.jitter ??= Math.floor(Math.random() * PENDING_JITTER_MS);
-    return PENDING_SLOW_MS + pacing.current.jitter;
+    const every = now - pacing.current.first < PENDING_FAST_FOR_MS ? PENDING_REFETCH_MS : PENDING_SLOW_MS;
+    return every + pacing.current.jitter;
   };
-  const drop = useQuery({ ...dropOptions, enabled: settled, refetchInterval: askAgainIn });
-  const result = useQuery({ ...resultOptions, enabled: settled, refetchInterval: askAgainIn });
+  // An ended drop and its result are read once per session (F75 D6): kept, and the drop read on mount only while it
+  // isn't over (after a close, its status is the socket's, F71). The result's own lifetime says when it is read again.
+  const drop = useQuery({
+    ...dropOptions,
+    enabled: settled,
+    refetchInterval: askAgainIn,
+    refetchOnMount: (query) => !isOver(query.state.data?.status),
+    gcTime: Infinity,
+  });
+  const result = useQuery({
+    ...resultOptions,
+    enabled: settled,
+    refetchInterval: askAgainIn,
+    gcTime: Infinity,
+  });
   const view =
     result.data !== undefined && drop.data ? resultView(result.data, drop.data.status) : null;
   // The last beats (public): only the lost view tells them, and only with a winning bid (review Q4).
@@ -371,7 +400,11 @@ function LostBody({
   const detail = useT("detail");
   const push = useToasts((state) => state.push);
   // The share page from `/config` and the code (contract 0.13.14): signed out too, no read (review C1).
-  const shareUrl = dropShareUrl(useConfig(api).links.shareHost, drop.code ?? null);
+  // The cached copy, read only without one (F75 D5: the result opens after a close for every player within seconds).
+  const shareUrl = dropShareUrl(
+    useConfig(api, { readOnMount: false }).links.shareHost,
+    drop.code ?? null,
+  );
   const onCopy = shareUrl
     ? () => {
         void copyDropLink(shareUrl).then((outcome) =>
@@ -440,7 +473,8 @@ function YourResult({
   const formatEtb = useFormatEtb();
   const etb = (santim: number) => noBreak(formatEtb(santim));
   const { signedIn } = useSettledSession(session);
-  const me = useQuery({ ...meQuery(api), enabled: signedIn });
+  // The avatar's handle: the cached `/me`, read only without one (F75 D5).
+  const me = useQuery({ ...meQuery(api), enabled: signedIn, refetchOnMount: false });
   const bidSpend = bidSpendSantim(mine.spentSantim, entryFeeSantim);
   return (
     <section

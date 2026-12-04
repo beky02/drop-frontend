@@ -9,7 +9,8 @@ import type { QueryPart } from "./keys";
 const keys = {
   /**
    * `GET /drops/{dropId}/me` (signed in only): under the drop's prefix (`dropAll`), so a join of the drop refreshes it;
-   * the live socket's snapshots and a cancelled or postponed drop invalidate it too (F05b, contract request 005).
+   * the live socket's snapshots without a `you` and a cancelled drop invalidate it too (F05b, contract request 005; a
+   * postpone refunds nothing since 0.13.34).
    */
   dropMe: (id: string) => [...dropsPart.keys.dropAll(id), "me"] as const,
 };

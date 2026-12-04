@@ -173,3 +173,25 @@ describe("dropsQuery reads every page (F25b; contract: pages of 20, the cursor w
     expect(authorization).toEqual([null, null]);
   });
 });
+
+describe("F75 D6: an ended drop is read once per session (10,000 players)", () => {
+  const api = createApiClient({ baseUrl: "https://api.test/v1", getToken: () => null });
+  const result = (status: string, won: boolean | null) =>
+    ({ status, mine: won === null ? null : { won } }) as never;
+  const lifetime = (data: unknown) => drops.resultStaleTime({ state: { data: data as never } });
+
+  it("a result is fresh for good, but the winner's own AWARDED one (the claim moves it) and a not-yet-over one", () => {
+    expect(lifetime(result("AWARDED", false))).toBe(Infinity);
+    expect(lifetime(result("AWARDED", null))).toBe(Infinity);
+    for (const status of ["NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"]) {
+      expect(lifetime(result(status, true)), status).toBe(Infinity);
+    }
+    expect(lifetime(result("AWARDED", true))).toBe(drops.RESULT_STALE_MS);
+    expect(lifetime(null)).toBe(drops.RESULT_STALE_MS); // not over yet: the result screen asks again
+    expect(drops.resultQuery(api, FIXTURE_IDS.lost, true).staleTime).toBe(drops.resultStaleTime);
+  });
+
+  it("a drop's code is kept for the session: opened again by its code, nothing read", () => {
+    expect(drops.dropByCodeQuery(api, "DR-7K2Q9").gcTime).toBe(Infinity);
+  });
+});

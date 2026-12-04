@@ -6,6 +6,7 @@
 // The bid locks until its 201/409 and says "Still checking" past the decision ceiling (use-bid, O26). No sheet opens
 // here (O38). The clock and the ages tick in their own components on the shared ticker.
 import {
+  WALLET_STALE_MS,
   dropMeQuery,
   dropQuery,
   meQuery,
@@ -42,10 +43,11 @@ import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import { reloadPage } from "../../lib/reload";
-import { SOCKET_OWNED_READ } from "../../lib/live";
+import { SOCKET_OWNED_READ, YOU_WAIT_MS } from "../../lib/live";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useRetryWhenOnline } from "../../lib/use-retry-when-online";
+import { useStaleUntilReadHere } from "../../lib/use-read-here";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useDevicePrefs } from "../../state/device-prefs";
@@ -64,6 +66,7 @@ import { useRoomFeedback } from "./room-feedback";
 import { unlockSound } from "./room-sound";
 import { isFinalPhase, isLeading, roomState, type RoomButton } from "./room-state";
 import { useBid, useBidRoom, type LastBid } from "./use-bid";
+import { useRestDue } from "./use-rest-due";
 import { useRoomUser } from "./use-room-user";
 import { BackLink } from "../../lib/back";
 import { DropLookupError } from "../../components/drop-lookup-error";
@@ -141,23 +144,78 @@ const notJoinedOf = (live: LiveDrop) =>
   live.serverOffsetMs !== null && (live.mode === "lobby" || live.snapshot?.isRegistered === false);
 
 /**
+ * After a close, the most the room waits before it opens the result (F75 D1): a delay picked once per room in
+ * [0, this), so 10,000 players' result reads spread over ten seconds instead of one.
+ */
+export const CLOSE_SPREAD_MS = 10_000;
+
+/**
+ * This room's delay after a close: random below `CLOSE_SPREAD_MS`. Mock builds only: a test sets it exactly with
+ * `sessionStorage["drop.mocks.closeDelayMs"]` (e2e/fixtures.ts sets 0 for every test but F75's own).
+ */
+function closeDelayMs(random: () => number): number {
+  if (process.env.NEXT_PUBLIC_API_MODE === "mock") {
+    try {
+      const set = window.sessionStorage.getItem("drop.mocks.closeDelayMs");
+      if (set !== null && /^\d{1,6}$/.test(set)) return Number(set);
+    } catch {
+      // storage refused: the real spread
+    }
+  }
+  return Math.floor(random() * CLOSE_SPREAD_MS);
+}
+
+/** Whether the room has shown the drop running on this page (a snapshot LIVE or PAUSED): only then a close waits. */
+function useShownRunning(live: LiveDrop): boolean {
+  const running = live.snapshot !== null && RUNNING.has(live.snapshot.status);
+  const [shown, setShown] = useState(running);
+  if (running && !shown) setShown(true);
+  return shown;
+}
+
+/**
+ * `exit`, held back by this room's delay when `spread` (F75 D1): the room keeps showing (its end: the clock at 0:00,
+ * the bar's Ended) until the delay since the exit first appeared has passed. The delay is picked once per room.
+ */
+export function useSpreadExit(
+  exit: string | null,
+  spread: boolean,
+  random: () => number = Math.random,
+): string | null {
+  const [delayMs] = useState(() => closeDelayMs(random));
+  const [released, setReleased] = useState<string | null>(null);
+  const holding = exit !== null && spread && delayMs > 0 && released !== exit;
+  useEffect(() => {
+    if (!holding) return;
+    const timer = setTimeout(() => setReleased(exit), delayMs);
+    return () => clearTimeout(timer);
+  }, [holding, exit, delayMs]);
+  return holding ? null : exit;
+}
+
+/**
  * Reads only what decides which screen shows (loading, offline, a way out, the room). The way out waits while a bid
  * of this user is in flight or its toast shows (F06b B8): "Too late." is seen before the result.
  */
 function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | null } & Deps) {
   const { settled, signedIn } = useSettledSession(deps.session);
-  // Not read again on a return (F57): the socket holds the drop here, and the lobby ladder below reads it when REST and
-  // the socket disagree.
+  // Not read again on a return (F57), nor on mount when the cache has it (F75 D5: at the start every player's room
+  // mounts in the same second; F71 put the `started` event's status into it): the socket holds the drop here. Read on
+  // mount when the cache says it hasn't started, since the room picks its `sub` from it.
   const drop = useQuery({
     ...dropQuery(deps.api, dropId),
     enabled: settled,
     ...SOCKET_OWNED_READ,
+    refetchOnMount: (query) => query.state.data?.status === "SCHEDULED",
   });
+  // The socket answered the lobby once on this page: REST's word decides from here (F75 D5).
+  const [lobbySeen, setLobbySeen] = useState(false);
   // REST's "joined": the user's own `GET /drops/{id}/me` (the drop's read is the shared, token-less one since B31, F64),
-  // the key the room's user state reads (one call for both), held by the socket here as the drop is.
+  // the key the room's user state reads (one call for both), held by the socket here as the drop is. Read only for the
+  // two decisions that need it (F75 D5): the lobby, and a drop the cache says hasn't started (which `sub`).
   const mine = useQuery({
     ...dropMeQuery(deps.api, dropId),
-    enabled: signedIn,
+    enabled: signedIn && (lobbySeen || drop.data?.status === "SCHEDULED"),
     ...SOCKET_OWNED_READ,
   });
   /** REST's word on whether the user is in; undefined until it has answered (signed out: not in). */
@@ -178,6 +236,7 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
   // can answer the lobby again, F12a L1); after the last wait, the error with Try again, never an endless spinner.
   // Meanwhile the room loads, never shown (rule 11).
   const lobby = notJoinedOf(live);
+  if (lobby && !lobbySeen) setLobbySeen(true);
   const restSaysJoined = restJoined === true;
   const notJoined =
     lobby &&
@@ -215,7 +274,7 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
     const timer = setTimeout(step, RESYNC_WAITS_MS[asked - 1]);
     return () => clearTimeout(timer);
   }, [askAgain, asked, resync, rereadJoined]);
-  const exit = hold
+  const anyExit = hold
     ? null
     : roomExit({
         status,
@@ -225,6 +284,14 @@ function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | nu
         // The page's own code until (or unless) the drop's read answers: every exit is by code (F41 L1).
         drop: { id: dropId, code: drop.data?.code ?? code },
       });
+  // After a close the room shows its end for its own random delay before the result's read (F75 D1): 10,000 players
+  // don't read in the same second. Only a room that showed the drop running waits; a cancel goes at once.
+  const shownRunning = useShownRunning(live);
+  const cancelled = live.end?.type === "cancelled" || status === "CANCELLED";
+  const exit = useSpreadExit(
+    anyExit,
+    shownRunning && !cancelled && anyExit?.startsWith("/drop/result") === true,
+  );
   useEffect(() => {
     if (exit) router.replace(exit);
   }, [exit, router]);
@@ -367,13 +434,47 @@ const Room = memo(function Room({
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
   const serverOffsetMs = live.serverOffsetMs!;
-  const { flags } = useConfig(api);
-  const { user, myHandle, failed, retry, retrying } = useRoomUser(dropId, live, { api, session });
+  // The cached copy, never read on mount (F75 D5: at the start every player's room mounts in the same second).
+  const { flags } = useConfig(api, { readOnMount: false });
   const { signedIn } = useSettledSession(session);
-  // The socket's `you` owns the balance here (useRoomUser): not read again on a return (F57).
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn, ...SOCKET_OWNED_READ });
-  const resync = useLiveResync(dropId);
   const bidding = useBid(dropId, { api, session });
+  // REST for the user's state only when the socket's `you` doesn't come (F75 D4, the waiting room's rule), or after a
+  // refused bid that may have moved the next fee (the server's numbers then; "too late" changes nothing).
+  const restDue = useState(false);
+  const [readRest, setRestDue] = restDue;
+  useRestDue(live, signedIn, restDue);
+  // An answer from this page only: the bid's mutation outlives the room, and an old refusal isn't news on a return.
+  const [mountedAt] = useState(() => Date.now());
+  const answer = bidding.last && bidding.last.answeredAt >= mountedAt ? bidding.last.answer : null;
+  if (answer && answer.kind !== "placed" && answer.kind !== "tooLate" && !readRest) {
+    setRestDue(true);
+  }
+  // The user's own 201 whose `you` (its seq or later) didn't come within `YOU_WAIT_MS`: the server's receipts from REST
+  // (F51, F57; the live store's `noYou` marks them for it).
+  const placedSeq = answer?.kind === "placed" ? answer.seq : null;
+  const youSeq = live.you?.seq ?? null;
+  useEffect(() => {
+    if (readRest || placedSeq === null || (youSeq !== null && youSeq >= placedSeq)) return;
+    const timer = setTimeout(() => setRestDue(true), YOU_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [readRest, placedSeq, youSeq, setRestDue]);
+  const { user, myHandle, failed, retry, retrying } = useRoomUser(dropId, live, {
+    api,
+    session,
+    readRest,
+    hereOnly: true,
+  });
+  // The socket's `you` owns the balance here (useRoomUser): read with REST's fallback, or for phase 2's top-up (its
+  // `topupRoomSantim`); never on a return (F57). Its balance counts only once read on this page (F57's read here).
+  const walletHereStale = useStaleUntilReadHere(WALLET_STALE_MS);
+  const wallet = useQuery({
+    ...walletQuery(api),
+    enabled: signedIn && (readRest || flags.topup),
+    staleTime: walletHereStale,
+    ...SOCKET_OWNED_READ,
+  });
+  const walletHere = wallet.isFetchedAfterMount && wallet.isSuccess ? wallet.data : undefined;
+  const resync = useLiveResync(dropId);
   /** 0:00 for this render's snapshot (the shared ticker): its own deadline, never an earlier one's. */
   const clockAtZero = useClockAtZero(live);
   /** The deadline a tap found passed (B9): a reset since (a bid accepted just before) reopens the room (L1). */
@@ -410,8 +511,8 @@ const Room = memo(function Room({
     sending: bidding.pending || settling,
     checking: bidding.checking,
     topupRoomSantim:
-      wallet.data && Number.isSafeInteger(wallet.data.topupRoomSantim)
-        ? wallet.data.topupRoomSantim
+      walletHere && Number.isSafeInteger(walletHere.topupRoomSantim)
+        ? walletHere.topupRoomSantim
         : null,
     topup: flags.topup,
     saferPlay: flags.saferPlay,
@@ -457,7 +558,7 @@ const Room = memo(function Room({
         }
       : null;
   const player = state.kind === "player" ? state : null;
-  const balance = user?.balanceSantim ?? wallet.data?.balanceSantim ?? null;
+  const balance = user?.balanceSantim ?? walletHere?.balanceSantim ?? null;
   const low = player?.button.state === "demoLow" || player?.button.state === "topup";
   const phaseIndex = live.phase?.index ?? snapshot.phaseIndex;
   const phaseKind = phaseKindOf(snapshot, phaseIndex, product?.phases ?? null);

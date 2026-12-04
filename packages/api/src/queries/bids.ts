@@ -67,6 +67,8 @@ export function latestBidsQuery(api: ApiClient, id: string, limit = 3) {
   return queryOptions({
     queryKey: keys.latestBids(id, limit),
     staleTime: Infinity,
+    // Kept for the session (F75 D6): an ended drop's last bids never change.
+    gcTime: Infinity,
     queryFn: ({ signal }) =>
       unwrap(
         api.GET("/drops/{dropId}/bids", {

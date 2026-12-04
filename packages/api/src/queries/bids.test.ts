@@ -18,6 +18,12 @@ describe("latestBidsQuery (F29a: How it was won)", () => {
   afterEach(() => mock.reset());
   afterAll(() => mock.close());
 
+  it("F75 D6: kept for the session: an ended drop's last bids never change, so a result opened again reads nothing", () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
+    const options = bids.latestBidsQuery(api, FIXTURE_IDS.lost);
+    expect([options.staleTime, options.gcTime]).toEqual([Infinity, Infinity]);
+  });
+
   it("the drop's newest three bids, newest first (`order=desc&limit=3`), without a token", async () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
     const options = bids.latestBidsQuery(api, FIXTURE_IDS.lost);

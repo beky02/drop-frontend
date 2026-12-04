@@ -599,6 +599,32 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     ]);
   });
 
+  it("F75 D7: a closed drop's snapshot (a card that subscribed just after the close) marks the lists and reads nothing: no `you` follows it", async () => {
+    const { live, refetch, story } = setup();
+    // Staging, 4 Dec 20:19:22: Home's card subscribed to a drop that had closed 50 s before; with no `you` after the
+    // snapshot, the wait for one ended in a wallet read 1.2 s later.
+    fake.play({
+      name: "a card's sub, just after the close",
+      dropId: DROP,
+      subReplies: [
+        {
+          messages: [
+            story.snapshot(3415, 2215, {
+              status: "AWARDED",
+              deadlineAt: story.at(2215),
+              nextPhaseAt: null,
+            }),
+          ],
+        },
+      ],
+      steps: [],
+    });
+    const view = follow(live);
+    await run(YOU_WAIT_MS + REFETCH_EVERY_MS + 1000);
+    expect(view().status).toBe("AWARDED");
+    expect(refetch.mock.calls).toEqual([[DROP, "closed"]]);
+  });
+
   it("a close learned from a resync's snapshot (its event lost meanwhile) marks the lists too, once (review L1)", async () => {
     const { live, refetch, story } = setup();
     fake.play({

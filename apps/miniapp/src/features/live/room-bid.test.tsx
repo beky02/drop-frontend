@@ -20,7 +20,7 @@ import { YOU_WAIT_MS } from "../../lib/live";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { useShellAccount } from "../../shell/use-shell-data";
 import type { Session } from "../../lib/session";
-import { LiveRoute } from "./room-screen";
+import { CLOSE_SPREAD_MS, LiveRoute } from "./room-screen";
 import { BID_SETTLE_MS, BID_TOAST_MS } from "./use-bid";
 
 const navigation = vi.hoisted(() => {
@@ -408,6 +408,38 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(bar()).not.toHaveAttribute("data-state", "sending");
   });
 
+  it("F75 D4: a bid too late reads nothing: the drop is over, nothing of the user's moved", async () => {
+    const room = await open();
+    await run(3_000);
+    const userReads = (from: number) =>
+      room.mock.log
+        .slice(from)
+        .map((entry) => entry.op)
+        .filter((op) => op === "GET /wallet" || op === "GET /drops/{dropId}/me");
+    const from = room.mock.log.length;
+    room.use("bid:TOO_LATE", { lateByMs: 400, once: true });
+    await tap();
+    await run(YOU_WAIT_MS + 500);
+    expect(userReads(from)).toEqual([]);
+    expect(text(bar())).toBe("Drop ended");
+  });
+
+  it("F75 D4: a refused bid (the fee moved) reads the user's state once, the server's numbers", async () => {
+    const room = await open();
+    await run(3_000);
+    const from = room.mock.log.length;
+    room.use("bid:FEE_CHANGED", { once: true });
+    await tap();
+    await run(YOU_WAIT_MS + 500);
+    expect(
+      room.mock.log
+        .slice(from)
+        .map((entry) => entry.op)
+        .filter((op) => op === "GET /wallet" || op === "GET /drops/{dropId}/me")
+        .sort(),
+    ).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]);
+  });
+
   it("TOO_LATE: 'Too late.' with the seconds from lateByMs, ended, and the result waits for the toast (AC 2)", async () => {
     const room = await open();
     room.use("bid:TOO_LATE", { lateByMs: 1210, once: true });
@@ -424,6 +456,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     await run(1_000);
     expect(navigation.replace).not.toHaveBeenCalled(); // C8's toast is read first (B8)
     await run(3_100);
+    await run(CLOSE_SPREAD_MS); // then the room's own delay after a close (F75 D1)
     expect(navigation.replace).toHaveBeenCalledWith(
       expect.stringMatching(/^\/drop\/result\/\?code=/),
     );
@@ -620,6 +653,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       await run(7_000);
       expect(navigation.replace).not.toHaveBeenCalled(); // the money toast is read first (8 s, A3)
       await run(1_100);
+      await run(CLOSE_SPREAD_MS); // then the room's own delay after a close (F75 D1)
       expect(navigation.replace).toHaveBeenCalledWith(
         expect.stringMatching(/^\/drop\/result\/\?code=/),
       );
@@ -763,6 +797,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
         // The limit states show only with safer play on (phase 1 hides them, O20).
         if (code === "LIMIT_REACHED_DAILY") mock.db.config.flags.saferPlay = true;
         const room = await open({ you: null, mock });
+        await run(YOU_WAIT_MS + 50); // no `you`: REST is due after the wait (F75 D4)
         expect(text(bar())).toBe("Bid back · ETB 10");
         change(room.mock); // changed on the server since the room read it
         room.use(`bid:${code}`, { once: true });

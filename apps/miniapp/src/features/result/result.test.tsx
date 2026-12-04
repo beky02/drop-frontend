@@ -58,7 +58,10 @@ beforeEach(() => {
   vi.setSystemTime(Date.UTC(2026, 10, 23, 17, 36, 40));
   navigation.push.mockReset();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** The text with the no-break spaces that keep amounts whole read as spaces. */
 const text = (node: Element | null | undefined) =>
@@ -312,7 +315,8 @@ describe("G4 the result V2 (F29a)", () => {
     expect(document.body.textContent).not.toMatch(/back in your balance/);
   });
 
-  it("pending while the drop runs, asked again every 3 s; once the server decides it, shown and never asked again (Q3)", async () => {
+  it("pending while the drop runs, asked again every 3 s (no jitter drawn); once the server decides it, shown and never asked again (Q3)", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0); // this screen's jitter: none
     const { mock } = await open(LIVE);
     expect(screen.getByText("The result isn't in yet")).toBeInTheDocument();
     expect(screen.getByText(RUNNING)).toBeInTheDocument();
@@ -334,20 +338,38 @@ describe("G4 the result V2 (F29a)", () => {
     expect(reads(mock, RESULT)).toBe(settled);
   });
 
-  it("pending past half a minute: asked every 10 s plus this screen's jitter, no longer every 3 s (Q3, L5)", async () => {
-    const random = vi.spyOn(Math, "random").mockReturnValue(0.5); // a jitter of 1 s: every 11 s
-    try {
-      const { mock } = await open(LIVE);
-      await run(31_000);
-      const slow = reads(mock, RESULT);
-      await run(22_500);
-      expect(reads(mock, RESULT) - slow).toBe(2);
-    } finally {
-      random.mockRestore();
+  /** The gaps between the result's reads over `forMs`, sampled every 250 ms (whatever the mount's own timing). */
+  async function readGaps(mock: MockApi, forMs: number): Promise<number[]> {
+    const times: number[] = [];
+    let last = reads(mock, RESULT);
+    for (let at = 250; at <= forMs; at += 250) {
+      await run(250);
+      const now = reads(mock, RESULT);
+      if (now > last) times.push(at);
+      last = now;
     }
+    return times.slice(1).map((at, i) => at - times[i]!);
+  }
+
+  it("pending past half a minute: asked every 10 s plus this screen's jitter, no longer every 3 s (Q3, L5; F75 D8)", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5); // a jitter of 1 s: every 4 s, then every 11 s
+    const { mock } = await open(LIVE);
+    const gaps = await readGaps(mock, 60_000);
+    const slow = gaps.findIndex((gap) => gap !== 4_000);
+    expect(slow).toBeGreaterThan(4); // the first half minute's
+    expect(gaps.slice(slow)).toEqual(gaps.slice(slow).map(() => 11_000));
+    expect(gaps.slice(slow).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("F75 D8: the first half minute is jittered too, never faster than before: 3 s plus this screen's jitter", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5); // a jitter of 1 s
+    const { mock } = await open(LIVE);
+    // Every 4 s, not every 3 s as every screen that landed with it would.
+    expect(await readGaps(mock, 20_000)).toEqual([4_000, 4_000, 4_000, 4_000]);
   });
 
   it("pending follows the drop's own status, read again with the result: paused, resumed, closed (L1)", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0); // this screen's jitter: none
     const { mock } = await open(LIVE, (mock) => {
       mock.db.drops[LIVE]!.status = "PAUSED";
     });
