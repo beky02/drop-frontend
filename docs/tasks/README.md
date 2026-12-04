@@ -28,8 +28,8 @@ Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **
 is finished** (the owner, 29 Nov 2026).
 
 - **Next:** (4 Dec 2026, the owner resumed after the weekly-limit stop) lane A [F71](F71/spec.md) merged 16bc617c (the
-  live-demo.spec red not reproduced) → [F62](F62/spec.md) now; lane B [F73](F73/spec.md) (the `/drop/live` trim) →
-  [F12i](F12i/spec.md) (the re-review, F72 first). Local main is 11 commits ahead of origin c85ef115, not pushed.
+  live-demo.spec red not reproduced) → [F62](F62/spec.md) now; lane B [F73](F73/spec.md) merged 8f6b4ac4 (`/drop/live`
+  285.96 kB) → [F12i](F12i/spec.md) (the re-review, F72 first). Local main is 11 commits ahead of origin c85ef115, not pushed.
 - **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
   the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
 - **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
@@ -514,7 +514,7 @@ Owner's notes:
 | [F70b](F70b/spec.md) | Sign up's legal line is links only: Terms · Privacy under the 18+ checkbox (the owner: "Links only"; lane B; merged 5a443bb3, 4 Dec 2026) | V2Auth | F70 | done |
 | [F71](F71/spec.md) | Sync 0.13.38 (B31a, request 025): a drop's shared copies end about a second after a change; a lifecycle event's own fields win over a re-read (lane A; merged 16bc617c, 4 Dec 2026: the stop's live-demo.spec red not reproduced, green alone on main and on F71 at 3 and 6 workers, likely load; final verify green, 1,038 passed; smoke 43 passed; panel PASS, MINOR fixes not re-reviewed → F12i) | — | F66b | done |
 | [F72](F72/spec.md) | F12h's minors and the small leftovers in one task: the replaced login's other tabs, a logout while waiting for the lock, the retry's 503 waits, the tap latch's clock, the legal links' targets, test hygiene (lane B; merged a4f432a8, 4 Dec 2026, without a review panel: the owner's stop) | V2Auth | F12h | done |
-| [F73](F73/spec.md) | A small trim of `/drop/live`'s first load (289.52 of 290 kB with F71 and F72): what the room doesn't need at first paint loads later, ≥ 3 kB freed, nothing a user sees changes (lane B, beside F71; before F62) | — | F72 | todo |
+| [F73](F73/spec.md) | A small trim of `/drop/live`'s first load: the room's page drops the top-up sheet's copy (it comes with the lazy sheet) and all of Detail's but not-found (lane B; merged 8f6b4ac4, 4 Dec 2026: 289.52 → 285.96 kB with F71; final verify green with F71 in after a load-only red; spec PASS, quality's MAJOR and 3 MINORs fixed, not re-reviewed → F12i) | — | F72 | done |
 | [F12i](F12i/spec.md) | The fifth combined re-review: F72 (merged with no review at all) first, then F71, F73, F62, before real users (lane B, after F73 once F71 and F62 merge) | — | F72, F71, F73, F62 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
