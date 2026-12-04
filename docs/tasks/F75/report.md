@@ -37,7 +37,7 @@
 |---|---|---|
 | check | PASS on 130f8072 (the first run failed on Prettier only, for six files edited by script; fixed) | `pnpm check` |
 | build | PASS: static export and the release build's checks. The read log is its own chunk, which neither `/drop/live`'s nor `/drop`'s HTML loads; the mock-only close delay key isn't in the release build | `pnpm build` |
-| size | PASS on 665fef0f: `/drop/live` **288.84 kB** (main 286.66, +2.18); `/drop` 289.52 (289.41); `/` 288.31 (288.19). The first run had `/drop` at 290.11 kB, 105 B over, with the writer in `lib/live.tsx`; it is now its own lazy module (D11) | `pnpm size` |
+| size | PASS (the commit "load the writer when the store starts"): `/drop/live` **288.84 kB** (main 286.66, +2.18); `/drop` 289.52 (289.41); `/` 288.31 (288.19). The first run had `/drop` at 290.11 kB, 105 B over, with the writer in `lib/live.tsx`; it is now its own lazy module (D11) | `pnpm size` |
 | area e2e | PASS: api-calls-live, api-calls, live-room, wait-room, result, bid-log, connection-room. 179 passed; `wait-went-offline` (am, en) failed on the lazy writer's chunk, which loaded only with the `you` after the test went offline. Fixed: the store loads the writer when it starts, a failed load marks the numbers stale and the next write retries (`live-writer.test.ts`, proven). Re-run: wait-room + api-calls-live 37/37 | `pnpm exec playwright test … --project=static` |
 
 ## Tests proven
