@@ -694,6 +694,18 @@ test.describe("the call budget around the drop (F75b)", () => {
     await page.clock.resume();
     await asUser(page, testInfo);
     await fakeLive(request, scopeFor(testInfo)).reset();
+    // The live drop's deadline an hour away: the jump below passes no deadline (a passed one reads My drops once, by
+    // F30d's rule: the row's state is unknown then, a missing number).
+    await page.addInitScript(() => {
+      const away = () => {
+        const drop = window.__dropMocks?.db.drops;
+        if (!drop) return void setTimeout(away, 5);
+        for (const row of Object.values(drop)) {
+          if (row.status === "LIVE") row.deadlineAt = new Date(Date.now() + 3_600_000).toISOString();
+        }
+      };
+      away();
+    });
     await page.goto("/");
     await homeShown(page);
     await settle(page);
