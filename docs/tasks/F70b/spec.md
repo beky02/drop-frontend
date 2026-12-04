@@ -1,7 +1,7 @@
 ---
 id: F70b
 title: "Sign up's legal line is links only: \"Terms · Privacy\" under the 18+ checkbox, without the repeated \"18+ only. By continuing you accept the\""
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # now, while lane B waits for F66b; merges after F66b (the PM, 4 Dec 2026)
 depends_on: [F70]
 frames: ["V2Auth"]

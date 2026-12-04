@@ -19,14 +19,15 @@
 | check | command | result |
 |---|---|---|
 | lean gate | `pnpm check`, build, size, mock build, e2e auth + legal | build, size, mock build PASS; e2e **66 passed**, none flaky; `/signup` 272.35 kB (F70: 272.28). `pnpm check` FAIL on the sign-in screens' long-wait timer tests only (`code-screen.test.tsx` 4, `login-screen.test.tsx` 5), while lane A's final verify ran: their 5–60 min waits advance the clock tick by tick past the 5 s test limit under load. F70b doesn't touch them; F66b (lane A, merging first) owns those files and replaces exactly these waits (its item 8). The final verify runs with F66b merged. |
-| final verify | `pnpm verify` with F66b merged | (after F66b lands) |
+| check with F66b | `pnpm check` (main b7bd00a7…27f3d5e0 merged in, F66b among it) | **PASS** 30/30: the sign-in timer tests pass with F66b's |
+| final verify | `pnpm verify` with F66b merged | **PASS** (11:01–11:11): 30/30 turbo tasks; unit miniapp 2,131; e2e 1,038 + 106 (live build) + 2 passed, none flaky; `/signup` 272.79 kB, `/drop/live` 288.92 kB (limit 290); F69's prune at the end freed 329.4 MB (86 entries), 3.0 GB kept |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | PASS | `legal-line.test.tsx` "in en/am: the full sentence, then Terms · Privacy as links", "links only, in en/am: just Terms · Privacy, the same links"; `signup-screen.test.tsx` "in en/am, the line under the checkbox is Terms · Privacy alone"; e2e `auth.spec.ts` "the legal line in en/am (F70b)": Welcome and log in show the sentence, sign up only the two links (in the 66) |
 | 2 | PASS | `checkScreen()` on the sign-up states (default, taken, invalid, ticked) in en and am (auth.spec, in the 66) |
-| 3 | pending | `pnpm verify` with F66b merged; the panel |
+| 3 | PASS | `pnpm verify` green with F66b merged; the panel (design-match, quality, spec) passed, its minors fixed or followed up; none open |
 
 ## Tests proven
 | test | what was broken | result |
@@ -36,6 +37,16 @@
 
 The e2e checks (now inside auth.spec's existing `auth-*`, `login-*` and `signup-*` state tests) assert the same on the
 built screens; the unit tests above are the red-first proof (review S1).
+
+## What changed
+- Sign up's line under the 18+ checkbox is just Terms · Privacy (`LegalLine`'s `linksOnly`); Welcome and log in keep the
+  full sentence. No copy change.
+
+## Deviations from the design
+The board has no line under the checkbox; the owner's "Links only" (on F70's PM call) adds just the two links.
+
+## Contract requests
+None.
 
 ## Screens
 | frame | state | am | en | matches? |
@@ -59,7 +70,8 @@ Notes:
   board's own words. Welcome and log in unchanged; nothing moved vertically (the full sentence fitted one line already).
 
 ## Gaps
-- The sign-in screens' long-wait timer tests fail under load before F66b (above); they're F66b's.
+- The sign-in screens' long-wait timer tests failed under load before F66b; with F66b merged they pass (`pnpm check`,
+  the final verify).
 
 ## Follow-ups
 - `signup-consent-am` (from F70; D2).
