@@ -461,7 +461,7 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
 ### From F70 (small follow-ups, merged 0d272f85, 4 Dec 2026)
-- [ ] A copy decision (the owner): sign up's legal line repeats the checkbox's "18+ only."; a line without it?
+- [x] → F70b: the owner, 4 Dec 2026: "Links only". Sign up's line under the checkbox is just Terms · Privacy (no new copy).
 - [ ] A `signup-consent-am` screen state, to see the consent-changed line's fit at 360 × 800.
 - [ ] `login-screen.test.tsx`'s four Retry-After countdown tests failed once in `pnpm check` under lane A's final verify
   (fake timers under load; 13/13 alone, three times). Watch it; a second failure → flake-triager.
