@@ -123,6 +123,7 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F72 | **none: no review panel ran** (the owner, 4 Dec 2026: stop after the final verify and smoke for the weekly limit) | — | **every F72 change** on `task/F72-minors` (merged a4f432a8): the session's SEC-N1, SEC-N2, C2; m2; MN1, MN2; the legal links' targets; F56 SEC4; Q2's real fix (a JOIN_CLOSED during ✕'s Back sent a second Back); Q1, Q3–Q5, C1. Each proven red then green; **never reviewed**. Review: security (lead) on `lib/session.ts`, money on MN2 and the join sheet's Back, quality, design-match on the legal line |
 | F71 | contract-keeper (lead), live-clock, quality, spec | no BLOCKER or MAJOR; MINORs L1/Q1, L2, L4/Q2, C2, Q3, Q5/S1, Q6, C4 fixed, C1/S2/L3 and C3/S3 documented | `b0f51f5a` on `task/F71-sync-0-13-38` (merged 16bc617c): the MINOR fixes, each red first; **not re-reviewed**. The 4 Dec live-demo.spec red wasn't reproduced (no code change) | live-clock and contract on `lib/live.tsx`'s kept facts and `packages/live/src/client.ts`'s onDropChanged |
 | F73 | spec, quality | quality MAJOR Q1 (the room test never showed a `join` line, so the trimmed copy wasn't proven); MINORs Q2–Q4 | `0ab5900b` on `task/F73-live-trim` (merged 8f6b4ac4): Q1–Q4, each red first; **not re-reviewed** | quality on the room's trimmed messages and the lazy sheet's preload |
+| F62 | live-clock, security, spec, quality | spec and quality MAJOR S1/Q2 (the app's `?livelog=1` switch line untested); MINORs Q1 (one log per page), L2 (try/catch around the log), L3 (TIMEOUT/ABORTED tickets), SEC1 (quoted text), Q5, S2 and test hygiene | `fe23ca9a` on `task/F62-live-diagnostics` (merged 8e50b591): each red first; **not re-reviewed** | live-clock on the close causes (no timer moved), security on the log's content |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -456,8 +457,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   and F70). F62 must load its diagnostics only when opted in; F70b and F71 should add ~0. The next task that would cross it
   needs a trim first (the owner's speed work waits, so a trim only to stay under the gate). **F71's lean gate: 289.37 kB
   (0.63 kB left)**; F72 adds the session's few lines. Before F62: a small trim task (find what `/drop/live` carries that it
-  doesn't need at first paint), sized by the PM once F71 and F72 merge. **F73 done** (8f6b4ac4): 285.96 kB with F71,
-  4.04 kB left for F62 (+0.67 kB).
+  doesn't need at first paint), sized by the PM once F71 and F72 merge. **F73 done** (8f6b4ac4): 285.96 kB with F71; **286.66 kB with F62**
+  (8e50b591), 3.34 kB left.
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
 
 ### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
@@ -467,14 +468,14 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
 ### From F12h (the fourth combined re-review, merged 8fabd04a, 4 Dec 2026)
-The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/spec.md) except m1 (→ F62) and C3/C4.
+The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/spec.md) except m1 (→ the late-timer guard, after F62's staging log; F62 didn't take it) and C3/C4.
 - [ ] SEC-N1: a sign-in replacing a kept login revokes its family but doesn't post on the channel: that login's other tabs
   show the previous user until their next refresh or 401. Post `{type:"logout", login}` for the replaced login.
 - [ ] SEC-N2: a tab still waiting for the lock in `launchRefresh` ignores a logout (fails closed at the next refresh): remember
   logged-out logins for the page's life.
 - [ ] C2: after a lost refresh answer, a 503 on the retry is waited out and resent up to twice, possibly past the server's 30 s
   window (harmless: sign in again); bound the waits or reword SEC4's test title.
-- [ ] → F62: m1: `tightenTimers` can push a due stale timer out by ~3 s on a return (ties in with F62's frozen-WebView guard).
+- [ ] m1 (F62 merged without it: it goes with the late-timer guard below, once F62's staging log shows whether it's needed): `tightenTimers` can push a due stale timer out by ~3 s on a return (ties in with F62's frozen-WebView guard).
 - [ ] m2: the tap latch's `doubleTapLeft()` uses the wall clock uncapped: cap it (`Math.min(DOUBLE_TAP_MS, …)`) or use
   `performance.now()`.
 - [ ] MN1: `queries/wallet.ts`'s comment still says a credit shows "within the bell's 60 s"; since F64 no interval (a return,
@@ -494,7 +495,8 @@ The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/sp
 - [ ] → F71: L3: a `GET /drops/{id}` in flight when a lifecycle message comes clears the stale mark with its older answer: re-mark
   once that read settles (the same race as F71's "the event's own fields win").
 - [ ] → F71: L5: a resync's snapshot or lobby showing a new status calls no `onLifecycle`: compare before and after.
-- [ ] → F62: whether a frozen WebView replaces sockets on return (its staging log); a late-timer guard is F62's follow-up if so.
+- [ ] Whether a frozen WebView replaces sockets on return: F62 merged 8e50b591 (the log is in); run it on staging once pushed (`?livelog=1`, then `window.__dropSocketLog.text()`). If it does, a late-timer guard (with F12h m1 above).
+- [ ] Flake watch: `e2e/live-room.spec.ts:142` live-joined-toast-am flaked once in F62's final verify (passed on retry): after a join while live the URL briefly showed `sheet=join` (the 29 Nov / F28a L3 join-while-live race, not F62). Flake triage if it repeats.
 - [ ] The 4409 e2e reloads from the browser's error page when Playwright's offline switch reaches the mock's service worker
   (`sw-offline-gap`): a test workaround; an app task only if a WebView ever shows an error page after the `online` reload.
 - [ ] The smoke's F44 (the live room on drop-backend) failed once with F70 merged, then passed: its 15 s poll takes a ticket each

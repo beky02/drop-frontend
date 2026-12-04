@@ -28,8 +28,8 @@ Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **
 is finished** (the owner, 29 Nov 2026).
 
 - **Next:** (4 Dec 2026, the owner resumed after the weekly-limit stop) lane A [F71](F71/spec.md) merged 16bc617c (the
-  live-demo.spec red not reproduced) → [F62](F62/spec.md) now; lane B [F73](F73/spec.md) merged 8f6b4ac4 (`/drop/live`
-  285.96 kB) → [F12i](F12i/spec.md) (the re-review, F72 first). Local main is 11 commits ahead of origin c85ef115, not pushed.
+  live-demo.spec red not reproduced) → [F62](F62/spec.md) merged 8e50b591; lane B [F73](F73/spec.md) merged 8f6b4ac4 (`/drop/live`
+  285.96 kB) → [F12i](F12i/spec.md) now (the re-review, F72 first). Local main is 11 commits ahead of origin c85ef115, not pushed.
 - **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
   the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
 - **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
@@ -501,7 +501,7 @@ Owner's notes:
 | [F59](F59/spec.md) | Sync 0.13.33 + 0.13.34 (B29, B25a): no funding gate; a postponed drop is always a move; old POSTPONED drops still render (lane A, after F58) | V2Home, V2Detail, V2Waiting, V2MyDrops, V2Result | F58 | todo |
 | [F60](F60/spec.md) | Sign in first: every screen needs an account except sign-in, Practice, How it works and Fairness; a shared link lands on its drop after sign-in (the owner's call, 3 Dec; **reversed the same day**: explore first) | V2Auth, V2Home | F59 | superseded |
 | [F61](F61/spec.md) | Terms and Privacy pages (/legal/terms, /legal/privacy), showing the English drafts marked "draft" for the friends test (the owner, 3 Dec; lane B after F68) | — | F68 | todo |
-| [F62](F62/spec.md) | Live diagnostics on staging (opt-in, in memory): why each socket was replaced, slow pongs, tickets — for drop-backend's B30a (lane A, after F66b) | — | F66b | todo |
+| [F62](F62/spec.md) | Live diagnostics on staging (opt-in, in memory): why each socket was replaced, slow pongs, tickets — for drop-backend's B30a (lane A; merged 8e50b591, 4 Dec 2026: `?livelog=1`, read with `window.__dropSocketLog.text()`; `/drop/live` 286.66 kB; final verify green, 1 flaky outside F62; smoke 43 passed; review fixes not re-reviewed → F12i) | — | F66b | done |
 | [F63](F63/spec.md) | Stay signed in between launches (phase 1): the refresh token kept on the phone, one silent refresh per launch, safe across tabs (the owner, 3 Dec; lane A next) | V2Auth | — | todo |
 | [F65](F65/spec.md) | Keep F60's independent pieces: the gate fails closed on encoded and dot segments, a route table test, more `next` cases, the smoke's ticket helper (lane A, after F63) | — | F63 | superseded (in F66) |
 | [F66](F66/spec.md) | All the fixes in one task (the owner, 3 Dec): the QA fixes, the gate's hardening (was F65), no ticket on a quick return (was F57d), the flaky tests (was F67) (lane A, after F63) | V2Auth, V2Join, V2Waiting, E1Confirm, E3Status, V2MyDrops | F63 | split (F66a, F66b) |
