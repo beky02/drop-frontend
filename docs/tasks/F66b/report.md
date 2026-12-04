@@ -60,3 +60,10 @@ The flake-triager, 3–4 Dec 2026, on e558bbf4 (the mock build of this branch), 
 | `claim.spec.ts` (38 states) | "four claim screens" (F57b) | 38/38 | 114/114 + 76/76 traced; the offline state's heading waits 3.3 s for the read's retries against a 5 s default: 15 s now, then **20/20** |
 | `claim.test.tsx` | failed after a Mac sleep (F66a) | 5/5 | 35/35 (no weak wait: an environment failure) |
 No app race found. The triager's other notes (one heavy run at a time; the Docker stack ~2 cores; AC power) are for the PM.
+
+## Automated gate
+| check | result | command |
+|---|---|---|
+| lean gate (main merged: F68, F61, F69) | PASS: check (after Prettier on four files), build, size, mock build, 260 e2e (api-calls, acceptance, connection-screens, claim, wait-room, detail, back, auth, live-demo) | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, `npx playwright test --project=static …` |
+| size-limit | PASS: the largest `/drop/live` 288.48 kB (main: 288.12 kB, +0.36 kB; limit 290) | `pnpm size` |
+| the call budget | "e-hidden-home" 0; every other row as before | `e2e/api-calls.spec.ts` |

@@ -1,7 +1,7 @@
 ---
 id: F66b
 title: "F66's second half: no ticket on a quick return (was F57d), tests that don't flake under load (was F67), a drop's start and status aren't static"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # split from F66 at its plan (3 Dec 2026); right after F66a
 depends_on: [F66a]
 frames: []
