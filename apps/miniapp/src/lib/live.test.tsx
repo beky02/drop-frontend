@@ -14,6 +14,7 @@ import {
   REFETCH_EVERY_MS,
   YOU_WAIT_MS,
   createAppLive,
+  markDropChanged,
   refetchUserState,
   type RefetchWhy,
 } from "./live";
@@ -71,8 +72,10 @@ function setup({
 } = {}) {
   const mock = createMockApi({ liveUrl });
   const refetch = vi.fn<(dropId: string, why: RefetchWhy) => void>();
+  const dropChanged = vi.fn<(dropId: string) => void>();
   const made: LiveClientOptions[] = [];
   const live = createAppLive({
+    dropChanged,
     api: createApiClient({
       baseUrl: MOCK_BASE_URL,
       getToken: () => "t",
@@ -90,7 +93,7 @@ function setup({
   });
   stops.push(live.start(), () => live.getClient().close());
   const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
-  return { live, refetch, made, mock, session, story };
+  return { live, refetch, dropChanged, made, mock, session, story };
 }
 
 /** Follow a drop on the store's current client, as a mounted useLiveDrop would. */
@@ -340,6 +343,35 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(refetch.mock.calls).toEqual([[DROP, "ended"]]);
     expect(at[0]).toBeGreaterThanOrEqual(400);
     expect(at[0]).toBeLessThan(500);
+  });
+
+  it("the socket's start, postpone, close or cancel of a drop marks its own read stale, nothing read (F66b item 9)", async () => {
+    const { live, dropChanged, refetch, story } = setup();
+    fake.play({
+      name: "moved, then started",
+      dropId: DROP,
+      subReplies: [{ messages: [] }],
+      steps: [
+        { afterMs: 300, do: "send", messages: [story.postponed(0, -600, 86_400)] },
+        { afterMs: 300, do: "send", messages: [{ ...story.started(), seq: 1 }] },
+      ],
+    });
+    live.getClient().subscribe(DROP, () => {}, { lifecycleOnly: true });
+    await run(1000);
+    expect(dropChanged.mock.calls).toEqual([[DROP], [DROP]]);
+    expect(refetch).not.toHaveBeenCalled(); // the user's own state: nothing of theirs moved
+  });
+
+  it("markDropChanged marks the drop's own read stale, never reads or writes it (F66b item 9)", () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const set = vi.spyOn(queryClient, "setQueryData");
+    markDropChanged(queryClient)(DROP);
+    // The drop's own read only, not the user's /me in it (review Q3).
+    expect(invalidate.mock.calls).toEqual([
+      [{ queryKey: queryKeys.drop(DROP), exact: true, refetchType: "none" }],
+    ]);
+    expect(set).not.toHaveBeenCalled();
   });
 
   it("refetchUserState invalidates the drop's /me and the wallet — never patches them; an end marks My drops too", () => {

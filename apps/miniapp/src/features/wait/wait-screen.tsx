@@ -649,6 +649,9 @@ function WaitingRoom({
   onPaid: () => void;
 } & Deps) {
   const online = useOnline(); // F66a: the offline sign
+  // The countdown dims while the phone is offline or the socket is quiet or cut off (Detail's rule, F43b; F66b L1):
+  // it keeps counting on the server's time. The banner stays the phone's own offline sign.
+  const stale = !online || live.connection === "stale" || live.connection === "offline";
   const t = useT("waitingRoom");
   const router = useRouter();
   const { signedIn } = useSettledSession(session);
@@ -725,7 +728,7 @@ function WaitingRoom({
             {t("startsIn")}
           </h2>
           {/* Offline (F66a): the clock keeps counting on the server's time, its digits dimmed (F43b's way, not opacity). */}
-          <StartBoxes startAt={startAt} serverOffsetMs={live.serverOffsetMs} stale={!online} />
+          <StartBoxes startAt={startAt} serverOffsetMs={live.serverOffsetMs} stale={stale} />
           <WhenLine startAt={startAt} count={count} serverOffsetMs={live.serverOffsetMs} />
         </section>
         <RoomBoundary>
@@ -745,7 +748,7 @@ function WaitingRoom({
       <StickyActionBar
         button={
           <Button disabled icon={<LockIcon className="size-4" />}>
-            <StartsIn startAt={startAt} serverOffsetMs={live.serverOffsetMs} stale={!online} />
+            <StartsIn startAt={startAt} serverOffsetMs={live.serverOffsetMs} stale={stale} />
           </Button>
         }
         note={t("btnNote")}
