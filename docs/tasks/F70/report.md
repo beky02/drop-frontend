@@ -30,15 +30,16 @@
 | check | command | result |
 |---|---|---|
 | lean gate | `pnpm check`, build, size, mock build, e2e auth, auth-stay, session, welcome, me, home, drops, claim, legal, connection-screens | **PASS**: check 30/30; e2e 260 passed, none flaky; sizes `/signup` 272.28 kB, `/me` 284.19 kB, `/` 286.39 kB, `/claim/status` 274.57 kB, the largest `/drop/live` 288.42 kB (F69: 288.12; +0.3 kB, the session's channel) |
-| final verify | `pnpm verify` | (after the review) |
-| smoke | `DROP_PORT_BASE=4173 caffeinate -i pnpm smoke` (both seeds, two admins) | (after the final verify) |
+| check after the fixes | `pnpm check` (main 69dcf8cd merged in: the task skill's cleanup step) | PASS on rerun: 4 `login-screen.test.tsx` countdown tests failed once under lane A's final verify (untouched by F70; 13/13 alone, three times) |
+| final verify | `pnpm verify` | **PASS** (09:33–09:45): 30/30 turbo tasks; unit miniapp 2,114; e2e 1,038 + 106 (live build) + 2 passed, none flaky; `/drop/live` 288.48 kB (limit 290); F69's cleanup at both ends (`test-results/: freed 571 kB`; cache 2.6 GB, under the cap) |
+| smoke | `DROP_PORT_BASE=4173 caffeinate -i pnpm smoke` (both seeds, two admins; AC power; drop-backend 0.13.37) | **PASS** (09:45–09:52): 43 passed, none skipped; F63 ✓ (a new page signed in after one refresh) and F68 ✓ (the lost answer's retry). Seeds left: DR-6PXV4, moved by F54's step to 07:35:50 UTC (10:35:50 EAT); DR-NVV93 cancelled by F12e's |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | tests PASS | sign up: "the Terms and Privacy links under the checkbox open /config's pages in a new tab; a tap on one doesn't tick it"; fallback: `fallback.test.ts` (2), `safe-https.test.ts` (13); log out: `session.test.ts` "the other tabs of that login sign out within a moment…", "another login's tab stays signed in", "a message that isn't a log out of this login changes nothing", e2e `auth-stay.spec.ts` "Log out in one page signs the other open page out at once"; Try again: "429/503, Retry-After 3: Try again is busy until 3 s have passed…", "a sign-in during the wait ends it…"; sign-in under the lock: "during a launch refresh: the sign-in lands after it, and the pair it replaced is revoked" |
 | 2 | PASS | the refactors: Home, Drops, waiting room, claim, core-ts tests green (208 + 52 in those areas; `pnpm check`) |
-| 3 | pending | `checkScreen()` on sign up in en and am (auth.spec's sign-up states); the smoke; `pnpm verify`; the panel |
+| 3 | PASS | `checkScreen()` on sign up in en and am (auth.spec's sign-up states, in the verify); the smoke 43/43; `pnpm verify` green; the panel: Q1 MAJOR fixed (its test red first), the minors fixed or followed up; none open |
 
 ## Tests proven
 | test | what was broken | result |
@@ -62,6 +63,19 @@
 | Q2: code screen "busy until the sign-in lands; one that fails clears nothing", sign up "Create stays busy until the sign-in lands…" | `void session.signIn` (no await) | red, 2 |
 | Q5: claim G7's number with no-break spaces | both `noBreak`s removed (`ownNumber`'s and G7's own `keepTogether`; either alone keeps it, so only both turn it red) | red |
 | Q6: e2e "Log out in one page…" (nothing sent by the second page since the click) | the log out message not posted (mock rebuilt) | red (the second page stayed on Me) |
+
+## What changed
+- Sign up shows log in's linked Terms · Privacy line under its checkbox; the fallback config's legal links are this
+  host's `/legal` pages (`safeLinkHref` takes a path that stays on this origin).
+- A log out ends the other tabs of that login at once; Try again after a launch's 429/503 waits for `Retry-After`;
+  a phone sign-in lands under the cross-tab lock (the screens stay busy until it does).
+- One `useOnline`; `maskOwnMsisdn` in core-ts; the mock preset key in one module.
+
+## Deviations from the design
+Sign up's board has no legal line under the checkbox: added by the PM's call (no new copy), D1.
+
+## Contract requests
+None.
 
 ## Screens
 | frame | state | am | en | matches? |
@@ -100,6 +114,8 @@ Notes:
   as the gate runs them, they pass. Not this task's.
 
 ## Gaps
+- `login-screen.test.tsx`'s four Retry-After countdown tests failed once in `pnpm check` while lane A's final verify ran
+  (fake timers under load); 13/13 alone three times; F70 doesn't touch that screen.
 - The cross-tab logout uses `BroadcastChannel` (Safari 15.4+, Chrome); without it the other tabs sign out at their next
   request, as before. The telebirr WebView keeps no token, so there is no channel there.
 - Q3's long waits: a server `Retry-After` of a minute keeps Try again busy for a minute (the spec's rule), with no
