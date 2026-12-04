@@ -12,7 +12,8 @@ staging evidence (staging-run-2026-12-04.txt) is traced read by read in D9; the 
 
 ## Doc conflicts and decisions
 None needs the owner: no fee, limit, refund or copy rule changes. The PM was told D1, D2 and D6 (4 Dec, with a
-default) and can overrule them:
+default). **The PM accepted D1 and D2 on 5 Dec 2026** (main 3ab7c5a1: scope 5 and AC 3 reworded to "≤ 1 private + ≤ 1
+token-less read at the close, after the delay; 0 once request 026 lands").
 - **D1 The close: the room holds its "Ended" state for a random 0–10 s, then opens the result.** The spec's "the
   result renders from `closed` at once" would need a new result state: the outcome without the player's part. It
   would also need a won/lost line before `mine.won`, which F08a AC 2 forbids (a win only from `mine.won`, never by

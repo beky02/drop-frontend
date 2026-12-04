@@ -26,7 +26,8 @@
 - **Risk:**
   - money: the writer's ordering, and the read-here gate (D4);
   - live: the exit delay, the REST gate's timers and the refused-bid rule;
-  - D1 deviates from the spec's "render from `closed`", told to the PM on 4 Dec, no answer yet.
+  - D1 (hold the room, then one read) and D2 (+1 token-less read) depart from the spec's first wording: the PM accepted
+    both on 5 Dec.
 - **Outside owns:** `config/use-config.ts` and `bid-log-screen.tsx` (now in the spec's owns), and `e2e/fixtures.ts`
   (one init script).
 - **Not done:** Home and the lists (F75b); a result rendered from `closed` (needs 026); the 20:14:33 me/drops repeat
@@ -45,7 +46,7 @@
 |---|---|---|
 | 1 the budgets, each red then green | PASS (4 of 5 red on main; (2) was already green) | `e2e/api-calls-live.spec.ts`: (1) the start `{}`, (2) 10 events `{}`, (3) the close: result 1 + latest bids 1 after the room's 3 s delay and nothing meanwhile, (4) a result again after 31 s `{}` and its bid log with no result read, (5) the closed drop reopened `{}`. Red on main d13eb4e2's build (the table under Tests proven). R8's 10-minute case: `drops.test.ts` "an ended drop reopened … even after 10 min" |
 | 2 money from a read here, a bid/join answer or a `you` | PASS | room unit "F75 D4: REST's money only once read on this page"; room-bid "a refused bid … reads the user's state once" and "a bid too late reads nothing"; the writer's tests (whole server values, only into cached data, newest wins); room-bid M1 (a 201's balance written, never the cached one) |
-| 3 tonight's flow replayed | PASS | (1), (2) and (3) in one run: the start 0 reads and 0 tickets, events 0, the close ≤ 1 private read + 1 public read after the delay |
+| 3 tonight's flow replayed | PASS (AC 3 as the PM reworded it, 5 Dec) | (1), (2) and (3) in one run: the start 0 reads and 0 tickets, events 0, the close 1 private read + 1 token-less read after the delay |
 | 4 verify, smoke, size | size PASS (`/drop/live` 288.84 kB); verify and smoke at the end | `pnpm size`; final verify and smoke below |
 
 ## Tests proven
@@ -102,13 +103,13 @@ Each new test fails with the behaviour it guards undone, and passes with it.
   (proposed). Needs a drop-backend task; until then the close's one jittered read and the cancel's 10 s spread.
 
 ## Review findings
-Six reviewers on d4fff3b2: spec FAIL (2 MAJOR, waiting for the PM), quality PASS, money FAIL (1 MAJOR), live-clock FAIL
-(1 MAJOR), contract PASS, security PASS.
+Six reviewers on d4fff3b2: spec FAIL (2 MAJOR, both the PM's call, since accepted), quality PASS, money FAIL (1 MAJOR,
+fixed), live-clock FAIL (1 MAJOR, fixed), contract PASS, security PASS. No BLOCKER or MAJOR open.
 
 | id | reviewer | severity | summary | decision |
 |---|---|---|---|---|
-| S1 | spec | MAJOR | D1: the result opens up to 10 s after the close, not rendered from `closed` at once | waiting for the PM (asked 5 Dec); recorded in plan D1 once answered |
-| S2 | spec | MAJOR | D2: the close is ≤ 1 private + ≤ 1 public read, AC 3 says ≤ 1 | waiting for the PM; request 026 now asks for `closed.lastBids`, so the close needs 0 reads once it lands |
+| S1 | spec | MAJOR | D1: the result opens up to 10 s after the close, not rendered from `closed` at once | resolved: the PM accepted D1 (main 3ab7c5a1, 5 Dec), recorded in plan |
+| S2 | spec | MAJOR | D2: the close is ≤ 1 private + ≤ 1 public read, AC 3 said ≤ 1 | resolved: the PM accepted D2 and reworded scope 5 and AC 3 (main 3ab7c5a1); request 026 asks for `closed.lastBids`, so the close needs 0 reads once it lands |
 | M1 | money (Q1 quality, C6 contract) | MAJOR | a write that cancels a fuller read leaves the fields a `you` lacks stale yet "read here" (phase 2's top-up room; Help's receipts) | fixed: after a cancel lands, the screens holding that read read again (`refetchQueries` active), test red → green |
 | L1 | live-clock | MAJOR | the "201 without its `you`" wait restarts on every later resubscribe, so slow resyncs read REST | fixed: latched once the 201's `you` came; later clears are `useRestDue`'s, test red → green |
 | L2 | live-clock | MINOR | no D7 rule in the room's gate during the close wait | fixed: the gate runs only while the drop runs and has no end; test red → green |
@@ -137,7 +138,6 @@ Notes:
   026's final `you` removes it.
 
 ## Gaps
-- D1 and D2 wait for the PM's word (S1, S2).
 - The fixes above weren't re-reviewed (the owner's one-pass rule): M1, L1, L2, M2, SEC1 and the MINORs, for F12-style
   re-review.
 - The 10,000-player claim is shown by budgets in a mock build and the code paths, not by a load test (drop-backend's
