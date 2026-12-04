@@ -2,7 +2,17 @@
 import { MOCK_OTP_CODE, OWN_PHONE } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { messages as authCopy } from "@drop/i18n/messages/auth";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
@@ -40,20 +50,20 @@ async function pass(ms: number) {
 function longTimers() {
   const seen: number[] = [];
   // `setTimeout` and `window.setTimeout` (the app uses both; jsdom's window isn't the global object here).
-  const spies = [...new Set<typeof globalThis>([globalThis, window as unknown as typeof globalThis])].map(
-    (host) => {
-      const real = host.setTimeout.bind(host);
-      return vi.spyOn(host, "setTimeout").mockImplementation(((
-        run: () => void,
-        ms?: number,
-        ...rest: unknown[]
-      ) => {
-        if ((ms ?? 0) > 60_000 && !new Error().stack?.includes("@tanstack/query-core"))
-          seen.push(ms ?? 0);
-        return real(run, ms, ...rest);
-      }) as typeof setTimeout);
-    },
-  );
+  const spies = [
+    ...new Set<typeof globalThis>([globalThis, window as unknown as typeof globalThis]),
+  ].map((host) => {
+    const real = host.setTimeout.bind(host);
+    return vi.spyOn(host, "setTimeout").mockImplementation(((
+      run: () => void,
+      ms?: number,
+      ...rest: unknown[]
+    ) => {
+      if ((ms ?? 0) > 60_000 && !new Error().stack?.includes("@tanstack/query-core"))
+        seen.push(ms ?? 0);
+      return real(run, ms, ...rest);
+    }) as typeof setTimeout);
+  });
   return { seen, stop: () => spies.forEach((spy) => spy.mockRestore()) };
 }
 

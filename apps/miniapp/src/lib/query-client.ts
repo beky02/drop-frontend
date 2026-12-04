@@ -74,7 +74,9 @@ function listedDrops(data: unknown, idField: "id" | "dropId"): Listed[] {
     if (item === null || typeof item !== "object") return [];
     const row = item as Record<string, unknown>;
     const id = row[idField];
-    return typeof id === "string" && typeof row.status === "string" && typeof row.startAt === "string"
+    return typeof id === "string" &&
+      typeof row.status === "string" &&
+      typeof row.startAt === "string"
       ? [{ id, status: row.status, startAt: row.startAt }]
       : [];
   });
@@ -89,7 +91,9 @@ function listedDrops(data: unknown, idField: "id" | "dropId"): Listed[] {
  */
 function markDropsShownOtherwise(client: QueryClient, data: unknown, idField: "id" | "dropId") {
   for (const listed of listedDrops(data, idField)) {
-    const drop = client.getQueryData<{ status?: string; startAt?: string }>(queryKeys.drop(listed.id));
+    const drop = client.getQueryData<{ status?: string; startAt?: string }>(
+      queryKeys.drop(listed.id),
+    );
     if (drop === undefined) continue;
     const moved = Date.parse(drop.startAt ?? "") !== Date.parse(listed.startAt);
     if (drop.status !== listed.status || moved) {

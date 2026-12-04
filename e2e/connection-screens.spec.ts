@@ -519,7 +519,10 @@ for (const locale of LOCALES) {
       // through the still-offline worker and land on the browser's error page (F66b triage; a phone has no such gap).
       // The reload itself is proven by that load; the waiting room then comes on the next one.
       if (page.url().startsWith("chrome-error://")) {
-        testInfo.annotations.push({ type: "sw-offline-gap", description: "reloaded from the error page" });
+        testInfo.annotations.push({
+          type: "sw-offline-gap",
+          description: "reloaded from the error page",
+        });
         await page.reload();
       }
       await expect(page.locator("[data-waiting]")).toBeVisible({ timeout: 15_000 });
