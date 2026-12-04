@@ -681,10 +681,13 @@ describe("My drops on 0.13.24 (F30d)", () => {
     expect(
       within(card("Galaxy A17")).getByRole("link", { name: "Bid back · ETB 10" }),
     ).toBeInTheDocument();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
     await run(4_000); // past the deadline read: never "ended" from the phone's guess
-    // Read again once, after a random 0–10 s (F75b: the deadline is every player's same second).
-    await run(MY_DROPS_AGAIN_SPREAD_MS);
+    // Read again once, after a random 0–10 s (F75b: the deadline is every player's same second): not at the deadline.
+    expect(reads()).toBe(1);
+    await run(MY_DROPS_AGAIN_SPREAD_MS / 2);
     expect(reads()).toBe(2);
+    random.mockRestore();
     await run(300);
     // The server answered after the deadline, the drop still LIVE: now it is past it for good.
     expect(within(card("Galaxy A17")).getByText("Drop ended · result coming")).toBeInTheDocument();

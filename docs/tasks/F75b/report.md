@@ -18,3 +18,18 @@
   result (F75).
 - Outside `owns` (plan D1): shell/use-shell-data.ts, lib/query-client.ts, my-drops/use-overdue.ts (+ their tests),
   config/use-config.test.tsx, my-drops/my-drops.test.tsx, notifications/me-refetch.test.tsx (tests of the changed rules).
+
+## Tests proven
+Each test passed with its fix, then failed with the fix taken out, then passed again with it restored (4 Dec 2026).
+
+| test | what was broken |
+|---|---|
+| use-config.test.tsx "is fresh for 30 minutes, and a mount past them reads nothing (F75b)…" | `refetchOnMount: readOnMountWhenMarked` removed from `configQuery` |
+| me-refetch.test.tsx "back on a tab after bids, the wallet is read once…" | red before the fix (3 reads, not 2); then the `walletAnsweredNow` check replaced by `true` |
+| query-client.test.ts "My drops' pages answering write their first page into Home's key…" | red before the fix; then `shareMyDropsFirstPage` not called |
+| query-client.test.ts "a next page doesn't…" | the `fetchMore` guard removed |
+| live-cards.test.tsx "a drop whose own cache says it ended … gets no slot" | `!endedInCache` removed from the slot's condition |
+| live-cards.test.tsx "a card waits while its list is read again … keeps following" | the wait (initial `cleared` true); and the latch (the slot on `listSettled` directly) |
+| ended-drop.test.ts "marks both lists at once and reads the shown ones after the random wait" | the delay set to 0 |
+| ended-drop.test.ts "once per drop … a list read meanwhile isn't read again" | `stale: true` removed from the refetch |
+| my-drops.test.tsx "a silent socket, the row read with its deadline ahead…" (now with `Math.random` pinned) | the spread set to 0 (it first stayed green: the test waited the whole spread; tightened to assert no read at the deadline) |
