@@ -67,3 +67,15 @@ PM, 4 Dec: "keep fix rounds lean").
 - Anchor the event's window on when a read was sent (C1, S2, L3).
 - Ask drop-backend whether a re-sub's snapshot is ordered with the drop's broadcasts (L6).
 - A Detail test for its late look past the shared age (S1); the postpone test's new date on screen (S4).
+
+## Final verify (main with F72 merged) — stopped, not merged
+| check | result | command |
+|---|---|---|
+| final `pnpm verify` | **FAIL**: 1,023 passed, 10 failed, 5 flaky — every failure in `e2e/live-demo.spec.ts` (the demo panel's room states and events, the V2 demo states, the panel screens, the demo journey), each a 15 s wait (`:554`'s `expect.poll … toBeGreaterThan`); unit, check, build green; `/drop/live` 289.52 kB (limit 290) | `caffeinate -i pnpm verify` under final-verify.lock, on AC |
+
+The same spec lost a cluster in the first lean-gate run and passed alone after (16/16), so the likely cause is F71's
+facts written into the drop's read meeting the demo panel's room-state switching (its re-subs answer with other
+statuses), not only load. Stopped here as the PM asked (the owner, 4 Dec: stop after F71; "if the gate goes red …
+stop and tell me instead of digging"): not merged, no smoke run. Next step for whoever resumes: run
+`e2e/live-demo.spec.ts` on main (F72) alone to confirm F71 is the cause, then look at `lib/live.tsx`'s guard against the
+panel's state switches.
