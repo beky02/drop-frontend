@@ -81,14 +81,29 @@ const bar = (page: Page) => page.locator("button[data-state]");
 const BY_CODE = (path: string) => new RegExp(`${path}/\\?code=DR-[0-9A-Z]{5}$`);
 
 /** The room as users see it: the mock's server, after the close, has the drop's result (one server in production). */
-async function serverClosesWith(page: Page, drop: string) {
+async function serverClosesWith(
+  page: Page,
+  drop: string,
+  { seq, winner }: { seq: number; winner: string },
+) {
   await page.evaluate(
-    ({ drop, lost }) => {
+    ({ drop, lost, seq, winner }) => {
       const db = window.__dropMocks!.db;
-      db.results[drop] = { ...db.results[lost]!, dropId: drop, code: db.drops[drop]!.code };
+      const now = new Date().toISOString();
+      // The lost fixture's shape, with what the `closed` this test sends says (review C5).
+      db.results[drop] = {
+        ...db.results[lost]!,
+        dropId: drop,
+        code: db.drops[drop]!.code,
+        winnerHandle: winner,
+        winningBid: { seq, handle: winner, acceptedAt: now },
+        totalBids: seq,
+        closedAt: now,
+        endedAt: now,
+      };
       db.drops[drop]!.status = "AWARDED";
     },
-    { drop, lost: FIXTURE_IDS.lost },
+    { drop, lost: FIXTURE_IDS.lost, seq, winner },
   );
 }
 
@@ -178,7 +193,7 @@ test.describe("the live drop's API calls at 10,000 players (F75)", () => {
     });
     await expect(bar(page)).toBeVisible();
     await settle(page);
-    await serverClosesWith(page, LIVE_DROP);
+    await serverClosesWith(page, LIVE_DROP, { seq: 3412, winner: "Meron_19" });
     const from = await mark(page);
     const closedAt = Date.now();
     await live.push(story.closed(3412, AT + 1, "Meron_19"));

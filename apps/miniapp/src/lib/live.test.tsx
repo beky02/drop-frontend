@@ -6,7 +6,7 @@ import { LOCAL_LIVE_URL, createMockApi } from "@drop/api/mocks";
 import { createLiveClient, createLiveLog, useLiveDrop, type LiveClientOptions } from "@drop/live";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { createSchemaValidator } from "@drop/live/validate";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -784,6 +784,41 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
         staleTime: 0,
       });
       expect(queryClient.getQueryData(queryKeys.wallet)).toMatchObject({ balanceSantim: 6_500 });
+    });
+
+    it("a write that cancelled a fuller read reads again for the screen holding it: the fields a you lacks come from a read after it (review M1)", async () => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(queryKeys.wallet, { ...WALLET, topupRoomSantim: 50_000 });
+      const answers: ((value: unknown) => void)[] = [];
+      const observer = new QueryObserver(queryClient, {
+        queryKey: queryKeys.wallet,
+        queryFn: () => new Promise((resolve) => answers.push(resolve)),
+        staleTime: 0,
+      });
+      const stop = observer.subscribe(() => {});
+      await run(10); // the screen's read is on its way (the room's phase-2 mount read)
+      expect(answers).toHaveLength(1);
+      writeUserNumbers(queryClient)(DROP, { ...YOU, balanceSantim: 9_500 });
+      await run(10);
+      expect(answers).toHaveLength(2); // read again, after the write
+      answers[1]!({ ...WALLET, balanceSantim: 9_500, topupRoomSantim: 20_000 });
+      await run(10);
+      expect(queryClient.getQueryData(queryKeys.wallet)).toMatchObject({
+        balanceSantim: 9_500,
+        topupRoomSantim: 20_000,
+      });
+      stop();
+    });
+
+    it("an older seq never writes over a newer one: a 201 after its own drop's later you, a snapshot's older you after a 201 (review M2)", () => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(queryKeys.wallet, WALLET);
+      const write = writeUserNumbers(queryClient);
+      write(DROP, { seq: 53, balanceSantim: 6_500 });
+      write(DROP, { seq: 52, balanceSantim: 7_500 }); // the 201 of bid 52, after the you of 53
+      expect(queryClient.getQueryData(queryKeys.wallet)).toMatchObject({ balanceSantim: 6_500 });
+      write(DROP, { seq: 53, balanceSantim: 6_400 }); // the same seq again: the server's newest word
+      expect(queryClient.getQueryData(queryKeys.wallet)).toMatchObject({ balanceSantim: 6_400 });
     });
 
     it("the store writes a snapshot's you and a bid's you (once each), and reads nothing for them", async () => {

@@ -153,7 +153,7 @@ export const CLOSE_SPREAD_MS = 10_000;
  * This room's delay after a close: random below `CLOSE_SPREAD_MS`. Mock builds only: a test sets it exactly with
  * `sessionStorage["drop.mocks.closeDelayMs"]` (e2e/fixtures.ts sets 0 for every test but F75's own).
  */
-function closeDelayMs(random: () => number): number {
+function closeDelayMs(): number {
   if (process.env.NEXT_PUBLIC_API_MODE === "mock") {
     try {
       const set = window.sessionStorage.getItem("drop.mocks.closeDelayMs");
@@ -162,7 +162,7 @@ function closeDelayMs(random: () => number): number {
       // storage refused: the real spread
     }
   }
-  return Math.floor(random() * CLOSE_SPREAD_MS);
+  return Math.floor(Math.random() * CLOSE_SPREAD_MS);
 }
 
 /** Whether the room has shown the drop running on this page (a snapshot LIVE or PAUSED): only then a close waits. */
@@ -175,21 +175,18 @@ function useShownRunning(live: LiveDrop): boolean {
 
 /**
  * `exit`, held back by this room's delay when `spread` (F75 D1): the room keeps showing (its end: the clock at 0:00,
- * the bar's Ended) until the delay since the exit first appeared has passed. The delay is picked once per room.
+ * the bar's Ended) until the delay since an exit first appeared has passed, whatever its link turns into meanwhile (the
+ * drop's read can turn `?id=` into `?code=`, review Q5). The delay is picked once per room.
  */
-export function useSpreadExit(
-  exit: string | null,
-  spread: boolean,
-  random: () => number = Math.random,
-): string | null {
-  const [delayMs] = useState(() => closeDelayMs(random));
-  const [released, setReleased] = useState<string | null>(null);
-  const holding = exit !== null && spread && delayMs > 0 && released !== exit;
+function useSpreadExit(exit: string | null, spread: boolean): string | null {
+  const [delayMs] = useState(closeDelayMs);
+  const [released, setReleased] = useState(false);
+  const holding = exit !== null && spread && delayMs > 0 && !released;
   useEffect(() => {
     if (!holding) return;
-    const timer = setTimeout(() => setReleased(exit), delayMs);
+    const timer = setTimeout(() => setReleased(true), delayMs);
     return () => clearTimeout(timer);
-  }, [holding, exit, delayMs]);
+  }, [holding, delayMs]);
   return holding ? null : exit;
 }
 
@@ -443,7 +440,10 @@ const Room = memo(function Room({
   // refused bid that may have moved the next fee (the server's numbers then; "too late" changes nothing).
   const restDue = useState(false);
   const [readRest, setRestDue] = restDue;
-  useRestDue(live, signedIn, restDue);
+  // Only while the drop runs: an ended drop moved nothing of the user's money, and the room waits on its end before the
+  // result (F75 D7; review L2: a resync during that wait gets a snapshot with no `you`).
+  const running = live.end === null && RUNNING.has(snapshot.status);
+  useRestDue(live, signedIn && running, restDue);
   // An answer from this page only: the bid's mutation outlives the room, and an old refusal isn't news on a return.
   const [mountedAt] = useState(() => Date.now());
   const answer = bidding.last && bidding.last.answeredAt >= mountedAt ? bidding.last.answer : null;
@@ -451,14 +451,21 @@ const Room = memo(function Room({
     setRestDue(true);
   }
   // The user's own 201 whose `you` (its seq or later) didn't come within `YOU_WAIT_MS`: the server's receipts from REST
-  // (F51, F57; the live store's `noYou` marks them for it).
+  // (F51, F57; the live store's `noYou` marks them for it). Once that `you` came, a later resubscribe (which clears the
+  // `you`) is `useRestDue`'s to judge, never this wait again (review L1).
   const placedSeq = answer?.kind === "placed" ? answer.seq : null;
   const youSeq = live.you?.seq ?? null;
+  const [placedYouCame, setPlacedYouCame] = useState<number | null>(null);
+  if (placedSeq !== null && youSeq !== null && youSeq >= placedSeq && placedYouCame !== placedSeq) {
+    setPlacedYouCame(placedSeq);
+  }
+  const awaitingPlacedYou =
+    running && !readRest && placedSeq !== null && placedYouCame !== placedSeq;
   useEffect(() => {
-    if (readRest || placedSeq === null || (youSeq !== null && youSeq >= placedSeq)) return;
+    if (!awaitingPlacedYou) return;
     const timer = setTimeout(() => setRestDue(true), YOU_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [readRest, placedSeq, youSeq, setRestDue]);
+  }, [awaitingPlacedYou, setRestDue]);
   const { user, myHandle, failed, retry, retrying } = useRoomUser(dropId, live, {
     api,
     session,

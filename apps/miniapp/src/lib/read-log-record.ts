@@ -24,7 +24,7 @@ export type ReadCause =
 export interface ReadLogEntry {
   /** Ms since the epoch. */
   at: number;
-  /** The query key, as JSON; a run of 6 or more digits (a phone number someone typed) is hidden. */
+  /** The query key, as JSON; 6 or more digits in a row, separators allowed (a phone number someone typed), hidden. */
   key: string;
   /** How many screens hold the read when it starts. */
   screens: number;
@@ -42,7 +42,12 @@ declare global {
 /** Within this long of a screen's mount, a focus or the network's return, a read counts as started by it. */
 const SAME_MOMENT_MS = 50;
 
-const keyText = (queryKey: readonly unknown[]) => JSON.stringify(queryKey).replace(/\d{6,}/g, "…");
+/** Six or more digits, with or without spaces, dashes, dots or brackets between them (`+251-911-234-567`; review SEC1). */
+const DIGITS = /[+(]?\d[\d\s\-().]*\d/g;
+const keyText = (queryKey: readonly unknown[]) =>
+  JSON.stringify(queryKey).replace(DIGITS, (run) =>
+    run.replace(/\D/g, "").length >= 6 ? "…" : run,
+  );
 
 const line = ({ at, cause, screens, key }: ReadLogEntry) =>
   `${new Date(at).toISOString()} ${cause} screens=${screens} ${key}`;

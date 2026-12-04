@@ -201,7 +201,7 @@ describe("F75 D6, R8: an ended drop is read once per session (10,000 players)", 
 });
 
 describe("F75 R8: an ended drop reopened in the same session reads nothing, even after 10 min", () => {
-  it("the result screen's reads (by-code, the result, the latest bids), their screens closed for 10 min, then open again", async () => {
+  it("the result screen's reads (by-code, the drop, the result, the latest bids), their screens closed for 10 min, then open again", async () => {
     vi.useFakeTimers();
     try {
       const mock = createMockApi();
@@ -213,6 +213,8 @@ describe("F75 R8: an ended drop reopened in the same session reads nothing, even
       const client = new QueryClient();
       const options = [
         drops.dropByCodeQuery(api, dropCode(FIXTURE_IDS.lost)),
+        // The drop's read as the result screen holds it (review S6).
+        { ...drops.dropQuery(api, FIXTURE_IDS.lost), gcTime: drops.FINAL_GC_MS },
         drops.resultQuery(api, FIXTURE_IDS.lost, true),
         bidsQueries.latestBidsQuery(api, FIXTURE_IDS.lost),
       ] as const;
@@ -224,7 +226,7 @@ describe("F75 R8: an ended drop reopened in the same session reads nothing, even
       const close = open();
       await vi.advanceTimersByTimeAsync(100);
       const first = mock.log.length;
-      expect(first).toBe(3);
+      expect(first).toBe(4);
       for (const unsubscribe of close) unsubscribe();
       await vi.advanceTimersByTimeAsync(10 * 60_000); // past TanStack's own 5 min
       const again = open();

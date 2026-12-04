@@ -58,12 +58,7 @@ export function useRoomUser(
   const { signedIn } = useSettledSession(session);
   // The handle and the month limit's line (REST's fallback): read only without one (F75 D5: not at the start, when every
   // player's room mounts in the same second); the user's own writes invalidate it.
-  const me = useQuery({
-    ...meQuery(api),
-    enabled: signedIn,
-    ...SOCKET_OWNED_READ,
-    refetchOnMount: false,
-  });
+  const me = useQuery({ ...meQuery(api), enabled: signedIn, ...SOCKET_OWNED_READ });
   // While the room (or the waiting room) follows the drop, the socket's `you` owns the user's state in it (F57, the
   // owner's yes): REST isn't read again on a return; the live store reads it when no `you` comes.
   const [openedAt] = useState(() => Date.now());

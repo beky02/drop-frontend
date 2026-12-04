@@ -83,11 +83,18 @@ describe("F75 R7: the recorder", () => {
   it("a run of digits someone typed (a phone number in a search) is hidden; one recorder per client", async () => {
     recordReads(client);
     recordReads(client); // React's StrictMode, in development
-    const stop = watch(["wallet", "ledger", null, "0911234567"]);
+    const stops = ["0911234567", "0911 234 567", "+251-911-234-567", "(0911) 23.45.67"].map((q) =>
+      watch(["wallet", "ledger", null, q]),
+    );
+    const kept = watch(["wallet", "ledger", "BID", "DR-7K2Q9 4"]); // a code and a short number stay
     await vi.advanceTimersByTimeAsync(100);
-    expect(window.__dropReadLog!()).toEqual([
-      expect.objectContaining({ key: '["wallet","ledger",null,"…"]', cause: "first" }),
+    expect(window.__dropReadLog!().map(({ key }) => key)).toEqual([
+      '["wallet","ledger",null,"…"]',
+      '["wallet","ledger",null,"…"]',
+      '["wallet","ledger",null,"…"]',
+      '["wallet","ledger",null,"…"]',
+      '["wallet","ledger","BID","DR-7K2Q9 4"]',
     ]);
-    stop();
+    for (const stop of [...stops, kept]) stop();
   });
 });

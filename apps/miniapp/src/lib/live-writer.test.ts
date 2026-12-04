@@ -10,8 +10,6 @@ afterEach(() => {
   vi.resetModules();
 });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-
 it("F75 R1: the writer's chunk won't load: wallet and drop/me marked stale, nothing written; the next write tries again and writes", async () => {
   let fail = true;
   vi.doMock("./user-numbers", async (importOriginal) => {
@@ -24,16 +22,17 @@ it("F75 R1: the writer's chunk won't load: wallet and drop/me marked stale, noth
   queryClient.setQueryData(queryKeys.dropMe("d1"), { bidsUsed: 4, bids: [1, 2, 3, 4] });
   const { write, warm } = appLiveCallbacks(queryClient);
   warm();
-  await settle();
   write("d1", { balanceSantim: 7_500, bidsUsed: 4 });
-  await settle();
+  await vi.waitFor(() => {
+    expect(queryClient.getQueryState(queryKeys.wallet)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(queryKeys.dropMe("d1"))?.isInvalidated).toBe(true);
+  });
   expect(queryClient.getQueryData(queryKeys.wallet)).toEqual({ balanceSantim: 8_500 });
-  expect(queryClient.getQueryState(queryKeys.wallet)?.isInvalidated).toBe(true);
-  expect(queryClient.getQueryState(queryKeys.dropMe("d1"))?.isInvalidated).toBe(true);
 
   fail = false; // back online
   vi.resetModules();
   write("d1", { balanceSantim: 6_500 });
-  await settle();
-  expect(queryClient.getQueryData(queryKeys.wallet)).toEqual({ balanceSantim: 6_500 });
+  await vi.waitFor(() =>
+    expect(queryClient.getQueryData(queryKeys.wallet)).toEqual({ balanceSantim: 6_500 }),
+  );
 });

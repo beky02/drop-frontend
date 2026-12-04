@@ -131,16 +131,11 @@ const inApp = (href: string | null, fallback: `/${string}`): `/${string}` =>
 function BidLog({ dropId, code, api, session }: { dropId: string; code: string | null } & Deps) {
   const t = useT("bidLog");
   const { settled, signedIn } = useSettledSession(session);
-  // An ended drop's log, the user's receipts in it and the drop itself are read once and kept an hour (F75 R8). The
-  // drop is usually here already (by-code seeds it, the result screen holds it); until it answers, today's lifetimes.
   const queryClient = useQueryClient();
-  const cached = queryClient.getQueryData(dropQuery(api, dropId).queryKey);
-  const final = cached !== undefined && FINAL_DROP_STATUSES.has(cached.status);
-  const drop = useQuery({
-    ...dropQuery(api, dropId),
-    enabled: settled,
-    ...(final ? { gcTime: FINAL_GC_MS } : {}),
-  });
+  // An ended drop's log, the user's receipts in it and the drop itself are read once and kept an hour (F75 R8); until
+  // the drop answers (usually at once: by-code seeds it, the result screen holds it), today's lifetimes.
+  const drop = useQuery({ ...dropQuery(api, dropId), enabled: settled, gcTime: FINAL_GC_MS });
+  const final = drop.data !== undefined && FINAL_DROP_STATUSES.has(drop.data.status);
   // The winner and the totals only (no `mine`, no refund): the shared, token-less answer (B31; F64 D1), or the result
   // screen's own answer when it has one ("See all bids": no second read, F75 D6). "(you)" comes from the user's own
   // `GET /drops/{id}/me` below.

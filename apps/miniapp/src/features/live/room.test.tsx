@@ -812,6 +812,30 @@ describe("the live room from the server's state (F06a)", () => {
       // Nothing read by the room meanwhile: the result's read is the next page's, after the delay.
       expect(room.mock.log.slice(from).map((entry) => entry.op)).toEqual([]);
     });
+    it("F75 D7, review L2/L4: a resync during the close's wait reads nothing; leaving during it never sends the user on", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.5); // a 5 s wait
+      world();
+      serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+      const room = await open();
+      act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));
+      await run(500);
+      const from = room.mock.log.length;
+      // A return or a gap during the wait: the closed drop's snapshot comes with no `you` (contract).
+      serve(fake, DROP, [
+        story.snapshot(3412, AT + 52, {
+          status: "AWARDED",
+          deadlineAt: story.at(AT + 52),
+          nextPhaseAt: null,
+        }),
+      ]);
+      act(() => room.live.getClient().resync(DROP));
+      await run(3_000);
+      expect(room.mock.log.slice(from).map((entry) => entry.op)).toEqual([]);
+      // Back before the wait ends: no way out fires later from a room that is gone.
+      act(() => room.view.unmount());
+      await run(5_000);
+      expect(navigation.replace).not.toHaveBeenCalled();
+    });
     it("cancelled → the result", async () => {
       world();
       serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
@@ -1002,8 +1026,7 @@ describe("the live room from the server's state (F06a)", () => {
     await run(YOU_WAIT_MS);
     await run(50);
     const reads = room.mock.log.slice(from).map((entry) => entry.op);
-    expect(reads).toContain("GET /wallet");
-    expect(reads).toContain("GET /drops/{dropId}/me");
+    expect(reads.sort()).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]); // once each
     expect(text(bar())).toBe("Bid back · ETB 10"); // the mock's state, read here
   });
 

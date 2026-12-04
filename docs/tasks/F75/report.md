@@ -40,6 +40,14 @@
 | size | PASS (the commit "load the writer when the store starts"): `/drop/live` **288.84 kB** (main 286.66, +2.18); `/drop` 289.52 (289.41); `/` 288.31 (288.19). The first run had `/drop` at 290.11 kB, 105 B over, with the writer in `lib/live.tsx`; it is now its own lazy module (D11) | `pnpm size` |
 | area e2e | PASS: api-calls-live, api-calls, live-room, wait-room, result, bid-log, connection-room. 179 passed; `wait-went-offline` (am, en) failed on the lazy writer's chunk, which loaded only with the `you` after the test went offline. Fixed: the store loads the writer when it starts, a failed load marks the numbers stale and the next write retries (`live-writer.test.ts`, proven). Re-run: wait-room + api-calls-live 37/37 | `pnpm exec playwright test … --project=static` |
 
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 the budgets, each red then green | PASS (4 of 5 red on main; (2) was already green) | `e2e/api-calls-live.spec.ts`: (1) the start `{}`, (2) 10 events `{}`, (3) the close: result 1 + latest bids 1 after the room's 3 s delay and nothing meanwhile, (4) a result again after 31 s `{}` and its bid log with no result read, (5) the closed drop reopened `{}`. Red on main d13eb4e2's build (the table under Tests proven). R8's 10-minute case: `drops.test.ts` "an ended drop reopened … even after 10 min" |
+| 2 money from a read here, a bid/join answer or a `you` | PASS | room unit "F75 D4: REST's money only once read on this page"; room-bid "a refused bid … reads the user's state once" and "a bid too late reads nothing"; the writer's tests (whole server values, only into cached data, newest wins); room-bid M1 (a 201's balance written, never the cached one) |
+| 3 tonight's flow replayed | PASS | (1), (2) and (3) in one run: the start 0 reads and 0 tickets, events 0, the close ≤ 1 private read + 1 public read after the delay |
+| 4 verify, smoke, size | size PASS (`/drop/live` 288.84 kB); verify and smoke at the end | `pnpm size`; final verify and smoke below |
+
 ## Tests proven
 Each new test fails with the behaviour it guards undone, and passes with it.
 - `lib/live.test.tsx` "F75 D7: a closed drop's snapshot … reads nothing": `onSnapshot` going on to wait for a `you`
@@ -56,7 +64,7 @@ Each new test fails with the behaviour it guards undone, and passes with it.
 - `room-bid.test.tsx` "F75 D4: a bid too late reads nothing": "too late" counted as a refusal → wallet and drop/me
   read (red).
 - `room-bid.test.tsx` "F75 D4: a refused bid (the fee moved) reads the user's state once": no refusal rule → nothing
-  read, the room stuck on its last `you` (red).
+  read (red). The bar keeps a held `you` over REST, as on main (review L3: a follow-up, not F75's).
 - `result.test.tsx` "F75 D8: the first half minute is jittered too": with `Math.random` at 0.5 the gaps are 4 s; the
   fast phase without its jitter gives 3 s gaps (red on the first version of the test, before the gaps were measured).
 - `lib/live.test.tsx` "F75 R1: a you's numbers go into the cached wallet and drop/me…" and "the receipts…": the writer
@@ -65,6 +73,18 @@ Each new test fails with the behaviour it guards undone, and passes with it.
   replaced the written 7,500). The first version (tracking read starts, re-applying over a late answer) was proven the
   same way, then replaced by the cancel for size (D11).
 - `lib/live-writer.test.ts` "the writer's chunk won't load…": no fallback → nothing marked (red).
+- Review fixes, each red before its fix and green after (not re-reviewed):
+  - `live.test.tsx` "a write that cancelled a fuller read reads again for the screen holding it" (M1, Q1): red (one read,
+    the old `topupRoomSantim` 50,000 kept) → green (a second read after the write, 20,000).
+  - `live.test.tsx` "an older seq never writes over a newer one" (M2): red (the 201's older 7,500 over the newer 6,500)
+    → green.
+  - `room-bid.test.tsx` "after the 201's own you came, a later resubscribe … reads nothing" (L1): the old `youSeq`
+    condition → wallet and drop/me read (red) → green.
+  - `room.test.tsx` "a resync during the close's wait reads nothing; leaving during it never sends the user on" (L2,
+    L4): the gate without `running` → wallet and drop/me read (red) → green.
+  - `read-log.test.ts` "a run of digits someone typed … is hidden" (SEC1): with `/\d{6,}/`, "0911 234 567" and
+    "+251-911-234-567" stay visible (red) → green.
+  - `drops.test.ts` the 10-minute reopen now holds the drop read too (S6), 4 reads then none.
 - `lib/read-log.test.ts` "each read's cause…": the cause decided at once, not after TanStack's listeners → the focus
   read classified as `refetch` (red); deciding it once the notice has finished → green.
 - e2e `api-calls-live.spec.ts` on main d13eb4e2's build (today's code), then on F75's:
@@ -80,6 +100,50 @@ Each new test fails with the behaviour it guards undone, and passes with it.
 ## Contract requests
 - [026: the close and the cancel without a REST read](../../contract-requests/026-close-and-cancel-without-reads.md)
   (proposed). Needs a drop-backend task; until then the close's one jittered read and the cancel's 10 s spread.
+
+## Review findings
+Six reviewers on d4fff3b2: spec FAIL (2 MAJOR, waiting for the PM), quality PASS, money FAIL (1 MAJOR), live-clock FAIL
+(1 MAJOR), contract PASS, security PASS.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| S1 | spec | MAJOR | D1: the result opens up to 10 s after the close, not rendered from `closed` at once | waiting for the PM (asked 5 Dec); recorded in plan D1 once answered |
+| S2 | spec | MAJOR | D2: the close is ≤ 1 private + ≤ 1 public read, AC 3 says ≤ 1 | waiting for the PM; request 026 now asks for `closed.lastBids`, so the close needs 0 reads once it lands |
+| M1 | money (Q1 quality, C6 contract) | MAJOR | a write that cancels a fuller read leaves the fields a `you` lacks stale yet "read here" (phase 2's top-up room; Help's receipts) | fixed: after a cancel lands, the screens holding that read read again (`refetchQueries` active), test red → green |
+| L1 | live-clock | MAJOR | the "201 without its `you`" wait restarts on every later resubscribe, so slow resyncs read REST | fixed: latched once the 201's `you` came; later clears are `useRestDue`'s, test red → green |
+| L2 | live-clock | MINOR | no D7 rule in the room's gate during the close wait | fixed: the gate runs only while the drop runs and has no end; test red → green |
+| L4 | live-clock | MINOR | no test for leaving during the wait | fixed: in L2's test (no `replace` after unmount) |
+| M2 | money | MINOR | writes not ordered by seq (a 201 after a later `you`) | fixed: the writer keeps each drop's newest seq; test red → green |
+| SEC1 | security | MINOR | the read log hid only unbroken 6-digit runs | fixed: separators allowed; test red → green |
+| Q2 | quality | MINOR | the bid log's `final` from an unwatched cache read | fixed: from its drop read, which keeps `FINAL_GC_MS` |
+| Q4 | quality | MINOR | (a) `toContain` allowed double reads; (b) the refusal test's title; (c) fixed 20 ms sleeps in live-writer.test | fixed: exact lists; title says what it proves (L3); `vi.waitFor` |
+| Q5 | quality | MINOR | the close wait restarts if the exit's link changes | fixed: latched on the first exit |
+| Q6 | quality | MINOR | stale comment; an export and parameter nobody uses; a repeated option; the read log's import without `.catch` | fixed |
+| S5, S7 | spec | MINOR | new files outside owns; plan lines out of date | fixed: spec owns and plan updated |
+| S6 | spec | MINOR | the 10-minute test lacked the drop read | fixed |
+| S4 | spec | MINOR | the gate record predates the last code commit | fixed by the final verify below |
+| C1–C4 | contract | MINOR | request 026: a wrong spend in the example, the final `you`'s fields after a cancel, `cancelled`'s refetch line, a repeated `endedAt` | fixed in the request |
+| C5 | contract | MINOR | the e2e mock's result disagreed with its `closed` | fixed: winner, winning bid, totals and times match |
+| S3 | spec | MINOR | README's row still `todo` | rejected: in lane mode the PM owns README (the task skill) |
+| Q3 | quality | MINOR | two owners for the "no `you` after a 201" rule (the room's wait and the store's `noYou`), one read only by timer order | follow-up (F12-style cleanup): the store's timer starts first (in `onSettled`), so one read today |
+| L3 | live-clock | MINOR | a refusal's REST read can't move a bar that holds a `you` | follow-up: pre-existing on main (`userStateOf` prefers `you`); the backlog's F06b "a fresh `you` after a 409" |
+| M3 | money | MINOR | phase 2's top-up `readRoom` can get a cancelled read's old room | follow-up for phase 2 (`flags.topup` off): the sheet reads with its own key or retries once |
+
+Notes:
+- The contract copy is 0.13.38 and drop-backend is 0.13.40 (descriptions only): a `contracts: sync` is due, not F75's.
+- The bell's and `useBid`'s config with `readOnMount: false`: a mid-session flag change reaches the room when another
+  screen reads `/config` (F75b's lifetime decides).
+- After a cancel, the result's GET /result goes out at once for every player (only drop/me and the wallet are spread):
+  026's final `you` removes it.
+
+## Gaps
+- D1 and D2 wait for the PM's word (S1, S2).
+- The fixes above weren't re-reviewed (the owner's one-pass rule): M1, L1, L2, M2, SEC1 and the MINORs, for F12-style
+  re-review.
+- The 10,000-player claim is shown by budgets in a mock build and the code paths, not by a load test (drop-backend's
+  B-task, the review's item 8).
+- The 20:14 bursts' page change is inferred from which screens make those reads. The live log has no page entries to
+  prove it.
 
 ## Self-review
 - Server is right: nothing optimistic. The writer writes only server numbers (a `you`, a 201's `balanceAfterSantim`);

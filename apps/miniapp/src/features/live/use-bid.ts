@@ -328,6 +328,7 @@ export function useBid(dropId: string, deps: BidDeps) {
         // stale. The new receipt and its ledger row aren't in it: drop/me and the ledger are marked for the next screen
         // that shows them (review M1). The room shows its `you`; nothing is read unless no `you` comes.
         writeUserNumbers(queryClient)(dropId, {
+          seq: result.accepted.seq,
           balanceSantim: result.accepted.balanceAfterSantim,
         });
         for (const queryKey of [queryKeys.dropMe(dropId), queryKeys.ledgerRoot])

@@ -408,6 +408,44 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(bar()).not.toHaveAttribute("data-state", "sending");
   });
 
+  it("F75 D4: after the 201's own you came, a later resubscribe whose snapshot and you take 1.5 s reads nothing (review L1)", async () => {
+    const room = await open();
+    await run(3_000);
+    await tap();
+    await run(0);
+    act(() => {
+      fake.push(story.bid(3412, AT + 6));
+      fake.push(
+        story.you(3412, AT + 6, { ...C5, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+      );
+    });
+    await run(YOU_WAIT_MS + 100);
+    const from = room.mock.log.length;
+    // A gap or a return: the room asks again, and the server's answer is slow (3G, a busy server).
+    fake.play({
+      name: "a slow resync",
+      dropId: DROP,
+      subReplies: [
+        {
+          delayMs: 1_500,
+          messages: [
+            story.snapshot(3412, AT + 8),
+            story.you(3412, AT + 8, { ...C5, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+          ],
+        },
+      ],
+      steps: [],
+    });
+    act(() => room.live.getClient().resync(DROP));
+    await run(3_000);
+    expect(
+      room.mock.log
+        .slice(from)
+        .map((entry) => entry.op)
+        .filter((op) => op === "GET /wallet" || op === "GET /drops/{dropId}/me"),
+    ).toEqual([]);
+  });
+
   it("F75 D4: a bid too late reads nothing: the drop is over, nothing of the user's moved", async () => {
     const room = await open();
     await run(3_000);
@@ -424,7 +462,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(text(bar())).toBe("Drop ended");
   });
 
-  it("F75 D4: a refused bid (the fee moved) reads the user's state once, the server's numbers", async () => {
+  it("F75 D4: a refused bid (the fee moved) reads the user's state once (REST's answer; a held \`you\` still wins on the bar, as on main, review L3)", async () => {
     const room = await open();
     await run(3_000);
     const from = room.mock.log.length;

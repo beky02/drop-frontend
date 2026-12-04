@@ -463,7 +463,11 @@ function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number)
 export function createMiniappLive(queryClient: QueryClient): AppLive {
   // F75 R7: off unless this visit asked with `?readlog=1`; the recorder is its own chunk. Read with
   // `window.__dropReadLog()` in the console.
-  if (readLogOn()) void import("./read-log-record").then((read) => read.recordReads(queryClient));
+  if (readLogOn())
+    void import("./read-log-record").then(
+      (read) => read.recordReads(queryClient),
+      () => {}, // offline: no log this visit
+    );
   return createAppLive({
     api,
     session,

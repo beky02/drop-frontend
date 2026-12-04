@@ -47,7 +47,7 @@ default) and can overrule them:
   - `useConfig` gets an optional `{ readOnMount: false }`. That is `config/use-config.ts`, **outside owns**: lane B's
     config area, but separate from F75b's lifetime change (CONFIG_STALE_MS in packages/api).
 - **D6 An ended drop's reads are kept for the session** (gcTime: see D15, 60 min):
-  - `gcTime: Infinity` on `dropByCodeQuery` (a code never moves) and `latestBidsQuery`;
+  - `gcTime` `FINAL_GC_MS` (60 min, D15) on `dropByCodeQuery` (a code never moves) and `latestBidsQuery`;
   - the result page's observers of the drop and the result keep those reads too;
   - a result's lifetime is Infinity except for the winner of an AWARDED drop, whose claim moves it (lead's spec fix
     5; the claim flow invalidates it).
@@ -171,14 +171,14 @@ default) and can overrule them:
   - the room's wallet is enabled when REST is due or `flags.topup`; the balance fallback only once read here;
   - `useConfig(api, { readOnMount: false })`.
 - **`lib/live.tsx`:** D7 in `onSnapshot`. The refetch rules are otherwise unchanged: a snapshot with a `you` reads
-  nothing; without one the fallback; a cancel reads after 0–2 s; a bid's `you`.
+  nothing (D11: its numbers are written); without one the fallback; a cancel reads after 0–10 s (D13); a bid's `you`.
 - **`features/result/result-screen.tsx`:**
-  - the drop on mount only when not ended, kept (`gcTime: Infinity`);
+  - the drop on mount only when not ended, kept (`gcTime` `FINAL_GC_MS`, D15);
   - the result kept;
   - `YourResult`'s `/me` and `LostBody`'s `/config` only when missing;
   - D8's jitter.
 - **`packages/api/src/queries/drops.ts`:** `resultStaleTime` (Infinity but for the winner of an AWARDED drop);
-  `dropByCodeQuery` `gcTime: Infinity`. **`bids.ts`:** `latestBidsQuery` `gcTime: Infinity`. **`join.ts`:** the
+  `dropByCodeQuery` `gcTime` `FINAL_GC_MS`. **`bids.ts`:** `latestBidsQuery` `gcTime` `FINAL_GC_MS`. **`join.ts`:** the
   comment.
 - **`config/use-config.ts` (outside owns):** `useConfig(api, { readOnMount?: boolean })`.
 - **`features/bid-log/bid-log-screen.tsx` (outside owns):** `resultQuery(api, dropId, signedIn)`.
@@ -254,7 +254,7 @@ after a close. It is the room's existing state (F28a `live-room` screens: `ended
   - A cached SCHEDULED drop still reads on mount, so the room picks the right `sub` (D5).
   - A refused bid (fee changed) gets the server's numbers through REST (D4).
   - The live-clock reviewer checks these.
-- **A cancel** still leaves at once, with the 0–2 s refetch spread (0.6.0).
+- **A cancel** still leaves at once, with the refetch spread over 0–10 s (0.6.0; D13).
 - **Privacy and security:** nothing new is stored or logged.
 - **Bundle:** `/drop/live` is 286.66 kB. The changes are a few conditions and one small hook, measured after the
   first code commit.
