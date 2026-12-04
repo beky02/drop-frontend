@@ -1182,3 +1182,30 @@ describe("live-room polish (F06f)", () => {
     expect(screen.getByText("ጨረታው አልቋል · ውጤቱ በመምጣት ላይ ነው")).toBeInTheDocument();
   });
 });
+
+describe("F73 — phase 2's room top-up brings its own copy (not in the room's page)", () => {
+  for (const [locale, button, title, pick] of [
+    ["en", /^Top up ETB \d+ to bid$/, "Top up with telebirr", "Choose an amount"],
+    ["am", /^ለመጫረት ETB \d+ ይሙሉ$/, "በtelebirr ይሙሉ", "መጠን ይምረጡ"],
+  ] as const) {
+    it(`in ${locale}: the room's page has no top-up lines, yet the lazy sheet opens with them`, async () => {
+      world();
+      const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+      mock.db.config.flags.topup = true; // phase 2
+      mock.db.wallet.balanceSantim = 400; // short of the next ETB 10 fee
+      serve(fake, DROP, [story.snapshot(3411, AT), story.you(3411, AT, { balanceSantim: 400 })]);
+      // The strict mount throws on a missing message: the page's copy alone can't show the sheet.
+      await open({ mock, locale });
+      await run(3_000); // the refetch after the first snapshot
+      const topup = screen.getByRole("button", {
+        name: (name) => button.test(name.replace(/\u00a0/g, " ")),
+      });
+      fireEvent.click(topup);
+      await vi.waitFor(async () => {
+        await run(50);
+        expect(screen.getByRole("dialog", { name: title })).toBeInTheDocument();
+      });
+      expect(within(screen.getByRole("dialog", { name: title })).getAllByText(pick).length).toBeGreaterThan(0);
+    });
+  }
+});
