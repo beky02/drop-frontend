@@ -122,6 +122,7 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F66b | live-clock, quality, spec, contract-keeper | quality MAJOR Q1 (a clock jump moved pending timers along, so "nothing went by itself" wasn't proven); spec MAJOR S1 (evidence: the claim screens 10/10 alone and on four workers, run and recorded) | `b529c2c2` (Q1), `6f2163d6` (C1, L1 `tightenTimers`, L6, Q7), `bad31f72` (C2, C3, Q2–Q6, S3) on `task/F66b-timers-flakes-lifetime` (merged 27f3d5e0), each proven red then green; not re-reviewed. Re-review: live-clock on the client's timers (`tightenTimers`, the hidden cadence) and the drop's lifecycle marks; contract on `dropStaleTime` and CLOSED; quality on the sign-in tests' long-timer watch |
 | F72 | **none: no review panel ran** (the owner, 4 Dec 2026: stop after the final verify and smoke for the weekly limit) | — | **every F72 change** on `task/F72-minors` (merged a4f432a8): the session's SEC-N1, SEC-N2, C2; m2; MN1, MN2; the legal links' targets; F56 SEC4; Q2's real fix (a JOIN_CLOSED during ✕'s Back sent a second Back); Q1, Q3–Q5, C1. Each proven red then green; **never reviewed**. Review: security (lead) on `lib/session.ts`, money on MN2 and the join sheet's Back, quality, design-match on the legal line |
 | F71 | contract-keeper (lead), live-clock, quality, spec | no BLOCKER or MAJOR; MINORs L1/Q1, L2, L4/Q2, C2, Q3, Q5/S1, Q6, C4 fixed, C1/S2/L3 and C3/S3 documented | `b0f51f5a` on `task/F71-sync-0-13-38` (merged 16bc617c): the MINOR fixes, each red first; **not re-reviewed**. The 4 Dec live-demo.spec red wasn't reproduced (no code change) | live-clock and contract on `lib/live.tsx`'s kept facts and `packages/live/src/client.ts`'s onDropChanged |
+| F73 | spec, quality | quality MAJOR Q1 (the room test never showed a `join` line, so the trimmed copy wasn't proven); MINORs Q2–Q4 | `0ab5900b` on `task/F73-live-trim` (merged 8f6b4ac4): Q1–Q4, each red first; **not re-reviewed** | quality on the room's trimmed messages and the lazy sheet's preload |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -455,8 +456,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   and F70). F62 must load its diagnostics only when opted in; F70b and F71 should add ~0. The next task that would cross it
   needs a trim first (the owner's speed work waits, so a trim only to stay under the gate). **F71's lean gate: 289.37 kB
   (0.63 kB left)**; F72 adds the session's few lines. Before F62: a small trim task (find what `/drop/live` carries that it
-  doesn't need at first paint), sized by the PM once F71 and F72 merge. **→ F73** (4 Dec: 289.52 kB with F71 + F72;
-  ≥ 3 kB to free, lane B).
+  doesn't need at first paint), sized by the PM once F71 and F72 merge. **F73 done** (8f6b4ac4): 285.96 kB with F71,
+  4.04 kB left for F62 (+0.67 kB).
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
 
 ### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
