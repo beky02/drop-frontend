@@ -19,7 +19,7 @@ owns:
   - scripts/sync-contracts.test.mjs
   - packages/api/src/queries/** # only if the event's fields aren't applied today
   - apps/miniapp/src/lib/live.tsx # only if the event's fields aren't applied today; L3
-  - packages/live/src/** # L5 (the resync's before/after), only that
+  - packages/live/src/** # onDropChanged's facts (plan D5) and L5 (the resync's before/after)
   - docs/contract-requests/025-shared-copy-dropped-on-admin-change.md # → synced
   - apps/miniapp/src/features/drop/drop-detail.test.tsx # the spec's two ACs on Detail (plan)
   - apps/miniapp/src/features/join/joined-screen.test.tsx # its start test pins the event's status (plan)

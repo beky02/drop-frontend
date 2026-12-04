@@ -43,3 +43,27 @@
 | lean gate | PASS: check, build, size, mock build; e2e detail, wait-room, api-calls, connection-screens, back, live-demo green. Two mixed runs at load 6–8 each lost a different cluster (live-demo's panel tests once; connection-screens' outage scenarios and api-calls (j) once), each green alone right after (live-demo 16/16 on 3 workers, connection-screens 20/20, api-calls 16/16): load, not the code | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, `npx playwright test --project=static …` |
 | size-limit | PASS: `/drop/live` 289.37 kB (F66b: 288.92 kB, +0.45 kB; 0.63 kB left of 290) | `pnpm size` |
 | the call budget | "e-hidden-home" 0, every other row as before | `e2e/api-calls.spec.ts` |
+
+## Review findings
+All four reviewers PASS (contract-keeper leading, live-clock, quality, spec); no BLOCKER or MAJOR. One lean fix pass (the
+PM, 4 Dec: "keep fix rounds lean").
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| L1 / Q1 | live-clock, quality | MINOR | a lobby becoming the room (a join while live) told a false start change | fixed: starts compared only when both have one, as instants; red first |
+| L2 | live-clock | MINOR | a start-only resync re-stamped older kept facts, so the server's newer start was reverted | fixed: a start-only change ends the kept start and isn't stamped again; red first |
+| L4 / Q2 | live-clock, quality | MINOR | an unreadable time could loop the guard | fixed: an equal value never contradicts; red first |
+| C2 | contract | MINOR | a kept AWARDED would overwrite a later FULFILLED/FORFEITED | fixed: AWARDED met by them; red first |
+| Q3 / L5 | quality, live-clock | MINOR | two events in the window untested | test added (pins the merge) |
+| Q5 / S1 | quality, spec | MINOR | F64's start test titles, a count and a comment | fixed |
+| Q6 | quality | MINOR | duplicate snapshot/lobby blocks, an unused default, a type name | fixed (folded; a few bytes off `/drop/live`) |
+| C4 | contract | MINOR | the rule's citation | fixed: drop-backend's 0.13.38 line and the schema's "apply every one" |
+| C3 / S3 | contract, spec | MINOR | `deadlineAt`/`winnerHandle` not taken; the owns comment | documented (plan D3); owns comment amended |
+| C1 / S2 / L3 | contract, spec, live-clock | MINOR | the 6 s window's ends: a very late answer from a pre-change copy stands | documented (plan D2's limits); follow-up: anchor on when the read was sent |
+| L6 | live-clock | MINOR | a re-sub's snapshot built before a pause, delivered after it, would tell LIVE (predates F71) | follow-up: ask drop-backend whether a re-sub's snapshot is ordered with broadcasts |
+| S1 | spec | MINOR | no test left for Detail's late look past the shared age | follow-up (the code is unchanged) |
+| S4 | spec | MINOR | the postpone test asserts "Moved to", not the new date's text | follow-up (the exact start is pinned in `live.test.tsx`) |
+
+## Follow-ups
+- Anchor the event's window on when a read was sent (C1, S2, L3).
+- Ask drop-backend whether a re-sub's snapshot is ordered with the drop's broadcasts (L6).
+- A Detail test for its late look past the shared age (S1); the postpone test's new date on screen (S4).

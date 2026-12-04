@@ -446,6 +446,57 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(true);
     });
 
+    it("two events within the window: the newer status replaces the older, the older's other facts kept (review Q3, L5)", async () => {
+      const queryClient = new QueryClient();
+      cached(queryClient);
+      markDropChanged(queryClient)(DROP, { startAt: NEW, postponedFromStartAt: OLD });
+      markDropChanged(queryClient)(DROP, { status: "LIVE" });
+      await run(1_000);
+      markDropChanged(queryClient)(DROP, { status: "PAUSED" });
+      await oldRead(queryClient);
+      expect(drop(queryClient)).toMatchObject({
+        status: "PAUSED",
+        startAt: NEW,
+        postponedFromStartAt: OLD,
+      });
+    });
+
+    it("a resync's new start (told without facts) ends the kept start: a later read of the server's newest start stands (review L2)", async () => {
+      const queryClient = new QueryClient();
+      cached(queryClient);
+      markDropChanged(queryClient)(DROP, { startAt: NEW, postponedFromStartAt: OLD });
+      await run(4_000);
+      markDropChanged(queryClient)(DROP, {}); // a resync snapshot with another start again
+      const NEWER = "2026-12-07T12:00:00Z";
+      await queryClient.fetchQuery({
+        queryKey: queryKeys.drop(DROP),
+        queryFn: () =>
+          Promise.resolve({
+            id: DROP,
+            status: "SCHEDULED",
+            startAt: NEWER,
+            postponedFromStartAt: OLD,
+            product: { name: "LG" },
+          }),
+      });
+      expect(drop(queryClient)?.startAt).toBe(NEWER);
+    });
+
+    it("a kept close (AWARDED) is met by a later FULFILLED or FORFEITED read; an unreadable time never loops (review C2, L4)", async () => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(queryKeys.drop(DROP), { id: DROP, status: "LIVE", startAt: OLD });
+      markDropChanged(queryClient)(DROP, { status: "AWARDED" });
+      await queryClient.fetchQuery({
+        queryKey: queryKeys.drop(DROP),
+        queryFn: () => Promise.resolve({ id: DROP, status: "FULFILLED", startAt: OLD }),
+      });
+      expect(drop(queryClient)?.status).toBe("FULFILLED");
+      const other = new QueryClient();
+      cached(other);
+      expect(() => markDropChanged(other)(DROP, { startAt: "not a time" })).not.toThrow();
+      await expect(oldRead(other)).resolves.toBeDefined();
+    });
+
     it("no cached drop: nothing written, nothing read", () => {
       const queryClient = new QueryClient();
       markDropChanged(queryClient)(DROP, { status: "LIVE" });

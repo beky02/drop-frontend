@@ -1079,6 +1079,33 @@ describe("F05b — what the app hears from the client", () => {
     expect(told).toHaveLength(1);
   });
 
+  it("onDropChanged: a lobby that becomes the room (a join while live) with the same status tells nothing (review L1, Q1)", async () => {
+    const fake = createFakeLive();
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    const told: DropFacts[] = [];
+    const listening = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
+      WebSocket: fake.WebSocket,
+      validate: createSchemaValidator(),
+      onDropChanged: (_dropId, facts) => told.push(facts),
+    });
+    clients.push(listening);
+    fake.play({
+      name: "joined while live",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.lobby(3410, 2200)] },
+        { messages: [story.snapshot(3410, 2201)] },
+      ],
+      steps: [],
+    });
+    follow(listening, DROP);
+    await run(500);
+    listening.resync(DROP);
+    await run(500);
+    expect(told).toEqual([]);
+  });
+
   it("onEnd fires once for a cancelled drop, not again on a repeat; a postpone ends nothing (0.13.34, no funding gate)", async () => {
     const fake = createFakeLive();
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });

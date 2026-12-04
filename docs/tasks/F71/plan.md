@@ -25,7 +25,13 @@ resync's snapshot or lobby with a new status tells the app nothing).
 - **D3, the facts per event** (the WS schema): `started` → LIVE; `paused` → PAUSED; `resumed` → LIVE; `closed` → AWARDED
   with a winner, else NO_WINNER (the contract: a drop that ends goes straight to one of them; CLOSED is reserved);
   `cancelled` → CANCELLED; `postponed` → its `startAt` and `postponedFromStartAt` (an old gate postpone without them:
-  no facts, only the stale mark).
+  no facts, only the stale mark). Not taken: `started`/`resumed`'s `deadlineAt` (it moves with every bid and the
+  contract says never to count down from a shared one) and `closed`'s `winnerHandle` (no screen reads it from the drop's
+  read) (reviews S3, C3). A kept AWARDED is met by a later FULFILLED or FORFEITED (review C2).
+- **D2's limits (reviews C1, S2, L3):** the 6 s run from when the event reaches the phone to when a read's answer does;
+  an answer sent from a pre-change copy that arrives more than 6 s after the event (a slow 3G download, or a read sent
+  before the event and answered late) stands, and Detail's late looks recover it. Anchoring on when the read was sent
+  is a follow-up.
 - **D4, L5:** a resync's snapshot or lobby whose status (or a snapshot's start) differs from what the channel held
   tells the app the same way. A channel's first one isn't a change (Detail's F64 re-read handles a first disagreement).
   The facts are written keeping the read's age (`updatedAt`), so a patched read doesn't count as freshly read.

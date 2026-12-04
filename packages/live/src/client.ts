@@ -25,8 +25,9 @@ import type { ClientMessage, ServerMessage, Snapshot, You } from "./ws-types";
 export type MessageValidator = (message: unknown) => string | null;
 
 /**
- * A drop's start or status as the server just said it (F71; the WS schema: an event's own fields win over a re-read):
- * what a copy of the drop kept elsewhere should take. Only what the message carries.
+ * A drop's start or status as the server just said it (F71; drop-backend's 0.13.38: "keep applying a socket event's own
+ * fields", the WS schema's "apply every one"): what a copy of the drop kept elsewhere should take. Only these: an event's
+ * `deadlineAt` moves with every bid and a close's winner shows nowhere from the drop's read (reviews C3, S3).
  */
 export interface DropFacts {
   readonly status?: Snapshot["status"];
@@ -501,22 +502,22 @@ export function createLiveClient({
       return;
     }
     channel.state = state;
-    // A resync's snapshot or lobby that shows other facts than the channel held (an event missed while cut off, review
-    // L5): a new status is told as an event's would be; a new start only as a change (a snapshot has no
-    // `postponedFromStartAt`: the screens' own re-read brings the whole move). A channel's first one isn't a change.
+    // A `lobby` answers a `sub` too (0.13.0: a LIVE or PAUSED drop the user hasn't joined), without a `you`.
     if (outcome === "applied" && (message.type === "snapshot" || message.type === "lobby")) {
+      // A resync's snapshot or lobby that shows other facts than the channel held (an event missed while cut off, review
+      // L5): a new status is told as an event's would be; a new start (both sides having one: a lobby has none, review
+      // L1) only as a change, since a snapshot has no `postponedFromStartAt` (the screens' own re-read brings the move).
+      // A channel's first one isn't a change.
       const held = heldFacts(state);
       const was = heldFacts(before);
-      if (
-        was.status !== undefined &&
-        (held.status !== was.status || held.startAt !== was.startAt)
-      ) {
+      const moved =
+        held.startAt !== undefined &&
+        was.startAt !== undefined &&
+        Date.parse(held.startAt) !== Date.parse(was.startAt);
+      if (was.status !== undefined && (held.status !== was.status || moved)) {
         const facts = held.status !== was.status ? { status: held.status } : {};
         tell("onDropChanged", () => onDropChanged?.(channel.dropId, facts));
       }
-    }
-    // A `lobby` answers a `sub` too (0.13.0: a LIVE or PAUSED drop the user hasn't joined), without a `you`.
-    if (outcome === "applied" && (message.type === "snapshot" || message.type === "lobby")) {
       channel.awaiting = false;
       clearTimeout(channel.snapshotTimer);
       channel.syncedOn = gen;

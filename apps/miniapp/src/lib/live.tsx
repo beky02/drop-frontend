@@ -317,16 +317,22 @@ export const refetchUserState =
 export const EVENT_WINS_MS = 6_000;
 
 type Kept = { facts: DropFacts; at: number };
-type Facts = Record<string, unknown>;
+type DropRead = Record<string, unknown>;
 const keptFor = new WeakMap<QueryClient, Map<string, Kept>>();
+/** A close's AWARDED is met by what follows it (the prize delivered or forfeited, review C2). */
+const SETTLED = new Set(["AWARDED", "FULFILLED", "FORFEITED"]);
 
-/** Whether a drop read says otherwise than the facts: the status as is, the times as instants. */
-const contradicts = (drop: Facts, facts: DropFacts) =>
-  Object.entries(facts).some(([key, value]) =>
-    key === "status" || value == null || drop[key] == null
-      ? drop[key] !== value
-      : Date.parse(String(drop[key])) !== Date.parse(String(value)),
-  );
+/**
+ * Whether a drop read says otherwise than the facts: the status as is (AWARDED met by a later FULFILLED or FORFEITED),
+ * the times as instants; an equal value never does, whatever it reads as (review L4).
+ */
+const contradicts = (drop: DropRead, facts: DropFacts) =>
+  Object.entries(facts).some(([key, value]) => {
+    const read = drop[key];
+    if (read === value) return false;
+    if (key === "status") return !(value === "AWARDED" && SETTLED.has(String(read)));
+    return value == null || read == null || Date.parse(String(read)) !== Date.parse(String(value));
+  });
 
 /**
  * The drop's own read takes the facts where it says otherwise (keeping the read's age: its other fields are as old),
@@ -334,7 +340,7 @@ const contradicts = (drop: Facts, facts: DropFacts) =>
  */
 function takeFacts(queryClient: QueryClient, dropId: string, facts: DropFacts) {
   const key = queryKeys.drop(dropId);
-  const state = queryClient.getQueryState<Facts>(key);
+  const state = queryClient.getQueryState<DropRead>(key);
   if (state?.data && contradicts(state.data, facts)) {
     queryClient.setQueryData(key, { ...state.data, ...facts }, { updatedAt: state.dataUpdatedAt });
   }
@@ -356,7 +362,7 @@ function keptFacts(queryClient: QueryClient): Map<string, Kept> {
     const [root, dropId, part] = event.query.queryKey;
     const held =
       typeof dropId === "string" && root === "drop" && part === false && facts.get(dropId);
-    const drop = event.query.state.data as Facts | undefined;
+    const drop = event.query.state.data as DropRead | undefined;
     if (!held || Date.now() - held.at >= EVENT_WINS_MS || !drop || !contradicts(drop, held.facts))
       return;
     takeFacts(queryClient, dropId as string, held.facts);
@@ -366,20 +372,27 @@ function keptFacts(queryClient: QueryClient): Map<string, Kept> {
 
 /**
  * A drop's start or status changed, with the server's own facts (the socket; F66b item 9, F71): its own read takes them
- * at once and keeps them over a re-read for `EVENT_WINS_MS` (the WS schema: an event's own fields win), and is marked
- * stale, never read here (the next reader that reads by staleness reads it again; the waiting room and You're in read on
+ * at once and keeps them over a re-read for `EVENT_WINS_MS` (drop-backend's 0.13.38: a socket event's own fields win),
+ * and is marked stale, never read here (the next reader that reads by staleness reads it again; the waiting room and You're in read on
  * mount only past their lifetime, F57c D3). Never the user's own `/me` in the drop (review Q3).
  */
-export const markDropChanged =
-  (queryClient: QueryClient) =>
-  (dropId: string, facts: DropFacts = {}) => {
-    const kept = keptFacts(queryClient);
-    const held = kept.get(dropId);
-    const now = Date.now();
-    const all = held && now - held.at < EVENT_WINS_MS ? { ...held.facts, ...facts } : facts;
-    kept.set(dropId, { facts: all, at: now });
-    takeFacts(queryClient, dropId, all);
-  };
+export const markDropChanged = (queryClient: QueryClient) => (dropId: string, facts: DropFacts) => {
+  const kept = keptFacts(queryClient);
+  const held = kept.get(dropId);
+  const now = Date.now();
+  const live = held && now - held.at < EVENT_WINS_MS ? held : undefined;
+  if (Object.keys(facts).length === 0) {
+    // A resync's new start, told without facts (a snapshot has no `postponedFromStartAt`): the server's newer word
+    // ends any kept start, and the window isn't stamped again (review L2).
+    const status = live?.facts.status;
+    if (live) kept.set(dropId, { facts: status ? { status } : {}, at: live.at });
+    takeFacts(queryClient, dropId, {});
+    return;
+  }
+  const all = live ? { ...live.facts, ...facts } : facts;
+  kept.set(dropId, { facts: all, at: now });
+  takeFacts(queryClient, dropId, all);
+};
 
 /** The app's answers to the socket, in one place for the app and its test harness (review S3). */
 export const appLiveCallbacks = (queryClient: QueryClient) => ({
