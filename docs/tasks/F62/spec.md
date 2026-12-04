@@ -45,7 +45,7 @@ and is read by hand.
    - visibility changes, which explain `hidden` closes.
    Drop codes may appear; never a ticket, token, phone number, handle or balance.
 3. **On only when asked:** `?livelog=1` on any page, remembered for the visit (`sessionStorage`), or the dev tools as
-   today. Read it with `window.__dropLiveLog()` (an array) and `window.__dropLiveLog.text()` (copyable lines). It works
+   today. Read it with `window.__dropSocketLog()` (an array) and `window.__dropSocketLog.text()` (copyable lines; renamed from `__dropLiveLog`, which the release build's `__dropLive` mock marker refuses: plan D7). It works
    in the release build on staging.
 4. **Size:** under 1 kB gzipped added to the first load (size-limit stays green). The off path costs one boolean check.
 
@@ -63,7 +63,7 @@ Out:
 ## Notes
 - Size S (~1 h).
 - **Using it (the PM, with the owner):** after drop-backend's staging deploy (B30) and our Vercel deploy with F62, open
-  staging with `?livelog=1`, sit through one live drop, and copy `window.__dropLiveLog.text()` to drop-backend's PM.
+  staging with `?livelog=1`, sit through one live drop, and copy `window.__dropSocketLog.text()` to drop-backend's PM.
 - **The 2 Dec stuck spell, what we saw** (for B30a; sent to drop-backend's PM):
   - In the browser, every socket failed to open ("WebSocket connection … failed") while `POST /live/ticket` answered 200.
   - No page load synced its clock. The client pings as soon as a socket opens, and the countdown stayed "– –", so no

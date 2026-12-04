@@ -90,6 +90,8 @@ None: no screen (`touches_ui: false`). The log is read from the console.
 - `packages/live/src/client-log.test.ts` (new): the causes, a server close, tickets, pongs, the privacy scan.
 - `packages/live/src/client-hidden.test.ts`: the `hidden` cause and the visibility entries (jsdom).
 - `packages/live/src/diagnostics.test.ts` (new, jsdom): the switch, the 500 limit, the accessor and `text()`.
+- `packages/live/src/testing/fake-live.ts` (**outside `owns`**, review Q5): `drop(code, reason)`, so a test closes with the
+  server's text without reaching into the fake. Lane B doesn't touch it.
 - `apps/miniapp/src/lib/live.test.tsx` (**outside `owns`**, the app's own test): no `log` reaches the client without
   `?livelog=1`, and one does with it.
 - `docs/tasks/F62/*`.
@@ -100,7 +102,7 @@ None: no screen (`touches_ui: false`). The log is read from the console.
 | 1 each replace path records its cause | `client-log.test.ts` "each replace path records its cause: …" (open-timeout, snapshot-wait, silent, pongs-missed; `done` on close()); `client-hidden.test.ts` "a hide past 30 s logs a hidden close …" | drives each path with the fake (hang, a lost sub, silence at the idle cadence, silence at the active cadence), then reads the entries |
 | 1 a server close records its code and reason | `client-log.test.ts` "a server close records its code and reason (4409, 1013, 1006)" | the fake drops with each code, and a socket closed with a reason text |
 | 1 a pong over 1 s is logged, one under isn't | `client-log.test.ts` "a pong over 1 s is logged; one under it isn't" | the fake's latency at 600 ms (1.2 s round trip) and 400 ms (0.8 s) |
-| 1 empty and off without `?livelog=1` | `diagnostics.test.ts` "off without ?livelog=1 …"; `live.test.tsx` "no log reaches the client without ?livelog=1 …"; `client-log.test.ts` "no log option: nothing recorded, every path still runs" | the switch, the app's wiring, and a client without the hook |
+| 1 empty and off without `?livelog=1` | `diagnostics.test.ts` the switch's four tests; `live.test.tsx` "F62: the app makes the live log only on ?livelog=1" and "F62: the store hands its live log …" | the switch, the app's own switch line, and the store's wiring (review S1, L4: the off path's timing is the existing tests', which make no log) |
 | 1 no ticket, token, phone number or handle | `client-log.test.ts` "no entry holds a ticket, token, URL, phone number or handle" | runs tickets, opens, closes and pongs, then scans every field of every entry for each ticket, the token, the socket URLs, a phone pattern and the story's handles |
 | 2 nothing about when a socket is replaced changes | the existing `client.test.ts`, `client-hidden.test.ts`, `live.test.tsx` and the e2e live specs, unchanged and green | any timing change would move their asserted times |
 | 3 `pnpm verify` green; no BLOCKER or MAJOR | the final gate and the review panel | |

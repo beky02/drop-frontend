@@ -3,7 +3,7 @@
 // with the dev tools. F05a's in-memory fake server and the shared mock's ticket handler (no interception).
 import { MOCK_BASE_URL, createApiClient, queryKeys } from "@drop/api";
 import { LOCAL_LIVE_URL, createMockApi } from "@drop/api/mocks";
-import { createLiveClient, useLiveDrop, type LiveClientOptions } from "@drop/live";
+import { createLiveClient, createLiveLog, useLiveDrop, type LiveClientOptions } from "@drop/live";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { createSchemaValidator } from "@drop/live/validate";
 import { QueryClient } from "@tanstack/react-query";
@@ -14,11 +14,18 @@ import {
   REFETCH_EVERY_MS,
   YOU_WAIT_MS,
   createAppLive,
+  createMiniappLive,
   markDropChanged,
   refetchUserState,
   type RefetchWhy,
 } from "./live";
 import type { SessionSnapshot, SessionStatus } from "./session";
+
+// F62 (review S1/Q2): whether the app makes the live log, watched; it still makes the real one.
+vi.mock("@drop/live", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@drop/live")>();
+  return { ...actual, createLiveLog: vi.fn(actual.createLiveLog) };
+});
 
 const DROP = "d0000000-0000-4000-8000-0000000a1700";
 const OTHER = "d0000000-0000-4000-8000-000000055000";
@@ -907,7 +914,22 @@ describe("tickets, loopback ws: and the validator", () => {
     expect(warn.mock.calls).toEqual([["[live] ticket refused: FORBIDDEN (403)"]]);
   });
 
-  it("F62: the live log reaches the client only when the app has one (?livelog=1), in any build", () => {
+  it("F62: the app makes the live log only on ?livelog=1 (review S1/Q2)", () => {
+    vi.mocked(createLiveLog).mockClear();
+    try {
+      window.history.replaceState(null, "", "/drop/live/?code=AB12");
+      createMiniappLive(new QueryClient());
+      expect(createLiveLog).not.toHaveBeenCalled();
+      window.history.replaceState(null, "", "/drop/live/?code=AB12&livelog=1");
+      createMiniappLive(new QueryClient());
+      expect(createLiveLog).toHaveBeenCalledTimes(1);
+    } finally {
+      window.sessionStorage.removeItem("drop.livelog");
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("F62: the store hands its live log to every client it makes, and none when it has none", () => {
     expect(setup({ devTools: true }).made[0]!.log).toBeUndefined();
     expect(setup({ devTools: false }).made[0]!.log).toBeUndefined();
     const log = vi.fn();

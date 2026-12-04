@@ -282,7 +282,13 @@ export function createLiveClient({
   const sync = createTimeSync();
   /** F62: the log's entry, stamped now; undefined while off, so `note?.(…)` doesn't even build its argument. */
   const note = log
-    ? (entry: Unstamped) => log({ at: Date.now(), ...entry } as LiveLogEntry)
+    ? (entry: Unstamped) => {
+        try {
+          log({ at: Date.now(), ...entry } as LiveLogEntry);
+        } catch {
+          // A log that throws must never stop a close, a retry or a hide's timer (review L2).
+        }
+      }
     : undefined;
   const channels = new Map<string, Channel>();
   const idle = new Map<string, LiveDrop>();
@@ -740,7 +746,17 @@ export function createLiveClient({
       if (attemptGen === gen) attemptGen = null;
       if (ticketAbort === abort) ticketAbort = null;
     }
-    note?.({ kind: "ticket", status: ticket ? 200 : outcome(failure) });
+    // Our own abort isn't a network failure (reviews L3, Q3): torn down meanwhile, or the attempt's own timeout.
+    note?.({
+      kind: "ticket",
+      status: ticket
+        ? 200
+        : gen !== generation
+          ? "ABORTED"
+          : abort.signal.aborted
+            ? "TIMEOUT"
+            : outcome(failure),
+    });
     // Torn down meanwhile: a follower who came back since has started its own attempt (`attempting()` is per
     // generation), so this one just ends.
     if (gen !== generation) return;

@@ -21,7 +21,10 @@ export type LiveLogEntry =
       /** Since it opened; null if it never did. */
       livedMs: number | null;
     }
-  /** A ticket's outcome: its HTTP status, or the problem's code when no answer came (`NETWORK`). */
+  /**
+   * A ticket's outcome: its HTTP status; the problem's code when no answer came (`NETWORK`); `TIMEOUT` when the client
+   * stopped waiting (`ticketTimeoutMs`), `ABORTED` when it let the request go (a hide, the last follower gone).
+   */
   | { at: number; kind: "ticket"; status: number | string }
   | { at: number; kind: "pong"; rttMs: number }
   | { at: number; kind: "visible" | "hidden" | "online" | "offline" };
@@ -50,17 +53,22 @@ export function liveLogOn(): boolean {
   }
 }
 
+/** The page's log, once made. */
+let shared: { entries: LiveLogEntry[]; push(entry: LiveLogEntry): void } | undefined;
+
 /**
- * The log: the last `limit` entries in memory, kept from the first one; the console accessor loads as its own chunk
- * once the log is made, reading this same buffer.
+ * The page's log: the last `limit` entries in memory, kept from the first one. One per page: a second store (React's
+ * StrictMode makes it twice in development) gets the same one, so the accessor reads what the client writes (review
+ * Q1). The console accessor loads as its own chunk once, reading this buffer.
  */
 export function createLiveLog(limit = 500) {
+  if (shared) return shared;
   const entries: LiveLogEntry[] = [];
   void import("./diagnostics-read").then((read) => read.expose(entries));
-  return {
+  return (shared = {
     entries,
     push(entry: LiveLogEntry) {
       if (entries.push(entry) > limit) entries.shift();
     },
-  };
+  });
 }

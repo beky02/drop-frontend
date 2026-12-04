@@ -48,8 +48,8 @@ export interface FakeLive {
   push(...messages: ServerMessage[]): void;
   /** Send a raw text frame to every open socket. */
   pushRaw(data: string): void;
-  /** Close every socket: a lost connection (1006), or the server's close `code` (4409, 1013…). */
-  drop(code?: number): void;
+  /** Close every socket: a lost connection (1006), or the server's close `code` (4409, 1013…) with its `reason`. */
+  drop(code?: number, reason?: string): void;
   refuse(ms: number): void;
   /** New connections hang in CONNECTING for `ms` (a stalled handshake): they never open or close by themselves. */
   hang(ms: number): void;
@@ -127,13 +127,13 @@ export function createFakeLive({
     });
   }
 
-  function closeConnection(connection: Connection, code: number) {
+  function closeConnection(connection: Connection, code: number, reason = "") {
     if (connection.state === "closed" || connection.state === "refused") return;
     connection.state = "closed";
     later(0, () => {
       connection.closedAt = Date.now();
       connection.socket.readyState = 3;
-      connection.socket.emit("close", { code, reason: "", wasClean: code === 1000 });
+      connection.socket.emit("close", { code, reason, wasClean: code === 1000 });
     });
   }
 
@@ -259,8 +259,8 @@ export function createFakeLive({
     pushRaw(data) {
       for (const connection of connections) deliver(connection, data);
     },
-    drop(code = 1006) {
-      for (const connection of connections) closeConnection(connection, code);
+    drop(code = 1006, reason = "") {
+      for (const connection of connections) closeConnection(connection, code, reason);
     },
     hang(ms) {
       hangUntil = Date.now() + ms;
