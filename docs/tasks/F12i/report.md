@@ -101,13 +101,14 @@ Notes:
 |---|---|---|
 | the fix | `pnpm build:mock` + `playwright --project=static e2e/auth.spec.ts --retries=0` | **PASS** 40/40 (red first on F72's line: 8 failed) |
 | unit | `legal-line.test.tsx`, `signup-screen.test.tsx` | PASS 23/23 |
+| final verify | `caffeinate -i pnpm verify` on 2ef2066c (main 4892c201 in), on AC, under final-verify.lock | **PASS** (~20:55–21:10): 30/30 turbo tasks; unit mini-app 2,154; e2e 106 + 1,038 + 2 passed, none flaky; `/drop/live` 286.68, `/welcome` 272.79, `/login` 273.01, `/signup` 274.19 kB |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | PASS | the verdict tables above: every row, reviewer, verdict, file:line, test |
 | 2 | PASS | no open BLOCKER or MAJOR; the one regression (D1) fixed red then green |
-| 3 | see the final verify | `pnpm verify` (code changed: the legal line and its e2e) |
+| 3 | PASS | `pnpm verify` green on 2ef2066c |
 
 ## For BACKLOG §1 (the PM applies)
 - Close **F72, F71, F73 and F62** on this pass (verdicts above). F12i's own fix (e439ae83: D1, Q3, Q4) is proven red

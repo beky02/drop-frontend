@@ -1,7 +1,7 @@
 ---
 id: F12i
 title: "The fifth combined re-review: BACKLOG §1's rows after F12h (F72, merged with no review at all; F71; F73; F62), before real users"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F73, once F71 and F62 have merged (the PM, 4 Dec 2026)
 depends_on: [F72, F71, F73, F62]
 touches_money: true # F72's MN1, MN2 and the pay tap's clock
