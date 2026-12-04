@@ -73,7 +73,8 @@ export const FINAL_DROP_STATUSES: ReadonlySet<components["schemas"]["DropStatus"
 /** A drop read's lifetime: forever once final, else {@link DROP_STALE_MS}. */
 export const dropStaleTime = (query: {
   state: { data: Pick<components["schemas"]["DropDetail"], "status"> | undefined };
-}) => (query.state.data && FINAL_DROP_STATUSES.has(query.state.data.status) ? Infinity : DROP_STALE_MS);
+}) =>
+  query.state.data && FINAL_DROP_STATUSES.has(query.state.data.status) ? Infinity : DROP_STALE_MS;
 
 /** A result's lifetime: an ended result only changes when its prize is delivered or forfeited (its screen polls). */
 export const RESULT_STALE_MS = 30_000;

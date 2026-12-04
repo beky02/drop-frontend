@@ -38,7 +38,6 @@ beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
-
 describe("query options", () => {
   it('meQuery reads GET /me under ["me"]', async () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
