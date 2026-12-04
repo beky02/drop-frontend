@@ -37,7 +37,7 @@ calls**, all 2xx: 20 bids (needed), 4 tickets and **58 reads**. The reads by mom
 |---|---|---|---|
 | waiting room → live room (20:05:00) | 5 + 1 refresh | drop, config, wallet, drop/me, me | wallet and drop/me: the snapshot and `you` (`balanceSantim`, `spentSantim`) arrive right after |
 | room → lists → the other room (20:09:23–20:10:11, 48 s) | 15 | wallet ×4 (two 0.3 s apart), me/drops ×2 and drops?status ×2 within 6 s, me, winners, by-code, drop, drop/me, config | ~6: the repeats inside one minute |
-| sitting in the A17 room, no navigation (20:14:30 and 20:14:46) | 10 | wallet ×2, me ×2, me/drops ×2, drops?status ×2, drop, drop/me | most, if the cause is a pause/resume (asked drop-backend): the event carries the status (F71) |
+| sitting in the A17 room, no navigation (20:14:30 and 20:14:46) | 10 | wallet ×2, me ×2, me/drops ×2, drops?status ×2, drop, drop/me | all of it, unless the plan finds a reason: **not a pause or resume** (drop-backend: the A17 closed at its last bid + 300 s to the millisecond); the A20, left at 20:09:31, had closed at 20:13:03 (87 s before); no visibility or network change in the live log. The cause is unknown: find it |
 | the drop ends (20:18:29) | 5 | result, drop, me, latest bids, config | ~0 |
 | Home, then each result twice (20:19:20–20:19:48, 28 s) | 15 + 1 ticket | result ×4, latest bids ×4 (lifetime: forever), by-code ×2, drop/me ×2, drops?status ×2, me/drops, wallet, winners | ~9, and Home's ticket: a live card opened a socket for the drop that had ended 50 s before and closed it 0.5 s later |
 

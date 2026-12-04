@@ -72,3 +72,5 @@ The live log for the same page (F62, ?livelog=1):
 20:19:20.820 ticket 200 · 20:19:21.333 open · 20:19:21.833 close cause="done" livedMs=500 (Home's live card)
 No visibility, online or offline entry between 20:10:07 and 20:18:30, so the 20:14:30 and 20:14:46 bursts weren't a
 return to the page.
+
+Added after drop-backend answered (4 Dec 2026): no pause or resume in the A17 (DR-QHTV0). Its last bid (seq 22) was at 20:13:29.835Z and it closed AWARDED at 20:18:29.835Z, exactly 300 s later. The A20 (DR-6ZJXH) has deadlineAt 20:13:03.156Z (AWARDED). So the 20:14:30 and 20:14:46 bursts came from no lifecycle event on the open socket.
