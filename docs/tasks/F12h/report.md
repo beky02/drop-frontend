@@ -76,7 +76,56 @@
 | F66b | Q1 MAJOR: a clock jump moved pending timers | still holds for the app's own timers (Q1 below: TanStack's skipped too broadly) | test-only | `login-screen.test.tsx:32-50`, `:218`, `:244`; `code-screen.test.tsx:50`, `:367` |
 | F66b | S1 MAJOR (spec): 10/10 evidence | no code to regress; recorded | — | — |
 
-(money, security and contract: pending)
+### security (PASS: none regressed; the session's refresh, sign-in, logout channel and `safeLinkHref` compose)
+| row | finding | verdict | file:line | guarding test |
+|---|---|---|---|---|
+| F63 | Q1/C1 MAJOR: a full or null localStorage counted as kept | still holds | `lib/session.ts:440-454`, `:496-501`, `:344` | `session.test.ts:1794` (full and null) |
+| F63 | Q2 MAJOR: the smoke's kept shape | still holds | `e2e/live-backend.smoke.ts:96-110` | the smoke's F12e rival step |
+| F63 | SEC2: no Web Locks → nothing kept | still holds | `session.ts:344`, `:355`; `lib/api.ts:59-63` | `session.test.ts:1832` |
+| F63 | SEC3 (partly): `signIn` raced a refresh's answer | the `signIn` half fixed by F70 (under the lock); `clear()`'s removal outside the lock by design, the channel covers it | `session.ts:965-973`, `:509`, `:983`, `:867-872` | `session.test.ts:2483`, `:2516` |
+| F63 | SEC1: a telebirr sign-in never kept | still holds | `session.ts:589`, `:344` | `session.test.ts:1848`, `:1906` |
+| F63 | the superseded token's revoke; C6 (the lock wait at start) | still holds | `session.ts:745-747`, `:766-768`, `:894` | `session.test.ts:1744`, `:2516` |
+| F64 | S1 MAJOR: the bid log's result read with the token | still holds | `features/bid-log/bid-log-screen.tsx:135`; `packages/api/src/queries/drops.ts:171`; `packages/api/src/client.ts:38-43`; `session.ts:923` | `bid-log.test.tsx:288` |
+| F68 | Q1 MAJOR: the online wait, a logout mid-retry | still holds | `session.ts:316-327`, `:706-723`, `:755` | `session.test.ts:2060`, `:2078`, `:2095`, `:2109` |
+| F68 | S1 MAJOR: Retry-After vs the fallback | still holds | `session.ts:713-720`; `packages/api/src/retry.ts:54-70` | `session.test.ts:1971`; `:1998` |
+| F68 | SEC1, SEC2, SEC4 | still holds (SEC1 covered by the stop tests only) | `session.ts:708`, `:711`, `:718`; `:823`, `:830-834`; `:154-156` | `:2196`; `:2134`; `:2095`, `:2109` |
+| F61 | Q1 MAJOR: a failed sign-in covered the legal pages | still holds | `lib/session-gate.tsx:162` | `session-gate.test.tsx:387` |
+| F61 | SEC1/SEC2: exactly `/legal/terms` and `/legal/privacy` | still holds (`index.html`, `//`, `%2f`, case → consent) | `session-gate.tsx:46-47`, `:144`, `:20` | `session-gate.test.tsx:71`, `:86` |
+| F70 | Q1 MAJOR: which token was revoked | still holds | `session.ts:969-971` | `session.test.ts:2513` |
+| F70 | SEC1: dot segments past the same-origin check | still holds | `lib/safe-link.ts:13-14`; `legal-line.tsx:19-25`; `me-screen.tsx:99-106` | `safe-link.test.ts:25-27` |
+| F70 | SEC2: a launch behind a sign-in | still holds | `session.ts:812` | `session.test.ts:2516` |
+| F70 | SEC3: a tab mid-launch re-keeping a logged-out login | still holds for a launch that is out (SEC-N2 below for one still waiting) | `session.ts:816-829`, `:870` | `session.test.ts:2341` |
+| F70 | SEC4: a spent replaced token | still holds | `session.ts:969` | `session.test.ts:2562` |
+| F58 | Q1=D1=SEC1 MAJOR: a double close went back twice | still holds | `features/drop/drop-detail.tsx:281`, `:322`, `:330`; `lib/back.tsx:193-219` | `detail-sheet-back.test.tsx:129`, `:144` |
+| F56 | MINORs only (SEC4 a follow-up) | still holds; unproven until the first Vercel deploy | `deploy/vercel/render-vercel.mjs:69-77`, `:124`, `:130` | `scripts/vercel-config.test.mjs:183`, `:232`, `:250`; `scripts/nginx-conf.test.mjs:85` |
+| F70b | none | `linksOnly` still goes through `safeLinkHref` | `legal-line.tsx:14-25` | — |
+
+Composition (security): every send of a kept token is under the lock after the slot is emptied; the slot only gets a new
+token or the same one after a "not used" answer, never after a logout; the 30 s retry stops on a logout or sign-in; a
+tab mid-refresh receiving the logout signs out and revokes what it gets; sign-in under the lock revokes what it
+replaces.
+
+### contract (PASS: F64's MAJOR C1 holds; the mocks conform)
+| row | finding | verdict | file:line | guarding test |
+|---|---|---|---|---|
+| F59 | C3: `END_STATUS.postponed` unreachable | still holds (no `END_STATUS` left) | — | the typecheck |
+| F59 | C5 (rejected): `postponed`'s "Refetch /drops/{id}/me" | the rejection still holds at 0.13.37 | `contracts/ws-events.schema.json` `$defs/postponed` | — |
+| F59 | the sync marks | still holds (moved to 0.13.37 by F68) | `scripts/sync-contracts.test.mjs` | "on today's contracts/…" |
+| F64 | **MAJOR C1**: My drops' empty row from the token-less live list | still holds | `features/my-drops/my-drops-screen.tsx:118-124`, `:480-485` | `my-drops.test.tsx:234` (+ `:242` control) |
+| F64 | B31 token-less public reads | still holds | `packages/api/src/queries/drops.ts:113`, `:149`, `:171`, `:220`; `client.ts:38-43`; the screens' merges | `packages/api/src/queries.test.ts:52`, `:106`, `:166`, `:186`; `bid-log.test.tsx:288` |
+| F64 | C3: `/me/drops` one page of 20 | still holds | `features/drops/use-joined.ts:44-61` | F64's test |
+| F64 | MSW for these reads | conforms | `packages/api/src/mocks/areas/drops/handlers.ts:62`, `:114`, `:124-132`, `:162` | `queries.test.ts:166` |
+| F64 | request 025 | in-contract upstream (0.13.38, B31a); F71 syncs | `docs/contract-requests/025-…md:2` | — |
+| F68 | C3: `maxDurationS` null | still holds | `packages/api/src/mocks/areas/drops/fixtures.ts:101`, `:127` | the mock's contract tests |
+| F68 | 429 RATE_LIMITED / 503 INTERNAL + Retry-After = not used | still holds | `session.ts:278-282`, `:683`; `packages/api/src/problem.ts:191-201` | `session.test.ts:625`, `:1876`, `:1897`, `:2417` |
+| F68 | lost = no answer, dropped connection, gateway 5xx, API 500 INTERNAL | still holds | `session.ts:288-298`, `:685-693` | `session.test.ts:625`, `:2024`, `:2154`, `:2141` |
+| F68 | one retry, back online, same token, under the lock; S1 | still holds | `session.ts:706-723` | `session.test.ts:1971`, `:2000`, `:1947`, `:1958`, `:2060-2109` |
+| F68 | the mock's retry window (B16g) | conforms | `packages/api/src/mocks/areas/auth/handlers.ts:27-28`, `:102-109`, `:236-267` | `auth/handlers.test.ts:311`, `:322`, `:329`, `:341` |
+| F66b | C1: `paused`/`resumed` lifecycle | still holds | `packages/live/src/client.ts:31-34` | `client.test.ts:1018` |
+| F66b | C2: CLOSED reserved, POSTPONED final; `dropStaleTime` | still holds | `packages/api/src/queries/drops.ts:60-77`, `:144` | `queries.test.ts:79-96` |
+| F66b | C3: test (e) answered a registered user with a lobby | still holds for (e); its sibling (j) missed (C1 below) | `e2e/api-calls.spec.ts:378-385` | the e2e |
+
+(money: pending)
 
 ## Findings (new, from this pass)
 | id | reviewer | severity | summary | decision |
@@ -88,6 +137,12 @@
 | Q3 | quality | MINOR | the smoke (`e2e/live-backend.smoke.ts:108-110`) and `e2e/auth-stay.spec.ts:14` hard-code `"drop.session"`/`"drop.refresh"` | follow-up (§4: import the constants or pin them) |
 | Q4 | quality | MINOR | `e2e/smoke-order.test.ts:10` matches `/^test\("/`: a backtick or indented step is invisible | follow-up (§4: `/^\s*test\(\s*[`"']/`) |
 | Q5 | quality | MINOR | F57's BLOCKER test waits a hard-coded 800 ms, not from `YOU_WAIT_MS` (`room-bid.test.tsx:318-321`) | follow-up (§4: derive from `YOU_WAIT_MS`) |
+| SEC-N1 | security | MINOR | a sign-in replacing a kept login revokes its family but doesn't post on the channel: that login's other tabs show the previous user until their next refresh or 401 (`session.ts:969-971`) | follow-up (§4: post `{type:"logout", login}` for the replaced login) |
+| SEC-N2 | security | MINOR | a tab still waiting for the lock in `launchRefresh` has `launching === null` and ignores a logout; a third tab re-keeping the rotated token first could let it launch with the logged-out login (fails closed at the next refresh) (`session.ts:870`, `:812-817`) | follow-up (§4: remember logged-out logins for the page's life) |
+| C1 | contract | MINOR | e2e (j) (F64, `e2e/api-calls.spec.ts:477-480`) answers the registered mock user's `sub` with a lobby the server never sends: its request count never runs the room path | follow-up (§4: snapshot + you, as (e)) |
+| C2 | contract | MINOR | after a lost answer, a 503 on the retry is waited out and resent up to twice: the sends can land past the server's 30 s window (harmless: a 401, sign in again); SEC4's test title overclaims (`session.ts:165`, `:713-720`; `session.test.ts:2134`) | follow-up (§4: one wait for a 503, or bound the waits; or reword the test) |
+| C3 | contract | MINOR (older: F05d) | a first-send 429/503 isn't resent after Retry-After (the next 401 refreshes): the contract met lazily | no change needed |
+| C4 | contract | MINOR | `contracts/` is 0.13.37; drop-backend is at 0.13.38 (request 025's text) | F71 (todo) syncs it |
 
 ## Automated gate
 (pending)
