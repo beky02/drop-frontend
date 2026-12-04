@@ -26,7 +26,7 @@ tests and reviewers in `docs/tasks/F12f/report.md`): every original BLOCKER and 
 incomplete and are now whole (F40's SEC1, F12e's SEC3). **Re-reviewed (1 Dec 2026): F12g**, F12f's own row and every row from F43 through F52, plus five commits their lines
 missed (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12g/report.md`): every original BLOCKER and
 MAJOR still holds; F44's SEC4 was incomplete (a multi-certificate dev CA) and F47b's step order had regressed: both whole
-again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55 through F66b, plus F70b (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12h/report.md`; five reviewers on main c85ef115): every original BLOCKER and MAJOR still holds or no longer applies (F57b S1 moved to F57d; F66a L1 done by F66b; F63 SEC3's sign-in half done by F70); none regressed, none new above MINOR; the three money BLOCKER fixes (F57 `fb9de994`, F57c `3aa64e46`, F66a) hold; the session's refresh, sign-in, logout channel and `safeLinkHref` compose. Corrected by F12h: F57c's money fix (`3aa64e46`, not `509dddb4`), F54's findings (a smoke BLOCKER and MAJORs, not MINORs only). **Still not re-reviewed: every row after F66b and F70b: F72 (merged with no review pass at all) and F71 onward.** The release-readiness review's first blocker (3 Dec 2026) is cleared.
+again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55 through F66b, plus F70b (verdicts, file:line, guarding tests and reviewers in `docs/tasks/F12h/report.md`; five reviewers on main c85ef115): every original BLOCKER and MAJOR still holds or no longer applies (F57b S1 moved to F57d; F66a L1 done by F66b; F63 SEC3's sign-in half done by F70); none regressed, none new above MINOR; the three money BLOCKER fixes (F57 `fb9de994`, F57c `3aa64e46`, F66a) hold; the session's refresh, sign-in, logout channel and `safeLinkHref` compose. Corrected by F12h: F57c's money fix (`3aa64e46`, not `509dddb4`), F54's findings (a smoke BLOCKER and MAJORs, not MINORs only). **Still not re-reviewed: every row after F66b and F70b: F72 (merged with no review pass at all) and F71 onward. → F12i (F72 first).** The release-readiness review's first blocker (3 Dec 2026) is cleared.
 
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |
@@ -454,7 +454,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   and F70). F62 must load its diagnostics only when opted in; F70b and F71 should add ~0. The next task that would cross it
   needs a trim first (the owner's speed work waits, so a trim only to stay under the gate). **F71's lean gate: 289.37 kB
   (0.63 kB left)**; F72 adds the session's few lines. Before F62: a small trim task (find what `/drop/live` carries that it
-  doesn't need at first paint), sized by the PM once F71 and F72 merge.
+  doesn't need at first paint), sized by the PM once F71 and F72 merge. **→ F73** (4 Dec: 289.52 kB with F71 + F72;
+  ≥ 3 kB to free, lane B).
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
 
 ### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
