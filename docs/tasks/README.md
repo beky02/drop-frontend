@@ -27,6 +27,9 @@ Updated 30 Nov 2026, main `e9f33a0` (30 Nov–1 Dec: F41, F39, F42, F12e, F12f, 
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
+- **Next:** (4 Dec 2026, the owner resumed after the weekly-limit stop) lane A [F71](F71/spec.md) (find why live-demo.spec
+  fails with F72 in, then merge) → [F62](F62/spec.md); lane B [F73](F73/spec.md) (the `/drop/live` trim) →
+  [F12i](F12i/spec.md) (the re-review, F72 first). Local main is 11 commits ahead of origin c85ef115, not pushed.
 - **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
   the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
 - **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
@@ -509,8 +512,10 @@ Owner's notes:
 | [F69](F69/spec.md) | Test caches don't fill the disk: prune the turbo cache and clear test artifacts after each verify; `pnpm clean:test-caches` (the owner, 3 Dec; lane B, now) | — | — | todo |
 | [F70](F70/spec.md) | Small follow-ups in one task: sign up's legal links, fallback legal URLs, log out ends other tabs, Try again waits for Retry-After, signIn under the lock, small refactors (lane B; merged 0d272f85, 4 Dec 2026) | V2Auth | — | done |
 | [F70b](F70b/spec.md) | Sign up's legal line is links only: Terms · Privacy under the 18+ checkbox (the owner: "Links only"; lane B; merged 5a443bb3, 4 Dec 2026) | V2Auth | F70 | done |
-| [F71](F71/spec.md) | Sync 0.13.38 (B31a, request 025): a drop's shared copies end about a second after a change; a lifecycle event's own fields win over a re-read (lane A; **stopped, not merged**, 4 Dec 2026: the final verify with F72 merged went red in `e2e/live-demo.spec.ts`, 10 failed and 5 flaky at :554's 15 s wait; branch `task/F71-sync-0-13-38` at f11b8043; review panel PASS; resume: run live-demo.spec on main alone, then `lib/live.tsx`'s guard against the demo panel's state switches) | — | F66b | todo |
+| [F71](F71/spec.md) | Sync 0.13.38 (B31a, request 025): a drop's shared copies end about a second after a change; a lifecycle event's own fields win over a re-read (lane A; **stopped, not merged**, 4 Dec 2026: the final verify with F72 merged went red in `e2e/live-demo.spec.ts`, 10 failed and 5 flaky at :554's 15 s wait; branch `task/F71-sync-0-13-38` at f11b8043; review panel PASS; **resumed 4 Dec** (the owner): run live-demo.spec on main alone, then `lib/live.tsx`'s guard against the demo panel's state switches; F62 next on lane A) | — | F66b | in_progress |
 | [F72](F72/spec.md) | F12h's minors and the small leftovers in one task: the replaced login's other tabs, a logout while waiting for the lock, the retry's 503 waits, the tap latch's clock, the legal links' targets, test hygiene (lane B; merged a4f432a8, 4 Dec 2026, without a review panel: the owner's stop) | V2Auth | F12h | done |
+| [F73](F73/spec.md) | A small trim of `/drop/live`'s first load (289.52 of 290 kB with F71 and F72): what the room doesn't need at first paint loads later, ≥ 3 kB freed, nothing a user sees changes (lane B, beside F71; before F62) | — | F72 | todo |
+| [F12i](F12i/spec.md) | The fifth combined re-review: F72 (merged with no review at all) first, then F71, F73, F62, before real users (lane B, after F73 once F71 and F62 merge) | — | F72, F71, F73, F62 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
