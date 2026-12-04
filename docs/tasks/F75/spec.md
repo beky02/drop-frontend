@@ -12,6 +12,8 @@ touches_api: true
 touches_security: false
 owns:
   - docs/tasks/F75/**
+  - apps/miniapp/src/config/use-config.ts # `{ readOnMount: false }` only (agreed with lane B)
+  - apps/miniapp/src/features/bid-log/bid-log-screen.tsx # the result key, one line
   - apps/miniapp/src/lib/live.tsx # what an event re-reads
   - apps/miniapp/src/features/live/**
   - apps/miniapp/src/features/wait/**
@@ -71,6 +73,26 @@ Config was read 4 times (each past its 5 min lifetime): within the rules, listed
    (0), the close (≤ 1, after a delay), a result visited twice (≤ 3 in all), an ended drop reopened (0).
 6. Out: Home, the lists, me, wallet, config lifetimes (F75b). No contract change; if the close needs a field the socket
    doesn't carry (e.g. the player's own part), write it up with `/contract-request` and keep the one jittered read.
+
+## From the architecture review (4 Dec 2026, `architecture-review.md`): binding on this task
+- **R1. Write the numbers, don't mark stale** (review §4.1). A `you` or a bid 201 writes wallet and drop/me into the cache
+  (`setQueryData`, whole server values, the newest wins: a read requested before the last write must not overwrite it;
+  write only into a wallet the cache already holds; never balance minus fee). Lifecycle facts are written without the
+  stale mark. The close leaves `/me` alone. **One writer, in `lib/live.tsx`**; F75b calls it. F57's "read here" holds
+  because a write counts as an answer since the page opened.
+- **R2. Screens in the live flow read only when nothing is cached** (§4.2): `SOCKET_OWNED_READ` gets `refetchOnMount`
+  "only without data"; the room's `/me` and config use it (`use-room-user.ts:44`, `room-screen.tsx:370`).
+- **R3. Request 026, widened** (§4.3): `closed` carries the result's public fields (winningBid, bidderCount,
+  winnerBidsUsed, winnerSpentSantim, winnerPhoneMask, endedAt); a final private `you` after the close carries `mine` and
+  `refundedSantim`; `cancelled` gets a final `you` too. Until it lands: the one jittered read at the close, and a cancel's
+  drop/me and wallet reads spread over 10 s.
+- **R7. A read log, `?readlog=1`** (§4.7), beside F62's live log and off by default: each fetch's key, how many screens hold
+  it, and what started it. Lazy-loaded like F62's accessor, so `/drop/live`'s first load doesn't grow.
+- **R8. Final data is read once per session** (review §5, the PM's decision of 5 Dec): once a drop is final, its drop,
+  result, latest bids, bid log pages and drop/me get `staleTime: Infinity` and `gcTime` 60 min, are never re-read on mount,
+  focus or reconnect, and no event invalidates them. The result screen's polling while a claim or delivery is pending
+  stays. A budget: an ended drop reopened in the same session makes 0 reads, even after 10 min.
+- Not here: the socket's lifetime (F76) and the reads outside the live flow (F75b).
 
 ## Acceptance criteria
 1. The budgets in 5 hold, each proven red then green.
