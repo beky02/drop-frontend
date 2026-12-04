@@ -1,7 +1,7 @@
 ---
 id: F71
 title: "Sync 0.13.38 (B31a, request 025): a drop's shared copies end about a second after a change; a lifecycle event's own fields win over a re-read"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F66b, before F62 (the PM, 4 Dec 2026)
 depends_on: [F66b]
 backend: [B31a]
@@ -21,6 +21,8 @@ owns:
   - apps/miniapp/src/lib/live.tsx # only if the event's fields aren't applied today; L3
   - packages/live/src/** # L5 (the resync's before/after), only that
   - docs/contract-requests/025-shared-copy-dropped-on-admin-change.md # → synced
+  - apps/miniapp/src/features/drop/drop-detail.test.tsx # the spec's two ACs on Detail (plan)
+  - e2e/live-backend.smoke.ts # scope 3: the 6 s wait's comment names B31a (plan D5)
   - docs/tasks/F71/**
 ---
 # F71 — Sync 0.13.38: a drop's shared copies end on a change
