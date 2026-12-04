@@ -65,6 +65,8 @@ for (const locale of LOCALES) {
       test(`auth-${state}-${locale}`, async ({ page }, testInfo) => {
         await reachAuthState(page, locale, state);
         await checkScreen(page, testInfo, { name: `auth-${state}`, locale });
+        // The legal line in full (F70b: only sign up's is links only).
+        await expect(page.getByText(MESSAGES[locale].auth.legal)).toBeVisible();
       });
     }
   });
@@ -83,6 +85,7 @@ for (const locale of LOCALES) {
           locale,
           ownPhone: `+251${NEW_NUMBER}`,
         });
+        await expect(page.getByText(MESSAGES[locale].auth.legal)).toBeVisible(); // in full (F70b)
       });
     }
     for (const state of CODE_STATES) {
@@ -95,6 +98,12 @@ for (const locale of LOCALES) {
       test(`signup-${state}-${locale}`, async ({ page }, testInfo) => {
         await reachSignupState(page, locale, state);
         await checkScreen(page, testInfo, { name: `signup-${state}`, locale });
+        // Under the 18+ checkbox, which already says what is accepted: the two links alone (F70b, the owner: "Links
+        // only").
+        const copy = MESSAGES[locale].auth;
+        await expect(page.getByRole("link", { name: copy.terms, exact: true })).toBeVisible();
+        await expect(page.getByRole("link", { name: copy.privacy, exact: true })).toBeVisible();
+        await expect(page.getByText(copy.legal)).toHaveCount(0);
       });
     }
   });

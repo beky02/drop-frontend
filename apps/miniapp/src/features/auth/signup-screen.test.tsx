@@ -1,5 +1,6 @@
 // F33 AC 5: A4 on the app's wiring against the stateful mock: a new number's sign-up token from a real verify.
 import { MOCK_OTP_CODE } from "@drop/api/mocks";
+import { messages as authCopy } from "@drop/i18n/messages/auth";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -139,6 +140,20 @@ describe("A4 (F33 AC 5)", () => {
     fireEvent.click(privacy);
     expect(box).not.toBeChecked();
   });
+
+  // F70b (the owner, 4 Dec 2026: "Links only"): the checkbox already says what is accepted; the line under it is just
+  // the two links, never the "18+ only. By continuing you accept the" sentence log in shows.
+  it.each(["en", "am"] as const)(
+    "in %s, the line under the checkbox is Terms · Privacy alone",
+    async (locale) => {
+      await open({ locale });
+      const copy = authCopy[locale];
+      const terms = await screen.findByRole("link", { name: copy.terms });
+      const line = terms.closest("p")!;
+      expect(line.textContent).not.toContain(copy.legal);
+      expect(line.textContent?.replace(/\s+/g, " ").trim()).toBe(`${copy.terms} · ${copy.privacy}`);
+    },
+  );
 
   // F70 (review Q2): the sign-in lands under the cross-tab lock; Create stays busy until then, and a sign-in that fails
   // keeps the token (the error line; Create can go again).
