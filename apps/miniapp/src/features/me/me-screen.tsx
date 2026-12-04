@@ -33,7 +33,7 @@ import { useToasts } from "../../state/toasts";
 import { cheapestOpenFeeSantim } from "../drops/cheapest-fee";
 import { withJoined } from "../drops/use-joined";
 import { merged } from "../drops/drops-filter";
-import { safeHttps } from "./safe-https";
+import { safeLinkHref } from "../../lib/safe-link";
 import { LiveSlotsProvider } from "../drops/live-slots";
 import { HandleSheet } from "./components/handle-sheet";
 import { LanguageSheet } from "./components/language-sheet";
@@ -96,8 +96,8 @@ function Footer({ api }: { api: ApiClient }) {
   const t = useT("me");
   const locale = useLocale() as Locale;
   const config = useConfig(api);
-  const terms = safeHttps(config.consent.termsUrl[locale]);
-  const privacy = safeHttps(config.consent.privacyUrl[locale]);
+  const terms = safeLinkHref(config.consent.termsUrl[locale]);
+  const privacy = safeLinkHref(config.consent.privacyUrl[locale]);
   const link = (href: string | null, text: string) =>
     href ? (
       <a
