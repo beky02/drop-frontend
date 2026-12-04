@@ -451,7 +451,9 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] Ops: drop the placeholder `https://cdn.drop.example` from `DROP_IMAGE_ORIGINS`.
 - [ ] Watch the bundle: 3.8 kB headroom under the limit (3 Dec); **1.08 kB on 4 Dec** (`/drop/live` 288.92 kB of 290 with F66b
   and F70). F62 must load its diagnostics only when opted in; F70b and F71 should add ~0. The next task that would cross it
-  needs a trim first (the owner's speed work waits, so a trim only to stay under the gate).
+  needs a trim first (the owner's speed work waits, so a trim only to stay under the gate). **F71's lean gate: 289.37 kB
+  (0.63 kB left)**; F72 adds the session's few lines. Before F62: a small trim task (find what `/drop/live` carries that it
+  doesn't need at first paint), sized by the PM once F71 and F72 merge.
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
 
 ### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
