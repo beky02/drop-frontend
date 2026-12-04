@@ -21,6 +21,10 @@ owns:
   - packages/api/src/queries/winners.ts
   - packages/api/src/query-client.ts
   - e2e/api-calls.spec.ts
+  - apps/miniapp/src/features/drop/** # Detail: no REST read to confirm an end (review §4.5)
+  - apps/miniapp/src/features/join/** # You're in: the same
+  - apps/miniapp/src/features/my-drops/** # the same; one key for My drops
+  - apps/miniapp/src/shell/** # the bell re-reads the wallet only for money notices (review §4.6)
   - "not F75's: lib/live.tsx, the room, the waiting room, the result page, queries/drops.ts, bids.ts, join.ts (lane A)"
 ---
 # F75b — API calls at 10,000 players, part 2: around the drop
@@ -54,6 +58,19 @@ contract's shared-cache lines (public reads carry `s-maxage` 5–10 s, `/config`
    private read without an action or a return).
 6. Out: the room, the waiting room, the result page and `lib/live.tsx` (F75). If the 20:14:30 burst's cause turns out to
    be in these files, lane A hands it over.
+
+## From the architecture review (4 Dec 2026, `../F75/architecture-review.md`): binding on this task
+- **R5. No REST read to confirm an end** (review §4.5): Detail and You're in stop re-reading the drop and drop/me after an
+  end event (`drop-detail.tsx:207-233`, `joined-screen.tsx:258-268`); Home's cards and My drops stop re-reading both lists
+  (`drop-card.tsx:117-121`, `my-drops-screen.tsx:519-523`). The event's facts are written by F75's one writer.
+- **R6. The bell re-reads the wallet only for money notices** (§4.6, `shell/use-shell-data.ts:31-38`).
+- **Duplicates** (§2e): My drops under one key, not two; `/me` with one rule for the bell and the screens; the three
+  "read here" copies become `use-read-here.ts`'s one (`wait-screen.tsx:146`, `joined-screen.tsx:127`: F75 owns the
+  waiting room, so agree the change with lane A).
+- **Lifetimes that expire together** (§2b): don't let config and `/me` run out for everyone at the start; read config once
+  per app open, and `/me` once a session plus the bell on return, jittered.
+- **Scope 2's patching** calls F75's writer in `lib/live.tsx`; it doesn't build a second one.
+- Not here: the socket's lifetime and Home's cards' hide rule (F76).
 
 ## Acceptance criteria
 1. The budgets in 5 hold, each proven red then green.

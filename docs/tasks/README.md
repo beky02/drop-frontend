@@ -31,7 +31,8 @@ is finished** (the owner, 29 Nov 2026).
   live-demo.spec red not reproduced) → [F62](F62/spec.md) merged 8e50b591; lane B [F73](F73/spec.md) merged 8f6b4ac4 (`/drop/live`
   285.96 kB) → [F12i](F12i/spec.md) merged 9b385b38 (no BLOCKER or MAJOR). The owner's queue is done; origin is 2599d823
   (F12i pushed). Both lanes idle. Next (the owner, 4 Dec: "we have to really optimize the api calls"): lane A [F75](F75/spec.md),
-  lane B [F75b](F75b/spec.md); then F74 (F12i's minors). Local main is 11 commits ahead of origin c85ef115, not pushed.
+  lane B [F75b](F75b/spec.md), both widened by the architecture review
+  ([F75/architecture-review.md](F75/architecture-review.md)); then [F76](F76/spec.md) (the socket's lifetime, lane A), then F74. Local main is 11 commits ahead of origin c85ef115, not pushed.
 - **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
   the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
 - **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
@@ -520,6 +521,7 @@ Owner's notes:
 | [F12i](F12i/spec.md) | The fifth combined re-review: F72 (its first review), F71, F73, F62 (lane B; merged 9b385b38, 4 Dec 2026: no BLOCKER or MAJOR; one regression from F72 fixed, the English legal line back on one line; 18 MINORs to BACKLOG §4; final verify green) | — | F72, F71, F73, F62 | done |
 | [F75](F75/spec.md) | API calls at 10,000 players, part 1 (the live drop): no REST read per live event, none at the start, ≤ 1 jittered read at the close, an ended drop read once (the owner, 4 Dec: "what if we have 10k user"; tonight's client would send ~50,000 reads in the second a drop goes live; lane A) | — | F62 | todo |
 | [F75b](F75b/spec.md) | API calls at 10,000 players, part 2 (around the drop): Home, the lists and navigation read each thing once; private reads only on an action, a return or a missing number; no ticket for an ended drop (lane B, beside F75) | — | F62 | todo |
+| [F76](F76/spec.md) | The socket's lifetime for 10,000 players: hold a hidden socket 5 min while a followed drop is live or about to start, keep it 60 s after the last screen leaves, check fast on return, full backoff when the server is the cause (from the 4 Dec architecture review; lane A after F75) | — | F75, F75b | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
