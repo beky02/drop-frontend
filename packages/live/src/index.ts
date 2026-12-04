@@ -5,6 +5,7 @@
 export {
   LIVE_TIMING,
   createLiveClient,
+  type DropFacts,
   type LiveClient,
   type FollowOptions,
   type LiveClientOptions,

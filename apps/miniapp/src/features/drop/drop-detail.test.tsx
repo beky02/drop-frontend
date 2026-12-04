@@ -2,7 +2,7 @@
 // server — the tick gates Pay and its body reaches the server, a live join lands in the room with the 201's amount in
 // the toast and no sheet, the limit meter only with safer play on, each refusal's view with no "not charged" line, and
 // the links by `?code=`.
-import { dropsQuery, type Schemas } from "@drop/api";
+import { dropsQuery, queryKeys, type Schemas } from "@drop/api";
 import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import { messages as dropDetailCopy } from "@drop/i18n/messages/dropDetail";
 import { messages as joinCopy } from "@drop/i18n/messages/join";
@@ -607,37 +607,34 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     });
   });
 
-  it("the drop starts while the page is open: the socket's start reads it again, the stage shows it live (review L2)", async () => {
+  it("the drop starts while the page is open: the stage shows it live (review L2)", async () => {
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);
     const room = await open(`code=${dropCode(lgTv)}`);
-    const reads = () => room.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
     expect(screen.getByText("UPCOMING")).toBeInTheDocument();
-    const before = reads();
     room.mock.db.drops[lgTv]!.status = "LIVE";
+    serve(fake, lgTv, [story.lobby(0, 1)]); // a sub from now on: the live drop's lobby, as drop-backend answers it
     fake.push(story.started());
     await run(1000);
-    expect(reads()).toBeGreaterThan(before);
     expect(screen.getByText("LIVE")).toBeInTheDocument();
   });
 
-  it("the start's re-read is the shared copy from before it (B31: up to 5 s old): read again past its age, the stage shows it live (F64 review L1)", async () => {
+  it("the start's re-reads are the shared copy from before it (B31: up to 5 s old): the stage stays live, the event's status (F64 review L1; F71)", async () => {
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);
     const room = await open(`code=${dropCode(lgTv)}`);
-    const reads = () => room.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
     expect(screen.getByText("UPCOMING")).toBeInTheDocument();
-    const before = reads();
+    serve(fake, lgTv, [story.lobby(0, 1)]); // a sub from now on: the live drop's lobby
     fake.push(story.started()); // the server's shared copy still says SCHEDULED
     await run(1000);
-    expect(reads()).toBe(before + 1);
-    expect(screen.getByText("UPCOMING")).toBeInTheDocument();
-    room.mock.db.drops[lgTv]!.status = "LIVE"; // the copy's age passes
-    await run(SHARED_DROP_AGE_MS);
-    // Read again past the shared age (and once more for the room sub a LIVE drop gets, which the fake answers with its
-    // scheduled script): the stage follows the server.
-    expect(reads()).toBeGreaterThanOrEqual(before + 2);
     expect(screen.getByText("LIVE")).toBeInTheDocument();
+    const reads = () => room.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    const before = reads();
+    await act(() => room.client.refetchQueries({ queryKey: queryKeys.drop(lgTv) })); // a re-read of the old copy
+    await run(500);
+    expect(reads()).toBe(before + 1);
+    expect(screen.getByText("LIVE")).toBeInTheDocument();
+    expect(screen.queryByText("UPCOMING")).toBeNull();
   });
 
   it("joined with alerts on: 'we'll remind you' only while the start is more than 15 minutes away (0.13.21)", async () => {
@@ -980,5 +977,40 @@ describe("a drop read before it moved (F66b item 9)", () => {
     await show(true);
     await run(500);
     expect(room.reads()).toBe(before + 1);
+  });
+});
+
+// F71 (0.13.38, B31a): a lifecycle event's own fields win over a re-read. The mock's copy isn't changed here: it stands
+// for drop-backend's shared copy from before the change (the ≤ 5 s degraded case), so every re-read is the old one.
+describe("an event's own fields win over a re-read (F71)", () => {
+  it("a postpone moves Detail's start at once, and the re-reads that still have the old start don't move it back", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    const room = await open(`code=${dropCode(lgTv)}`);
+    const reads = () => room.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    expect(screen.queryByText(/^Moved to /)).toBeNull();
+    const before = reads();
+    fake.push(story.postponed(0, -599, 86_400)); // a day later
+    await run(500);
+    expect(screen.getByText(/^Moved to /)).toBeInTheDocument();
+    await run(SHARED_DROP_AGE_MS * 3); // a re-read of the old copy, then past the window (no disagreement: no late look)
+    expect(reads()).toBeGreaterThan(before);
+    expect(screen.getByText(/^Moved to /)).toBeInTheDocument();
+  });
+
+  it("a cancel's status survives the re-reads that still say SCHEDULED", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    const room = await open(`code=${dropCode(lgTv)}`);
+    const reads = () => room.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    expect(screen.getByText("UPCOMING")).toBeInTheDocument();
+    const before = reads();
+    fake.push(story.cancelled(0, -599));
+    await run(500);
+    expect(screen.getByRole("link", { name: "See the result" })).toBeInTheDocument();
+    await run(SHARED_DROP_AGE_MS * 3);
+    expect(reads()).toBeGreaterThan(before);
+    expect(screen.getByRole("link", { name: "See the result" })).toBeInTheDocument();
+    expect(screen.queryByText("UPCOMING")).toBeNull();
   });
 });
