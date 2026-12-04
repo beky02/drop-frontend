@@ -5,24 +5,14 @@
 import { queryKeys, type Schemas } from "@drop/api";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
-
-/** The statuses past the live phase: none goes back to LIVE or PAUSED (the contract's DropStatus). */
-export const ENDED_STATUSES: ReadonlySet<Schemas["DropStatus"]> = new Set([
-  "CLOSED",
-  "AWARDED",
-  "NO_WINNER",
-  "FULFILLED",
-  "FORFEITED",
-  "CANCELLED",
-  "POSTPONED",
-]);
+import { isEndedStatus } from "./ended-statuses";
 
 /** Whether the drop's own cached read (`GET /drops/{id}`, or the facts a socket event wrote into it, F71) says it ended. */
 export function endedInCache(client: QueryClient, dropId: string): boolean {
   const status = client.getQueryData<{ status?: Schemas["DropStatus"] }>(
     queryKeys.drop(dropId),
   )?.status;
-  return status !== undefined && ENDED_STATUSES.has(status);
+  return status !== undefined && isEndedStatus(status);
 }
 
 /**

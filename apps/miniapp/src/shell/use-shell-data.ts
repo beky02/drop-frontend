@@ -42,7 +42,7 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
   const unread = me.data?.unreadNotifications;
   // The inbox lives 2 min (F57b); a new notice shows in the bell's count first: the inbox is read again (if it is open)
   // or marked stale (its next opening reads it). The wallet is read again only for a money notice (F75b, the review's
-  // R6): one the inbox's answer brings (`useMoneyNotices`), never because the count moved (on staging the header's own
+  // R6): one the inbox's answer brings (`useBellRules`), never because the count moved (on staging the header's own
   // wallet read and the count's landed 1 ms apart, and the wallet was read twice).
   const queryClient = useQueryClient();
   const seenUnread = useRef<number | undefined>(undefined);
@@ -53,8 +53,7 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
     }
     seenUnread.current = unread;
   }, [unread, queryClient]);
-  useMoneyNotices(queryClient, signedIn);
-  useBellOnReturn(queryClient, signedIn);
+  useBellRules(queryClient, signedIn);
   return {
     signedIn,
     /**
@@ -70,66 +69,58 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
  * The notices that move money the app doesn't follow (the contract's Notification types): a cancel's refund, a
  * postponed drop's, a demo credit (review M1). TOPUP_RECEIVED comes with phase 2.
  */
-const MONEY_NOTICES: ReadonlySet<string> = new Set([
-  "DROP_CANCELLED",
-  "DROP_POSTPONED",
-  "DEMO_CREDIT",
-]);
-
-/** The notices an inbox answer holds: its pages' items. */
-function noticesIn(data: unknown): Schemas["Notification"][] {
-  const pages = (data as { pages?: { items?: Schemas["Notification"][] }[] } | null)?.pages ?? [];
-  return pages.flatMap((page) => page.items ?? []);
-}
+const MONEY_NOTICES = new Set(["DROP_CANCELLED", "DROP_POSTPONED", "DEMO_CREDIT"]);
 
 /**
- * The wallet read again once for each unread money notice an inbox answer brings (F75b, the review's R6): the balance
- * moved by money the app wasn't watching. Each notice reads it at most once a session; a read notice never does.
+ * Two rules of the bell (F75b), while signed in:
+ * - the wallet is read again once for each unread money notice an inbox answer brings (the review's R6): money the app
+ *   wasn't watching moved the balance; each notice reads it at most once, a read notice never;
+ * - on a return to the app (the return rule: 30 s away), `/me` is read again once its copy is 10 s old, after a random
+ *   wait under `BELL_RETURN_SPREAD_MS` (the review's "the bell on return, jittered": a "drop starting" SMS brings every
+ *   player back in the same minute); a wait still running when the page hides again is dropped.
  */
-function useMoneyNotices(queryClient: QueryClient, signedIn: boolean) {
+function useBellRules(queryClient: QueryClient, signedIn: boolean) {
   const acted = useRef(new Set<string>());
   useEffect(() => {
     if (!signedIn) return;
-    return queryClient.getQueryCache().subscribe((event) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stopFocus = focusManager.subscribe((focused) => {
+      clearTimeout(timer);
+      if (focused) {
+        timer = setTimeout(
+          () =>
+            void queryClient.refetchQueries({
+              queryKey: queryKeys.me,
+              exact: true,
+              type: "active",
+              stale: true,
+            }),
+          Math.random() * BELL_RETURN_SPREAD_MS,
+        );
+      }
+    });
+    const stopCache = queryClient.getQueryCache().subscribe((event) => {
       if (event.type !== "updated" || event.action.type !== "success") return;
       if (event.query.queryKey[0] !== queryKeys.notificationsRoot[0]) return;
-      const fresh = noticesIn(event.query.state.data).filter(
-        (notice) =>
-          notice.readAt === null && MONEY_NOTICES.has(notice.type) && !acted.current.has(notice.id),
-      );
-      if (fresh.length === 0) return;
-      for (const notice of fresh) acted.current.add(notice.id);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
-    });
-  }, [queryClient, signedIn]);
-}
-
-/**
- * The bell on a return to the app (the return rule: 30 s away): `/me` read again once its copy is 10 s old, after a
- * random wait under `BELL_RETURN_SPREAD_MS` (F75b, the review's "the bell on return, jittered"): a "drop starting" SMS
- * brings every player back in the same minute. A wait still running when the page hides again is dropped.
- */
-function useBellOnReturn(queryClient: QueryClient, signedIn: boolean) {
-  useEffect(() => {
-    if (!signedIn) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = focusManager.subscribe((focused) => {
-      clearTimeout(timer);
-      if (!focused) return;
-      timer = setTimeout(
-        () =>
-          void queryClient.refetchQueries({
-            queryKey: queryKeys.me,
-            exact: true,
-            type: "active",
-            stale: true,
-          }),
-        Math.floor(Math.random() * BELL_RETURN_SPREAD_MS),
-      );
+      const pages = (event.query.state.data as { pages?: { items?: Schemas["Notification"][] }[] })
+        .pages;
+      let money = false;
+      for (const notice of pages?.flatMap((page) => page.items ?? []) ?? []) {
+        if (
+          notice.readAt === null &&
+          MONEY_NOTICES.has(notice.type) &&
+          !acted.current.has(notice.id)
+        ) {
+          acted.current.add(notice.id);
+          money = true;
+        }
+      }
+      if (money) void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
     });
     return () => {
       clearTimeout(timer);
-      stop();
+      stopFocus();
+      stopCache();
     };
   }, [queryClient, signedIn]);
 }

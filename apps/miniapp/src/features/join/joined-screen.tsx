@@ -54,7 +54,7 @@ import { doubleTapLeft } from "./pay-tap";
 import { DropLookupError } from "../../components/drop-lookup-error";
 import type { Acting } from "../../lib/acting-as";
 import { joinMutationKey, type JoinAnswer, type JoinVariables } from "./use-join";
-import { ENDED_STATUSES } from "../drops/ended-drop";
+import { isEndedStatus } from "../drops/ended-statuses";
 
 export interface JoinedDeps {
   api?: ApiClient;
@@ -258,7 +258,7 @@ function JoinedScreen({
   // The socket says the drop started, paused or moved and the drop's read still says otherwise: read it again, and the
   // server's drop decides (Detail's rule, review L2). An end reads nothing (F75b, the review's R5): its facts reach the
   // drop's read through the live store's writer.
-  const ended = live.end !== null || (live.status !== null && ENDED_STATUSES.has(live.status));
+  const ended = live.end !== null || (live.status !== null && isEndedStatus(live.status));
   const liveStatus = ended ? null : live.status;
   const movedTo = live.moved?.startAt ?? null;
   useEffect(() => {

@@ -38,7 +38,7 @@ import { joinRefusal, type JoinRefusal } from "../join/join-view";
 import { useJoin } from "../join/use-join";
 import { markPayTap } from "../join/pay-tap";
 import { useJoined, withJoinedDrop } from "../drops/use-joined";
-import { ENDED_STATUSES } from "../drops/ended-drop";
+import { isEndedStatus } from "../drops/ended-statuses";
 import { ShareSheet } from "../share/share-sheet";
 import { shareLinkFor } from "../share/share-link";
 import { BidPricesSheet } from "./components/bid-prices-sheet";
@@ -206,7 +206,7 @@ function Detail({
   // the server's drop decides the stage, the pill and the bar (review L2). Once per change: the read that agrees (or not)
   // changes none of these. An end reads nothing (F75b, the review's R5: no REST read to confirm an end, every player's
   // same second): its facts reach the drop's read through the live store's writer.
-  const ended = live.end !== null || (live.status !== null && ENDED_STATUSES.has(live.status));
+  const ended = live.end !== null || (live.status !== null && isEndedStatus(live.status));
   const liveStatus = ended ? null : live.status;
   const movedTo = live.moved?.startAt ?? null;
   useEffect(() => {
