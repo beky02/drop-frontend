@@ -1,7 +1,7 @@
 ---
 id: F75b
 title: "API calls at 10,000 players, part 2 (around the drop): Home, the lists and navigation read each thing once, private reads only on a user action, a return or a missing number, no ticket for an ended drop"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # beside F75 on lane A; no shared files (the PM, 4 Dec 2026)
 depends_on: [F62]
 frames: []
