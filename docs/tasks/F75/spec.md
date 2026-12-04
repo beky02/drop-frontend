@@ -1,6 +1,6 @@
 ---
 id: F75
-title: "API calls from the 4 Dec staging run: cut the re-reads a real session made (58 reads in 21 min for one player in two drops) without losing a fresh money number"
+title: "API calls at 10,000 players, part 1 (live): no REST read per live event, none at the start, at most one jittered read at the close, an ended drop read once — from the 4 Dec staging run"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the owner asked for it after the 4 Dec staging run (the PM, 4 Dec 2026)
 depends_on: [F62]
@@ -12,16 +12,27 @@ touches_api: true
 touches_security: false
 owns:
   - docs/tasks/F75/**
-  - packages/api/src/queries/** # lifetimes and keys
-  - apps/miniapp/src/lib/live.tsx # what an event invalidates
-  - apps/miniapp/src/features/result/** # the result page's reads
-  - apps/miniapp/src/features/drops/live-slots.tsx # Home's live card ticket
-  - apps/miniapp/src/features/wait/**
+  - apps/miniapp/src/lib/live.tsx # what an event re-reads
   - apps/miniapp/src/features/live/**
-  - apps/miniapp/src/features/home/**
-  - e2e/api-calls.spec.ts # the call budget per flow
+  - apps/miniapp/src/features/wait/**
+  - apps/miniapp/src/features/result/**
+  - packages/api/src/queries/drops.ts # the drop and result lifetimes
+  - packages/api/src/queries/bids.ts # the latest bids
+  - packages/api/src/queries/join.ts # drop/me
+  - e2e/api-calls-live.spec.ts # new: the live flows' budgets
+  - "not F75b's: Home, the lists, me, wallet, config (lane B)"
 ---
-# F75 — API calls from the 4 Dec staging run
+# F75 — API calls at 10,000 players, part 1: the live drop
+
+**Why (the owner, 4 Dec 2026):** "we have to really optimize the api calls, what if we have 10k user who are joining the
+live bidding". Every read the client makes at a shared moment (a drop going live, a close) is made by every player at
+the same second. Tonight's profile at 10,000 players in one drop: **~50,000 reads in the second the drop goes live**
+(drop, config, wallet, drop/me, me), **~50,000 at the close** (result, drop, me, latest bids, config), plus the result
+page's polling while a result is pending (two reads every 3 s each: ~6,700 a second), and ~470 a second in between.
+Bids are needed; these reads mostly aren't: the socket already carries the room (snapshot, bids, `you` with
+`balanceSantim` and `spentSantim`, lifecycle messages with their fields, `closed` with `winnerHandle`).
+Part 2, [F75b](../F75b/spec.md) (lane B), takes Home, the lists, navigation and the private reads' lifetimes.
+
 
 **Read first:** the owner's rules in BACKLOG and memory: API calls only when needed (2 Dec: a lifetime on every read, one
 refresh per event) and server numbers, not re-reads (3 Dec: show the bid and join answers' and the socket `you`'s numbers;
@@ -44,29 +55,32 @@ calls**, all 2xx: 20 bids (needed), 4 tickets and **58 reads**. The reads by mom
 Config was read 4 times (each past its 5 min lifetime): within the rules, listed for the plan to judge.
 
 ## Scope
-1. Find the cause of each avoidable read above, from the code and a local replay of the same flow (mock build or
-   drop-backend locally). Write the cause per row in `plan.md`. Known so far: `latestBidsQuery` has `staleTime: Infinity`,
-   yet it was read 4 times in 25 s, so something invalidates it or its key differs; the result page's second read set came
-   3–5 s after landing.
-2. Fix each with the smallest change:
-   - a lifecycle event patches what it carries (F71) and re-reads only what it can't carry;
-   - an ended drop's reads (result, latest bids, drop) are read once;
-   - repeats inside one navigation are shared, not refetched;
-   - the room uses `you`'s balance rather than a wallet re-read (F57's "read here" still holds: a `you` is an answer);
-   - Home's live card doesn't take a ticket for a drop the cache or an event already knows has ended.
-3. `e2e/api-calls.spec.ts`: a budget per flow for the run's flows (start of a drop, leave and come back, a pause and
-   resume, the end, Home and the result twice), each red on today's code.
-4. Out: changing what any screen shows. No contract change; if one would help, write it up with `/contract-request`.
+1. **The room makes no REST read per live event.** Bids (POST) only. A snapshot, a `you`, a bid or a lifecycle message
+   updates the cache from its own fields (F71) and re-reads nothing; `refetchUserState` (`lib/live.tsx`) loses the
+   "snapshot"/"ended" re-reads of wallet and drop/me wherever a `you` or the event carries the number.
+2. **No read at the start.** The waiting room's socket carries the drop into the room (one socket, seen on staging); the
+   room's mount uses the snapshot and `you`, not drop, wallet, drop/me or me.
+3. **At most one read per player at the close, spread out.** The result renders from `closed` (status, `winnerHandle`)
+   and the cache at once; the one read it still needs (GET /result's own part) waits a random 0–10 s. An ended drop's
+   drop, result and latest bids are read once per session (find why tonight's `latestBidsQuery`, `staleTime: Infinity`,
+   was read 4 times in 25 s, and why each result visit read again 3–5 s after landing). A pending result's polling is
+   jittered and no faster than today.
+4. **Find the 20:14:30 and 20:14:46 bursts** (10 reads while sitting in a room with nothing on the socket; see the
+   evidence) and remove their cause if it's here; if it's in F75b's files, hand it to lane B.
+5. `e2e/api-calls-live.spec.ts`: per-flow budgets, each red on today's code: the start (0 reads), 10 events in the room
+   (0), the close (≤ 1, after a delay), a result visited twice (≤ 3 in all), an ended drop reopened (0).
+6. Out: Home, the lists, me, wallet, config lifetimes (F75b). No contract change; if the close needs a field the socket
+   doesn't carry (e.g. the player's own part), write it up with `/contract-request` and keep the one jittered read.
 
 ## Acceptance criteria
-1. Each avoidable row is fixed (its budget test red then green) or explained in `report.md` with the reason it stays.
-2. The same flow replayed makes **at most ~35 reads** (from 58), with no extra tickets.
-3. Every money number on screen still comes from an answer read since its page opened, a bid or join answer, or a `you`
+1. The budgets in 5 hold, each proven red then green.
+2. Every money number on screen still comes from an answer read since its page opened, a bid or join answer, or a `you`
    (F57; money-reviewer).
-4. `pnpm verify` green; the smoke (it touches API, live and money); `/drop/live` stays under 290 kB.
+3. Tonight's live flow replayed: no read at the start, none per event, ≤ 1 at each close.
+4. `pnpm verify` green; the smoke (API, live, money); `/drop/live` stays under 290 kB.
 
 ## Notes
-- Size M (~3 h). Reviewers: spec-verifier, quality-reviewer, money-reviewer, live-clock-reviewer.
+- Size M–L (~4 h). Reviewers: spec-verifier, quality-reviewer, money-reviewer, live-clock-reviewer.
 - The raw timeline (times, paths, durations) and the live log are in `staging-run-2026-12-04.txt` next to this spec.
   Re-measure with the same tool:
   `performance.getEntriesByType('resource')` filtered to the API host, after `performance.setResourceTimingBufferSize(5000)`.
