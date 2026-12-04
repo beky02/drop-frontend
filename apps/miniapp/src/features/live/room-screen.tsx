@@ -68,9 +68,12 @@ import { useRoomUser } from "./use-room-user";
 import { BackLink } from "../../lib/back";
 import { DropLookupError } from "../../components/drop-lookup-error";
 
-/** Phase 2's room top-up (`flags.topup`, F04g): never in the first load, never rendered in phase 1. */
+/**
+ * Phase 2's room top-up (`flags.topup`, F04g): never in the first load, never rendered in phase 1. Its copy comes with it
+ * (F73: not in the room's page).
+ */
 const TopupSheet = lazy(() =>
-  import("../topup/topup-sheet").then((module) => ({ default: module.TopupSheet })),
+  import("./room-topup-sheet").then((module) => ({ default: module.RoomTopupSheet })),
 );
 
 export interface LiveRoomDeps {
