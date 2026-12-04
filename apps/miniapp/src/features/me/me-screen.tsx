@@ -249,7 +249,10 @@ function Profile({ me, api, onEdit }: { me: Me; api: ApiClient; onEdit: () => vo
   const { flags } = config;
   // The private reads on mount only without an answer or once marked, never because a lifetime ran out (F75b).
   const wallet = useQuery({ ...walletQuery(api), refetchOnMount: readOnMountWhenMarked });
-  const active = useQuery({ ...myDropsQuery(api, "active"), refetchOnMount: readOnMountWhenMarked });
+  const active = useQuery({
+    ...myDropsQuery(api, "active"),
+    refetchOnMount: readOnMountWhenMarked,
+  });
   const live = useQuery(dropsQuery(api, "live"));
   const upcoming = useQuery(dropsQuery(api, "upcoming"));
   // Both lists in: a failed one leaves the cheapest open fee unknown, never priced from the other alone (review M3).
@@ -362,7 +365,11 @@ function MeBody({ api, session, store }: Required<Omit<MeDeps, "store">> & Pick<
   const pathname = usePathname();
   const params = useSearchParams();
   const { settled, signedIn } = useSettledSession(session);
-  const me = useQuery({ ...meQuery(api), refetchOnMount: readOnMountWhenMarked, enabled: signedIn });
+  const me = useQuery({
+    ...meQuery(api),
+    refetchOnMount: readOnMountWhenMarked,
+    enabled: signedIn,
+  });
 
   let body;
   if (!settled || (signedIn && me.isPending)) {

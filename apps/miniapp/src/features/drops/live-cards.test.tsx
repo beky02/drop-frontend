@@ -361,4 +361,3 @@ describe("live cards on one connection (F26a AC4)", () => {
     expect(fake.subs(IDS[0]!)).toBe(1);
   });
 });
-

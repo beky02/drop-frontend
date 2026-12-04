@@ -108,10 +108,11 @@ describe("My drops' first page, one answer for both keys (F75b: staging read it 
     client.setQueryData(queryKeys.myDrops("active"), withTime(page(["newer"], null)));
     await observer.fetchNextPage();
     expect(observer.getCurrentResult().data?.pages).toHaveLength(2);
-    expect(client.getQueryData(queryKeys.myDrops("active"))).toEqual(withTime(page(["newer"], null)));
+    expect(client.getQueryData(queryKeys.myDrops("active"))).toEqual(
+      withTime(page(["newer"], null)),
+    );
     await client.fetchQuery({ ...me.myDropsQuery(api, "active"), staleTime: 0 });
     expect(observer.getCurrentResult().data?.pages).toHaveLength(2);
     stop();
   });
 });
-
