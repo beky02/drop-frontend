@@ -1,6 +1,7 @@
 // F33 AC 4: A3 on the app's wiring against the stateful mock (its right code is MOCK_OTP_CODE).
 import { MOCK_OTP_CODE, OWN_PHONE } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
+import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import {
   afterAll,
@@ -59,7 +60,11 @@ function longTimers() {
       ms?: number,
       ...rest: unknown[]
     ) => {
-      if ((ms ?? 0) > 60_000 && !new Error().stack?.includes("@tanstack/query-core"))
+      // TanStack's cache collection (its `removable` module, the gcTime) only: a TanStack retry's sleep counts (F72, Q1).
+      if (
+        (ms ?? 0) > 60_000 &&
+        !/query-core\/build\/[^/]+\/removable\./.test(new Error().stack ?? "")
+      )
         seen.push(ms ?? 0);
       return real(run, ms, ...rest);
     }) as typeof setTimeout);
@@ -110,6 +115,38 @@ const keysSent = (sent: { path: string; headers: string }[]) =>
   sent
     .filter((r) => r.path === "/auth/otp/verify")
     .map((r) => /^idempotency-key: (.+)$/im.exec(r.headers)?.[1]);
+
+// F72 (F12h review Q1): the watcher misses only TanStack's cache collection, never a TanStack retry's long sleep (a
+// resend added as a mutation `retry` with a long Retry-After would be one).
+describe("longTimers itself", () => {
+  it("sees a TanStack retry's sleep over a minute; skips only the cache collection", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: 300_000 } } });
+    const timers = longTimers();
+    try {
+      let calls = 0;
+      void client
+        .getMutationCache()
+        .build(client, {
+          mutationFn: async () => {
+            calls += 1;
+            if (calls === 1) throw new Error("busy");
+            return "ok";
+          },
+          retry: 1,
+          retryDelay: 120_000,
+        })
+        .execute(undefined)
+        .catch(() => undefined);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(timers.seen).toContain(120_000);
+      await client.prefetchQuery({ queryKey: ["unwatched"], queryFn: () => 1 }); // no observer: collected after gcTime
+      expect(timers.seen).not.toContain(300_000);
+    } finally {
+      timers.stop();
+      client.clear();
+    }
+  });
+});
 
 describe("A3 (F33 AC 4)", () => {
   it("shows the user's own number and Change; the right code signs in, and the tab forgets the number", async () => {
