@@ -477,6 +477,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 ### From F70 (small follow-ups, merged 0d272f85, 4 Dec 2026)
 - [x] → F70b: the owner, 4 Dec 2026: "Links only". Sign up's line under the checkbox is just Terms · Privacy (no new copy).
 - [ ] A `signup-consent-am` screen state, to see the consent-changed line's fit at 360 × 800.
+- [ ] (F70b D1) The legal line's two 48 px link targets overlap by ~5–10 px around the "·" (Welcome, log in, sign up):
+  widen the gap or trim the padding toward the dot, in the next auth polish.
 - [ ] `login-screen.test.tsx`'s four Retry-After countdown tests failed once in `pnpm check` under lane A's final verify
   (fake timers under load; 13/13 alone, three times). Watch it; a second failure → flake-triager.
 - [ ] Try again's Retry-After wait shows no countdown: a server wait of a minute keeps it busy a minute (the spec's rule).
