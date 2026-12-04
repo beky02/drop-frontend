@@ -122,6 +122,7 @@ before real users: F12h, after F60, F63 and F64 merge.**
 | F68 | security (lead), contract-keeper, quality, spec | quality MAJOR Q1 (no tests for the online wait or a logout mid-retry), spec MAJOR S1 (the 429 test couldn't tell Retry-After from the fallback) | `865ace58` on `task/F68-refresh-retry` (merged 28f01052), each proven red then green; not re-reviewed. Re-review: security on the refresh retry (`lib/session.ts`) |
 | F61 | spec, quality, design-match, security | quality MAJOR Q1 (a failed sign-in covered the legal pages); SEC1/SEC2 the exact `/legal` exemption | `2eb3c885` on `task/F61-legal-pages` (merged 120dcbad), each proven red then green; not re-reviewed. Re-review: security on the gate's `/legal` exemption |
 | F70 | security (lead), quality, spec, design-match | quality MAJOR Q1 (a test didn't pin which token was revoked); security minors SEC1 (a dot-segment path past the same-origin check), SEC2 (a launch queued behind a sign-in could spend its token), SEC3 (a tab mid-launch could re-keep a logged-out login), SEC4 (a spent replaced token not revoked) | `0d2ee80b`, `3d71e9d6`, `ce23c54b` on `task/F70-small-follow-ups` (merged 0d272f85), each proven red then green; not re-reviewed. Re-review: security on `lib/session.ts` (signIn under the lock, the cross-tab logout channel) and `safeLinkHref` |
+| F66b | live-clock, quality, spec, contract-keeper | quality MAJOR Q1 (a clock jump moved pending timers along, so "nothing went by itself" wasn't proven); spec MAJOR S1 (evidence: the claim screens 10/10 alone and on four workers, run and recorded) | `b529c2c2` (Q1), `6f2163d6` (C1, L1 `tightenTimers`, L6, Q7), `bad31f72` (C2, C3, Q2–Q6, S3) on `task/F66b-timers-flakes-lifetime` (merged 27f3d5e0), each proven red then green; not re-reviewed. Re-review: live-clock on the client's timers (`tightenTimers`, the hidden cadence) and the drop's lifecycle marks; contract on `dropStaleTime` and CLOSED; quality on the sign-in tests' long-timer watch |
 ## 2. Waiting on someone outside this repo
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -461,6 +462,17 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [x] → F70: Q3: one shared `useOnline`. Q6: `maskedOwn` into `core-ts`.
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
+
+### From F66b (timers, flakes, the drop's lifetime, merged 27f3d5e0, 4 Dec 2026)
+- [ ] → F71: L3: a `GET /drops/{id}` in flight when a lifecycle message comes clears the stale mark with its older answer: re-mark
+  once that read settles (the same race as F71's "the event's own fields win").
+- [ ] → F71: L5: a resync's snapshot or lobby showing a new status calls no `onLifecycle`: compare before and after.
+- [ ] → F62: whether a frozen WebView replaces sockets on return (its staging log); a late-timer guard is F62's follow-up if so.
+- [ ] The 4409 e2e reloads from the browser's error page when Playwright's offline switch reaches the mock's service worker
+  (`sw-offline-gap`): a test workaround; an app task only if a WebView ever shows an error page after the `online` reload.
+- [ ] The smoke's F44 (the live room on drop-backend) failed once with F70 merged, then passed: its 15 s poll takes a ticket each
+  second against ~30 a minute per user. Watch it; a second failure → flake-triager (and a poll that reuses one socket).
+- [ ] For the flake-triager: one heavy run at a time; the Docker stack costs ~2 cores idle; AC power for verifies.
 
 ### From F70 (small follow-ups, merged 0d272f85, 4 Dec 2026)
 - [x] → F70b: the owner, 4 Dec 2026: "Links only". Sign up's line under the checkbox is just Terms · Privacy (no new copy).

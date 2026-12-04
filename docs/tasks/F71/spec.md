@@ -18,7 +18,8 @@ owns:
   - packages/api/src/implemented.test.ts
   - scripts/sync-contracts.test.mjs
   - packages/api/src/queries/** # only if the event's fields aren't applied today
-  - apps/miniapp/src/lib/live.tsx # only if the event's fields aren't applied today
+  - apps/miniapp/src/lib/live.tsx # only if the event's fields aren't applied today; L3
+  - packages/live/src/** # L5 (the resync's before/after), only that
   - docs/contract-requests/025-shared-copy-dropped-on-admin-change.md # → synced
   - docs/tasks/F71/**
 ---
@@ -48,6 +49,9 @@ copy made before the change.
      start or status back.
    If F66b already does this, prove it with a test and change nothing. Otherwise do the smallest change in the drop's
    query or `lib/live.tsx`.
+   - With it, F66b's two live-clock follow-ups (the same race): **L3**, a `GET /drops/{id}` in flight when a lifecycle
+     message comes clears the stale mark with its older answer (re-mark once that read settles); **L5**, a resync's
+     snapshot or lobby showing a new status calls no `onLifecycle` (compare before and after).
 3. F64's smoke keeps its 6 s read past the shared age until staging's API and worker run B31a (the owner's pending
    redeploy). Leave it, with a comment naming B31a.
 4. Request 025 → `synced`. BACKLOG §3's row ticked.
