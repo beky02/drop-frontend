@@ -59,10 +59,10 @@ export const DROP_STALE_MS = DROPS_STALE_MS;
 
 /**
  * The statuses a drop never leaves (the contract's DropStatus): its read stays fresh for good. AWARDED isn't one: it
- * still moves to FULFILLED or FORFEITED. POSTPONED is the old funding gate's final stop (0.13.34).
+ * still moves to FULFILLED or FORFEITED. POSTPONED is the old funding gate's final stop (0.13.34). CLOSED isn't one
+ * either: reserved, it would be an ended drop whose result is still coming (review C2).
  */
 export const FINAL_DROP_STATUSES: ReadonlySet<components["schemas"]["DropStatus"]> = new Set([
-  "CLOSED",
   "NO_WINNER",
   "FULFILLED",
   "FORFEITED",
@@ -71,10 +71,9 @@ export const FINAL_DROP_STATUSES: ReadonlySet<components["schemas"]["DropStatus"
 ]);
 
 /** A drop read's lifetime: forever once final, else {@link DROP_STALE_MS}. */
-export const dropStaleTime = (query: { state: { data: { status?: string } | undefined } }) =>
-  FINAL_DROP_STATUSES.has(query.state.data?.status as components["schemas"]["DropStatus"])
-    ? Infinity
-    : DROP_STALE_MS;
+export const dropStaleTime = (query: {
+  state: { data: Pick<components["schemas"]["DropDetail"], "status"> | undefined };
+}) => (query.state.data && FINAL_DROP_STATUSES.has(query.state.data.status) ? Infinity : DROP_STALE_MS);
 
 /** A result's lifetime: an ended result only changes when its prize is delivered or forfeited (its screen polls). */
 export const RESULT_STALE_MS = 30_000;

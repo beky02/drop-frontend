@@ -313,13 +313,24 @@ export const refetchUserState =
   };
 
 /**
- * A drop's start or status changed (the socket's lifecycle; F66b item 9): its reads are marked stale under its prefix,
- * never read here (a screen that shows it reads it again by its own rule, F64) and never written (no value is guessed):
- * the next reader past it reads it again.
+ * A drop's start or status changed (the socket's lifecycle; F66b item 9): its own read is marked stale, never read here
+ * (a screen that shows it reads it again by its own rule, F64) and never written (no value is guessed): the next reader
+ * that reads by staleness reads it again (the waiting room and You're in read on mount only past their lifetime, F57c
+ * D3: the socket's snapshot or move corrects them). The user's own `/me` in the drop keeps its rules (review Q3).
  */
 export const markDropChanged = (queryClient: QueryClient) => (dropId: string) => {
-  void queryClient.invalidateQueries({ queryKey: queryKeys.dropAll(dropId), refetchType: "none" });
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.drop(dropId),
+    exact: true,
+    refetchType: "none",
+  });
 };
+
+/** The app's answers to the socket, in one place for the app and its test harness (review S3). */
+export const appLiveCallbacks = (queryClient: QueryClient) => ({
+  refetch: refetchUserState(queryClient),
+  dropChanged: markDropChanged(queryClient),
+});
 
 /** The key's read is on its way, or answered within the throttle's window and not marked stale since (F57). */
 function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number): boolean {
@@ -338,8 +349,7 @@ export function createMiniappLive(queryClient: QueryClient): AppLive {
   return createAppLive({
     api,
     session,
-    refetch: refetchUserState(queryClient),
-    dropChanged: markDropChanged(queryClient),
+    ...appLiveCallbacks(queryClient),
     devTools: DEV_TOOLS,
     loadValidator,
   });

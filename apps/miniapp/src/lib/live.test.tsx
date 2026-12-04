@@ -362,13 +362,14 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(refetch).not.toHaveBeenCalled(); // the user's own state: nothing of theirs moved
   });
 
-  it("markDropChanged marks the drop's reads stale under its prefix, never reads or writes them (F66b item 9)", () => {
+  it("markDropChanged marks the drop's own read stale, never reads or writes it (F66b item 9)", () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const set = vi.spyOn(queryClient, "setQueryData");
     markDropChanged(queryClient)(DROP);
+    // The drop's own read only, not the user's /me in it (review Q3).
     expect(invalidate.mock.calls).toEqual([
-      [{ queryKey: queryKeys.dropAll(DROP), refetchType: "none" }],
+      [{ queryKey: queryKeys.drop(DROP), exact: true, refetchType: "none" }],
     ]);
     expect(set).not.toHaveBeenCalled();
   });

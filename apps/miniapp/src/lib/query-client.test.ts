@@ -196,15 +196,29 @@ describe("a cached drop against another read's start and status (F66b item 9)", 
   const read = (client: QueryClient, queryKey: readonly unknown[], data: unknown) =>
     client.fetchQuery({ queryKey, queryFn: () => Promise.resolve(data) });
 
-  it("a list that shows a new start marks it stale; its data stays the drop's own", async () => {
+  it("a list that shows a new start marks it stale; its data stays the drop's own, the user's /me in it untouched", async () => {
     const client = createAppQueryClient(appSession);
     cached(client);
+    client.setQueryData(queryKeys.dropMe(ID), { isRegistered: true });
     await read(client, queryKeys.drops("upcoming"), {
       items: [{ id: ID, status: "SCHEDULED", startAt: NEW }],
       nextCursor: null,
     });
     expect(stale(client)).toBe(true);
     expect(client.getQueryData<{ startAt: string }>(queryKeys.drop(ID))?.startAt).toBe(OLD);
+    // The user's own state in the drop has its own rules (F57's throttle): not marked here (review Q3).
+    expect(client.getQueryState(queryKeys.dropMe(ID))?.isInvalidated).toBe(false);
+  });
+
+  it("only the drop lists and My drops are compared: another read whose answer looks alike, or a row with no drop, does nothing (review Q2)", async () => {
+    const client = createAppQueryClient(appSession);
+    cached(client);
+    await read(client, ["notifications", "all"], {
+      items: [{ id: ID, status: "LIVE", startAt: NEW }, null],
+      nextCursor: null,
+    });
+    await read(client, queryKeys.drops("live"), { items: [null, { id: 7 }], nextCursor: null });
+    expect(stale(client)).toBe(false);
   });
 
   it("My drops' row with another status, and an infinite read's page, mark it too", async () => {

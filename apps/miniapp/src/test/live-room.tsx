@@ -21,7 +21,7 @@ import { act, render } from "@testing-library/react";
 import { Fragment, type ReactNode } from "react";
 import { LiveRoute } from "../features/live/room-screen";
 import { createAppApi } from "../lib/api";
-import { AppLiveProvider, createAppLive, markDropChanged, refetchUserState } from "../lib/live";
+import { AppLiveProvider, appLiveCallbacks, createAppLive } from "../lib/live";
 import { PAGE_MESSAGES } from "../lib/page-messages";
 import { createAppQueryClient } from "../lib/query-client";
 import type { Session } from "../lib/session";
@@ -104,8 +104,7 @@ export async function renderLiveRoom(
   const live = createAppLive({
     api: app.api,
     session: app.session,
-    refetch: refetchUserState(client),
-    dropChanged: markDropChanged(client), // as the app's (createMiniappLive; F66b item 9)
+    ...appLiveCallbacks(client), // the app's own (createMiniappLive; F66b review S3)
     devTools,
     loadValidator: async () => createSchemaValidator(),
     random: () => 0, // the ended refetch at once (its jitter is tested in lib/live.test.tsx)

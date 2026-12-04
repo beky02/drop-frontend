@@ -15,6 +15,7 @@ import {
   dropByCodeQuery,
   dropMeQuery,
   dropQuery,
+  dropStaleTime,
   dropsQuery,
   isUserScopedKey,
   latestBidsQuery,
@@ -37,8 +38,6 @@ beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
-/** `dropQuery`'s lifetime: a function of the drop read (F66b item 9). */
-type DropStale = (query: { state: { data: unknown } }) => number;
 
 describe("query options", () => {
   it('meQuery reads GET /me under ["me"]', async () => {
@@ -78,21 +77,22 @@ describe("query options", () => {
   });
 
   // F66b item 9: a drop's start and status change (a postpone, a start, an end), so it isn't static for 10 min any more.
-  it.each(["SCHEDULED", "LIVE", "PAUSED", "AWARDED", undefined])(
-    "a drop that isn't final (%s) stays fresh for 60 s, as the lists (F66b item 9)",
+  it("dropQuery's lifetime is dropStaleTime's (F66b review Q5)", () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    expect(dropQuery(api, FIXTURE_IDS.lgTv).staleTime).toBe(dropStaleTime);
+  });
+
+  it.each(["SCHEDULED", "LIVE", "PAUSED", "AWARDED", "CLOSED", undefined] as const)(
+    "a drop that isn't final (%s) stays fresh for 60 s, as the lists (F66b item 9; CLOSED is reserved, review C2)",
     (status) => {
-      const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-      const stale = dropQuery(api, FIXTURE_IDS.lgTv).staleTime as DropStale;
-      expect(stale({ state: { data: status ? { status } : undefined } })).toBe(60_000);
+      expect(dropStaleTime({ state: { data: status ? { status } : undefined } })).toBe(60_000);
     },
   );
 
-  it.each(["CLOSED", "NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"])(
+  it.each(["NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"] as const)(
     "a final drop (%s) never changes: fresh forever (F66b item 9)",
     (status) => {
-      const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-      const stale = dropQuery(api, FIXTURE_IDS.lgTv).staleTime as DropStale;
-      expect(stale({ state: { data: { status } } })).toBe(Infinity);
+      expect(dropStaleTime({ state: { data: { status } } })).toBe(Infinity);
     },
   );
 
@@ -411,7 +411,7 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
     ["GET /drops", dropsQuery(api, "upcoming").staleTime, 60 * S],
     [
       "GET /drops/{id} (not final; a final drop: forever)",
-      (dropQuery(api, id).staleTime as DropStale)({ state: { data: { status: "SCHEDULED" } } }),
+      dropStaleTime({ state: { data: { status: "SCHEDULED" } } }),
       60 * S,
     ],
     ["GET /drops/{id}/me", dropMeQuery(api, id).staleTime, 10 * S],

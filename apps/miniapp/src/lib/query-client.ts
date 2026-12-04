@@ -36,7 +36,11 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
     queryCache: new QueryCache({
       onError,
       onSuccess: (data, query) => {
-        if (self.client && query.queryKey[0] !== "drop") markDropsShownOtherwise(self.client, data);
+        // The drop lists (`DropSummary.id`) and My drops (`MyDropRow.dropId`), nothing else (review Q2).
+        const root = query.queryKey[0];
+        if (!self.client) return;
+        if (root === "drops") markDropsShownOtherwise(self.client, data, "id");
+        else if (root === "myDrops") markDropsShownOtherwise(self.client, data, "dropId");
       },
     }),
     mutationCache: new MutationCache({
@@ -50,44 +54,48 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
   return client;
 }
 
-/** A drop as another read lists it: Home's and Drops' lists (`id`), My drops (`dropId`). */
+/** A drop as another read lists it: its id, status and start. */
 interface Listed {
   id: string;
   status: string;
   startAt: string;
 }
 
-/** The drops a read's answer lists, with their start and status: a page's `items`, or an infinite read's pages. */
-function listedDrops(data: unknown): Listed[] {
+/**
+ * The drops a list's answer shows, with their start and status: a page's `items`, or an infinite read's pages; a row
+ * without them (or no row at all) is left out.
+ */
+function listedDrops(data: unknown, idField: "id" | "dropId"): Listed[] {
   const pages = (data as { pages?: unknown[] } | null)?.pages;
   const items = (pages ?? [data]).flatMap(
-    (page) => ((page as { items?: unknown[] } | null)?.items ?? []) as Record<string, unknown>[],
+    (page) => ((page as { items?: unknown[] } | null)?.items ?? []) as unknown[],
   );
   return items.flatMap((item) => {
-    const id = item.id ?? item.dropId;
-    return typeof id === "string" &&
-      typeof item.status === "string" &&
-      typeof item.startAt === "string"
-      ? [{ id, status: item.status, startAt: item.startAt }]
+    if (item === null || typeof item !== "object") return [];
+    const row = item as Record<string, unknown>;
+    const id = row[idField];
+    return typeof id === "string" && typeof row.status === "string" && typeof row.startAt === "string"
+      ? [{ id, status: row.status, startAt: row.startAt }]
       : [];
   });
 }
 
 /**
- * Another read shows a drop's start or status otherwise than its cached `GET /drops/{id}` (F66b item 9): the drop's
- * reads are marked stale for their next reader. Never written from the list (B31's shared answers may be seconds old:
- * the older one mustn't win) and never read by itself; a drop not cached is left alone.
+ * A list shows a drop's start or status otherwise than its cached `GET /drops/{id}` (F66b item 9): the drop's own read
+ * is marked stale for its next reader (the waiting room and You're in read on mount only past their lifetime, F57c D3:
+ * the socket's snapshot or move corrects them). Never written from the list (B31's shared answers may be seconds old:
+ * the older one mustn't win), never read by itself, the user's own `/me` in the drop left to its rules (review Q3); a
+ * drop not cached is left alone.
  */
-function markDropsShownOtherwise(client: QueryClient, data: unknown) {
-  for (const listed of listedDrops(data)) {
-    const drop = client.getQueryData<{ status?: string; startAt?: string }>(
-      queryKeys.drop(listed.id),
-    );
+function markDropsShownOtherwise(client: QueryClient, data: unknown, idField: "id" | "dropId") {
+  for (const listed of listedDrops(data, idField)) {
+    const drop = client.getQueryData<{ status?: string; startAt?: string }>(queryKeys.drop(listed.id));
     if (drop === undefined) continue;
     const moved = Date.parse(drop.startAt ?? "") !== Date.parse(listed.startAt);
     if (drop.status !== listed.status || moved) {
       void client.invalidateQueries({
-        queryKey: queryKeys.dropAll(listed.id),
+        queryKey: queryKeys.drop(listed.id),
+        exact: true,
         refetchType: "none",
       });
     }

@@ -375,10 +375,14 @@ test.describe("the call budget per journey (F57)", () => {
     await asUser(page, testInfo);
     const fake = fakeLive(request, scopeFor(testInfo));
     await fake.reset();
-    // The cards' socket answered as drop-backend answers it (the live drop's lobby): a `sub` left unanswered is a socket
-    // the live client replaces after 5 s, which the real server never leaves it (F66b D1).
+    // The cards' socket answered as drop-backend answers it: the mock's user is in the live drop (bids 1–4), so the room —
+    // its snapshot and the user's `you` (review C3). A `sub` left unanswered is a socket the live client replaces after
+    // 5 s, which the real server never leaves it (F66b D1).
     const story = liveStory({ dropId: FIXTURE_IDS.galaxy, startedAtMs: Date.now() - 2_200_000 });
-    await fake.reply(FIXTURE_IDS.galaxy, [story.lobby(100, 2200)]);
+    await fake.reply(FIXTURE_IDS.galaxy, [
+      story.snapshot(3410, 2200),
+      story.you(3410, 2200, { isLeader: false, bidsUsed: 4 }),
+    ]);
     await page.goto("/");
     await homeShown(page);
     const readsAt = await settle(page);
