@@ -34,6 +34,11 @@
 | `drop-detail.test.tsx` "read again when Detail opens past 60 s" | the 10 min lifetime | red |
 | `wait-room.test.tsx` "the socket goes quiet with the phone online" (L1) | main's `stale={!online}` | red |
 | `sim.test.ts` the short drop's rules and run | no `SIM_SHORT` | red, 2 |
+| login/code `longTimers()` in the three "nothing by itself" tests (Q1) | a 40 min timer set at the 503 in each screen | red, 3 |
+| `client.test.ts` "a pause and a resume … while its snapshot is on its way" (C1, L6) | the lifecycle list without pause/resume | red |
+| `client-hidden.test.ts` "a socket that dies just before the return reads stale within 3 s" (L1) | main (no `tightenTimers`) | red |
+| `query-client.test.ts` "only the drop lists and My drops …"; the `/me` left alone (Q2, Q3) | the shape check on every read; the `dropAll` prefix | red, 2 |
+| `live.test.tsx` `markDropChanged` marks the drop's own read only (Q3) | the `dropAll` prefix | red |
 
 ## Self-review
 - Server is right: nothing written from another read or an event; a drop is only marked stale (`refetchType: "none"`).
@@ -67,3 +72,49 @@ No app race found. The triager's other notes (one heavy run at a time; the Docke
 | lean gate (main merged: F68, F61, F69) | PASS: check (after Prettier on four files), build, size, mock build, 260 e2e (api-calls, acceptance, connection-screens, claim, wait-room, detail, back, auth, live-demo) | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, `npx playwright test --project=static …` |
 | size-limit | PASS: the largest `/drop/live` 288.48 kB (main: 288.12 kB, +0.36 kB; limit 290) | `pnpm size` |
 | the call budget | "e-hidden-home" 0; every other row as before | `e2e/api-calls.spec.ts` |
+
+## Review findings
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality (spec S5) | MAJOR | `pass()`'s clock jump moves pending timers along, so "nothing went by itself" no longer proved it | fixed in b529c2c2: the three tests watch every timer over a minute the app sets during the wait (TanStack's cache collection aside); each red with a resend timer set at the 503 |
+| S1 | spec | MAJOR | the claim screens' after-runs weren't 10/10 per state alone and with `--workers=4` | run: see the table below |
+| C1 | contract | MINOR | `paused`/`resumed` change the drop's status too | fixed in 6f2163d6 |
+| C2 | contract | MINOR | CLOSED is reserved, not a status a drop never leaves | fixed in bad31f72 |
+| C3 | contract | MINOR | api-calls (e) answered a registered user's sub with a lobby | fixed in bad31f72: the room (snapshot + `you`); still 0 calls |
+| L1 | live-clock | MINOR | a quicker cadence kept the slow one's stale/replace slack until the next frame (F57d scope 1) | fixed in 6f2163d6 (`tightenTimers`), red first |
+| L2 | live-clock | MINOR | D1's wording on the frozen WebView | plan D1 reworded; the guard stays F62's follow-up |
+| L3 | live-clock | MINOR | a drop read in flight when a lifecycle message comes clears the stale mark with its older answer | follow-up (re-mark once the read settles) |
+| L4 | live-clock (quality Q4) | MINOR | the waiting room and You're in ignore the stale mark within 60 s (F57c D3) | the docs say so (bad31f72); the socket's snapshot or move corrects them |
+| L5 | live-clock | MINOR | a resync's snapshot or lobby with a new status calls no `onLifecycle` | follow-up (compare before/after in the snapshot branch) |
+| L6 | live-clock | MINOR | `onLifecycle` untested while awaiting and for a repeat | fixed in 6f2163d6 |
+| Q2 | quality | MINOR | the comparison read every query's shape | fixed in bad31f72 (the lists' roots, their own id field) |
+| Q3 | quality | MINOR | the `dropAll` prefix also marked the user's `/drops/{id}/me` | fixed in bad31f72 (`drop(id)`, exact) |
+| Q5 | quality | MINOR | `dropStaleTime`'s casts | fixed in bad31f72 (typed from the schema, tested directly) |
+| Q6 | quality (spec S4) | MINOR | the 4409 test's error-page reload hides the gap | annotated (`sw-offline-gap`) in bad31f72; under Gaps |
+| Q7 | quality | MINOR | the hidden tests' loose count and teardown order | fixed in 6f2163d6 |
+| S2 | spec | MINOR | README row, report sections, the plan's Files | the report and plan fixed; README is the PM's (lane mode) |
+| S3 | spec | MINOR | the app's `dropChanged` line untested | fixed in bad31f72 (`appLiveCallbacks` shared with the harness) |
+| S6 | spec | MINOR | F67 AC 3 ("verify green twice") | dropped by the fold into F66 (F66 AC 2: `pnpm verify` green once) |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| a quiet socket hidden 20 s isn't replaced | met | `client-hidden.test.ts` (2 tests; pin what holds, D1) |
+| one that stops answering while hidden is replaced | met | `client-hidden.test.ts` |
+| visible again: the 2 s cadence and its replace at once | met | `client-hidden.test.ts` (2 tests, incl. review L1) |
+| Home's 20 s return: 0 calls, the ticket included | met | `e2e/api-calls.spec.ts` (e) "e-hidden-home" 0 |
+| a non-final drop re-read past 60 s; a final one never | met | `queries.test.ts`, `drop-detail.test.tsx` |
+| the socket's lifecycle messages drop the cached drop | met | `client.test.ts` (2), `live.test.tsx` (2) |
+| another read's newer start or status drops it | met | `query-client.test.ts` (4), `drop-detail.test.tsx` |
+| L1: the waiting room dims on a quiet socket | met | `wait-room.test.tsx` |
+| the named flaky tests 10/10 alone and with `--workers=4` | met | the table above and the claim runs below |
+
+## Screens
+None new (L1 reuses F66a's dimmed digits; touches_ui false).
+
+## Gaps
+- The 4409 test reloads from the browser's error page when Playwright's offline switch reaches the mock's service worker
+  after the app's own reload (`sw-offline-gap` annotation): a test-environment workaround; on a phone the reload and the
+  network come back together. If a WebView ever shows an error page after the `online` reload, that is an app task.
+- A frozen WebView's overdue timers (D1): F62's log first.
+- L3 and L5 (above): follow-ups.

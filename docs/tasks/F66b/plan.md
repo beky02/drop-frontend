@@ -21,8 +21,11 @@ start or status drop the cached copy. The waiting room dims its countdown on a q
   a ticket at the return. **Fix:** the e2e answers Home's `sub` as drop-backend does, and its budget row becomes 0. The
   unit tests (AC 1's three behaviours) pin what holds; they can't be red on main, which is said in the report.
   The real-device "silent" replacements F62's log saw on staging may be a WebView freezing timers while hidden (the
-  overdue replace timer firing before the pong): not reproducible with the fake timers, so no guard is added blind;
-  F62's log (next task) will show it, and a late-timer guard becomes its follow-up if it does.
+  overdue replace timer firing before the pong). It costs a ticket and a snapshot, never a wrong display, and a guard
+  added blind risks keeping a dead socket (live-clock review L2), so none is added here: F62's log (next task) shows
+  whether it happens, and a late-timer guard is its follow-up if it does. (Not reproduced in this task's tests.)
+  Review L1 (F57d scope 1's other direction): when the cadence quickens, the stale and replace timers now shrink at
+  once (`tightenTimers`), so a socket that died unseen just before a return reads stale within 3 s.
 - **D2, item 9's "final":** POSTPONED (old drops only, final), CLOSED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED keep
   their drop forever; every other status (AWARDED included: it still moves to FULFILLED or FORFEITED) lives 60 s
   (`DROPS_STALE_MS`, the lists'). "Re-read past 60 s" is a mount or a return past that lifetime, not a poll (the owner's
@@ -53,8 +56,9 @@ start or status drop the cached copy. The waiting room dims its countdown on a q
   - `packages/live/src/client.ts`: an `onLifecycle(dropId, type)` option for `started`, `postponed`, `closed`,
     `cancelled` (today only `onEnd` for the last two).
   - `apps/miniapp/src/lib/live.tsx`: wires it: `invalidateQueries({ queryKey: keys.dropAll(id), refetchType: "none" })`.
-  - `apps/miniapp/src/lib/query-client.ts`: the `QueryCache`'s `onSuccess` compares a list's, My drops' or a by-code
-    read's `(id, status, startAt)` with the cached drop and marks it stale on a difference (never written).
+  - `apps/miniapp/src/lib/query-client.ts`: the `QueryCache`'s `onSuccess` compares the drop lists' (`id`) and My
+    drops' (`dropId`) `(status, startAt)` with the cached drop and marks its own read stale on a difference (never
+    written). A by-code read isn't compared: it writes into the drop's own read (`dropByCodeQuery`).
 - **L1:** `features/wait/wait-screen.tsx`: `stale = !online || live.connection === "stale" || live.connection ===
   "offline"` for the boxes and the bar.
 - **Item 8:** `features/auth/{login-screen,code-screen}.test.tsx` (time by `vi.setSystemTime`); `lib/live-demo/sim.ts`
@@ -68,7 +72,7 @@ None new: L1 reuses F66a's dimmed digits (`wait-went-offline`); the waiting room
 
 ## Files
 - `packages/live/src/client.ts`, `client-hidden.test.ts` (new), `client.test.ts` (onLifecycle).
-- `packages/api/src/queries/drops.ts`, `drops.test.ts`, `queries.test.ts` (the lifetime pins).
+- `packages/api/src/queries/drops.ts`, `queries.test.ts` (the lifetime pins; `drops.test.ts` needed no change).
 - `apps/miniapp/src/lib/live.tsx`, `live.test.tsx`; `lib/query-client.ts`, `query-client.test.ts`.
 - `apps/miniapp/src/features/wait/wait-screen.tsx`, `wait-room.test.tsx` (L1).
 - `apps/miniapp/src/features/drop/drop-detail.test.tsx` (item 9's Detail AC).
