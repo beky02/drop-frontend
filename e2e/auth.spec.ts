@@ -100,6 +100,28 @@ for (const locale of LOCALES) {
   });
 }
 
+// F70b (the owner, 4 Dec 2026: "Links only"): the legal line in full on Welcome and log in; under sign up's 18+ checkbox,
+// which already says what is accepted, just the two links.
+for (const locale of LOCALES) {
+  test.describe(`the legal line in ${locale} (F70b)`, () => {
+    const copy = MESSAGES[locale].auth;
+    test("Welcome: the full sentence", async ({ page }) => {
+      await reachAuthState(page, locale, "welcome");
+      await expect(page.getByText(copy.legal)).toBeVisible();
+    });
+    test("log in: the full sentence", async ({ page }) => {
+      await reachLoginState(page, locale, "empty");
+      await expect(page.getByText(copy.legal)).toBeVisible();
+    });
+    test("sign up: Terms · Privacy alone", async ({ page }) => {
+      await reachSignupState(page, locale, "default");
+      await expect(page.getByRole("link", { name: copy.terms, exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: copy.privacy, exact: true })).toBeVisible();
+      await expect(page.getByText(copy.legal)).toHaveCount(0);
+    });
+  });
+}
+
 test.describe("the phone login, end to end", () => {
   test("the sample user's number: A2, A3, signed in, and on to next", async ({ page }) => {
     await presetLocale(page, "en");
