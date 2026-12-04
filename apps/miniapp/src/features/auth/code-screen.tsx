@@ -139,7 +139,7 @@ export function CodeScreen(deps: LocaleDeps) {
     retryDelay: (_failures, error) => busyDelayMs(error) ?? 0,
     onSuccess: ({ data }) => {
       if (data.result === "SIGNED_IN") {
-        session.signIn(data.session); // throws on an answer without a session: the error line, nothing cleared
+        void session.signIn(data.session); // throws on an answer without a session: the error line, nothing cleared
         leaving.current = true;
         loginState.clear();
         signupTokenHolder.set(null); // an older sign-up's token is nobody's now

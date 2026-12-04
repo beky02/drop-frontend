@@ -4,7 +4,7 @@
 import { MOCK_BASE_URL, createApiClient, type ApiClient } from "@drop/api";
 import type { LiveClient } from "@drop/live";
 import { createTelebirrBridge, findNativeBridge, type TelebirrBridge } from "@drop/telebirr";
-import { createSession, type Session } from "./session";
+import { createSession, type Session, type SessionChannel } from "./session";
 
 export type ApiMode = "mock" | "live";
 
@@ -37,6 +37,11 @@ export interface AppApiOptions {
   keep?: () => Storage | undefined;
   /** One refresh at a time across this browser's tabs (F63). Default: the Web Locks API; without one nothing is kept. */
   lock?: <T>(run: () => Promise<T>) => Promise<T>;
+  /**
+   * This app's tabs talking (F70: a log out ends the other tabs at once). Default: `BroadcastChannel`; null: none (the
+   * tests' default, so test threads never talk).
+   */
+  channel?: SessionChannel | null;
   /** The network. Default: the global fetch, looked up per request (MSW's interceptor sees it). */
   send?: (request: Request) => Promise<Response>;
   /**
@@ -57,6 +62,25 @@ function browserLock(): (<T>(run: () => Promise<T>) => Promise<T>) | undefined {
 }
 
 /**
+ * The browser's channel between this app's tabs (F70, F63 D7), opened only when the session first uses it (a kept
+ * token): a page that keeps nothing never opens one. Where `BroadcastChannel` is missing, none: the other tabs sign out
+ * at their next request, as before.
+ */
+function browserChannel(): SessionChannel | null {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") return null;
+  let opened: BroadcastChannel | null = null;
+  const open = () => (opened ??= new BroadcastChannel("drop.session"));
+  return {
+    post: (message) => open().postMessage(message),
+    subscribe: (listener) => {
+      const onMessage = (event: MessageEvent) => listener(event.data);
+      open().addEventListener("message", onMessage);
+      return () => opened?.removeEventListener("message", onMessage);
+    },
+  };
+}
+
+/**
  * The client, its ready gate and its session. Two clients share the gate: `api` (bearer token from the session, a
  * 401 refreshes once) and the session's own auth client (no token, no refresh) for `/auth/telebirr` and
  * `/auth/refresh` only.
@@ -70,6 +94,7 @@ export function createAppApi({
   // eslint-disable-next-line no-restricted-properties
   keep = () => (typeof window === "undefined" ? undefined : window.localStorage),
   lock = browserLock(),
+  channel = browserChannel(),
   send = (request) => globalThis.fetch(request),
   insideTelebirr = false,
 }: AppApiOptions): AppApi {
@@ -99,6 +124,7 @@ export function createAppApi({
     storage,
     keep,
     lock,
+    channel,
     send,
     insideTelebirr,
   });

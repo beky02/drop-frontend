@@ -125,7 +125,7 @@ export function SignupScreen(deps: LocaleDeps) {
     retry: (failures, error) => failures < 3 && resendDelayMs(error) !== null,
     retryDelay: (_failures, error) => resendDelayMs(error) ?? 0,
     onSuccess: ({ data }) => {
-      session.signIn(data); // throws on an answer without a session: the error line, the token kept
+      void session.signIn(data); // throws on an answer without a session: the error line, the token kept
       leaving.current = true;
       signupTokenHolder.set(null); // the gate takes the user on
     },
