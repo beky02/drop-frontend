@@ -106,6 +106,9 @@ re-review (the owner's one-pass rule): the fixes go to F12i with F71's.
 
 ## Gaps
 - The size gate: `/drop/live` 216 B over until F73's trim; the final `pnpm verify` waits for it (D4).
+- `pnpm check` after the fixes: 1 failed of 2,151 in `handle-sheet.test.tsx` (the rename sheet, F30c: "Checking…" still
+  showing) at load 23.8 (another lane's run); 27/27 three times alone right after. Not F62's area: load. The final
+  verify runs check again.
 - The log on a real phone and on staging: not run here (after the deploys; the PM with the owner).
 
 ## Follow-ups
