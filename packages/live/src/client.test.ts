@@ -1015,6 +1015,36 @@ describe("F05b — what the app hears from the client", () => {
     expect(told.filter(([id]) => id === OTHER)).toEqual([[OTHER, "cancelled"]]);
   });
 
+  it("onLifecycle: a pause and a resume (the status flips), a repeat told again, and a full sub's message while its snapshot is on its way (F66b review C1, L6)", async () => {
+    const fake = createFakeLive();
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    const told: string[] = [];
+    const listening = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
+      WebSocket: fake.WebSocket,
+      validate: createSchemaValidator(),
+      onLifecycle: (_dropId, type) => told.push(type),
+    });
+    clients.push(listening);
+    fake.play({
+      name: "a room whose snapshot is slow",
+      dropId: DROP,
+      // The snapshot answers 2 s after the sub: meanwhile the client awaits it and applies nothing.
+      subReplies: [{ messages: [story.snapshot(3412, 2210)], delayMs: 2000 }],
+      steps: [],
+    });
+    const drop = follow(listening, DROP);
+    await run(300);
+    fake.push(story.paused(3410, 2201));
+    await run(100);
+    fake.push(story.paused(3410, 2201)); // at least once (0.5.0): a repeat
+    await run(100);
+    fake.push(story.resumed(3411, 2205, 4000, 2252));
+    await run(300);
+    expect(drop.view.snapshot).toBeNull(); // still awaiting its snapshot
+    expect(told).toEqual(["paused", "paused", "resumed"]);
+  });
+
   it("onEnd fires once for a cancelled drop, not again on a repeat; a postpone ends nothing (0.13.34, no funding gate)", async () => {
     const fake = createFakeLive();
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });

@@ -24,8 +24,11 @@ import type { ClientMessage, ServerMessage, Snapshot, You } from "./ws-types";
 /** `null` for a valid server message, else why not (`@drop/live/validate` makes one from the contract's schema). */
 export type MessageValidator = (message: unknown) => string | null;
 
-/** The messages that change a drop's start or status (F66b item 9): a copy of the drop kept elsewhere is out of date. */
-const LIFECYCLE = ["started", "postponed", "closed", "cancelled"] as const;
+/**
+ * The messages that change a drop's start or status (F66b item 9; a pause and a resume flip LIVE/PAUSED and move the
+ * deadline, review C1): a copy of the drop kept elsewhere is out of date.
+ */
+const LIFECYCLE = ["started", "postponed", "paused", "resumed", "closed", "cancelled"] as const;
 export type LifecycleType = (typeof LIFECYCLE)[number];
 const isLifecycle = (type: string): type is LifecycleType =>
   (LIFECYCLE as readonly string[]).includes(type);
@@ -327,11 +330,28 @@ export function createLiveClient({
 
   function heard(channel: Channel) {
     channel.quiet = false;
+    armStale(channel);
+  }
+  /** The drop goes `stale` if nothing is heard within the stale window at the cadence that holds now. */
+  function armStale(channel: Channel) {
     clearTimeout(channel.staleTimer);
     channel.staleTimer = setTimeout(() => {
       channel.quiet = true;
       refresh(channel);
     }, LIVE_TIMING.staleAfterMs + cadenceSlackMs());
+  }
+  /**
+   * The cadence just quickened (the page is visible again, or a followed drop runs): the timers that judge a quiet
+   * socket shrink to the 2 s cadence's from now, not at the next frame, so a socket that died unseen reads `stale` and
+   * is replaced as soon as when visible (F57d scope 1; F66b review L1). Nothing is taken as a sign of life.
+   */
+  function tightenTimers() {
+    if (!open) return;
+    clearTimeout(replaceTimer);
+    replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs + cadenceSlackMs());
+    for (const channel of channels.values()) {
+      if (channel.syncedOn === generation && !channel.quiet) armStale(channel);
+    }
   }
 
   /** Ask for a fresh snapshot (first `sub`, a gap, a new socket): the `you` held may be out of date. */
@@ -761,6 +781,7 @@ export function createLiveClient({
     clearTimeout(pingTimer);
     pingCadenceMs = LIVE_TIMING.pingActiveMs;
     pingTimer = setTimeout(ping, Math.max(0, lastPingAt + pingCadenceMs - Date.now()));
+    tightenTimers();
   }
 
   /** Back online, or the page is visible again: don't wait out the backoff. */
@@ -806,7 +827,9 @@ export function createLiveClient({
     clearTimeout(hiddenTimer);
     hiddenTimer = undefined;
     // A socket that slept in the background: ask for a sign of life now rather than at the next (throttled) ping.
+    const cadenceBefore = pingCadenceMs;
     if (open) ping();
+    if (pingCadenceMs < cadenceBefore) tightenTimers();
     retryNow();
   };
   const onOffline = () => refreshAll();

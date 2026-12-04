@@ -20,9 +20,10 @@ beforeEach(() => {
   vi.setSystemTime(Date.UTC(2026, 10, 21, 17, 36, 40));
 });
 afterEach(() => {
-  setVisibility("visible");
+  // The clients first: a test that fails while hidden must not reconnect during teardown (review Q7).
   for (const client of clients) client.close();
   clients = [];
+  setVisibility("visible");
   vi.useRealTimers();
   mock.reset();
 });
@@ -133,6 +134,24 @@ describe("a short hide keeps a quiet socket (F66b, F57d)", () => {
     fake.silence();
     await run(6_500); // the visible cadence's 6 s replace (the slow cadence's slack gone)
     expect(fake.connections[0]!.state).not.toBe("open");
-    expect(fake.connections.length).toBeGreaterThanOrEqual(2);
+    expect(fake.connections).toHaveLength(2); // one replacement (review Q7)
+  });
+
+  it("a socket that dies just before the return reads stale within the visible cadence's 3 s, not the slow one's 6 s (F57d scope 1; review L1)", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    client.subscribe(DROP, () => {});
+    await run(1000);
+    setVisibility("hidden");
+    await run(11_900); // a slow ping's pong lands about now
+    fake.silence(); // then the network goes, unseen
+    setVisibility("visible");
+    await run(3100);
+    expect(client.view(DROP).connection).toBe("stale");
   });
 });
