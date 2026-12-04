@@ -451,7 +451,9 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] The owner: should Winners search find nicknames? (Today it finds a prize or a code only, as its placeholder says.)
 - [ ] drop-backend and ops: the production share host (`/d/<code>` → `/v1/share/` isn't routed by the production API).
 - [ ] Ops: drop the placeholder `https://cdn.drop.example` from `DROP_IMAGE_ORIGINS`.
-- [ ] Watch the bundle: 3.8 kB headroom under the limit. F62 must load its diagnostics only when opted in.
+- [ ] Watch the bundle: 3.8 kB headroom under the limit (3 Dec); **1.08 kB on 4 Dec** (`/drop/live` 288.92 kB of 290 with F66b
+  and F70). F62 must load its diagnostics only when opted in; F70b and F71 should add ~0. The next task that would cross it
+  needs a trim first (the owner's speed work waits, so a trim only to stay under the gate).
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
 
 ### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
