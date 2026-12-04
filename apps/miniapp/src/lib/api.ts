@@ -4,6 +4,7 @@
 import { MOCK_BASE_URL, createApiClient, type ApiClient } from "@drop/api";
 import type { LiveClient } from "@drop/live";
 import { createTelebirrBridge, findNativeBridge, type TelebirrBridge } from "@drop/telebirr";
+import { MOCK_TELEBIRR_KEY } from "./mock-preset";
 import { createSession, type Session, type SessionChannel } from "./session";
 
 export type ApiMode = "mock" | "live";
@@ -186,14 +187,14 @@ export const loadLiveDemo: (() => Promise<typeof import("./live-demo/panel")>) |
 export const API_BASE_URL = API_MODE === "mock" ? MOCK_BASE_URL : LIVE_BASE_URL;
 
 /**
- * The tab's mock preset puts it outside telebirr (lib/mocks.ts's MOCK_TELEBIRR_KEY, set by e2e before the page loads;
- * named here, not imported, so no mock code reaches a live build).
+ * The tab's mock preset puts it outside telebirr (MOCK_TELEBIRR_KEY, set by e2e before the page loads; from its own
+ * module, so no mock code reaches a live build).
  */
 function mockOutsideTelebirr(): boolean {
   try {
     return (
       typeof window !== "undefined" &&
-      window.sessionStorage.getItem("drop.mocks.telebirr") === "outside"
+      window.sessionStorage.getItem(MOCK_TELEBIRR_KEY) === "outside"
     );
   } catch {
     return false; // blocked storage: the mock world's default

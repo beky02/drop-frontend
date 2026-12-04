@@ -2354,10 +2354,11 @@ describe("the session's follow-ups (F70)", () => {
 
     it("a message that isn't a log out of this login changes nothing", async () => {
       const { browser, first } = await signedIn();
-      const intruder = browser.channel();
-      intruder.post({ type: "logout" });
-      intruder.post({ type: "logout", login: "someone-else" });
-      intruder.post("logout");
+      // Anything may arrive on the channel (another page of this origin): only a log out of this login counts.
+      const post = browser.channel().post as (message: unknown) => void;
+      post({ type: "logout" });
+      post({ type: "logout", login: "someone-else" });
+      post("logout");
       await settle();
       expect(first.session.getSnapshot()).toMatchObject({ status: "signed-in" });
     });

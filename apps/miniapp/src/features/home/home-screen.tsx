@@ -10,9 +10,10 @@ import { useT } from "@drop/i18n";
 import { States } from "@drop/ui";
 import { Banner, Button, EmptyState, Skeleton } from "@drop/ui/kit";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { useId, useSyncExternalStore } from "react";
+import { useId } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
+import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { DropListCard } from "../drops/drop-card";
 import { LiveSlotsProvider } from "../drops/live-slots";
@@ -38,24 +39,6 @@ function useList(
 ): List {
   const { settled } = useSettledSession(session);
   return useQuery({ ...dropsQuery(api, tab), enabled: settled, select });
-}
-
-const subscribeOnline = (listener: () => void) => {
-  window.addEventListener("online", listener);
-  window.addEventListener("offline", listener);
-  return () => {
-    window.removeEventListener("online", listener);
-    window.removeEventListener("offline", listener);
-  };
-};
-
-/** The phone's network state (`navigator.onLine`); online in the exported HTML. */
-function useOnline() {
-  return useSyncExternalStore(
-    subscribeOnline,
-    () => navigator.onLine,
-    () => true,
-  );
 }
 
 function Lists({

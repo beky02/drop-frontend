@@ -7,6 +7,8 @@ import { createMockTelebirr, type MockTelebirr } from "@drop/telebirr/mock";
 import type { LiveHandle } from "./api";
 import { bootPage } from "./live-demo/boot";
 import { simFlagOn } from "./live-demo/flag";
+// Where the mock bridge is, for this tab: its own module, shared with api.ts (which mustn't import this file).
+import { MOCK_TELEBIRR_KEY } from "./mock-preset";
 
 /** Playwright's handle on the app's live client (F05b): what a mounted `useLiveDrop` would do. */
 export interface LiveControls {
@@ -37,13 +39,6 @@ export async function startMocks(): Promise<void> {
 }
 
 let telebirr: MockTelebirr | undefined;
-
-/**
- * Where the mock bridge is, for this tab (sessionStorage `drop.mocks.telebirr`, set by e2e before the page loads):
- * `outside` — outside telebirr, so the session starts signed out as a live phase-1 build does (F33a); `refusing` —
- * inside one that refuses to sign in. Anything else: inside telebirr, signing in the sample user.
- */
-export const MOCK_TELEBIRR_KEY = "drop.mocks.telebirr";
 
 function placed(bridge: MockTelebirr): MockTelebirr {
   let where: string | null = null;

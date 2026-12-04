@@ -20,6 +20,16 @@ export function maskMsisdn(msisdn: string): string | null {
   return null;
 }
 
+/**
+ * The user's own number on their own screen (rule 9, 02-rules §13): `+251 9•• ••• 142` from `+251912345142`, the
+ * contract's `phoneMaskedOwn` form (the first national digit and the last three), never the masked-for-others
+ * `+251 9•• ••• •42`. Only the contract's E.164; anything else `null` (the screen then names no number, F66a).
+ */
+export function maskOwnMsisdn(e164: string): string | null {
+  const parts = /^\+251(\d)\d{5}(\d{3})$/.exec(e164);
+  return parts ? `+251 ${parts[1]}•• ••• ${parts[2]}` : null;
+}
+
 /** What people may type before the national number: `+251`, `00251`, `251` or the trunk `0` (drop-backend's forms). */
 const TYPED = /^(?:\+251|00251|251|0)?([79][0-9]{8})$/;
 
