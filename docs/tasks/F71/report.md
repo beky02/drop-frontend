@@ -36,3 +36,10 @@
   `/me`); `updatedAt` kept, so a patched read doesn't count as freshly read.
 - Async tests: the Detail tests count the re-reads before asserting the screen.
 - Static export, boundaries, copy: unchanged; no copy added.
+
+## Automated gate
+| check | result | command |
+|---|---|---|
+| lean gate | PASS: check, build, size, mock build; e2e detail, wait-room, api-calls, connection-screens, back, live-demo green. Two mixed runs at load 6–8 each lost a different cluster (live-demo's panel tests once; connection-screens' outage scenarios and api-calls (j) once), each green alone right after (live-demo 16/16 on 3 workers, connection-screens 20/20, api-calls 16/16): load, not the code | `pnpm check`, `pnpm build`, `pnpm size`, `pnpm build:mock`, `npx playwright test --project=static …` |
+| size-limit | PASS: `/drop/live` 289.37 kB (F66b: 288.92 kB, +0.45 kB; 0.63 kB left of 290) | `pnpm size` |
+| the call budget | "e-hidden-home" 0, every other row as before | `e2e/api-calls.spec.ts` |
