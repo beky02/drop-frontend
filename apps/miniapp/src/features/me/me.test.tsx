@@ -392,8 +392,14 @@ describe("Me, review fixes (F30a)", () => {
 
   it("the footer links only https: pages, in a new tab; anything else is plain text (review SEC2)", async () => {
     const first = await openMe();
+    // /config's link once it answers (until then the bundled copy's own /legal page, F70).
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute(
+        "href",
+        "https://drop.test/legal/terms?lang=en",
+      ),
+    );
     const terms = screen.getByRole("link", { name: "Terms" });
-    expect(terms.getAttribute("href")).toMatch(/^https:/);
     expect(terms).toHaveAttribute("target", "_blank");
     expect(terms).toHaveAttribute("rel", "noopener noreferrer");
     first.view.unmount();
@@ -403,7 +409,7 @@ describe("Me, review fixes (F30a)", () => {
         m.db.config.consent.privacyUrl.en = "http://drop.test/privacy";
       },
     });
-    // Once /config answers (the bundled copy's https links show until then).
+    // Once /config answers (the bundled copy's same-origin /legal links show until then, F70).
     await waitFor(() => expect(screen.queryByRole("link", { name: "Terms" })).toBeNull());
     expect(screen.queryByRole("link", { name: "Privacy" })).toBeNull();
     expect(screen.getByText("Terms")).toBeInTheDocument();

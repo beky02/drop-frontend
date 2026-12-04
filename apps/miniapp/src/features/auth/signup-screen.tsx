@@ -30,6 +30,7 @@ import { useChangeLocale, type LocaleDeps } from "../locale/use-change-locale";
 import { AuthTopBar } from "./components/auth-top-bar";
 import { SwapIcon } from "./components/auth-icons";
 import { CheckCard } from "./components/check-card";
+import { LegalLine } from "./components/legal-line";
 import { LanguageToggle } from "./components/language-toggle";
 import { Switch } from "./components/switch";
 import { loginNotice, signupTokenHolder, useSignupToken } from "./login-state";
@@ -257,6 +258,11 @@ export function SignupScreen(deps: LocaleDeps) {
           <CheckCard checked={adult} onChange={setAdult} disabled={create.isPending}>
             {t("ageText")}
           </CheckCard>
+          {/* What the box accepts, readable (F70, the PM): log in's linked Terms · Privacy line, outside the label, so
+              a tap on a link opens the page and never ticks the box. */}
+          <div className="mt-s-3">
+            <LegalLine api={api} />
+          </div>
         </div>
       </div>
       <div className="mt-auto flex flex-col gap-s-3 px-page-x-auth pt-s-8 pb-[18px]">

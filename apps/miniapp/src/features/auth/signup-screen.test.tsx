@@ -123,6 +123,23 @@ describe("A4 (F33 AC 5)", () => {
     expect(signupTokenHolder.get()).toBeNull();
   });
 
+  // F70 (from F61, the PM): a person reads what they accept. The linked Terms · Privacy line sits under the checkbox,
+  // outside its label, so a tap on a link opens the page and never ticks the box.
+  it("the Terms and Privacy links under the checkbox open /config's pages in a new tab; a tap on one doesn't tick it", async () => {
+    await open();
+    const terms = await screen.findByRole("link", { name: "Terms" });
+    const privacy = screen.getByRole("link", { name: "Privacy" });
+    expect(terms).toHaveAttribute("href", "https://drop.test/legal/terms?lang=en");
+    expect(privacy).toHaveAttribute("href", "https://drop.test/legal/privacy?lang=en");
+    expect(terms).toHaveAttribute("target", "_blank");
+    const box = screen.getByRole("checkbox", { name: /I'm 18 or older/ });
+    expect(box.closest("label")).not.toContainElement(terms);
+    expect(box.compareDocumentPosition(terms) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // under it
+    fireEvent.click(terms);
+    fireEvent.click(privacy);
+    expect(box).not.toBeChecked();
+  });
+
   it("the SMS switch: the owner's lines (money-copy §9, 30 Nov 2026), as its name and description (F47)", async () => {
     await open();
     const sms = await screen.findByRole("switch", { name: "SMS notices" });
