@@ -279,6 +279,14 @@ function Detail({
   const [lastSheet, setLastSheet] = useState(sheet);
   /** A close asked for (✕, the backdrop, Escape, JOIN_CLOSED) whose Back hasn't landed yet (design review D1). */
   const [closing, setClosing] = useState(false);
+  /**
+   * The same, for a close asked for by an answer that outlived the render it started in (a JOIN_CLOSED after ✕, while
+   * that close's Back is still on its way): its `setSheet` holds the `closing` of the Pay tap's render (F72, F12h Q2).
+   */
+  const closingNow = useRef(false);
+  useEffect(() => {
+    closingNow.current = closing;
+  });
   if (lastSheet !== sheet) {
     setLastSheet(sheet);
     setClosing(false);
@@ -319,10 +327,11 @@ function Detail({
     }
     // While a close's Back is on its way, the sheet is already shut: a second close goes nowhere (never two Backs:
     // design D1, security SEC1, quality Q1). Opens still go (a Back that never lands mustn't lock the page).
-    if (closing) return;
+    if (closing || closingNow.current) return;
     // At once on ✕ (review Q6), before the Back lands; a phone Back gets the same reset as the URL changes (above).
     setUnconfirmed(false);
     setRefusal(null);
+    closingNow.current = true;
     setClosing(true);
     closeSheet();
   };
