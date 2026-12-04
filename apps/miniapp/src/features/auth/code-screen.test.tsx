@@ -2,7 +2,7 @@
 import { MOCK_OTP_CODE, OWN_PHONE } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { messages as authCopy } from "@drop/i18n/messages/auth";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
@@ -24,12 +24,37 @@ vi.mock("next/link", () => ({
 
 /**
  * Minutes pass without running each second of them (F66b item 8: under load the 1 s ticker's thousands of renders
- * timed out). The screen's waits are worked out from the clock on the shared ticker and it sets no timer of its own,
- * so the clock jumps and one tick shows where it stands.
+ * timed out). The screen's waits are worked out from the clock on the shared ticker, so the clock jumps and one tick
+ * shows where it stands. A jump moves pending timers along with it, so a timer the screen set would never fire here:
+ * `longTimers()` watches for one instead (review Q1).
  */
 async function pass(ms: number) {
   vi.setSystemTime(Date.now() + ms - 1000);
   await act(() => vi.advanceTimersByTimeAsync(1000));
+}
+
+/**
+ * The timers over a minute the app sets from now on, other than TanStack's cache collection (its gcTime): a resend on
+ * its own after a long Retry-After would be one (review Q1). `stop()` puts setTimeout back.
+ */
+function longTimers() {
+  const seen: number[] = [];
+  // `setTimeout` and `window.setTimeout` (the app uses both; jsdom's window isn't the global object here).
+  const spies = [...new Set<typeof globalThis>([globalThis, window as unknown as typeof globalThis])].map(
+    (host) => {
+      const real = host.setTimeout.bind(host);
+      return vi.spyOn(host, "setTimeout").mockImplementation(((
+        run: () => void,
+        ms?: number,
+        ...rest: unknown[]
+      ) => {
+        if ((ms ?? 0) > 60_000 && !new Error().stack?.includes("@tanstack/query-core"))
+          seen.push(ms ?? 0);
+        return real(run, ms, ...rest);
+      }) as typeof setTimeout);
+    },
+  );
+  return { seen, stop: () => spies.forEach((spy) => spy.mockRestore()) };
 }
 
 const mock = setupMockServer();
@@ -308,6 +333,8 @@ describe("A3 (F33 AC 4)", () => {
     await open();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 });
+    const timers = longTimers();
+    onTestFinished(() => timers.stop());
     fireEvent.click(await screen.findByRole("button", { name: /Send SMS again/ }));
     expect(
       await screen.findByText(/^Too many codes for now\. Try again in 40 minutes\.$/),
@@ -320,8 +347,10 @@ describe("A3 (F33 AC 4)", () => {
     expect(mock.log.filter((e) => e.op === "POST /auth/otp/request").map((e) => e.status)).toEqual([
       202, 503,
     ]);
-    // At its end: Send SMS again is back for the user to tap, and nothing went by itself (review S1, Q2).
+    // At its end: Send SMS again is back for the user to tap, and nothing went by itself (review S1, Q2), nor was set to
+    // (F66b review Q1).
     await pass(1_800_000);
+    expect(timers.seen).toEqual([]);
     expect(await screen.findByRole("button", { name: /Send SMS again/ })).toBeInTheDocument();
     expect(screen.queryByText(/Too many codes for now/)).toBeNull();
     expect(mock.log.filter((e) => e.op === "POST /auth/otp/request").map((e) => e.status)).toEqual([

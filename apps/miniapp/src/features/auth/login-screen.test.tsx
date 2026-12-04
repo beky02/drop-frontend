@@ -16,12 +16,37 @@ vi.mock("next/navigation", () => ({
 
 /**
  * Minutes pass without running each second of them (F66b item 8: under load the 1 s ticker's thousands of renders
- * timed out). The screen's waits are worked out from the clock on the shared ticker and it sets no timer of its own,
- * so the clock jumps and one tick shows where it stands.
+ * timed out). The screen's waits are worked out from the clock on the shared ticker, so the clock jumps and one tick
+ * shows where it stands. A jump moves pending timers along with it, so a timer the screen set would never fire here:
+ * `longTimers()` watches for one instead (review Q1).
  */
 async function pass(ms: number) {
   vi.setSystemTime(Date.now() + ms - 1000);
   await act(() => vi.advanceTimersByTimeAsync(1000));
+}
+
+/**
+ * The timers over a minute the app sets from now on, other than TanStack's cache collection (its gcTime): a resend on
+ * its own after a long Retry-After would be one (review Q1). `stop()` puts setTimeout back.
+ */
+function longTimers() {
+  const seen: number[] = [];
+  // `setTimeout` and `window.setTimeout` (the app uses both; jsdom's window isn't the global object here).
+  const spies = [...new Set<typeof globalThis>([globalThis, window as unknown as typeof globalThis])].map(
+    (host) => {
+      const real = host.setTimeout.bind(host);
+      return vi.spyOn(host, "setTimeout").mockImplementation(((
+        run: () => void,
+        ms?: number,
+        ...rest: unknown[]
+      ) => {
+        if ((ms ?? 0) > 60_000 && !new Error().stack?.includes("@tanstack/query-core"))
+          seen.push(ms ?? 0);
+        return real(run, ms, ...rest);
+      }) as typeof setTimeout);
+    },
+  );
+  return { seen, stop: () => spies.forEach((spy) => spy.mockRestore()) };
 }
 
 const mock = setupMockServer();
@@ -190,34 +215,46 @@ describe("A2 (F33 AC 2)", () => {
   it("503 with a long Retry-After (the SMS budget spent, B16b): the wait, Send code off, nothing sent again meanwhile", async () => {
     mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 });
     await open();
-    fireEvent.change(field(), { target: { value: "911234142" } });
-    fireEvent.click(send());
-    expect(
-      await screen.findByText(/^Too many codes for now\. Try again in 40 minutes\.$/),
-    ).toBeInTheDocument();
-    expect(send()).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(send());
-    await pass(600_000);
-    expect(requests().map((entry) => entry.status)).toEqual([503]);
-    expect(
-      screen.getByText(/^Too many codes for now\. Try again in 30 minutes\.$/), // ticking down (F48b)
-    ).toBeInTheDocument();
-    await pass(1_800_000);
-    await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
-    expect(requests()).toHaveLength(1);
+    const timers = longTimers();
+    try {
+      fireEvent.change(field(), { target: { value: "911234142" } });
+      fireEvent.click(send());
+      expect(
+        await screen.findByText(/^Too many codes for now\. Try again in 40 minutes\.$/),
+      ).toBeInTheDocument();
+      expect(send()).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(send());
+      await pass(600_000);
+      expect(requests().map((entry) => entry.status)).toEqual([503]);
+      expect(
+        screen.getByText(/^Too many codes for now\. Try again in 30 minutes\.$/), // ticking down (F48b)
+      ).toBeInTheDocument();
+      await pass(1_800_000);
+      await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
+      expect(requests()).toHaveLength(1);
+      expect(timers.seen).toEqual([]); // nothing set to go by itself (review Q1)
+    } finally {
+      timers.stop();
+    }
   });
 
   it("503 with an hour's Retry-After: 60 minutes, never a clock (in Amharic 1:00:00 reads as a time of day; F48b), never a resend on its own", async () => {
     mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 3600 });
     await open();
-    fireEvent.change(field(), { target: { value: "911234142" } });
-    fireEvent.click(send());
-    expect(
-      await screen.findByText(/^Too many codes for now\. Try again in 60 minutes\.$/),
-    ).toBeInTheDocument();
-    await pass(3_600_000);
-    await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
-    expect(requests()).toHaveLength(1);
+    const timers = longTimers();
+    try {
+      fireEvent.change(field(), { target: { value: "911234142" } });
+      fireEvent.click(send());
+      expect(
+        await screen.findByText(/^Too many codes for now\. Try again in 60 minutes\.$/),
+      ).toBeInTheDocument();
+      await pass(3_600_000);
+      await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
+      expect(requests()).toHaveLength(1);
+      expect(timers.seen).toEqual([]); // never a resend on its own (review Q1)
+    } finally {
+      timers.stop();
+    }
   });
 
   it("a 90 s wait: 2 minutes, then 1 minute at 60 s left, then the countdown under a minute (F48b, on whole seconds)", async () => {
