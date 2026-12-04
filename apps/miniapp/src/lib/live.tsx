@@ -97,6 +97,8 @@ export interface AppLiveOptions {
   refetch: (dropId: string, why: RefetchWhy) => void;
   /** A `you`'s numbers, the server's: written into the cached user state (F75 R1, `writeUserNumbers`). Default: none. */
   write?: (dropId: string, numbers: UserNumbers) => void;
+  /** Called once the store starts (an effect, so never in the prerender): the app loads its writer then. */
+  warm?: () => void;
   /**
    * The socket said the drop's start or status changed, with the server's facts (F66b item 9; F71): the drop's own read
    * takes them (markDropChanged). Default: nothing.
@@ -131,6 +133,7 @@ export function createAppLive({
   session,
   refetch,
   write,
+  warm,
   dropChanged,
   devTools,
   loadValidator,
@@ -296,6 +299,7 @@ export function createAppLive({
     },
     start() {
       requestValidator();
+      warm?.();
       follow(); // a change between creation and now
       return session.subscribe(follow);
     },
@@ -418,13 +422,30 @@ export const markDropChanged = (queryClient: QueryClient) => (dropId: string, fa
 };
 
 /** The app's answers to the socket, in one place for the app and its test harness (review S3). */
-export const appLiveCallbacks = (queryClient: QueryClient) => ({
-  refetch: refetchUserState(queryClient),
-  // The writer is its own chunk (F75 R1): only a page that follows a drop the user is in gets a `you` to write.
-  write: (dropId: string, numbers: UserNumbers) =>
-    void import("./user-numbers").then((m) => m.writeUserNumbers(queryClient)(dropId, numbers)),
-  dropChanged: markDropChanged(queryClient),
-});
+export const appLiveCallbacks = (queryClient: QueryClient) => {
+  // The writer is its own chunk (F75 R1), loaded once the store starts (online, before any `you`). A load that fails
+  // (offline since) is tried again with the next write; meanwhile the numbers are marked stale, as before F75, so no
+  // screen keeps an old balance for good.
+  let writer: Promise<typeof import("./user-numbers")> | undefined;
+  const load = () =>
+    (writer ??= import("./user-numbers").catch((error: unknown) => {
+      writer = undefined;
+      throw error;
+    }));
+  return {
+    refetch: refetchUserState(queryClient),
+    write: (dropId: string, numbers: UserNumbers) =>
+      void load().then(
+        (module) => module.writeUserNumbers(queryClient)(dropId, numbers),
+        () => {
+          for (const queryKey of [queryKeys.dropMe(dropId), queryKeys.wallet])
+            void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+        },
+      ),
+    warm: () => void load().catch(() => {}),
+    dropChanged: markDropChanged(queryClient),
+  };
+};
 
 /** The key's read is on its way, or answered within the throttle's window and not marked stale since (F57). */
 function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number): boolean {

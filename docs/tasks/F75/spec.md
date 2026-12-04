@@ -1,7 +1,7 @@
 ---
 id: F75
 title: "API calls at 10,000 players, part 1 (live): no REST read per live event, none at the start, at most one jittered read at the close, an ended drop read once — from the 4 Dec staging run"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the owner asked for it after the 4 Dec staging run (the PM, 4 Dec 2026)
 depends_on: [F62]
 frames: []

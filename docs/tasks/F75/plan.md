@@ -102,8 +102,9 @@ default) and can overrule them:
     - Newest wins: a read of the same key already on its way was requested before the write, so it is cancelled and
       the write lands once it has stopped. (A first version tracked each read's start and re-applied the write over a
       late answer; cancelling is simpler and smaller.)
-    - Its own module, `lib/user-numbers.ts`. The live store loads it with the first `you` it writes, and the room
-      imports it for the 201. Every route's first load stays as main's: `/drop` was 105 B over 290 kB with the writer
+    - Its own module, `lib/user-numbers.ts`. The live store loads it when it starts (an effect, so online and never in
+      the prerender), and the room imports it for the 201. If the chunk can't load (offline since), the numbers are
+      marked stale as before F75 and the next write tries again. Every route's first load stays as main's: `/drop` was 105 B over 290 kB with the writer
       in `lib/live.tsx`.
     - The store calls it where it marked them stale before: a snapshot with its `you`, a `you` that came after a
       snapshot or the user's bid. `refetchUserState("you")` marks nothing now.
@@ -213,6 +214,7 @@ after a close. It is the room's existing state (F28a `live-room` screens: `ended
   - `features/result/result.test.tsx` (D5, D6, D8);
   - `packages/api/src/queries/drops.test.ts`, `bids.test.ts` (D6);
   - `config/use-config.test.ts` if it exists (D5).
+- `apps/miniapp/src/lib/live-writer.test.ts` (new): the writer's chunk failing to load (D11).
 - `apps/miniapp/src/lib/read-log.ts` (new, first load: the switch) and `read-log-record.ts` (new, lazy chunk: the recorder
   and `window.__dropReadLog`); `read-log.test.ts` (D14 = R7).
 - `apps/miniapp/src/lib/user-numbers.ts` (new): `writeUserNumbers` (D11). `apps/miniapp/src/lib/live.tsx` also: the

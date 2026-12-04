@@ -32,6 +32,14 @@
 - **Not done:** Home and the lists (F75b); a result rendered from `closed` (needs 026); the 20:14:33 me/drops repeat
   (lane B's files).
 
+## Automated gate (lean, before review)
+| check | result | command |
+|---|---|---|
+| check | PASS on 130f8072 (the first run failed on Prettier only, for six files edited by script; fixed) | `pnpm check` |
+| build | PASS: static export and the release build's checks. The read log is its own chunk, which neither `/drop/live`'s nor `/drop`'s HTML loads; the mock-only close delay key isn't in the release build | `pnpm build` |
+| size | PASS on 665fef0f: `/drop/live` **288.84 kB** (main 286.66, +2.18); `/drop` 289.52 (289.41); `/` 288.31 (288.19). The first run had `/drop` at 290.11 kB, 105 B over, with the writer in `lib/live.tsx`; it is now its own lazy module (D11) | `pnpm size` |
+| area e2e | PASS: api-calls-live, api-calls, live-room, wait-room, result, bid-log, connection-room. 179 passed; `wait-went-offline` (am, en) failed on the lazy writer's chunk, which loaded only with the `you` after the test went offline. Fixed: the store loads the writer when it starts, a failed load marks the numbers stale and the next write retries (`live-writer.test.ts`, proven). Re-run: wait-room + api-calls-live 37/37 | `pnpm exec playwright test … --project=static` |
+
 ## Tests proven
 Each new test fails with the behaviour it guards undone, and passes with it.
 - `lib/live.test.tsx` "F75 D7: a closed drop's snapshot … reads nothing": `onSnapshot` going on to wait for a `you`
@@ -56,6 +64,7 @@ Each new test fails with the behaviour it guards undone, and passes with it.
 - `lib/live.test.tsx` "F75 R1: newest wins…": writing without cancelling the read on its way → red (its late 8,500
   replaced the written 7,500). The first version (tracking read starts, re-applying over a late answer) was proven the
   same way, then replaced by the cancel for size (D11).
+- `lib/live-writer.test.ts` "the writer's chunk won't load…": no fallback → nothing marked (red).
 - `lib/read-log.test.ts` "each read's cause…": the cause decided at once, not after TanStack's listeners → the focus
   read classified as `refetch` (red); deciding it once the notice has finished → green.
 - e2e `api-calls-live.spec.ts` on main d13eb4e2's build (today's code), then on F75's:
