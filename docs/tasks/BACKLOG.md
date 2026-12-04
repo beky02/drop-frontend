@@ -455,25 +455,25 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 
 ### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
 - [ ] L1: dim the waiting room on a quiet socket, as Detail does (to F66b if small).
-- [ ] Q3: one shared `useOnline`. Q6: `maskedOwn` into `core-ts`.
+- [x] → F70: Q3: one shared `useOnline`. Q6: `maskedOwn` into `core-ts`.
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
 ### From F61 (Terms and Privacy pages, 3 Dec 2026)
 - [ ] The contact blocks (Terms §15, Privacy §13) render as one line: mark line breaks in the final text.
-- [ ] `FALLBACK_CONFIG`'s Terms/Privacy URLs (used only when `/config` can't be read) still point at the old `drop.et`
+- [x] → F70: `FALLBACK_CONFIG`'s Terms/Privacy URLs (used only when `/config` can't be read) still point at the old `drop.et`
   examples: point them at `/legal/terms` and `/legal/privacy`.
 - [ ] The Amharic Terms and Privacy, after the owner approves the English.
-- [ ] Small fix: sign up (A4) accepts "DROP's Terms and Privacy" in the checkbox's plain-text label with no links (as the
+- [x] → F70: Small fix: sign up (A4) accepts "DROP's Terms and Privacy" in the checkbox's plain-text label with no links (as the
   V2AuthProfile board draws it). Show the existing linked `LegalLine` (log in's Terms · Privacy line) **under** the
   checkbox, not inside the label (a tap on an in-label link can tick the box). No new copy. A person should be able to
   read what they accept.
 
 ### From F63 (stay signed in, merged c6997621, 3 Dec 2026)
-- [ ] C2: after a launch's 429, Try again should wait for `Retry-After`.
-- [ ] Q7: one constant for the mock preset key.
-- [ ] SEC3: `signIn` under the Web Lock too.
-- [ ] D7: log out signs other open tabs out at once (today on their next request).
+- [x] → F70: C2: after a launch's 429, Try again should wait for `Retry-After`.
+- [x] → F70: Q7: one constant for the mock preset key.
+- [x] → F70: SEC3: `signIn` under the Web Lock too.
+- [x] → F70: D7: log out signs other open tabs out at once (today on their next request).
 - [ ] **D5 → the owner said "Yes, allow it" (3 Dec 2026) to drop-backend's 30 s refresh grace** (the previous token
   accepted within 30 s of its rotation while its successor is unused; a fresh pair). When drop-backend ships it: our
   client retries once with the same old token within 30 s on a lost answer, signs out on 401, keeps the last answer.

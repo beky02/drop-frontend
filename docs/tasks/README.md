@@ -507,7 +507,8 @@ Owner's notes:
 | [F67](F67/spec.md) | Tests that don't flake under load: fake timers for the sign-in waits, the acceptance sim without a 150 s real wait (lane A, after F65) | — | F65 | superseded (in F66) |
 | [F68](F68/spec.md) | Sync 0.13.36 + 0.13.37 (B26c, B16g): a lost refresh answer retried once inside drop-backend's 30 s window (lane B, now) | — | F63 | todo |
 | [F69](F69/spec.md) | Test caches don't fill the disk: prune the turbo cache and clear test artifacts after each verify; `pnpm clean:test-caches` (the owner, 3 Dec; lane B, now) | — | — | todo |
-| [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64), before real users (lane B, after F57c; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61 | todo |
+| [F70](F70/spec.md) | Small follow-ups in one task: sign up's legal links, fallback legal URLs, log out ends other tabs, Try again waits for Retry-After, signIn under the lock, small refactors (lane B, now) | V2Auth | — | todo |
+| [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64), before real users (lane B, after F57c; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | todo |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
 

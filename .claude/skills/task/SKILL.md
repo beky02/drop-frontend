@@ -315,6 +315,8 @@ Max 3 rounds; if a BLOCKER is still open after them, set `status: blocked` with 
    chain mode, skip the question when the merge rule above holds. On a yes, or in chain mode:
    `git switch main`, `git merge --no-ff task/$0-<slug> -m "Merge task/$0-<slug>: $0 <title>"`, then
    `pnpm check` on main. A merge conflict or a red check stops you: say so and leave main as git left it
-   (`git merge --abort` for a conflict). Then name the next task in one line. In chain mode the project
-   manager starts it. Otherwise `/pm` (it runs the chain) or `/task next` in a fresh session starts it.
-   Push or open a PR only if the user asks.
+   (`git merge --abort` for a conflict). Once `pnpm check` on main is green, run `pnpm clean:test-caches`
+   (the owner, 4 Dec 2026, F69). It trims the shared turbo cache and clears this checkout's test output under
+   the final-verify lock, and it waits or refuses while anything builds or tests. Then name the next task in
+   one line. In chain mode the project manager starts it. Otherwise `/pm` (it runs the chain) or
+   `/task next` in a fresh session starts it. Push or open a PR only if the user asks.
