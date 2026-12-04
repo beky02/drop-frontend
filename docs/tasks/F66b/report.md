@@ -62,8 +62,8 @@ The flake-triager, 3–4 Dec 2026, on e558bbf4 (the mock build of this branch), 
 | `code-screen.test.tsx` | the same (F54) | 10/10 | 10/10 + 10/10 with 3 loops alongside |
 | `acceptance-drop-en` / `-am` | the sim missed LAST in 150 s (F57b, F59) | 10/10 each, 1.4 min | 10/10 each |
 | `conn-wait-replaced-retrying` en/am | 1 of 20 at `:519` (F66a) | 20/20 | 37/40 at the triage (a second race, `:518`: Playwright clears offline on the page before the mock's service worker, so the app's reload landed on the error page); after the fix (a reload from the error page): **40/40** |
-| `claim.spec.ts` (38 states) | "four claim screens" (F57b) | 38/38 | 114/114 + 76/76 traced; the offline state's heading waits 3.3 s for the read's retries against a 5 s default: 15 s now, then **20/20** |
-| `claim.test.tsx` | failed after a Mac sleep (F66a) | 5/5 | 35/35 (no weak wait: an environment failure) |
+| `claim.spec.ts` (38 states) | "four claim screens" (F57b) | **380/380** (10 per state, review S1) | 114/114 + 76/76 traced; the offline state's heading waits 3.3 s for the read's retries against a 5 s default: 15 s now; then **380/380** on four workers (10 per state) |
+| `claim.test.tsx` | failed after a Mac sleep (F66a) | **10/10** | 35/35 (no weak wait: an environment failure) |
 No app race found. The triager's other notes (one heavy run at a time; the Docker stack ~2 cores; AC power) are for the PM.
 
 ## Automated gate
@@ -77,7 +77,7 @@ No app race found. The triager's other notes (one heavy run at a time; the Docke
 | id | reviewer | severity | summary | decision |
 |---|---|---|---|---|
 | Q1 | quality (spec S5) | MAJOR | `pass()`'s clock jump moves pending timers along, so "nothing went by itself" no longer proved it | fixed in b529c2c2: the three tests watch every timer over a minute the app sets during the wait (TanStack's cache collection aside); each red with a resend timer set at the 503 |
-| S1 | spec | MAJOR | the claim screens' after-runs weren't 10/10 per state alone and with `--workers=4` | run: see the table below |
+| S1 | spec | MAJOR | the claim screens' after-runs weren't 10/10 per state alone and with `--workers=4` | run under final-verify.lock (4 Dec, 09:25–09:33, battery 67 → 63 %, load 4.7–11.6): every state 10/10 alone (380/380) and 10/10 on four workers (380/380); `claim.test.tsx` 10/10 alone |
 | C1 | contract | MINOR | `paused`/`resumed` change the drop's status too | fixed in 6f2163d6 |
 | C2 | contract | MINOR | CLOSED is reserved, not a status a drop never leaves | fixed in bad31f72 |
 | C3 | contract | MINOR | api-calls (e) answered a registered user's sub with a lobby | fixed in bad31f72: the room (snapshot + `you`); still 0 calls |
