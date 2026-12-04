@@ -21,6 +21,7 @@
 | check | command | result |
 |---|---|---|
 | size | `pnpm build` + `pnpm size`, main 3a2e912f vs the branch | **PASS**: `/drop/live` 288.97 → 285.41 kB; 29 routes ±0.00; `/drop/wait`, `/help`, `/me/drops` +0.01 (HTML gzip noise, above) |
+| lean gate | `pnpm check`; `playwright --project=live`; `pnpm build:mock`; `playwright --project=static` live-room, connection-room, connection-screens, messages, live-demo, wait-room, live-socket | **PASS**: turbo 30/30, mini-app 2,143 unit tests, root 429; the first run's only red was Prettier on the appended test (fixed db541f0a, `prettier --check .` clean); live e2e 106 passed; static e2e 218 passed, none flaky |
 
 ## Acceptance criteria
 | AC | status | evidence |
