@@ -1,7 +1,7 @@
 ---
 id: F70
 title: "Small follow-ups in one task: sign up's Terms/Privacy links, the fallback config's legal URLs, log out ends other tabs, Try again waits for Retry-After, signIn under the lock, two small refactors"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # now, while lane B waits for F66b (the PM, 4 Dec 2026; the owner prefers fixes batched in one task)
 depends_on: []
 frames: ["V2Auth"]
