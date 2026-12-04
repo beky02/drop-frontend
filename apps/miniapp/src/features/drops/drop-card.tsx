@@ -13,7 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardAction, detailHref } from "./drop-card-action";
-import { listsAgainAfterEnd } from "./ended-drop";
+import { listsAgainAfterEnd, useEndedInCache } from "./ended-drop";
 import { isRunning } from "./drops-filter";
 import { LiveCardClock, useFollowedDrop } from "./live-clock";
 import { useLiveSlots, useServerOffset } from "./live-slots";
@@ -120,7 +120,8 @@ function LiveDropCard({
   priority: boolean;
   listSettled: boolean;
 }) {
-  const { ref, live, followed, endedInCache } = useFollowedDrop(drop.id, { listSettled });
+  const endedInCache = useEndedInCache(drop.id);
+  const { ref, live, followed } = useFollowedDrop(drop.id, { listSettled, ended: endedInCache });
   const cta = useCta(drop);
   const queryClient = useQueryClient();
   const ended = live.end !== null || endedInCache;

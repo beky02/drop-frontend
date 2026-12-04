@@ -9,6 +9,7 @@ import { act } from "@testing-library/react";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderLiveRoom, serve } from "../../test/live-room";
+import { useEndedInCache } from "./ended-drop";
 import { LiveCardClock, useFollowedDrop } from "./live-clock";
 import { useNow } from "@drop/ui";
 import { LIVE_SLOTS, LiveSlotsProvider, useLiveSlots } from "./live-slots";
@@ -62,8 +63,10 @@ const IDS = Array.from(
 const AT = 2200;
 let fake: FakeLive;
 
+/** A live card as Home's and Drops' are: its drop's ended-in-cache passed in (drop-card.tsx). */
 function Card({ id }: { id: string }) {
-  const { ref, live, followed } = useFollowedDrop(id);
+  const ended = useEndedInCache(id);
+  const { ref, live, followed } = useFollowedDrop(id, { ended });
   return (
     <div ref={ref} data-drop={id}>
       <LiveCardClock dropId={id} live={live} followed={followed} />

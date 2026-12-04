@@ -13,6 +13,7 @@ import { MiniDropCard } from "@drop/ui/kit";
 import { useId, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
+import { useEndedInCache } from "../drops/ended-drop";
 import { LiveClockText, listSettled, useFollowedDrop } from "../drops/live-clock";
 import { useOverdue, type ReadAt } from "../my-drops/use-overdue";
 import { useMyDrops, type HomeDeps } from "./home-data";
@@ -111,7 +112,8 @@ function LiveRow({
   listSettled: boolean;
 }) {
   // No slot while My drops is read again because it was out of date, nor for a drop its cache says ended (F75b).
-  const { ref, live, followed } = useFollowedDrop(row.dropId, { listSettled });
+  const ended = useEndedInCache(row.dropId);
+  const { ref, live, followed } = useFollowedDrop(row.dropId, { listSettled, ended });
   const overdue = useOverdue(row, live, followed, readAt);
   return (
     <div ref={ref} className="flex">
