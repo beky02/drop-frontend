@@ -116,7 +116,7 @@ function Lists({
           />
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {liveDrops.map((drop, i) => (
-              <li key={drop.id}>
+              <li key={drop.id} className="empty:hidden">
                 <DropListCard drop={drop} priority={i === 0} listSettled={listSettled(live)} />
               </li>
             ))}
@@ -133,7 +133,7 @@ function Lists({
           />
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {soonDrops.slice(0, HOME_UPCOMING).map((drop, i) => (
-              <li key={drop.id}>
+              <li key={drop.id} className="empty:hidden">
                 <DropListCard
                   drop={drop}
                   priority={liveDrops.length === 0 && i === 0}

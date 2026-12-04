@@ -43,6 +43,7 @@ beforeEach(() => {
   mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
 });
 afterEach(() => {
+  vi.restoreAllMocks(); // a pinned Math.random never outlives its test (review Q9)
   focusManager.setFocused(undefined);
   vi.useRealTimers();
 });

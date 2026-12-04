@@ -72,7 +72,11 @@ export function useOverdue(
     const key = queryKeys.myDrops("active");
     void client.invalidateQueries({ queryKey: key, refetchType: "none" });
     const timer = setTimeout(
-      () => void client.refetchQueries({ queryKey: key, type: "active", stale: true }),
+      () =>
+        void client.refetchQueries(
+          { queryKey: key, type: "active", stale: true },
+          { cancelRefetch: false },
+        ),
       Math.floor(Math.random() * MY_DROPS_AGAIN_SPREAD_MS),
     );
     return () => clearTimeout(timer);

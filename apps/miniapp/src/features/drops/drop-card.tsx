@@ -4,15 +4,17 @@
 // (design-spec §2.7): a live drop's clock, phase and counts through the cards' slots, an upcoming drop's countdown to
 // its start; one action priced from the drop (drop-card-action.ts); "Moved to …" for a postponed drop (the owner,
 // 27 Nov: `dropCard.moved` / `movedOpen`).
-import type { Schemas } from "@drop/api";
+import { queryKeys, type Schemas } from "@drop/api";
 import { remainingMs, serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { CountdownBoxes, DropCard } from "@drop/ui/kit";
-import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardAction, detailHref } from "./drop-card-action";
 import { useEndedInCache } from "./ended-drop";
+import { isEndedStatus } from "./ended-statuses";
 import { isRunning } from "./drops-filter";
 import { LiveCardClock, useFollowedDrop } from "./live-clock";
 import { useLiveSlots, useServerOffset } from "./live-slots";
@@ -120,10 +122,25 @@ function LiveDropCard({
   listSettled: boolean;
 }) {
   const endedInCache = useEndedInCache(drop.id);
-  const { ref, live, followed } = useFollowedDrop(drop.id, { listSettled, ended: endedInCache });
+  // An end seen once (the socket's event or ended status, or the drop's own cache) is kept: a drop never un-ends, and
+  // the card stays gone once it lets the drop go, or once the cache forgets the drop (review L2/L3).
+  const [endSeen, setEndSeen] = useState(false);
+  const ended = endedInCache || endSeen;
+  const { ref, live, followed } = useFollowedDrop(drop.id, { listSettled, ended });
+  const endNow =
+    endedInCache || live.end !== null || (live.status !== null && isEndedStatus(live.status));
+  if (endNow && !endSeen) setEndSeen(true);
+  const queryClient = useQueryClient();
+  // The lists are out of date: marked for their next reader (a mount, a return), never read now (R5).
+  useEffect(() => {
+    if (endSeen)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allDrops, refetchType: "none" });
+  }, [endSeen, queryClient]);
   const cta = useCta(drop);
   // An end reads no list (F75b, the review's R5: never a REST read to confirm an end, the close's second for every
-  // player): the event's facts reach the list rows through the live store's writer (F75), and the card leaves Live then.
+  // player): the card leaves Live at once, from the event or the drop's own cache, with its Join (review S1/Q2/M1); the
+  // list's next read (or the live store's writer, F75) takes the row out.
+  if (ended) return null;
   // The lobby's counts once it has them (B21), else the list's.
   const players = live.lobby?.registeredCount ?? drop.registeredCount;
   // No count from either: no bids line (never a made-up "0 bids", review C6).

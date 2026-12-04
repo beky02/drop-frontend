@@ -438,6 +438,11 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
     expect(meBellRefetch.refetchOnMount({ state: { isInvalidated: true } })).toBe(true);
   });
 
+  it("/me is never read on a return by a screen's reader (F75b): the bell's jittered read is the return's", () => {
+    expect(meQuery(api).refetchOnWindowFocus).toBe(false);
+    expect(meQuery(api).staleTime).toBe(Infinity);
+  });
+
   it("/config is never read on a return by itself, nor on an interval (the owner, 3 Dec 2026), nor by a mount once read (F75b: once per app open)", () => {
     expect(configQuery(api).refetchOnWindowFocus).toBe(false);
     expect(configQuery(api).staleTime).toBe(Infinity);

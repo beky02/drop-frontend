@@ -48,6 +48,7 @@ beforeEach(() => {
   replace.mockReset();
 });
 afterEach(() => {
+  vi.restoreAllMocks(); // a pinned Math.random never outlives its test (review Q9)
   vi.useRealTimers();
   focusManager.setFocused(undefined); // a failed focus test never leaves focus forced
 });
@@ -235,6 +236,8 @@ describe("My drops, empty (F30b AC 3)", () => {
     fake.push(story.closed(3411, 2201, "Meron_19"));
     await run(12_000);
     expect(lists()).toBe(before);
+    // The row and its priced Join go at once (review S1/M1), on the socket's word.
+    expect(screen.queryByText("Live now · you can still join")).toBeNull();
   });
 
   it("a free live drop says Free, never ETB 0 (review M1)", async () => {

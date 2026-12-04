@@ -3,7 +3,7 @@
 // A drop's card against what the app already knows of its end (F75b, 10,000 players): a card never takes a slot (a ticket
 // and a `sub`) for a drop its own cache says has ended.
 import { queryKeys, type Schemas } from "@drop/api";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { notifyManager, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 import { isEndedStatus } from "./ended-statuses";
 
@@ -22,7 +22,7 @@ export function endedInCache(client: QueryClient, dropId: string): boolean {
 export function useEndedInCache(dropId: string): boolean {
   const client = useQueryClient();
   const subscribe = useCallback(
-    (onChange: () => void) => client.getQueryCache().subscribe(onChange),
+    (onChange: () => void) => client.getQueryCache().subscribe(notifyManager.batchCalls(onChange)),
     [client],
   );
   return useSyncExternalStore(

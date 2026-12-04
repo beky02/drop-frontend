@@ -62,6 +62,8 @@ export function meQuery(api: ApiClient) {
   return queryOptions({
     queryKey: keys.me,
     staleTime: ME_STALE_MS,
+    // A marked `/me` isn't read by a return through a screen's reader: the bell's jittered read is the return's (F75b).
+    refetchOnWindowFocus: false,
     queryFn: ({ signal }) => unwrap(api.GET("/me", { signal })),
   });
 }

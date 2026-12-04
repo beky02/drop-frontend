@@ -32,9 +32,9 @@ export interface HomeDeps {
 /** `/me` (shared with the shell and LocaleSync): onboarding decides the Get started card. */
 export function useMe({ api = appApi, session = appSession }: HomeDeps = {}) {
   const { signedIn } = useSettledSession(session);
-  // Read on a visit only without an answer or once marked (F75b: private reads only after the user's action, on a return
-  // or when missing): a join marks `/me` (`onboarding.dropJoined`, use-join.ts), as a bid and a close do.
-  return useQuery({ ...meQuery(api), refetchOnMount: readOnMountWhenMarked, enabled: signedIn });
+  // Once a session (`ME_STALE_MS`, F75b): read on a visit only without an answer or once marked; a join marks `/me`
+  // (`onboarding.dropJoined`, use-join.ts), as a bid and a close do.
+  return useQuery({ ...meQuery(api), enabled: signedIn });
 }
 
 /** Your drops (`GET /me/drops?tab=active`, B22): only with a session. */

@@ -216,10 +216,11 @@ describe("a moved drop's card (0.13.32, B25; F54)", () => {
     expect(text(tvCard())).not.toMatch(/Moved/);
   });
 
-  it("a live card whose drop closes reads no list (F75b, the review's R5: the close is every player's same second)", async () => {
+  it("a live card whose drop closes leaves Live at once and reads no list (F75b, the review's R5: the close is every player's same second)", async () => {
     const room = await openDrops();
     const lists = () => room.mock.log.filter((entry) => entry.op === "GET /drops").length;
     const before = lists();
+    expect(articles()).toContain("Galaxy A17");
     const story = liveStory({
       dropId: FIXTURE_IDS.galaxy,
       startedAtMs: fake.serverNow() - 2200_000,
@@ -227,5 +228,7 @@ describe("a moved drop's card (0.13.32, B25; F54)", () => {
     fake.push(story.closed(100, 2201, "Meron_19"));
     await run(12_000);
     expect(lists()).toBe(before);
+    // Its card and its priced Join are gone (review S1/M1): the event's word, not a read.
+    expect(articles()).not.toContain("Galaxy A17");
   });
 });

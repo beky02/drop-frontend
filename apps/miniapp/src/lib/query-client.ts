@@ -1,4 +1,4 @@
-import { ApiError, isUserScopedKey, queryClientConfig, queryKeys } from "@drop/api";
+import { ApiError, isUserScopedKey, queryClientConfig, queryKeys, type Schemas } from "@drop/api";
 import {
   MutationCache,
   QueryCache,
@@ -31,6 +31,8 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
       void self.client?.invalidateQueries({ queryKey: queryKeys.config, refetchType: "none" });
     }
   };
+  /** The money notices that have read the wallet again, once each (F75b, the review's R6). */
+  const acted = new Set<string>();
   const client = new QueryClient({
     ...queryClientConfig(),
     queryCache: new QueryCache({
@@ -41,6 +43,8 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
         if (!self.client) return;
         if (root === "drops") markDropsShownOtherwise(self.client, data, "id");
         else if (root === "myDrops") markDropsShownOtherwise(self.client, data, "dropId");
+        else if (root === queryKeys.notificationsRoot[0])
+          walletForMoneyNotices(self.client, data, acted);
       },
     }),
     mutationCache: new MutationCache({
@@ -52,6 +56,30 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
   });
   self.client = client;
   return client;
+}
+
+/**
+ * The notices that move money the app doesn't follow (the contract's Notification types): a cancel's refund and a demo
+ * credit (review M1). A postpone moves none ("the entry carries over and isn't refunded"); TOPUP_RECEIVED comes with
+ * phase 2.
+ */
+const MONEY_NOTICES = new Set<Schemas["Notification"]["type"]>(["DROP_CANCELLED", "DEMO_CREDIT"]);
+
+/**
+ * The wallet read again for an unread money notice an inbox answer brings (F75b, the review's R6: the bell's moved count
+ * isn't money): money the app wasn't watching moved the balance. In the app's query cache, so it holds on the inbox's
+ * own page (no header there); each notice reads it at most once per app open (ids are the notices' own, whoever's).
+ */
+function walletForMoneyNotices(client: QueryClient, data: unknown, acted: Set<string>) {
+  const pages = (data as { pages?: { items?: Schemas["Notification"][] }[] } | null)?.pages;
+  let money = false;
+  for (const notice of pages?.flatMap((page) => page.items ?? []) ?? []) {
+    if (notice.readAt === null && MONEY_NOTICES.has(notice.type) && !acted.has(notice.id)) {
+      acted.add(notice.id);
+      money = true;
+    }
+  }
+  if (money) void client.invalidateQueries({ queryKey: queryKeys.wallet });
 }
 
 /** A drop as another read lists it: its id, status and start. */

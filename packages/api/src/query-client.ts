@@ -12,8 +12,9 @@ export const DEFAULT_STALE_MS = 10_000;
  * A `refetchOnMount` for a read that a mount reads only without an answer yet, or once something marked it stale (a
  * write, the server's word), never because its lifetime ran out on a navigation (F75b, 10,000 players: a mount is a
  * navigation, often the same second for every player). A return to the app still reads what is past its lifetime (the
- * return rule), and the app's writes invalidate what they change. For the private reads around the drop (`/me`,
- * `/wallet`, `/me/drops`) on the readers that don't quote money read since their page opened, and for `/config`.
+ * return rule), and the app's writes invalidate what they change. For the wallet's and My drops' readers around the drop
+ * (the header, Home, Drops, Me) that don't quote money read since their page opened. (`/me` and `/config` need none:
+ * their lifetime is the session's, `staleTime: Infinity`.)
  */
 export const readOnMountWhenMarked = (query: {
   state: { data: unknown; isInvalidated: boolean };

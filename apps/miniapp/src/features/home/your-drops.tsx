@@ -10,7 +10,7 @@ import type { LiveDrop, You } from "@drop/live";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { MiniDropCard } from "@drop/ui/kit";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
 import { useEndedInCache } from "../drops/ended-drop";
@@ -112,15 +112,22 @@ function LiveRow({
   listSettled: boolean;
 }) {
   // No slot while My drops is read again because it was out of date, nor for a drop its cache says ended (F75b).
-  const ended = useEndedInCache(row.dropId);
-  const { ref, live, followed } = useFollowedDrop(row.dropId, { listSettled, ended });
+  // An end seen once (the drop's own cache, the socket's event) is kept: the row says "result coming", never a leader
+  // from the old read once it lets the drop go (review L1/L3).
+  const endedInCache = useEndedInCache(row.dropId);
+  const [ended, setEnded] = useState(false);
+  const { ref, live, followed } = useFollowedDrop(row.dropId, {
+    listSettled,
+    ended: ended || endedInCache,
+  });
+  if (!ended && (endedInCache || live.end !== null)) setEnded(true);
   const overdue = useOverdue(row, live, followed, readAt);
   return (
     <div ref={ref} className="flex">
       <RowCard
         row={row}
         fresh={followed ? live.you : null}
-        overdue={overdue}
+        overdue={overdue || ended || endedInCache}
         badge={<LiveBadge row={row} live={live} followed={followed} />}
       />
     </div>

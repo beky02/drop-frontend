@@ -20,7 +20,9 @@ export const configPart = { keys, spectatorRoots: ["config"] } satisfies QueryPa
  * 5 min). Read at app start (no copy yet), then only on the server's word: a write refused `FLAG_OFF`, or
  * `CONSENT_REQUIRED`, marks it stale (query-client.ts) and its next reader reads it. Never by a screen's mount (the room
  * and the result mount in the same second for every player), never on a return, never on an interval (the owner, 3 Dec:
- * "not like polling … called when it is necessary"). The server's `max-age=60` is for shared caches.
+ * "not like polling … called when it is necessary"). The server's `public, max-age=60` and ETag let the browser's
+ * cache answer or revalidate a read; they set no cadence for the app. The cost, named for the PM: a raised `minAppBuild`
+ * or a flag switched on reaches an open session at its next app open (a flag switched off is refused at once).
  */
 export const CONFIG_STALE_MS = Infinity;
 

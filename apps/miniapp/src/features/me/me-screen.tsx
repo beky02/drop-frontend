@@ -367,7 +367,6 @@ function MeBody({ api, session, store }: Required<Omit<MeDeps, "store">> & Pick<
   const { settled, signedIn } = useSettledSession(session);
   const me = useQuery({
     ...meQuery(api),
-    refetchOnMount: readOnMountWhenMarked,
     enabled: signedIn,
   });
 

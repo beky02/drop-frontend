@@ -193,7 +193,7 @@ function Body({
           </h2>
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {shownLive.map((drop, i) => (
-              <li key={drop.id}>
+              <li key={drop.id} className="empty:hidden">
                 <Card drop={drop} priority={i === 0} listSettled={settled} />
               </li>
             ))}
@@ -207,7 +207,7 @@ function Body({
           </h2>
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {shownSoon.map((drop, i) => (
-              <li key={drop.id}>
+              <li key={drop.id} className="empty:hidden">
                 <Card
                   drop={drop}
                   priority={shownLive.length === 0 && i === 0}
