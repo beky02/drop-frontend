@@ -471,6 +471,11 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
+### From F75 and F75b (API calls at 10,000 players, 5 Dec 2026)
+- [ ] The three "read here" copies become `use-read-here.ts`'s one (`wait-screen.tsx:146` is F75's/lane A's, `joined-screen.tsx:127` lane B's): one small task after both merge (review §2e).
+- [ ] `writeJoinAnswer` (join) switches to F75's `writeUserNumbers` (`lib/user-numbers.ts`) once F75 has merged (lane B, small).
+- [x] My drops stays two keys with one read (F75b plan D6): accepted by the PM, 5 Dec 2026; the budget proves one read.
+
 ### From F12i (the fifth combined re-review, merged 9b385b38, 4 Dec 2026)
 The 18 MINORs from F12i's findings tables (file:line in `docs/tasks/F12i/report.md`), grouped for one follow-up task:
 - [ ] Session: SEC-M1, SEC-M2/Q6, SEC-M3, Q5.
