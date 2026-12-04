@@ -136,4 +136,3 @@ describe("a short hide keeps a quiet socket (F66b, F57d)", () => {
     expect(fake.connections.length).toBeGreaterThanOrEqual(2);
   });
 });
-

@@ -391,7 +391,13 @@ describe("the simulated drop (F06g, F06h)", () => {
   });
 
   it("short: starts after its lead and runs through all five phases to LAST and the close (F66b item 8)", async () => {
-    sim = createSimulatedDrop({ mocks: mock, control: record, dropId: DROP, random: () => 0.5, short: true });
+    sim = createSimulatedDrop({
+      mocks: mock,
+      control: record,
+      dropId: DROP,
+      random: () => 0.5,
+      short: true,
+    });
     await sim.start("fast");
     expect(await userJoins()).toBe(201);
     await run(SIM_SHORT.leadS * 1000 - 1000);

@@ -80,11 +80,16 @@ function listedDrops(data: unknown): Listed[] {
  */
 function markDropsShownOtherwise(client: QueryClient, data: unknown) {
   for (const listed of listedDrops(data)) {
-    const drop = client.getQueryData<{ status?: string; startAt?: string }>(queryKeys.drop(listed.id));
+    const drop = client.getQueryData<{ status?: string; startAt?: string }>(
+      queryKeys.drop(listed.id),
+    );
     if (drop === undefined) continue;
     const moved = Date.parse(drop.startAt ?? "") !== Date.parse(listed.startAt);
     if (drop.status !== listed.status || moved) {
-      void client.invalidateQueries({ queryKey: queryKeys.dropAll(listed.id), refetchType: "none" });
+      void client.invalidateQueries({
+        queryKey: queryKeys.dropAll(listed.id),
+        refetchType: "none",
+      });
     }
   }
 }
