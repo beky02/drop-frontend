@@ -65,6 +65,8 @@ for (const locale of LOCALES) {
       test(`auth-${state}-${locale}`, async ({ page }, testInfo) => {
         await reachAuthState(page, locale, state);
         await checkScreen(page, testInfo, { name: `auth-${state}`, locale });
+        // The legal line in full (F70b: only sign up's is links only).
+        await expect(page.getByText(MESSAGES[locale].auth.legal)).toBeVisible();
       });
     }
   });
@@ -83,6 +85,7 @@ for (const locale of LOCALES) {
           locale,
           ownPhone: `+251${NEW_NUMBER}`,
         });
+        await expect(page.getByText(MESSAGES[locale].auth.legal)).toBeVisible(); // in full (F70b)
       });
     }
     for (const state of CODE_STATES) {
@@ -95,30 +98,14 @@ for (const locale of LOCALES) {
       test(`signup-${state}-${locale}`, async ({ page }, testInfo) => {
         await reachSignupState(page, locale, state);
         await checkScreen(page, testInfo, { name: `signup-${state}`, locale });
+        // Under the 18+ checkbox, which already says what is accepted: the two links alone (F70b, the owner: "Links
+        // only").
+        const copy = MESSAGES[locale].auth;
+        await expect(page.getByRole("link", { name: copy.terms, exact: true })).toBeVisible();
+        await expect(page.getByRole("link", { name: copy.privacy, exact: true })).toBeVisible();
+        await expect(page.getByText(copy.legal)).toHaveCount(0);
       });
     }
-  });
-}
-
-// F70b (the owner, 4 Dec 2026: "Links only"): the legal line in full on Welcome and log in; under sign up's 18+ checkbox,
-// which already says what is accepted, just the two links.
-for (const locale of LOCALES) {
-  test.describe(`the legal line in ${locale} (F70b)`, () => {
-    const copy = MESSAGES[locale].auth;
-    test("Welcome: the full sentence", async ({ page }) => {
-      await reachAuthState(page, locale, "welcome");
-      await expect(page.getByText(copy.legal)).toBeVisible();
-    });
-    test("log in: the full sentence", async ({ page }) => {
-      await reachLoginState(page, locale, "empty");
-      await expect(page.getByText(copy.legal)).toBeVisible();
-    });
-    test("sign up: Terms · Privacy alone", async ({ page }) => {
-      await reachSignupState(page, locale, "default");
-      await expect(page.getByRole("link", { name: copy.terms, exact: true })).toBeVisible();
-      await expect(page.getByRole("link", { name: copy.privacy, exact: true })).toBeVisible();
-      await expect(page.getByText(copy.legal)).toHaveCount(0);
-    });
   });
 }
 

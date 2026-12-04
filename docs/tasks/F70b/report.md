@@ -34,6 +34,9 @@
 | "links only, in en/am…", sign up's "Terms · Privacy alone" (en, am) | before `linksOnly` existed (the sentence showed) | red, 4 |
 | "in en/am: the full sentence…" | the sentence dropped for every form | red, 2 |
 
+The e2e checks (now inside auth.spec's existing `auth-*`, `login-*` and `signup-*` state tests) assert the same on the
+built screens; the unit tests above are the red-first proof (review S1).
+
 ## Screens
 | frame | state | am | en | matches? |
 |---|---|---|---|---|
@@ -43,10 +46,21 @@
 | V2AuthProfile (A4) | ticked | `signup-ticked-am.png` | `signup-ticked-en.png` | the same |
 
 ## Review findings
-(pending)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MINOR | the links-only test read the hrefs once, racing `/config` against the fallback's same-origin links | fixed: waits for `/config`'s link |
+| Q2 | quality | MINOR | the line read as the first `<p>` under the harness, before the link was found; a redundant `toContain` | fixed: `terms.closest("p")` after the find; the redundant check dropped |
+| Q3 | quality | MINOR | six extra e2e page flows for three one-line checks | fixed: the checks run at the end of the existing `auth-*`, `login-*` and `signup-*` state tests (40 passed) |
+| S1 | spec (quality's note) | MINOR | the new e2e checks had no recorded red run | recorded: the unit tests are the red-first proof (Tests proven) |
+| D1 | design-match | MINOR | the two links' 48 px tap boxes overlap by ~5–10 px around the "·" (from F70; the same on Welcome and log in) | follow-up: this spec keeps Welcome and log in unchanged; a margin on the "·" or no negative margin fixes it on all three |
+
+Notes:
+- Design: the board has no line under the checkbox; the owner's "Links only" (on F70's PM call) adds it, with the
+  board's own words. Welcome and log in unchanged; nothing moved vertically (the full sentence fitted one line already).
 
 ## Gaps
 - The sign-in screens' long-wait timer tests fail under load before F66b (above); they're F66b's.
 
 ## Follow-ups
 - `signup-consent-am` (from F70; D2).
+- The legal line's two tap boxes overlap around the "·" on Welcome, log in and sign up (design D1).
