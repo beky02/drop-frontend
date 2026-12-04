@@ -6,6 +6,7 @@ import { MOCK_BASE_URL, createApiClient } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLiveClient, type LiveClient } from "./client";
+import type { LiveLogEntry } from "./diagnostics";
 import { FAKE_LIVE_URL, createFakeLive, liveStory } from "./testing";
 import { createSchemaValidator } from "./validate";
 
@@ -28,13 +29,14 @@ afterEach(() => {
   mock.reset();
 });
 
-function setup() {
+function setup(log?: (entry: LiveLogEntry) => void) {
   const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
   const client = createLiveClient({
     api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
     WebSocket: fake.WebSocket,
     validate: createSchemaValidator(),
     random: () => 0,
+    log,
   });
   clients.push(client);
   const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
@@ -153,5 +155,44 @@ describe("a short hide keeps a quiet socket (F66b, F57d)", () => {
     setVisibility("visible");
     await run(3100);
     expect(client.view(DROP).connection).toBe("stale");
+  });
+});
+
+describe("F62: the log's hidden close, visibility and network", () => {
+  it("a hide past 30 s logs a hidden close (1000) after the hide; the page's visibility and network are logged", async () => {
+    const entries: LiveLogEntry[] = [];
+    const { fake, client, story } = setup((entry) => entries.push(entry));
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200)] },
+        { messages: [story.snapshot(3420, 2230)] },
+      ],
+      steps: [],
+    });
+    client.subscribe(DROP, () => {});
+    await run(1000);
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+    setVisibility("hidden");
+    await run(30_000);
+    setVisibility("visible");
+    await run(1000);
+    const kinds = entries.map((entry) => entry.kind).filter((kind) => kind !== "pong");
+    expect(kinds).toEqual([
+      "ticket",
+      "open",
+      "offline",
+      "online",
+      "hidden",
+      "close",
+      "visible",
+      "ticket",
+      "open",
+    ]);
+    const close = entries.find((entry) => entry.kind === "close");
+    expect(close).toMatchObject({ cause: "hidden", code: 1000, reason: "hidden" });
+    expect(close?.kind === "close" && close.livedMs).toBeGreaterThanOrEqual(30_000);
   });
 });

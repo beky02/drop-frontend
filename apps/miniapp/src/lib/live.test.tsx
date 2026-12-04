@@ -62,7 +62,9 @@ function setup({
   session = fakeSession("signed-in"),
   ticketFetch,
   random = () => 0,
+  log,
 }: {
+  log?: LiveClientOptions["log"];
   devTools?: boolean;
   liveUrl?: string;
   session?: ReturnType<typeof fakeSession>;
@@ -85,6 +87,7 @@ function setup({
     refetch,
     devTools,
     random,
+    log,
     loadValidator: async () => createSchemaValidator(),
     createClient: (options) => {
       made.push(options);
@@ -902,6 +905,13 @@ describe("tickets, loopback ws: and the validator", () => {
     follow(live);
     await run(10);
     expect(warn.mock.calls).toEqual([["[live] ticket refused: FORBIDDEN (403)"]]);
+  });
+
+  it("F62: the live log reaches the client only when the app has one (?livelog=1), in any build", () => {
+    expect(setup({ devTools: true }).made[0]!.log).toBeUndefined();
+    expect(setup({ devTools: false }).made[0]!.log).toBeUndefined();
+    const log = vi.fn();
+    expect(setup({ devTools: false, log }).made[0]!.log).toBe(log);
   });
 
   it("loopback ws: (the local fake live server) opens only with the dev tools", async () => {

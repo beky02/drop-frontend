@@ -18,21 +18,26 @@ assumptions. The PM can overrule any of them:
   paths that exist: `open-timeout`, `snapshot-wait`, `silent`, `pongs-missed`, `hidden`, `server-close` (4409, B30's
   1013, a cut's 1006, with the code and reason) and `done`.
 - **D2 Off everywhere without `?livelog=1`**, development and mock builds included, so AC 1 holds as written. "The dev
-  tools as today" is read as: read it from the console (`window.__dropLiveLog()`), or turn it on from the dev tools by
+  tools as today" is read as: read it from the console (`window.__dropSocketLog()`), or turn it on from the dev tools by
   setting the same sessionStorage key `drop.livelog` to `1`.
 - **D3 F12h m1** (`tightenTimers` can push a due stale timer out on a return, BACKLOG → F62) **stays in the backlog**.
   It changes when a timer fires, which F62's AC 2 and its Out section exclude. It belongs with the late-timer guard that
   the staging log decides.
 - **D4 Size: the formatting and the accessor load lazily.** `/drop/live` has 0.48 kB left of 290 kB after F71. The
   first load gets only the client's hook (a cause on each close and one optional call per site), the switch and the
-  ring buffer's push. The accessor `window.__dropLiveLog` and its `text()` are their own chunk (`import()`, not behind
+  ring buffer's push. The accessor `window.__dropSocketLog` and its `text()` are their own chunk (`import()`, not behind
   dev tools, so the release build has it). Entries go into the buffer from the first ticket, before that chunk loads.
   I measure right after the first code commit. If `/drop/live` is over 290 kB, I finish the code and hold the final
   verify until F73 (the trim) merges, then merge main. F62 trims nothing outside its own files.
-- **D5 Proving the release build** (lead's AC gap): after `pnpm build` (live), `__dropLiveLog` appears in `out/` only in
+- **D5 Proving the release build** (lead's AC gap): after `pnpm build` (live), `__dropSocketLog` appears in `out/` only in
   a chunk that `/drop/live/index.html` doesn't load. The command and its output go in report.md.
 - **D6 Reviewers:** spec, quality, live-clock, security. No perf reviewer: size-limit in `pnpm verify` replaced it (the
   owner, 26 Nov). The before and after `pnpm size` figures go in report.md.
+- **D7 The accessor is `window.__dropSocketLog`, not the spec's `__dropLiveLog`** (found at the first live build). The
+  release build's mock check (`scripts/api-mode.mjs`) refuses any chunk containing `__dropLive`, the Playwright
+  handle's marker, and `__dropLiveLog` contains it. So the live build failed. Renaming keeps that guard as it is;
+  loosening it would change a shipping check outside F62's files. The spec's usage note (copy
+  `window.__dropLiveLog.text()`) becomes `window.__dropSocketLog.text()`. The PM is told.
 - `pnpm check` on main before starting: main 16bc617c is the same tree as F71's tip 69dcc4ea, which passed a full
   `pnpm verify` an hour ago. So I didn't re-run it.
 
@@ -45,7 +50,7 @@ assumptions. The PM can overrule any of them:
     window (prerender) or storage throws;
   - `createLiveLog(limit = 500)`: an array kept to the last 500 (`push`). Once made, it loads `./diagnostics-read`
     with `import()`, which sets the accessor.
-- **`packages/live/src/diagnostics-read.ts` (new, lazy chunk):** `window.__dropLiveLog = () => copy of entries`, and
+- **`packages/live/src/diagnostics-read.ts` (new, lazy chunk):** `window.__dropSocketLog = () => copy of entries`, and
   `.text()` (one line per entry: ISO time, kind, then the fields).
 - **`packages/live/src/client.ts`:**
   - a new option `log?: (entry: LiveLogEntry) => void`;

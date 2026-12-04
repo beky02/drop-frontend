@@ -11,6 +11,13 @@ export {
   type LiveClientOptions,
   type MessageValidator,
 } from "./client";
+export {
+  createLiveLog,
+  liveLogOn,
+  type LiveCloseCause,
+  type LiveLogEntry,
+  type LiveLogReader,
+} from "./diagnostics";
 export type { DropEnd, DropMessage, PhaseAnnouncement } from "./drop-state";
 export { LiveProvider, useLiveDrop, useLiveResync } from "./react";
 export type { LiveSocket, LiveSocketConstructor } from "./socket";
