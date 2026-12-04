@@ -1,7 +1,7 @@
 ---
 id: F71
 title: "Sync 0.13.38 (B31a, request 025): a drop's shared copies end about a second after a change; a lifecycle event's own fields win over a re-read"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F66b, before F62 (the PM, 4 Dec 2026)
 depends_on: [F66b]
 backend: [B31a]

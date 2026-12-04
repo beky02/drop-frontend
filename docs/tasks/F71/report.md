@@ -79,3 +79,30 @@ statuses), not only load. Stopped here as the PM asked (the owner, 4 Dec: stop a
 stop and tell me instead of digging"): not merged, no smoke run. Next step for whoever resumes: run
 `e2e/live-demo.spec.ts` on main (F72) alone to confirm F71 is the cause, then look at `lib/live.tsx`'s guard against the
 panel's state switches.
+
+## Resumed (4 Dec, the owner): live-demo.spec checked alone
+| run | result | command |
+|---|---|---|
+| main 3a2e912f (F72 in, no F71), mock build | PASS 16/16 (3.6 min) | `pnpm build:mock`; `npx playwright test --project=static e2e/live-demo.spec.ts --workers=3` |
+| F71 f11b8043, mock build | PASS 16/16 (3.6 min) | the same, `--retries=0 --trace=retain-on-failure` |
+| F71 f11b8043, 6 workers (the verify's count) | PASS 16/16 (2.8 min) | the same, `--workers=6` |
+
+Neither branch fails alone, at 3 or at 6 workers. In the red final verify every failure was the first room choice's
+wait for a new `sub` (`e2e/live-room.ts:556`, the page never subscribed again within 15 s), in one burst while all six
+workers were in this spec (tests 411–436); the retries that ran after the burst passed (437–441). That first choice is
+a resync to a LIVE snapshot from a LIVE one: no status change, so F71's `onDropChanged` tells nothing and
+`markDropChanged` never runs there. No fix made: nothing red to prove a fix against. The final verify runs again with
+its traces kept (copied out of `test-results/` on a failure).
+
+## Final verify (main 3a2e912f merged, 8382fde1) — green
+| check | result | command |
+|---|---|---|
+| final `pnpm verify` | **PASS**: unit and check green; e2e 106 passed, 1,038 passed (8.3 min), 2 passed; no failed, no flaky (live-demo.spec included) | `caffeinate -i pnpm verify` under final-verify.lock, on battery 61% → 53%, lid open |
+| size-limit | PASS: `/drop/live` 289.52 kB (limit 290; 0.48 kB left), `/drop` 288.71 kB, `/` 287.5 kB | `pnpm size` (in verify) |
+
+So the 4 Dec red was most likely the full run's load, not F71 (not proven: no trace of the burst was kept): the same code is green alone (3 and 6 workers) and in a full run.
+Nothing changed for it, so there's no new commit for F12i from this step.
+
+## Smoke (local drop-backend) — green
+`pnpm smoke` 43 passed (6.6 min) under smoke.lock, after `make seed-drop` and `make seed-drop MINUTES=36`, two dev admin
+tokens, `DROP_PORT_BASE=4173`, battery 53% with `caffeinate -i`, lid open.
