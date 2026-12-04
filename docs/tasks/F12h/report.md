@@ -125,7 +125,22 @@ replaces.
 | F66b | C2: CLOSED reserved, POSTPONED final; `dropStaleTime` | still holds | `packages/api/src/queries/drops.ts:60-77`, `:144` | `queries.test.ts:79-96` |
 | F66b | C3: test (e) answered a registered user with a lobby | still holds for (e); its sibling (j) missed (C1 below) | `e2e/api-calls.spec.ts:378-385` | the e2e |
 
-(money: pending)
+### money (PASS: the three money BLOCKER fixes hold; none regressed)
+| row | finding | verdict | file:line | guarding test |
+|---|---|---|---|---|
+| F57 | **BLOCKER M1**: a 201 marks the drop's `/me` and `/wallet` stale at once | still holds, unchanged by F57c, F64, F66a, F66b, F70 | `features/live/use-bid.ts:322-330`; `lib/live.tsx:146-154`, `:276-278`, `:302-306`; `shell/app-shell.tsx:56` | `room-bid.test.tsx:289`; `lib/live.test.tsx:493` |
+| F57c | **BLOCKER M1**: a replayed 200/201 never writes its old `balanceAfterSantim` (fix `3aa64e46`, not §1's `509dddb4`) | still holds | `features/join/use-join.ts:273`, `:233-237`, `:382`, `:318-321`, `:119-126`; `joined-screen.tsx:202-209`, `:221-226` | `use-join.test.tsx:179`, `:199`, `:212`; `joined-screen.test.tsx:193` |
+| F66a | **BLOCKER M1**: the held join sheet redrew from the re-read | still holds (it matters on every fresh 201 since F57c writes the wallet) | `features/drop/drop-detail.tsx:261-262`, `:385`, `:531` | `detail-sheet-back.test.tsx:311` (MN2 below) |
+| F66a | the tap latch: a double-tapped Pay is one tap | still holds (four guards; no second registration) | `use-join.ts:209`, `:355`; `drop-detail.tsx:383-384`, `:507-508`, `:536`; `features/join/pay-tap.ts:7-19`; `joined-screen.tsx:80-83` | `detail-sheet-back.test.tsx:289`, `:167`; `use-join.test.tsx:422`; `joined-screen.test.tsx:280`, `:296` |
+| F57b | MAJOR M1: refunds and credits via the bell's count | the code holds; since F64 (B31) the bell no longer polls, so the wallet re-reads on a return or the user's own action (MN1) | `shell/use-shell-data.ts:33-40`; `packages/api/src/queries/me.ts:47-51` | `features/notifications/me-refetch.test.tsx:102` |
+| F58 | money M1: a may-have-charged answer after Back | still holds | `drop-detail.tsx:330-335`, `:404` | `detail-sheet-back.test.tsx:240` |
+| F58 | Q1=D1=SEC1 MAJOR (the double close), money side | still holds; an unmount mid-join writes nothing and reads the wallet | `drop-detail.tsx:317-327`, `:330`; `use-join.ts:211-217`, `:318-321` | `detail-sheet-back.test.tsx:129` |
+| F54 | money M1, M2 (MINORs) | still holds; nothing above MINOR | `features/drop/drop-detail.test.tsx:850-857`; `e2e/live-backend.smoke.ts:1757-1758`, `:1848` | that test; the smoke's F54 step |
+
+Money's worked checks: the default ladder sums to ETB 158, max spend ETB 168 (16 800 santim); F57's test after bid 5
+is 2 800 + 1 000 = 3 800 spent with the next fee 1 500 (the golden rows); F66a's guard (1 500 − 1 000 = 500 < 1 000
+would read "used up" without the fix; with it "ETB 15 → ETB 5"); F57c's replay (7 500 stored vs 17 500 / 5 000 now:
+nothing written, the wallet read). A grep for `/ 100`, `toFixed`, `parseFloat` on money paths found none.
 
 ## Findings (new, from this pass)
 | id | reviewer | severity | summary | decision |
@@ -143,15 +158,40 @@ replaces.
 | C2 | contract | MINOR | after a lost answer, a 503 on the retry is waited out and resent up to twice: the sends can land past the server's 30 s window (harmless: a 401, sign in again); SEC4's test title overclaims (`session.ts:165`, `:713-720`; `session.test.ts:2134`) | follow-up (§4: one wait for a 503, or bound the waits; or reword the test) |
 | C3 | contract | MINOR (older: F05d) | a first-send 429/503 isn't resent after Retry-After (the next 401 refreshes): the contract met lazily | no change needed |
 | C4 | contract | MINOR | `contracts/` is 0.13.37; drop-backend is at 0.13.38 (request 025's text) | F71 (todo) syncs it |
+| MN1 | money | MINOR | `packages/api/src/queries/wallet.ts:18-23`'s comment says a credit shows "within the bell's 60 s"; since F64 (B31) no interval: a credit for an unfollowed drop shows on a return, the user's action or a tab mount past 5 min (errs low; money also goes by SMS) | follow-up (§4: reword; a shorter bound is the owner's call) |
+| MN2 | money | MINOR | F66a M1's guard covers only "used up"; nothing asserts a held sheet with enough balance still reads "ETB 85 → ETB 75" after the 201's write (`detail-sheet-back.test.tsx:311`) | follow-up (§4: one exact-string assertion) |
+| MN3 | money | MINOR | BACKLOG §1's F57c row names `509dddb4` (the live-clock L1/C2 fix); the money M1 fix is `3aa64e46` | for the PM (below) |
 
 ## Automated gate
-(pending)
+No code changed (docs only): no `pnpm verify` is needed (AC 3). The reviewers ran single tests where reading couldn't
+settle a verdict: contract (session lost-answer group 16 passed; My drops 2; the API's auth/queries 23), the rest by
+reading. The PM's full smoke on main (4 Dec): 43/43.
 
 ## Acceptance criteria
-(pending)
+| AC | status | evidence |
+|---|---|---|
+| 1 | PASS | the verdict tables above: every row from F12g's own through F66b, plus F70b, with reviewer, verdict, file:line and guarding test |
+| 2 | PASS | no open BLOCKER or MAJOR; none regressed; no new one; 15 MINORs to §4 |
+| 3 | PASS (n/a) | no code changed |
 
 ## For BACKLOG §1 (the PM applies)
-(pending)
+- **Close on proof** (verdicts above): F12g's own, F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61,
+  F70, F70b, F66b. Every original BLOCKER and MAJOR still holds or no longer applies (F57b S1 moved to F57d; F66a L1 done
+  by F66b; F63 SEC3's sign-in half done by F70).
+- **Move the "still not re-reviewed" line** past F66b and F70b (nothing re-reviewed after them).
+- **Corrections:** F57c's money BLOCKER fix is `3aa64e46` (`509dddb4` is its live-clock L1/C2 fix; MN3). F54's row says
+  "MINORs only" but its report lists a smoke BLOCKER (C1/L1/Q1) and MAJORs (L2, D1/Q2), fixed in `a6151725` (live-clock).
+  F56's SEC4 sits inside F12f's line (`BACKLOG.md:938`); it may want its own (security).
 
 ## Follow-ups (for the backlog)
-(pending)
+The 15 MINORs in the findings table: m1, m2 (live-clock), Q1–Q5 (quality), SEC-N1, SEC-N2 (security), C1, C2, C4
+(contract; C3 no change; C4 is F71), MN1, MN2 (money), MN3 (the §1 correction above). Still open from before: F55's L4.
+
+## What changed
+Nothing in code: a re-review. BACKLOG §1's rows from F12g's own through F66b (and F70b) are proven on main's code.
+
+## Deviations from the design
+None.
+
+## Contract requests
+None (025 is in-contract upstream; F71 syncs 0.13.38).
