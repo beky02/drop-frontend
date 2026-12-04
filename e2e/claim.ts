@@ -193,12 +193,14 @@ export async function reachClaimState(page: Page, locale: Locale, state: ClaimSt
     { id: FIXTURE_IDS.won, change: setup.claim ?? null, kyc: setup.kyc ?? false },
   );
   await held.release();
+  // The offline state's heading comes after the read's retries (~3.3 s of TanStack's backoff), so a loaded Mac's slower
+  // start can pass the default 5 s (F66b triage): the same heading, waited for longer.
   await expect(
     page
       .getByRole("heading", { name: setup.heading(copy) })
       .or(page.getByText(setup.heading(copy), { exact: true }))
       .first(),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
   await expect(page).toHaveURL(new RegExp(`${setup.path.replaceAll("/", "\\/")}\\/\\?`));
   if (setup.act) await setup.act(page, copy);
   // Every photo in the viewport has loaded (they come from the mock worker).

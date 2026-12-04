@@ -15,6 +15,7 @@ import {
   dropByCodeQuery,
   dropMeQuery,
   dropQuery,
+  dropStaleTime,
   dropsQuery,
   isUserScopedKey,
   latestBidsQuery,
@@ -74,10 +75,25 @@ describe("query options", () => {
     expect(walletQuery(api).staleTime).toBe(5 * 60_000);
   });
 
-  it("a drop's detail stays fresh for 10 min: coming back from telebirr or the share sheet doesn't refetch it (perf P2, F57b)", () => {
+  // F66b item 9: a drop's start and status change (a postpone, a start, an end), so it isn't static for 10 min any more.
+  it("dropQuery's lifetime is dropStaleTime's (F66b review Q5)", () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-    expect(dropQuery(api, FIXTURE_IDS.lgTv).staleTime).toBe(10 * 60_000);
+    expect(dropQuery(api, FIXTURE_IDS.lgTv).staleTime).toBe(dropStaleTime);
   });
+
+  it.each(["SCHEDULED", "LIVE", "PAUSED", "AWARDED", "CLOSED", undefined] as const)(
+    "a drop that isn't final (%s) stays fresh for 60 s, as the lists (F66b item 9; CLOSED is reserved, review C2)",
+    (status) => {
+      expect(dropStaleTime({ state: { data: status ? { status } : undefined } })).toBe(60_000);
+    },
+  );
+
+  it.each(["NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"] as const)(
+    "a final drop (%s) never changes: fresh forever (F66b item 9)",
+    (status) => {
+      expect(dropStaleTime({ state: { data: { status } } })).toBe(Infinity);
+    },
+  );
 
   it('walletQuery reads GET /wallet under ["wallet"]', async () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
@@ -392,7 +408,11 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
     ["GET /wallet (outside drops)", walletQuery(api).staleTime, 5 * 60 * S],
     ["GET /wallet/ledger", ledgerPagesQuery(api).staleTime, 5 * 60 * S],
     ["GET /drops", dropsQuery(api, "upcoming").staleTime, 60 * S],
-    ["GET /drops/{id}", dropQuery(api, id).staleTime, 10 * 60 * S],
+    [
+      "GET /drops/{id} (not final; a final drop: forever)",
+      dropStaleTime({ state: { data: { status: "SCHEDULED" } } }),
+      60 * S,
+    ],
     ["GET /drops/{id}/me", dropMeQuery(api, id).staleTime, 10 * S],
     ["GET /drops/{id}/result", resultQuery(api, id, true).staleTime, 30 * S],
     ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9").staleTime, Infinity],

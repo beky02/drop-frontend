@@ -51,3 +51,18 @@ export function simRandom(storage: Storage | undefined = session()): () => numbe
   }
   return Math.random;
 }
+
+/**
+ * e2e only: `sessionStorage["drop.mocks.sim.short"] = "on"` runs the fast drop as `SIM_SHORT` (F66b item 8: the
+ * acceptance journey walks every phase in about 70 s instead of 140 s of a loaded Mac's real time).
+ */
+export const SIM_SHORT_KEY = "drop.mocks.sim.short";
+
+/** Whether this tab's fast drop is e2e's short one; never throws. */
+export function simShort(storage: Storage | undefined = session()): boolean {
+  try {
+    return storage?.getItem(SIM_SHORT_KEY) === "on";
+  } catch {
+    return false; // blocked site data: the fast drop as users see it
+  }
+}

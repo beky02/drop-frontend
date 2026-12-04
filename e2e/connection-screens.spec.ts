@@ -515,8 +515,21 @@ for (const locale of LOCALES) {
       const reloaded = page.waitForEvent("load", { timeout: 10_000 });
       await page.context().setOffline(false);
       await reloaded;
+      // Playwright clears offline on the page before the mock's service worker: the app's reload at `online` can go out
+      // through the still-offline worker and land on the browser's error page (F66b triage; a phone has no such gap).
+      // The reload itself is proven by that load; the waiting room then comes on the next one.
+      if (page.url().startsWith("chrome-error://")) {
+        testInfo.annotations.push({
+          type: "sw-offline-gap",
+          description: "reloaded from the error page",
+        });
+        await page.reload();
+      }
       await expect(page.locator("[data-waiting]")).toBeVisible({ timeout: 15_000 });
-      expect((await live.state()).connections.length).toBeGreaterThan(sockets);
+      // The waiting room shows from its REST read before its new socket opens: wait for the socket (F66b item 8).
+      await expect
+        .poll(async () => (await live.state()).connections.length, { timeout: 10_000 })
+        .toBeGreaterThan(sockets);
     });
   });
 }

@@ -33,7 +33,16 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
   };
   const client = new QueryClient({
     ...queryClientConfig(),
-    queryCache: new QueryCache({ onError }),
+    queryCache: new QueryCache({
+      onError,
+      onSuccess: (data, query) => {
+        // The drop lists (`DropSummary.id`) and My drops (`MyDropRow.dropId`), nothing else (review Q2).
+        const root = query.queryKey[0];
+        if (!self.client) return;
+        if (root === "drops") markDropsShownOtherwise(self.client, data, "id");
+        else if (root === "myDrops") markDropsShownOtherwise(self.client, data, "dropId");
+      },
+    }),
     mutationCache: new MutationCache({
       onError: (error, variables) => {
         if ((variables as { as?: Acting } | undefined)?.as?.current() === false) return;
@@ -43,6 +52,58 @@ export function createAppQueryClient(session: Session = appSession): QueryClient
   });
   self.client = client;
   return client;
+}
+
+/** A drop as another read lists it: its id, status and start. */
+interface Listed {
+  id: string;
+  status: string;
+  startAt: string;
+}
+
+/**
+ * The drops a list's answer shows, with their start and status: a page's `items`, or an infinite read's pages; a row
+ * without them (or no row at all) is left out.
+ */
+function listedDrops(data: unknown, idField: "id" | "dropId"): Listed[] {
+  const pages = (data as { pages?: unknown[] } | null)?.pages;
+  const items = (pages ?? [data]).flatMap(
+    (page) => ((page as { items?: unknown[] } | null)?.items ?? []) as unknown[],
+  );
+  return items.flatMap((item) => {
+    if (item === null || typeof item !== "object") return [];
+    const row = item as Record<string, unknown>;
+    const id = row[idField];
+    return typeof id === "string" &&
+      typeof row.status === "string" &&
+      typeof row.startAt === "string"
+      ? [{ id, status: row.status, startAt: row.startAt }]
+      : [];
+  });
+}
+
+/**
+ * A list shows a drop's start or status otherwise than its cached `GET /drops/{id}` (F66b item 9): the drop's own read
+ * is marked stale for its next reader (the waiting room and You're in read on mount only past their lifetime, F57c D3:
+ * the socket's snapshot or move corrects them). Never written from the list (B31's shared answers may be seconds old:
+ * the older one mustn't win), never read by itself, the user's own `/me` in the drop left to its rules (review Q3); a
+ * drop not cached is left alone.
+ */
+function markDropsShownOtherwise(client: QueryClient, data: unknown, idField: "id" | "dropId") {
+  for (const listed of listedDrops(data, idField)) {
+    const drop = client.getQueryData<{ status?: string; startAt?: string }>(
+      queryKeys.drop(listed.id),
+    );
+    if (drop === undefined) continue;
+    const moved = Date.parse(drop.startAt ?? "") !== Date.parse(listed.startAt);
+    if (drop.status !== listed.status || moved) {
+      void client.invalidateQueries({
+        queryKey: queryKeys.drop(listed.id),
+        exact: true,
+        refetchType: "none",
+      });
+    }
+  }
 }
 
 /**

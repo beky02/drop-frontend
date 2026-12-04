@@ -2,14 +2,14 @@
 // server — the tick gates Pay and its body reaches the server, a live join lands in the room with the 201's amount in
 // the toast and no sheet, the limit meter only with safer play on, each refusal's view with no "not charged" line, and
 // the links by `?code=`.
-import type { Schemas } from "@drop/api";
+import { dropsQuery, type Schemas } from "@drop/api";
 import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import { messages as dropDetailCopy } from "@drop/i18n/messages/dropDetail";
 import { messages as joinCopy } from "@drop/i18n/messages/join";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropHref } from "../../lib/links";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
@@ -897,5 +897,88 @@ describe("the players line counts in words that fit the number (the staging walk
     await open(`code=${dropCode(lgTv)}`, playersOf(1), "am");
     const word = /other \{# ([^}]*)\}/.exec(dropDetailCopy.am.players)![1]!;
     expect(screen.getByText(`1 ${word}`)).toBeInTheDocument();
+  });
+});
+
+// F66b item 9: a drop's start and status aren't static. Detail left and opened again in one cache (as the tab bar does):
+// another read's newer start marks the drop's own read stale, and past 60 s it is read again by itself.
+describe("a drop read before it moved (F66b item 9)", () => {
+  let shown = true;
+  const listeners = new Set<() => void>();
+  function Shown({ children }: { children: ReactNode }) {
+    const on = useSyncExternalStore(
+      (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      () => shown,
+      () => shown,
+    );
+    return on ? <>{children}</> : null;
+  }
+  const show = (on: boolean) =>
+    act(() => {
+      shown = on;
+      listeners.forEach((listener) => listener());
+    });
+  afterEach(() => {
+    shown = true;
+  });
+
+  async function openLeavable() {
+    search = new URLSearchParams(`code=${dropCode(lgTv)}`);
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    const room = await renderLiveRoom(fake, {
+      mock,
+      mocked: true,
+      copy: PAGE_MESSAGES.drop,
+      route: (deps) => (
+        <Shown>
+          <DropDetailRoute api={deps.api} session={deps.session} />
+        </Shown>
+      ),
+    });
+    await run(300);
+    const reads = () => mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    return { ...room, mock, reads };
+  }
+  /** An admin moves the drop's start by a day (B25): the server's copy says so from now. */
+  const moveADay = (mock: ReturnType<typeof createMockApi>) => {
+    const tv = mock.db.drops[lgTv]!;
+    tv.postponedFromStartAt = tv.startAt;
+    tv.startAt = new Date(Date.parse(tv.startAt) + 86_400_000).toISOString();
+  };
+
+  it("Home's list shows the new start while Detail is away: opened again, Detail reads it and says Moved", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    const room = await openLeavable();
+    expect(screen.queryByText(/^Moved to /)).toBeNull();
+    await show(false);
+    await run(2000); // its socket sub lingers, then goes
+    moveADay(room.mock);
+    await act(() => room.client.fetchQuery(dropsQuery(room.api, "upcoming")));
+    const before = room.reads();
+    await show(true);
+    await run(1000);
+    expect(room.reads()).toBe(before + 1);
+    expect(screen.getByText(/^Moved to /)).toBeInTheDocument();
+  });
+
+  it("a drop that isn't final is read again when Detail opens past 60 s; within them it isn't", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    const room = await openLeavable();
+    await show(false);
+    await run(30_000);
+    const before = room.reads();
+    await show(true);
+    await run(500);
+    expect(room.reads()).toBe(before); // within its 60 s
+    await show(false);
+    await run(31_000);
+    await show(true);
+    await run(500);
+    expect(room.reads()).toBe(before + 1);
   });
 });

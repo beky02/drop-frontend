@@ -49,6 +49,22 @@ export const SIM_PHASES: Record<SimSpeed, readonly Phase[]> = {
 /** From "Run a drop" to the start (F06h plan D2): time to find it on Home, join it and wait in the waiting room. */
 export const SIM_LEAD_S: Record<SimSpeed, number> = { fast: 45, real: 120 };
 /**
+ * e2e only (F66b item 8; `sessionStorage["drop.mocks.sim.short"]`): the fast drop's rules — five phases with their kinds,
+ * resets never increasing and at least 10 s, the last a LAST at 0:10 — 10 s apart, after a 30 s lead: the acceptance
+ * journey walks every phase in about 70 s, not 140 s of a loaded Mac's real time.
+ */
+export const SIM_SHORT = {
+  phases: [
+    { fromS: 0, resetS: 10, kind: "WARMUP" },
+    { fromS: 10, resetS: 10, kind: "HEATING" },
+    { fromS: 20, resetS: 10, kind: "HOT" },
+    { fromS: 30, resetS: 10, kind: "FINAL" },
+    { fromS: 40, resetS: 10, kind: "LAST" },
+  ] as readonly Phase[],
+  leadS: 30,
+  soonS: 5,
+};
+/**
  * How long before a phase starts its `phase.soon` goes out. The contract says 60 s; the fast drop's phases are 20–30 s
  * apart, so it announces 10 s ahead (a dev-only difference, review C3: nothing may rely on it).
  */
@@ -308,6 +324,9 @@ export function mockView(db: MockDb, dropId: string): RoomView {
 interface Run {
   readonly speed: SimSpeed;
   readonly phases: readonly Phase[];
+  /** The lead before the start (a postpone moves it on by as much) and how early a phase is announced. */
+  readonly leadS: number;
+  readonly soonS: number;
   readonly maxDurationS: number | null;
   /** When the drop starts (scheduled) or started; a postpone moves it on. */
   startAtMs: number;
@@ -342,6 +361,7 @@ export function createSimulatedDrop({
   dropId,
   now = () => Date.now(),
   random = Math.random,
+  short = false,
   onChange = () => {},
 }: {
   mocks: Pick<MockControls, "db" | "reset">;
@@ -349,6 +369,8 @@ export function createSimulatedDrop({
   dropId: string;
   now?: () => number;
   random?: () => number;
+  /** e2e only: the fast drop as {@link SIM_SHORT} (F66b item 8). */
+  short?: boolean;
   onChange?: () => void;
 }): SimulatedDrop {
   let run: Run | null = null;
@@ -625,7 +647,7 @@ export function createSimulatedDrop({
     r.phases.forEach((phase, index) => {
       if (index === 0) return;
       const startsMs = r.startAtMs + phase.fromS * 1000;
-      after(startsMs - SOON_S[r.speed] * 1000 - now(), () => {
+      after(startsMs - r.soonS * 1000 - now(), () => {
         if (run !== r || r.closed || r.deadlineMs <= now()) return;
         const message: PhaseSoon = {
           ...base(r, now()),
@@ -675,13 +697,18 @@ export function createSimulatedDrop({
       const state = db();
       const drop = state.drops[dropId];
       if (!drop) throw new Error(`The mock has no drop ${dropId}.`);
-      const phases = SIM_PHASES[speed];
+      const shortened = short && speed === "fast";
+      const phases = shortened ? SIM_SHORT.phases : SIM_PHASES[speed];
+      const leadS = shortened ? SIM_SHORT.leadS : SIM_LEAD_S[speed];
+      const soonS = shortened ? SIM_SHORT.soonS : SOON_S[speed];
       // No hard stop (the V2 rule, contract 0.13.0, B26): every drop ends on its bids; real keeps the mock drop's own.
       const maxDurationS = speed === "fast" ? null : drop.maxDurationS;
-      const startAtMs = nowMs + SIM_LEAD_S[speed] * 1000;
+      const startAtMs = nowMs + leadS * 1000;
       const r: Run = {
         speed,
         phases,
+        leadS,
+        soonS,
         maxDurationS,
         startAtMs,
         firstStartAtMs: null,
@@ -748,7 +775,7 @@ export function createSimulatedDrop({
       if (!r || r.closed || r.stage !== "scheduled") return false;
       const nowMs = now();
       r.firstStartAtMs ??= r.startAtMs;
-      r.startAtMs = Math.max(r.startAtMs, nowMs) + SIM_LEAD_S[r.speed] * 1000;
+      r.startAtMs = Math.max(r.startAtMs, nowMs) + r.leadS * 1000;
       r.deadlineMs = r.startAtMs + r.phases[0]!.resetS * 1000;
       // The mock as the server keeps it (B25): still SCHEDULED, the new start, the first one kept.
       Object.assign(db().drops[dropId]!, {

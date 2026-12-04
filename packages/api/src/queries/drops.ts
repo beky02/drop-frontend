@@ -50,11 +50,31 @@ export const dropsPart = {
 export const DROPS_STALE_MS = 60_000;
 
 /**
- * A drop's lifetime (F57b, the owner's stance: "a drop's static part 10 min"): its product, terms and times change
- * rarely; its live fields come from the socket where a screen follows the drop, and Detail reads it again when the
- * socket disagrees (a start, an end, a move). A join invalidates it.
+ * A drop's lifetime while it isn't final (F66b item 9; was F57b's 10 min "static part"): its start and status change
+ * (an admin's postpone, the start, the end), so it lives as the lists do. Its live fields come from the socket where a
+ * screen follows the drop, and Detail reads it again when the socket disagrees; the socket's lifecycle events and
+ * another read's different start or status mark it stale; a join invalidates it.
  */
-export const DROP_STALE_MS = 10 * 60_000;
+export const DROP_STALE_MS = DROPS_STALE_MS;
+
+/**
+ * The statuses a drop never leaves (the contract's DropStatus): its read stays fresh for good. AWARDED isn't one: it
+ * still moves to FULFILLED or FORFEITED. POSTPONED is the old funding gate's final stop (0.13.34). CLOSED isn't one
+ * either: reserved, it would be an ended drop whose result is still coming (review C2).
+ */
+export const FINAL_DROP_STATUSES: ReadonlySet<components["schemas"]["DropStatus"]> = new Set([
+  "NO_WINNER",
+  "FULFILLED",
+  "FORFEITED",
+  "CANCELLED",
+  "POSTPONED",
+]);
+
+/** A drop read's lifetime: forever once final, else {@link DROP_STALE_MS}. */
+export const dropStaleTime = (query: {
+  state: { data: Pick<components["schemas"]["DropDetail"], "status"> | undefined };
+}) =>
+  query.state.data && FINAL_DROP_STATUSES.has(query.state.data.status) ? Infinity : DROP_STALE_MS;
 
 /** A result's lifetime: an ended result only changes when its prize is delivered or forfeited (its screen polls). */
 export const RESULT_STALE_MS = 30_000;
@@ -120,8 +140,8 @@ export function dropsQuery(api: ApiClient, tab: DropsTab) {
 export function dropQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: keys.drop(id),
-    // Coming back from telebirr's sheet or the share sheet doesn't refetch it on 3G (perf P2); a join invalidates it.
-    staleTime: DROP_STALE_MS,
+    // Fresh for 60 s while not final (F66b item 9): a quick return from telebirr's or the share sheet reads nothing.
+    staleTime: dropStaleTime,
     queryFn: ({ signal }) =>
       unwrap(
         api.GET("/drops/{dropId}", {
