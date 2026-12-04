@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
+import { SESSION_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 import {
   AUTH_STATES,
   CODE_STATES,
@@ -17,15 +18,26 @@ import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 
-/** The legal line's two links: their 48 px tap boxes meet without overlapping around the "·" (F72, F70b D1). */
+/**
+ * The legal line's two links: 48 × 48 px tap boxes that don't overlap around the "·" (F72, F70b D1), on the line's
+ * first line, as the board has it: the sentence never wraps them to a second (F12i D1).
+ */
 async function legalLinksApart(page: Page, locale: Locale) {
   const copy = MESSAGES[locale].auth;
-  const terms = await page.getByRole("link", { name: copy.terms, exact: true }).boundingBox();
+  const termsLink = page.getByRole("link", { name: copy.terms, exact: true });
+  const terms = await termsLink.boundingBox();
   const privacy = await page.getByRole("link", { name: copy.privacy, exact: true }).boundingBox();
+  const line = await termsLink.locator("xpath=ancestor::p[1]").boundingBox();
   expect(terms).not.toBeNull();
   expect(privacy).not.toBeNull();
-  expect(terms!.height).toBeGreaterThanOrEqual(48);
+  expect(line).not.toBeNull();
+  for (const box of [terms!, privacy!]) {
+    expect(box.height).toBeGreaterThanOrEqual(48);
+    expect(box.width).toBeGreaterThanOrEqual(48);
+  }
   expect(terms!.x + terms!.width).toBeLessThanOrEqual(privacy!.x + 0.5);
+  // One line: the links' row is the paragraph's only row.
+  expect(line!.height).toBeLessThanOrEqual(terms!.height + 1);
 }
 
 // F33a in a mock build (the static project serves one): A1 for someone signed out, the protected routes' way to it,
@@ -64,8 +76,10 @@ test.describe("A1 and the protected routes", () => {
         ),
       )
       .toEqual([204]);
-    // The session's one storage key (lib/session.ts SESSION_STORAGE_KEY).
-    expect(await page.evaluate(() => window.sessionStorage.getItem("drop.session"))).toBeNull();
+    // The session's own storage key, from the app's module (F12i: a renamed key can't pass this vacuously).
+    expect(
+      await page.evaluate((key) => window.sessionStorage.getItem(key), SESSION_STORAGE_KEY),
+    ).toBeNull();
   });
 });
 
