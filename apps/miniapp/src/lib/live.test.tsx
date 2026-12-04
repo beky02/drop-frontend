@@ -358,20 +358,99 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     });
     live.getClient().subscribe(DROP, () => {}, { lifecycleOnly: true });
     await run(1000);
-    expect(dropChanged.mock.calls).toEqual([[DROP], [DROP]]);
+    const moved = story.postponed(0, -600, 86_400);
+    expect(dropChanged.mock.calls).toEqual([
+      [DROP, { startAt: moved.startAt, postponedFromStartAt: moved.postponedFromStartAt }],
+      [DROP, { status: "LIVE" }],
+    ]);
     expect(refetch).not.toHaveBeenCalled(); // the user's own state: nothing of theirs moved
   });
 
-  it("markDropChanged marks the drop's own read stale, never reads or writes it (F66b item 9)", () => {
-    const queryClient = new QueryClient();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    const set = vi.spyOn(queryClient, "setQueryData");
-    markDropChanged(queryClient)(DROP);
-    // The drop's own read only, not the user's /me in it (review Q3).
-    expect(invalidate.mock.calls).toEqual([
-      [{ queryKey: queryKeys.drop(DROP), exact: true, refetchType: "none" }],
-    ]);
-    expect(set).not.toHaveBeenCalled();
+  describe("the cached drop takes an event's facts; a re-read can't put the old ones back (F71; F66b L3)", () => {
+    const OLD = "2026-12-05T12:00:00Z";
+    const NEW = "2026-12-06T12:00:00Z";
+    const cached = (queryClient: QueryClient) =>
+      queryClient.setQueryData(queryKeys.drop(DROP), {
+        id: DROP,
+        status: "SCHEDULED",
+        startAt: OLD,
+        postponedFromStartAt: null,
+        product: { name: "LG" },
+      });
+    const drop = (queryClient: QueryClient) =>
+      queryClient.getQueryData<{
+        status: string;
+        startAt: string;
+        postponedFromStartAt: string | null;
+      }>(queryKeys.drop(DROP));
+    /** A read of the drop answered with the copy from before the change (B31a's ≤ 5 s degraded case). */
+    const oldRead = (queryClient: QueryClient) =>
+      queryClient.fetchQuery({
+        queryKey: queryKeys.drop(DROP),
+        queryFn: () =>
+          Promise.resolve({
+            id: DROP,
+            status: "SCHEDULED",
+            startAt: OLD,
+            postponedFromStartAt: null,
+            product: { name: "LG" },
+          }),
+      });
+
+    it("markDropChanged writes the facts into the cached drop (never its other fields), and marks its own read stale (not the user's /me)", () => {
+      const queryClient = new QueryClient();
+      cached(queryClient);
+      queryClient.setQueryData(queryKeys.dropMe(DROP), { isRegistered: true });
+      markDropChanged(queryClient)(DROP, { startAt: NEW, postponedFromStartAt: OLD });
+      expect(drop(queryClient)).toMatchObject({
+        status: "SCHEDULED",
+        startAt: NEW,
+        postponedFromStartAt: OLD,
+        product: { name: "LG" },
+      });
+      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(queryKeys.dropMe(DROP))?.isInvalidated).toBe(false);
+    });
+
+    it("a read within 6 s that still has the old values gets the facts back and is marked stale again; past 6 s the read stands", async () => {
+      const queryClient = new QueryClient();
+      cached(queryClient);
+      markDropChanged(queryClient)(DROP, { status: "CANCELLED" });
+      await oldRead(queryClient);
+      expect(drop(queryClient)?.status).toBe("CANCELLED");
+      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(true); // its next reader reads again
+      await run(6_000);
+      await oldRead(queryClient);
+      expect(drop(queryClient)?.status).toBe("SCHEDULED"); // the server's newest word by then
+    });
+
+    it("a read already on its way when the event comes, answering after it, doesn't put the old start back (L3)", async () => {
+      const queryClient = new QueryClient();
+      cached(queryClient);
+      let answer!: (value: unknown) => void;
+      const inFlight = queryClient.fetchQuery({
+        queryKey: queryKeys.drop(DROP),
+        queryFn: () => new Promise((resolve) => (answer = resolve)),
+        staleTime: 0,
+      });
+      markDropChanged(queryClient)(DROP, { startAt: NEW, postponedFromStartAt: OLD });
+      answer({
+        id: DROP,
+        status: "SCHEDULED",
+        startAt: OLD,
+        postponedFromStartAt: null,
+        product: { name: "LG" },
+      });
+      await inFlight;
+      expect(drop(queryClient)).toMatchObject({ startAt: NEW, postponedFromStartAt: OLD });
+      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(true);
+    });
+
+    it("no cached drop: nothing written, nothing read", () => {
+      const queryClient = new QueryClient();
+      markDropChanged(queryClient)(DROP, { status: "LIVE" });
+      expect(queryClient.getQueryData(queryKeys.drop(DROP))).toBeUndefined();
+    });
   });
 
   it("refetchUserState invalidates the drop's /me and the wallet — never patches them; an end marks My drops too", () => {

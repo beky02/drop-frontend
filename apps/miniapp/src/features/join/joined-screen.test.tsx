@@ -519,13 +519,12 @@ describe("You're in (C4, F27c AC 2)", () => {
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);
     const page = await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
-    const reads = () => page.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
     expect(title()).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
-    const before = reads();
     fake.push(story.started()); // REST still says SCHEDULED (a lagging read)
     await run(1000);
-    expect(reads()).toBeGreaterThan(before); // the socket's start reads the drop again
+    // The drop's own read takes the event's status (F71): nothing needs reading again for it.
+    expect(page.client.getQueryData<{ status: string }>(queryKeys.drop(lgTv))?.status).toBe("LIVE");
     expect(replace).toHaveBeenCalledWith(`/drop/live/?code=${dropCode(lgTv)}`);
   });
 });

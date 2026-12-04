@@ -4,7 +4,7 @@
 import { MOCK_BASE_URL, createApiClient } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIVE_TIMING, createLiveClient, type LiveClient } from "./client";
+import { LIVE_TIMING, createLiveClient, type DropFacts, type LiveClient } from "./client";
 import {
   FAKE_LIVE_URL,
   createFakeLive,
@@ -974,16 +974,16 @@ describe("F05b — what the app hears from the client", () => {
     expect(drop.view.you?.seq).toBe(3416);
   });
 
-  it("onLifecycle tells the app each start, postpone, close and cancel of a followed drop, nothing else (F66b item 9)", async () => {
+  it("onDropChanged tells the app each start, postpone, close and cancel of a followed drop with the facts it carries, nothing else (F66b item 9; F71)", async () => {
     const fake = createFakeLive();
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
     const other = liveStory({ dropId: OTHER, startedAtMs: fake.serverNow() - 2_200_000 });
-    const told: [string, string][] = [];
+    const told: [string, DropFacts][] = [];
     const listening = createLiveClient({
       api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
       WebSocket: fake.WebSocket,
       validate: createSchemaValidator(),
-      onLifecycle: (dropId, type) => told.push([dropId, type]),
+      onDropChanged: (dropId, facts) => told.push([dropId, facts]),
     });
     clients.push(listening);
     fake.play({
@@ -1007,23 +1007,24 @@ describe("F05b — what the app hears from the client", () => {
     listening.subscribe(DROP, () => {}, { lifecycleOnly: true });
     listening.subscribe(OTHER, () => {}, { lifecycleOnly: true });
     await run(2000);
-    expect(told.filter(([id]) => id === DROP).map(([, type]) => type)).toEqual([
-      "postponed",
-      "started",
-      "closed",
+    const moved = story.postponed(0, -600, 86_400);
+    expect(told.filter(([id]) => id === DROP).map(([, facts]) => facts)).toEqual([
+      { startAt: moved.startAt, postponedFromStartAt: moved.postponedFromStartAt },
+      { status: "LIVE" },
+      { status: "AWARDED" }, // a close with a winner (with none: NO_WINNER)
     ]);
-    expect(told.filter(([id]) => id === OTHER)).toEqual([[OTHER, "cancelled"]]);
+    expect(told.filter(([id]) => id === OTHER)).toEqual([[OTHER, { status: "CANCELLED" }]]);
   });
 
-  it("onLifecycle: a pause and a resume (the status flips), a repeat told again, and a full sub's message while its snapshot is on its way (F66b review C1, L6)", async () => {
+  it("onDropChanged: a pause and a resume (the status flips), a repeat told again, and a full sub's message while its snapshot is on its way (F66b review C1, L6)", async () => {
     const fake = createFakeLive();
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
-    const told: string[] = [];
+    const told: (string | undefined)[] = [];
     const listening = createLiveClient({
       api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
       WebSocket: fake.WebSocket,
       validate: createSchemaValidator(),
-      onLifecycle: (_dropId, type) => told.push(type),
+      onDropChanged: (_dropId, facts) => told.push(facts.status),
     });
     clients.push(listening);
     fake.play({
@@ -1042,7 +1043,40 @@ describe("F05b — what the app hears from the client", () => {
     fake.push(story.resumed(3411, 2205, 4000, 2252));
     await run(300);
     expect(drop.view.snapshot).toBeNull(); // still awaiting its snapshot
-    expect(told).toEqual(["paused", "paused", "resumed"]);
+    expect(told).toEqual(["PAUSED", "PAUSED", "LIVE"]);
+  });
+
+  it("onDropChanged on a resync: a snapshot or lobby whose status or start differs from what the channel held tells it; the same one doesn't (F66b review L5; F71)", async () => {
+    const fake = createFakeLive();
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    const told: DropFacts[] = [];
+    const listening = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
+      WebSocket: fake.WebSocket,
+      validate: createSchemaValidator(),
+      onDropChanged: (_dropId, facts) => told.push(facts),
+    });
+    clients.push(listening);
+    const live = story.snapshot(3410, 2200);
+    fake.play({
+      name: "a resync after a pause the socket missed",
+      dropId: DROP,
+      subReplies: [
+        { messages: [live] },
+        { messages: [{ ...story.snapshot(3410, 2201), status: "PAUSED" as const }] },
+        { messages: [{ ...story.snapshot(3410, 2202), status: "PAUSED" as const }] },
+      ],
+      steps: [],
+    });
+    follow(listening, DROP);
+    await run(500);
+    expect(told).toEqual([]); // a channel's first snapshot isn't a change
+    listening.resync(DROP);
+    await run(500);
+    expect(told).toEqual([{ status: "PAUSED" }]);
+    listening.resync(DROP); // the same facts again: nothing new to tell
+    await run(500);
+    expect(told).toHaveLength(1);
   });
 
   it("onEnd fires once for a cancelled drop, not again on a repeat; a postpone ends nothing (0.13.34, no funding gate)", async () => {

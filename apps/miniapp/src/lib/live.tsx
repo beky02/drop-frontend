@@ -17,6 +17,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import {
   LiveProvider,
   createLiveClient,
+  type DropFacts,
   type LiveClient,
   type LiveClientOptions,
   type MessageValidator,
@@ -84,10 +85,10 @@ export interface AppLiveOptions {
   /** The user's state in a drop may be out of date: refetch it (invalidate; refetchUserState). */
   refetch: (dropId: string, why: RefetchWhy) => void;
   /**
-   * The socket said the drop's start or status changed (a start, a postpone, a close, a cancel; F66b item 9): the
-   * drop's own read is out of date (markDropChanged). Default: nothing.
+   * The socket said the drop's start or status changed, with the server's facts (F66b item 9; F71): the drop's own read
+   * takes them (markDropChanged). Default: nothing.
    */
-  dropChanged?: (dropId: string) => void;
+  dropChanged?: (dropId: string, facts: DropFacts) => void;
   /** Development / mock build: the validator (once loaded) and loopback `ws:`. */
   devTools: boolean;
   loadValidator?: () => Promise<MessageValidator>;
@@ -221,7 +222,7 @@ export function createAppLive({
           else refetchSoon(dropId);
         });
       },
-      onLifecycle: (dropId) => dropChanged?.(dropId),
+      onDropChanged: (dropId, facts) => dropChanged?.(dropId, facts),
       onEnd: (dropId, end) => {
         if (end.type === "cancelled")
           refetchEnded(dropId); // a postpone ends nothing (0.13.34)
@@ -312,19 +313,73 @@ export const refetchUserState =
     if (why === "ended") void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
   };
 
+/** How long an event's facts win over a re-read (F71): B31a's shared copy lags a change by up to 5 s, and a second. */
+export const EVENT_WINS_MS = 6_000;
+
+type Kept = { facts: DropFacts; at: number };
+type Facts = Record<string, unknown>;
+const keptFor = new WeakMap<QueryClient, Map<string, Kept>>();
+
+/** Whether a drop read says otherwise than the facts: the status as is, the times as instants. */
+const contradicts = (drop: Facts, facts: DropFacts) =>
+  Object.entries(facts).some(([key, value]) =>
+    key === "status" || value == null || drop[key] == null
+      ? drop[key] !== value
+      : Date.parse(String(drop[key])) !== Date.parse(String(value)),
+  );
+
 /**
- * A drop's start or status changed (the socket's lifecycle; F66b item 9): its own read is marked stale, never read here
- * (a screen that shows it reads it again by its own rule, F64) and never written (no value is guessed): the next reader
- * that reads by staleness reads it again (the waiting room and You're in read on mount only past their lifetime, F57c
- * D3: the socket's snapshot or move corrects them). The user's own `/me` in the drop keeps its rules (review Q3).
+ * The drop's own read takes the facts where it says otherwise (keeping the read's age: its other fields are as old),
+ * and is marked stale for its next reader.
  */
-export const markDropChanged = (queryClient: QueryClient) => (dropId: string) => {
-  void queryClient.invalidateQueries({
-    queryKey: queryKeys.drop(dropId),
-    exact: true,
-    refetchType: "none",
+function takeFacts(queryClient: QueryClient, dropId: string, facts: DropFacts) {
+  const key = queryKeys.drop(dropId);
+  const state = queryClient.getQueryState<Facts>(key);
+  if (state?.data && contradicts(state.data, facts)) {
+    queryClient.setQueryData(key, { ...state.data, ...facts }, { updatedAt: state.dataUpdatedAt });
+  }
+  void queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" });
+}
+
+/**
+ * The facts kept per drop for this query client, and once per client the rule that keeps them: a drop read that
+ * answers within `EVENT_WINS_MS` of the event and still says what the event changed (B31a's degraded case, or a read
+ * already on its way when the event came, F66b L3) takes them again and is marked stale again.
+ */
+function keptFacts(queryClient: QueryClient): Map<string, Kept> {
+  let kept = keptFor.get(queryClient);
+  if (kept) return kept;
+  const facts = (kept = new Map<string, Kept>());
+  keptFor.set(queryClient, facts);
+  queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== "updated" || event.action.type !== "success") return;
+    const [root, dropId, part] = event.query.queryKey;
+    const held =
+      typeof dropId === "string" && root === "drop" && part === false && facts.get(dropId);
+    const drop = event.query.state.data as Facts | undefined;
+    if (!held || Date.now() - held.at >= EVENT_WINS_MS || !drop || !contradicts(drop, held.facts))
+      return;
+    takeFacts(queryClient, dropId as string, held.facts);
   });
-};
+  return kept;
+}
+
+/**
+ * A drop's start or status changed, with the server's own facts (the socket; F66b item 9, F71): its own read takes them
+ * at once and keeps them over a re-read for `EVENT_WINS_MS` (the WS schema: an event's own fields win), and is marked
+ * stale, never read here (the next reader that reads by staleness reads it again; the waiting room and You're in read on
+ * mount only past their lifetime, F57c D3). Never the user's own `/me` in the drop (review Q3).
+ */
+export const markDropChanged =
+  (queryClient: QueryClient) =>
+  (dropId: string, facts: DropFacts = {}) => {
+    const kept = keptFacts(queryClient);
+    const held = kept.get(dropId);
+    const now = Date.now();
+    const all = held && now - held.at < EVENT_WINS_MS ? { ...held.facts, ...facts } : facts;
+    kept.set(dropId, { facts: all, at: now });
+    takeFacts(queryClient, dropId, all);
+  };
 
 /** The app's answers to the socket, in one place for the app and its test harness (review S3). */
 export const appLiveCallbacks = (queryClient: QueryClient) => ({

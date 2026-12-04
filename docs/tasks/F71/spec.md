@@ -22,6 +22,7 @@ owns:
   - packages/live/src/** # L5 (the resync's before/after), only that
   - docs/contract-requests/025-shared-copy-dropped-on-admin-change.md # → synced
   - apps/miniapp/src/features/drop/drop-detail.test.tsx # the spec's two ACs on Detail (plan)
+  - apps/miniapp/src/features/join/joined-screen.test.tsx # its start test pins the event's status (plan)
   - e2e/live-backend.smoke.ts # scope 3: the 6 s wait's comment names B31a (plan D5)
   - docs/tasks/F71/**
 ---

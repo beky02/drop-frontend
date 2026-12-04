@@ -1857,7 +1857,8 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
   // The public reads below (the lists, Detail by its code) go without the token since 0.13.35, and their shared answer
   // may be up to its `s-maxage` (5 s, B31) old: one cached before the move (the waiting room's own read) can still be
   // served just after it. The screens are read fresh past that age (F64; the PM's (a), 3 Dec 2026). Contract request
-  // 025 asks drop-backend to drop the shared copy the moment an admin changes the drop.
+  // 025 asked drop-backend to drop the shared copy the moment an admin changes the drop: 0.13.38 (B31a) does, within
+  // about a second. The wait stays until staging's API and worker run B31a (the owner's pending redeploy; F71).
   await page.waitForTimeout(Math.max(0, movedAt + 6_000 - Date.now()));
   // Its card where every upcoming drop is listed (the Drops tab's Starting soon, F52): Home shows only the soonest few,
   // and other runs' drops on a shared drop-backend can fill them (F57's full run, 3 Dec). By its own link, not the name

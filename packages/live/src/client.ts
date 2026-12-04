@@ -25,13 +25,46 @@ import type { ClientMessage, ServerMessage, Snapshot, You } from "./ws-types";
 export type MessageValidator = (message: unknown) => string | null;
 
 /**
- * The messages that change a drop's start or status (F66b item 9; a pause and a resume flip LIVE/PAUSED and move the
- * deadline, review C1): a copy of the drop kept elsewhere is out of date.
+ * A drop's start or status as the server just said it (F71; the WS schema: an event's own fields win over a re-read):
+ * what a copy of the drop kept elsewhere should take. Only what the message carries.
  */
-const LIFECYCLE = ["started", "postponed", "paused", "resumed", "closed", "cancelled"] as const;
-export type LifecycleType = (typeof LIFECYCLE)[number];
-const isLifecycle = (type: string): type is LifecycleType =>
-  (LIFECYCLE as readonly string[]).includes(type);
+export interface DropFacts {
+  readonly status?: Snapshot["status"];
+  readonly startAt?: string;
+  readonly postponedFromStartAt?: string | null;
+}
+
+/**
+ * The facts a lifecycle message carries (F66b item 9; F71), or null for any other message. A close goes straight to
+ * AWARDED or NO_WINNER (the contract; CLOSED is reserved); a postpone without its new start (the old funding gate's)
+ * carries none.
+ */
+function lifecycleFacts(message: ServerMessage): DropFacts | null {
+  switch (message.type) {
+    case "started":
+    case "resumed":
+      return { status: "LIVE" };
+    case "paused":
+      return { status: "PAUSED" };
+    case "closed":
+      return { status: message.winnerHandle === null ? "NO_WINNER" : "AWARDED" };
+    case "cancelled":
+      return { status: "CANCELLED" };
+    case "postponed":
+      return typeof message.startAt === "string"
+        ? { startAt: message.startAt, postponedFromStartAt: message.postponedFromStartAt }
+        : {};
+    default:
+      return null;
+  }
+}
+
+/** The facts a room's snapshot or a lobby shows (L5): a snapshot's status and start, a lobby's status. */
+function heldFacts(state: DropState): DropFacts {
+  const { snapshot, lobby } = state;
+  if (snapshot) return { status: snapshot.status, startAt: snapshot.startAt };
+  return lobby ? { status: lobby.status } : {};
+}
 
 /** The client's timings (ms). */
 export const LIVE_TIMING = {
@@ -98,11 +131,11 @@ export interface LiveClientOptions {
    */
   onEnd?: (dropId: string, end: DropEnd) => void;
   /**
-   * A lifecycle message for a followed drop (`started`, `postponed`, `closed`, `cancelled`; F66b item 9), applied here
-   * or not: the drop's start or status changed, so a copy of the drop the app keeps (its `GET /drops/{id}`) is out of
-   * date. At least once per message (a repeat tells it again).
+   * A followed drop's start or status changed, with what the server now says (F66b item 9; F71): a lifecycle message,
+   * applied here or not (at least once: a repeat tells it again), or a resync's snapshot or lobby that shows other facts
+   * than the channel held (an event missed while cut off, review L5). A copy of the drop the app keeps should take them.
    */
-  onLifecycle?: (dropId: string, type: LifecycleType) => void;
+  onDropChanged?: (dropId: string, facts: DropFacts) => void;
   /**
    * A `POST /live/ticket` attempt that got an answer and no ticket (401, 403, 429, 5xx…), never a network failure.
    * The client keeps its backoff (and a `Retry-After`); the session layer owns what a refusal means (F05b D4).
@@ -219,7 +252,7 @@ export function createLiveClient({
   validate,
   onSnapshot,
   onEnd,
-  onLifecycle,
+  onDropChanged,
   onTicketError,
   random = Math.random,
   allowLoopbackWs = false,
@@ -442,11 +475,10 @@ export function createLiveClient({
     const channel = channels.get(message.dropId);
     if (!channel) return;
     // The drop's start or status changed, whatever its state here makes of it (a start outside the room shows nothing
-    // new, but the drop is LIVE now): a copy kept elsewhere is out of date (F66b item 9). A repeat tells it again.
-    if (isLifecycle(message.type)) {
-      const type = message.type;
-      tell("onLifecycle", () => onLifecycle?.(channel.dropId, type));
-    }
+    // new, but the drop is LIVE now): a copy kept elsewhere takes the message's facts (F66b item 9; F71). A repeat
+    // tells it again.
+    const facts = lifecycleFacts(message);
+    if (facts) tell("onDropChanged", () => onDropChanged?.(channel.dropId, facts));
     // Resyncing: drop events are in the snapshot that answers the `sub` — but a newer bid's clock and leader show now.
     if (
       channel.awaiting &&
@@ -469,6 +501,20 @@ export function createLiveClient({
       return;
     }
     channel.state = state;
+    // A resync's snapshot or lobby that shows other facts than the channel held (an event missed while cut off, review
+    // L5): a new status is told as an event's would be; a new start only as a change (a snapshot has no
+    // `postponedFromStartAt`: the screens' own re-read brings the whole move). A channel's first one isn't a change.
+    if (outcome === "applied" && (message.type === "snapshot" || message.type === "lobby")) {
+      const held = heldFacts(state);
+      const was = heldFacts(before);
+      if (
+        was.status !== undefined &&
+        (held.status !== was.status || held.startAt !== was.startAt)
+      ) {
+        const facts = held.status !== was.status ? { status: held.status } : {};
+        tell("onDropChanged", () => onDropChanged?.(channel.dropId, facts));
+      }
+    }
     // A `lobby` answers a `sub` too (0.13.0: a LIVE or PAUSED drop the user hasn't joined), without a `you`.
     if (outcome === "applied" && (message.type === "snapshot" || message.type === "lobby")) {
       channel.awaiting = false;

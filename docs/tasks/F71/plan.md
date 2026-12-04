@@ -26,8 +26,9 @@ resync's snapshot or lobby with a new status tells the app nothing).
   with a winner, else NO_WINNER (the contract: a drop that ends goes straight to one of them; CLOSED is reserved);
   `cancelled` → CANCELLED; `postponed` → its `startAt` and `postponedFromStartAt` (an old gate postpone without them:
   no facts, only the stale mark).
-- **D4, L5:** a snapshot or lobby whose status (or a snapshot's start) differs from what the channel held tells the
-  app the same way. The first snapshot of a channel too: the socket's word over a REST copy that may lag.
+- **D4, L5:** a resync's snapshot or lobby whose status (or a snapshot's start) differs from what the channel held
+  tells the app the same way. A channel's first one isn't a change (Detail's F64 re-read handles a first disagreement).
+  The facts are written keeping the read's age (`updatedAt`), so a patched read doesn't count as freshly read.
 - **D5, files outside the first owns:** `e2e/live-backend.smoke.ts` (scope 3's comment naming B31a);
   `packages/live/src/client.ts` beyond L5 (the callback's facts: the smallest way for the app to know what changed).
 - **Out of the spec's reach (PM):** BACKLOG §3's 0.13.38 row (the PM's file in lane mode).
@@ -47,7 +48,11 @@ None new. Detail and You're in show the event's start or status at once (existin
 - `contracts/**`, `packages/api/src/schema.d.ts`, `packages/live/src/ws-types.ts`, `implemented.gen.ts`: the sync (done).
 - `packages/live/src/client.ts` (+ `client.test.ts`): `onDropChanged` and its facts; L5.
 - `apps/miniapp/src/lib/live.tsx` (+ `live.test.tsx`): the cache takes the facts; the guard (L3).
-- `apps/miniapp/src/features/drop/drop-detail.test.tsx`: the spec's two ACs on Detail.
+- `apps/miniapp/src/features/drop/drop-detail.test.tsx`: the spec's two ACs on Detail; F64's two start tests now pin the
+  event's status (shown at once, kept over a re-read of the old copy), their fake answering a re-sub after the start with
+  the live lobby as drop-backend does.
+- `apps/miniapp/src/features/join/joined-screen.test.tsx` (outside the first owns, test only): its start test pins the
+  event's status in the drop's read instead of a re-read (no longer needed).
 - `e2e/live-backend.smoke.ts`: the 6 s wait's comment names B31a.
 - `docs/contract-requests/025-shared-copy-dropped-on-admin-change.md`: → synced.
 
