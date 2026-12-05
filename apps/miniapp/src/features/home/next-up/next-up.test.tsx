@@ -153,6 +153,33 @@ describe("Next up (F80)", () => {
     }
   });
 
+  it("a kept you that led stops leading once a later bid shows (the new snapshot before its you; review L1)", async () => {
+    fake.play({
+      name: "room",
+      dropId: FIXTURE_IDS.galaxy,
+      subReplies: [
+        {
+          messages: [
+            story.snapshot(100, AT, { leaderHandle: "Selam_42" }),
+            story.you(100, AT, { isLeader: true }),
+          ],
+        },
+        // The resubscribe's snapshot: someone bid since (seq 103). Its `you` is pushed later.
+        { delayMs: 500, messages: [story.snapshot(103, AT + 3)] },
+      ],
+      steps: [],
+    });
+    await openHome((mock) => {
+      noClaim(mock);
+      mock.db.leaders[FIXTURE_IDS.galaxy] = mock.db.me.handle;
+    });
+    expect(nextUp()).toHaveAttribute("data-card", "next-leading");
+    act(() => fake.push(story.bid(102, AT + 2))); // a gap: `you` cleared, a new sub
+    await run(1500);
+    expect(nextUp()).toHaveAttribute("data-card", "next-outbid");
+    expect(text(nextUp()!)).toContain(`Outbid by ${story.snapshot(103, AT + 3).leaderHandle}`);
+  });
+
   it("a prize waiting on the winner ranks above leading: You won! and Claim your prize → the claim", async () => {
     serve(fake, FIXTURE_IDS.galaxy, [
       story.snapshot(100, AT),
