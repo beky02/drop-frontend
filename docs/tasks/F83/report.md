@@ -8,10 +8,11 @@
 - **Kits:**
   - `kinds.ts` splits kits from products on the client, from Home's same two list reads (plan D1: `kind=` reads would
     add reads and split the list cache Drops shares);
-  - `home-screen.tsx` uses `select`s;
+  - `home-screen.tsx` uses `select`s: products and kits for the guest; every drop for the signed-in Home until lane B
+    splits its Starting soon (D8: F80's Next up and greeting read those lists);
   - `kit-card.tsx`, `kit-parts.tsx` and `kits-row(-lazy).tsx` draw "Start a business" (lazy, below the fold).
-- **Launch mode:** `launch-mode.ts` (plan D4), applied in `home-card.tsx`, `kit-card.tsx`, `hero/slides.tsx` and
-  `final-card.tsx`.
+- **Launch mode:** `launch-mode.ts` (plan D4; it reads the cached `/config`, no observer), applied in `home-card.tsx`,
+  `kit-card.tsx`, `hero/slides.tsx` and `final-card.tsx`.
 - **Hero:** `pick-slides.ts` gives the kit slide and the mix's kit strip; `slides.tsx` adds KitSlide, KitStrip, the
   receipt split and players; `loop.ts` adds the kit picture's bob.
 - **A guest's offset:** `server-offset.ts` (plan D7). Home puts a sampler on its API client for token-less
@@ -24,7 +25,7 @@
 - **Decisions:** plan D1–D10, auto-approved (chain mode). D1 (client split) and D4 ("brand-new" = not started) were
   sent to the PM as a notice. No answer yet.
 - **Not done:**
-  - the signed-in Home's kits row (lane B's `signed-in-home.tsx`, plan D8);
+  - the signed-in Home's kits row and products-only Starting soon (lane B's `signed-in-home.tsx`, plan D8);
   - a live kit's clock (D3);
   - F77's L7 spread re-read at 0.
 

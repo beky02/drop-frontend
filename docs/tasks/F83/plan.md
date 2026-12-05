@@ -104,9 +104,13 @@ D1 and D4 were sent to the PM as a notice ("going ahead unless you say no").
     the room (+0.3 kB on both, measured three ways). So the sampler and the same rule (the window, the min-RTT pick,
     the rounding) now live in `features/home/server-offset.ts`, with tests that pin them. No `packages/api` or
     `packages/live` change remains beyond the sync.
-- **D8, the signed-in Home's kits row** is lane B's file (`signed-in-home.tsx`, F80). The row is a self-contained
-  component (`KitsRow`); placing it there is one line for lane B (follow-up). Until then a signed-in Home shows no kits,
-  and none exist on staging (0.13.40).
+- **D8, the signed-in Home** is lane B's file (`signed-in-home.tsx`, F80 merged meanwhile). Its Starting soon, Next up
+  and greeting read the lists Home passes. A products-only list would drop a joined kit's "waiting" step, so the
+  signed-in Home keeps every drop, as before kits. A kit is then an ordinary card in its Starting soon. When lane B
+  splits Starting soon (products) and places `KitsRow` (one line), the kits row comes there too (follow-up). The guest
+  Home splits now.
+- **D11, the big card's width** is `min(300px, 100vw − 72px)`: 300 px from a 372 px screen up, 288 px at 360 px. The
+  next card then peeks 32 px, and its button is never a sliver narrower than axe's 24 px target (checkScreen).
 - **D9, copy:** from `docs/drop-handoff-v3/strings/*.json` by script (Amharic never retyped). Amounts, names and dates
   become ICU placeholders (`ETB 10` → `{fee}`, `ETB 168` → `{max}`, "game zone kit" → `{name}`). New keys sit in their
   own `kits` and `launch` blocks in `messages/home`, plus `hero.wMath` and `hero.wWhenN`.
@@ -123,11 +127,11 @@ D1 and D4 were sent to the PM as a notice ("going ahead unless you say no").
 
   No new operation and no new key. Error codes as today: a failed list read is the G-state; a failed `/winners` takes
   only its slides.
-- **Kinds:** `features/home/kinds.ts` holds `isKit(drop)`, `products(items)` and `kits(items)`. `home-screen.tsx`'s
-  `useList(tab, select, deps, kind)` adds the kind to the memoised `select`. The kits use two more observers on the same
-  two queries (no fetch).
-- **Launch mode:** `features/home/launch-mode.ts` holds `showsCount(count, status, display)` and `useShowsCount()`, from
-  `useConfig()`.
+- **Kinds:** `features/home/kinds.ts` holds `isKit`, `onlyProducts` and `onlyKits`. `home-screen.tsx`'s
+  `useList(tab, kind, select, deps)` adds the kind (product, kit, or all for the signed-in Home, D8) to the memoised
+  `select`. The kits use two more observers on the same two queries (no fetch).
+- **Launch mode:** `features/home/launch-mode.ts` holds `showsCount(count, status, display)` and `useShowsCount()`. The
+  hook reads `/config` as the query cache holds it (the boot's read), with no observer of its own.
 - **Offset:** `features/home/server-offset.ts` (the sampler middleware, the min-RTT rule, `useHomeOffset`).
 - **UI:**
   - `features/home/kit-card.tsx` (the big card, `FourBoxes`);
