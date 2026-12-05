@@ -823,21 +823,25 @@ test("F31a: G5 the bid log and G3 Winners on drop-backend, public — the log ne
   await expect(page.locator("[data-winner-row]")).toHaveCount(0);
 });
 
-/** A2 for `phone`, Send code, then A3 with the code drop-backend's SMS sink got: the app's own phone login (F33). */
+/**
+ * The sign-in sheet (F79) for `phone` (the old /login/ link opens it), Send code, then the code step with the code
+ * drop-backend's SMS sink got: the app's own phone login.
+ */
 async function logInInTheApp(
   page: import("@playwright/test").Page,
   request: APIRequestContext,
   phone = PHONE,
 ) {
-  const copy = MESSAGES.en.auth;
+  const copy = MESSAGES.en.auth.signIn;
   const since = await sinkMessages(request);
   await page.goto("/login/");
-  await page.getByRole("textbox", { name: copy.phLabel }).fill(phone.slice(4));
+  await expect(page.getByRole("dialog", { name: copy.genTitle })).toBeVisible();
+  await page.getByRole("textbox", { name: copy.phoneL }).fill(phone.slice(4));
   await page.getByRole("button", { name: copy.send }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.cdTitle);
-  // Only the user's own number, on A3 (rule 9): never in the URL.
+  await expect(page.getByRole("heading", { name: copy.cdTitle })).toBeVisible();
+  // The user's own number only in its field while typed (rule 9): never in the URL.
   expect(page.url()).not.toContain(phone.slice(4));
-  await page.getByRole("textbox").fill(await codeFor(request, phone, since));
+  await page.getByRole("dialog").getByRole("textbox").fill(await codeFor(request, phone, since));
 }
 
 /**
@@ -864,18 +868,18 @@ async function appSession(page: import("@playwright/test").Page) {
   return { accessToken: tab.accessToken, refreshToken: refreshToken! };
 }
 
-test("F33: a new phone account signs up in the app — A2, the SMS code on A3, A4's nickname and tick — with ETB 1,000 of demo money", async ({
+test("F33/F79: a new phone account signs up in the app's sign-in sheet — the number, the SMS code, the nickname and tick — with ETB 1,000 of demo money", async ({
   page,
   request,
 }) => {
   const copy = MESSAGES.en.auth;
   await logInInTheApp(page, request);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.pfTitle);
+  await expect(page.getByRole("dialog", { name: copy.signIn.nickTitle })).toBeVisible();
   await page.getByRole("textbox", { name: copy.nickL }).fill(HANDLE);
   // drop-backend's own check, with the sign-up token (F33 AC 5).
   await expect(page.getByText(copy.nickFree).first()).toBeVisible();
-  await page.getByText(copy.ageText).click();
-  await page.getByRole("button", { name: copy.create }).click();
+  await page.getByText(copy.signIn.age).click();
+  await page.getByRole("button", { name: copy.signIn.create }).click();
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
   const session = await appSession(page);
   const me = await request.get(`${API}/me`, {
@@ -958,7 +962,7 @@ test("F33: the same number logs in again in the app, then logs out from Me", asy
   const second = await appSession(other);
   await other.goto("/me/");
   await other.getByRole("button", { name: MESSAGES.en.me.logout }).click();
-  await expect(other).toHaveURL(/\/welcome\//);
+  await expect(other).toHaveURL(/\/\?sheet=signin&step=start/);
   expect(
     await other.evaluate((key) => window.sessionStorage.getItem(key), SESSION_STORAGE_KEY),
   ).toBeNull();
@@ -1083,10 +1087,12 @@ test("F52: phase 1 on drop-backend — /config's telebirr login, top-ups and saf
     await page.goto(path);
     await read;
   };
-  // Welcome, signed out: the phone login, never telebirr's.
+  // The sign-in sheet, signed out (the old A1 link opens it, F79): the phone login, never telebirr's.
   await open("/welcome/");
-  await expect(page.getByText(copy.auth.phone).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: copy.auth.telebirr })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: copy.auth.signIn.phoneL })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("button", { name: copy.auth.signIn.tb })).toHaveCount(0);
   // Signed in: Me without "Play safe" or My limits, and the limits route back to Me (F34b).
   await signedIn(page);
   await open("/me/");

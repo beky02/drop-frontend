@@ -19,6 +19,7 @@ import { useEffect, useId, useState } from "react";
 import { useConfig } from "../../../config/use-config";
 import { safeLinkHref } from "../../../lib/safe-link";
 import { ShieldIcon } from "../components/auth-icons";
+import { INLINE_LINK } from "../components/inline-link";
 import {
   afterSeconds,
   instantOf,
@@ -147,30 +148,28 @@ export function PhoneStep({
           {...(numberWrong ? { error: badLine } : {})}
         />
       </fieldset>
-      <p className="mt-s-4 flex gap-s-3 text-caption text-text-2">
+      <div className="mt-s-4 flex gap-s-3 text-caption text-text-2">
         <span className="mt-px text-green-text">
           <ShieldIcon />
         </span>
-        <span>
-          {t("signIn.trust", { mask: noBreak(mask) })}{" "}
-          {privacy ? (
-            <a
-              href={privacy}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-bold text-link focus-ring"
-            >
-              {t("signIn.privacy")}
-            </a>
-          ) : (
-            <span className="font-bold">{t("signIn.privacy")}</span>
-          )}{" "}
-          ·{" "}
-          <Link href="/winners/" prefetch={false} className="font-bold text-link focus-ring">
-            {t("signIn.past")}
-          </Link>
-        </span>
-      </p>
+        <div className="min-w-0">
+          <p>{t("signIn.trust", { mask: noBreak(mask) })}</p>
+          {/* The links on their own row, each a 48 px box that wraps whole (never mid-line in Amharic). */}
+          <p className="flex flex-wrap items-center gap-x-s-2">
+            {privacy ? (
+              <a href={privacy} target="_blank" rel="noopener noreferrer" className={INLINE_LINK}>
+                {t("signIn.privacy")}
+              </a>
+            ) : (
+              <span className="font-bold">{t("signIn.privacy")}</span>
+            )}
+            <span aria-hidden="true">·</span>
+            <Link href="/winners/" prefetch={false} className={INLINE_LINK}>
+              {t("signIn.past")}
+            </Link>
+          </p>
+        </div>
+      </div>
       {/* Always mounted: a refusal or its wait is read out as it appears. */}
       <p role="status" className="mt-s-5 text-center text-caption text-red-text empty:hidden">
         {line ?? ""}

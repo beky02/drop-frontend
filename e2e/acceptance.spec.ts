@@ -7,7 +7,7 @@ import { codeOf } from "./codes";
 import { expect, type Page } from "@playwright/test";
 import { FIXTURE_IDS, OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { checkScreen } from "./check-screen";
-import { bridgeIs, NEW_NUMBER } from "./auth";
+import { NEW_NUMBER, bridgeIs, codeField, phoneField, sendCode, sheet } from "./auth";
 import { screenUse, test } from "./fixtures";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { LIVE_DROP, demo, demoOn } from "./live-room";
@@ -22,33 +22,36 @@ for (const locale of LOCALES) {
   test.describe(`the V2 journey in ${locale} (F36)`, () => {
     test.use(screenUse(locale));
 
-    test(`acceptance-signup-${locale}: Welcome → phone → code → new account → Home's first visit`, async ({
+    test(`acceptance-signup-${locale}: the sign-in sheet → phone → code → new account → Home's first visit`, async ({
       page,
     }, testInfo) => {
       const copy = MESSAGES[locale];
       await presetLocale(page, locale);
       await bridgeIs(page, "outside"); // signed out, as a phase-1 build starts outside telebirr
+      // The old A1 link opens the sign-in sheet over Home (F79).
       await page.goto("/welcome/");
-      await expect(h1(page)).toHaveText(copy.auth.title);
+      await expect(sheet(page, copy.auth.signIn.genTitle)).toBeVisible();
       await checkScreen(page, testInfo, { name: "acceptance-welcome", locale });
 
-      await page.getByRole("link", { name: copy.auth.phone }).click();
-      await expect(h1(page)).toHaveText(copy.auth.phone);
-      await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(NEW_NUMBER);
-      await checkScreen(page, testInfo, { name: "acceptance-phone", locale });
+      await phoneField(page, locale).fill(NEW_NUMBER);
+      await checkScreen(page, testInfo, {
+        name: "acceptance-phone",
+        locale,
+        ownPhone: `+251${NEW_NUMBER}`,
+      });
 
-      await page.getByRole("button", { name: copy.auth.send }).click();
-      await expect(h1(page)).toHaveText(copy.auth.cdTitle);
+      await page.getByRole("button", { name: copy.auth.signIn.send }).click();
+      await expect(page.getByRole("heading", { name: copy.auth.signIn.cdTitle })).toBeVisible();
       await checkScreen(page, testInfo, { name: "acceptance-code", locale });
 
-      await page.getByRole("textbox").fill(RIGHT_CODE); // submits on the 6th digit
-      await expect(h1(page)).toHaveText(copy.auth.pfTitle);
+      await codeField(page).fill(RIGHT_CODE); // submits on the 6th digit
+      await expect(sheet(page, copy.auth.signIn.nickTitle)).toBeVisible();
       await page.getByRole("textbox", { name: copy.auth.nickL }).fill("Abebe_7");
       await expect(page.getByText(copy.auth.nickFree).first()).toBeVisible();
-      await page.getByText(copy.auth.ageText).click();
+      await page.getByText(copy.auth.signIn.age).click();
       await checkScreen(page, testInfo, { name: "acceptance-profile", locale });
 
-      await page.getByRole("button", { name: copy.auth.create }).click();
+      await page.getByRole("button", { name: copy.auth.signIn.create }).click();
       await expect(page).toHaveURL(/:\d+\/$/);
       // Home's first visit: Get started (the checklist), the new account's own.
       await expect(page.getByRole("heading", { name: copy.home.gsTitle })).toBeVisible();
@@ -145,7 +148,7 @@ for (const locale of LOCALES) {
       await checkScreen(page, testInfo, { name: "acceptance-claim", locale });
     });
 
-    test(`acceptance-visitor-${locale}: a drop link signed out → Log in or sign up → signed in, back on the drop`, async ({
+    test(`acceptance-visitor-${locale}: a drop link signed out → Log in or sign up → signed in, on to its join sheet (F79)`, async ({
       page,
     }, testInfo) => {
       const copy = MESSAGES[locale];
@@ -153,22 +156,23 @@ for (const locale of LOCALES) {
       await presetLocale(page, locale);
       await bridgeIs(page, "outside");
       await page.goto(drop);
-      const signIn = page.getByRole("link", { name: copy.dropDetail.signIn });
+      const signIn = page.getByRole("button", { name: copy.dropDetail.signIn });
       await expect(signIn).toBeVisible();
       await checkScreen(page, testInfo, { name: "acceptance-visitor-detail", locale });
 
       await signIn.click();
-      // The way back is this drop's own link (its share code when it has one, as Detail's other links).
-      await expect(page).toHaveURL(/\/welcome\/\?next=%2Fdrop%2F%3F/);
-      const back = new URL(page.url()).searchParams.get("next")!;
-      await page.getByRole("link", { name: copy.auth.phone }).click();
-      await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(OWN_PHONE.slice(4));
-      await page.getByRole("button", { name: copy.auth.send }).click();
-      await expect(h1(page)).toHaveText(copy.auth.cdTitle);
-      await page.getByRole("textbox").fill(RIGHT_CODE); // the sample user's number: signed in
-      await expect(page).toHaveURL(new RegExp(`${escape(back)}$`));
+      // The sign-in sheet over this drop (F79), saying why; once signed in, this drop's join sheet.
+      await expect(sheet(page, copy.auth.signIn.joinTitle)).toBeVisible();
+      await sendCode(page, locale, OWN_PHONE.slice(4));
+      await codeField(page).fill(RIGHT_CODE); // the sample user's number: signed in
+      await expect(page).toHaveURL(new RegExp(`${escape(drop)}&sheet=join$`));
       await expect(h1(page)).toHaveText('LG 55" TV');
-      await expect(page.getByRole("link", { name: copy.dropDetail.signIn })).toHaveCount(0);
+      await expect(
+        page
+          .getByRole("dialog")
+          .getByRole("button", { name: copy.join.sheet.pay.replace("{entry}", "ETB 10") }),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: copy.dropDetail.signIn })).toHaveCount(0);
     });
   });
 }

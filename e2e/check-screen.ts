@@ -448,9 +448,9 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
     );
   }
   await page.evaluate(() => document.fonts.ready);
-  // A2/A3 (F33): the number the user typed for their own login, from the app's login state (the tab store), is theirs
-  // to see there (CLAUDE.md rule 9); anywhere else, and any other number, still fails.
-  const loginPhone = /\/login\//.test(new URL(page.url()).pathname)
+  // The sign-in sheet (F79; A2/A3 before it): the number the user typed for their own login, from the app's login state
+  // (the tab store), is theirs to see there (CLAUDE.md rule 9); anywhere else, and any other number, still fails.
+  const loginPhone = new URL(page.url()).searchParams.get("sheet") === "signin"
     ? await page.evaluate(() => {
         try {
           return (

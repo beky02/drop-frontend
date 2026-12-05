@@ -1,72 +1,205 @@
 import type { Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
+import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { SESSION_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 import {
-  AUTH_STATES,
-  CODE_STATES,
-  LOGIN_STATES,
   NEW_NUMBER,
-  SIGNUP_STATES,
+  OWN_NUMBER,
+  RIGHT_CODE,
+  SHEET_ON_HOME,
+  SIGN_IN_STATES,
   bridgeIs,
-  reachAuthState,
-  reachCodeState,
-  reachLoginState,
-  reachSignupState,
+  codeField,
   inMinutes,
+  openSheet,
+  phoneField,
+  reachSignInState,
+  sendCode,
+  sheet,
 } from "./auth";
 import { checkScreen } from "./check-screen";
+import { codeOf } from "./codes";
 import { expect, screenUse, test } from "./fixtures";
-import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
+import { LOCALES, MESSAGES, presetLocale } from "./routes";
 
-/**
- * The legal line's two links: 48 × 48 px tap boxes that don't overlap around the "·" (F72, F70b D1), on the line's
- * first line, as the board has it: the sentence never wraps them to a second (F12i D1).
- */
-async function legalLinksApart(page: Page, locale: Locale) {
-  const copy = MESSAGES[locale].auth;
-  const termsLink = page.getByRole("link", { name: copy.terms, exact: true });
-  const terms = await termsLink.boundingBox();
-  const privacy = await page.getByRole("link", { name: copy.privacy, exact: true }).boundingBox();
-  const line = await termsLink.locator("xpath=ancestor::p[1]").boundingBox();
-  expect(terms).not.toBeNull();
-  expect(privacy).not.toBeNull();
-  expect(line).not.toBeNull();
-  for (const box of [terms!, privacy!]) {
-    expect(box.height).toBeGreaterThanOrEqual(48);
-    expect(box.width).toBeGreaterThanOrEqual(48);
-  }
-  expect(terms!.x + terms!.width).toBeLessThanOrEqual(privacy!.x + 0.5);
-  // One line: the links' row is the paragraph's only row.
-  expect(line!.height).toBeLessThanOrEqual(terms!.height + 1);
+const copy = MESSAGES.en;
+const signIn = copy.auth.signIn;
+const LG = () => codeOf(FIXTURE_IDS.lgTv);
+
+/** Each join's Idempotency-Key, as the app sent it. */
+function joinKeys(page: Page) {
+  const keys: (string | undefined)[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && /\/drops\/[^/]+\/registrations$/.test(request.url()))
+      keys.push(request.headers()["idempotency-key"]);
+  });
+  return keys;
 }
 
-// F33a in a mock build (the static project serves one): A1 for someone signed out, the protected routes' way to it,
-// and Log out.
+// F79 AC 1: every state of the sheet in en and am, at 360 × 800, checked by checkScreen(). The start step shows the
+// user's own number in its field while they type it (rule 9): checkScreen() allows it there.
+for (const locale of LOCALES) {
+  test.describe(`the sign-in sheet in ${locale}`, () => {
+    test.use(screenUse(locale));
+    for (const state of SIGN_IN_STATES) {
+      test(`signin-${state}-${locale}`, async ({ page }, testInfo) => {
+        await reachSignInState(page, locale, state);
+        await checkScreen(page, testInfo, {
+          name: `signin-${state}`,
+          locale,
+          ownPhone: `+251${NEW_NUMBER}`,
+        });
+      });
+    }
+  });
+}
 
-test.describe("A1 and the protected routes", () => {
-  test("signed out, a protected route goes to A1 with the way back; a public one opens", async ({
+// F79 AC 2: the journeys.
+test.describe("the sign-in sheet, end to end", () => {
+  test("a guest's Join: the sheet over the drop, the code, then that drop's join sheet; one key for the join", async ({
+    page,
+  }) => {
+    const keys = joinKeys(page);
+    await presetLocale(page, "en");
+    await bridgeIs(page, "outside");
+    // Today's guest Join (a card's Join opens the Detail; F77 links the sheet itself): Log in or sign up on the Detail.
+    await page.goto(`/drop/?code=${LG()}&sheet=join`);
+    await page.getByRole("button", { name: copy.dropDetail.signIn }).click();
+    const joining = sheet(page, signIn.joinTitle);
+    await expect(joining).toBeVisible();
+    await expect(joining.getByText(/^LG 55" TV · .+ · ETB 10$/)).toBeVisible();
+    await expect(page).toHaveURL(/\/drop\/\?.*sheet=signin.*reason=join/);
+    await sendCode(page, "en", OWN_NUMBER);
+    // The number never in the URL, and masked outside its field (rule 9).
+    expect(page.url()).not.toContain(OWN_NUMBER);
+    await expect(joining.getByText("+251 9•• ••• 142")).toBeVisible();
+    await codeField(page).fill(RIGHT_CODE);
+    // Signed in: that drop's join sheet, over the same Detail (next kept).
+    const pay = page.getByRole("dialog").getByRole("button", {
+      name: copy.join.sheet.pay.replace("{entry}", "ETB 10"),
+    });
+    await expect(pay).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/drop/\\?code=${LG()}&sheet=join$`));
+    expect(await page.evaluate(() => window.sessionStorage.getItem("drop.login"))).toBeNull();
+    await pay.click();
+    await expect(page).toHaveURL(/\/drop\/joined\/\?(code|id)=/);
+    // One join tap, one key (rule 5): signing in made none of its own.
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  test("a new player: the nickname and the 18+ tick, then Home", async ({ page }) => {
+    await openSheet(page, "en");
+    await sendCode(page, "en", NEW_NUMBER);
+    await codeField(page).fill(RIGHT_CODE);
+    await expect(sheet(page, signIn.nickTitle)).toBeVisible();
+    // The server's suggestions, the first filled in.
+    await expect(page.getByRole("textbox", { name: copy.auth.nickL })).not.toHaveValue("");
+    await page.getByRole("textbox", { name: copy.auth.nickL }).fill("Abebe_7");
+    await expect(page.getByText(copy.auth.nickFree).first()).toBeVisible();
+    const create = page.getByRole("button", { name: signIn.create });
+    await expect(create).toHaveAttribute("aria-disabled", "true");
+    await page.getByText(signIn.age).click();
+    await create.click();
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(
+      await page.evaluate((key) => window.sessionStorage.getItem(key), SESSION_STORAGE_KEY),
+    ).not.toBeNull();
+  });
+
+  test("a wrong code says the server's tries; the third locks the number for its wait", async ({
+    page,
+  }) => {
+    await openSheet(page, "en");
+    await sendCode(page, "en", NEW_NUMBER);
+    const status = page.getByRole("dialog").getByRole("status");
+    await codeField(page).fill("000000");
+    await expect(status).toHaveText("That code isn't right. 2 tries left.");
+    await codeField(page).fill("000001");
+    await expect(status).toHaveText("That code isn't right. 1 try left.");
+    await codeField(page).fill("000002");
+    await expect(status).toHaveText(inMinutes(copy.auth.otpLocked, 10));
+    await expect(codeField(page)).toBeDisabled();
+  });
+
+  test("a new code only once its timer has run out", async ({ page }) => {
+    await openSheet(page, "en");
+    await page.waitForFunction(() => window.__dropMocks?.ready === true);
+    await page.evaluate(() => {
+      window.__dropMocks!.db.config.otp.resendAfterS = 3;
+    });
+    await sendCode(page, "en", NEW_NUMBER);
+    const again = page.getByRole("button", { name: signIn.sendNew });
+    await expect(page.getByText(/^New code in 0:0\d$/)).toBeVisible();
+    await expect(again).toHaveCount(0);
+    await expect(again).toBeVisible({ timeout: 10_000 });
+    await again.click();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          window
+            .__dropMocks!.log.filter((entry) => entry.op === "POST /auth/otp/request")
+            .map((entry) => entry.status),
+        ),
+      )
+      .toEqual([202, 202]);
+  });
+
+  test("Back closes the sheet, from the start and from the code step", async ({ page }) => {
+    await presetLocale(page, "en");
+    await bridgeIs(page, "outside");
+    await page.goto(`/drop/?code=${LG()}`);
+    const signInButton = page.getByRole("button", { name: copy.dropDetail.signIn });
+    await signInButton.click();
+    await expect(sheet(page, signIn.joinTitle)).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/drop/\\?code=${LG()}$`));
+    await page.waitForTimeout(600); // past the button's tap latch (TAP_LATCH_MS)
+    await signInButton.click();
+    await expect(page).toHaveURL(/sheet=signin/);
+    await expect(sheet(page, signIn.joinTitle)).toBeVisible();
+    await sendCode(page, "en", NEW_NUMBER);
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/drop/\\?code=${LG()}$`));
+  });
+
+  for (const old of ["/welcome/", "/login/", "/login/code/", "/signup/"]) {
+    test(`${old} lands on the sheet over Home with the same next`, async ({ page }) => {
+      await presetLocale(page, "en");
+      await bridgeIs(page, "outside");
+      await page.goto(`${old}?next=${encodeURIComponent("/me/wallet/")}`);
+      await expect(page).toHaveURL(/\/\?sheet=signin&step=start&reason=general&next=%2Fme%2Fwallet%2F$/);
+      await expect(sheet(page, signIn.genTitle)).toBeVisible();
+    });
+  }
+
+  test("signed out, a protected route opens the sheet with the way back, and signing in goes there", async ({
     page,
   }) => {
     await presetLocale(page, "en");
     await bridgeIs(page, "outside");
     await page.goto("/me/wallet/");
-    await expect(page).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.title);
-    await page.goto("/drops/");
-    await expect(page).toHaveURL(/\/drops\/$/);
+    await expect(page).toHaveURL(/\/\?sheet=signin&step=start&reason=general&next=%2Fme%2Fwallet%2F$/);
+    await sendCode(page, "en", OWN_NUMBER);
+    await codeField(page).fill(RIGHT_CODE);
+    await expect(page).toHaveURL(/\/me\/wallet\/$/);
+    expect(await page.evaluate(() => window.sessionStorage.getItem("drop.login"))).toBeNull();
   });
 
-  test("Log out: POST /auth/logout, the stored session gone, then A1 signed out", async ({
+  test("Log out: POST /auth/logout, the stored session gone, then the sheet without a way back", async ({
     page,
   }) => {
     await presetLocale(page, "en");
     await page.goto("/me/");
-    const logOut = page.getByRole("button", { name: MESSAGES.en.me.logout });
+    const logOut = page.getByRole("button", { name: copy.me.logout });
     await expect(logOut).toBeVisible();
     await logOut.click();
-    // Plain Welcome: the next sign-in goes Home, never back to Me (F66a, QA1).
-    await expect(page).toHaveURL(/\/welcome\/$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.title);
+    // No next: the next sign-in goes Home, never back to Me (F66a, QA1).
+    await expect(page).toHaveURL(SHEET_ON_HOME);
+    expect(new URL(page.url()).searchParams.get("next")).toBeNull();
     await expect
       .poll(() =>
         page.evaluate(() =>
@@ -76,126 +209,25 @@ test.describe("A1 and the protected routes", () => {
         ),
       )
       .toEqual([204]);
-    // The session's own storage key, from the app's module (F12i: a renamed key can't pass this vacuously).
     expect(
       await page.evaluate((key) => window.sessionStorage.getItem(key), SESSION_STORAGE_KEY),
     ).toBeNull();
   });
 });
 
-// A1 in every state the plan lists, in en and am.
-for (const locale of LOCALES) {
-  test.describe(`A1 in ${locale}`, () => {
-    test.use(screenUse(locale));
-    for (const state of AUTH_STATES) {
-      test(`auth-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reachAuthState(page, locale, state);
-        await checkScreen(page, testInfo, { name: `auth-${state}`, locale });
-        // The legal line in full (F70b: only sign up's is links only).
-        await expect(page.getByText(MESSAGES[locale].auth.legal)).toBeVisible();
-        await legalLinksApart(page, locale);
-      });
-    }
-  });
-}
-
-// A2, A3 and A4 in every state the plan lists, in en and am (F33). A2/A3 show the user's own number: checkScreen()
-// allows it there, from the app's login state.
-for (const locale of LOCALES) {
-  test.describe(`the phone login in ${locale}`, () => {
-    test.use(screenUse(locale));
-    for (const state of LOGIN_STATES) {
-      test(`login-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reachLoginState(page, locale, state);
-        await checkScreen(page, testInfo, {
-          name: `login-${state}`,
-          locale,
-          ownPhone: `+251${NEW_NUMBER}`,
-        });
-        await expect(page.getByText(MESSAGES[locale].auth.legal)).toBeVisible(); // in full (F70b)
-        await legalLinksApart(page, locale);
-      });
-    }
-    for (const state of CODE_STATES) {
-      test(`code-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reachCodeState(page, locale, state);
-        await checkScreen(page, testInfo, { name: `code-${state}`, locale });
-      });
-    }
-    for (const state of SIGNUP_STATES) {
-      test(`signup-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reachSignupState(page, locale, state);
-        await checkScreen(page, testInfo, { name: `signup-${state}`, locale });
-        // Under the 18+ checkbox, which already says what is accepted: the two links alone (F70b, the owner: "Links
-        // only").
-        const copy = MESSAGES[locale].auth;
-        await expect(page.getByRole("link", { name: copy.terms, exact: true })).toBeVisible();
-        await expect(page.getByRole("link", { name: copy.privacy, exact: true })).toBeVisible();
-        await expect(page.getByText(copy.legal)).toHaveCount(0);
-        await legalLinksApart(page, locale);
-      });
-    }
-  });
-}
-
-test.describe("the phone login, end to end", () => {
-  test("the sample user's number: A2, A3, signed in, and on to next", async ({ page }) => {
-    await presetLocale(page, "en");
-    await bridgeIs(page, "outside");
-    await page.goto("/me/wallet/");
-    await expect(page).toHaveURL(/\/welcome\/\?next=%2Fme%2Fwallet%2F$/);
-    await page.getByRole("link", { name: MESSAGES.en.auth.phone }).click();
-    await expect(page).toHaveURL(/\/login\/\?next=%2Fme%2Fwallet%2F$/);
-    await page.getByRole("textbox", { name: MESSAGES.en.auth.phLabel }).fill("912345142");
-    await page.getByRole("button", { name: MESSAGES.en.auth.send }).click();
-    await expect(page).toHaveURL(/\/login\/code\/\?next=%2Fme%2Fwallet%2F$/);
-    await page.getByRole("textbox").fill("123456");
-    await expect(page).toHaveURL(/\/me\/wallet\/$/);
-    expect(await page.evaluate(() => window.sessionStorage.getItem("drop.login"))).toBeNull();
-  });
-
-  test("a new number: A2, A3, A4, signed up and Home", async ({ page }) => {
-    await presetLocale(page, "en");
-    await bridgeIs(page, "outside");
-    await page.goto("/login/");
-    await page.getByRole("textbox", { name: MESSAGES.en.auth.phLabel }).fill(NEW_NUMBER);
-    await page.getByRole("button", { name: MESSAGES.en.auth.send }).click();
-    // A3 first: until it opens, the only textbox is A2's number (F12a: flaky under load, the code typed there).
-    await expect(page).toHaveURL(/\/login\/code\//);
-    await page.getByRole("textbox").fill("123456");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.pfTitle);
-    await page.getByRole("textbox", { name: MESSAGES.en.auth.nickL }).fill("Abebe_7");
-    await expect(page.getByText(MESSAGES.en.auth.nickFree).first()).toBeVisible();
-    await page.getByText(MESSAGES.en.auth.ageText).click();
-    await page.getByRole("button", { name: MESSAGES.en.auth.create }).click();
-    await expect(page).toHaveURL(/:\d+\/$/);
-  });
-});
-
 // F48 (drop-backend B16b, real SMS): a spent hourly SMS budget answers the code request's documented 503 with the rest
-// of its window as Retry-After. A2 shows the wait with Send code off (that nothing is sent by itself is the unit tests').
-for (const locale of LOCALES) {
-  test.describe(`the SMS budget spent in ${locale} (F48)`, () => {
-    test.use(screenUse(locale));
-    test(`login-sms-wait-${locale}`, async ({ page }, testInfo) => {
-      const copy = MESSAGES[locale].auth;
-      await reachLoginState(page, locale, "valid");
-      await page.waitForFunction(() => window.__dropMocks?.ready === true);
-      await page.evaluate(() =>
-        window.__dropMocks!.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 }),
-      );
-      await page.getByRole("button", { name: copy.send }).click();
-      // 40 minutes (F48b: the owner's "use minutes"), never a clock.
-      await expect(page.getByText(inMinutes(copy.phRateLimited, 40))).toBeVisible();
-      await expect(page.getByRole("button", { name: copy.send })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-      await checkScreen(page, testInfo, {
-        name: "login-sms-wait",
-        locale,
-        ownPhone: `+251${NEW_NUMBER}`,
-      });
-    });
-  });
-}
+// of its window as Retry-After. The start step shows the wait with Send code off.
+test("the SMS budget spent: 40 minutes, Send code off (F48)", async ({ page }) => {
+  await openSheet(page, "en");
+  await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  await page.evaluate(() =>
+    window.__dropMocks!.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 }),
+  );
+  await phoneField(page, "en").fill(NEW_NUMBER);
+  await page.getByRole("button", { name: signIn.send }).click();
+  await expect(page.getByText(inMinutes(copy.auth.phRateLimited, 40))).toBeVisible();
+  await expect(page.getByRole("button", { name: signIn.send })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+});

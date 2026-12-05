@@ -11,6 +11,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useLayoutEffect, type MouseEvent } from "react";
 import { SIGN_IN_PAGES } from "./sign-in-pages";
 
+/** The sign-in sheet's name in the URL (F79): one of the app's sheets, with Detail's (`join`, `prices`, `share`). */
+export { SIGN_IN_SHEET } from "./sign-in-pages";
+
 /** The stamp's field in an entry's `history.state`, beside the router's own (`__NA`, its tree): kept on every write. */
 const STAMP = "__dropBack";
 

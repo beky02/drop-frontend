@@ -8,6 +8,7 @@ import { queryKeys } from "@drop/api";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { onSheetEntry } from "../../lib/back";
+import { openSignIn } from "./sign-in-url";
 import { openScreen } from "../../test/screen";
 import { loginState } from "./login-state";
 import { SignInHost } from "./sign-in-host";
@@ -93,7 +94,7 @@ async function open(url: string, options: Parameters<typeof openScreen>[1] = {})
     insideTelebirr: false,
     ...options,
   });
-  // The sheet's chunk loads, then the stack after a tick.
+  // The sheet's chunk loads.
   await act(() => vi.advanceTimersByTimeAsync(50));
   return view;
 }
@@ -101,30 +102,49 @@ const dialog = (name: string | RegExp) => screen.findByRole("dialog", { name });
 const here = () => `${window.location.pathname}${window.location.search}`;
 const field = () => screen.getByRole("textbox", { name: "Phone number" });
 
+/** The page opened, then the sheet over it from a control on it (`openSignIn`: its own entry). */
+async function openOver(url: string, options: Parameters<typeof openScreen>[1] = {}) {
+  const view = await open(url, options);
+  act(() => openSignIn("general", null));
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  return view;
+}
+
 describe("the sheet over the page (F79 §1)", () => {
-  it("opens from the URL with the general heading, its own entry over the page: Back closes it", async () => {
+  it("a redirect's sheet (the gate, an old page) opens from the URL with the general heading, as that one entry: ✕ takes it out in place", async () => {
+    window.history.replaceState(null, "", "/drops/");
+    window.history.pushState(null, "", "/");
     await open(`/${query({ sheet: "signin", step: "telegram", reason: "general" })}`);
     const sheet = await dialog("Sign in or sign up");
     expect(within(sheet).getByText("One quick step. No password, ever.")).toBeInTheDocument();
     // A step it doesn't know is start: the phone form, no Telegram (Q8).
     expect(field()).toBeInTheDocument();
     expect(within(sheet).queryByText(/Telegram/)).toBeNull();
-    expect(onSheetEntry()).toBe(true);
-    await traverse(() => window.history.back());
+    // Never stacked over a copy of its page: Back after it goes where the visit came from.
+    expect(onSheetEntry()).toBe(false);
+    const before = window.history.length;
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
     expect(here()).toBe("/");
+    expect(window.history.length).toBe(before);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("✕ closes it as one Back: the page under it, no entry left behind", async () => {
-    await open(`/${query({ sheet: "signin", reason: "general" })}`);
+  it("opened from the page: its own entry over it; ✕ closes it as one Back, phone Back too", async () => {
+    await openOver("/winners/");
     const sheet = await dialog("Sign in or sign up");
+    expect(onSheetEntry()).toBe(true);
     await traverse(() => fireEvent.click(within(sheet).getByRole("button", { name: "Close" })));
-    expect(here()).toBe("/");
+    expect(here()).toBe("/winners/");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    act(() => openSignIn("general", null));
+    expect(await dialog("Sign in or sign up")).toBeInTheDocument();
+    await traverse(() => window.history.back());
+    expect(here()).toBe("/winners/");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("the steps change in place: Send code shows the code step, the same entry (Back still closes the sheet)", async () => {
-    await open(`/${query({ sheet: "signin", reason: "general" })}`);
+    await openOver("/winners/");
     await dialog("Sign in or sign up");
     const before = window.history.length;
     fireEvent.change(field(), { target: { value: OWN_PHONE.slice(4) } });
@@ -136,6 +156,7 @@ describe("the sheet over the page (F79 §1)", () => {
     // The number never in the URL.
     expect(window.location.href).not.toContain(OWN_PHONE.slice(4));
     await traverse(() => window.history.back());
+    expect(here()).toBe("/winners/");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -210,9 +231,9 @@ describe("on once signed in (F79 §6)", () => {
     const next = `/drop/?code=${JOIN_CODE()}&sheet=join`;
     window.history.replaceState(null, "", "/drops/");
     window.history.pushState(null, "", `/drop/?code=${JOIN_CODE()}`);
-    const { session } = await open(
-      `/drop/${query({ code: JOIN_CODE(), sheet: "signin", reason: "join", next })}`,
-    );
+    const { session } = await open(`/drop/?code=${JOIN_CODE()}`);
+    // As the Detail's Sign in opens it: its own entry over the drop.
+    act(() => openSignIn("join", next));
     await dialog("Sign in to join");
     const before = window.history.length;
     await signIn();

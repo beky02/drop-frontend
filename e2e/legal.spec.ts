@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 // Types only: `window.__dropMocks` (MockControls).
 import type {} from "../packages/api/src/mocks/browser";
-import { reachAuthState, reachLoginState } from "./auth";
+import { SHEET_ON_HOME, openSheet } from "./auth";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import {
@@ -76,7 +76,7 @@ for (const locale of LOCALES) {
   });
 }
 
-test("the page source carries no source comment, and Back goes to Welcome", async ({ page }) => {
+test("the page source carries no source comment, and Back goes to the sign-in sheet", async ({ page }) => {
   for (const { doc } of DOCS) {
     const html = await (await page.request.get(urlOf(doc, "en"))).text();
     expect(html).toContain("DRAFT for legal review");
@@ -86,7 +86,8 @@ test("the page source carries no source comment, and Back goes to Welcome", asyn
   await presetLocale(page, "en", SIGNED_OUT);
   await page.goto(urlOf("terms", "en"));
   await page.getByRole("link", { name: MESSAGES.en.common.back }).click();
-  await expect(page).toHaveURL(/\/welcome\/$/);
+  // Its fallback, the old A1, opens the sign-in sheet over Home (F79).
+  await expect(page).toHaveURL(SHEET_ON_HOME);
 });
 
 test("?lang picks the text while the bar keeps the app's language", async ({ page }) => {
@@ -123,14 +124,11 @@ async function linksReachThePages(
 
 for (const locale of LOCALES) {
   test.describe(`the links to the legal pages in ${locale}`, () => {
-    test("on Welcome", async ({ page }) => {
-      await reachAuthState(page, locale, "welcome");
-      await linksReachThePages(page, locale, MESSAGES[locale].auth);
-    });
-
-    test("on log in", async ({ page }) => {
-      await reachLoginState(page, locale, "empty");
-      await linksReachThePages(page, locale, MESSAGES[locale].auth);
+    test("on the sign-in sheet (F79: Terms in its legal line, Privacy in its trust line)", async ({
+      page,
+    }) => {
+      await openSheet(page, locale);
+      await linksReachThePages(page, locale, MESSAGES[locale].auth.signIn);
     });
 
     test("on Me", async ({ page }) => {

@@ -6,14 +6,19 @@ import { headersFor, vercelConfig } from "../deploy/vercel/render-vercel.mjs";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
 import { defaultConfig } from "../packages/api/src/mocks/areas/config/fixtures";
 import { resolveRequest } from "../scripts/serve-static.mjs";
-import { ROUTES, isProtectedPath, titleFor, urlFor } from "./routes";
+import {
+  ROUTES,
+  expectSignInSheet,
+  isOldSignInPage,
+  isProtectedPath,
+  titleFor,
+  urlFor,
+} from "./routes";
 import { SESSION_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 
 // The build that ships gets a browser run too: `pnpm verify` serves the live build to this project before it
 // builds mock for the rest of the e2e. Every route boots with no console error, no service worker, no mock
 // controls, no mock bridge, no session and no request to the mock API or to /auth and /me.
-const welcome = ROUTES.find((route) => route.path === "/welcome")!;
-const login = ROUTES.find((route) => route.path === "/login")!;
 
 test.describe("live build", () => {
   for (const route of ROUTES) {
@@ -55,16 +60,13 @@ test.describe("live build", () => {
         api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
       );
       await page.goto(urlFor(route));
-      // A live build starts signed out (phase 1, F33): a protected route sends the visitor to A1 with the way back;
-      // A3 and A4 without their login state land on A2; A1 and every public route draw themselves.
-      const protectedRoute = isProtectedPath(route.path);
-      const lands = protectedRoute
-        ? welcome
-        : route.path === "/login/code" || route.path === "/signup"
-          ? login
-          : route;
-      if (protectedRoute) await expect(page).toHaveURL(/\/welcome\/\?next=/);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
+      // A live build starts signed out (phase 1, F33): a protected route and an old sign-in page open the sign-in sheet
+      // over Home (F79; a protected route's way back in its next); every public route draws itself.
+      if (isProtectedPath(route.path) || isOldSignInPage(route)) {
+        await expectSignInSheet(page, "en");
+        if (isProtectedPath(route.path)) await expect(page).toHaveURL(/&next=%2F/);
+      } else
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, "en"));
       // (Phase 1's `/me/limits` → Me redirect, F34b, sits behind the gate: a signed-out visitor meets A1 first.)
       await page.waitForLoadState("networkidle");
 
@@ -197,15 +199,9 @@ async function bootsWithNoViolation(page: Page, route: (typeof ROUTES)[number]) 
   );
   const response = await page.goto(urlFor(route));
   expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
-  const protectedRoute = isProtectedPath(route.path);
-  const lands = protectedRoute
-    ? welcome
-    : route.path === "/login/code" || route.path === "/signup"
-      ? login
-      : route;
-  // Hydrated: a protected route's redirect to A1 is the app's own script, after the inline ones ran.
-  if (protectedRoute) await expect(page).toHaveURL(/\/welcome\/\?next=/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
+  // Hydrated: the sign-in sheet's redirect is the app's own script, after the inline ones ran (F79).
+  if (isProtectedPath(route.path) || isOldSignInPage(route)) await expectSignInSheet(page, "en");
+  else await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, "en"));
   await page.waitForLoadState("networkidle");
   expect(await violations(page)).toEqual([]);
   expect(errors).toEqual([]);

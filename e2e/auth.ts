@@ -1,14 +1,32 @@
 import { expect, type Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import type {} from "../apps/miniapp/src/lib/mocks";
+import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
+import { codeOf } from "./codes";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// A1 (F33a) in a mock build: how e2e/auth.spec.ts reaches each state. The mock build is inside the mock telebirr,
-// which signs the user in by itself (F33a D3): A1's signed-out states start outside it.
+// The sign-in sheet (F79) in a mock build, through the mock's own login (packages/api/src/mocks/areas/auth): its right
+// code is 123456 (MOCK_OTP_CODE), the sample user's number signs in, any other number gets a sign-up token. Each state
+// is reached as a user would: the sheet's start → Send code → the code step → the nickname step. The mock build is
+// inside the mock telebirr, which signs the user in by itself (F33a D3): the sheet's signed-out states start outside.
 
-export const AUTH_STATES = ["welcome", "welcome-telebirr", "welcome-error"] as const;
-export type AuthState = (typeof AUTH_STATES)[number];
+export const SIGN_IN_STATES = [
+  "start",
+  "start-join",
+  "code",
+  "code-wrong",
+  "code-locked",
+  "nickname",
+  "telebirr",
+] as const;
+export type SignInState = (typeof SIGN_IN_STATES)[number];
+
+/** A number the sample has no account for: it signs up. */
+export const NEW_NUMBER = "911234567";
+/** The sample user's own number (OWN_PHONE): it signs in. */
+export const OWN_NUMBER = "912345142";
+export const RIGHT_CODE = "123456";
 
 /**
  * The mock bridge as the session first loads it (`lib/mocks.ts` reads `drop.mocks.telebirr`): outside telebirr
@@ -17,45 +35,6 @@ export type AuthState = (typeof AUTH_STATES)[number];
 export async function bridgeIs(page: Page, how: "outside" | "refusing") {
   await page.addInitScript((how) => window.sessionStorage.setItem("drop.mocks.telebirr", how), how);
 }
-
-/** A1 in `state`, in `locale`; returns once it shows (the flags read from `/config`, not the bundled copy). */
-export async function reachAuthState(page: Page, locale: Locale, state: AuthState) {
-  const copy = MESSAGES[locale];
-  await presetLocale(page, locale);
-  await bridgeIs(page, state === "welcome-error" ? "refusing" : "outside");
-  const config = state === "welcome" ? null : await holdRequests(page, "/config");
-  await page.goto("/welcome/");
-  if (config) {
-    await config.held();
-    await page.waitForFunction(() => window.__dropMocks?.ready === true);
-    await page.evaluate(() => {
-      window.__dropMocks!.db.config.flags.telebirrLogin = true;
-    });
-    await config.release();
-  }
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.auth.title);
-  await expect(page.getByRole("link", { name: copy.auth.phone })).toBeVisible();
-  if (state !== "welcome") {
-    await expect(page.getByRole("button", { name: new RegExp(copy.auth.telebirr) })).toBeVisible();
-  }
-  if (state === "welcome-error") {
-    await expect(page.getByRole("status").getByText(copy.session.errorTitle)).toBeVisible();
-  }
-}
-
-// A2–A4 (F33) through the mock's own login (packages/api/src/mocks/areas/auth): its right code is 123456 (MOCK_OTP_CODE),
-// the sample user's number signs in, any other number gets a sign-up token. Each state is reached as a user would:
-// A2 → Send code → A3 → the code → A4.
-export const LOGIN_STATES = ["empty", "valid", "sending", "error", "limited"] as const;
-export const CODE_STATES = ["typing", "filled", "wrong", "expired", "locked"] as const;
-export const SIGNUP_STATES = ["default", "taken", "invalid", "ticked"] as const;
-export type LoginStateName = (typeof LOGIN_STATES)[number];
-export type CodeStateName = (typeof CODE_STATES)[number];
-export type SignupStateName = (typeof SIGNUP_STATES)[number];
-
-/** A number the sample has no account for: it signs up. */
-export const NEW_NUMBER = "911234567";
-const RIGHT_CODE = "123456";
 
 /**
  * A sign-in wait's line in whole minutes (F48b), from the message's own ICU plural: never retyped, so the Amharic is
@@ -70,106 +49,91 @@ export function inMinutes(message: string, minutes: number): string {
   return line;
 }
 
-const phoneField = (page: Page, locale: Locale) =>
-  page.getByRole("textbox", { name: MESSAGES[locale].auth.phLabel });
-const codeField = (page: Page) => page.getByRole("textbox");
+/** The sheet's URL on Home, as the old pages and the session gate open it (F79). */
+export const SHEET_ON_HOME = /\/\?sheet=signin&step=start&reason=(general|join)/;
 
-async function openLogin(page: Page, locale: Locale) {
+/** The sheet, by its heading (its dialog's name). */
+export const sheet = (page: Page, name: string) => page.getByRole("dialog", { name });
+export const phoneField = (page: Page, locale: Locale) =>
+  page.getByRole("textbox", { name: MESSAGES[locale].auth.signIn.phoneL });
+/** The code step's field (the sheet's only textbox there). */
+export const codeField = (page: Page) => page.getByRole("dialog").getByRole("textbox");
+
+/** The general sheet, opened as the old A1 link does (it lands on Home), signed out. */
+export async function openSheet(page: Page, locale: Locale, url = "/welcome/") {
   await presetLocale(page, locale);
   await bridgeIs(page, "outside");
-  await page.goto("/login/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES[locale].auth.phone);
+  await page.goto(url);
+  await expect(page).toHaveURL(SHEET_ON_HOME);
+  await expect(sheet(page, MESSAGES[locale].auth.signIn.genTitle)).toBeVisible();
 }
 
-export async function reachLoginState(page: Page, locale: Locale, state: LoginStateName) {
-  const copy = MESSAGES[locale].auth;
-  const hold =
-    state === "sending" || state === "limited"
-      ? await holdRequests(page, "/auth/otp/request")
-      : null;
-  await openLogin(page, locale);
-  if (state === "empty") return;
-  await phoneField(page, locale).fill(state === "error" ? "812345678" : NEW_NUMBER);
-  if (state === "error") {
-    await expect(page.getByText(copy.phHelpBad)).toBeVisible();
-    return;
-  }
-  if (state === "valid") return;
-  await page.getByRole("button", { name: copy.send }).click();
-  await hold!.held();
-  if (state === "sending") return;
-  await hold!.release({ status: 429, code: "RATE_LIMITED", headers: { "Retry-After": "45" } });
-  await expect(page.getByRole("status").filter({ hasText: /0:4\d/ })).toBeVisible();
-}
-
-/** A2 for `number`, Send code, and A3 shows. */
-async function openCode(page: Page, locale: Locale, number = NEW_NUMBER) {
-  await openLogin(page, locale);
+/** The start step with `number`, Send code, and the code step shows. */
+export async function sendCode(page: Page, locale: Locale, number = NEW_NUMBER) {
+  const copy = MESSAGES[locale].auth.signIn;
   await phoneField(page, locale).fill(number);
-  await page.getByRole("button", { name: MESSAGES[locale].auth.send }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES[locale].auth.cdTitle);
+  await page.getByRole("button", { name: copy.send }).click();
+  await expect(page.getByRole("heading", { name: copy.cdTitle })).toBeVisible();
 }
 
-export async function reachCodeState(page: Page, locale: Locale, state: CodeStateName) {
+/** The sheet in `state`, in `locale`; returns once the state shows (the flags read from `/config`). */
+export async function reachSignInState(page: Page, locale: Locale, state: SignInState) {
   const copy = MESSAGES[locale].auth;
-  const hold = state === "filled" ? await holdRequests(page, "/auth/otp/verify") : null;
-  await openCode(page, locale);
-  // The resend wait starts at 60 s: "1 minute" for its first second, then the countdown the user sees for the rest
-  // (F48b, review D1). The screens show the countdown.
-  const [before, after] = copy.resendInSeconds.split("{time}") as [string, string];
-  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  await expect(
-    page.getByText(new RegExp(`^${escape(before)}0:5\\d${escape(after)}$`)),
-  ).toBeVisible();
-  if (state === "typing") {
-    await codeField(page).fill("123");
+  if (state === "start-join") {
+    await presetLocale(page, locale);
+    await bridgeIs(page, "outside");
+    // Lane A's guest Join link until F77 links the sheet itself: the old page, with that drop's join as next.
+    const next = `/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}&sheet=join`;
+    await page.goto(`/welcome/?next=${encodeURIComponent(next)}`);
+    const joining = sheet(page, copy.signIn.joinTitle);
+    await expect(joining).toBeVisible();
+    await expect(joining.getByText(/ · ETB 10$/)).toBeVisible();
+    await phoneField(page, locale).fill(NEW_NUMBER);
     return;
   }
-  if (state === "filled") {
-    await codeField(page).fill(RIGHT_CODE);
-    await hold!.held();
-    return;
-  }
-  if (state === "expired") {
+  if (state === "telebirr") {
+    const config = await holdRequests(page, "/config");
+    await presetLocale(page, locale);
+    await bridgeIs(page, "outside");
+    await page.goto("/welcome/");
+    await config.held();
+    await page.waitForFunction(() => window.__dropMocks?.ready === true);
     await page.evaluate(() => {
-      window.__dropMocks!.db.auth.otp!.expiresAtMs = Date.now() - 1;
+      window.__dropMocks!.db.config.flags.telebirrLogin = true;
     });
-    await codeField(page).fill(RIGHT_CODE);
-    await expect(page.getByText(copy.cdHelpResend)).toBeVisible();
-    await expect(page.getByRole("button", { name: copy.resendSms })).toBeVisible();
+    await config.release();
+    await expect(page.getByRole("button", { name: new RegExp(copy.signIn.tb) })).toBeVisible();
     return;
   }
-  const wrong = state === "wrong" ? ["000000"] : ["000000", "000001", "000002"];
+  await openSheet(page, locale);
+  if (state === "start") return;
+  await sendCode(page, locale);
+  if (state === "code") {
+    await codeField(page).fill(RIGHT_CODE.slice(0, 5));
+    return;
+  }
+  if (state === "nickname") {
+    await codeField(page).fill(RIGHT_CODE);
+    await expect(sheet(page, copy.signIn.nickTitle)).toBeVisible();
+    await page.getByRole("textbox", { name: copy.nickL }).fill("Abebe_7");
+    await expect(page.getByText(copy.nickFree).first()).toBeVisible();
+    await page.getByText(copy.signIn.age).click();
+    await expect(page.getByRole("button", { name: copy.signIn.create })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+    return;
+  }
+  const wrong = state === "code-wrong" ? ["000000"] : ["000000", "000001", "000002"];
   for (const [index, code] of wrong.entries()) {
     await codeField(page).fill(code);
     if (index < 2)
-      await expect(page.getByRole("status").first()).toContainText(
+      await expect(page.getByRole("dialog").getByRole("status")).toContainText(
         locale === "en" ? "isn't right" : "ትክክል",
       );
   }
-  if (state === "locked")
+  if (state === "code-locked")
     // The mock's lockout (600 s): ten minutes, a line that holds for the whole minute (F48b).
     await expect(
-      page.getByRole("status").filter({ hasText: inMinutes(copy.otpLocked, 10) }),
+      page.getByRole("dialog").getByRole("status").filter({ hasText: inMinutes(copy.otpLocked, 10) }),
     ).toBeVisible();
-}
-
-export async function reachSignupState(page: Page, locale: Locale, state: SignupStateName) {
-  const copy = MESSAGES[locale].auth;
-  await openCode(page, locale);
-  await codeField(page).fill(RIGHT_CODE);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.pfTitle);
-  if (state === "default") return;
-  const nickname = page.getByRole("textbox", { name: copy.nickL });
-  await nickname.fill(state === "taken" ? "Selam_42" : state === "invalid" ? "Ab" : "Abebe_7");
-  if (state === "taken") await expect(page.getByText(copy.nickTaken).first()).toBeVisible();
-  if (state === "invalid")
-    await expect(page.getByText(copy.nickTooShort.replace("{min}", "3")).first()).toBeVisible();
-  if (state === "ticked") {
-    await expect(page.getByText(copy.nickFree).first()).toBeVisible();
-    await page.getByText(copy.ageText).click();
-    await expect(page.getByRole("button", { name: copy.create })).not.toHaveAttribute(
-      "aria-disabled",
-    );
-  }
 }

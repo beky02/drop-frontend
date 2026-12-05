@@ -8,7 +8,7 @@ import { checkScreen } from "./check-screen";
 import { AT, FINAL_AT, LEADING_YOU, LIVE_DROP, alignMock, openRoom } from "./live-room";
 import { codeOf } from "./codes";
 import { OWN_PHONE } from "../packages/api/src/mocks/fixtures";
-import { bridgeIs } from "./auth";
+import { bridgeIs, codeField, sendCode } from "./auth";
 import { SESSION_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 
@@ -600,13 +600,10 @@ test.describe("the live room loses its connection (F43)", () => {
     // Signed in by phone outside telebirr, as a phase-1 user is (no telebirr to sign in again through).
     await presetLocale(page, "en");
     await bridgeIs(page, "outside");
+    // The sign-in sheet (F79), the code step drawn before the code is typed (review Q1, F12a's flake).
     await page.goto("/welcome/");
-    await page.getByRole("link", { name: copy.auth.phone }).click();
-    await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(OWN_PHONE.slice(4));
-    await page.getByRole("button", { name: copy.auth.send }).click();
-    // A3 first: while A2 is still up its phone field is the only textbox (review Q1, F12a's flake).
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.auth.cdTitle);
-    await page.getByRole("textbox").fill("123456"); // the sample user's code (e2e/auth.ts)
+    await sendCode(page, "en", OWN_PHONE.slice(4));
+    await codeField(page).fill("123456"); // the sample user's code (e2e/auth.ts)
     // The app's own key (F74, F12i review Q4).
     await page.waitForFunction(
       (key) => window.sessionStorage.getItem(key) !== null,
@@ -622,8 +619,10 @@ test.describe("the live room loses its connection (F43)", () => {
     });
     await live.refuse(2_000);
     await live.drop();
-    // The session is over: the room is a protected route, so A1 with the way back to it.
-    await expect(page).toHaveURL(/\/welcome\/\?next=%2Fdrop%2Flive%2F/, { timeout: 20_000 });
+    // The session is over: the room is a protected route, so the sign-in sheet with the way back to it (F79).
+    await expect(page).toHaveURL(/\/\?sheet=signin&step=start&reason=general&next=%2Fdrop%2Flive%2F/, {
+      timeout: 20_000,
+    });
     const sockets = (await live.state()).connections.length;
     await page.waitForTimeout(3_000);
     expect((await live.state()).connections.length).toBe(sockets);

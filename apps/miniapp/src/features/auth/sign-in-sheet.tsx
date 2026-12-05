@@ -20,6 +20,7 @@ import type { Session } from "../../lib/session";
 import { useSession } from "../../lib/session-gate";
 import { safeLinkHref } from "../../lib/safe-link";
 import { DropLogo } from "./components/drop-logo";
+import { INLINE_LINK } from "./components/inline-link";
 import { SignInDialog } from "./components/sign-in-dialog";
 import { useJoinDrop, type JoinDrop } from "./join-drop";
 import { loginState, signupTokenHolder } from "./login-state";
@@ -287,9 +288,6 @@ function TelebirrStart({
   );
 }
 
-const INLINE_LINK =
-  "inline-flex min-h-tap-min items-center align-middle font-bold text-link focus-ring";
-
 /**
  * Under the start step: the chips (Pay with telebirr only while top-ups are on: phase 1 pays with demo money, rule 12),
  * the legal line with `/config`'s Terms for the locale, and "Not sure yet?" with How it works and the practice.
@@ -315,8 +313,9 @@ function StartFooter({ api }: { api: ApiClient }) {
           </li>
         ))}
       </ul>
-      <p className="mt-s-4 text-center text-caption text-text-2">
-        {t("signIn.legal")}{" "}
+      {/* Each line wraps whole words and whole 48 px links, never a link split across lines (Amharic is longer). */}
+      <p className="mt-s-3 flex flex-wrap items-center justify-center gap-x-s-2 text-center text-caption text-text-2">
+        <span>{t("signIn.legal")}</span>
         {terms ? (
           <a href={terms} target="_blank" rel="noopener noreferrer" className={INLINE_LINK}>
             {t("signIn.terms")}
@@ -325,12 +324,15 @@ function StartFooter({ api }: { api: ApiClient }) {
           <span className="font-bold">{t("signIn.terms")}</span>
         )}
       </p>
-      <p className="text-center text-caption text-text-2">
-        {t("signIn.notSure")}{" "}
-        <Link href="/how-it-works/" prefetch={false} className={INLINE_LINK}>
-          {t("signIn.seeHow")}
-        </Link>{" "}
-        ·{" "}
+      <p className="flex flex-wrap items-center justify-center gap-x-s-2 text-center text-caption text-text-2">
+        <span>{t("signIn.notSure")}</span>
+        {/* The "·" stays with the link before it: a wrapped line never starts with it. */}
+        <span className="inline-flex items-center gap-x-s-2">
+          <Link href="/how-it-works/" prefetch={false} className={INLINE_LINK}>
+            {t("signIn.seeHow")}
+          </Link>
+          <span aria-hidden="true">·</span>
+        </span>
         <Link href="/practice/" prefetch={false} className={INLINE_LINK}>
           {t("signIn.practice")}
         </Link>
