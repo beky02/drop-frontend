@@ -1,7 +1,7 @@
 ---
 id: F74
 title: "F12i's minors outside the live client: the session's restore and C2 bound, the release check's loopback spellings, the money tests, the wallet comment, test hygiene"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # now, while F75b waits for its final verify on AC; the live client's minors go to F76 (the PM, 5 Dec 2026)
 depends_on: [F12i]
 frames: []
