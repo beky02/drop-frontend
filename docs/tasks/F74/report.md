@@ -32,7 +32,9 @@
 | live build | PASS | `pnpm build` |
 | size-limit | PASS: `/drop` 289.46, `/` 288.24, `/drop/live` 286.71 kB | `pnpm size` |
 | final `pnpm verify` | **PASS** on f29b491b (main 1280ff41 in: F75b), on AC, `caffeinate -i`, under final-verify.lock: 30/30 turbo tasks; unit mini-app 2,172, api 1,755; e2e 106 (live) + 1,042 (static) + 2 (dev), none flaky; `/drop` 289.99, `/` 289.22, `/drop/live` 287.14 kB (the session fixes: about +50 B on every route; 10 B left on `/drop`) | `pnpm verify` |
-| smoke (the session) | first run **FAIL** 1/40: F12e (`live-backend.smoke.ts:3441`), the test's 9.9 min timeout ran out waiting for the seeded drop's close (the run took 17.9 min vs 6.6 earlier: environmental); retry with a fresh seed: see below | `make seed-drop`, `DROP_PORT_BASE=4173 pnpm smoke` |
+| smoke (the session) | first run **FAIL** 1/40: F12e (`live-backend.smoke.ts:3441`), the test's 9.9 min timeout ran out waiting for the seeded drop's close (the run took 17.9 min vs 6.6 earlier: environmental); the retry with a fresh seed **PASS** (40 passed, 3 skipped, 6.4 min) | `make seed-drop`, `DROP_PORT_BASE=4173 pnpm smoke` |
+| final `pnpm verify` with F75 in (main ba240ee0 merged, 57eaf9e1) | first run **FAIL** 1 unit test (`topup-sheet.test.tsx` "one key per tap…", 5,115 ms: the 5 s timeout under load; untouched area; 3/3 alone); the PM told; the retry **PASS**: 30/30 turbo tasks; unit mini-app 2,195, api 1,759; e2e 106 + 1,046 + 2, none flaky; `/drop/live` 289.82, `/drop` 289.60, `/` 288.83 kB | `pnpm verify` |
+| smoke with F75 in | **PASS**: 40 passed, 3 skipped (6.6 min) | as above |
 
 ## Review findings (quality, spec and security, on c92ec5fa; fixes not re-reviewed)
 | id | reviewer | severity | summary | decision |
@@ -58,4 +60,35 @@ rule's intent (one login kept per phone).
 | N2 | the double-tap test anchors the server's balance: 8500 before the join, 7500 after the 201, so "never ETB 65" is the double charge | anchored assertions (the mock's wallet) |
 | N4/Q2 | Q2's test asserts Detail's bar says "Joining has closed" after the JOIN_CLOSED answer | red with the closed answer skipped |
 | N3 | wallet.ts's comment: no "errs low" or "by SMS"; the bell's count no longer named as the reader (F75b's money-notice rule) | comment |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 each item fixed and proven | MET | the session's three, SEC-M4, N1, Q7, Q4 (plus Q1's three files), N2, N4/Q2, N3; tests proven above; SEC-M1 with the revoke (D1) |
+| 2 no behaviour change beyond the session's fixes and the release check | MET | every other change is a test, a comment or an e2e key |
+| 3 verify on AC, the smoke | MET | final verify green with F75 in (on the retry); smoke green |
+
+## Gaps
+- The review fixes (f29b491b) were not re-reviewed: each has a test proven red then green (SEC1, SEC2, SEC3, Q3; Q4 by
+  SEC-M1's test).
+- Two flakes outside F74: the smoke's F12e wait (17.9 min run) and `topup-sheet.test.tsx`'s 5 s timeout under load.
+- N2's anchor is an added assertion (the server's 8500 → 7500), not a red-then-green proof.
+
+## What changed
+- Session: a sign-in from a tab with no session ends the login kept on the phone (revoke + its tabs told); a reload
+  refuses a login logged out elsewhere; the lost-answer retry and every resend are bounded by both clocks.
+- Release check: an https base on this machine is refused in a release build, however its address is written.
+- Tests: the tap latch's cap, one `longTimers()`, every e2e reads the app's session keys, N2's anchor, N4/Q2's closed
+  copy; wallet.ts's comment (N3).
+
+## Deviations from the design
+None (no screen).
+
+## Contract requests
+None.
+
+## Follow-ups
+- `/drop/live` at 289.82 kB and `/drop` at 289.60 kB: under 200 B left on both; the next root-bundle growth needs a trim.
+- `topup-sheet.test.tsx` "one key per tap…": its 5 s timeout under load (once here; give it more time or less work).
+- The smoke's F12e: its timeout assumes the seeded drop's deadline at its start; a long run outlives it.
 
