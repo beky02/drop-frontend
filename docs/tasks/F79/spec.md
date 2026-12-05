@@ -1,7 +1,7 @@
 ---
 id: F79
 title: "V3 sign-in: one bottom sheet over any page (phone and code, wrong code, new player with nickname and 18+), returning to what the player was doing; it replaces /welcome, /login, /login/code and /signup"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: []
 frames: ["V3 Sign in · start", "V3 Sign in · enter code", "V3 Sign in · wrong code", "V3 New player · nickname & 18+", "V3 Sign in · inside telebirr"]

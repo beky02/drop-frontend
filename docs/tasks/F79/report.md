@@ -1,5 +1,25 @@
 # F79 report: the V3 sign-in sheet
 
+## What changed
+- A sign-in sheet over any page (`?sheet=signin&step&reason&next`), lazy behind a tiny host in the app shell: start
+  (phone, or telebirr with its flag), code and nickname steps that keep A2–A4's calls, keys, waits and retries.
+- The number in full only in its field while typed; the server's tries only; no Telegram or voice code; the phone login
+  only with `flags.otpLogin`; a failed sheet chunk says offline instead of taking the app down.
+- `/welcome` (consent view kept), `/login`, `/login/code`, `/signup` send a guest to the sheet on Home with the same
+  `next`; the session gate does too; the Detail's guest Sign in opens it over the drop, on to its join sheet.
+- `next` through `safeNext` and never the sheet again; the gate checks paths alone (`route-paths.ts`), so the route
+  table left every first load (`/drop` and `/drop/live` 0.53 kB smaller).
+
+## Deviations from the design
+- The number masked on the code and nickname steps (D1; spec §4, §8); no Telegram, its divider or Call me (D2, the
+  owner's calls of 5 Dec); "Pay with telebirr" only while top-ups are on (D3, rule 12); the verified strip without
+  "verified with Telegram" (D4); Terms · Privacy under the 18+ tick (D5, F70b); the trust line's links on their own row
+  and the footer's links as 48 px rows (rule 10); the kit's PhoneField (no flag, a clear × for the tick); a wrong code
+  empties the boxes (A3's rule); the join line's "when" is the app's date line.
+
+## Contract requests
+None.
+
 ## Review brief
 - **What:** the sign-in sheet `?sheet=signin&step=start|code|nickname&reason=join|general&next=` over any page
   (`features/auth/sign-in-sheet.tsx`, its own dialog `components/sign-in-dialog.tsx`), lazy from a tiny host mounted by
@@ -26,9 +46,11 @@
 | build | PASS (live) | `pnpm build` |
 | size | PASS, all under 290 kB | `pnpm size` |
 | e2e (area) | PASS: auth 26; auth-stay, legal, acceptance, back, welcome, session, connection-room (sign-in parts) 118; route loops for the old pages 32 | `playwright test --project=static …` |
+| smoke | PASS on e46a4529 against drop-backend (seed-drop first): 40 passed, 3 skipped (the admin-token steps F54, F12e, F50); the sign-up and the sign-in run through the sheet | `DROP_PORT_BASE=4173 pnpm smoke` |
+| final verify | PASS on e46a4529 (main merged): miniapp 2,240 + api 1,759 unit, golden and i18n; e2e live 106, static 1,030, dev 2; none flaky | `pnpm verify` |
 
-Size-limit (gzipped first load), before → after: `/` 288.83 → 289.23 kB (+0.40, the host); `/drop` 289.60 → 288.97;
-`/drop/live` 289.82 → 289.19 (the route table left their first load). Largest others: `/me` 286.43, `/drop/wait`
+Size-limit (gzipped first load), main → final verify: `/` 288.83 → 289.32 kB (+0.49: the host, with its offline toast
+after review Q1); `/drop` 289.60 → 289.07; `/drop/live` 289.82 → 289.29 (the route table left their first load). Largest others: `/me` 286.43, `/drop/wait`
 283.86.
 
 ## Tests proven
@@ -50,7 +72,7 @@ Size-limit (gzipped first load), before → after: `/` 288.83 → 289.23 kB (+0.
 | 3 `next` refuses other origins, schemes and `//` | met | `sign-in-url.test.ts` "sheetNext (F79 AC 3)" (13 refusals, 4 keeps) |
 | 3 phone normalisation | met | `phone.test.ts` (kept: `0911…`, `911…`, `+251911…`, `251…`, spaces and dashes) |
 | 3 never a tries count the server didn't send | met | `code-step.test.tsx` "a wrong code without triesLeft…" (proven) |
-| 4 `pnpm verify` green; `/` grows only by the trigger; the smoke | pending | the final verify and the smoke run after the review fixes |
+| 4 `pnpm verify` green; `/` grows only by the trigger; the smoke | met | final verify PASS (Automated gate); `/` +0.49 kB, the host alone (the sheet is its own chunk); smoke 40 passed |
 
 ## Screens
 | Board | State | am | en | Matches? |
