@@ -1,7 +1,7 @@
 ---
 id: F78
 title: "V3 Home, part 2: the hero slides on the guest Home, picked on the client from today's reads, with the handoff's timing, loop, swipe, pause, reduced-motion and screen-reader rules"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F77] # merged 518bc1f4
 frames: ["V3 Guest home (hero slides)"]
