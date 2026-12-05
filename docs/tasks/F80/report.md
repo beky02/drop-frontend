@@ -33,10 +33,11 @@
 | build (live) | PASS | `pnpm build` |
 | size-limit | PASS, all routes under 290 kB. `/` **285.61** (main 285.73; first try with Next up in the first load: 290.17, so Next up moved into its own chunk); `/drop` 289.39 (+0.02); `/drop/live` 289.61 (+0.02); `/drop/wait` 285.36 (+0.39, the `home` keys); `/drops` 278.57; `/me` 286.84; `/me/drops` 280.39 | `pnpm size` |
 | area e2e | PASS: `home-signed-in.spec.ts` 10/10, `home.spec.ts` 40/40 after the fixes below | `playwright test --project=static e2e/home-signed-in.spec.ts e2e/home.spec.ts` |
-| `pnpm check` | run 1 FAIL in the i18n key check: am `home.greetMine` was `{mine, number}`, en a plural. Fixed (am a plural with only `other`, the approved words unchanged, as F77's `livePill`); key check OK, its test 23/23, greeting 6/6. Every unit suite passed in run 1 (mini-app 136 files) | `pnpm check`; `node scripts/check-i18n.mjs` |
+| `pnpm check` (lean gate) | run 1 FAIL in the i18n key check: am `home.greetMine` was `{mine, number}`, en a plural. Fixed (am a plural with only `other`, the approved words unchanged, as F77's `livePill`); key check OK, its test 23/23, greeting 6/6. Every unit suite passed in run 1 (mini-app 136 files) | `pnpm check`; `node scripts/check-i18n.mjs` |
 | more e2e | PASS: 147 (`api-calls`, `acceptance`, `back`, `me`, `my-drops`) | `playwright test --project=static …` |
 | final `pnpm verify`, run 1 (5fc8edeb, main merged in; under the lock) | FAIL in `pnpm check`: one unit test outside F80, `features/me/components/handle-sheet.test.tsx` "says what the rule rules out without a request…" timed out at 5 s under the full suite (mini-app 2,305 of 2,306 passed; every other package green). Alone: **27/27 passed**. F80 changes nothing in `features/me` | `pnpm verify`; `pnpm vitest run src/features/me/components/handle-sheet.test.tsx` |
-| the rest of verify (build, size, e2e live, static, dev) | (running, after lane A's lock) | the verify chain after `check` |
+| the rest of verify (5fc8edeb + docs; after lane A's lock, 700 s) | PASS: build, size (all under 290: `/` 285.60, `/drop` 289.39, `/drop/live` 289.61, `/me/drops` 280.35), e2e live **106 passed**, static **1,049 passed**, dev **2 passed** | the verify chain after `check` |
+| combined with F78 (main b4e40c77 merged in, 8874ff10; the `home` JSON merged key by key, no key changed on both sides) | PASS: `pnpm check` (mini-app 138 files, every package green, key check OK); build; size: `/` **286.45** (main with F78: 286.65), `/drop` 289.42, `/drop/live` 289.63, `/me` 286.87, `/drop/wait` 286.18; e2e static **158 passed** (`home`, `home-signed-in`, `home-hero`, `api-calls`, `acceptance`, `messages`) | `pnpm check`; `pnpm build && pnpm size && pnpm build:mock && playwright test --project=static …` |
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -44,7 +45,7 @@
 | 1 | PASS | `pick.test.ts` (13): each type, the order, none, `you` over the row, the window, joined unknown. `next-up.test.tsx` (5): outbid from the room with Bid back · `you.nextFeeSantim` and the spend line from `you`; outbid ⇄ leading on `you` messages with `mock.log` unchanged; claim above leading; overdue is no live step; one `sub`. `get-started.test.tsx`: 2 steps, 1 of 2 done. `greeting.test.tsx` (6) |
 | 2 | PASS | `e2e/home-signed-in.spec.ts` `home-signed-in-{outbid,leading,claim,waiting,first}-{en,am}`, each through `checkScreen()` |
 | 3 | PASS | `next-up.test.tsx` "follows only what Home followed before": the only `sub` is Galaxy's, once. `e2e/api-calls.spec.ts`: F75's per-endpoint budgets |
-| 4 | (at the end) | `pnpm verify` |
+| 4 | PASS | `pnpm verify` run 1: everything green except one Me unit test that timed out under the full suite (27/27 alone; outside F80); the rest of the chain green (live 106, static 1,049, dev 2); combined with F78: check, build, size and 158 e2e green; every route under 290 kB (`/` 286.45) |
 
 ## Tests proven
 Each was broken once (the test failed), then restored.
@@ -130,6 +131,15 @@ Not re-reviewed: the fixes above (one pass, the owner's "less testing"); each ha
 - A `you` that comes before any snapshot has no leader handle, so the strip says "Outbid" alone (`home.mOutbid`).
 - The probe's IntersectionObserver path is not unit-tested (jsdom has none: every mounted probe counts as near); the
   e2e runs exercise it in Chromium.
+
+## What changed
+- The signed-in Home's top, in V3's order: the greeting (time of day, what's live, what you're in), Next up (outbid,
+  claim, leading, waiting, join; no starter), Get started (2 steps), Your drops (small cards for the drops to come), then
+  F77's Starting soon and the winners.
+- Next up is picked on the phone from Home's existing reads and the room's `you` (kept through gaps), changes in place
+  with no request, shows only the server's numbers, and is its own chunk (`/` 286.45 kB with F78).
+- Bid back is a priced link to the live room; Join and Claim go to their own pages.
+- Copy: the handoff's lines, V2's where the words exist, and four lines the owner approved as drafted.
 
 ## Deviations from the design
 - "Don't show on Home" is under Get started (D12).
