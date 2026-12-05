@@ -41,13 +41,24 @@
 | size | PASS (the commit "load the writer when the store starts"): `/drop/live` **288.84 kB** (main 286.66, +2.18); `/drop` 289.52 (289.41); `/` 288.31 (288.19). The first run had `/drop` at 290.11 kB, 105 B over, with the writer in `lib/live.tsx`; it is now its own lazy module (D11) | `pnpm size` |
 | area e2e | PASS: api-calls-live, api-calls, live-room, wait-room, result, bid-log, connection-room. 179 passed; `wait-went-offline` (am, en) failed on the lazy writer's chunk, which loaded only with the `you` after the test went offline. Fixed: the store loads the writer when it starts, a failed load marks the numbers stale and the next write retries (`live-writer.test.ts`, proven). Re-run: wait-room + api-calls-live 37/37 | `pnpm exec playwright test … --project=static` |
 
+## Size after F75b (main 818127ab merged)
+- With main's F75b, `/drop` was 289.94 kB before F75. With F75 merged in, `/drop` measured **290.06 kB, 62 B over**, even
+  with the list-row patch already in the lazy chunk.
+- F71's `markDropChanged` (with the event window, the facts and the rows) and the read log's switch moved into the
+  writer's lazy chunk, which loads when the live store starts. If the chunk can't load, the drop is marked for its next
+  reader, as before F75.
+- Re-measured: `/drop` **289.55 kB** (main 289.94), `/drop/live` **289.77**, `/` 288.78, `/drop/wait` 284.44, `/drop/result`
+  281.94.
+- One lane B test changed (`my-drops.test.tsx`): with F75's row patch and F75b's "Active shows no ended row", a drop that
+  closes while My drops is open leaves Active at once. It fails with the row patch off.
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 the budgets, each red then green | PASS (4 of 5 red on main; (2) was already green) | `e2e/api-calls-live.spec.ts`: (1) the start `{}`, (2) 10 events `{}`, (3) the close: result 1 + latest bids 1 after the room's 3 s delay and nothing meanwhile, (4) a result again after 31 s `{}` and its bid log with no result read, (5) the closed drop reopened `{}`. Red on main d13eb4e2's build (the table under Tests proven). R8's 10-minute case: `drops.test.ts` "an ended drop reopened … even after 10 min" |
 | 2 money from a read here, a bid/join answer or a `you` | PASS | room unit "F75 D4: REST's money only once read on this page"; room-bid "a refused bid … reads the user's state once" and "a bid too late reads nothing"; the writer's tests (whole server values, only into cached data, newest wins); room-bid M1 (a 201's balance written, never the cached one) |
 | 3 tonight's flow replayed | PASS (AC 3 as the PM reworded it, 5 Dec) | (1), (2) and (3) in one run: the start 0 reads and 0 tickets, events 0, the close 1 private read + 1 token-less read after the delay |
-| 4 verify, smoke, size | size PASS (`/drop/live` 288.84 kB); verify and smoke at the end | `pnpm size`; final verify and smoke below |
+| 4 verify, smoke, size | PASS | the final verify below (green on the second e2e run); size `/drop` 289.55, `/drop/live` 289.77 kB; the smoke below |
 
 ## Tests proven
 Each new test fails with the behaviour it guards undone, and passes with it.
@@ -107,6 +118,22 @@ Each new test fails with the behaviour it guards undone, and passes with it.
 - [026: the close and the cancel without a REST read](../../contract-requests/026-close-and-cancel-without-reads.md)
   (proposed). Needs a drop-backend task; until then the close's one jittered read and the cancel's 10 s spread.
 
+## Final verify (main 818127ab merged, d628da95), under final-verify.lock, on AC
+- **Attempt 1, red, environment:** `caffeinate -i pnpm verify`.
+  - Passed: check (mini-app 126 test files, root 429 tests), build, size (no route over), and the live project (106).
+  - Static project: 1,029 passed, 15 failed, 2 flaky. The 15 failures were all of `connection-room.spec.ts`, retries
+    included: after a socket drop the room stayed "Reconnecting…". The 2 flaky were waiting-room reconnect cases in
+    `connection-screens.spec.ts`. For a stretch of the run, the fake live server took no reconnects.
+  - Alone, both specs passed 38/38, and `room 1` passed on its own.
+- **Attempt 2, the e2e projects that hadn't finished:** static **1,045 passed, 1 flaky**; dev **2 passed**.
+  - The flaky one is `live-room.spec.ts:142` live-joined-toast-en, F62's known race: a `sheet=join` URL after a live
+    join, at `e2e/live-room.ts:283`. It passed on retry.
+- Size in that build: `/drop` 289.55 kB, `/drop/live` 289.77 kB.
+
+## Smoke (local drop-backend): green
+`pnpm smoke` passed 43/43 (6.7 min). It ran under smoke.lock, on AC, with `DROP_PORT_BASE=4173` and two dev admin tokens,
+after `make seed-drop` and `make seed-drop MINUTES=36`.
+
 ## Review findings
 Six reviewers on d4fff3b2: spec FAIL (2 MAJOR, both the PM's call, since accepted), quality PASS, money FAIL (1 MAJOR,
 fixed), live-clock FAIL (1 MAJOR, fixed), contract PASS, security PASS. No BLOCKER or MAJOR open.
@@ -147,6 +174,8 @@ Notes:
   re-review.
 - The 10,000-player claim is shown by budgets in a mock build and the code paths, not by a load test (drop-backend's
   B-task, the review's item 8).
+- Flaky in the final verify: live-joined-toast-en (F62's known join race, for the PM's triage). The first run's
+  connection-room red didn't reproduce alone or in the full re-run.
 - The 20:14 bursts' page change is inferred from which screens make those reads. The live log has no page entries to
   prove it.
 
@@ -186,3 +215,34 @@ Why the live log shows nothing:
 
 Handed on: the 20:14:33.457 me/drops repeat, 0.5 s after the lists answered, is in lane B's files (My drops' overdue
 rule or the lists' `onSuccess`). Told to the PM for F75b. Follow-up: F62's log could note page changes.
+
+## What changed
+- **The live room makes no read when a drop goes live or per event.** REST for the user's state is read only when no
+  `you` comes, or after a refused bid but "too late". The drop, `/me` and `/config` are read on mount only without data.
+  Money shows only from a `you`, a bid answer, or REST read on the page.
+- **The close is spread.** The room holds its "Ended" state for a random 0–10 s, then the result makes one private read
+  and one token-less read. An ended drop's data is read once per session and kept for 60 min (AWARDED counts as final).
+- **One writer (`lib/user-numbers.ts`, a lazy chunk loaded when the store starts):**
+  - a `you`'s and a 201's numbers into the cached wallet and drop/me (whole values, newest seq wins, a read on its
+    way cancelled and read again for its screens);
+  - an event's facts into the drop's read and the lists' rows.
+  - It holds F71's `markDropChanged` too, which leaves every page's first load.
+- **A closed drop's snapshot reads nothing.** A cancel's reads spread over 10 s. The pending poll is jittered from the
+  start.
+- **`?readlog=1` read log**, lazy; **request 026** for the close and the cancel without a read;
+  **`e2e/api-calls-live.spec.ts`**, the five budgets.
+
+## Deviations from the design
+- D1 and D2 (the close): accepted by the PM on 5 Dec. No screen, state or copy changed. The room's existing "Ended" state
+  shows up to 10 s longer.
+
+## Follow-ups
+- L3: a refusal's REST read can't move a bar that holds a `you` (pre-existing; F06b "a fresh `you` after a 409").
+- Q3: one owner for "no `you` after a 201" (the room's wait vs the store's `noYou`).
+- M3 (phase 2): the top-up sheet's own room read when a `you` cancels it.
+- Phase 2: the room's wallet still reads on mount with `flags.topup` on (`topupRoomSantim`).
+- F62's live log could note page changes (the 20:14 bursts).
+- Request 026 to drop-backend (the PM relays it); once synced, render the close and the cancel with no read.
+- Re-review of the fixes made after the review (M1, L1, L2, M2, SEC1, the MINORs), the list-row patch, and the move of
+  `markDropChanged` into the lazy chunk.
+- The live-joined-toast race (flaky in en this time, am in F62).
