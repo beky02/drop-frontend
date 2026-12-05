@@ -26,7 +26,6 @@ What each part reads, and what's new: [`docs/tasks/F77/v3-map.md`](../tasks/F77/
   - kits;
   - polls;
   - launch mode;
-  - a guest's live clock;
   - Telegram.
 
   The card bell for drops you haven't joined and the voice code are out (the owner, 5 Dec 2026).
@@ -47,7 +46,7 @@ What each part reads, and what's new: [`docs/tasks/F77/v3-map.md`](../tasks/F77/
 | F80 | The signed-in Home's top: greeting, Next up, Get started, Your drops | A or B | F77; the owner's starter call | none |
 | F81 | The vote: "You pick the next prize" on both Homes (the owner: yes) | A or B | F77; drop-backend's polls (Q4) | yes |
 | F82 | Continue with Telegram in the sign-in sheet (the owner: yes) | B | F79; drop-backend's Telegram login (Q8) | yes |
-| later | Kits row and big cards (Q3), launch mode (Q6), a guest's live clock (Q1) | — | drop-backend tasks | yes |
+| later | Kits row and big cards (Q3), launch mode (Q6), the hero's receipt split (Q2) | — | drop-backend's small version | yes |
 
 **F76** (the socket's lifetime) runs in lane B after F79. It owns `live-slots.tsx`, which F77 only reads. Lane A runs
 F77 → F78 → F80.
@@ -59,10 +58,15 @@ F77 → F78 → F80.
 - **Telegram sign-in:** yes. It needs a drop-backend task (Q8: the bot, the contact check), then F82 adds it to F79's sheet.
 - **"Call me with the code" (voice):** removed. Q7 dropped.
 - **One account per phone number (V3-6):** yes, whatever the method.
-- **Not answered; the PM's defaults until the owner says otherwise:**
-  - the default language stays English (ADR-F08);
-  - the "every drop" money lines read `/config` `defaultDrop`;
-  - V3-1 to V3-5 take the handoff's suggested defaults.
-- **Guest live clock (Q1):** the owner asked what it means; it's explained to them. Until drop-backend answers, a guest's
-  live card shows LIVE and the count without a clock.
-- Analytics (FRONTEND §10) waits: the app has no analytics pipeline.
+- **Guest live clock (Q1):** "No clock for guests". A guest's hero and live cards show LIVE and the bidding count; the
+  clock appears once they sign in and join. Upcoming drops' "starts in" counters still tick, on `X-Server-Time`. No
+  guest socket.
+- **The "every drop" max lines:** "Keep it, default terms". The lines, including the winner slide's "nobody ever
+  spends more than ETB 168 on a drop", show `/config` `defaultDrop`'s maximum, and the owner keeps every public drop on
+  the default terms. Cards and the join sheet show each drop's own maximum (`DropSummary.maxSpendSantim` once it
+  syncs).
+- **The rest:** "Accept all".
+  - V3-1: hide player counts below 50.
+  - V3-3: hero winners from the last 7 days with a prize worth ≥ ETB 5,000.
+  - The default language stays English (ADR-F08).
+  - Analytics wait until there's somewhere to send them.
