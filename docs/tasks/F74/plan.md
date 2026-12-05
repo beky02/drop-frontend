@@ -42,7 +42,7 @@ None.
 - `scripts/api-mode.mjs`, `scripts/api-mode.test.mjs`: D4.
 - `apps/miniapp/src/features/join/pay-tap.test.ts`: D5.
 - `apps/miniapp/src/test/long-timers.ts` (+ `long-timers.test.ts`), `features/auth/{code,login}-screen.test.tsx`: D6.
-- `e2e/connection-room.spec.ts`, `e2e/live-backend.smoke.ts`: D7.
+- `e2e/connection-room.spec.ts`, `e2e/live-backend.smoke.ts`: D7; and (review Q1, outside `owns`, nobody's lane) `e2e/live-build.spec.ts`, `e2e/pages.lowend.ts`, `e2e/session.spec.ts`.
 - After F75b: `features/drop/detail-sheet-back.test.tsx`, `packages/api/src/queries/wallet.ts` (comment): D8.
 
 ## Acceptance criteria → tests

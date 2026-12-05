@@ -6,6 +6,7 @@ import type {} from "../apps/miniapp/src/lib/mocks";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
+import { SESSION_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 
 // F02b in a mock build (the static project serves one): inside the mock telebirr (F33a D3) the session signs in
 // through its bridge and survives a reload, a first-time user lands on /welcome, and the locale follows /me across
@@ -99,13 +100,16 @@ test.describe("session", () => {
   }) => {
     await page.goto("/me/wallet/");
     await logAfterMe(page);
-    const where = await page.evaluate(() => ({
-      session: JSON.parse(window.sessionStorage.getItem("drop.session") ?? "null"),
-      local: JSON.stringify({ ...window.localStorage }),
-      localKeys: Object.keys(window.localStorage),
-      cookie: document.cookie,
-      url: window.location.href,
-    }));
+    const where = await page.evaluate(
+      (key) => ({
+        session: JSON.parse(window.sessionStorage.getItem(key) ?? "null"),
+        local: JSON.stringify({ ...window.localStorage }),
+        localKeys: Object.keys(window.localStorage),
+        cookie: document.cookie,
+        url: window.location.href,
+      }),
+      SESSION_STORAGE_KEY,
+    );
     expect(where.session).toEqual({
       accessToken: expect.stringMatching(/^mock-access-/),
       refreshToken: expect.stringMatching(/^mock-refresh-/),
@@ -154,19 +158,22 @@ test.describe("session", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
     // The preference changes on the server (as a PATCH from Settings would); the next load follows it.
-    const status = await page.evaluate(async (base) => {
-      const { accessToken } = JSON.parse(window.sessionStorage.getItem("drop.session")!);
-      const response = await fetch(`${base}/me/preferences`, {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": crypto.randomUUID(),
-        },
-        body: JSON.stringify({ locale: "am" }),
-      });
-      return response.status;
-    }, MOCK_BASE_URL);
+    const status = await page.evaluate(
+      async ({ base, key }) => {
+        const { accessToken } = JSON.parse(window.sessionStorage.getItem(key)!);
+        const response = await fetch(`${base}/me/preferences`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": crypto.randomUUID(),
+          },
+          body: JSON.stringify({ locale: "am" }),
+        });
+        return response.status;
+      },
+      { base: MOCK_BASE_URL, key: SESSION_STORAGE_KEY },
+    );
     expect(status).toBe(200);
 
     await page.reload();

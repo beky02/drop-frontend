@@ -7,6 +7,7 @@ import { MOCK_BASE_URL } from "../packages/api/src/constants";
 import { defaultConfig } from "../packages/api/src/mocks/areas/config/fixtures";
 import { resolveRequest } from "../scripts/serve-static.mjs";
 import { ROUTES, isProtectedPath, titleFor, urlFor } from "./routes";
+import { SESSION_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 
 // The build that ships gets a browser run too: `pnpm verify` serves the live build to this project before it
 // builds mock for the rest of the e2e. Every route boots with no console error, no service worker, no mock
@@ -70,7 +71,10 @@ test.describe("live build", () => {
       expect(await page.evaluate(() => "__dropMocks" in window)).toBe(false);
       // Outside telebirr (no bridge) a live build signs nobody in, and never falls back to the mock (F02b).
       expect(await page.evaluate(() => "__dropTelebirr" in window)).toBe(false);
-      expect(await page.evaluate(() => window.sessionStorage.getItem("drop.session"))).toBeNull();
+      // The app's own key (F74, F12i review Q1): a renamed key can't pass this vacuously.
+      expect(
+        await page.evaluate((key) => window.sessionStorage.getItem(key), SESSION_STORAGE_KEY),
+      ).toBeNull();
       expect(apiRequests).toEqual([]);
       const registrations = await page.evaluate(
         async () => (await navigator.serviceWorker.getRegistrations()).length,

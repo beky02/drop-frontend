@@ -68,29 +68,40 @@ export const MOCK_MARKERS = [
 
 /** The contract's local server: the API base of a build that doesn't set NEXT_PUBLIC_API_BASE_URL (src/lib/api.ts). */
 export const LOCAL_API_BASE = "http://localhost:8000/v1";
+/**
+ * The plain-`http:` allow-list of a dev or smoke build (as deploy/nginx/render.mjs allows): narrow on purpose, the three
+ * names those builds use. A release build's refusal is wider (`isThisMachine`).
+ */
 const THIS_MACHINE = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**
- * Whether a parsed URL's hostname is this machine, however the base spelled it (F74, F12i SEC-M4): the URL parser already
- * writes `127.1`, `2130706433`, `0x7f000001` and `0177.0.0.1` as `127.0.0.1`, `[0:0:0:0:0:0:0:1]` as `[::1]`, and
- * `LOCALHOST.` as `localhost.`; what is left to name: `localhost` and `*.localhost` (a trailing dot too), all of 127/8,
- * `0.0.0.0`, `[::1]`, `[::]` and `[::ffff:127.x.y.z]` (written `[::ffff:7fxx:xxxx]`).
+ * Whether a parsed URL's hostname is this machine as a literal address or a standard name (F74, F12i SEC-M4, SEC3): the
+ * URL parser already writes `127.1`, `2130706433`, `0x7f000001` and `0177.0.0.1` as `127.0.0.1`, `[0:0:0:0:0:0:0:1]` as
+ * `[::1]`, and `LOCALHOST.` as `localhost.`; what is left to name: `localhost` and `*.localhost` (a trailing dot too), the
+ * hosts-file names `localhost.localdomain`, `ip6-localhost`, `ip6-loopback`; all of 127/8 and `0.0.0.0`; `[::1]`, `[::]`,
+ * `[::ffff:127.x.y.z]` and `[::ffff:0.0.0.0]` (written `[::ffff:7fxx:xxxx]`, `[::ffff:0:0]`), and the old IPv4-compatible
+ * `[::127.x.y.z]` (`[::7fxx:xxxx]`). A DNS name that resolves here can't be told at build time.
  */
 export function isThisMachine(hostname) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
   return (
     host === "localhost" ||
     host.endsWith(".localhost") ||
+    host === "localhost.localdomain" ||
+    host === "ip6-localhost" ||
+    host === "ip6-loopback" ||
     /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) ||
     host === "0.0.0.0" ||
     host === "[::1]" ||
     host === "[::]" ||
-    /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(host)
+    host === "[::ffff:0:0]" ||
+    /^\[::(ffff:)?7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(host)
   );
 }
 /**
- * This machine as a URL can spell it (F72, F56 review SEC4): `localhost` in any case and with a trailing dot, all of
- * 127/8, 0.0.0.0, `[::1]` and its long forms, and `[::ffff:127.x.y.z]`.
+ * This machine as a build's inlined output may spell it, for the scan of `out/` (F72, F56 review SEC4): `localhost` in any
+ * case and with a trailing dot, all of 127/8, 0.0.0.0, `[::1]` and its long forms, and `[::ffff:127.x.y.z]`. The release
+ * check on the configured base parses it and asks `isThisMachine`.
  */
 const LOOPBACK_HOST = String.raw`(?:localhost\.?|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[(?:0{0,4}:){2,7}0{0,3}1\]|\[::ffff:127(?:\.\d{1,3}){3}\])`;
 /**
@@ -103,7 +114,8 @@ const LOOPBACK_API_BASE = new RegExp(
 );
 
 /**
- * NEXT_PUBLIC_API_BASE_URL for a live build (F12e, F01d Q8/SEC4), checked before the build starts. `https:` anywhere;
+ * NEXT_PUBLIC_API_BASE_URL for a live build (F12e, F01d Q8/SEC4), checked before the build starts. `https:` anywhere
+ * but this machine in a release build (F74, `isThisMachine`);
  * plain `http:` only to this machine (a smoke or e2e run, as deploy/nginx/render.mjs allows). A release build
  * (`pnpm build:release`, DROP_RELEASE=1) must set it, and to `https:`: an unset base would ship pointing at localhost.
  * Returns the base the build will use; throws otherwise.

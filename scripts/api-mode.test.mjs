@@ -14,6 +14,7 @@ import {
   findMockCode,
   liveDevMarkers,
   LOCAL_API_BASE,
+  isThisMachine,
   resolveApiBase,
   resolveApiMode,
   resolveFakeLivePort,
@@ -420,6 +421,25 @@ describe("checkApiMode --release: what isn't this machine (F72, F56 review SEC4)
   });
 });
 
+describe("isThisMachine (F74, F12i SEC-M4, SEC3)", () => {
+  it("names this machine from a parsed hostname, never a host that only looks like it", () => {
+    for (const host of [
+      "localhost",
+      "a.b.localhost",
+      "127.0.0.9",
+      "0.0.0.0",
+      "[::1]",
+      "[::]",
+      "[::ffff:7f00:1]",
+    ]) {
+      expect(isThisMachine(host), host).toBe(true);
+    }
+    for (const host of ["localhost.example", "notlocalhost", "128.0.0.1", "[::2]", "api.drop.et"]) {
+      expect(isThisMachine(host), host).toBe(false);
+    }
+  });
+});
+
 describe("resolveApiBase (F12e, F01d Q8/SEC4)", () => {
   const LOCAL = "http://localhost:8000/v1";
   it("unset is the contract's local server, for a build on this machine", () => {
@@ -453,7 +473,7 @@ describe("resolveApiBase (F12e, F01d Q8/SEC4)", () => {
     expect(() => resolveApiBase(LOCAL, { release: true })).toThrow(/https:/);
   });
 
-  it("a release build refuses every spelling of this machine, https or not (F74, F12i SEC-M4)", () => {
+  it("a release build refuses an https base on this machine however its address is written; a dev build still takes one (F74, F12i SEC-M4, SEC3)", () => {
     for (const local of [
       "https://localhost/v1",
       "https://LOCALHOST./v1",
@@ -469,14 +489,25 @@ describe("resolveApiBase (F12e, F01d Q8/SEC4)", () => {
       "https://[0:0:0:0:0:0:0:1]/v1",
       "https://[::]/v1",
       "https://[::ffff:127.0.0.1]/v1",
+      "https://[::ffff:0.0.0.0]/v1",
+      "https://[::127.0.0.1]/v1",
+      "https://localhost.localdomain/v1",
+      "https://ip6-localhost/v1",
+      "https://ip6-loopback/v1",
     ]) {
       expect(() => resolveApiBase(local, { release: true }), local).toThrow(/this machine/);
     }
-    // Hosts that only look like it are fine.
+    // Only a release build: a dev or smoke build may use https to this machine.
+    for (const local of ["https://localhost/v1", "https://127.1/v1"]) {
+      expect(resolveApiBase(local, { release: false })).toBe(local);
+    }
+    // Hosts that only look like it are fine (a DNS name that resolves here can't be told at build time).
     for (const remote of [
       "https://localhost.drop.et/v1",
       "https://127.0.0.1.nip.io/v1",
       "https://api.drop.et/v1",
+      "https://[::2]/v1",
+      "https://[::ffff:8000:1]/v1",
     ]) {
       expect(resolveApiBase(remote, { release: true })).toBe(remote);
     }
