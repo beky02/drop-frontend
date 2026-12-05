@@ -341,12 +341,29 @@ describe("AppShell (F24b)", () => {
     expect(after).not.toBe(before);
   });
 
-  it("V3's guest Home (F77 D6): no shell header (Home draws the guest's own) and no bottom nav", async () => {
-    await open("/", { bridge: createTelebirrBridge(undefined) });
+  it("a settled guest on Home (F84): Home's own header, the BottomNav with Home current, padded clear of it, never removed while the session starts", async () => {
+    // Any nav taken out of the page between the first paint and the settled guest is the flash F84 forbids.
+    const removed: Node[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.removedNodes)
+          if (
+            node instanceof Element &&
+            (node.matches("[data-shell=nav]") || node.querySelector("[data-shell=nav]"))
+          )
+            removed.push(node);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    const { session } = await open("/", { bridge: createTelebirrBridge(undefined) });
     await screen.findByText("the page");
-    expect(header()).toHaveLength(0);
-    expect(nav()).toHaveLength(0);
-    expect(screen.getByText("the page").parentElement!.className).not.toContain(BOTTOM_NAV_SPACE);
+    expect(session.getSnapshot()).toMatchObject({ status: "anonymous" });
+    watch.disconnect();
+    expect(header()).toHaveLength(0); // the guest header is Home's own (F77)
+    expect(nav()).toHaveLength(1);
+    expect(within(nav()[0]!).getByRole("link", { current: "page" })).toHaveAccessibleName("Home");
+    expect(within(nav()[0]!).getByRole("link", { name: "Me" })).toHaveAttribute("href", "/me/");
+    expect(screen.getByText("the page").parentElement!.className).toContain(BOTTOM_NAV_SPACE);
+    expect(removed).toHaveLength(0);
   });
 
   it("signed out on another tab keeps today's header and the nav; signed in on Home, the nav and no guest chip", async () => {
