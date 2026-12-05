@@ -175,4 +175,18 @@ describe("the kit's big card (F83 AC 2, plan D3)", () => {
     );
     expect(live).toHaveTextContent("12 bidding");
   });
+
+  it("a free kit: Join · Free, never ETB 0, and its max is its ladder alone (review M3)", () => {
+    mount(kit({ entryFeeSantim: 0, maxSpendSantim: 15_800 }));
+    expect(screen.getAllByRole("link").map(label)).toContain("Join · Free");
+    expect(screen.getByText("Max spend ETB 158")).toBeInTheDocument();
+  });
+
+  it("no worth (null): no Prize worth label without its figure (review M2)", () => {
+    const card = mount(
+      kit({ product: { referencePriceSantim: null } as Schemas["DropSummary"]["product"] }),
+    );
+    expect(card).not.toHaveTextContent("Prize worth");
+    expect(within(card).getByText("3,410 players")).toBeInTheDocument();
+  });
 });

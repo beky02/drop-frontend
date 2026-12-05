@@ -578,7 +578,9 @@ describe("what the slides show (F78 scope 1–2, plan D4–D9)", () => {
     expect(text).not.toMatch(/30 bidding|30 people|12 players/);
     expect(within(track().children[3] as HTMLElement).getByText("Live now")).toBeInTheDocument();
     // The receipt keeps its money: only the count goes.
-    expect(within(track().children[1] as HTMLElement).getByText("ETB 10 entry + 5 bids")).toBeInTheDocument();
+    expect(
+      within(track().children[1] as HTMLElement).getByText("ETB 10 entry + 5 bids"),
+    ).toBeInTheDocument();
   });
 
   it("launch mode off: a live drop's small count shows (only a drop not started hides one)", () => {

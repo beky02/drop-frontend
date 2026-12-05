@@ -287,15 +287,7 @@ function KitStrip({ kit }: { kit: Drop }) {
   );
 }
 
-function MixSlide({
-  drop,
-  winner,
-  kit,
-}: {
-  drop: Drop;
-  winner: Winner | null;
-  kit: Drop | null;
-}) {
+function MixSlide({ drop, winner, kit }: { drop: Drop; winner: Winner | null; kit: Drop | null }) {
   const t = useT("home");
   const fee = useFeeLine(drop);
   return (

@@ -679,9 +679,35 @@ describe("Home's kits (F83)", () => {
   it("signed in, until lane B splits Starting soon (plan D8): a kit is a card there, as any drop; no row yet", async () => {
     const room = await openHome(addKit);
     await run(500);
-    expect(screen.getByRole("region", { name: /Starting soon/ })).toHaveTextContent("Game zone kit");
+    expect(screen.getByRole("region", { name: /Starting soon/ })).toHaveTextContent(
+      "Game zone kit",
+    );
     expect(screen.queryByRole("region", { name: /Start a business/ })).toBeNull();
     expect(room.mock.log.filter((entry) => entry.op === "GET /drops")).toHaveLength(2);
+  });
+
+  it("a kit on other terms than /config's defaultDrop: the sub-line's first sentence only (review M1)", async () => {
+    await openHome((mock) => {
+      addKit(mock);
+      mock.db.drops[KIT_ID]!.entryFeeSantim = 500;
+      mock.db.drops[KIT_ID]!.maxSpendSantim = 9_900;
+    }, asGuest);
+    await run(500);
+    const kits = screen.getByRole("region", { name: /Start a business/ });
+    expect(kits).toHaveTextContent("Win a whole kit to open a small business.");
+    expect(kits).not.toHaveTextContent("Same rules");
+    expect(within(kits).getByText("Max spend ETB 99")).toBeInTheDocument();
+  });
+
+  it("no /config answer: the sub-line's first sentence only, never a literal (review M3)", async () => {
+    await openHome((mock) => {
+      addKit(mock);
+      mock.handlers.unshift(mock.scenario("config:NETWORK"));
+    }, asGuest);
+    await run(5000);
+    const kits = screen.getByRole("region", { name: /Start a business/ });
+    expect(kits).toHaveTextContent("Win a whole kit to open a small business.");
+    expect(kits).not.toHaveTextContent("Same rules");
   });
 
   it("no kits: no Start a business section (FRONTEND §9)", async () => {
@@ -702,7 +728,11 @@ describe("a guest's clock (F83)", () => {
         const response = await answer(request);
         const path = new URL(request.url).pathname;
         // The server two hours ahead on the lists and winners; /config claims a day ahead (it must be ignored).
-        const skew = /\/(drops|winners)$/.test(path) ? SKEW : /\/config$/.test(path) ? 86_400_000 : 0;
+        const skew = /\/(drops|winners)$/.test(path)
+          ? SKEW
+          : /\/config$/.test(path)
+            ? 86_400_000
+            : 0;
         if (skew === 0) return response;
         const headers = new Headers(response.headers);
         headers.set("X-Server-Time", String(Date.now() + skew));

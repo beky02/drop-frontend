@@ -350,8 +350,24 @@ function addKits(count: number) {
   const db = window.__dropMocks!.db;
   const template = Object.values(db.drops).find((drop) => drop.status === "SCHEDULED")!;
   const kits = [
-    { name: "Game zone kit", category: "GAMING", items: [[2, "Smart TV"], [2, "PS5"], [4, "Controller"]] },
-    { name: "Barber shop kit", category: "BARBER", items: [[2, "Barber chair"], [3, "Clipper set"], [1, "Mirror wall"]] },
+    {
+      name: "Game zone kit",
+      category: "GAMING",
+      items: [
+        [2, "Smart TV"],
+        [2, "PS5"],
+        [4, "Controller"],
+      ],
+    },
+    {
+      name: "Barber shop kit",
+      category: "BARBER",
+      items: [
+        [2, "Barber chair"],
+        [3, "Clipper set"],
+        [1, "Mirror wall"],
+      ],
+    },
   ] as const;
   kits.slice(0, count).forEach((kit, i) => {
     const id = `00000000-0000-4000-8000-0000000c0de${i + 1}`;

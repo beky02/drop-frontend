@@ -116,7 +116,11 @@ describe("pickSlides (F78 AC2)", () => {
   it("nothing live: winner, poster, kit; a live kit is the next one; an ended kit isn't", () => {
     const ended = kitDrop({ status: "CLOSED" });
     const running = kitDrop({ status: "LIVE", startAt: new Date(NOW - DAY).toISOString() });
-    const slides = pickSlides({ kits: [ended, kitDrop(), running], winners: [winner()], nowMs: NOW });
+    const slides = pickSlides({
+      kits: [ended, kitDrop(), running],
+      winners: [winner()],
+      nowMs: NOW,
+    });
     expect(kinds(slides)).toEqual(["winner", "poster", "kit"]);
     expect(slides[2]).toEqual({ kind: "kit", kit: running });
     expect(nextKit([ended])).toBeNull();

@@ -129,7 +129,13 @@ export function KitCard({
       : card("players", { count })
     : null;
   const prize = drop.product.referencePriceSantim ?? null;
-  const state = running ? (joined ? "live-joined" : "live") : joined ? "upcoming-joined" : "upcoming";
+  const state = running
+    ? joined
+      ? "live-joined"
+      : "live"
+    : joined
+      ? "upcoming-joined"
+      : "upcoming";
   return (
     <div className="shrink-0" style={AT.card}>
       <CardBox labelledBy={nameId} state={state} className="flex h-full flex-col">
@@ -163,12 +169,22 @@ export function KitCard({
             </ShellLink>
           </h3>
           <ItemChips drop={drop} />
-          <div className="mt-s-4 rounded-box bg-paper px-s-6 py-s-4" style={AT.prize}>
-            <div>
-              <p className="text-micro text-text-3">{t("kits.prize")}</p>
-              {prize !== null ? <Prize santim={prize} className="text-v2-title" /> : null}
-            </div>
-            <div className="flex min-w-0 flex-col justify-center gap-s-1 border-l border-line pl-s-5 text-caption text-text-2">
+          <div
+            className="mt-s-4 rounded-box bg-paper px-s-6 py-s-4"
+            style={prize === null ? undefined : AT.prize}
+          >
+            {/* "Prize worth" only with its figure: a null worth (the contract allows it) leaves the column out. */}
+            {prize !== null ? (
+              <div>
+                <p className="text-micro text-text-3">{t("kits.prize")}</p>
+                <Prize santim={prize} className="text-v2-title" />
+              </div>
+            ) : null}
+            <div
+              className={`flex min-w-0 flex-col justify-center gap-s-1 text-caption text-text-2 ${
+                prize === null ? "" : "border-l border-line pl-s-5"
+              }`}
+            >
               {players ? (
                 <span className="flex items-center gap-s-2 font-bold text-text">
                   <UsersIcon className="size-3.5 shrink-0" />

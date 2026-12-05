@@ -65,7 +65,9 @@ describe("GET /drops pages (mock, F25b)", () => {
 
   it("kind=kit lists only kits, kind=product the rest, no kind every drop; cursors keep their kind (0.13.41)", async () => {
     addUpcoming(30);
-    const kitId = Object.keys(mock.db.drops).find((id) => id.startsWith("00000000-0000-4000-8000-9"))!;
+    const kitId = Object.keys(mock.db.drops).find((id) =>
+      id.startsWith("00000000-0000-4000-8000-9"),
+    )!;
     mock.db.drops[kitId]!.product = {
       ...mock.db.drops[kitId]!.product,
       kind: "KIT",
@@ -74,7 +76,9 @@ describe("GET /drops pages (mock, F25b)", () => {
         { qty: 2, name: "PS5" },
       ],
     };
-    const kits = await api.GET("/drops", { params: { query: { status: "upcoming", kind: "kit" } } });
+    const kits = await api.GET("/drops", {
+      params: { query: { status: "upcoming", kind: "kit" } },
+    });
     expect(kits.data!.items.map((item) => item.id)).toEqual([kitId]);
     expect(kits.data!.items[0]!.product.items).toHaveLength(2);
     const products = await api.GET("/drops", {
@@ -87,7 +91,9 @@ describe("GET /drops pages (mock, F25b)", () => {
     });
     expect(crossed.response.status).toBe(422);
     const kept = await api.GET("/drops", {
-      params: { query: { status: "upcoming", kind: "product", cursor: products.data!.nextCursor! } },
+      params: {
+        query: { status: "upcoming", kind: "product", cursor: products.data!.nextCursor! },
+      },
     });
     expect(kept.response.status).toBe(200);
     expect(kept.data!.items.some((item) => item.id === kitId)).toBe(false);
