@@ -5,7 +5,8 @@
 // carries only what shows first. Only parts no other page loads go lazy here: a lazy chunk sharing a module with
 // another route's first load makes the bundler split that route's chunks (the winners' avatar and mask did, with the
 // live room's).
-import { lazy, Suspense } from "react";
+import { lazy } from "react";
+import { LazyPart } from "./lazy-part";
 import type { FinalCardProps } from "./final-card";
 
 const GuestLowerParts = lazy(() =>
@@ -15,8 +16,8 @@ const GuestLowerParts = lazy(() =>
 /** The guest's final card and footer, once their chunk is in. */
 export function LazyGuestLower(props: FinalCardProps) {
   return (
-    <Suspense fallback={null}>
+    <LazyPart>
       <GuestLowerParts {...props} />
-    </Suspense>
+    </LazyPart>
   );
 }

@@ -60,7 +60,7 @@ function TicksRow({ api }: { api: HomeDeps["api"] }) {
     t("tick3"),
   ];
   return (
-    <ul className="flex flex-wrap justify-center gap-s-3 text-body-s text-text-3">
+    <ul className="flex flex-wrap justify-center gap-x-s-2 gap-y-s-1 text-caption text-text-3">
       {ticks.map((tick) => (
         <li key={tick} className="inline-flex items-center gap-s-1">
           <CheckIcon className="size-4 text-link" />

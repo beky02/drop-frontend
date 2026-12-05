@@ -9,7 +9,10 @@ export const UserPlusIcon = /*#__PURE__*/ lineIcon(
     <path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" />
   </>,
 );
-export const PlayIcon = /*#__PURE__*/ lineIcon("PlayIcon", <path d="M7 5v14l11-7z" />);
+export const PlayIcon = /*#__PURE__*/ lineIcon(
+  "PlayIcon",
+  <path d="M7 5v14l11-7z" fill="currentColor" />,
+);
 export const UsersIcon = /*#__PURE__*/ lineIcon(
   "UsersIcon",
   <>
@@ -19,7 +22,7 @@ export const UsersIcon = /*#__PURE__*/ lineIcon(
 );
 export const SparkleIcon = /*#__PURE__*/ lineIcon(
   "SparkleIcon",
-  <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.5 6.5l2 2M15.5 15.5l2 2M6.5 17.5l2-2M15.5 8.5l2-2" />,
+  <path d="M12 3l1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9z" />,
 );
 export const KeyOffIcon = /*#__PURE__*/ lineIcon(
   "KeyOffIcon",

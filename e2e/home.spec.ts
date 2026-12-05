@@ -265,6 +265,46 @@ for (const locale of LOCALES) {
   });
 }
 
+// F77: V3's upcoming joined short card (the signed-in board's Starting soon: "✓ You're in", "You're in · waiting room"),
+// the live drop taken out and the LG TV joined while the lists' reads are held.
+for (const locale of LOCALES) {
+  test.describe(`V3 Home's joined upcoming card in ${locale} (F77)`, () => {
+    test.use(screenUse(locale));
+    test(`home-soon-joined-${locale}`, async ({ page, request }, testInfo) => {
+      const copy = MESSAGES[locale];
+      await liveLobby(page, request, testInfo);
+      await presetLocale(page, locale);
+      const held = await holdRequests(page, "/drops");
+      await page.goto("/");
+      await held.held();
+      await page.evaluate((ids) => {
+        const db = window.__dropMocks!.db;
+        for (const [id, drop] of Object.entries(db.drops)) {
+          if (drop.status === "LIVE" || drop.status === "PAUSED") delete db.drops[id];
+        }
+        const tv = db.drops[ids.lgTv]!;
+        db.myDrops[ids.lgTv] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: tv.entryFeeSantim,
+          bidsUsed: 0,
+          spentSantim: tv.entryFeeSantim,
+        };
+      }, FIXTURE_IDS);
+      await held.release();
+      const card = page.locator('[data-card="upcoming-joined"]').first();
+      await expect(card).toBeVisible({ timeout: 15_000 });
+      await expect(card.getByRole("link", { name: copy.dropCard.inSoon })).toBeVisible();
+      // Just under the sticky header with its heading in view: nothing left half under the header (axe's target-size).
+      await card.evaluate((el) => {
+        const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
+        window.scrollBy(0, el.getBoundingClientRect().top - header.bottom - 64);
+      });
+      await settled(page, locale);
+      await checkScreen(page, testInfo, { name: "home-soon-joined", locale });
+    });
+  });
+}
+
 test("AC5: a live card's clock matches deadlineAt − serverNow within 1 s with the phone 5 minutes fast", async ({
   page,
   request,
@@ -324,7 +364,8 @@ async function reachGuest(page: Page, locale: Locale, state: GuestState) {
     await first.scrollIntoViewIfNeeded();
   }
   if (state === "guest-lower") {
-    await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+    // Home's footer sits in <main> (no contentinfo landmark there), loaded in its own chunk.
+    await page.locator("main footer").scrollIntoViewIfNeeded();
   }
   await settled(page, locale, true);
   // No bottom nav for a guest on Home (D6).
@@ -350,15 +391,18 @@ test("F77 AC4: a guest's Join → sign-in → back to that drop's join sheet", a
   await page.goto("/");
   const list = page.getByRole("region", { name: new RegExp(`^${copy.home.liveUp}`) });
   const lg = list.getByRole("article").filter({ hasText: 'LG 55" TV' });
-  await lg.getByRole("link", { name: /^Join · ETB/ }).click();
+  // That drop's own code (review S8): the way back is to the card tapped, not any drop's join.
+  const detail = await lg.getByRole("link", { name: 'LG 55" TV' }).getAttribute("href");
+  const code = new URL(detail!, "https://drop.invalid").searchParams.get("code")!;
+  await lg.getByRole("link", { name: "Join · ETB 10" }).click();
   await expect(page).toHaveURL(
-    /\/welcome\/\?next=%2Fdrop%2F%3Fcode%3DDR-[0-9A-Z]{5}%26sheet%3Djoin$/,
+    new RegExp(`/welcome/\\?next=%2Fdrop%2F%3Fcode%3D${code}%26sheet%3Djoin$`),
   );
   await page.getByRole("link", { name: copy.auth.phone }).click();
   await page.getByRole("textbox", { name: copy.auth.phLabel }).fill("912345142");
   await page.getByRole("button", { name: copy.auth.send }).click();
   await expect(page).toHaveURL(/\/login\/code\/\?next=/);
   await page.getByRole("textbox").fill("123456");
-  await expect(page).toHaveURL(/\/drop\/\?code=DR-[0-9A-Z]{5}&sheet=join$/);
+  await expect(page).toHaveURL(new RegExp(`/drop/\\?code=${code}&sheet=join$`));
   await expect(page.getByRole("dialog", { name: "Join this drop" })).toBeVisible();
 });

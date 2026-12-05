@@ -48,7 +48,9 @@ export function FinalCard({ live }: FinalCardProps) {
         {t("tag")}
       </span>
       <h2 id={id} className="relative mt-s-5 text-h1 text-text">
-        {t("finalA")} <span style={HL_MINT}>{t("finalB")}</span>
+        {t("finalA")}
+        <br />
+        <span style={HL_MINT}>{t("finalB")}</span>
       </h2>
       <ul className="relative mt-s-7 grid grid-cols-2 gap-s-5">
         <Feature icon={<KeyOffIcon />} title={t("f2")} sub={t("f2s")} />

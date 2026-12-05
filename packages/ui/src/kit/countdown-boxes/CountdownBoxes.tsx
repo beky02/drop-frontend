@@ -27,6 +27,7 @@ const NO_DIGITS = NO_TIME.split(":")[1]!;
  * 30 sec") whose ticks are never announced (TDD §9); the boxes are hidden from screen readers so the time isn't read
  * twice. Units at caption size (13 px), not the board's 12: they are Amharic words too.
  */
+// V3's Home cards use CounterBoxes instead (always 3 boxes, F77).
 export function CountdownBoxes({ remainingMs }: CountdownBoxesProps) {
   const parts = remainingMs === null ? null : countdownParts(remainingMs);
   return <Face days={parts?.days ?? 0} clock={parts?.clock ?? null} />;

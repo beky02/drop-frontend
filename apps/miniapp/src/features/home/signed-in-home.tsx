@@ -3,8 +3,9 @@
 // The signed-in Home until F80 (F77): Get started on a first visit, Your drops, "Starting soon" with V3's cards, and the
 // winners. Get started is its own chunk, loaded only on a first visit (the route's 290 kB gate).
 import { useT } from "@drop/i18n";
-import { lazy, Suspense } from "react";
+import { lazy } from "react";
 import { HomeDropList, type DropList } from "./drop-list";
+import { LazyPart } from "./lazy-part";
 import { useShowsGetStarted } from "./shows-get-started";
 import type { HomeDeps } from "./home-data";
 import { WinnersStrip } from "./winners-strip";
@@ -30,9 +31,9 @@ export function SignedInHome({
   return (
     <>
       {firstVisit ? (
-        <Suspense fallback={null}>
+        <LazyPart>
           <GetStarted {...deps} />
-        </Suspense>
+        </LazyPart>
       ) : null}
       <YourDrops {...deps} />
       <HomeDropList

@@ -90,7 +90,7 @@ describe("Home, signed in (F26a; V3 F77)", () => {
     expect(screen.queryByRole("region", { name: /^Live now/ })).toBeNull();
     const soon = screen.getByRole("region", { name: /Starting soon/ });
     const cards = within(soon).getAllByRole("article");
-    expect(cards.length).toBeLessThanOrEqual(HOME_CARDS);
+    expect(cards).toHaveLength(2); // the mock's two drops still to play: the live one, then the upcoming one
     expect(cards[0]).toHaveTextContent("Galaxy A17"); // the live drop, as the short card
     expect(cards[0]).toHaveAttribute("data-card", "live-joined");
     expect(screen.getByRole("link", { name: /^See all \d+ drops$/ })).toHaveAttribute(
@@ -310,10 +310,13 @@ describe("Home, guest (V3, F77)", () => {
     expect(within(list).getAllByRole("article").length).toBeLessThanOrEqual(HOME_CARDS);
     expect(screen.getByRole("region", { name: "They tapped last" })).toBeInTheDocument();
     const final = screen.getByRole("region", { name: /Ready for/ });
-    expect(final).toHaveTextContent(/1 drop live now · [\d,]+ bidding/);
+    // The live list's own count, the one the guest's live card shows (one drop live in the mock).
+    const live = within(list).getAllByRole("article")[0]!;
+    const bidding = within(live).getByText(/^[\d,]+ bidding$/).textContent!;
+    expect(final).toHaveTextContent(`1 drop live now · ${bidding}`);
     // D7: no sign-in method phase 1 doesn't offer.
     expect(final).not.toHaveTextContent(/Telegram|telebirr or/);
-    expect(screen.getByRole("contentinfo")).toHaveTextContent(
+    expect(document.querySelector("main footer")).toHaveTextContent(
       "18+ only. DROP never asks for your telebirr PIN.",
     );
     expect(screen.queryByRole("region", { name: /Starting soon/ })).toBeNull();
@@ -349,7 +352,7 @@ describe("Home, guest (V3, F77)", () => {
     await openHome(undefined, asGuest);
     const list = screen.getByRole("region", { name: /Live & coming up/ });
     const live = within(list).getAllByRole("article")[0]!;
-    const join = within(live).getByRole("link", { name: /^Join live · ETB/ });
+    const join = within(live).getByRole("link", { name: "Join live · ETB 10" });
     expect(join.getAttribute("href")).toMatch(/^\/welcome\/\?next=/);
     const next = new URL(join.getAttribute("href")!, "https://x").searchParams.get("next")!;
     expect(next).toMatch(/^\/drop\/\?code=DR-[0-9A-Z]{5}&sheet=join$/);
@@ -358,13 +361,25 @@ describe("Home, guest (V3, F77)", () => {
     );
   });
 
+  it("a guest's free drop: Join · Free on the soft button, never ETB 0", async () => {
+    await openHome((mock) => {
+      mock.db.drops[FIXTURE_IDS.lgTv]!.entryFeeSantim = 0;
+    }, asGuest);
+    const lg = within(screen.getByRole("region", { name: /Live & coming up/ }))
+      .getAllByRole("article")
+      .find((card) => card.textContent?.includes("LG"))!;
+    const join = within(lg).getByRole("link", { name: "Join · Free" });
+    expect(join).toHaveClass("bg-mint-soft");
+    expect(lg.textContent).not.toContain("ETB 0");
+  });
+
   it("a guest's live card: the LIVE pill and the count, no clock (no ticket, B21a; D9)", async () => {
     await openHome(undefined, asGuest);
     const live = within(screen.getByRole("region", { name: /Live & coming up/ })).getAllByRole(
       "article",
     )[0]!;
     expect(live).toHaveAttribute("data-card", "live");
-    expect(live).toHaveTextContent(/[\d,]+ bidding·Live now/);
+    expect(live).toHaveTextContent("1,284 bidding·Live now"); // the list's count (no lobby for a guest)
     expect(live).not.toHaveTextContent("Live clock");
     expect(live.querySelector("[data-digits]")).toBeNull();
   });
@@ -473,6 +488,52 @@ describe("Home cards (V3, F77)", () => {
     expect(within(live!).queryByRole("link", { name: /Join|Back/ })).toBeNull();
   });
 
+  it("ended, then the socket goes silent: still Drop ended · result coming, never a priced Join again (review L2)", async () => {
+    fake = createFakeLive();
+    const story = liveStory({
+      dropId: FIXTURE_IDS.galaxy,
+      startedAtMs: fake.serverNow() - 2200_000,
+    });
+    serve(fake, FIXTURE_IDS.galaxy, [
+      story.lobby(100, 2200, { deadlineAt: new Date(fake.serverNow() - 1000).toISOString() }),
+    ]);
+    await openHome(notJoined);
+    expect(cardsIn(/Starting soon/)[0]).toHaveAttribute("data-card", "ended");
+    act(() => {
+      fake.silence();
+      fake.refuse(120_000); // and no new connection: the card keeps its last clock, stale
+    });
+    await run(20_000);
+    const [live] = cardsIn(/Starting soon/);
+    expect(live!.querySelector("[data-digits][data-stale]")).not.toBeNull(); // the socket did go quiet
+    expect(live).toHaveAttribute("data-card", "ended");
+    expect(live).toHaveTextContent("Drop ended · result coming");
+    expect(within(live!).queryByRole("link", { name: /Join|Back/ })).toBeNull();
+  });
+
+  it("a drop in both lists (just started: a fresh live list, a cached upcoming one) is one card, counted once (review L1)", async () => {
+    const room = await openHome();
+    const before = screen.getByRole("link", { name: /^See all \d+ drops$/ }).textContent;
+    act(() =>
+      room.client.setQueryData(
+        queryKeys.drops("upcoming"),
+        (page: { items: { id: string; status: string }[] } | undefined) => {
+          const galaxy = room.client
+            .getQueryData<{ items: { id: string; status: string }[] }>(queryKeys.drops("live"))!
+            .items.find((d) => d.id === FIXTURE_IDS.galaxy)!;
+          return page && { ...page, items: [{ ...galaxy, status: "SCHEDULED" }, ...page.items] };
+        },
+      ),
+    );
+    await run(100);
+    const galaxies = cardsIn(/Starting soon/).filter((card) =>
+      card.textContent?.includes("Galaxy A17"),
+    );
+    expect(galaxies).toHaveLength(1);
+    expect(galaxies[0]!.querySelector("[data-status='live']")).not.toBeNull();
+    expect(screen.getByRole("link", { name: /^See all \d+ drops$/ }).textContent).toBe(before);
+  });
+
   it("the counter: hrs · min · sec on the server's clock (a phone 5 minutes slow), ticking each second", async () => {
     fake = createFakeLive({ serverOffsetMs: 5 * 60_000 });
     const story = liveStory({
@@ -534,6 +595,9 @@ describe("Home cards (V3, F77)", () => {
     expect(lg().querySelector("[data-status='live']")).toBeNull();
     expect(lg().querySelector("[data-status='upcoming']")).not.toBeNull();
     expect(lg()).not.toHaveTextContent("Live now");
+    // The upcoming bar at its end, never a live clock (review S2).
+    expect(lg()).not.toHaveTextContent("Live clock");
+    expect(lg().querySelector("[role='timer']")).toHaveAccessibleName("0 hrs 0 min 0 sec");
   });
 
   it("at 0 a guest's card stays upcoming until its row says LIVE (no socket to hear it from)", async () => {
@@ -541,8 +605,7 @@ describe("Home cards (V3, F77)", () => {
       noLiveDrops(mock);
       mock.db.drops[FIXTURE_IDS.lgTv]!.startAt = new Date(Date.now() + 3000).toISOString();
     }, asGuest);
-    const lg = () =>
-      cardsIn(/Live & coming up/).find((card) => card.textContent?.includes("LG"))!;
+    const lg = () => cardsIn(/Live & coming up/).find((card) => card.textContent?.includes("LG"))!;
     await run(3500);
     expect(lg()).toHaveAttribute("data-card", "upcoming");
     expect(lg().querySelector("[data-status='live']")).toBeNull();

@@ -13,6 +13,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { useId } from "react";
 import { GenericError } from "../../components/generic-error";
 import { stillToPlay } from "../drops/ended-statuses";
+import { merged } from "../drops/drops-filter";
 import { listSettled } from "../drops/live-clock";
 import { HomeCard } from "./home-card";
 import { SectionHeader } from "./section-header";
@@ -87,7 +88,10 @@ export function HomeDropList({
       </div>
     );
   }
-  const shown = [...liveDrops, ...soonDrops].slice(0, HOME_CARDS);
+  // Each drop once: a drop that just started can be in a fresh live list and a cached upcoming one; the live copy wins
+  // (review L1, Drops' rule).
+  const all = merged(liveDrops, soonDrops);
+  const shown = all.slice(0, HOME_CARDS);
   const liveSettled = listSettled(live);
   const soonSettled = listSettled(upcoming);
   return (
@@ -101,14 +105,14 @@ export function HomeDropList({
               shape={i === 0 ? "short" : "row"}
               guest={guest}
               priority={i === 0}
-              listSettled={i < liveDrops.length ? liveSettled : soonSettled}
+              listSettled={liveDrops.includes(drop) ? liveSettled : soonSettled}
             />
           </li>
         ))}
       </ul>
       <div className="mt-s-5">
         <Button variant="secondary" href="/drops/">
-          {t("allDrops", { count: liveDrops.length + soonDrops.length })}
+          {t("allDrops", { count: all.length })}
         </Button>
       </div>
     </section>

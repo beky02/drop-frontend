@@ -30,7 +30,10 @@ export function SmallCard({
       <div className="flex min-w-0 flex-col">
         <span className="text-caption font-semibold text-text-3">{when}</span>
         <h3 id={nameId} className="truncate text-v2-body font-bold text-text">
-          <ShellLink href={href} className="rounded-xs py-3.5 focus-ring after:absolute after:inset-0">
+          <ShellLink
+            href={href}
+            className="rounded-xs py-3.5 focus-ring after:absolute after:inset-0"
+          >
             {name}
           </ShellLink>
         </h3>

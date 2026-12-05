@@ -11,6 +11,8 @@ type Unit = "unitDays" | "unitHrs" | "unitMin" | "unitSec";
 const NO_DIGITS = NO_TIME.split(":")[1]!;
 
 /**
+ * Not V2's CountdownBoxes (Detail and Drops: up to 4 boxes, uppercase units, colons between).
+ *
  * V3's counter on the Home cards (docs/drop-handoff-v3/FRONTEND.md §5.4; F77): 3 boxes, days · hrs · min while a day or
  * more is left, else hrs · min · sec, two digits each. Display only: the card passes `remainingMs` from the one ticker
  * on the server's clock (core-ts `remainingMs` with the pong offset), and core-ts's `countdownParts` splits it (rounded
@@ -22,7 +24,7 @@ export function CounterBoxes({ remainingMs }: { remainingMs: number | null }) {
   return <Face days={parts?.days ?? 0} clock={parts?.clock ?? null} />;
 }
 
-/** Memoised on the parts: a days counter changes once a minute, so most ticks touch nothing. */
+/** Memoised on the parts: the shared ticker runs four times a second, so three of every four ticks touch nothing. */
 const Face = memo(function Face({ days, clock }: { days: number; clock: string | null }) {
   const t = useT("common");
   // countdownParts's clock is `m:ss` under an hour, `h:mm:ss` from an hour or with days: cut at its colons.

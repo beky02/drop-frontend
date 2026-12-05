@@ -7,7 +7,8 @@ import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { holdRequests, openScreen } from "../../test/screen";
-import { GetStarted, useShowsGetStarted } from "./get-started";
+import { GetStarted } from "./get-started";
+import { useShowsGetStarted } from "./shows-get-started";
 import type { HomeDeps } from "./home-data";
 import { useHomeUi } from "./home-ui";
 

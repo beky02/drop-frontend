@@ -65,27 +65,22 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
       </span>
       <span className="flex flex-col p-s-5">
         <span className="truncate text-v2-body font-bold">{winner.productName}</span>
-        {/* The winner's spend beside what the prize was worth; the foot keeps the full width for the mask (D4). */}
-        <span className="mt-0.5 flex items-center justify-between gap-s-3">
-          {/* Wraps, never cut: it carries an amount (the amount itself kept on one line). */}
-          <span className="min-w-0 text-caption text-text-3">
-            {winner.referencePriceSantim !== null
-              ? `${common("prizeWorth")} ${etb(winner.referencePriceSantim).replace(/ /g, "\u00a0")}`
-              : null}
+        {/* What the prize was worth, whole: wraps, never cut (the amount itself kept on one line). */}
+        {winner.referencePriceSantim !== null ? (
+          <span className="mt-0.5 text-caption text-text-3">
+            {`${common("prizeWorth")} ${etb(winner.referencePriceSantim).replace(/ /g, "\u00a0")}`}
+          </span>
+        ) : null}
+        {/* The winner, then what they spent at the row's end (V3's board); the mask line wraps rather than cut. */}
+        <span className="mt-s-4 flex items-center gap-s-3 border-t border-line-soft pt-s-4">
+          <Avatar nickname={winner.winnerHandle} size="md" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-body-s font-bold">{winner.winnerHandle}</span>
+            <MaskedPhone phoneMask={winner.winnerPhoneMask} className="text-micro text-text-3" />
           </span>
           <span className="inline-flex h-6.5 shrink-0 items-center gap-1.25 rounded-pill bg-yellow-tint px-2.5 text-micro font-bold text-yellow-text">
             <CrownIcon />
             <span className="sr-only">{t("wonFor")}</span> {etb(winner.winnerSpentSantim)}
-          </span>
-        </span>
-        <span className="mt-s-4 flex items-center gap-s-4 border-t border-line-soft pt-s-4">
-          <Avatar nickname={winner.winnerHandle} size="md" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-body-s font-bold">{winner.winnerHandle}</span>
-            <MaskedPhone
-              phoneMask={winner.winnerPhoneMask}
-              className="truncate text-micro text-text-3"
-            />
           </span>
         </span>
       </span>

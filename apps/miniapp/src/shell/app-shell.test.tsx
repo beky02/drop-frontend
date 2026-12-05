@@ -357,6 +357,8 @@ describe("AppShell (F24b)", () => {
     await open("/");
     expect(nav()).toHaveLength(1);
     expect(header()).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Language/ })).toBeNull();
   });
 
   it("the tab routes' page is padded clear of the floating nav; other routes are not", async () => {

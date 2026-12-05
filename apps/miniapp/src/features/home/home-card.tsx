@@ -17,17 +17,17 @@
 import { queryKeys, type Schemas } from "@drop/api";
 import { formatCountdown, remainingMs as remainingTo } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
-import { NO_TIME, useNow } from "@drop/ui";
+import { NO_TIME, useNow, useNowSelect } from "@drop/ui";
 import { CounterBoxes, PhaseLabel, StatusPill } from "@drop/ui/kit";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useState, type ReactNode, type Ref } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardAction, detailHref } from "../drops/drop-card-action";
 import { isRunning } from "../drops/drops-filter";
 import { useEndedInCache } from "../drops/ended-drop";
 import { isEndedStatus } from "../drops/ended-statuses";
 import { useCardClock, useFollowedDrop, type CardPhase } from "../drops/live-clock";
-import { useLiveSlots } from "../drops/live-slots";
+import { useServerOffset } from "../drops/live-slots";
 import {
   CardAction,
   CardBox,
@@ -43,6 +43,9 @@ import { useDayWord } from "./day-word";
 import { signInHref } from "./sign-in-href";
 
 type Drop = Schemas["DropSummary"];
+
+/** The shared ticker's beat (`useNow`'s default), so the flip and the counter read the same time. */
+const TICK_MS = 250;
 
 /** The first drop in a list is the short card, the rest are rows (FRONTEND §5.1–5.2). */
 export type CardShape = "short" | "row";
@@ -62,9 +65,10 @@ type CardProps = {
  * drop to hear whether it runs); else upcoming. A guest has no socket to hear it from: the row's status alone.
  */
 export function HomeCard({ drop, shape, guest, priority = false, listSettled = true }: CardProps) {
-  const [started, setStarted] = useState(false);
-  const start = useCallback(() => setStarted(true), []);
-  return isRunning(drop) || (started && !guest) ? (
+  // Worked out on each render from the ticker, never latched (review Q2): a postponed drop's new `startAt` counts down
+  // again (L5), and a server offset learned later moves the flip with it. Re-renders once, at the flip.
+  const reached = useStartReached(drop.startAt, !guest && !isRunning(drop));
+  return isRunning(drop) || reached ? (
     <LiveCard
       drop={drop}
       shape={shape}
@@ -73,21 +77,28 @@ export function HomeCard({ drop, shape, guest, priority = false, listSettled = t
       listSettled={listSettled}
     />
   ) : (
-    <UpcomingCard drop={drop} shape={shape} guest={guest} priority={priority} onStart={start} />
+    <UpcomingCard drop={drop} shape={shape} guest={guest} priority={priority} />
   );
 }
 
-/** Time to the drop's start on the one ticker and the server's offset (the phone's before any: REST has no clock). */
-function useStartRemaining(startAt: string): number | null {
-  const slots = useLiveSlots();
+/** Time to `startAt` on the server's clock: the pong offset a followed drop saw, the phone's before any (plan D10). */
+const startRemaining = (startAt: string, now: number, offsetMs: number | null) =>
+  remainingTo({ deadlineMs: Date.parse(startAt), clientNowMs: now, serverOffsetMs: offsetMs ?? 0 });
+
+/** Whether the counter has reached `startAt` (only asked for a signed-in, upcoming card: `watch`). */
+function useStartReached(startAt: string, watch: boolean): boolean {
+  const offset = useServerOffset();
+  return useNowSelect(
+    TICK_MS,
+    (now) => watch && now !== null && startRemaining(startAt, now, offset) === 0,
+  );
+}
+
+/** The counter on the one ticker, its own leaf: only it re-renders each tick, not the card (review Q3). */
+function StartCounter({ startAt }: { startAt: string }) {
+  const offset = useServerOffset();
   const now = useNow();
-  return now === null
-    ? null
-    : remainingTo({
-        deadlineMs: Date.parse(startAt),
-        clientNowMs: now,
-        serverOffsetMs: slots.offsetMs() ?? 0,
-      });
+  return <CounterBoxes remainingMs={now === null ? null : startRemaining(startAt, now, offset)} />;
 }
 
 /** The card's one action (drop-card-action.ts), worded for Home; a guest's Join goes to sign-in and back (D13). */
@@ -133,14 +144,7 @@ function UpcomingCard({
   shape,
   guest,
   priority,
-  onStart,
-}: Omit<CardProps, "listSettled"> & { priority: boolean; onStart: () => void }) {
-  const card = useT("dropCard");
-  const remaining = useStartRemaining(drop.startAt);
-  const reached = remaining === 0;
-  useEffect(() => {
-    if (reached) onStart();
-  }, [reached, onStart]);
+}: Omit<CardProps, "listSettled"> & { priority: boolean }) {
   const action = useAction(drop, guest);
   const when = useWhen(drop);
   const joined = drop.isRegistered === true;
@@ -152,12 +156,7 @@ function UpcomingCard({
       priority={priority}
       pill={joined ? null : <StatusPill kind="upcoming" />}
       corner={joined ? <JoinedTag /> : null}
-      bar={
-        <div className="flex items-center gap-s-4 rounded-v2-card bg-white px-s-5 py-s-3 shadow-float">
-          <span className="text-caption font-semibold text-text-3">{card("startsIn")}</span>
-          <CounterBoxes remainingMs={remaining} />
-        </div>
-      }
+      bar={<StartsBar counter={<StartCounter startAt={drop.startAt} />} />}
       line={
         <>
           {players}
@@ -179,7 +178,7 @@ function UpcomingCard({
           <span className="block">{when}</span>
         </>
       }
-      bottom={<CounterBoxes remainingMs={remaining} />}
+      bottom={<StartCounter startAt={drop.startAt} />}
       action={action}
     />
   );
@@ -229,12 +228,24 @@ function LiveCard({
   }, [endSeen, queryClient]);
   const clock = useCardClock(drop.id, live, followed);
   // The button follows the socket's status once it speaks (a card that turned live at 0 included); the list's before.
-  const action = useAction(live.status === null ? drop : { ...drop, status: live.status }, guest);
+  const action = useAction(
+    live.status === null
+      ? drop
+      : // The socket's status and whether joining is open (a pause closes it), newer than the row's (review L3).
+        { ...drop, status: live.status, joinOpen: live.lobby?.joinOpen ?? drop.joinOpen },
+    guest,
+  );
   // Running by the server's word: the row's status, or the socket's for a card that reached its start (never the clock).
   const running = isRunning(drop) || (live.status !== null && isRunning({ status: live.status }));
+  // LIVE past its deadline, before `closed`: the result is coming (the contract's DropStatus), no button. A deadline the
+  // live socket saw pass can't move (later bids are refused): held through a silence after it, never a priced Join or
+  // Back again (review L2, as use-overdue.ts). Keyed by that deadline, so a fresh lobby's or snapshot's new one decides.
+  const deadline = live.lobby?.deadlineAt ?? live.snapshot?.deadlineAt ?? "";
+  const passedLive = followed && !clock.stale && clock.remainingMs === 0 ? deadline : null;
+  const [seenPassed, setSeenPassed] = useState<string | null>(null);
+  if (passedLive !== null && passedLive !== seenPassed) setSeenPassed(passedLive);
+  const resultComing = running && (passedLive !== null || seenPassed === deadline);
   if (ended) return null;
-  // LIVE past its deadline, before `closed`: the result is coming (the contract's DropStatus), no button.
-  const resultComing = running && followed && !clock.stale && clock.remainingMs === 0;
   const state = !running
     ? "starting"
     : resultComing
@@ -259,8 +270,15 @@ function LiveCard({
       refFor={ref}
       pill={pill}
       corner={drop.isRegistered ? <JoinedTag /> : null}
-      // A guest has no ticket, so no clock (D9): the pill and the count, never a made-up time.
-      bar={guest ? null : <LiveBar time={timeText} phase={clock.phase} stale={clock.stale} />}
+      // A guest has no ticket, so no clock (D9): the pill and the count, never a made-up time. Before the server says
+      // it runs ("starting"), the upcoming bar at its end, never a live clock.
+      bar={
+        guest ? null : running ? (
+          <LiveBar time={timeText} phase={clock.phase} stale={clock.stale} />
+        ) : (
+          <StartsBar counter={<CounterBoxes remainingMs={0} />} />
+        )
+      }
       line={
         <>
           {players}
@@ -285,7 +303,9 @@ function LiveCard({
         </>
       }
       bottom={
-        guest ? null : (
+        guest ? null : !running ? (
+          <CounterBoxes remainingMs={0} />
+        ) : (
           <span
             data-digits
             className={`rounded-md bg-paper px-s-4 py-s-2 text-v2-title font-extrabold tabular-nums ${
@@ -302,6 +322,17 @@ function LiveCard({
   );
 }
 
+/** The short upcoming card's white bar: "Starts in" right next to the 3 boxes (FRONTEND §5.1). */
+function StartsBar({ counter }: { counter: ReactNode }) {
+  const card = useT("dropCard");
+  return (
+    <div className="flex items-center gap-s-4 rounded-v2-card bg-white px-s-5 py-s-3 shadow-float">
+      <span className="text-caption font-semibold text-text-3">{card("startsIn")}</span>
+      {counter}
+    </div>
+  );
+}
+
 /** The short live card's white bar: "Live clock", the time, the phase chip (FRONTEND §5.1). */
 function LiveBar({
   time,
@@ -314,7 +345,7 @@ function LiveBar({
 }) {
   const home = useT("home");
   return (
-    <div className="flex flex-wrap items-center gap-s-3 rounded-v2-card bg-white px-s-5 py-s-3 shadow-float">
+    <div className="flex flex-wrap items-center justify-center gap-s-3 rounded-v2-card bg-white px-s-5 py-s-3 shadow-float">
       <span className="text-caption font-semibold text-text-3">{home("liveClock")}</span>
       <span
         data-digits

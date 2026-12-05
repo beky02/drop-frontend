@@ -13,8 +13,6 @@ import { useHideChecklist, type HomeDeps } from "./home-data";
 import { PRACTICE_READY } from "./shows-get-started";
 import { useHomeUi } from "./home-ui";
 
-export { useShowsGetStarted } from "./shows-get-started";
-
 export function GetStarted(deps: HomeDeps) {
   const t = useT("home");
   const common = useT("common");
