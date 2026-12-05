@@ -176,5 +176,5 @@ drop-backend writes the specs from BACKEND §3.3 and §7.3 plus these notes. The
     and for a poll, and scenarios `currentPoll:INTERNAL` and `:NETWORK`. `contract.test.ts` goes 41 → 42 operations and
     230 → 231 scenarios.
   - F81 starts by syncing 0.13.43 and 0.13.44 together after B34b, with the owner's OK for that sync.
-- **The owner, in drop-backend's session (5 Dec 2026):** "Yes, sync 0.13.43". The yes for 0.13.44 is being confirmed
-  there.
+- **The owner, in drop-backend's session (5 Dec 2026):** "Yes, sync 0.13.43", then "Yes, both": syncing 0.13.43 and 0.13.44
+  together at the start of F81 is approved.
