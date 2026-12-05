@@ -79,14 +79,15 @@ Your drops reads My drops once by F30d's rule (the row's state is unknown then: 
 | size-limit | PASS: `/drop` 289.95, `/` 288.94, `/drop/live` 287.12, `/me` 286.54 kB (gate 290) | `pnpm size` |
 | area e2e (mock) | PASS: 332 passed (api-calls, home, drops, me, my-drops, shell, wallet, messages, detail) on 4dc844bd | `pnpm build:mock && playwright test --project=static …` |
 | real-backend smoke | PASS: 40 passed, 3 skipped (the admin-token ones), on 4dc844bd, under smoke.lock | `make seed-drop` then `DROP_PORT_BASE=4173 pnpm smoke` |
-| final `pnpm verify` | see below | |
+| final `pnpm verify` | **PASS** on 41ed2bf8 (main 8932756c in, the review fixes and the ended-rows guard), on AC, `caffeinate -i`, under final-verify.lock: 30/30 turbo tasks; unit mini-app 2,167, api 1,755; e2e 106 (live) + 1,042 (static) + 2 (dev), none flaky; `/drop` 289.94, `/` 289.17, `/drop/live` 287.10 kB | `pnpm verify` |
+| smoke after the fixes | **PASS** on 41ed2bf8: 40 passed, 3 skipped (the admin-token ones) | `make seed-drop`, `DROP_PORT_BASE=4173 pnpm smoke` |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 budgets red then green | MET | (k), (l), (n) red on main (wallet ×2; 1 ticket; config/me/me-drops/wallet), green here; (m) green on main, kept as a guard (spec review S2) |
 | 2 money numbers from server answers | MET (money review: PASS) | F57's read-here screens untouched; nothing writes or computes a balance; D5's reading of AC 2 named for the PM |
-| 3 verify, smoke, gates | MET pending the final verify | smoke PASS; sizes under 290 kB |
+| 3 verify, smoke, gates | MET | final verify and smoke PASS on 41ed2bf8; sizes under 290 kB |
 
 ## Review findings
 | id | reviewer | severity | summary | decision |
@@ -119,7 +120,7 @@ Notes: My drops' live card re-read My drops at an end beside the live store's ow
 
 ## Gaps
 - The review fixes (470be3ac) were not re-reviewed: each has a test proven red then green.
-- The smoke and the area e2e ran on 4dc844bd, before the review fixes; the final verify covers the fixes' e2e.
+- The review fixes and the ended-rows guard were covered by the final verify and a second smoke (41ed2bf8).
 - The interim until F75's writer lands: an ended drop's list row stays in the list's cache (the card hides it); a start,
   pause or move still re-reads Detail and You're in.
 
