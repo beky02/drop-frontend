@@ -27,6 +27,14 @@ describe("the tap latch", () => {
     expect(doubleTapLeft()).toBeLessThanOrEqual(DOUBLE_TAP_MS);
   });
 
+  it("never more than the window, even if the clock reads earlier than the tap (F74, F12i money N1: the 400 ms cap)", () => {
+    let at = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => at);
+    markPayTap();
+    at -= 5_000; // a clock that reads earlier than the tap (a restored page's own timeline)
+    expect(doubleTapLeft()).toBe(DOUBLE_TAP_MS);
+  });
+
   it("the window passes on the monotonic clock", () => {
     let at = 1_000;
     vi.spyOn(performance, "now").mockImplementation(() => at);

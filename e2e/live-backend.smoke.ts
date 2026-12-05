@@ -846,12 +846,16 @@ async function logInInTheApp(
  */
 async function appSession(page: import("@playwright/test").Page) {
   await expect
-    .poll(() => page.evaluate(() => window.sessionStorage.getItem("drop.session")))
+    .poll(() => page.evaluate((key) => window.sessionStorage.getItem(key), SESSION_STORAGE_KEY))
     .not.toBeNull();
-  const [copy, kept] = await page.evaluate(() => [
-    window.sessionStorage.getItem("drop.session"),
-    window.localStorage.getItem("drop.refresh"),
-  ]);
+  // The app's own keys (F74, F12i review Q4: a renamed key can't pass this vacuously).
+  const [copy, kept] = await page.evaluate(
+    ([session, keep]) => [
+      window.sessionStorage.getItem(session),
+      window.localStorage.getItem(keep),
+    ],
+    [SESSION_STORAGE_KEY, KEPT_STORAGE_KEY] as const,
+  );
   const tab = JSON.parse(copy!) as { accessToken: string; refreshToken?: string };
   const refreshToken =
     tab.refreshToken ??
@@ -955,7 +959,9 @@ test("F33: the same number logs in again in the app, then logs out from Me", asy
   await other.goto("/me/");
   await other.getByRole("button", { name: MESSAGES.en.me.logout }).click();
   await expect(other).toHaveURL(/\/welcome\//);
-  expect(await other.evaluate(() => window.sessionStorage.getItem("drop.session"))).toBeNull();
+  expect(
+    await other.evaluate((key) => window.sessionStorage.getItem(key), SESSION_STORAGE_KEY),
+  ).toBeNull();
   // drop-backend ended that session: its refresh token no longer works.
   const refreshed = await request.post(`${API}/auth/refresh`, {
     data: { refreshToken: second.refreshToken },
@@ -1029,16 +1035,17 @@ test("F30e: Me on drop-backend (0.13.26) — the new phone account's own mask an
   expect(Date.parse(profile.handleChangeableAt)).toBeLessThanOrEqual(Date.now() + 60_000);
   expect(JSON.stringify(profile)).not.toContain(PHONE.slice(4));
   await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
+    ({ key, value }) => {
+      if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
     },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
+    {
+      key: SESSION_STORAGE_KEY,
+      value: JSON.stringify({
+        accessToken: run.accessToken,
+        refreshToken: run.refreshToken,
+        consentRequired: false,
+      }),
+    },
   );
   await page.goto("/me/");
   const card = page.locator("section").filter({ hasText: HANDLE }).first();
@@ -1106,16 +1113,17 @@ test("F30c: the new account renames itself in the app's sheet — the check, Sav
 }) => {
   const copy = MESSAGES.en;
   await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
+    ({ key, value }) => {
+      if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
     },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
+    {
+      key: SESSION_STORAGE_KEY,
+      value: JSON.stringify({
+        accessToken: run.accessToken,
+        refreshToken: run.refreshToken,
+        consentRequired: false,
+      }),
+    },
   );
   await page.goto("/me/?sheet=handle");
   const sheet = page.getByRole("dialog", { name: copy.me.nickTitle });
@@ -1233,7 +1241,7 @@ test("F63: a new page in the same browser stays signed in — one silent POST /a
   await expect(page.getByRole("button", { name: copy.me.logout })).toBeVisible();
   // The live build keeps the refresh token with its login (signedIn seeds that shape).
   await expect
-    .poll(() => page.evaluate(() => window.localStorage.getItem("drop.refresh")))
+    .poll(() => page.evaluate((key) => window.localStorage.getItem(key), KEPT_STORAGE_KEY))
     .not.toBeNull();
   const next = await context.newPage();
   const auth: string[] = [];
@@ -1266,7 +1274,7 @@ test("F68: a launch whose refresh answer is lost retries once with the same toke
   await page.goto("/me/");
   await expect(page.getByRole("button", { name: copy.me.logout })).toBeVisible();
   await expect
-    .poll(() => page.evaluate(() => window.localStorage.getItem("drop.refresh")))
+    .poll(() => page.evaluate((key) => window.localStorage.getItem(key), KEPT_STORAGE_KEY))
     .not.toBeNull();
   const next = await context.newPage();
   const sent: string[] = [];
@@ -1326,16 +1334,17 @@ test("F27c: the new account joins a drop in the app — Detail, the join sheet, 
   ).toBeTruthy();
   // The app signed in as the new account: the session it keeps (phone login's screens are F33). Set once per tab.
   await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
+    ({ key, value }) => {
+      if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
     },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
+    {
+      key: SESSION_STORAGE_KEY,
+      value: JSON.stringify({
+        accessToken: run.accessToken,
+        refreshToken: run.refreshToken,
+        consentRequired: false,
+      }),
+    },
   );
   await page.goto(`/drop/?code=${open!.code}`); // by its code (F41)
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(open!.product.name);
@@ -1426,16 +1435,17 @@ test("F30d: My drops on drop-backend — the joined drop in Active from GET /me/
   expect(row, "the joined drop isn't in the Active tab").toBeTruthy();
   expect(row!.product.image).toMatch(/^https?:\/\//); // request 021
   await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
+    ({ key, value }) => {
+      if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
     },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
+    {
+      key: SESSION_STORAGE_KEY,
+      value: JSON.stringify({
+        accessToken: run.accessToken,
+        refreshToken: run.refreshToken,
+        consentRequired: false,
+      }),
+    },
   );
   const name = new RegExp(row!.product.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   await page.goto("/me/drops/?tab=active");
@@ -1498,16 +1508,17 @@ test("F29b: C5 the waiting room on drop-backend — Get ready from the server's 
     balanceSantim: number;
   };
   await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
+    ({ key, value }) => {
+      if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
     },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
+    {
+      key: SESSION_STORAGE_KEY,
+      value: JSON.stringify({
+        accessToken: run.accessToken,
+        refreshToken: run.refreshToken,
+        consentRequired: false,
+      }),
+    },
   );
   // The app asks for a live ticket it can't use: drop-backend's dev gateway hands out `ws:` tickets, which a live build
   // refuses (it takes wss: only, F12d SEC2), or, with DEV_TLS=1, `wss:` ones whose dev certificate this page doesn't
@@ -2442,16 +2453,17 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
   const dropId = run.liveDropId!;
   // H3 reads drop-backend's inbox (0.13.19 serves it; no "Coming soon" any more): the new account's, empty so far.
   await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
+    ({ key, value }) => {
+      if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
     },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
+    {
+      key: SESSION_STORAGE_KEY,
+      value: JSON.stringify({
+        accessToken: run.accessToken,
+        refreshToken: run.refreshToken,
+        consentRequired: false,
+      }),
+    },
   );
   const listed = page.waitForResponse(
     (r) => r.url().startsWith(`${API}/me/notifications`) && r.request().method() === "GET",
@@ -2730,16 +2742,17 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   const bid = ledger.items.find((item) => item.type === "BID_DEBIT");
   expect(bid, JSON.stringify(ledger.items)).toBeDefined();
   await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
+    ({ key, value }) => {
+      if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
     },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
+    {
+      key: SESSION_STORAGE_KEY,
+      value: JSON.stringify({
+        accessToken: run.accessToken,
+        refreshToken: run.refreshToken,
+        consentRequired: false,
+      }),
+    },
   );
 
   // H1: the server's balance, labelled demo money; the own mask, the SMS line only if /me says SMS (B22).
@@ -2915,16 +2928,17 @@ test("F34c: I5 Help on drop-backend — Report a problem from the live drop's co
     support: { phone: string; chatUrl: string | null };
   };
   await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
+    ({ key, value }) => {
+      if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
     },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
+    {
+      key: SESSION_STORAGE_KEY,
+      value: JSON.stringify({
+        accessToken: run.accessToken,
+        refreshToken: run.refreshToken,
+        consentRequired: false,
+      }),
+    },
   );
   await page.goto(`/help/?code=${drop.code}`);
   const row = page.getByRole("button", { name: new RegExp(copy.help.report) });
@@ -3334,16 +3348,17 @@ test("F32b: the seed's winner claims the prize in the app — H4 with the KYC na
   expect(await locked.json()).toMatchObject({ code: "NAME_LOCKED" });
 
   await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
+    ({ key, value }) => {
+      if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
     },
-    JSON.stringify({
-      accessToken: verified.session.accessToken,
-      refreshToken: verified.session.refreshToken,
-      consentRequired: false,
-    }),
+    {
+      key: SESSION_STORAGE_KEY,
+      value: JSON.stringify({
+        accessToken: verified.session.accessToken,
+        refreshToken: verified.session.refreshToken,
+        consentRequired: false,
+      }),
+    },
   );
   // H4, by the drop's code: the KYC name read-only, the own number prefilled.
   await page.goto(`/claim/?code=${win!.code}`);

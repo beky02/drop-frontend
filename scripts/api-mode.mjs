@@ -69,6 +69,25 @@ export const MOCK_MARKERS = [
 /** The contract's local server: the API base of a build that doesn't set NEXT_PUBLIC_API_BASE_URL (src/lib/api.ts). */
 export const LOCAL_API_BASE = "http://localhost:8000/v1";
 const THIS_MACHINE = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Whether a parsed URL's hostname is this machine, however the base spelled it (F74, F12i SEC-M4): the URL parser already
+ * writes `127.1`, `2130706433`, `0x7f000001` and `0177.0.0.1` as `127.0.0.1`, `[0:0:0:0:0:0:0:1]` as `[::1]`, and
+ * `LOCALHOST.` as `localhost.`; what is left to name: `localhost` and `*.localhost` (a trailing dot too), all of 127/8,
+ * `0.0.0.0`, `[::1]`, `[::]` and `[::ffff:127.x.y.z]` (written `[::ffff:7fxx:xxxx]`).
+ */
+export function isThisMachine(hostname) {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) ||
+    host === "0.0.0.0" ||
+    host === "[::1]" ||
+    host === "[::]" ||
+    /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(host)
+  );
+}
 /**
  * This machine as a URL can spell it (F72, F56 review SEC4): `localhost` in any case and with a trailing dot, all of
  * 127/8, 0.0.0.0, `[::1]` and its long forms, and `[::ffff:127.x.y.z]`.
@@ -105,7 +124,15 @@ export function resolveApiBase(value, { release }) {
   } catch {
     throw new Error(`NEXT_PUBLIC_API_BASE_URL is ${JSON.stringify(value)}: not a URL.`);
   }
-  if (url.protocol === "https:") return value;
+  if (url.protocol === "https:") {
+    // A release build never talks to this machine, however its base spells it (F74, F12i SEC-M4).
+    if (release && isThisMachine(url.hostname)) {
+      throw new Error(
+        `NEXT_PUBLIC_API_BASE_URL is ${JSON.stringify(value)}: a release build can't talk to this machine.`,
+      );
+    }
+    return value;
+  }
   if (url.protocol !== "http:") {
     throw new Error(
       `NEXT_PUBLIC_API_BASE_URL is ${JSON.stringify(value)}: the API is https: (or http: to this machine).`,

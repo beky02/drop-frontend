@@ -453,6 +453,35 @@ describe("resolveApiBase (F12e, F01d Q8/SEC4)", () => {
     expect(() => resolveApiBase(LOCAL, { release: true })).toThrow(/https:/);
   });
 
+  it("a release build refuses every spelling of this machine, https or not (F74, F12i SEC-M4)", () => {
+    for (const local of [
+      "https://localhost/v1",
+      "https://LOCALHOST./v1",
+      "https://api.localhost/v1",
+      "https://127.0.0.1/v1",
+      "https://127.1/v1",
+      "https://127.9.8.7:8443/v1",
+      "https://2130706433/v1",
+      "https://0x7f000001/v1",
+      "https://0177.0.0.1/v1",
+      "https://0.0.0.0/v1",
+      "https://[::1]/v1",
+      "https://[0:0:0:0:0:0:0:1]/v1",
+      "https://[::]/v1",
+      "https://[::ffff:127.0.0.1]/v1",
+    ]) {
+      expect(() => resolveApiBase(local, { release: true }), local).toThrow(/this machine/);
+    }
+    // Hosts that only look like it are fine.
+    for (const remote of [
+      "https://localhost.drop.et/v1",
+      "https://127.0.0.1.nip.io/v1",
+      "https://api.drop.et/v1",
+    ]) {
+      expect(resolveApiBase(remote, { release: true })).toBe(remote);
+    }
+  });
+
   it("not a URL, or another scheme, fails", () => {
     for (const bad of ["api.drop.et/v1", "ftp://api.drop.et/v1", "wss://api.drop.et/v1"]) {
       expect(() => resolveApiBase(bad, { release: false })).toThrow(/NEXT_PUBLIC_API_BASE_URL/);

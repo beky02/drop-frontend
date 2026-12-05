@@ -533,6 +533,8 @@ export function createSession(options: SessionOptions): Session {
       adopt(stored(copy, copy.refreshToken), "new", null);
       return true;
     }
+    // A login another tab logged out of while this page lived is never adopted here (F72's rule; F74, F12i SEC-M2).
+    if (copy.login && loggedOut.has(copy.login)) return false;
     const kept = copy.login ? readKept() : null;
     if (!kept || kept.login !== copy.login) return false;
     adopt(stored(copy, kept.refreshToken), "new", { restored: kept.login });
@@ -720,6 +722,8 @@ export function createSession(options: SessionOptions): Session {
       if (performance.now() - firstSentAt + delay >= RETRY_SEND_BY_MS) break; // past the window (F72, F12h C2)
       await sleep(delay);
       if (!still()) return first;
+      // A backgrounded WebView runs the timer late: past the window by now, the resend isn't sent (F74, F12i SEC-M3).
+      if (performance.now() - firstSentAt >= RETRY_SEND_BY_MS) break;
       answer = await refreshOnce(token);
     }
     if (answer.kind !== "notUsed") return answer;
@@ -974,8 +978,11 @@ export function createSession(options: SessionOptions): Session {
         lock(async () => {
           // A spent token too: `/auth/logout` ends its whole family, which a refresh with a lost answer may have rotated
           // (review SEC4, as signOut does); it is never sent to `/auth/refresh` again.
-          const replaced = tokens ? newestRefreshToken(tokens) : null;
-          const replacedLogin = tokens ? login : null;
+          // From a tab with no session, another tab's kept login is replaced all the same: it ends as a replaced
+          // session does, its token revoked and its tabs told (F74, F12i SEC-M1; F63 D3: one login kept per phone).
+          const keptHere = !tokens && keeping() ? readKept() : null;
+          const replaced = tokens ? newestRefreshToken(tokens) : (keptHere?.refreshToken ?? null);
+          const replacedLogin = tokens ? login : (keptHere?.login ?? null);
           adopt(session, "new", keeping() ? { as: newLogin() } : null);
           if (replaced) void revoke(replaced);
           // That login's other tabs sign out now, as after a log out (F72, F12h SEC-N1).
@@ -988,10 +995,10 @@ export function createSession(options: SessionOptions): Session {
       const current = tokens;
       if (!current) return; // no session here: nothing to forget, no new identity
       const revoking = newestRefreshToken(current);
-      const loggedOut = login;
+      const endedLogin = login;
       sessionOver();
       // The other tabs of this login sign out now, not at their next request (F70, F63 D7).
-      if (loggedOut !== null) channel?.post({ type: "logout", login: loggedOut });
+      if (endedLogin !== null) channel?.post({ type: "logout", login: endedLogin });
       // Also a token a refresh may have used (its answer lost, or one in flight): `POST /auth/logout` with a rotated
       // token ends its whole family, so the session that refresh started ends too (the contract's /auth/logout). Never
       // sent to /auth/refresh again (Sessions); a refresh in flight also revokes what it gets back (refresh()).
