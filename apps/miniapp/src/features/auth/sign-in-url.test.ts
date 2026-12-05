@@ -48,7 +48,9 @@ describe("readSignIn", () => {
 
   it("a join without a drop (or with a next that isn't safe) is the general heading", () => {
     expect(read("sheet=signin&reason=join")).toMatchObject({ reason: "general", next: null });
-    expect(read(`sheet=signin&reason=join&next=${encodeURIComponent("//evil/drop?code=DR-7K2Q9")}`)).toMatchObject({
+    expect(
+      read(`sheet=signin&reason=join&next=${encodeURIComponent("//evil/drop?code=DR-7K2Q9")}`),
+    ).toMatchObject({
       reason: "general",
       next: null,
       joinCode: null,

@@ -62,7 +62,7 @@
     "notSure": "ገና እርግጠኛ አይደሉም?",
     "seeHow": "እንዴት እንደሚሰራ ይመልከቱ",
     "practice": "ነፃ ልምምድ ይሞክሩ",
-    "cdBadTries": "ኮዱ ትክክል አይደለም። {triesLeft} ሙከራ ቀርቶዎታል።",
+    "cdBadTries": "ኮዱ ትክክል አይደለም። {triesLeft, plural, one {# ሙከራ ቀርቶዎታል} other {# ሙከራ ቀርቶዎታል}}።",
     "chip1": "መመዝገብ ነፃ",
     "chip2": "በtelebirr ይክፈሉ",
     "chip3": "ሁሉም ቢድ ግልጽ"

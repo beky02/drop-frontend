@@ -110,7 +110,10 @@ describe("the new player step (F79; A4's F33 AC 5)", () => {
   });
 
   it("a name typed before the suggestions arrive is never replaced by them", async () => {
-    await open({ delay: (path) => (path === "/handles/suggest" ? new Promise((r) => setTimeout(r, 300)) : undefined) });
+    await open({
+      delay: (path) =>
+        path === "/handles/suggest" ? new Promise((r) => setTimeout(r, 300)) : undefined,
+    });
     await typeName("Abebe_7");
     await act(() => vi.advanceTimersByTimeAsync(400));
     expect(screen.getByRole("button", { name: "Selam_43" })).toBeInTheDocument();

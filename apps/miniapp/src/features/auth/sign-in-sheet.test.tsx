@@ -202,7 +202,9 @@ describe("why: the join heading (F79 §2)", () => {
   });
 
   it("a join whose next isn't the app's is the general heading, and goes nowhere after", async () => {
-    await open(`/${query({ sheet: "signin", reason: "join", next: "https://evil.example/drop?code=DR-7K2Q9" })}`);
+    await open(
+      `/${query({ sheet: "signin", reason: "join", next: "https://evil.example/drop?code=DR-7K2Q9" })}`,
+    );
     expect(await dialog("Sign in or sign up")).toBeInTheDocument();
   });
 });
@@ -291,14 +293,18 @@ describe("the start step's footer and telebirr (F79 §2–3)", () => {
     first.view.unmount();
     mock.db.config.flags.topup = true;
     await open(`/${query({ sheet: "signin", reason: "general" })}`);
-    expect(within(await dialog("Sign in or sign up")).getByText("Pay with telebirr")).toBeInTheDocument();
+    expect(
+      within(await dialog("Sign in or sign up")).getByText("Pay with telebirr"),
+    ).toBeInTheDocument();
   });
 
   it("inside telebirr (flags.telebirrLogin): Continue with telebirr, and Use another phone number shows the phone form", async () => {
     mock.db.config.flags.telebirrLogin = true;
     await open(`/${query({ sheet: "signin", reason: "general" })}`);
     const sheet = await dialog("Sign in or sign up");
-    expect(within(sheet).getByRole("button", { name: /Continue with telebirr/ })).toBeInTheDocument();
+    expect(
+      within(sheet).getByRole("button", { name: /Continue with telebirr/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Phone number" })).toBeNull();
     fireEvent.click(within(sheet).getByRole("button", { name: "Use another phone number" }));
     expect(field()).toBeInTheDocument();

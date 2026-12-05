@@ -76,7 +76,9 @@ for (const locale of LOCALES) {
   });
 }
 
-test("the page source carries no source comment, and Back goes to the sign-in sheet", async ({ page }) => {
+test("the page source carries no source comment, and Back goes to the sign-in sheet", async ({
+  page,
+}) => {
   for (const { doc } of DOCS) {
     const html = await (await page.request.get(urlOf(doc, "en"))).text();
     expect(html).toContain("DRAFT for legal review");

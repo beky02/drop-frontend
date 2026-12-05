@@ -280,7 +280,7 @@ function TelebirrStart({
         type="button"
         onClick={onPhone}
         disabled={signingIn}
-        className="mt-s-5 inline-flex min-h-tap-min items-center self-center px-s-3 text-body font-bold text-link focus-ring disabled:opacity-60"
+        className="mt-s-5 inline-flex min-h-tap-min items-center self-center px-s-3 text-v2-body font-bold text-link focus-ring disabled:opacity-60"
       >
         {t("signIn.otherNum")}
       </button>

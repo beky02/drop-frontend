@@ -620,9 +620,12 @@ test.describe("the live room loses its connection (F43)", () => {
     await live.refuse(2_000);
     await live.drop();
     // The session is over: the room is a protected route, so the sign-in sheet with the way back to it (F79).
-    await expect(page).toHaveURL(/\/\?sheet=signin&step=start&reason=general&next=%2Fdrop%2Flive%2F/, {
-      timeout: 20_000,
-    });
+    await expect(page).toHaveURL(
+      /\/\?sheet=signin&step=start&reason=general&next=%2Fdrop%2Flive%2F/,
+      {
+        timeout: 20_000,
+      },
+    );
     const sockets = (await live.state()).connections.length;
     await page.waitForTimeout(3_000);
     expect((await live.state()).connections.length).toBe(sockets);

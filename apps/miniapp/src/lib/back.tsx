@@ -206,7 +206,11 @@ const SHEET_PARAMS: ReadonlyMap<string, readonly string[]> = new Map([
  * This page's URL with the sheet set (with its own `params`) or taken out, the open sheet's own params leaving with it:
  * the whole URL, never a path (a `//` path reads as a host; SEC2).
  */
-function withSheet(win: Window, name: string | null, params: Readonly<Record<string, string>> = {}) {
+function withSheet(
+  win: Window,
+  name: string | null,
+  params: Readonly<Record<string, string>> = {},
+) {
   const url = new URL(win.location.href);
   for (const owned of SHEET_PARAMS.get(url.searchParams.get("sheet") ?? "") ?? []) {
     url.searchParams.delete(owned);

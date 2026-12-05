@@ -448,11 +448,11 @@ describe("You're in (C4, F27c AC 2)", () => {
     expect(page.mock.log.filter((entry) => entry.op === "GET /wallet").length).toBeGreaterThan(1);
   });
 
-  it("signed out → A1 with the way back, once: You're in is a protected route (review Q3, Q4; F33a)", async () => {
+  it("signed out → the sign-in sheet with the way back, once: You're in is a protected route (review Q3, Q4; F33a)", async () => {
     await open(lgTv, { signedOut: true });
     expect(replace).toHaveBeenCalledTimes(1);
     expect(replace).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^\/welcome\?next=%2Fdrop%2Fjoined%2F/),
+      expect.stringMatching(/^\/\?sheet=signin&step=start&reason=general&next=%2Fdrop%2Fjoined%2F/),
     );
     expect(title()).toBeNull();
   });

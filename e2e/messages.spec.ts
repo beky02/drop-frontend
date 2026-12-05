@@ -42,7 +42,8 @@ for (const locale of LOCALES) {
         // sign-in sheet over Home, whose copy loads with it (F79).
         if (isOldSignInPage(route)) await expectSignInSheet(page, locale);
         else if (redirect) await expect(page).toHaveURL(new RegExp(`${redirect}$`));
-        else await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, locale));
+        else
+          await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, locale));
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await page.waitForLoadState("networkidle");
         expect(missing).toEqual([]);

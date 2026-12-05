@@ -3,7 +3,13 @@
 // The drop the sheet's join heading names (F79 §2: "Sign in to join" + picture, product, when, fee): from what the app
 // already read — the drop's by-code answer, its own read, or a row of a drop list — and only when none has it, one
 // `GET /drops/by-code/{code}` (B31's shared answer, without a token).
-import { dropByCodeQuery, normalizeDropCode, queryKeys, type ApiClient, type Schemas } from "@drop/api";
+import {
+  dropByCodeQuery,
+  normalizeDropCode,
+  queryKeys,
+  type ApiClient,
+  type Schemas,
+} from "@drop/api";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 

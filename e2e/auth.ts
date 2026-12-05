@@ -134,6 +134,9 @@ export async function reachSignInState(page: Page, locale: Locale, state: SignIn
   if (state === "code-locked")
     // The mock's lockout (600 s): ten minutes, a line that holds for the whole minute (F48b).
     await expect(
-      page.getByRole("dialog").getByRole("status").filter({ hasText: inMinutes(copy.otpLocked, 10) }),
+      page
+        .getByRole("dialog")
+        .getByRole("status")
+        .filter({ hasText: inMinutes(copy.otpLocked, 10) }),
     ).toBeVisible();
 }

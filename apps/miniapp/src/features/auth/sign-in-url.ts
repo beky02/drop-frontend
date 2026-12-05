@@ -4,11 +4,7 @@
 import { normalizeDropCode } from "@drop/api";
 import { pushSheet } from "../../lib/back";
 import { safeNext } from "../../lib/session-gate";
-import {
-  SIGN_IN_SHEET,
-  signInSheetOnHome,
-  type SignInReason,
-} from "../../lib/sign-in-pages";
+import { SIGN_IN_SHEET, signInSheetOnHome, type SignInReason } from "../../lib/sign-in-pages";
 
 export type SignInStep = "start" | "code" | "nickname";
 const STEPS: readonly SignInStep[] = ["start", "code", "nickname"];

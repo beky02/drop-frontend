@@ -951,7 +951,7 @@ describe("0.13's socket rules in the waiting room (F23a)", () => {
   });
 
   // Outside telebirr nobody is registered (plan D4): the drop's page comes first, and no ticket goes (no session).
-  it("no session (outside telebirr): no ticket, and A1 with the way back — the waiting room is a protected route (F23 Q2, F33a)", async () => {
+  it("no session (outside telebirr): no ticket, and the sign-in sheet with the way back — the waiting room is a protected route (F23 Q2, F33a)", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     await open({
@@ -959,7 +959,7 @@ describe("0.13's socket rules in the waiting room (F23a)", () => {
     });
     await run(500);
     expect(navigation.replace.mock.calls).toEqual([
-      [expect.stringMatching(/^\/welcome\?next=%2Fdrop%2Fwait%2F/)],
+      [expect.stringMatching(/^\/\?sheet=signin&step=start&reason=general&next=%2Fdrop%2Fwait%2F/)],
     ]);
     expect(fake.connections).toHaveLength(0);
   });

@@ -317,14 +317,22 @@ describe("a sheet's own params (F79)", () => {
 
   it("pushSheet sets them with the sheet; Back is the page without any of them", async () => {
     window.history.replaceState(null, "", "/?tab=upcoming");
-    pushSheet("signin", window, { step: "start", reason: "join", next: "/drop?code=DR-7K2Q9&sheet=join" });
+    pushSheet("signin", window, {
+      step: "start",
+      reason: "join",
+      next: "/drop?code=DR-7K2Q9&sheet=join",
+    });
     expect(here()).toBe(`/?tab=upcoming&sheet=signin&step=start&reason=join&next=${NEXT}`);
     await traverse(() => closeSheet());
     expect(here()).toBe("/?tab=upcoming");
   });
 
   it("closeSheet in place (nothing under it) takes them out with the sheet; another sheet's same-named params stay", () => {
-    window.history.replaceState(null, "", `/?sheet=signin&step=code&reason=general&next=${NEXT}&tab=live`);
+    window.history.replaceState(
+      null,
+      "",
+      `/?sheet=signin&step=code&reason=general&next=${NEXT}&tab=live`,
+    );
     closeSheet();
     expect(here()).toBe("/?tab=live");
     window.history.replaceState(null, "", "/drop/?code=DR-7K2Q9&sheet=join&step=2");
@@ -340,7 +348,11 @@ describe("a sheet's own params (F79)", () => {
 
   it("stackSheet: the page under it has none of them, the sheet on top keeps them all", async () => {
     window.history.replaceState(null, "", "/drops/");
-    window.history.pushState({ __NA: true }, "", `/?sheet=signin&step=start&reason=general&next=${NEXT}`);
+    window.history.pushState(
+      { __NA: true },
+      "",
+      `/?sheet=signin&step=start&reason=general&next=${NEXT}`,
+    );
     stackSheet();
     expect(here()).toBe(`/?sheet=signin&step=start&reason=general&next=${NEXT}`);
     expect(onSheetEntry()).toBe(true);
@@ -371,7 +383,11 @@ describe("a sheet's own params (F79)", () => {
   it("switchSheet: the sign-in sheet's entry becomes the join sheet over the same page, never a second page under it", async () => {
     window.history.replaceState(null, "", "/drops/");
     window.history.pushState(null, "", "/drop/?code=DR-7K2Q9");
-    pushSheet("signin", window, { step: "code", reason: "join", next: "/drop/?code=DR-7K2Q9&sheet=join" });
+    pushSheet("signin", window, {
+      step: "code",
+      reason: "join",
+      next: "/drop/?code=DR-7K2Q9&sheet=join",
+    });
     const before = window.history.length;
     switchSheet("/drop/?code=DR-7K2Q9&sheet=join");
     expect(window.history.length).toBe(before);

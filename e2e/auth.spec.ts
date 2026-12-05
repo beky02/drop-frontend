@@ -85,7 +85,9 @@ test.describe("the sign-in sheet, end to end", () => {
     await expect(page).toHaveURL(/\/drop\/joined\/\?(code|id)=/);
     // One join tap, one key (rule 5): signing in made none of its own.
     expect(keys).toHaveLength(1);
-    expect(keys[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(keys[0]).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
   });
 
   test("a new player: the nickname and the 18+ tick, then Home", async ({ page }) => {
@@ -171,7 +173,9 @@ test.describe("the sign-in sheet, end to end", () => {
       await presetLocale(page, "en");
       await bridgeIs(page, "outside");
       await page.goto(`${old}?next=${encodeURIComponent("/me/wallet/")}`);
-      await expect(page).toHaveURL(/\/\?sheet=signin&step=start&reason=general&next=%2Fme%2Fwallet%2F$/);
+      await expect(page).toHaveURL(
+        /\/\?sheet=signin&step=start&reason=general&next=%2Fme%2Fwallet%2F$/,
+      );
       await expect(sheet(page, signIn.genTitle)).toBeVisible();
     });
   }
@@ -182,7 +186,9 @@ test.describe("the sign-in sheet, end to end", () => {
     await presetLocale(page, "en");
     await bridgeIs(page, "outside");
     await page.goto("/me/wallet/");
-    await expect(page).toHaveURL(/\/\?sheet=signin&step=start&reason=general&next=%2Fme%2Fwallet%2F$/);
+    await expect(page).toHaveURL(
+      /\/\?sheet=signin&step=start&reason=general&next=%2Fme%2Fwallet%2F$/,
+    );
     await sendCode(page, "en", OWN_NUMBER);
     await codeField(page).fill(RIGHT_CODE);
     await expect(page).toHaveURL(/\/me\/wallet\/$/);

@@ -841,7 +841,10 @@ async function logInInTheApp(
   await expect(page.getByRole("heading", { name: copy.cdTitle })).toBeVisible();
   // The user's own number only in its field while typed (rule 9): never in the URL.
   expect(page.url()).not.toContain(phone.slice(4));
-  await page.getByRole("dialog").getByRole("textbox").fill(await codeFor(request, phone, since));
+  await page
+    .getByRole("dialog")
+    .getByRole("textbox")
+    .fill(await codeFor(request, phone, since));
 }
 
 /**

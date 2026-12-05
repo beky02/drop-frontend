@@ -171,9 +171,7 @@ describe("the start step by phone (F79; A2's F33 AC 2)", () => {
     expect(send()).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(field(), { target: { value: "911234142" } });
     fireEvent.click(send());
-    await waitFor(() =>
-      expect(requested.some((r) => r.path === "/auth/otp/request")).toBe(true),
-    );
+    await waitFor(() => expect(requested.some((r) => r.path === "/auth/otp/request")).toBe(true));
     expect(
       await screen.findByText("Enter 9 digits starting with 9 or 7, for example 911 234 142."),
     ).toBeInTheDocument();

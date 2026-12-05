@@ -648,7 +648,7 @@ describe("the live room from the server's state (F06a)", () => {
     expect(fake.subs(DROP)).toBe(6);
   });
 
-  it("no session (outside telebirr): no ticket, never a room — the room is a protected route, the gate sends the user to A1 (F23 Q2, F33a)", async () => {
+  it("no session (outside telebirr): no ticket, never a room — the room is a protected route, the gate sends the user to the sign-in sheet (F23 Q2, F33a)", async () => {
     world();
     serve(fake, DROP, [story.lobby(3412, AT)]);
     await open({
@@ -656,7 +656,7 @@ describe("the live room from the server's state (F06a)", () => {
     });
     await run(500);
     expect(navigation.replace).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/welcome\?next=%2Fdrop%2Flive%2F/),
+      expect.stringMatching(/^\/\?sheet=signin&step=start&reason=general&next=%2Fdrop%2Flive%2F/),
     );
     expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
     expect(fake.connections).toHaveLength(0);
