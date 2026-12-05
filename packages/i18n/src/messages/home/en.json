@@ -80,6 +80,26 @@
     "tNext": "{name} · {when}",
     "tSub": "Live drops for real phones, TVs and more. Every tap resets the clock. Be the last one.",
     "cEyebrow": "{count, plural, one {Live now · # person bidding} other {Live now · # people bidding}}",
-    "cH1": "This phone goes home with someone tonight."
+    "cH1": "This phone goes home with someone tonight.",
+    "wMath": "{entry} entry + {bids}",
+    "wWhenN": "Won on {date} · {count, plural, one {# player} other {# players}}"
+  },
+  "kits": {
+    "title": "Start a business",
+    "sub": "Win a whole kit to open a small business.",
+    "rules": "Same rules: {fee} to join, max {max}.",
+    "next": "Coming next: coffee stand, juice bar and tailoring kits.",
+    "tag": "Business kit",
+    "prize": "Prize worth",
+    "maxSpend": "Max spend {max}",
+    "item": "{qty} × {name}",
+    "sH1a": "Start a business.",
+    "sH1b": "Win the whole kit.",
+    "maxL": "Max spend per player",
+    "strip1": "Win a whole {name}",
+    "strip2": "{when} · {items} · max {max}"
+  },
+  "launch": {
+    "livePill": "{drops, plural, one {# drop live now} other {# drops live now}}"
   }
 }

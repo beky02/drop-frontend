@@ -1,8 +1,8 @@
 "use client";
 
 // The guest Home's body (docs/drop-handoff-v3/FRONTEND.md §2; F77), under the shell's guest header: the hero's slot
-// (F78), Sign up free (the page's one strong button), the links and ticks rows, "Live & coming up", "They tapped
-// last", the final card and the footer. The "Max ETB 168" tick reads `/config` `defaultDrop` (plan D15): no answer, no
+// (F78), Sign up free (the page's one strong button), the links and ticks rows, "Live & coming up", "Start a business"
+// (F83's kits), "They tapped last", the final card and the footer. The "Max ETB 168" tick reads `/config` `defaultDrop` (plan D15): no answer, no
 // tick, never a literal.
 import { useFormatEtb, useT } from "@drop/i18n";
 import { lazy, Suspense } from "react";
@@ -17,6 +17,7 @@ import { HeroPlaceholder } from "./hero/placeholder";
 import { LazyPart } from "./lazy-part";
 import type { HomeDeps } from "./home-data";
 import { LazyGuestLower } from "./guest-lower-lazy";
+import { LazyKitsRow } from "./kits-row-lazy";
 import { WinnersStrip } from "./winners-strip";
 import { signInHref } from "./sign-in-href";
 
@@ -27,7 +28,12 @@ const HeroChunk = lazy(() => import("./hero/hero").then((module) => ({ default: 
  * slides: no hero, the button row stays (FRONTEND §3.1). Their own chunk (the 290 kB gate: about 7 kB), its place held
  * at the board's height while it loads; a chunk that fails renders nothing and Home stays (LazyPart).
  */
-export function HeroSlot(props: { live: DropList; upcoming: DropList; deps: HomeDeps }) {
+export function HeroSlot(props: {
+  live: DropList;
+  upcoming: DropList;
+  kits: HomeKits;
+  deps: HomeDeps;
+}) {
   return (
     <LazyPart>
       <Suspense fallback={<HeroPlaceholder />}>
@@ -83,19 +89,24 @@ function TicksRow({ api }: { api: HomeDeps["api"] }) {
   );
 }
 
+/** The kits, split from the same two list reads as the products (kinds.ts; F83 plan D1). */
+export type HomeKits = { live: DropList; upcoming: DropList };
+
 export function GuestHome({
   live,
   upcoming,
+  kits,
   deps,
 }: {
   live: DropList;
   upcoming: DropList;
+  kits: HomeKits;
   deps: HomeDeps;
 }) {
   const t = useT("home");
   return (
     <>
-      <HeroSlot live={live} upcoming={upcoming} deps={deps} />
+      <HeroSlot live={live} upcoming={upcoming} kits={kits} deps={deps} />
       <div className="mt-s-5">
         <Button href={signInHref()} icon={<UserPlusIcon />} Link={ShellLink}>
           {t("cta")}
@@ -110,6 +121,7 @@ export function GuestHome({
         joinedPending={false}
         guest
       />
+      <LazyKitsRow live={kits.live} upcoming={kits.upcoming} guest api={deps.api ?? appApi} />
       <WinnersStrip {...deps} />
       <LazyGuestLower live={live.data?.items} />
     </>

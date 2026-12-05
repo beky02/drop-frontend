@@ -1,6 +1,6 @@
 // Which hero slides a guest sees, and in what order (docs/drop-handoff-v3/BACKEND.md §4 on the client; F78 plan D1–D4),
-// from what Home already reads: the two public lists and `/winners`. A slide whose data isn't there is skipped, never
-// faked. Kit slides and the mix's kit strip wait for drop-backend's kits (Q3).
+// from what Home already reads: the two public lists (products and kits, split on the client: F83) and `/winners`. A
+// slide whose data isn't there is skipped, never faked.
 import type { Schemas } from "@drop/api";
 import { isRunning, merged } from "../../drops/drops-filter";
 import { stillToPlay } from "../../drops/ended-statuses";
@@ -9,11 +9,13 @@ type Drop = Schemas["DropSummary"];
 type Winner = Schemas["Winner"];
 
 export type HeroSlide =
-  /** The live drop's card, with the latest eligible winner's strip when there is one. */
-  | { kind: "mix"; drop: Drop; winner: Winner | null }
+  /** The live drop's card, with the latest eligible winner's strip and the next kit's strip when there are ones. */
+  | { kind: "mix"; drop: Drop; winner: Winner | null; kit: Drop | null }
   | { kind: "winner"; winner: Winner }
   /** The brand slide; its pill names a drop when one is live or next. */
   | { kind: "poster"; drop: Drop | null }
+  /** The next business kit (F83). */
+  | { kind: "kit"; kit: Drop }
   | { kind: "live"; drop: Drop };
 
 /** At most this many slides (BACKEND §4). */
@@ -34,16 +36,30 @@ export function heroWinner(winners: readonly Winner[], nowMs: number): Winner | 
   );
 }
 
+/** The next kit by start time, a running one first (BACKEND §4: "the next kit"). */
+export function nextKit(kits: readonly Drop[]): Drop | null {
+  const toPlay = kits.filter(stillToPlay);
+  return (
+    toPlay.find(isRunning) ??
+    toPlay.slice().sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))[0] ??
+    null
+  );
+}
+
 export function pickSlides({
   live = [],
   upcoming = [],
+  kits = [],
   winners = [],
   nowMs,
 }: {
+  /** Products only (kinds.ts). */
   live?: readonly Drop[];
   upcoming?: readonly Drop[];
+  /** The kits, live and upcoming (kinds.ts). */
+  kits?: readonly Drop[];
   winners?: readonly Winner[];
-  /** The server minute (the phone's for a guest, F77 D10). */
+  /** The server minute (Home's offset, F83 plan D7; the phone's before one). */
   nowMs: number;
 }): HeroSlide[] {
   const all = merged(live.filter(stillToPlay), upcoming.filter(stillToPlay));
@@ -56,10 +72,13 @@ export function pickSlides({
   const winner = heroWinner(winners, nowMs);
   // The poster sits beside the live slide: another drop when there is one (the next live, else the next to start).
   const posterDrop = top === null ? (next ?? null) : (running[1] ?? next ?? top);
+  const kit = nextKit(kits);
+  // FRONTEND §3.1's order: mix, winner, poster, kit, live; nothing live: winner, poster, kit (BACKEND §4).
   const slides: HeroSlide[] = [];
-  if (top) slides.push({ kind: "mix", drop: top, winner });
+  if (top) slides.push({ kind: "mix", drop: top, winner, kit });
   if (winner) slides.push({ kind: "winner", winner });
   slides.push({ kind: "poster", drop: posterDrop });
+  if (kit) slides.push({ kind: "kit", kit });
   if (top) slides.push({ kind: "live", drop: top });
   return slides.slice(0, MAX_SLIDES);
 }

@@ -3,6 +3,7 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "../client";
 import { unwrap } from "../problem";
+import { sharedServerTime } from "../server-time";
 import type { QueryPart } from "./keys";
 
 const keys = {
@@ -30,7 +31,14 @@ export function winnersQuery(api: ApiClient) {
     queryKey: keys.winners(),
     staleTime: WINNERS_STALE_MS,
     queryFn: ({ signal }) =>
-      unwrap(api.GET("/winners", { params: { query: {} }, middleware: [asSpectator], signal })),
+      // Token-less, so a shared answer: its X-Server-Time is the server's clock for a guest (0.13.41; F83).
+      unwrap(
+        api.GET("/winners", {
+          params: { query: {} },
+          middleware: [asSpectator, sharedServerTime],
+          signal,
+        }),
+      ),
   });
 }
 

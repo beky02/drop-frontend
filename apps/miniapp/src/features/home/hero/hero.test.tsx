@@ -1,11 +1,14 @@
 // F78 AC1 and AC4: the hero's motion on fake timers (6 s a slide, the eased move, the forward loop through the copy,
 // the dots in step, the pauses and the 3 s restart, reduced motion, one slide, none) and its screen-reader attributes;
 // plus what the slides show from today's data (no clock for a guest, no made-up receipt split, the drop's own fee).
+import { queryKeys } from "@drop/api";
 import { I18nProvider, type Locale } from "@drop/i18n";
 import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { LiveSlotsProvider } from "../../drops/live-slots";
 import { HeroSlides } from "./hero";
 import { pickSlides, type HeroSlide } from "./pick-slides";
 import { DAY, NOW, drop, winner } from "./test-data";
@@ -71,13 +74,29 @@ const posters = (n: number): HeroSlide[] =>
 
 function mount(
   slides: HeroSlide[],
-  { locale = "en", maxSantim = 16_800 }: { locale?: Locale; maxSantim?: number | null } = {},
+  {
+    locale = "en",
+    maxSantim = 16_800,
+    display = { launchMode: false, minPlayersToShow: 50 },
+  }: {
+    locale?: Locale;
+    maxSantim?: number | null;
+    /** `/config`'s display in the cache (F83 D4); null: no `/config` yet. */
+    display?: { launchMode: boolean; minPlayersToShow: number } | null;
+  } = {},
 ) {
   // A new element each time, so a rerender reads the URL again (and can bring other slides).
+  // Home's providers: the query cache (`/config`'s display, F83) and the live slots (the server offset).
+  const queries = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  if (display) queries.setQueryData(queryKeys.config, { display });
   const ui = (shown: HeroSlide[]) => (
-    <I18nProvider messages={ALL_NAMESPACES} locale={locale}>
-      <HeroSlides slides={shown} maxSantim={maxSantim} />
-    </I18nProvider>
+    <QueryClientProvider client={queries}>
+      <LiveSlotsProvider>
+        <I18nProvider messages={ALL_NAMESPACES} locale={locale}>
+          <HeroSlides slides={shown} maxSantim={maxSantim} />
+        </I18nProvider>
+      </LiveSlotsProvider>
+    </QueryClientProvider>
   );
   const view = render(ui(slides));
   return { ...view, rerender: (shown: HeroSlide[] = slides) => view.rerender(ui(shown)) };
@@ -458,15 +477,16 @@ describe("what the slides show (F78 scope 1–2, plan D4–D9)", () => {
     expect(strip).toHaveTextContent("Yesterday · ETB 38 in total · see how");
   });
 
-  it("winner: the bids and the total, never an entry split; the max from /config, none without it", () => {
+  it("winner: the receipt adds up, entry + bids … total, and the players (F83 AC 2, plan D5); the max from /config, none without it", () => {
     const { unmount } = mount(all());
     const slide = within(track().children[1] as HTMLElement);
     expect(slide.getByRole("heading", { hidden: true })).toHaveTextContent(
       "A new phonefor ETB 38.",
     );
-    expect(slide.getByText("5 bids")).toBeInTheDocument();
+    // entryFeeSantim 1000 + the 5 bids' fees = winnerSpentSantim 3800: "ETB 10 entry + 5 bids … ETB 38".
+    expect(slide.getByText("ETB 10 entry + 5 bids")).toBeInTheDocument();
     expect(slide.getByText("ETB 38")).toBeInTheDocument();
-    expect((track().children[1] as HTMLElement).textContent).not.toMatch(/entry|\d players/);
+    expect(slide.getByText(/^Won on .+ · 980 players$/)).toBeInTheDocument();
     expect(
       slide.getByText(
         "A real result. Most players don’t win, and nobody ever spends more than ETB 168 on a drop.",
@@ -533,5 +553,107 @@ describe("what the slides show (F78 scope 1–2, plan D4–D9)", () => {
     const old = winner({ winnerHandle: "Old_1", closedAt: new Date(NOW - 8 * DAY).toISOString() });
     mount(pickSlides({ live: [galaxy], winners: [old], nowMs: NOW }));
     expect(track().textContent).not.toContain("Old_1");
+  });
+
+  it("winner's receipt without a paid entry it can show: F78's bids alone (free, a 0.13.40 answer, numbers that can't add up)", () => {
+    for (const over of [
+      { entryFeeSantim: 0 },
+      { entryFeeSantim: undefined as unknown as number },
+      { entryFeeSantim: 5000, winnerSpentSantim: 3800 },
+    ]) {
+      const { unmount } = mount(pickSlides({ winners: [winner(over)], nowMs: NOW }));
+      const receipt = track().children[0]!.querySelector("[data-receipt]")!;
+      expect(receipt.textContent).toBe("5 bids");
+      unmount();
+    }
+  });
+
+  it("launch mode (F83 AC 2, plan D4): no small count on the mix card, the live slide or the winner; Live now instead", () => {
+    const small = drop({ status: "LIVE", name: "Galaxy A17", registeredCount: 30 });
+    const few = winner({ registeredCount: 12 });
+    mount(pickSlides({ live: [small], winners: [few], nowMs: NOW }), {
+      display: { launchMode: true, minPlayersToShow: 50 },
+    });
+    const text = track().textContent!;
+    expect(text).not.toMatch(/30 bidding|30 people|12 players/);
+    expect(within(track().children[3] as HTMLElement).getByText("Live now")).toBeInTheDocument();
+    // The receipt keeps its money: only the count goes.
+    expect(within(track().children[1] as HTMLElement).getByText("ETB 10 entry + 5 bids")).toBeInTheDocument();
+  });
+
+  it("launch mode off: a live drop's small count shows (only a drop not started hides one)", () => {
+    const small = drop({ status: "LIVE", name: "Galaxy A17", registeredCount: 30 });
+    mount(pickSlides({ live: [small], nowMs: NOW }));
+    expect(track().textContent).toContain("30 bidding");
+  });
+
+  it("before /config answers: counts under 50 hidden (plan D4)", () => {
+    const small = drop({ status: "LIVE", name: "Galaxy A17", registeredCount: 30 });
+    mount(pickSlides({ live: [small], nowMs: NOW }), { display: null });
+    expect(track().textContent).not.toContain("30 bidding");
+  });
+});
+
+describe("the hero's kits (F83 plan D6)", () => {
+  const kit = drop({
+    name: "Game zone kit",
+    startAt: new Date(NOW + 2 * DAY).toISOString(),
+    registeredCount: 3410,
+    maxSpendSantim: 16_800,
+    product: {
+      name: "Game zone kit",
+      image: "https://cdn.drop.test/kit.svg",
+      category: "GAMING",
+      referencePriceSantim: 23_000_000,
+      kind: "KIT",
+      items: [
+        { qty: 2, name: "Smart TV" },
+        { qty: 2, name: "PS5" },
+        { qty: 4, name: "Controller" },
+      ],
+    },
+  });
+  const galaxy = drop({ status: "LIVE", name: "Galaxy A17", registeredCount: 1284 });
+
+  it("the kit slide: tag, headline, name · worth, the item chips, players and day, the kit's own max per player, to its detail", () => {
+    mount(pickSlides({ kits: [kit], nowMs: NOW }));
+    const slide = track().children[1] as HTMLElement;
+    expect(slide).toHaveAttribute("data-slide", "kit");
+    const view = within(slide);
+    expect(view.getByText("Business kit")).toBeInTheDocument();
+    expect(view.getByRole("heading", { hidden: true })).toHaveTextContent(
+      "Start a business.Win the whole kit.",
+    );
+    expect(view.getByText("Game zone kit")).toBeInTheDocument();
+    expect(view.getByText("worth ETB 230,000")).toBeInTheDocument();
+    expect(view.getAllByRole("listitem", { hidden: true }).map((li) => li.textContent)).toEqual([
+      "2 × Smart TV",
+      "2 × PS5",
+      "4 × Controller",
+    ]);
+    expect(view.getByText("3,410 players")).toBeInTheDocument();
+    expect(view.getByText("Max spend per player")).toBeInTheDocument();
+    expect(view.getByText("ETB 168")).toBeInTheDocument();
+    expect(view.getByText("Game zone kit").closest("a")).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/drop\/\?/),
+    );
+  });
+
+  it("the mix slide's kit strip: Win a whole …, its day, two items and its own max", () => {
+    mount(pickSlides({ live: [galaxy], kits: [{ ...kit, maxSpendSantim: 9_900 }], nowMs: NOW }));
+    const mix = within(track().children[0] as HTMLElement);
+    expect(mix.getByText("Win a whole Game zone kit")).toBeInTheDocument();
+    expect(mix.getByText(/ · 2 × Smart TV \+ 2 × PS5 · max ETB 99$/)).toBeInTheDocument();
+    expect(mix.getByText("Win a whole Game zone kit").closest("a")).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/drop\/\?/),
+    );
+  });
+
+  it("a kit without maxSpendSantim (a 0.13.40 answer): no max, never another drop's", () => {
+    const old = { ...kit, maxSpendSantim: undefined as unknown as number };
+    mount(pickSlides({ live: [galaxy], kits: [old], nowMs: NOW }));
+    expect(track().textContent).not.toMatch(/Max spend|max ETB/);
   });
 });

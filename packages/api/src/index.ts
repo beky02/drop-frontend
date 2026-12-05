@@ -38,6 +38,11 @@ export {
   shouldRetryRateLimited,
 } from "./retry";
 export type { components, operations, paths } from "./schema";
+export {
+  onSharedServerTime,
+  resetSharedServerTime,
+  type ServerTimeSample,
+} from "./server-time";
 
 import type { components } from "./schema";
 /** Contract schemas by name: `Schemas["DropDetail"]`. */

@@ -5,6 +5,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "../client";
 import { toProblem, unwrap } from "../problem";
 import type { components, paths } from "../schema";
+import { sharedServerTime } from "../server-time";
 import type { QueryPart } from "./keys";
 
 /**
@@ -133,7 +134,8 @@ export function dropsQuery(api: ApiClient, tab: DropsTab) {
         const answer: DropsPage = await unwrap(
           api.GET("/drops", {
             params: { query: cursor === null ? { status: tab } : { status: tab, cursor } },
-            middleware: [asSpectator],
+            // Token-less, so a shared answer: its X-Server-Time is the server's clock for a guest (0.13.41; F83).
+            middleware: [asSpectator, sharedServerTime],
             signal,
           }),
         );

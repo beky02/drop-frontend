@@ -2,7 +2,8 @@
 
 // The guest Home's final card (docs/drop-handoff-v3/FRONTEND.md §2 item 10; F77): white with the mint glow, the FREE
 // TO SIGN UP tag, "Ready for / your last tap?" with the mint marker, "No password" and "Nothing hidden", Sign up free,
-// and while drops are live "1 drop live now · N bidding" from the live list (plan D8). The sub-line and "One tap ·
+// and while drops are live "1 drop live now · N bidding" from the live list (plan D8), the count left out under launch
+// mode's threshold (F83 plan D4). The sub-line and "One tap ·
 // telebirr or Telegram" promise sign-ins phase 1 doesn't offer, so they wait for the owner's Telegram call (plan D7).
 import type { Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
@@ -13,6 +14,7 @@ import { useId } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { stillToPlay } from "../drops/ended-statuses";
 import { GLOW_MINT, HL_MINT } from "./card-parts";
+import { useShowsCount } from "./launch-mode";
 import { signInHref } from "./sign-in-href";
 
 function Feature({ icon, title, sub }: { icon: ReactNode; title: string; sub: string }) {
@@ -37,6 +39,7 @@ export function FinalCard({ live }: FinalCardProps) {
   const id = useId();
   const liveDrops = (live ?? []).filter(stillToPlay);
   const bidding = liveDrops.reduce((sum, drop) => sum + drop.registeredCount, 0);
+  const shows = useShowsCount();
   return (
     <section
       aria-labelledby={id}
@@ -65,7 +68,9 @@ export function FinalCard({ live }: FinalCardProps) {
         <p className="relative mt-s-5 flex justify-center">
           <span className="inline-flex items-center gap-s-2 rounded-pill bg-paper px-s-6 py-s-2 text-body-s font-bold text-text">
             <span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-red" />
-            {t("livePill", { drops: liveDrops.length, count: bidding })}
+            {shows(bidding, "LIVE")
+              ? t("livePill", { drops: liveDrops.length, count: bidding })
+              : t("launch.livePill", { drops: liveDrops.length })}
           </span>
         </p>
       ) : null}

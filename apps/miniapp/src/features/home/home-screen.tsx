@@ -1,17 +1,18 @@
 "use client";
 
 // Home (V3, docs/drop-handoff-v3/; F77), inside the shell's header (and, signed in, its BottomNav):
-// - a guest gets V3's guest Home (guest-home.tsx): the hero's slot (F78), Sign up free, "Live & coming up", the winners,
-//   the final card and the footer;
+// - a guest gets V3's guest Home (guest-home.tsx): the hero's slot (F78), Sign up free, "Live & coming up", "Start a
+//   business" (F83's kits), the winners, the final card and the footer;
 // - a signed-in player keeps Get started and Your drops until F80, then "Starting soon" with V3's cards and the winners.
 // Every amount from the API (rule 3); the live clocks through the cards' slots (at most 10 drops followed). A failed
 // winners or Your drops read hides only that section; a failed list read is the G-state with its retry, announced
-// politely (F04 A8). The same reads as before (F77 AC3): the two public lists, the winners, and signed in `/me`,
-// `/me/drops` and the wallet (the shell's).
-import { dropsQuery } from "@drop/api";
+// politely (F04 A8). The same reads as before (F77 AC3, F83 AC4): the two public lists (kits split from products on the
+// client, F83 plan D1), the winners, and signed in `/me`, `/me/drops` and the wallet (the shell's).
+import { dropsQuery, type Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
 import { Banner, Skeleton } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
@@ -21,16 +22,26 @@ import type { DropList } from "./drop-list";
 import { GuestHeader } from "./guest-header";
 import { GuestHome } from "./guest-home";
 import type { HomeDeps } from "./home-data";
+import { onlyKits, onlyProducts } from "./kinds";
 import { SignedInHome } from "./signed-in-home";
 
-/** A public list (token-less, B31) with "joined" put back from the user's own read (F64). */
+/**
+ * A public list (token-less, B31) with "joined" put back from the user's own read (F64), keeping only its products or
+ * only its kits (F83 plan D1): the same query either way, so the kits cost no read.
+ */
 function useList(
   tab: "live" | "upcoming",
+  kind: "product" | "kit",
   select: ReturnType<typeof useSelectJoined>,
   { api = appApi, session = appSession }: HomeDeps,
 ): DropList {
   const { settled } = useSettledSession(session);
-  return useQuery({ ...dropsQuery(api, tab), enabled: settled, select });
+  const pick = kind === "kit" ? onlyKits : onlyProducts;
+  const selectKind = useCallback(
+    (page: { items: Schemas["DropSummary"][]; nextCursor: string | null }) => pick(select(page)),
+    [pick, select],
+  );
+  return useQuery({ ...dropsQuery(api, tab), enabled: settled, select: selectKind });
 }
 
 /** While the session starts: nothing read yet, the cards' shape. */
@@ -49,8 +60,11 @@ export function HomeScreen(deps: HomeDeps) {
   const { settled, signedIn } = useSettledSession(deps.session ?? appSession);
   const joined = useJoined({ api: deps.api ?? appApi, session: deps.session ?? appSession });
   const select = useSelectJoined(joined);
-  const live = useList("live", select, deps);
-  const upcoming = useList("upcoming", select, deps);
+  // Products for the lists and the hero, kits for their row (F83): two reads in all, as before.
+  const live = useList("live", "product", select, deps);
+  const upcoming = useList("upcoming", "product", select, deps);
+  const liveKits = useList("live", "kit", select, deps);
+  const upcomingKits = useList("upcoming", "kit", select, deps);
   const guest = settled && !signedIn;
   return (
     <LiveSlotsProvider>
@@ -77,7 +91,12 @@ export function HomeScreen(deps: HomeDeps) {
             deps={deps}
           />
         ) : (
-          <GuestHome live={live} upcoming={upcoming} deps={deps} />
+          <GuestHome
+            live={live}
+            upcoming={upcoming}
+            kits={{ live: liveKits, upcoming: upcomingKits }}
+            deps={deps}
+          />
         )}
       </main>
     </LiveSlotsProvider>

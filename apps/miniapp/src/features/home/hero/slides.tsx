@@ -1,13 +1,15 @@
 "use client";
 
-// The hero's slides (docs/drop-handoff-v3/FRONTEND.md §3.1, the board "V3 Slides"; F78 plan D4–D9, D21): mix (the live
-// drop's card and the latest eligible winner's strip), winner (the winner's card and receipt), poster (the brand slide)
-// and live (the big live card). Every number is the API's: a guest's live card shows LIVE and the count, never a clock
-// (the owner, Q1); the receipt shows the bids and the total, never a made-up entry split (Q2). Amounts: the prize and
-// the total from the API, the join fee from the slide's drop (rule 7), the "nobody spends more" line from `/config`
-// `defaultDrop` (the owner's call); formatted at render.
+// The hero's slides (docs/drop-handoff-v3/FRONTEND.md §3.1, the board "V3 Slides"; F78 plan D4–D9, D21; F83 plan
+// D4–D6): mix (the live drop's card, the latest eligible winner's strip, the next kit's strip), winner (the winner's card
+// and receipt: entry + bids … total, and players), poster (the brand slide), kit (the next business kit) and live (the
+// big live card). Every number is the API's: a guest's live card shows LIVE and the count, never a clock (the owner,
+// Q1); launch mode hides small counts (F83 D4). Amounts: the prize, the entry and the total from the API, the join fee
+// and a kit's max from the slide's drop (rule 7), the "nobody spends more" line from `/config` `defaultDrop` (the
+// owner's call); formatted at render.
 import type { Schemas } from "@drop/api";
 import { useDateLine, useFormatEtb, useLocale, useT } from "@drop/i18n";
+import { serverNowMs } from "@drop/core-ts";
 import { ChevronRightIcon, useNow } from "@drop/ui";
 import { Avatar, Photo, StatusPill, TrophyIcon, safePhoto } from "@drop/ui/kit";
 import { memo, type CSSProperties, type ReactNode } from "react";
@@ -16,6 +18,10 @@ import { dropHref } from "../../../lib/links";
 import { ShellLink } from "../../../shell/shell-link";
 import { detailHref } from "../../drops/drop-card-action";
 import { GLOW_MINT, HL_MINT } from "../card-parts";
+import { UsersIcon } from "../icons";
+import { ItemChips, KitTag, useItemsLine } from "../kit-parts";
+import { useShowsCount } from "../launch-mode";
+import { useHomeOffset } from "../server-offset";
 import { useLoop } from "./loop";
 import type { HeroSlide } from "./pick-slides";
 
@@ -72,6 +78,11 @@ const AT = {
   },
   pill: { left: "50%", top: 146, height: 30, maxWidth: "100%", transform: "translateX(-50%)" },
   trophy: { right: -4, bottom: -4, boxShadow: "0 0 0 2px #fffbea" },
+  /** The kit green (FRONTEND §1): strip and card `#E8FBF5` with the `#BDEFE0` line. */
+  kitStrip: { backgroundColor: "var(--c-mint-soft)", boxShadow: "inset 0 0 0 1px #bdefe0" },
+  kitThumb: { width: 38, height: 38 },
+  kitGlow: circle(260, { right: -70, top: -40 }),
+  kitPicture: { height: 112 },
 } satisfies Record<string, CSSProperties>;
 
 function Headline({
@@ -140,8 +151,12 @@ function useWorth(santim: number | null | undefined): string | null {
   return santim == null ? null : t("hero.worth", { worth: etb(santim) });
 }
 
-/** The minute on the phone's clock: a guest has no socket, so no server offset (F77 D10; F83 brings one). */
-const useMinute = () => useNow(60_000);
+/** The server's minute: Home's offset (the shared lists' X-Server-Time for a guest, F83 D7), the phone's before one. */
+function useMinute(): number | null {
+  const minute = useNow(60_000);
+  const offset = useHomeOffset();
+  return minute === null ? null : serverNowMs({ clientNowMs: minute, serverOffsetMs: offset ?? 0 });
+}
 
 /** The winner's day: Today, Yesterday, or the date (Ethiopian in Amharic, as the app's day headings). */
 function useWonDay(winner: Winner): string {
@@ -166,6 +181,7 @@ const resultHref = (winner: Winner) =>
 function MixLiveCard({ drop }: { drop: Drop }) {
   const t = useT("home");
   const worth = useWorth(drop.product.referencePriceSantim);
+  const shows = useShowsCount();
   return (
     <ShellLink
       href={detailHref(drop) ?? "/drops/"}
@@ -181,9 +197,11 @@ function MixLiveCard({ drop }: { drop: Drop }) {
       <span className="relative flex min-w-0 flex-1 flex-col gap-s-1 pr-s-5">
         <span className="flex flex-wrap items-center gap-s-2">
           <StatusPill kind="live" />
-          <span className="text-micro font-semibold text-text-3">
-            {t("bidding", { count: drop.registeredCount })}
-          </span>
+          {shows(drop.registeredCount, drop.status) ? (
+            <span className="text-micro font-semibold text-text-3">
+              {t("bidding", { count: drop.registeredCount })}
+            </span>
+          ) : null}
         </span>
         <span className="truncate text-body-s font-bold">{drop.product.name}</span>
         {worth ? <span className="text-micro text-text-3">{worth}</span> : null}
@@ -225,7 +243,59 @@ function WinnerStrip({ winner }: { winner: Winner }) {
   );
 }
 
-function MixSlide({ drop, winner }: { drop: Drop; winner: Winner | null }) {
+/** The kit's day and time: "Live now" once it runs, else the cards' date line on the server's minute. */
+function useKitWhen(kit: Drop): string {
+  const t = useT("home");
+  const dateLine = useDateLine();
+  const minute = useMinute();
+  return kit.status === "LIVE" || kit.status === "PAUSED"
+    ? t("liveNow")
+    : dateLine(kit.startAt, minute ?? Date.parse(kit.startAt));
+}
+
+/** "Win a whole Game zone kit" over "Sun 8:00 PM · 2 × Smart TV + 2 × PS5 · max ETB 168" (the kit's own max). */
+function KitStrip({ kit }: { kit: Drop }) {
+  const t = useT("home");
+  const etb = useFormatEtb();
+  const when = useKitWhen(kit);
+  const items = useItemsLine(kit);
+  const max = typeof kit.maxSpendSantim === "number" ? etb(kit.maxSpendSantim) : null;
+  const line = max
+    ? t("kits.strip2", { when, items, max })
+    : [when, items].filter(Boolean).join(" · ");
+  return (
+    <ShellLink
+      href={detailHref(kit) ?? "/drops/"}
+      className="relative mt-s-3 flex min-h-tap-min items-center gap-s-4 rounded-box px-s-5 py-s-3 text-text focus-ring"
+    >
+      <span aria-hidden="true" className="absolute inset-0 rounded-box" style={AT.kitStrip} />
+      <span
+        aria-hidden="true"
+        className="relative shrink-0 overflow-hidden rounded-md bg-white"
+        style={AT.kitThumb}
+      >
+        <Picture src={kit.product.imageSmall ?? kit.product.image} className="size-full p-s-1" />
+      </span>
+      <span className="relative flex min-w-0 flex-1 flex-col">
+        <span className="text-caption font-bold">
+          {t("kits.strip1", { name: kit.product.name })}
+        </span>
+        <span className="text-micro text-text-2">{line}</span>
+      </span>
+      <ChevronRightIcon className="relative size-5 shrink-0 text-link" />
+    </ShellLink>
+  );
+}
+
+function MixSlide({
+  drop,
+  winner,
+  kit,
+}: {
+  drop: Drop;
+  winner: Winner | null;
+  kit: Drop | null;
+}) {
   const t = useT("home");
   const fee = useFeeLine(drop);
   return (
@@ -236,11 +306,22 @@ function MixSlide({ drop, winner }: { drop: Drop; winner: Winner | null }) {
       </p>
       <MixLiveCard drop={drop} />
       {winner ? <WinnerStrip winner={winner} /> : null}
+      {kit ? <KitStrip kit={kit} /> : null}
     </>
   );
 }
 
 // ——— Slide 2: winner ———
+
+/**
+ * The receipt's entry (0.13.41's `Winner.entryFeeSantim`): with the bid fees it makes `winnerSpentSantim`. Null for a
+ * free entry (never "ETB 0 entry"), a 0.13.40 answer without it, or numbers that can't add up (F83 plan D5).
+ */
+export function receiptEntry(winner: Winner): number | null {
+  const entry = winner.entryFeeSantim;
+  if (typeof entry !== "number" || entry <= 0 || entry > winner.winnerSpentSantim) return null;
+  return entry;
+}
 
 function WinnerSlide({ winner, maxSantim }: { winner: Winner; maxSantim: number | null }) {
   const t = useT("home");
@@ -248,7 +329,16 @@ function WinnerSlide({ winner, maxSantim }: { winner: Winner; maxSantim: number 
   const etb = useFormatEtb();
   const date = useAddisDate();
   const worth = useWorth(winner.referencePriceSantim);
+  const shows = useShowsCount();
   const total = etb(winner.winnerSpentSantim);
+  const day = date(addisDay(winner.closedAt));
+  // "980 players" (0.13.41) unless launch mode hides it or a 0.13.40 answer lacks it (F83 D4, D5).
+  const players =
+    typeof winner.registeredCount === "number" && shows(winner.registeredCount, null)
+      ? winner.registeredCount
+      : null;
+  const bids = card("bids", { count: winner.winnerBidsUsed });
+  const entry = receiptEntry(winner);
   return (
     <>
       {/* "A new phone" only for a phone (D7): any other prize is named. */}
@@ -267,7 +357,9 @@ function WinnerSlide({ winner, maxSantim }: { winner: Winner; maxSantim: number 
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-v2-body font-bold">{winner.winnerHandle}</span>
             <span className="text-micro text-text-3">
-              {t("hero.wWhen", { date: date(addisDay(winner.closedAt)) })}
+              {players === null
+                ? t("hero.wWhen", { date: day })
+                : t("hero.wWhenN", { date: day, count: players })}
             </span>
           </span>
           <span className="inline-flex h-6.5 shrink-0 items-center gap-1.25 rounded-pill bg-yellow-tint px-2.5 text-micro font-bold text-yellow-text">
@@ -287,10 +379,10 @@ function WinnerSlide({ winner, maxSantim }: { winner: Winner; maxSantim: number 
             <span className="shrink-0 text-caption font-semibold text-text-3">{worth}</span>
           ) : null}
         </span>
-        {/* Until Q2: the bids and the total, never an entry split the API doesn't give. */}
+        {/* The receipt (Q2, 0.13.41): "ETB 10 entry + 5 bids … ETB 38"; F78's "5 bids" alone without a paid entry. */}
         <span className="relative mt-s-4 flex items-center justify-between gap-s-3 rounded-box bg-paper px-s-5 py-s-4">
-          <span className="text-micro text-text-3">
-            {card("bids", { count: winner.winnerBidsUsed })}
+          <span data-receipt className="text-micro text-text-3">
+            {entry === null ? bids : t("hero.wMath", { entry: etb(entry), bids })}
           </span>
           <span className="shrink-0 text-v2-title font-bold text-green-text tabular-nums">
             {total}
@@ -383,17 +475,21 @@ function PosterSlide({ drop, motion }: { drop: Drop | null; motion: boolean }) {
   );
 }
 
-// ——— Slide 4: live ———
+// ——— Slide 5: live ———
 
 function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
   const t = useT("home");
   const fee = useFeeLine(drop);
   const worth = useWorth(drop.product.referencePriceSantim);
+  const shows = useShowsCount();
   return (
     <>
       <p className="mt-s-1 flex items-center gap-s-3 text-caption font-bold text-red-text">
         <LiveDot motion={motion} />
-        {t("hero.cEyebrow", { count: drop.registeredCount })}
+        {/* Launch mode (F83 D4): "Live now" without a small count. */}
+        {shows(drop.registeredCount, drop.status)
+          ? t("hero.cEyebrow", { count: drop.registeredCount })
+          : t("liveNow")}
       </p>
       {/* "This phone…" only for a phone (D7); the card names any other prize. */}
       {drop.product.category === "PHONE" ? (
@@ -429,6 +525,76 @@ function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
   );
 }
 
+// ——— Slide 4: kit (F83 plan D6) ———
+
+function KitSlide({ kit, motion }: { kit: Drop; motion: boolean }) {
+  const t = useT("home");
+  const card = useT("dropCard");
+  const etb = useFormatEtb();
+  const worth = useWorth(kit.product.referencePriceSantim);
+  const when = useKitWhen(kit);
+  const shows = useShowsCount();
+  const picture = useLoop<HTMLSpanElement>("bob", motion);
+  const running = kit.status === "LIVE" || kit.status === "PAUSED";
+  const players = shows(kit.registeredCount, kit.status)
+    ? running
+      ? t("bidding", { count: kit.registeredCount })
+      : card("players", { count: kit.registeredCount })
+    : null;
+  return (
+    <>
+      <div>
+        <KitTag />
+      </div>
+      <div className="mt-s-2">
+        <Headline size="standard" first={t("kits.sH1a")} marked={t("kits.sH1b")} />
+      </div>
+      <ShellLink
+        href={detailHref(kit) ?? "/drops/"}
+        className="relative mt-s-5 block overflow-hidden rounded-v3-card p-s-6 text-text focus-ring"
+      >
+        <span aria-hidden="true" className="absolute inset-0 rounded-v3-card" style={AT.kitStrip} />
+        <span aria-hidden="true" className="absolute rounded-pill" style={AT.kitGlow} />
+        <span ref={picture} aria-hidden="true" className="relative block" style={AT.kitPicture}>
+          <Picture
+            src={kit.product.imageMedium ?? kit.product.image}
+            className="absolute inset-0 size-full p-s-2"
+          />
+        </span>
+        <span className="relative mt-s-2 flex items-baseline justify-between gap-s-3">
+          <span className="min-w-0 truncate text-body-l font-bold">{kit.product.name}</span>
+          {worth ? (
+            <span className="shrink-0 text-caption font-semibold text-text-3">{worth}</span>
+          ) : null}
+        </span>
+        <span className="relative block">
+          <ItemChips drop={kit} />
+        </span>
+        <span className="relative mt-s-3 flex flex-wrap items-center gap-x-s-2 text-caption text-text-2">
+          {players ? (
+            <>
+              <span className="inline-flex items-center gap-s-1 font-bold text-text">
+                <UsersIcon className="size-3.5" />
+                {players}
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
+          ) : null}
+          <span>{when}</span>
+        </span>
+        {typeof kit.maxSpendSantim === "number" ? (
+          <span className="relative mt-s-4 flex items-center justify-between gap-s-3 rounded-box bg-white px-s-5 py-s-4">
+            <span className="text-micro text-text-3">{t("kits.maxL")}</span>
+            <span className="shrink-0 text-v2-title font-bold text-green-text tabular-nums">
+              {etb(kit.maxSpendSantim)}
+            </span>
+          </span>
+        ) : null}
+      </ShellLink>
+    </>
+  );
+}
+
 /** One slide's content, by its kind; kept as it is while the track moves under a finger (review Q5). */
 export const SlideContent = memo(function SlideContent({
   slide,
@@ -443,11 +609,13 @@ export const SlideContent = memo(function SlideContent({
 }) {
   switch (slide.kind) {
     case "mix":
-      return <MixSlide drop={slide.drop} winner={slide.winner} />;
+      return <MixSlide drop={slide.drop} winner={slide.winner} kit={slide.kit} />;
     case "winner":
       return <WinnerSlide winner={slide.winner} maxSantim={maxSantim} />;
     case "poster":
       return <PosterSlide drop={slide.drop} motion={motion} />;
+    case "kit":
+      return <KitSlide kit={slide.kit} motion={motion} />;
     case "live":
       return <LiveSlide drop={slide.drop} motion={motion} />;
   }

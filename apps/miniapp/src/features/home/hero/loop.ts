@@ -1,7 +1,7 @@
 "use client";
 
 // The hero's small loops (docs/drop-handoff-v3/FRONTEND.md §3.3; F78 plan D17): the live dots' blink, the 0:03 chip's
-// pulse and the poster phone's float, on transform and opacity only, with the Web Animations API: an inline <style> is
+// pulse, the poster phone's float and the kit picture's bob (F83), on transform and opacity only, with the Web Animations API: an inline <style> is
 // blocked by the CSP (`style-src 'self'`), and keyframes in the shared stylesheet would load on every route. None with
 // reduced motion.
 import { useEffect, useRef } from "react";
@@ -27,6 +27,15 @@ const LOOPS = {
       { transform: "translateY(0) rotate(-8deg)" },
     ],
     options: { ...FOREVER, duration: 3200 },
+  },
+  /** The kit picture: up 6 px, 3.6 s (F83). */
+  bob: {
+    frames: [
+      { transform: "translateY(0)" },
+      { transform: "translateY(-6px)" },
+      { transform: "translateY(0)" },
+    ],
+    options: { ...FOREVER, duration: 3600 },
   },
 } satisfies Record<string, { frames: Keyframe[]; options: KeyframeAnimationOptions }>;
 
