@@ -3,7 +3,8 @@
 // Home (V3, docs/drop-handoff-v3/; F77), inside the shell's header (and, signed in, its BottomNav):
 // - a guest gets V3's guest Home (guest-home.tsx): the hero's slot (F78), Sign up free, "Live & coming up", "Start a
 //   business" (F83's kits), the winners, the final card and the footer;
-// - a signed-in player keeps Get started and Your drops until F80, then "Starting soon" with V3's cards and the winners.
+// - a signed-in player gets the greeting, Next up, Get started, Your drops, "Starting soon" (products), "Start a business"
+//   (F83's kits) and the winners.
 // Every amount from the API (rule 3); the live clocks through the cards' slots (at most 10 drops followed). A failed
 // winners or Your drops read hides only that section; a failed list read is the G-state with its retry, announced
 // politely (F04 A8). The same reads as before (F77 AC3, F83 AC4): the two public lists (kits split from products on the
@@ -26,7 +27,7 @@ import { onlyKits, onlyProducts } from "./kinds";
 import { useListClock } from "./server-offset";
 import { SignedInHome } from "./signed-in-home";
 
-/** Every drop, as before kits (the signed-in Home until lane B splits its Starting soon: plan D8). */
+/** Every drop (the signed-in Home's Next up and greeting: plan D8). */
 const allKinds = <P,>(page: P) => page;
 
 /**
@@ -67,13 +68,14 @@ export function HomeScreen(deps: HomeDeps) {
   const joined = useJoined({ api: deps.api ?? appApi, session: deps.session ?? appSession });
   const select = useSelectJoined(joined);
   const guest = settled && !signedIn;
-  // A guest: products for the lists and the hero, kits for their row (F83). Signed in: every drop, as before, for
-  // Starting soon, Next up and the greeting, until lane B splits Starting soon and places the kits row (plan D8). Two
-  // reads in all either way.
-  const live = useList("live", guest ? "product" : "all", select, deps);
-  const upcoming = useList("upcoming", guest ? "product" : "all", select, deps);
+  // Products for the lists and the hero, kits for their row (F83); signed in, every drop too, for Next up and the
+  // greeting (a joined kit's waiting step: plan D8). Two reads in all: the same two queries, each kept its own way.
+  const live = useList("live", "product", select, deps);
+  const upcoming = useList("upcoming", "product", select, deps);
   const liveKits = useList("live", "kit", select, deps);
   const upcomingKits = useList("upcoming", "kit", select, deps);
+  const liveAll = useList("live", "all", select, deps);
+  const upcomingAll = useList("upcoming", "all", select, deps);
   return (
     <LiveSlotsProvider>
       {/* A guest's header is Home's own (the shell draws none for a guest here: F77 D6). */}
@@ -95,6 +97,8 @@ export function HomeScreen(deps: HomeDeps) {
           <SignedInHome
             live={live}
             upcoming={upcoming}
+            kits={{ live: liveKits, upcoming: upcomingKits }}
+            every={{ live: liveAll, upcoming: upcomingAll }}
             joinedPending={joined.pending}
             deps={deps}
           />

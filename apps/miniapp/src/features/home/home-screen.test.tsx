@@ -680,14 +680,40 @@ describe("Home's kits (F83)", () => {
     expect(final).not.toHaveTextContent(/bidding/);
   });
 
-  it("signed in, until lane B splits Starting soon (plan D8): a kit is a card there, as any drop; no row yet", async () => {
+  it("signed in (plan D8): Starting soon is products only, the kit is in Start a business; still two /drops reads", async () => {
     const room = await openHome(addKit);
     await run(500);
-    expect(screen.getByRole("region", { name: /Starting soon/ })).toHaveTextContent(
+    expect(screen.getByRole("region", { name: /Starting soon/ })).not.toHaveTextContent(
       "Game zone kit",
     );
-    expect(screen.queryByRole("region", { name: /Start a business/ })).toBeNull();
+    const kits = screen.getByRole("region", { name: /Start a business/ });
+    const [card] = within(kits).getAllByRole("article");
+    // A signed-in Join is the strong one (FRONTEND §4), to that kit's join sheet.
+    const join = within(card!)
+      .getAllByRole("link")
+      .find((link) => label(link) === "Join · ETB 10")!;
+    expect(join.getAttribute("href")).toMatch(/^\/drop\/\?code=DR-K1T01&sheet=join$/);
     expect(room.mock.log.filter((entry) => entry.op === "GET /drops")).toHaveLength(2);
+  });
+
+  it("signed in, a joined kit starting within 15 min: Next up's waiting step is the kit (Next up reads every drop, plan D8)", async () => {
+    await openHome((mock) => {
+      notJoined(mock);
+      for (const claim of Object.values(mock.db.claims)) claim.status = "DELIVERED";
+      noLiveDrops(mock);
+      addKit(mock);
+      mock.db.drops[KIT_ID]!.startAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      mock.db.myDrops[KIT_ID] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+    });
+    await run(500);
+    const next = document.querySelector<HTMLElement>('[data-card^="next-"]')!;
+    expect(next).toHaveAttribute("data-card", "next-waiting");
+    expect(next).toHaveTextContent("Game zone kit");
   });
 
   it("a kit on other terms than /config's defaultDrop: the sub-line's first sentence only (review M1)", async () => {

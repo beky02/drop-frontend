@@ -8,8 +8,9 @@
 - **Kits:**
   - `kinds.ts` splits kits from products on the client, from Home's same two list reads (plan D1: `kind=` reads would
     add reads and split the list cache Drops shares);
-  - `home-screen.tsx` uses `select`s: products and kits for the guest; every drop for the signed-in Home until lane B
-    splits its Starting soon (D8: F80's Next up and greeting read those lists);
+  - `home-screen.tsx` keeps each list query three ways through `select` (products, kits, every drop); the signed-in
+    Home (D8, the PM: "do it here") has Starting soon products only, the kits row, and Next up and the greeting on
+    every drop (a joined kit's waiting step);
   - `kit-card.tsx`, `kit-parts.tsx` and `kits-row(-lazy).tsx` draw "Start a business" (lazy, below the fold).
 - **Launch mode:** `launch-mode.ts` (plan D4; it reads the cached `/config`, no observer), applied in `home-card.tsx`,
   `kit-card.tsx`, `hero/slides.tsx` and `final-card.tsx`.
@@ -25,14 +26,13 @@
 - **Decisions:** plan D1–D11, auto-approved (chain mode). The PM said yes to D1 (the client split: a spec change, and
   "See all N" counts every drop) and to D4 ("brand-new" = SCHEDULED), 5 Dec 2026.
 - **Not done:**
-  - the signed-in Home's kits row and products-only Starting soon (lane B's `signed-in-home.tsx`, plan D8);
   - a live kit's clock (D3);
   - F77's L7 spread re-read at 0.
 
 ## Automated gate
 | check | result | command |
 |---|---|---|
-| sync commit 194e9bf4 | `pnpm check`: every turbo task green except `miniapp#test`. It failed 31 tests in 5 files under load 25.9 (lane B running), and those 5 files pass alone (108/108). The format step didn't run that time; it would flag `drops.test.ts` (formatting only, fixed in d022d5db). AC1 is therefore met in substance, not as one green run: recorded, the PM told (S6) | `pnpm check`; `pnpm vitest run <the 5 files>` |
+| sync commit 194e9bf4 | `pnpm check`: every turbo task green except `miniapp#test`. It failed 31 tests in 5 files under load 25.9 (lane B running), and those 5 files pass alone (108/108). The format step didn't run that time; it would flag `drops.test.ts` (formatting only, fixed in d022d5db). Recorded as it is, without rewriting the branch (the PM, 5 Dec 2026) | `pnpm check`; `pnpm vitest run <the 5 files>` |
 | unit (Home) | PASS, 194 tests in 19 files after the review fixes | `pnpm vitest run src/features/home` |
 | `pnpm check` (95306463 + the PM's yes) | turbo PASS (unit mini-app 2,377, api 1,759+, ui 507, live 268…), golden, keys and contract-generated all PASS. format:check FAIL (script-edited files), fixed by prettier in d022d5db | `pnpm check` |
 | build (live) and size | PASS. Before D7's change `/drop/live` was **290.2** (over the gate). After it, and with F80 merged in: `/` **289.16**, `/drop` 289.44, `/drop/live` 289.66, `/me` 286.89, `/drop/wait` 286.72; every route under 290 | `pnpm build && pnpm size` |
@@ -44,7 +44,7 @@
 | AC | status | evidence |
 |---|---|---|
 | 1 | met in substance (see the gate's first row) | commit 194e9bf4 alone: `contracts/`, generated `packages/api`, mocks, fallback, two fixtures; its check red only on load-timeouts (green alone) and one formatting warning |
-| 2 kinds | PASS | `kinds.test.ts`; `home-screen.test.tsx` "a kit goes to Start a business…" (two `/drops` reads, both unfiltered), "signed in, until lane B splits…", "only kits on sale…" |
+| 2 kinds | PASS | `kinds.test.ts`; `home-screen.test.tsx` "a kit goes to Start a business…" (two `/drops` reads, both unfiltered), "signed in (plan D8)…", "a joined kit starting within 15 min…", "only kits on sale…" |
 | 2 big card | PASS | `kit-card.test.tsx` (14 tests: upcoming, own max, no max, joined, live, guest, 00 at start, free kit, null worth, launch mode, the lists' offset, ended in cache) |
 | 2 launch mode | PASS | `launch-mode.test.ts`; `kit-card.test.tsx`; `home-screen.test.tsx` "launch mode (plan D4)…" (live, upcoming and final cards); `hero.test.tsx` launch tests; `next-up.test.tsx` "launch mode (F83 D4): 12 / 0 players…" |
 | 2 max | PASS | `kit-card.test.tsx` "the card's own max…"; `hero.test.tsx` "the mix slide's kit strip…", "a kit without maxSpendSantim…" |
@@ -80,6 +80,8 @@ Each behaviour broken once, its test seen red, then restored.
 - `kit-card.test.tsx` "launch mode (plan D4): a live kit's small count…": the count drawn regardless → red.
 - `home-screen.test.tsx` "only kits on sale…": the kits-only check removed → red.
 - `kit-card.test.tsx` "no worth (null)…" and `home-screen.test.tsx` "a kit on other terms…": the guard removed → red (M2, M1).
+- `home-screen.test.tsx` "a joined kit starting within 15 min…": Next up given the products-only lists → red (D8).
+- `home-screen.test.tsx` "signed in (plan D8)…": Starting soon given every drop → red (D8).
 - Found by the suite, not by a break: `home-screen.test.tsx` "no /config answer: no Max tick" (F77) went red when `useShowsCount` used a disabled `/config` observer (the query took the app's default client); green with the cache read.
 
 ## Screens
@@ -100,7 +102,7 @@ One pass: spec-verifier, quality-reviewer, design-match, money-reviewer, contrac
 |---|---|---|---|---|
 | S1 | spec | MAJOR | Next up's cards print "0 players", "12 players", "N bidding" with no launch-mode threshold | fixed in 4dded7c3 (the spec's owns: F80's files where launch mode hides counts; the PM told): three guards, `next-up.test.tsx` 12 and 0, proven |
 | S2 | spec | MAJOR | the upcoming short/row card's guard untested | fixed in 4dded7c3: asserted in the launch test, proven |
-| S3 | spec | MAJOR | signed in: no kits row, kits as plain cards in Starting soon; nobody owns the rest | follow-up for lane B (signed-in-home.tsx is theirs): products-only Starting soon and `<LazyKitsRow …>`; D8 sent to the PM |
+| S3 | spec | MAJOR | signed in: no kits row, kits as plain cards in Starting soon; nobody owns the rest | fixed here (the PM: "do it here in F83"): Starting soon products only, the kits row, Next up and the greeting on every drop; tests "signed in (plan D8)…" and "a joined kit starting within 15 min…", both proven |
 | M1 | money | MINOR | the "Same rules" sentence above a kit on other terms | fixed in d022d5db, proven |
 | M2 | money | MINOR | "Prize worth" without a figure for a null worth | fixed in d022d5db, proven |
 | M3 | money | MINOR | exact-string tests for a free kit and a missing defaultDrop | fixed in d022d5db (guards) |
@@ -127,7 +129,7 @@ One pass: spec-verifier, quality-reviewer, design-match, money-reviewer, contrac
 | C4 | contract | MINOR | `Winner.kind` read by nothing | follow-up if the design wants a kit badge on winner cards |
 | S4 | spec | MINOR | README row says todo | rejected: lane mode, the PM owns the README table |
 | S5 | spec | MINOR | report sections empty | filled here |
-| S6 | spec | MINOR | the sync commit's check | recorded (the gate's first row); the PM told |
+| S6 | spec | MINOR | the sync commit's check | recorded as it is (the PM: no rewrite); the gate's first row |
 
 Not re-reviewed: every fix above (one pass, the owner's "less testing"); each has a test proven red then green.
 
@@ -146,7 +148,6 @@ Not re-reviewed: every fix above (one pass, the owner's "less testing"); each ha
 - A live kit's big card has no clock and isn't followed on the socket (D3).
 - Item chips read "2 × Smart TV" (the contract's one-language names), not the board's pluralised "2 Smart TVs" (D3).
 - The kit strip reads "Win a whole {name}" with the kit's own name (the board's "game zone kit" is a sample).
-- The signed-in Home has no kits row yet (lane B's file, D8).
 
 ## Contract requests
 None. Plan D1 replaces the spec's `kind=` reads (the PM's yes). D4's SCHEDULED rule is the app's display choice (the
@@ -161,9 +162,6 @@ PM's yes); a wording note in `Config.display` is the PM's to raise if wanted.
 - `/` is 289.16 kB with F80 merged in (0.84 kB under the gate): lane B's F84 should watch it.
 
 ## Follow-ups
-- Lane B (signed-in-home.tsx, D8): Starting soon products-only and `<LazyKitsRow live={kits.live}
-  upcoming={kits.upcoming} guest={false} api={…} />`, with HomeScreen passing the kits; then Next up and the greeting
-  keep every drop (a joined kit's waiting step).
 - When kits are many: a kit beyond the unfiltered list's 10 pages of 20 doesn't reach the row (the PM: fine today; a
   `kind=kit` read or drop-backend's Home view then).
 - Launch mode on the other count screens: Drops, Detail, the waiting room, the live room (contract C2; `useShowsCount`).

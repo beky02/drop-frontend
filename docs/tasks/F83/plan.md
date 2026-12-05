@@ -110,11 +110,10 @@ the spec's `kind=product` / `kind=kit` reads.
     the room (+0.3 kB on both, measured three ways). So the sampler and the same rule (the window, the min-RTT pick,
     the rounding) now live in `features/home/server-offset.ts`, with tests that pin them. No `packages/api` or
     `packages/live` change remains beyond the sync.
-- **D8, the signed-in Home** is lane B's file (`signed-in-home.tsx`, F80 merged meanwhile). Its Starting soon, Next up
-  and greeting read the lists Home passes. A products-only list would drop a joined kit's "waiting" step, so the
-  signed-in Home keeps every drop, as before kits. A kit is then an ordinary card in its Starting soon. When lane B
-  splits Starting soon (products) and places `KitsRow` (one line), the kits row comes there too (follow-up). The guest
-  Home splits now.
+- **D8, the signed-in Home (built here: the PM, 5 Dec 2026, "do it here in F83"; F80 merged, lane B's F84 touches only
+  app-shell):** Starting soon is products only; "Start a business" (`LazyKitsRow`, the strong Join) sits under it, from
+  HomeScreen's kits; Next up and the greeting read every drop, kits included, so a joined kit's waiting step stays.
+  HomeScreen keeps each of its two queries three ways (products, kits, every drop) through `select`: no extra read.
 - **D11, the big card's width** is `min(300px, 100vw − 72px)`: 300 px from a 372 px screen up, 288 px at 360 px. The
   next card then peeks 32 px, and its button is never a sliver narrower than axe's 24 px target (checkScreen).
 - **D9, copy:** from `docs/drop-handoff-v3/strings/*.json` by script (Amharic never retyped). Amounts, names and dates
@@ -169,7 +168,9 @@ testing").
 - `apps/miniapp/src/features/home/kinds.ts` (+ test), `launch-mode.ts` (+ test), `server-offset.ts` (+ test: the
   shared answers' clock, D7).
 - `apps/miniapp/src/features/home/kit-card.tsx` (+ test), `kit-parts.tsx`, `kits-row.tsx`, `kits-row-lazy.tsx`.
-- `apps/miniapp/src/features/home/home-screen.tsx`: product lists and kits by `select`.
+- `apps/miniapp/src/features/home/home-screen.tsx`: product lists, kits and every drop by `select`.
+- `apps/miniapp/src/features/home/signed-in-home.tsx`: Starting soon products only, the kits row, Next up and the
+  greeting on every drop (D8, the PM's "do it here").
 - `apps/miniapp/src/features/home/guest-home.tsx`: the kits row, the hero's kits.
 - `apps/miniapp/src/features/home/home-card.tsx`, `card-parts.tsx`: launch-mode counts, `useHomeOffset`.
 - `apps/miniapp/src/features/home/final-card.tsx`: the pill under launch mode.
@@ -207,7 +208,6 @@ testing").
 - **Privacy:** no phone numbers added.
 
 ## Out of scope
-- The signed-in Home's kits row placement (lane B's file, D8).
 - A live kit's clock on its big card (D3).
 - F77's L7, a spread re-read when a guest's card reaches 0. It would add a read at a shared moment and needs its own
   design (follow-up).
