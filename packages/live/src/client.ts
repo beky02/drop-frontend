@@ -1072,11 +1072,15 @@ export function createLiveClient({
       // (armed before the `sub`s, so at the same instant it goes first); then the parked drops `sub` again.
       pingSoon();
       armReplace(LIVE_TIMING.returnCheckMs, "return");
-      for (const channel of channels.values()) {
-        if (!channel.parked) continue;
-        staleNow(channel);
-        subscribeChannel(channel);
-      }
+      // After this event's other handlers: a screen's own `resync` on return (the room's outbid while away, F36) finds
+      // its drop still parked and is answered by this `sub`, not one more.
+      setTimeout(() => {
+        for (const channel of channels.values()) {
+          if (!channel.parked || pageHidden()) continue;
+          staleNow(channel);
+          subscribeChannel(channel);
+        }
+      });
     }
     retryNow();
   };

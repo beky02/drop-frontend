@@ -146,6 +146,26 @@ describe("rule 1: a hidden page holds its socket", () => {
     expect(tickets() - before).toBe(0);
   });
 
+  it("back, the room's own resync in the same visibility event (F36's outbid while away) folds into the return's sub: one sub, not two", async () => {
+    const { fake, client, count } = setup();
+    room(fake);
+    client.subscribe(DROP, () => {});
+    await run(1000);
+    // The room's handler, added after the client's (its effect runs once the drop is followed).
+    const roomResync = () => document.visibilityState === "visible" && client.resync(DROP);
+    document.addEventListener("visibilitychange", roomResync);
+    try {
+      setVisibility("hidden");
+      await run(20_000);
+      setVisibility("visible");
+      await run(1000);
+      expect(count("sub")).toBe(2);
+      expect(client.view(DROP).connection).toBe("live");
+    } finally {
+      document.removeEventListener("visibilitychange", roomResync);
+    }
+  });
+
   it("back, the held room reads stale (the bid button off) until its fresh snapshot, though the pong comes first", async () => {
     const { fake, client } = setup();
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });

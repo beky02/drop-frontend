@@ -63,9 +63,17 @@ PM's to take, recorded here):
   (ends the kept start) and then `{status}`, so the postpone isn't re-stamped. N1: `postponed` always carries its start
   (0.13.34): the dead guard goes. N2: C2's test also pins FORFEITED. L3/Q1: the `?livelog=1` test asserts the client
   gets the log's own `push`. Q8: the 20 ms sleep goes. Q9: each `createLiveLog(limit)` sets the shared log's limit.
-- **D13 Bundle.** `/drop/live` is 289.63 kB and `/drop` 289.42 kB on main (gate 290). `client.ts` is in both first loads,
-  so its growth is offset in the same file (one replace-timer helper for its four copies) and the log's new work stays in
-  the lazy chunk. Measured before review.
+- **D13 Bundle.** `/drop/live` is 289.63 kB and `/drop` 289.42 kB on main (gate 290). `client.ts` is in every route's
+  first load and the rules cost ~450 B gzipped there even compacted (one replace-timer helper for its four copies, one
+  ping helper for the return and `quickenPing`, the round trip from the last ping's monotonic time). First build with
+  them: `/drop/live` 290.31, `/drop` 290.01 — over. Offsets (implementation, recorded here):
+  - the log's per-entry work (the lag meter, stale lengths) runs in its lazy chunk (`measures()`), not in `push`;
+  - the bid's 201 writes the wallet **through the live store** (`AppLive.write`, which loads the writer as its chunk and
+    falls back to marking the keys, F75's own path) instead of importing the writer: the writer (~1.5 kB) leaves the
+    room's first load (`features/live/use-bid.ts`, outside `owns`: the only static import of `user-numbers.ts`);
+  - `refetchUserState` (the refetch decision after socket events) moves into the writer's chunk with the event writers;
+    `appLiveCallbacks.refetch` loads it, and marks the user's keys if the chunk can't load.
+  Result: `/drop/live` 288.75 (−0.88), `/drop` 289.72 (+0.30), `/` 286.74 (+0.29).
 - **Backlog rows taken (lead):** a test that nothing from a replaced socket applies after its replacement; F49's: a 4409
   on an outdated socket leaves the client connected. **Left:** F12h m1 (`tightenTimers` can push a due stale timer ~3 s
   on a return): the 5 s return check now bounds a return; F66b's late-timer guard, staging log runs, the 4409 Try again
@@ -103,7 +111,7 @@ existing `stale` state until the snapshot (TDD §9).
 ## Files
 - `packages/live/src/client.ts` — the rules (D2–D8, D11 rtt/stale, D12 L2/N1).
 - `packages/live/src/diagnostics.ts`, `diagnostics-read.ts` — D11 entries, lag meter; Q9.
-- `packages/live/src/client-lifetime.test.ts` (new) — AC1 rules 1–4, AC3, the two backlog tests.
+- `packages/live/src/client-lifetime.test.ts` (new) — AC1 rules 1–4, AC3, the two backlog tests, item 8's client side.
 - `packages/live/src/client-hidden.test.ts` — the hidden tests to the new rules (a silent hidden socket isn't replaced).
 - `packages/live/src/client.test.ts` — linger and backoff tests that pinned 1 s / 8 s; L2's resync test.
 - `packages/live/src/client-log.test.ts`, `diagnostics.test.ts` — D11 entries, Q8, Q9.
@@ -111,8 +119,10 @@ existing `stale` state until the snapshot (TDD §9).
 - `apps/miniapp/src/features/drops/live-slots.tsx`, `live-cards.test.tsx` — D9 (rule 5's test).
 - `apps/miniapp/src/lib/user-numbers.ts`, `lib/live.test.tsx` — D12 L1/C1, N2, L3/Q1 (outside the spec's `owns`:
   F75 moved F71's writer here; lane A's F83 touches no `lib/` file, lead checked).
-- `apps/miniapp/src/features/live/room.test.tsx` — only if its "hidden past the socket's sleep" test needs the new hold
-  (outside `owns`, lane B's live room).
+- `apps/miniapp/src/features/live/use-bid.ts` — D13: the 201's write through `AppLive.write` (outside `owns`).
+- `apps/miniapp/src/lib/live.tsx` — D13: `AppLive.write`; the refetch through the writer's chunk.
+- `apps/miniapp/src/lib/identity.test.tsx` — imports `refetchUserState` from its new module.
+- `packages/live/src/react.test.tsx` — the D5 hidden tests to the hold (5 min for a live drop), L9 with a real hide.
 - `e2e/socket-lifetime.spec.ts` (new) — AC2 (not `e2e/home*.spec.ts`, F83's).
 - `docs/tasks/F76/*`.
 

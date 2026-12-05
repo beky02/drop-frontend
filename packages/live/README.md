@@ -72,19 +72,26 @@ messages and connection changes, never on a tick or an unchanged pong.
 - **Liveness:** ping on open, then every 2 s (005's stopgap: the server sends no heartbeat; plan gate C1). Any frame
   — even one the validator drops — is a sign of life. 3 s without one → `stale`; 6 s → the socket is closed and
   replaced.
-- **Reconnect:** 0.5 → 1 → 2 → 4 → 8 → 8 s, plus 0–20 % random jitter, measured from the close; back to 0.5 s only
-  after a socket lived 3 s past its snapshot. A ticket answered with `Retry-After` (a busy 503, a 429) waits at least
-  that long, whatever retries it (F05b C3). No attempts while the page is hidden or the device is offline; the
-  `online` event and the page becoming visible retry at once (and a visible page pings an open socket at once). A page
-  hidden for **30 s** closes its socket (F05b D5); visible again → a new ticket, socket and `sub` (C10 for about a
-  second meanwhile).
+- **Reconnect:** 0.5 → 1 → 2 → 4 → 8 → 8 s, plus 0–20 % random jitter, measured from the close; back to the first
+  step only after a socket lived 3 s past its snapshot. When the server caused the failure (a 1011, 1012 or 1013 close,
+  a ticket's 5xx or 429, a snapshot that never came) a random share of 1 → 2 → 4 → 8 → 16 → 30 s instead (full jitter,
+  F76). A ticket answered with `Retry-After` (a busy 503, a 429) waits at least that long, whatever retries it (F05b
+  C3). No attempts while the page is hidden or the device is offline; the `online` event and the page becoming visible
+  retry at once.
+- **A hidden page (F76):** no app ping and no replace while hidden (the server's protocol ping keeps the line open and
+  closes a dead one). After **10 s** hidden every room and lobby is `unsub`bed (no fan-out to a hidden page; a
+  lifecycle-only follow stays); the socket is held **5 min** from the hide while a followed drop is LIVE or PAUSED or
+  its snapshot starts within 10 min, else **30 s**, then closed. Visible again: a ping (at most one per 2 s), the parked
+  drops `sub` again (a fresh snapshot, no ticket; `stale` until it comes), and the socket is replaced if nothing arrives
+  within **5 s**. Past the hold → a new ticket, socket and `sub` (C10 for about a second meanwhile).
 - **Callbacks:** `onSnapshot(dropId, snapshot, you)` after each snapshot (`you`: one that came after the `sub`, else
   null); `onEnd(dropId, end)` once per new end (`closed`/`cancelled`, not again on a repeat);
   `onTicketError(problem)` for a ticket attempt that got an answer and no ticket (never a network failure). A callback
   that throws is logged by its error's name only.
 - **Lifecycle:** the first listener of a drop opens its channel (and the socket); `unsub` goes 1 s after the last one
-  leaves (StrictMode remounts and the waiting room → live room keep it); no channel → the socket closes and a ticket
-  request in flight is aborted (one still waiting for its token is never sent). **`close()` is final** (F05c): it
+  leaves (StrictMode remounts and the waiting room → live room keep it); no channel → an open socket stays **60 s** for
+  the next screen (F76: room → result → Home takes no ticket), anything else closes now and a ticket request in flight
+  is aborted (one still waiting for its token is never sent). **`close()` is final** (F05c): it
   stops everything now, a later `subscribe` opens nothing and `view` is the idle one. Never close a client you will
   follow with again, e.g. in an effect's cleanup (StrictMode runs it and mounts again): make a new client. `close()`
   doesn't tell followers (a mounted `useLiveDrop` would keep showing its last view, `live` included): provide the new
