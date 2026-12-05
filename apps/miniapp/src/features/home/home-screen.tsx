@@ -23,6 +23,7 @@ import { GuestHeader } from "./guest-header";
 import { GuestHome } from "./guest-home";
 import type { HomeDeps } from "./home-data";
 import { onlyKits, onlyProducts } from "./kinds";
+import { useListClock } from "./server-offset";
 import { SignedInHome } from "./signed-in-home";
 
 /**
@@ -54,6 +55,8 @@ function Pending() {
 }
 
 export function HomeScreen(deps: HomeDeps) {
+  // Before the lists are read: their token-less answers give a guest the server's clock (F83 plan D7).
+  useListClock(deps.api ?? appApi);
   const common = useT("common");
   const states = useT("states");
   const online = useOnline();

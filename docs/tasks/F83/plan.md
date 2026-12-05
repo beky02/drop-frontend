@@ -89,24 +89,29 @@ D1 and D4 were sent to the PM as a notice ("going ahead unless you say no").
     with no kit.
   - Both link to the kit's drop detail. The kit picture floats with motion on (3.6 s, reduced motion off).
 - **D7, a guest's offset (scope 6; 0.13.41's server time rule):**
-  - `packages/api` gets a `sharedServerTime` middleware, put only on `dropsQuery`'s and `winnersQuery`'s token-less
-    reads. It records each answer's send and receive times and its `X-Server-Time` (epoch ms) into a small buffer of
-    the last 5;
-  - Home feeds them to `@drop/live`'s `createTimeSync` (the live client's lowest-RTT-of-5 smoothing, exported for this),
-    and `useHomeOffset()` = the socket's pong offset (`useServerOffset`) ?? the lists' offset ?? none;
-  - `/config` and every other read never feed it;
+  - Home puts a sampler on its API client (`api.use`, once per client, `useListClock` first thing in HomeScreen). It
+    takes the send and receive times and the `X-Server-Time` (epoch ms) of each token-less `GET /drops` and
+    `GET /winners` answer;
+  - `/config`, every other read and any request that carried a token never count;
+  - the readings are smoothed by the live socket's pong rule (TDD §6.3: the lowest round trip of the last 5,
+    offset = server − (sent + rtt/2), whole ms);
+  - `useHomeOffset()` = the socket's pong offset (`useServerOffset`) ?? the lists' offset ?? none;
   - the cards' counters, the turn at 0, the date lines and the hero's minute use it. A signed-in player gets the same
-    offset before a followed drop's pong (the same reads, the better clock);
-  - F64's test "no clock reading comes from a shared answer" becomes: the answers still keep no clock, and the samples
-    go only to the offset.
+    offset before a followed drop's pong (the same reads, the better clock).
+  - *Changed during the gate:* the sampler first sat in `@drop/api` (on `dropsQuery` and `winnersQuery`), smoothed by
+    `@drop/live`'s exported `createTimeSync`. That cost every route and pushed `/drop/live` to 290.2 kB, over the gate.
+    `@drop/live`'s module alone, imported into Home's first load, regrouped the chunks Home shares with the Detail and
+    the room (+0.3 kB on both, measured three ways). So the sampler and the same rule (the window, the min-RTT pick,
+    the rounding) now live in `features/home/server-offset.ts`, with tests that pin them. No `packages/api` or
+    `packages/live` change remains beyond the sync.
 - **D8, the signed-in Home's kits row** is lane B's file (`signed-in-home.tsx`, F80). The row is a self-contained
   component (`KitsRow`); placing it there is one line for lane B (follow-up). Until then a signed-in Home shows no kits,
   and none exist on staging (0.13.40).
 - **D9, copy:** from `docs/drop-handoff-v3/strings/*.json` by script (Amharic never retyped). Amounts, names and dates
   become ICU placeholders (`ETB 10` → `{fee}`, `ETB 168` → `{max}`, "game zone kit" → `{name}`). New keys sit in their
   own `kits` and `launch` blocks in `messages/home`, plus `hero.wMath` and `hero.wWhenN`.
-- **D10, outside `owns`:** `packages/live/src/index.ts` (one export line: `createTimeSync`, D7). The `config/` fallback
-  stays as the sync left it (D4's rule lives in `features/home`).
+- **D10, outside `owns`:** none after D7's change. The `config/` fallback stays as the sync left it (D4's rule lives in
+  `features/home`).
 - **0.13.39 / 0.13.40 / 0.13.42:** nothing to build (their "Frontend" notes). 0.13.40's ws-events note (nothing newer
   than a sub's answer comes before it) needs no change.
 
@@ -123,8 +128,7 @@ D1 and D4 were sent to the PM as a notice ("going ahead unless you say no").
   two queries (no fetch).
 - **Launch mode:** `features/home/launch-mode.ts` holds `showsCount(count, status, display)` and `useShowsCount()`, from
   `useConfig()`.
-- **Offset:** `packages/api/src/server-time.ts` (middleware, buffer, subscribe) and
-  `features/home/server-offset.ts` (`useHomeOffset`).
+- **Offset:** `features/home/server-offset.ts` (the sampler middleware, the min-RTT rule, `useHomeOffset`).
 - **UI:**
   - `features/home/kit-card.tsx` (the big card, `FourBoxes`);
   - `features/home/kits-row.tsx` (the section), loaded lazily by `kits-row-lazy.tsx` behind `LazyPart`, below the fold
@@ -152,18 +156,15 @@ Launch-mode states and the big card's live and joined states are unit-tested (no
 testing").
 
 ## Files
-- `packages/api/src/server-time.ts` (new), its test, `index.ts` export: the shared-answer clock samples.
-- `packages/api/src/queries/drops.ts`, `queries/winners.ts`: the middleware on the two public list reads.
-- `packages/api/src/queries.test.ts`: F64's clock test reworded (D7).
-- `packages/live/src/index.ts`: export `createTimeSync` (D10).
-- `apps/miniapp/src/features/home/kinds.ts` (+ test), `launch-mode.ts` (+ test), `server-offset.ts` (+ test).
-- `apps/miniapp/src/features/home/kit-card.tsx` (+ test), `kits-row.tsx`, `kits-row-lazy.tsx`.
+- `apps/miniapp/src/features/home/kinds.ts` (+ test), `launch-mode.ts` (+ test), `server-offset.ts` (+ test: the
+  shared answers' clock, D7).
+- `apps/miniapp/src/features/home/kit-card.tsx` (+ test), `kit-parts.tsx`, `kits-row.tsx`, `kits-row-lazy.tsx`.
 - `apps/miniapp/src/features/home/home-screen.tsx`: product lists and kits by `select`.
 - `apps/miniapp/src/features/home/guest-home.tsx`: the kits row, the hero's kits.
 - `apps/miniapp/src/features/home/home-card.tsx`, `card-parts.tsx`: launch-mode counts, `useHomeOffset`.
 - `apps/miniapp/src/features/home/final-card.tsx`: the pill under launch mode.
 - `apps/miniapp/src/features/home/hero/{pick-slides,hero,slides}.tsx` (+ tests, `test-data.ts`).
-- `apps/miniapp/src/features/home/icons.tsx`: briefcase and shield icons.
+- (The briefcase, shield and calendar icons sit in `kit-parts.tsx`: only the lazy chunks load them.)
 - `packages/i18n/src/messages/home/{en,am}.json`: the `kits` and `launch` blocks, `hero.wMath`, `hero.wWhenN`.
 - `e2e/home.spec.ts`, `e2e/home-hero.spec.ts`: the screens above.
 
@@ -176,7 +177,7 @@ testing").
 | 2 launch mode | `launch-mode.test.ts`; `home-card` / `kit-card` / `hero.test.tsx` / final card cases | the threshold on cards, hero and final card; never "0 players" |
 | 2 max | `kit-card.test.tsx` "the card's own max" | `maxSpendSantim`, not the detail, not `defaultDrop` |
 | 2 receipt | `hero.test.tsx` "winner: the receipt adds up" | entry + n bids … total, players; the fallbacks |
-| 2 offset | `server-time.test.ts`; `server-offset.test.tsx` | samples from `/drops` and `/winners` only; a guest's counter on the server's clock; `/config`'s header ignored |
+| 2 offset | `server-offset.test.ts`; `home-screen.test.tsx` "a guest's clock (F83)" | readings from token-less `/drops` and `/winners` only; the min-RTT rule; a guest's counter on the server's clock; `/config`'s header ignored |
 | 3 | `e2e/home.spec.ts` `home-kits-*`, `e2e/home-hero.spec.ts` `home-hero-kit-*`, `home-hero-mix-kit-*` | checkScreen() green, en + am |
 | 4 | `e2e/api-calls.spec.ts` unchanged (signed out: `/drops` 2) and (m) | no higher request count |
 | 5 | final `pnpm verify`; the smoke against local drop-backend 0.13.42 | at the end |

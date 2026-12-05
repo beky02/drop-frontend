@@ -20,8 +20,6 @@ export {
 } from "./diagnostics";
 export type { DropEnd, DropMessage, PhaseAnnouncement } from "./drop-state";
 export { LiveProvider, useLiveDrop, useLiveResync } from "./react";
-// The pong offset's smoothing (TDD §6.3), for the server's clock from shared REST answers too (F83: a guest's offset).
-export { createTimeSync, type TimeSync } from "./time-sync";
 export type { LiveSocket, LiveSocketConstructor } from "./socket";
 export type { Connection, LiveDrop, LiveMode, LivePhase, Stopped } from "./view";
 

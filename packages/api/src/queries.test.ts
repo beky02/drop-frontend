@@ -33,7 +33,6 @@ import {
   winnersQuery,
 } from "./queries";
 import { DEFAULT_STALE_MS, queryClientConfig } from "./query-client";
-import { onSharedServerTime, resetSharedServerTime, type ServerTimeSample } from "./server-time";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -206,7 +205,7 @@ describe("spectator reads (F02e)", () => {
     ]);
   });
 
-  it("the shared answers themselves keep no clock: the public reads keep no X-Server-Time, though it was sent (B31; F64 AC 2)", async () => {
+  it("no clock reading comes from a shared answer: the public reads keep no X-Server-Time, though it was sent (B31; F64 AC 2)", async () => {
     const stamped: string[] = [];
     const api = createApiClient({
       baseUrl: MOCK_BASE_URL,
@@ -228,46 +227,6 @@ describe("spectator reads (F02e)", () => {
     ];
     expect(stamped).toHaveLength(5); // the server's clock was there to take
     for (const answer of answers) expect(answer).not.toHaveProperty("readAtServerMs");
-  });
-
-  it("a guest's clock: only the token-less lists' and winners' X-Server-Time is sampled, never /config's or another read's (0.13.41; F83 AC 2)", async () => {
-    resetSharedServerTime();
-    const SKEW = 2 * 3_600_000;
-    const api = createApiClient({
-      baseUrl: MOCK_BASE_URL,
-      getToken: () => "mock-access-token-for-tests",
-      fetch: async (request) => {
-        const answer = await globalThis.fetch(request);
-        // The server's clock two hours ahead on the lists and winners, a day ahead anywhere else.
-        const path = new URL(request.url).pathname;
-        const skew = /\/(drops|winners)$/.test(path) ? SKEW : 86_400_000;
-        const headers = new Headers(answer.headers);
-        headers.set("X-Server-Time", String(Date.now() + skew));
-        return new Response(answer.body, { status: answer.status, headers });
-      },
-    });
-    const seen: ServerTimeSample[] = [];
-    const stop = onSharedServerTime((sample) => seen.push(sample));
-    const client = new QueryClient();
-    await client.fetchQuery(configQuery(api));
-    await client.fetchQuery(dropQuery(api, FIXTURE_IDS.lgTv));
-    await client.fetchQuery(meQuery(api));
-    expect(seen).toEqual([]);
-    await client.fetchQuery(dropsQuery(api, "upcoming"));
-    await client.fetchQuery(winnersQuery(api));
-    expect(seen).toHaveLength(2);
-    for (const sample of seen) {
-      expect(sample.receivedAtMs).toBeGreaterThanOrEqual(sample.sentAtMs);
-      // The server's clock read at the answer: two hours ahead of this device's, within the round trip.
-      expect(sample.serverMs - sample.receivedAtMs).toBeGreaterThan(SKEW - 1_000);
-      expect(sample.serverMs - sample.sentAtMs).toBeLessThan(SKEW + 1_000);
-    }
-    // A late listener gets the kept samples first.
-    const late: ServerTimeSample[] = [];
-    onSharedServerTime((sample) => late.push(sample))();
-    expect(late).toEqual(seen);
-    stop();
-    resetSharedServerTime();
   });
 });
 

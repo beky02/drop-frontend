@@ -1,7 +1,7 @@
 // F26a, F77: Home's screen (V3) — its sections and states from the server, on the app's live client (the fake server)
 // and the mock API as the mock build runs it, signed in and as a guest. The screenshots are e2e/home.spec.ts; these pin
 // the behaviour.
-import { queryKeys, resetSharedServerTime } from "@drop/api";
+import { queryKeys } from "@drop/api";
 import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, screen, within } from "@testing-library/react";
@@ -52,7 +52,6 @@ afterEach(() => {
   vi.useRealTimers();
   useHomeUi.setState(useHomeUi.getInitialState(), true);
   // The shared answers' clock is the app's, kept across renders: each test starts without one (F83).
-  resetSharedServerTime();
   resetHomeOffset();
 });
 

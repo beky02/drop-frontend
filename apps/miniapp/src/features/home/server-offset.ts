@@ -1,35 +1,87 @@
 "use client";
 
-// The server's clock on Home (F83, contract 0.13.41): the pong offset a followed drop saw (the live slots'), else the
-// offset from the token-less `/drops` and `/winners` answers' `X-Server-Time` (`@drop/api`'s samples), smoothed as the
-// socket's pongs are (`@drop/live`'s time sync: the lowest round trip of the last 5). A guest has no socket, so the
-// lists' offset is theirs; never `/config`'s (it never feeds the samples). None yet: the phone's clock (null).
-import { onSharedServerTime } from "@drop/api";
-import { createTimeSync } from "@drop/live";
+// The server's clock on Home (F83 plan D7, contract 0.13.41's server time rule): the pong offset a followed drop saw
+// (the live slots'), else the offset from the token-less `GET /drops` and `GET /winners` answers' `X-Server-Time`,
+// stamped when the API sent them (a shared answer included). Never `/config`'s (`max-age=60`: the browser reuses it
+// with its old header) and never another read's. The samples are smoothed by the socket's pong rule (TDD §6.3,
+// `@drop/live`'s time-sync.ts: the lowest round trip of the last 5), written here because importing that module into
+// Home's first load regroups the chunks Home shares with the Detail and the room (+0.3 kB there, past the 290 kB gate).
+// A guest has no socket, so the lists' offset is theirs. None yet: the phone's clock (null).
+//
+// Home puts the sampler on the API client itself (`useListClock`, once per client): it lives in Home's code, so no other
+// route's first load carries it (the 290 kB gate); once Home has run, the Drops and Winners pages' reads feed it too.
+import type { ApiClient } from "@drop/api";
 import { useSyncExternalStore } from "react";
 import { useServerOffset } from "../drops/live-slots";
 
-let sync = createTimeSync();
+type Middleware = Parameters<ApiClient["use"]>[0];
+
+/** The shared reads whose answers give the server's clock (0.13.41): the drop lists and the winners. */
+const SHARED_LISTS = new Set(["/drops", "/winners"]);
+
+/** How many readings the estimate looks at (TDD §6.3, as the live socket's pongs). */
+const WINDOW = 5;
+
+let readings: { rttMs: number; offsetMs: number }[] = [];
 const listeners = new Set<() => void>();
 let offsetMs: number | null = null;
-let started = false;
-let stop: (() => void) | null = null;
+const sentAt = new Map<string, number>();
 
-/** Starts listening on first use; the samples kept before it count too. */
-function start() {
-  if (started) return;
-  started = true;
-  stop = onSharedServerTime(({ sentAtMs, receivedAtMs, serverMs }) => {
-    const t0 = sync.ping(sentAtMs);
-    if (!sync.pong({ t0, serverTime: new Date(serverMs).toISOString() }, receivedAtMs)) return;
-    if (sync.offsetMs === offsetMs) return;
-    offsetMs = sync.offsetMs;
-    for (const listener of listeners) listener();
-  });
+/**
+ * One answer's reading: when the request left and its answer came (this device's clock), and the server's clock then.
+ * offset = server − (sent + rtt / 2) from the lowest round trip of the last 5 (a tie: the newer), whole ms.
+ */
+export function takeListReading(sentAtMs: number, receivedAtMs: number, serverMs: number): void {
+  const rttMs = receivedAtMs - sentAtMs;
+  if (rttMs < 0) return;
+  readings.push({ rttMs, offsetMs: serverMs - (sentAtMs + rttMs / 2) });
+  if (readings.length > WINDOW) readings.shift();
+  const best = readings.reduce((a, b) => (b.rttMs <= a.rttMs ? b : a));
+  const next = Math.round(best.offsetMs);
+  if (next === offsetMs) return;
+  offsetMs = next;
+  for (const listener of listeners) listener();
+}
+
+/**
+ * Notes when a `GET /drops` or `GET /winners` leaves and, from its answer, the server's clock: only a token-less one
+ * (the shared answer the rule speaks of), and only a whole-ms `X-Server-Time`.
+ */
+export const listClock: Middleware = {
+  onRequest({ id, schemaPath, request }) {
+    if (request.method === "GET" && SHARED_LISTS.has(schemaPath)) sentAt.set(id, Date.now());
+    return undefined;
+  },
+  onResponse({ id, request, response }) {
+    const sent = sentAt.get(id);
+    sentAt.delete(id);
+    const header = response.headers.get("X-Server-Time")?.trim() ?? "";
+    if (sent === undefined || request.headers.has("Authorization") || !/^\d{1,16}$/.test(header))
+      return undefined;
+    takeListReading(sent, Date.now(), Number(header));
+    return undefined;
+  },
+  onError({ id }) {
+    sentAt.delete(id);
+    return undefined;
+  },
+};
+
+const watched = new WeakSet<ApiClient>();
+
+/** Puts the sampler on `api` once (idempotent: the app's client is one for the page's life, a test's one per test). */
+export function watchListClock(api: ApiClient): void {
+  if (watched.has(api)) return;
+  watched.add(api);
+  api.use(listClock);
+}
+
+/** Home's hook: the sampler on its API client before its lists are read (called first in HomeScreen's render). */
+export function useListClock(api: ApiClient): void {
+  watchListClock(api);
 }
 
 function subscribe(listener: () => void) {
-  start();
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
@@ -50,11 +102,14 @@ export function useHomeOffset(): number | null {
   return socket ?? lists;
 }
 
-/** Tests only: forget the offset and listen again on next use. */
+/** Tests only: forget the offset. */
 export function resetHomeOffset(): void {
-  stop?.();
-  stop = null;
-  started = false;
-  sync = createTimeSync();
+  readings = [];
   offsetMs = null;
+  sentAt.clear();
+}
+
+/** Tests only: the current offset, outside React. */
+export function listOffsetNow(): number | null {
+  return offsetMs;
 }

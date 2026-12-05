@@ -325,9 +325,47 @@ test("AC5: a live card's clock matches deadlineAt − serverNow within 1 s with 
 
 // F77 AC1: V3's guest Home (the board "Guest home (hero slides)" without its hero, F78's): the guest header, Sign up
 // free, the links and ticks rows, Live & coming up (a short card, then rows), the winners or the first-winners card,
-// the final card and the footer. The mock build signed out (outside telebirr).
-const GUEST_STATES = ["guest", "guest-lower", "guest-nowinners", "guest-empty"] as const;
+// the final card and the footer. F83 AC3: "Start a business" with two kits. The mock build signed out (outside telebirr).
+const GUEST_STATES = ["guest", "guest-lower", "guest-nowinners", "guest-empty", "kits"] as const;
 type GuestState = (typeof GUEST_STATES)[number];
+
+/**
+ * Business kits (0.13.41, F83) put in the mock's db: copies of the upcoming LG TV drop with a KIT product and items, a
+ * day and two days later, each with its own max (`maxSpendSantim`).
+ */
+function addKits(count: number) {
+  const db = window.__dropMocks!.db;
+  const template = Object.values(db.drops).find((drop) => drop.status === "SCHEDULED")!;
+  const kits = [
+    { name: "Game zone kit", category: "GAMING", items: [[2, "Smart TV"], [2, "PS5"], [4, "Controller"]] },
+    { name: "Barber shop kit", category: "BARBER", items: [[2, "Barber chair"], [3, "Clipper set"], [1, "Mirror wall"]] },
+  ] as const;
+  kits.slice(0, count).forEach((kit, i) => {
+    const id = `00000000-0000-4000-8000-0000000c0de${i + 1}`;
+    const slug = kit.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const startAt = new Date(Date.parse(template.startAt) + (i + 1) * 86_400_000).toISOString();
+    db.drops[id] = {
+      ...structuredClone(template),
+      id,
+      code: `DR-K1T0${i + 1}`,
+      startAt,
+      registrationClosesAt: startAt,
+      registeredCount: i === 0 ? 3410 : 1980,
+      product: {
+        ...structuredClone(template.product),
+        name: kit.name,
+        category: kit.category,
+        referencePriceSantim: i === 0 ? 23_000_000 : 12_000_000,
+        image: `https://cdn.drop.test/products/${slug}.svg`,
+        images: [`https://cdn.drop.test/products/${slug}.svg`],
+        imageSmall: `https://cdn.drop.test/products/${slug}-small.svg`,
+        imageMedium: `https://cdn.drop.test/products/${slug}-medium.svg`,
+        kind: "KIT",
+        items: kit.items.map(([qty, name]) => ({ qty, name })),
+      },
+    };
+  });
+}
 
 async function reachGuest(page: Page, locale: Locale, state: GuestState) {
   const copy = MESSAGES[locale];
@@ -337,6 +375,8 @@ async function reachGuest(page: Page, locale: Locale, state: GuestState) {
   await page.goto("/");
   await held.held();
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  // F83 AC3: two business kits for "Start a business".
+  if (state === "kits") await page.evaluate(addKits, 2);
   await page.evaluate(
     ({ empty, noWinners }) => {
       const db = window.__dropMocks!.db;
@@ -362,6 +402,11 @@ async function reachGuest(page: Page, locale: Locale, state: GuestState) {
   if (state === "guest-nowinners") {
     const first = page.getByRole("link", { name: new RegExp(copy.home.noWinT) });
     await first.scrollIntoViewIfNeeded();
+  }
+  if (state === "kits") {
+    const kits = page.getByRole("region", { name: new RegExp(`^${copy.home.kits.title}`) });
+    await expect(kits.getByRole("article")).toHaveCount(2);
+    await kits.scrollIntoViewIfNeeded();
   }
   if (state === "guest-lower") {
     // Home's footer sits in <main> (no contentinfo landmark there), loaded in its own chunk.
