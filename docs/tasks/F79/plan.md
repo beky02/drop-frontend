@@ -20,7 +20,10 @@ open:
   `phoneMaskedOwn` form); the trust line under the field says what other players see, `maskMsisdn` of the typed number
   (`+251 9•• ••• •42`, the contract's `phoneMask` form), and dots only (`+251 ••• ••• •••`) until the number is whole:
   never the board's sample.
-- **D2 Telegram, its divider and "Call me with the code" are left out** (Q7, Q8), whatever `config.otp.voice` says.
+- **D2 Telegram, its divider and "Call me with the code" are left out**, whatever `config.otp.voice` says. The owner's
+  calls (5 Dec 2026, main 35105900): Telegram comes with F82 once drop-backend has its login, so the start step keeps a
+  place for the button and its "or use your phone number" divider above the number (`PhoneStep`'s `above`), drawn
+  empty; the voice code is removed for good; one account per phone number.
 - **D3 "Pay with telebirr" (the second chip) shows only while `flags.topup` is on** (CLAUDE.md rule 12: phase 1 pays with
   demo money, top-ups hidden). The other two chips always show.
 - **D4 The nickname step's verified strip** shows the own mask with its tick, without "verified with Telegram" (the only
