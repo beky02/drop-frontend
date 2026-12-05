@@ -16,7 +16,9 @@ import { HomeScreen } from "./home-screen";
 // ready.
 import "./get-started";
 import "./guest-lower";
+import "./kits-row";
 import { useHomeUi } from "./home-ui";
+import { resetHomeOffset } from "./server-offset";
 import { SLOW_MS } from "./use-slow";
 
 vi.mock("next/navigation", () => ({
@@ -49,6 +51,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   useHomeUi.setState(useHomeUi.getInitialState(), true);
+  // The shared answers' clock is the app's, kept across renders: each test starts without one (F83).
+  resetHomeOffset();
 });
 
 async function openHome(
@@ -614,5 +618,177 @@ describe("Home cards (V3, F77)", () => {
     await run(3500);
     expect(lg()).toHaveAttribute("data-card", "upcoming");
     expect(lg().querySelector("[data-status='live']")).toBeNull();
+  });
+});
+
+/** A business kit (0.13.41's KIT with items), upcoming, a copy of the LG TV drop under its own id. */
+const KIT_ID = "00000000-0000-4000-8000-0000000c0de1";
+const addKit = (mock: ReturnType<typeof createMockApi>) => {
+  const template = mock.db.drops[FIXTURE_IDS.lgTv]!;
+  mock.db.drops[KIT_ID] = {
+    ...structuredClone(template),
+    id: KIT_ID,
+    code: "DR-K1T01",
+    product: {
+      ...structuredClone(template.product),
+      name: "Game zone kit",
+      category: "GAMING",
+      kind: "KIT",
+      items: [
+        { qty: 2, name: "Smart TV" },
+        { qty: 2, name: "PS5" },
+      ],
+    },
+  };
+};
+
+// F83 AC 2 and AC 4 (plan D1): kits leave the product lists for their own row, from the same two list reads.
+describe("Home's kits (F83)", () => {
+  it("a kit goes to Start a business, never to Live & coming up; still two /drops reads", async () => {
+    const room = await openHome(addKit, asGuest);
+    await run(500);
+    const list = screen.getByRole("region", { name: /Live & coming up/ });
+    expect(list).not.toHaveTextContent("Game zone kit");
+    const kits = screen.getByRole("region", { name: /Start a business/ });
+    const cards = within(kits).getAllByRole("article");
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toHaveTextContent("Game zone kit");
+    expect(kits).toHaveTextContent(
+      "Win a whole kit to open a small business. Same rules: ETB 10 to join, max ETB 168.",
+    );
+    expect(kits).toHaveTextContent("Coming next: coffee stand, juice bar and tailoring kits.");
+    // See all N counts every drop still to play, the kit included: Drops lists them all (the PM, 5 Dec 2026).
+    expect(screen.getByRole("link", { name: "See all 3 drops" })).toBeInTheDocument();
+    const reads = room.mock.log.filter((entry) => entry.op === "GET /drops");
+    expect(reads.map((entry) => entry.query)).toEqual([{ status: "live" }, { status: "upcoming" }]);
+  });
+
+  it("launch mode (plan D4): the live card and the final card keep no count under the threshold (the hero: hero.test.tsx)", async () => {
+    await openHome((mock) => {
+      mock.db.config.display = { launchMode: true, minPlayersToShow: 5000 };
+    }, asGuest);
+    await run(500);
+    const [live, lg] = cardsIn(/Live & coming up/);
+    expect(live).toHaveTextContent("Live now");
+    expect(live).not.toHaveTextContent(/bidding/);
+    // The upcoming card too: its players line goes, its "when" stays (review S2).
+    expect(lg).toHaveAttribute("data-card", "upcoming");
+    expect(lg).not.toHaveTextContent(/players/);
+    expect(lg).toHaveTextContent(/\d:\d\d/);
+    const final = screen.getByRole("region", { name: /Ready for/ });
+    expect(final).toHaveTextContent("1 drop live now");
+    expect(final).not.toHaveTextContent(/bidding/);
+  });
+
+  it("signed in (plan D8): Starting soon is products only, the kit is in Start a business; still two /drops reads", async () => {
+    const room = await openHome(addKit);
+    await run(500);
+    expect(screen.getByRole("region", { name: /Starting soon/ })).not.toHaveTextContent(
+      "Game zone kit",
+    );
+    const kits = screen.getByRole("region", { name: /Start a business/ });
+    const [card] = within(kits).getAllByRole("article");
+    // A signed-in Join is the strong one (FRONTEND §4), to that kit's join sheet.
+    const join = within(card!)
+      .getAllByRole("link")
+      .find((link) => label(link) === "Join · ETB 10")!;
+    expect(join.getAttribute("href")).toMatch(/^\/drop\/\?code=DR-K1T01&sheet=join$/);
+    expect(room.mock.log.filter((entry) => entry.op === "GET /drops")).toHaveLength(2);
+  });
+
+  it("signed in, a joined kit starting within 15 min: Next up's waiting step is the kit (Next up reads every drop, plan D8)", async () => {
+    await openHome((mock) => {
+      notJoined(mock);
+      for (const claim of Object.values(mock.db.claims)) claim.status = "DELIVERED";
+      noLiveDrops(mock);
+      addKit(mock);
+      mock.db.drops[KIT_ID]!.startAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      mock.db.myDrops[KIT_ID] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+    });
+    await run(500);
+    const next = document.querySelector<HTMLElement>('[data-card^="next-"]')!;
+    expect(next).toHaveAttribute("data-card", "next-waiting");
+    expect(next).toHaveTextContent("Game zone kit");
+  });
+
+  it("a kit on other terms than /config's defaultDrop: the sub-line's first sentence only (review M1)", async () => {
+    await openHome((mock) => {
+      addKit(mock);
+      mock.db.drops[KIT_ID]!.entryFeeSantim = 500;
+      mock.db.drops[KIT_ID]!.maxSpendSantim = 9_900;
+    }, asGuest);
+    await run(500);
+    const kits = screen.getByRole("region", { name: /Start a business/ });
+    expect(kits).toHaveTextContent("Win a whole kit to open a small business.");
+    expect(kits).not.toHaveTextContent("Same rules");
+    expect(within(kits).getByText("Max spend ETB 99")).toBeInTheDocument();
+  });
+
+  it("no /config answer: the sub-line's first sentence only, never a literal (review M3)", async () => {
+    await openHome((mock) => {
+      addKit(mock);
+      mock.handlers.unshift(mock.scenario("config:NETWORK"));
+    }, asGuest);
+    await run(5000);
+    const kits = screen.getByRole("region", { name: /Start a business/ });
+    expect(kits).toHaveTextContent("Win a whole kit to open a small business.");
+    expect(kits).not.toHaveTextContent("Same rules");
+  });
+
+  it("only kits on sale: no 'no drops' empty state above the kits row (review Q5)", async () => {
+    await openHome((mock) => {
+      addKit(mock);
+      for (const [id, drop] of Object.entries(mock.db.drops))
+        if (id !== KIT_ID && ["LIVE", "PAUSED", "SCHEDULED"].includes(drop.status))
+          delete mock.db.drops[id];
+    }, asGuest);
+    await run(500);
+    expect(screen.queryByRole("heading", { name: "New drops every Monday" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Live & coming up/ })).toBeNull();
+    expect(
+      within(screen.getByRole("region", { name: /Start a business/ })).getAllByRole("article"),
+    ).toHaveLength(1);
+  });
+
+  it("no kits: no Start a business section (FRONTEND §9)", async () => {
+    await openHome(undefined, asGuest);
+    await run(500);
+    expect(screen.queryByRole("region", { name: /Start a business/ })).toBeNull();
+  });
+});
+
+// F83 AC 2 (plan D7): a guest's countdowns on the server's clock from the token-less lists' X-Server-Time.
+describe("a guest's clock (F83)", () => {
+  it("the lists' X-Server-Time sets the counter (the /config exclusion: server-offset.test.ts)", async () => {
+    const SKEW = 2 * 3_600_000;
+    await openHome((mock) => {
+      noLiveDrops(mock);
+      const answer = mock.fetch.bind(mock);
+      mock.fetch = async (request: Request) => {
+        const response = await answer(request);
+        const path = new URL(request.url).pathname;
+        // The server two hours ahead on the lists and winners; /config claims a day ahead (it must be ignored).
+        const skew = /\/(drops|winners)$/.test(path)
+          ? SKEW
+          : /\/config$/.test(path)
+            ? 86_400_000
+            : 0;
+        if (skew === 0) return response;
+        const headers = new Headers(response.headers);
+        headers.set("X-Server-Time", String(Date.now() + skew));
+        return new Response(response.body, { status: response.status, headers });
+      };
+    }, asGuest);
+    await run(500);
+    const lg = cardsIn(/Live & coming up/).find((card) => card.textContent?.includes("LG"))!;
+    // The LG TV starts 5 h 14 min 30 s after the mock's (phone's) now: 3 h 14 min left on the server's clock.
+    expect(lg.querySelector("[role='timer']")!.getAttribute("aria-label")).toMatch(
+      /^3 hrs 14 min (29|30) sec$/,
+    );
   });
 });

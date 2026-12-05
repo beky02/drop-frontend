@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.38) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.42) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -1308,12 +1308,14 @@ export interface paths {
         };
         /**
          * Lists for Home tabs (A2)
-         * @description live = LIVE, PAUSED (oldest start first); upcoming = SCHEDULED (soonest start first); results = CLOSED, AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (newest start first: every final status). A postponed drop stays SCHEDULED with its new start and `postponedFromStartAt` (B25, 0.13.32), so it stays among the upcoming ones. POSTPONED is no longer produced (0.13.34, B25a: no funding gate); an old drop the gate stopped keeps it and is listed in results. DRAFT drops are never listed. Pages of 20; pass `nextCursor` back as `cursor` with the same `status`. The bearer token is optional: with a valid one, every item carries `isRegistered` (a private answer); without one the answer is shared and may be up to 5 s old (about a second after an admin's or the engine's change to a drop: publish, postpone, cancel, pause, resume, start, close; see the `Cache-Control` rule). Take "joined" from `GET /me/drops`.
+         * @description live = LIVE, PAUSED (oldest start first); upcoming = SCHEDULED (soonest start first); results = CLOSED, AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (newest start first: every final status). A postponed drop stays SCHEDULED with its new start and `postponedFromStartAt` (B25, 0.13.32), so it stays among the upcoming ones. POSTPONED is no longer produced (0.13.34, B25a: no funding gate); an old drop the gate stopped keeps it and is listed in results. DRAFT drops are never listed. `kind` (B33, 0.13.41) keeps only the drops whose prize is a product (`product`) or a business kit (`kit`); without it every drop is listed, kits included, as before. Pages of 20; pass `nextCursor` back as `cursor` with the same `status` and the same `kind` (or none, if the page had none). The bearer token is optional: with a valid one, every item carries `isRegistered` (a private answer); without one the answer is shared and may be up to 5 s old (about a second after an admin's or the engine's change to a drop: publish, postpone, cancel, pause, resume, start, close; see the `Cache-Control` rule; `kind` is part of what is shared, so a kit page and an every-drop page are two answers). Take "joined" from `GET /me/drops`.
          */
         get: {
             parameters: {
                 query: {
                     status: "live" | "upcoming" | "results";
+                    /** @description Only drops whose `product.kind` is PRODUCT (`product`) or KIT (`kit`); omitted, every drop (B33, 0.13.41) */
+                    kind?: "product" | "kit";
                     cursor?: string;
                 };
                 header?: never;
@@ -1352,7 +1354,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description VALIDATION (unknown status, or a cursor that is malformed or from another status) */
+                /** @description VALIDATION (unknown status or kind, or a cursor that is malformed or from another status or another `kind`: a cursor from a `kind=kit` page is refused on a `kind=product` page and on a page without `kind`, and one from a page without `kind` on a page with one) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -3080,7 +3082,7 @@ export interface paths {
         put?: never;
         /**
          * telebirr payment notify (signature checked, credited at most once)
-         * @description Called by telebirr, not by clients: no session, consent or Idempotency-Key. An order is credited at most once, however often a message comes. **Verified** means: signed by telebirr, within the size limit (8 KiB by default; a larger body is never verified), for this merchant, and a payment or refund notify. Any other body that arrived counts as unverified: over the rate limit it is answered 429 and not stored, else its first KiB is stored, with its size and hash if it was within the size limit, and it is answered 400. (These rules are the API's: the ingress in front of it answers a body over 8 KiB with 413, and a sender that isn't telebirr's with 403, itself.) **Copies** (the same signed fields): a verified message is stored as received for its first 3 copies, and each of those is processed. So is a later copy while none has been processed. Once 3 copies are stored and one was processed (or, for one answered 400, flagged), later copies are answered again without being stored or processed. A copy that can be read when none of the stored ones could is stored once more and processed. **Only this spelling of the path** reaches the operation: any percent-encoding, another case, an empty segment or a trailing slash is 404 at the API (400 at the ingress for an encoded `/` or `//`), and nothing is stored. **A payment notify** decides only if its `notifyTime` is fresh (at most 24 hours old and 5 minutes ahead). One with an older, future-dated or unreadable `notifyTime` only makes the server ask telebirr if it names an order of ours that isn't PAID (an unknown order is flagged, below), and that answer decides: the notify's amount isn't judged. If the order is PAID, nothing is asked and the notify is compared with the payment (see below). One without a `notifyTime` field is malformed. **Flagged to finance and answered 200:** an unknown order; another amount, in a fresh notify or about a PAID order; a fresh notify that would make the order PAID with a trade number another PAID order has (not credited); a message that contradicts a PAID order; a payment that has to wait for room; a fresh notify timed after `payableUntil` that makes the order PAID (credited or waiting all the same). **Answered 400:** a verified message that is malformed is stored and flagged. A refund notify is never applied as a payment (DROP makes no refunds): it is stored and flagged, and if it names an order of ours that isn't credited yet, it holds that credit.
+         * @description Called by telebirr, not by clients: no session, consent or Idempotency-Key. An order is credited at most once, however often a message comes. **Verified** means: signed by telebirr, within the size limit (8 KiB by default; a larger body is never verified), for this merchant, and a payment or refund notify. Any other body that arrived counts as unverified: over the rate limit it is answered 429 and not stored, else its first KiB is stored, with its size and hash if it was within the size limit, and it is answered 400. (These rules are the API's: in production the ingress in front of it answers a body over 8 KiB with 413, and a sender that isn't telebirr's with 403, itself. The API's own 16 KiB body cap doesn't apply to this operation.) **Copies** (the same signed fields): a verified message is stored as received for its first 3 copies, and each of those is processed. So is a later copy while none has been processed. Once 3 copies are stored and one was processed (or, for one answered 400, flagged), later copies are answered again without being stored or processed. A copy that can be read when none of the stored ones could is stored once more and processed. **Only this spelling of the path** reaches the operation: any percent-encoding, another case, an empty segment or a trailing slash is 404 at the API (400 at the ingress for an encoded `/` or `//`), and nothing is stored. A body over 16 KiB on a path that differs only in case after `/v1/webhooks/` gets the API's 413 first (see Body size), and so does one sent with another method on this path. **A payment notify** decides only if its `notifyTime` is fresh (at most 24 hours old and 5 minutes ahead). One with an older, future-dated or unreadable `notifyTime` only makes the server ask telebirr if it names an order of ours that isn't PAID (an unknown order is flagged, below), and that answer decides: the notify's amount isn't judged. If the order is PAID, nothing is asked and the notify is compared with the payment (see below). One without a `notifyTime` field is malformed. **Flagged to finance and answered 200:** an unknown order; another amount, in a fresh notify or about a PAID order; a fresh notify that would make the order PAID with a trade number another PAID order has (not credited); a message that contradicts a PAID order; a payment that has to wait for room; a fresh notify timed after `payableUntil` that makes the order PAID (credited or waiting all the same). **Answered 400:** a verified message that is malformed is stored and flagged. A refund notify is never applied as a payment (DROP makes no refunds): it is stored and flagged, and if it names an order of ours that isn't credited yet, it holds that credit.
          */
         post: {
             parameters: {
@@ -3253,7 +3255,7 @@ export interface paths {
         put?: never;
         /**
          * Lifecycle command. pause/resume/cancel need a second approver.
-         * @description publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least 15 minutes away (players get notice of it; 30 minutes before 0.13.34, the funding gate's window, which B25a removed) and the product has an image (else 409 INVALID_STATE); the guardrails are checked again in create's order: the ladder (422 LADDER_INVALID with `reason`), then the phase rules of `AdminDropCreate`, the stored kinds and the schedule (422 VALIDATION, `errors[].loc` from `drop`). So a DRAFT made before 0.13.36 with 6–8 phases answers `guardrail.phases_length`, and one with a reset above 3600 s `guardrail.reset_too_long` (create it again). The stored kinds are checked when the DRAFT has them (`guardrail.kinds_not_in_order`, `guardrail.last_kind_not_final`; `guardrail.kind_unknown` for a partial or unknown stored set, which only SQL can make); a DRAFT made before 0.13.36 has none and is named by its number of phases, as `Phase.kind` says. A published drop starts at its `startAt` whatever its registrations (no funding gate). Once published, a drop's product, entry fee, ladder and phases never change. publish ignores `approvalId`. To move a SCHEDULED drop's start, use `POST /admin/drops/{dropId}/postpone` (B25, 0.13.32). **pause, resume and cancel** (roles ADMIN, OPS) need two different admins. The first sends the command without `approvalId` → 202 with a PENDING `AdminApproval`; nothing changes yet, and the request expires at its `expiresAt`. Another admin sends the same command for the same drop with that `approvalId` → the command is applied (200 `AdminDropRow`). Approving your own request, or the cancel of a drop you created (scheduled; PRD §8), answers 409 NEEDS_APPROVAL. The admin who published it may approve its cancel, so two admins can always cancel a drop: its creator requests, the other approves. Each admin may have one pending request per command and drop (a second one answers 409 INVALID_STATE); other admins may make their own, so nobody can hold a command for everyone. Once one request is applied, the other requests for that command on the drop are set aside (SUPERSEDED): approving one answers 409 INVALID_STATE. pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock and the phases stop counting. resume: PAUSED → LIVE; the paused time is excluded from the phases, and the deadline becomes now + the longer of the time that was left at the pause and the current reset (uncapped: no hard stop since B26a). cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop → CANCELLED; every entry fee and bid fee paid in it is refunded at once. A LIVE drop whose deadline has passed is being closed: it can't be paused or cancelled (409 INVALID_STATE), and its last bidder wins. The requester's `reason` of a pause or a cancel is shown to users (WS `paused` / `cancelled`, `DropResult.cancelReason`); the approver's `reason` is their note in the audit log. Every `reason` goes into the hash-chained audit log, which can't be erased: it must not contain phone numbers, runs of 7 or more digits (whatever separates them, after Unicode NFKC), emails (also spelled "(at)"), links, control or format characters, or other personal data (422).
+         * @description publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least the server's start lead away (15 minutes by default and never less in production: players' notice of it; 30 minutes before 0.13.34, the funding gate's window, which B25a removed; since 0.13.40 a test environment may set it shorter, down to 1 minute) and the product has an image (else 409 INVALID_STATE); the guardrails are checked again in create's order: the ladder (422 LADDER_INVALID with `reason`), then the phase rules of `AdminDropCreate`, the stored kinds and the schedule (422 VALIDATION, `errors[].loc` from `drop`). So a DRAFT made before 0.13.36 with 6–8 phases answers `guardrail.phases_length`, and one with a reset above 3600 s `guardrail.reset_too_long` (create it again). The stored kinds are checked when the DRAFT has them (`guardrail.kinds_not_in_order`, `guardrail.last_kind_not_final`; `guardrail.kind_unknown` for a partial or unknown stored set, which only SQL can make); a DRAFT made before 0.13.36 has none and is named by its number of phases, as `Phase.kind` says. A published drop starts at its `startAt` whatever its registrations (no funding gate). Once published, a drop's product, entry fee, ladder and phases never change. publish ignores `approvalId`. To move a SCHEDULED drop's start, use `POST /admin/drops/{dropId}/postpone` (B25, 0.13.32). **pause, resume and cancel** (roles ADMIN, OPS) need two different admins. The first sends the command without `approvalId` → 202 with a PENDING `AdminApproval`; nothing changes yet, and the request expires at its `expiresAt`. Another admin sends the same command for the same drop with that `approvalId` → the command is applied (200 `AdminDropRow`). Approving your own request, or the cancel of a drop you created (scheduled; PRD §8), answers 409 NEEDS_APPROVAL. The admin who published it may approve its cancel, so two admins can always cancel a drop: its creator requests, the other approves. Each admin may have one pending request per command and drop (a second one answers 409 INVALID_STATE); other admins may make their own, so nobody can hold a command for everyone. Once one request is applied, the other requests for that command on the drop are set aside (SUPERSEDED): approving one answers 409 INVALID_STATE. pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock and the phases stop counting. resume: PAUSED → LIVE; the paused time is excluded from the phases, and the deadline becomes now + the longer of the time that was left at the pause and the current reset (uncapped: no hard stop since B26a). cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop → CANCELLED; every entry fee and bid fee paid in it is refunded at once. A LIVE drop whose deadline has passed is being closed: it can't be paused or cancelled (409 INVALID_STATE), and its last bidder wins. The requester's `reason` of a pause or a cancel is shown to users (WS `paused` / `cancelled`, `DropResult.cancelReason`); the approver's `reason` is their note in the audit log. Every `reason` goes into the hash-chained audit log, which can't be erased: it must not contain phone numbers, runs of 7 or more digits (whatever separates them, after Unicode NFKC), emails (also spelled "(at)"), links, control or format characters, or other personal data (422).
          */
         post: {
             parameters: {
@@ -3317,7 +3319,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description INVALID_STATE (the drop's status, its start time, its deadline or its product doesn't allow this command, e.g. not a DRAFT, the start is less than 15 minutes away, the deadline has passed or the product has no image; or you already have a request for this command pending; or the approval has expired, was already used, or was set aside because another request for the command was applied; `detail` says why) | NEEDS_APPROVAL (another admin must approve it: you made this request, or you created the drop you are cancelling) | BALANCE_CAP (cancel only, rare: one participant's refund would take their balance over the 200000 hard ceiling. Nothing was cancelled or refunded, and the request stays PENDING until its `expiresAt`: approve it again with the same approvalId once that balance has room, or make a new request after it expired. No admin route or tool makes room yet (the user's own paid join or bid in another drop can): escalate to finance. Meanwhile a LIVE drop can be paused before its deadline and cancelled from PAUSED later; a SCHEDULED one can't be paused) */
+                /** @description INVALID_STATE (the drop's status, its start time, its deadline or its product doesn't allow this command, e.g. not a DRAFT, the start is less than the server's start lead away (15 minutes by default, never less in production), the deadline has passed or the product has no image; or you already have a request for this command pending; or the approval has expired, was already used, or was set aside because another request for the command was applied; `detail` says why) | NEEDS_APPROVAL (another admin must approve it: you made this request, or you created the drop you are cancelling) | BALANCE_CAP (cancel only, rare: one participant's refund would take their balance over the 200000 hard ceiling. Nothing was cancelled or refunded, and the request stays PENDING until its `expiresAt`: approve it again with the same approvalId once that balance has room, or make a new request after it expired. No admin route or tool makes room yet (the user's own paid join or bid in another drop can): escalate to finance. Meanwhile a LIVE drop can be paused before its deadline and cancelled from PAUSED later; a SCHEDULED one can't be paused) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3357,7 +3359,7 @@ export interface paths {
         put?: never;
         /**
          * Move a scheduled drop's start to a later date; entries carry over (O6). Needs a second admin.
-         * @description Roles ADMIN, OPS, **two different admins** (the owner, 25 Nov 2026), as pause, resume and cancel: the first sends `{startAt, reason}` → 202 with a PENDING `AdminApproval` (nothing changes yet); another sends the same `startAt` with that `approvalId` → applied (200 `AdminDropRow`). Approving your own request → 409 NEEDS_APPROVAL; another `startAt` than the request's → 422. Any other admin may approve, the drop's creator included (the owner, 1 Dec 2026: cancel's creator rule doesn't apply). The request rules of `/{action}` apply (one pending postpone per admin and drop, expiry at `expiresAt`, SUPERSEDED once another one is applied). A SCHEDULED drop only, before its `startAt` (else 409 INVALID_STATE, also when the start time has passed and the engine hasn't started it yet), to any later `startAt`: **no cap** on how far ahead or how often (the owner, 1 Dec 2026). Admin create's schedule rules apply to the new start (→ 422 VALIDATION, `errors[].type` `guardrail.start_not_later` when it isn't later than the current start, also one in the past; `guardrail.start_too_soon` when it is less than 15 minutes away, 0.13.34); the approval checks them again on the database clock (the request's start can have come too close by then: 422, and the request stays PENDING). Approving with another `startAt` than the request's → 422 VALIDATION, `errors[].type` `approval.start_at` at `body.startAt`. A request whose start comes within 15 minutes before anyone approves it can't be approved and holds your one pending postpone of the drop until its `expiresAt`: ask for a start well beyond 15 minutes plus the approval's time. A request alone holds nothing back, and nothing stops a drop that isn't postponed: it starts at its time whatever its registrations (no funding gate since 0.13.34). Times are kept to the millisecond. The drop stays SCHEDULED with the new `startAt`; `postponedFromStartAt` keeps the first start (set by the first postpone, never changed). Every registration and entry fee carries over: **nothing is refunded**, no money moves, and joining stays open (also once it is live, until 0:00). Every ACTIVE registrant gets DROP_POSTPONED in the inbox (`params.startAt` the new start, `previousStartAt` the one it replaced) and an SMS by their settings (`smsReminders`; push by `remindersEnabled` once there is push), written in the approval's transaction; the SMS isn't sent if, before it goes, the drop is postponed again (the later one's goes) or cancelled; the 15-minute reminder goes again for the new start (DROP_STARTING included), and a reminder still unsent for the old start is dropped. The live socket sends `postponed` with the new start. The hash chain's genesis uses the start the drop actually starts at. `reason` goes into the hash-chained audit log (the same rules as the lifecycle commands' reason: no personal data, 422); neither admin's reason is shown to users (the postpone message says the new date). A retry with the same Idempotency-Key returns the stored response.
+         * @description Roles ADMIN, OPS, **two different admins** (the owner, 25 Nov 2026), as pause, resume and cancel: the first sends `{startAt, reason}` → 202 with a PENDING `AdminApproval` (nothing changes yet); another sends the same `startAt` with that `approvalId` → applied (200 `AdminDropRow`). Approving your own request → 409 NEEDS_APPROVAL; another `startAt` than the request's → 422. Any other admin may approve, the drop's creator included (the owner, 1 Dec 2026: cancel's creator rule doesn't apply). The request rules of `/{action}` apply (one pending postpone per admin and drop, expiry at `expiresAt`, SUPERSEDED once another one is applied). A SCHEDULED drop only, before its `startAt` (else 409 INVALID_STATE, also when the start time has passed and the engine hasn't started it yet), to any later `startAt`: **no cap** on how far ahead or how often (the owner, 1 Dec 2026). Admin create's schedule rules apply to the new start (→ 422 VALIDATION, `errors[].type` `guardrail.start_not_later` when it isn't later than the current start, also one in the past; `guardrail.start_too_soon` when it is less than the server's start lead away: 15 minutes by default and never less in production since 0.13.34; since 0.13.40 a test environment may set it shorter, down to 1 minute); the approval checks them again on the database clock with the server's start lead (the same setting; the request doesn't store one), so the request's start can have come too close by then: 422, and the request stays PENDING. Approving with another `startAt` than the request's → 422 VALIDATION, `errors[].type` `approval.start_at` at `body.startAt`. A request whose start comes within the start lead before anyone approves it can't be approved and holds your one pending postpone of the drop until its `expiresAt`: ask for a start well beyond the start lead plus the approval's time. A request alone holds nothing back, and nothing stops a drop that isn't postponed: it starts at its time whatever its registrations (no funding gate since 0.13.34). Times are kept to the millisecond. The drop stays SCHEDULED with the new `startAt`; `postponedFromStartAt` keeps the first start (set by the first postpone, never changed). Every registration and entry fee carries over: **nothing is refunded**, no money moves, and joining stays open (also once it is live, until 0:00). Every ACTIVE registrant gets DROP_POSTPONED in the inbox (`params.startAt` the new start, `previousStartAt` the one it replaced) and an SMS by their settings (`smsReminders`; push by `remindersEnabled` once there is push), written in the approval's transaction; the SMS isn't sent if, before it goes, the drop is postponed again (the later one's goes) or cancelled; the 15-minute reminder goes again for the new start (DROP_STARTING included; none for a new start less than 10 minutes away, which only a test environment's shorter start lead allows), and a reminder still unsent for the old start is dropped. The live socket sends `postponed` with the new start. The hash chain's genesis uses the start the drop actually starts at. `reason` goes into the hash-chained audit log (the same rules as the lifecycle commands' reason: no personal data, 422); neither admin's reason is shown to users (the postpone message says the new date). A retry with the same Idempotency-Key returns the stored response.
          */
         post: {
             parameters: {
@@ -3375,7 +3377,7 @@ export interface paths {
                     "application/json": {
                         /**
                          * Format: date-time
-                         * @description The new start: later than the current one and at least 15 minutes away, kept to the millisecond (2000–2099 UTC, as every date-time). The approver sends the request's start
+                         * @description The new start: later than the current one and at least the server's start lead away (15 minutes by default and never less in production; a test environment may set it shorter, down to 1 minute), kept to the millisecond (2000–2099 UTC, as every date-time). The approver sends the request's start
                          */
                         startAt: string;
                         reason: string;
@@ -3496,7 +3498,7 @@ export interface paths {
         put?: never;
         /**
          * Add a product to DROP's catalogue (B29)
-         * @description Roles ADMIN, OPS; one admin; audited (`product.created`: the category, condition, cost, reference price, stock and the number of images; no text, not even the name). The product can then be used by `POST /admin/drops` (`productId`). Products are added, never changed or removed through the API (no rename: a drop's history names its product as it was made). Image URLs are https, plain ASCII with a host; where the deployment lists image hosts (`PRODUCT_IMAGE_HOSTS`, required in production) every image's host must be one of them, exactly (a URL with a port matches none; → 422, `errors[].type` `product.image_host`). Names, spec keys and values and the two references fill one line (no line breaks). The texts users see (name, specs, warranty, delivery terms, the reference source and the retailer reference) take no phone numbers, long digit runs, emails, links or control characters (→ 422). A retry with the same Idempotency-Key returns the stored response.
+         * @description Roles ADMIN, OPS; one admin; audited (`product.created`: the category, kind, condition, cost, reference price, stock, the number of images and the number of kit items; no text, not even the name). The product can then be used by `POST /admin/drops` (`productId`). Products are added, never changed or removed through the API (no rename: a drop's history names its product as it was made). Image URLs are https, plain ASCII with a host; where the deployment lists image hosts (`PRODUCT_IMAGE_HOSTS`, required in production) every image's host must be one of them, exactly (a URL with a port matches none; → 422, `errors[].type` `product.image_host`). Names, kit item names, spec keys and values and the two references fill one line (no line breaks). The texts users see (name, kit item names, specs, warranty, delivery terms, the reference source and the retailer reference) take no phone numbers, long digit runs, emails, links or control characters (→ 422); since 0.13.41 a link includes a bare domain (`shop.com`, `drop.et/x`), a `t.me` / `wa.me` / `telegram.me` handle and a `javascript:` text, and a text takes at most 2 combining marks in a row; a product's and a kit item's name needs a letter or a digit (never only blank-looking characters). A business kit (B33, 0.13.41) is `kind` KIT with 2–12 `items`; a PRODUCT takes none (→ 422, `errors[].loc` `[body, items]`). A kit drop is made and run as any drop (`POST /admin/drops` with the kit's `productId`): one winner gets the whole kit. A retry with the same Idempotency-Key returns the stored response.
          */
         post: {
             parameters: {
@@ -4542,6 +4544,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            kind: components["schemas"]["ProductKind"];
+            /** @description A kit's items in the admin's order, 2–12 of them; empty for a PRODUCT (B33, 0.13.41). One language, like `name`. */
+            items: components["schemas"]["KitItem"][];
             /**
              * Format: uri
              * @description The main image (= images[0])
@@ -4565,6 +4570,7 @@ export interface components {
             /** @enum {string} */
             condition: "NEW" | "USED" | "REFURBISHED";
             warranty?: string | null;
+            /** @description The retail price ("prize worth"); for a KIT, the whole kit's value (B33, 0.13.41) */
             referencePriceSantim: number | null;
             /** @example Avg of 3 Addis retailers, 12 Nov */
             referenceSource?: string | null;
@@ -4572,10 +4578,21 @@ export interface components {
             deliveryTerms?: string;
         };
         /**
-         * @description The product's kind, for filters and icons. OTHER for anything else (and every product made before 0.13.7). AIRTIME is kept for the parked starter drop's prize; no phase-1 product uses it.
+         * @description The prize's picture and filter group (not its `kind`). OTHER for anything else (and every product made before 0.13.7). AIRTIME is kept for the parked starter drop's prize; no phase-1 product uses it. GAMING, BARBER, CAFE, JUICE and TAILORING (B33, 0.13.41) are for business kits (a game zone, a barber's, a coffee stand, a juice bar, a tailor's), though any product may use them. More values may come in a patch: show OTHER's picture for one you don't know.
          * @enum {string}
          */
-        ProductCategory: "PHONE" | "TV" | "APPLIANCE" | "AIRTIME" | "OTHER";
+        ProductCategory: "PHONE" | "TV" | "APPLIANCE" | "AIRTIME" | "OTHER" | "GAMING" | "BARBER" | "CAFE" | "JUICE" | "TAILORING";
+        /**
+         * @description What the prize is (B33, 0.13.41): PRODUCT, one item (every product made before 0.13.41), or KIT, a business kit of several items won whole by one winner, with the same rules, money and clock as any drop
+         * @enum {string}
+         */
+        ProductKind: "PRODUCT" | "KIT";
+        /** @description One line of a kit (B33, 0.13.41), e.g. 2 × "PS5 console" */
+        KitItem: {
+            qty: number;
+            /** @description One line, one language, like a product name. Plain text: show it as text, never as HTML or Markdown, and never make it a link */
+            name: string;
+        };
         /**
          * @description DRAFT appears only in /admin/* responses; user endpoints never return a DRAFT drop. A drop that ends goes straight to AWARDED (it had bids) or NO_WINNER, so CLOSED is reserved and not produced. **The V2 words:** SCHEDULED → upcoming (a postponed one is SCHEDULED with `postponedFromStartAt`: "Moved to …"); LIVE → live (LIVE past `deadlineAt` = "result coming" until `closed`); PAUSED → paused; AWARDED, FULFILLED, FORFEITED → settled; NO_WINNER → nobody bid (entries aren't refunded); CANCELLED → cancelled (everything refunded). **An admin's postpone (B25, 0.13.32) keeps the drop SCHEDULED.** POSTPONED is no longer produced (0.13.34, B25a: the funding gate is gone, a drop starts at its time whatever its registrations). It stays in the enum for old drops the gate stopped: final, it found too few registrations and refunded every entry fee.
          * @enum {string}
@@ -4624,11 +4641,16 @@ export interface components {
                  */
                 imageMedium?: string;
                 category: components["schemas"]["ProductCategory"];
+                kind: components["schemas"]["ProductKind"];
+                /** @description As `Product.items` (a kit card lists them; empty for a PRODUCT) */
+                items: components["schemas"]["KitItem"][];
                 /** @description As `Product.referencePriceSantim` */
                 referencePriceSantim: number | null;
             };
             entryFeeSantim: number;
             registeredCount: number;
+            /** @description The most one player can spend in this drop: its entry fee + every fee on its ladder (B33, 0.13.41; also on `DropDetail`). The server caps every player there (no bid past the ladder's end). Gross: a refund doesn't lower it, and a player's own daily or monthly limit may stop them sooner. Admin sets each drop's terms, so show this drop's figure on its card; a line about every drop reads `GET /config` `defaultDrop.maxSpendSantim`. */
+            maxSpendSantim: number;
             bidCount?: number;
             winnerHandle?: string | null;
             /** @description Only when the request carried a valid bearer token (a private, uncached answer). Clients that want the shared answer send no token and take "joined" from `GET /me/drops` (B31, 0.13.35). */
@@ -4643,7 +4665,7 @@ export interface components {
              * @description Deprecated (0.13.0): drops have no hard stop (B26a): every drop still ends (the clock runs out in its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids` bids: a bound in bids, not time, which each late joiner raises). Always null (0.13.36).
              */
             maxDurationS: number | null;
-            /** @description entry + sum(ladder) */
+            /** @description entry + sum(ladder), as `DropSummary.maxSpendSantim` */
             maxSpendSantim: number;
             /**
              * Format: date-time
@@ -4906,7 +4928,7 @@ export interface components {
             /** @description The DROP support line (may be empty outside production) */
             supportNumber: string;
         };
-        /** @description Checked in this order, the first failure wins: the ladder, the phases, their kinds, the product, the schedule. Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION, `errors[].loc` names the phase's field, `phases` itself for `guardrail.phases_length`; the first rule broken in this order): 1–5 phases (`guardrail.phases_length`); the first at fromS 0 (`guardrail.first_phase_not_at_0`); then phase by phase, in list order: resetS at least 10 (`guardrail.reset_too_short`, `guardrail.reset_below_30s` before 0.13.36) and at most 3600, an hour (`guardrail.reset_too_long`); from the second phase on, fromS strictly increasing (`guardrail.phases_not_increasing`), resetS never longer than the phase before (`guardrail.reset_increases`), fromS at most 10800, three hours (`guardrail.phase_too_late`). Kinds (→ 422 VALIDATION at `phases[i].kind`): every phase has one; WARMUP, HEATING, HOT, FINAL, LAST in this order, each at most once (`guardrail.kinds_not_in_order`), the last FINAL or LAST (`guardrail.last_kind_not_final`); a missing or unknown kind is a schema error (422 VALIDATION). The kinds are stored with the phases. There is no `maxDurationS` (no hard stop since B26a) and no `minRegistrations` (no funding gate since 0.13.34): both are refused (0.13.36: bodies are exact). Schedule (→ 422 VALIDATION): startAt at least 15 minutes in the future (players get notice of it; 30 before 0.13.34, the gate's window) and registrationOpensAt before startAt (the T−30 rule for registration went with the gate); both between 2000 and 2099 UTC. Their `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`, `guardrail.registration_not_before_start` (`guardrail.registration_after_funding_gate` is no longer produced). publish checks the ladder, the phases, the stored kinds and the schedule again. Times are stored to the millisecond. The product must exist and have at least one image (`guardrail.product_unknown`, `guardrail.product_no_image`). */
+        /** @description Checked in this order, the first failure wins: the ladder, the phases, their kinds, the product, the schedule. Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION, `errors[].loc` names the phase's field, `phases` itself for `guardrail.phases_length`; the first rule broken in this order): 1–5 phases (`guardrail.phases_length`); the first at fromS 0 (`guardrail.first_phase_not_at_0`); then phase by phase, in list order: resetS at least 10 (`guardrail.reset_too_short`, `guardrail.reset_below_30s` before 0.13.36) and at most 3600, an hour (`guardrail.reset_too_long`); from the second phase on, fromS strictly increasing (`guardrail.phases_not_increasing`), resetS never longer than the phase before (`guardrail.reset_increases`), fromS at most 10800, three hours (`guardrail.phase_too_late`). Kinds (→ 422 VALIDATION at `phases[i].kind`): every phase has one; WARMUP, HEATING, HOT, FINAL, LAST in this order, each at most once (`guardrail.kinds_not_in_order`), the last FINAL or LAST (`guardrail.last_kind_not_final`); a missing or unknown kind is a schema error (422 VALIDATION). The kinds are stored with the phases. There is no `maxDurationS` (no hard stop since B26a) and no `minRegistrations` (no funding gate since 0.13.34): both are refused (0.13.36: bodies are exact). Schedule (→ 422 VALIDATION): startAt at least the server's start lead in the future (15 minutes by default and never less in production: players get notice of it; 30 before 0.13.34, the gate's window; since 0.13.40 a test environment may set it shorter, down to 1 minute. The 15-minute reminder and DROP_STARTING go once, as their window opens 15 minutes before the start, to who has joined by then: a drop published less than 15 minutes ahead reminds nobody who joins after its publish, and one published less than 10 minutes ahead reminds nobody) and registrationOpensAt before startAt (the T−30 rule for registration went with the gate); both between 2000 and 2099 UTC. Their `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`, `guardrail.registration_not_before_start` (`guardrail.registration_after_funding_gate` is no longer produced). publish checks the ladder, the phases, the stored kinds and the schedule again. Times are stored to the millisecond. The product must exist and have at least one image (`guardrail.product_unknown`, `guardrail.product_no_image`). */
         AdminDropCreate: {
             /** Format: uuid */
             productId: string;
@@ -4919,10 +4941,20 @@ export interface components {
             /** @description 1–5 phases (a guardrail; the schema's cap only keeps a request small) */
             phases: components["schemas"]["AdminPhase"][];
         };
-        /** @description A catalogue product (B29). Texts have no leading or trailing blanks. `specs` is a flat map of strings (at most 30 entries). Money is integer santim. The first image is the product's main image (`Product.image`); `imageSmall` / `imageMedium` are its 160 px and 720 px WebP sizes, given as URLs (the server doesn't resize or check them). */
+        /** @description A catalogue product (B29). Texts have no leading or trailing blanks. `specs` is a flat map of strings (at most 30 entries). Money is integer santim. The first image is the product's main image (`Product.image`); `imageSmall` / `imageMedium` are its 160 px and 720 px WebP sizes, given as URLs (the server doesn't resize or check them). A business kit (B33, 0.13.41): `kind` KIT with 2–12 `items`, and `referencePriceSantim` the whole kit's value; a PRODUCT (the default) takes no `items`. */
         AdminProductCreate: {
-            /** @example Galaxy A17 128 GB */
+            /**
+             * @description One line with a letter or a digit; the text rules are `POST /admin/products`'s (0.13.41: links include bare domains)
+             * @example Galaxy A17 128 GB
+             */
             name: string;
+            /** @default PRODUCT */
+            kind: components["schemas"]["ProductKind"];
+            /**
+             * @description A KIT's items, 2–12, in the order users see them (each name follows `name`'s rules: one line, no blanks at either end, a letter or a digit, no phone numbers, long digit runs, emails, links, contact handles or control characters: see `POST /admin/products`); none for a PRODUCT (→ 422 either way, `errors[].loc` `[body, items]`). Names may repeat.
+             * @default []
+             */
+            items: components["schemas"]["KitItem"][];
             /** @default {} */
             specs: {
                 [key: string]: string;
@@ -4969,6 +5001,9 @@ export interface components {
             /** @enum {string} */
             condition: "NEW" | "USED" | "REFURBISHED";
             category: components["schemas"]["ProductCategory"];
+            kind: components["schemas"]["ProductKind"];
+            /** @description As `Product.items` (B33, 0.13.41) */
+            items: components["schemas"]["KitItem"][];
             costSantim: number;
             referencePriceSantim: number | null;
             referenceSource: string | null;
@@ -5239,6 +5274,13 @@ export interface components {
                 }[];
                 maxSpendSantim: number;
             };
+            /** @description How the app shows player counts (B33, 0.13.41). Server settings set per deployment (`LAUNCH_MODE`, `MIN_PLAYERS_TO_SHOW`), shown after the processes restart; no admin switch yet. Counts aren't private: every answer still carries every count, and the app decides what to show. */
+            display: {
+                /** @description While true (DROP is new), hide a player count below `minPlayersToShow` (a drop's `registeredCount`, a winner's `registeredCount`, the live room's counts). False by default */
+                launchMode: boolean;
+                /** @description The smallest player count shown while `launchMode` is true; 50 by default */
+                minPlayersToShow: number;
+            };
             /** @description A cached app build below this reloads (the safety valve for breaking changes) */
             minAppBuild: number;
         };
@@ -5333,7 +5375,7 @@ export interface components {
                 maxBids: number;
                 /** @description Entry fee + bid fees paid from the balance, as `DropResult.mine.spentSantim`: gross, also after a refund */
                 spentSantim: number;
-                /** @description The drop's entry + sum(ladder), as DropDetail's ("Spent ETB 28 of 168") */
+                /** @description The drop's entry + sum(ladder), as `DropSummary.maxSpendSantim` ("Spent ETB 28 of 168") */
                 maxSpendSantim: number;
                 /** @description As `MyDropState.isLeader`: never on a CANCELLED drop */
                 isLeader: boolean;
@@ -5422,8 +5464,15 @@ export interface components {
              * @description Null without one: use image
              */
             imageMedium: string | null;
+            /** @description The prize's worth, as `Product.referencePriceSantim` (a kit's whole value) */
             referencePriceSantim: number | null;
             category: components["schemas"]["ProductCategory"];
+            /** @description A business kit's win says so (B33, 0.13.41); its items are on the drop (`GET /drops/{dropId}`) */
+            kind: components["schemas"]["ProductKind"];
+            /** @description The drop's players: its ACTIVE registrations, as `DropSummary.registeredCount` counts them (B33, 0.13.41; the receipt's "980 players") */
+            registeredCount: number;
+            /** @description The entry fee the winner paid, which is the drop's entry fee (B33, 0.13.41). With the bid fees the winner paid from the balance it makes `winnerSpentSantim`: the receipt's "ETB 10 entry + 5 bids" reads this and `winnerBidsUsed` */
+            entryFeeSantim: number;
             /** @description The handle hashed with the winning bid, as `DropResult.winnerHandle` (a later rename doesn't change it; `DropSummary.winnerHandle` shows the current handle) */
             winnerHandle: string;
             /** @description Only if the winner opted in, their current choice (an opt-out hides it at once: a page that shows it is never shared, B31) */

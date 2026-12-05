@@ -669,7 +669,8 @@ test("F26a: V2 Home on drop-backend — each card priced from the server's fee; 
   const upcoming = answers.get("upcoming")?.items ?? [];
   console.log(`Home: ${live.length} live, ${upcoming.length} upcoming from drop-backend`);
   if (upcoming.length > 0) {
-    const soon = page.getByRole("region", { name: /^Starting soon/ });
+    // A guest's Home (this tab has no session) says "Live & coming up" since V3 (F77); signed in, "Starting soon" (F83).
+    const soon = page.getByRole("region", { name: /^(Starting soon|Live & coming up)/ });
     await expect(soon).toBeVisible();
     // Every Join on Home names its own drop's fee, from the server (rule 7).
     const fees = new Set(upcoming.map((drop) => formatEtb(drop.entryFeeSantim, "en")));

@@ -39,5 +39,7 @@ export const FALLBACK_CONFIG: AppSettings = {
   // No number until `/config` answers: a screen shows support numbers from the server only (`fromServer`).
   support: { phone: "", callsFrom: "", chatUrl: null },
   links: { webHost: "app.drop.et", shareHost: "s.drop.et" }, // the contract's examples
+  // 0.13.41 (B33): the contract's defaults, launch mode off and counts from 50.
+  display: { launchMode: false, minPlayersToShow: 50 },
   minAppBuild: 0,
 };

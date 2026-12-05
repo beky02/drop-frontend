@@ -4,21 +4,26 @@
 // all one height (the tallest at this width, language and font: one CSS grid row, plan D10), so Sign up free below
 // never moves; moving on their own (use-carousel.ts) unless something pauses them (use-pauses.ts). Screen readers get a
 // carousel region, one slide at a time ("2 of 4"), the loop's copy and the slides off screen hidden and inert, no live
-// region. No new reads: the lists Home passes down, the winners strip's `/winners` and the ticks row's `/config`.
+// region. No new reads: the lists Home passes down (products and kits, F83), the winners strip's `/winners` and the ticks
+// row's `/config`.
 import { useT } from "@drop/i18n";
+import { serverNowMs } from "@drop/core-ts";
 import { useNow, useReducedMotion } from "@drop/ui";
 import { Suspense, type CSSProperties } from "react";
 import { useDefaultDrop } from "../../../config/use-default-drop";
 import { api as appApi } from "../../../lib/api";
 import type { DropList } from "../drop-list";
+import type { HomeKits } from "../guest-home";
 import { useWinners, type HomeDeps } from "../home-data";
+import { useHomeOffset } from "../server-offset";
+import { merged } from "../../drops/drops-filter";
 import { pickSlides, type HeroSlide } from "./pick-slides";
 import { HeroPlaceholder } from "./placeholder";
 import { SlideContent } from "./slides";
 import { useCarousel } from "./use-carousel";
 import { useOutsidePauses } from "./use-pauses";
 
-type HeroProps = { live: DropList; upcoming: DropList; deps: HomeDeps };
+type HeroProps = { live: DropList; upcoming: DropList; kits: HomeKits; deps: HomeDeps };
 
 /** `useSearchParams` (the sheet's pause) waits for the browser: a boundary of its own. */
 export function Hero(props: HeroProps) {
@@ -29,16 +34,21 @@ export function Hero(props: HeroProps) {
   );
 }
 
-function HeroData({ live, upcoming, deps }: HeroProps) {
+function HeroData({ live, upcoming, kits, deps }: HeroProps) {
   const winners = useWinners(deps);
   const terms = useDefaultDrop(deps.api ?? appApi);
-  // The phone's clock: a guest has no socket, so no server offset (F77 D10; the token-less offset is F83's).
-  const now = useNow(60_000);
+  // The server's minute: the shared lists' X-Server-Time for a guest (F83 plan D7), the phone's before one.
+  const minute = useNow(60_000);
+  const offset = useHomeOffset();
+  const now =
+    minute === null ? null : serverNowMs({ clientNowMs: minute, serverOffsetMs: offset ?? 0 });
   // Every read answered (or failed: a failed one only takes away the slides it feeds, FRONTEND §9), so the slides come
   // once, at their height.
   if (
     live.isPending ||
     upcoming.isPending ||
+    kits.live.isPending ||
+    kits.upcoming.isPending ||
     winners.isPending ||
     terms.isPending ||
     now === null
@@ -48,6 +58,7 @@ function HeroData({ live, upcoming, deps }: HeroProps) {
   const slides = pickSlides({
     live: live.data?.items,
     upcoming: upcoming.data?.items,
+    kits: merged(kits.live.data?.items ?? [], kits.upcoming.data?.items ?? []),
     winners: winners.data?.items,
     nowMs: now,
   });

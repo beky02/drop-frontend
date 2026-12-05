@@ -25,6 +25,7 @@ import { useEndedInCache } from "../../drops/ended-drop";
 import { useCardClock, useFollowedDrop } from "../../drops/live-clock";
 import { useServerOffset } from "../../drops/live-slots";
 import { CardBox, JoinedTag, Players, Stage } from "../card-parts";
+import { useShowsCount } from "../launch-mode";
 import { rowState } from "../your-drops";
 import type { NextUp } from "./pick";
 
@@ -233,8 +234,10 @@ function LiveStepCard({ pick, listSettled }: { pick: LiveStep; listSettled: bool
   const mine = you ?? row.mine;
   const maxSpend = snapshot?.maxSpendSantim ?? row.mine.maxSpendSantim;
   const leader = snapshot?.leaderHandle ?? row.leaderHandle;
-  const count =
-    snapshot?.registeredCount ?? (followed ? live.lobby?.registeredCount : null) ?? null;
+  const shows = useShowsCount();
+  const raw = snapshot?.registeredCount ?? (followed ? live.lobby?.registeredCount : null) ?? null;
+  // Launch mode (F83 D4): no small count, never "0 bidding".
+  const count = raw !== null && shows(raw, "LIVE") ? raw : null;
   const href = path(cardHref("/drop/live", { id: row.dropId, code: row.code }) ?? "/me/drops/");
   // The strip, Bid back's fee and the foot all from the card's own `you` (else the row), the same rule the pick used
   // (`rowState`): the pick reads the section's copy a commit later, so on a `you` the card never pairs a new spend line
@@ -363,11 +366,17 @@ function JoinUpcomingCard({ pick }: { pick: JoinStep }) {
   const card = useT("dropCard");
   const { drop } = pick;
   const when = useWhen(drop.startAt);
+  const shows = useShowsCount();
   return (
     <Frame
       state="next-join"
       pill={<StatusPill kind="upcoming" />}
-      count={<Players>{card("players", { count: drop.registeredCount })}</Players>}
+      // Launch mode (F83 D4): a small count isn't drawn, never "0 players".
+      count={
+        shows(drop.registeredCount, drop.status) ? (
+          <Players>{card("players", { count: drop.registeredCount })}</Players>
+        ) : null
+      }
       name={drop.product.name}
       main={
         <span className="mt-s-2">
@@ -402,13 +411,14 @@ function JoinLiveCard({ pick, onSkip }: { pick: JoinStep; onSkip: (dropId: strin
   }, [ended, drop.id, onSkip]);
   const joinClosed = followed && live.lobby?.joinOpen === false;
   const count = live.lobby?.registeredCount ?? drop.registeredCount;
+  const shows = useShowsCount();
   const label = useJoinLabel(pick);
   return (
     <Frame
       state="next-join-live"
       refFor={ref}
       pill={<StatusPill kind="live" />}
-      count={home("bidding", { count })}
+      count={shows(count, "LIVE") ? home("bidding", { count }) : null}
       name={drop.product.name}
       main={<LiveClock dropId={drop.id} live={live} followed={followed} />}
       sub={null}

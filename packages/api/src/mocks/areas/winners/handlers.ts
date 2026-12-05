@@ -60,6 +60,10 @@ export function winners(db: MockDb, q?: string): S["Winner"][] {
         imageMedium: drop.product.imageMedium ?? null,
         referencePriceSantim: drop.product.referencePriceSantim,
         category: drop.product.category,
+        // 0.13.41 (B33): a kit's win says so; the receipt's player count and the winner's paid entry.
+        kind: drop.product.kind,
+        registeredCount: drop.registeredCount,
+        entryFeeSantim: drop.entryFeeSantim,
         winnerHandle: result.winnerHandle!,
         winnerPhoneMask: winnerMaskNow(db, result),
         winnerBidsUsed: numbers.bidsUsed,

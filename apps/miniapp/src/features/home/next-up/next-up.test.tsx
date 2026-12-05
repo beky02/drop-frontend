@@ -274,6 +274,19 @@ describe("Next up (F80)", () => {
       expect(text(joinButton(card))).toBe("Join · ETB 20");
     });
 
+    for (const count of [12, 0]) {
+      it(`launch mode (F83 D4): ${count} players isn't drawn on the join card; the counter stays (review S1)`, async () => {
+        await openHome((mock) => {
+          noLive(mock);
+          for (const drop of Object.values(mock.db.drops)) drop.registeredCount = count;
+        });
+        const card = nextUp()!;
+        expect(card).toHaveAttribute("data-card", "next-join");
+        expect(card.textContent).not.toMatch(/\d+ players?/);
+        expect(card.querySelector("[role='timer']")).not.toBeNull();
+      });
+    }
+
     it("a free drop: Join · Free, never ETB 0", async () => {
       await openHome((mock) => {
         noLive(mock);

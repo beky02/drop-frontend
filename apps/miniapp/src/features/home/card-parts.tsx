@@ -10,7 +10,7 @@ import { Photo, safePhoto } from "@drop/ui/kit";
 import { UsersIcon } from "./icons";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { ShellLink } from "../../shell/shell-link";
-import { useServerOffset } from "../drops/live-slots";
+import { useHomeOffset } from "./server-offset";
 
 /** The card's one action, priced from its drop (rule 7), or a guest's soft link to sign-in (F77 plan D13). */
 export type CardButton = {
@@ -35,10 +35,10 @@ export const HL_MINT: CSSProperties = {
   WebkitBoxDecorationBreak: "clone",
 };
 
-/** The server clock's now to the minute (the offset a followed drop saw; the phone's before any), for date lines. */
+/** The server clock's now to the minute (`useHomeOffset`; the phone's before any), for date lines. */
 export function useServerMinute(fallbackMs: number): number {
   const now = useNow(60_000);
-  const offset = useServerOffset();
+  const offset = useHomeOffset();
   return now === null ? fallbackMs : serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 });
 }
 
