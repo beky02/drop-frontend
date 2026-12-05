@@ -1,5 +1,5 @@
 // F77: V3's guest header on Home (FRONTEND §2 item 1): the language chip switches the app to the other language, on the
-// device only (a guest has no session to save it with), and Sign in goes to A1.
+// device only (a guest has no session to save it with), and Sign in opens F79's sheet over Home.
 import { setupMockServer } from "@drop/api/mocks/node";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { fireEvent, screen } from "@testing-library/react";
@@ -37,7 +37,10 @@ describe("the guest header (F77)", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Language, አማ" }));
     expect(await screen.findByRole("button", { name: "ቋንቋ, EN" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "ይግቡ" })).toHaveAttribute("href", "/welcome/");
+    expect(screen.getByRole("link", { name: "ይግቡ" })).toHaveAttribute(
+      "href",
+      "/?sheet=signin&step=start&reason=general",
+    );
     fireEvent.click(screen.getByRole("button", { name: "ቋንቋ, EN" }));
     expect(await screen.findByRole("button", { name: "Language, አማ" })).toBeInTheDocument();
   });

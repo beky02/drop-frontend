@@ -6,7 +6,7 @@ import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
-import { bridgeIs } from "./auth";
+import { bridgeIs, codeField, OWN_NUMBER, RIGHT_CODE, sendCode, sheet } from "./auth";
 import { holdRequests } from "./welcome";
 
 // F26a AC1, F77 AC1: Home (V3's cards, winners and guest body; V2's Get started and Your drops until F80) at 360 × 800 in
@@ -384,7 +384,9 @@ for (const locale of LOCALES) {
   });
 }
 
-test("F77 AC4: a guest's Join → sign-in → back to that drop's join sheet", async ({ page }) => {
+test("F77 AC4: a guest's Join → the sign-in sheet → back to that drop's join sheet", async ({
+  page,
+}) => {
   const copy = MESSAGES.en;
   await presetLocale(page, "en");
   await bridgeIs(page, "outside");
@@ -395,14 +397,15 @@ test("F77 AC4: a guest's Join → sign-in → back to that drop's join sheet", a
   const detail = await lg.getByRole("link", { name: 'LG 55" TV' }).getAttribute("href");
   const code = new URL(detail!, "https://drop.invalid").searchParams.get("code")!;
   await lg.getByRole("link", { name: "Join · ETB 10" }).click();
+  // F79's sheet over Home, with the join heading and that drop's join as `next`.
   await expect(page).toHaveURL(
-    new RegExp(`/welcome/\\?next=%2Fdrop%2F%3Fcode%3D${code}%26sheet%3Djoin$`),
+    new RegExp(
+      `/\\?sheet=signin&step=start&reason=join&next=%2Fdrop%2F%3Fcode%3D${code}%26sheet%3Djoin$`,
+    ),
   );
-  await page.getByRole("link", { name: copy.auth.phone }).click();
-  await page.getByRole("textbox", { name: copy.auth.phLabel }).fill("912345142");
-  await page.getByRole("button", { name: copy.auth.send }).click();
-  await expect(page).toHaveURL(/\/login\/code\/\?next=/);
-  await page.getByRole("textbox").fill("123456");
+  await expect(sheet(page, copy.auth.signIn.joinTitle)).toBeVisible();
+  await sendCode(page, "en", OWN_NUMBER);
+  await codeField(page).fill(RIGHT_CODE);
   await expect(page).toHaveURL(new RegExp(`/drop/\\?code=${code}&sheet=join$`));
   await expect(page.getByRole("dialog", { name: "Join this drop" })).toBeVisible();
 });

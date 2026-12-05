@@ -295,7 +295,7 @@ describe("Home, guest (V3, F77)", () => {
     await openHome(undefined, asGuest);
     expect(screen.getAllByRole("link", { name: "Sign up free" })).toHaveLength(2);
     for (const link of screen.getAllByRole("link", { name: "Sign up free" }))
-      expect(link).toHaveAttribute("href", "/welcome/");
+      expect(link).toHaveAttribute("href", "/?sheet=signin&step=start&reason=general"); // F79's sheet over Home
     expect(screen.getByRole("link", { name: "How it works · 1 min" })).toHaveAttribute(
       "href",
       "/story/?id=how",
@@ -327,7 +327,7 @@ describe("Home, guest (V3, F77)", () => {
     const banner = screen.getByRole("banner");
     expect(within(banner).getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
-      "/welcome/",
+      "/?sheet=signin&step=start&reason=general",
     );
     expect(within(banner).queryByRole("link", { name: /^Notifications/ })).toBeNull();
     const chip = within(banner).getByRole("button", { name: "Language, አማ" });
@@ -353,7 +353,8 @@ describe("Home, guest (V3, F77)", () => {
     const list = screen.getByRole("region", { name: /Live & coming up/ });
     const live = within(list).getAllByRole("article")[0]!;
     const join = within(live).getByRole("link", { name: "Join live · ETB 10" });
-    expect(join.getAttribute("href")).toMatch(/^\/welcome\/\?next=/);
+    // F79's sheet over Home, with the join heading.
+    expect(join.getAttribute("href")).toMatch(/^\/\?sheet=signin&step=start&reason=join&next=/);
     const next = new URL(join.getAttribute("href")!, "https://x").searchParams.get("next")!;
     expect(next).toMatch(/^\/drop\/\?code=DR-[0-9A-Z]{5}&sheet=join$/);
     expect(within(live).getByRole("link", { name: "Galaxy A17" }).getAttribute("href")).toMatch(
