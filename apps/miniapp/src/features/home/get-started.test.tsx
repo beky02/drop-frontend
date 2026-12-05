@@ -7,7 +7,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { openScreen } from "../../test/screen";
 import { writeJson } from "../../state/storage";
 import { PRACTICE_DONE_KEY, markPracticeDone } from "../practice/practice-done";
-import { GetStarted, useShowsGetStarted } from "./get-started";
+import { GetStarted } from "./get-started";
+import { useShowsGetStarted } from "./shows-get-started";
 import { useMe, type HomeDeps } from "./home-data";
 import { useHomeUi } from "./home-ui";
 

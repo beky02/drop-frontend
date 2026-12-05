@@ -4,6 +4,7 @@
 
 // Chrome
 export { AppHeader, type AppHeaderProps } from "./app-header/AppHeader";
+export { GuestActions, type GuestHeader } from "./app-header/GuestActions";
 export { BackBar, type BackBarProps } from "./back-bar/BackBar";
 export {
   BOTTOM_NAV_SPACE,
@@ -24,6 +25,7 @@ export {
 // Drops (they display the time they're given: the screens pass `remainingMs` from the server-offset clock)
 export { ClockPanel } from "./clock-panel/ClockPanel";
 export { CountdownBoxes } from "./countdown-boxes/CountdownBoxes";
+export { CounterBoxes } from "./counter-boxes/CounterBoxes";
 export { DropCard } from "./drop-card/DropCard";
 export { MiniDropCard } from "./mini-drop-card/MiniDropCard";
 export { PhaseLabel, isFinalPhase, type PhaseKind } from "./phase-label/PhaseLabel";
@@ -54,6 +56,15 @@ export { TextField } from "./text-field/TextField";
 export { PlainLink, type KitLink, type KitLinkProps } from "./link";
 
 // Icons the V1 set lacks
-export { CloseIcon, CopyIcon, HelpIcon, HomeIcon, SearchIcon, TrophyIcon, UserIcon } from "./icons";
+export {
+  CloseIcon,
+  CopyIcon,
+  HelpIcon,
+  HomeIcon,
+  SearchIcon,
+  TrophyIcon,
+  UserIcon,
+  lineIcon,
+} from "./icons";
 export { safePhoto } from "../photo";
 export { Photo } from "../product-photo/Photo";

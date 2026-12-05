@@ -6,10 +6,12 @@ import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
+import { bridgeIs, codeField, OWN_NUMBER, RIGHT_CODE, sendCode, sheet } from "./auth";
 import { holdRequests } from "./welcome";
 
-// F26a AC1: V2 Home (V2Home, V2HomeFirst) at 360 × 800 in en and am, every state ending in checkScreen(). AC5: a live
-// card's clock matches the server's with a skewed phone clock. The mock build's data; states reached with the mock's
+// F26a AC1, F77 AC1: Home (V3's cards, winners and guest body; V2's Get started and Your drops until F80) at 360 × 800 in
+// en and am, every state ending in checkScreen(). AC5: a live card's clock matches the server's with a skewed phone
+// clock. F77 AC4: a guest's Join → sign-in → that drop's join. The mock build's data; states reached with the mock's
 // scenarios, its db, and a held request.
 
 const SLOW_MS = 3000;
@@ -38,21 +40,22 @@ const SCENARIOS: Partial<Record<State, string>> = {
   "mine-failed": "myDrops:NETWORK",
 };
 
-/** Home has loaded: the AppHeader's WalletChip with its amount, and the photos near the screen painted. */
-async function settled(page: Page, locale: Locale) {
+/** Home has loaded: the AppHeader's WalletChip with its amount (a guest: Sign in), and the photos near the screen painted. */
+async function settled(page: Page, locale: Locale, guest = false) {
   await expect(
-    page.getByRole("link", { name: new RegExp(`^${MESSAGES[locale].common.nav.wallet} ETB`) }),
+    guest
+      ? page.getByRole("link", { name: MESSAGES[locale].home.signIn })
+      : page.getByRole("link", { name: new RegExp(`^${MESSAGES[locale].common.nav.wallet} ETB`) }),
   ).toBeVisible();
   await page.waitForFunction(() =>
     [...document.images]
       .filter((image) => image.getBoundingClientRect().top < window.innerHeight * 2)
       .every((image) => image.complete),
   );
-  // A live card on screen: its clock from the fake live server's first message, not the clock's shape.
-  const liveCard = page.getByRole("region", {
-    name: new RegExp(`^${MESSAGES[locale].home.liveNow}`),
-  });
-  if ((await liveCard.count()) > 0) {
+  // A signed-in live card on screen: its clock from the fake live server's first message, not the clock's shape (a
+  // guest's live card has none: F77 D9).
+  const liveCard = page.locator('[data-card^="live"]');
+  if (!guest && (await liveCard.count()) > 0) {
     await expect(liveCard.locator("[data-digits]").first()).toBeVisible({ timeout: 10_000 });
   }
 }
@@ -150,7 +153,7 @@ async function reach(
     await expect(page.getByText(copy.states.offTitle).first()).toBeVisible();
   } else {
     await expect(
-      page.getByRole("region", { name: new RegExp(`^${copy.home.liveNow}`) }),
+      page.getByRole("region", { name: new RegExp(`^${copy.home.soon}`) }),
     ).toBeVisible();
   }
   if (state === "winners-failed") {
@@ -182,7 +185,7 @@ async function reach(
 }
 
 for (const locale of LOCALES) {
-  test.describe(`V2 Home in ${locale}`, () => {
+  test.describe(`Home in ${locale}`, () => {
     test.use(screenUse(locale));
     for (const state of STATES) {
       test(`home-${state}-${locale}`, async ({ page, request }, testInfo) => {
@@ -254,9 +257,50 @@ for (const locale of LOCALES) {
         .filter({ hasText: tail })
         .first();
       await expect(moved).toBeVisible({ timeout: 15_000 });
-      await moved.scrollIntoViewIfNeeded();
+      // Centred: scrolled only to its top, Your drops' See all sat under the sticky header (axe's target-size).
+      await moved.evaluate((card) => card.scrollIntoView({ block: "center" }));
       await settled(page, locale);
       await checkScreen(page, testInfo, { name: "home-moved", locale });
+    });
+  });
+}
+
+// F77: V3's upcoming joined short card (the signed-in board's Starting soon: "✓ You're in", "You're in · waiting room"),
+// the live drop taken out and the LG TV joined while the lists' reads are held.
+for (const locale of LOCALES) {
+  test.describe(`V3 Home's joined upcoming card in ${locale} (F77)`, () => {
+    test.use(screenUse(locale));
+    test(`home-soon-joined-${locale}`, async ({ page, request }, testInfo) => {
+      const copy = MESSAGES[locale];
+      await liveLobby(page, request, testInfo);
+      await presetLocale(page, locale);
+      const held = await holdRequests(page, "/drops");
+      await page.goto("/");
+      await held.held();
+      await page.evaluate((ids) => {
+        const db = window.__dropMocks!.db;
+        for (const [id, drop] of Object.entries(db.drops)) {
+          if (drop.status === "LIVE" || drop.status === "PAUSED") delete db.drops[id];
+        }
+        const tv = db.drops[ids.lgTv]!;
+        db.myDrops[ids.lgTv] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: tv.entryFeeSantim,
+          bidsUsed: 0,
+          spentSantim: tv.entryFeeSantim,
+        };
+      }, FIXTURE_IDS);
+      await held.release();
+      const card = page.locator('[data-card="upcoming-joined"]').first();
+      await expect(card).toBeVisible({ timeout: 15_000 });
+      await expect(card.getByRole("link", { name: copy.dropCard.inSoon })).toBeVisible();
+      // Just under the sticky header with its heading in view: nothing left half under the header (axe's target-size).
+      await card.evaluate((el) => {
+        const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
+        window.scrollBy(0, el.getBoundingClientRect().top - header.bottom - 64);
+      });
+      await settled(page, locale);
+      await checkScreen(page, testInfo, { name: "home-soon-joined", locale });
     });
   });
 }
@@ -270,14 +314,98 @@ test("AC5: a live card's clock matches deadlineAt − serverNow within 1 s with 
   await page.clock.resume();
   await presetLocale(page, "en");
   await page.goto("/");
-  const card = page
-    .getByRole("region", { name: /^Live now/ })
-    .getByRole("article")
-    .first();
+  const card = page.locator('[data-card^="live"]').first();
   const digits = card.locator("[data-digits]");
   await expect(digits).toBeVisible({ timeout: 15_000 });
   const shown = (await digits.textContent())!.split(":").map(Number);
   const shownS = shown.reduce((total, part) => total * 60 + part, 0);
   const expectedS = (Date.parse(lobby.deadlineAt!) - Date.now()) / 1000;
   expect(Math.abs(shownS - expectedS)).toBeLessThanOrEqual(1.5);
+});
+
+// F77 AC1: V3's guest Home (the board "Guest home (hero slides)" without its hero, F78's): the guest header, Sign up
+// free, the links and ticks rows, Live & coming up (a short card, then rows), the winners or the first-winners card,
+// the final card and the footer. The mock build signed out (outside telebirr).
+const GUEST_STATES = ["guest", "guest-lower", "guest-nowinners", "guest-empty"] as const;
+type GuestState = (typeof GUEST_STATES)[number];
+
+async function reachGuest(page: Page, locale: Locale, state: GuestState) {
+  const copy = MESSAGES[locale];
+  await presetLocale(page, locale);
+  await bridgeIs(page, "outside");
+  const held = await holdRequests(page, "");
+  await page.goto("/");
+  await held.held();
+  await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  await page.evaluate(
+    ({ empty, noWinners }) => {
+      const db = window.__dropMocks!.db;
+      if (noWinners) for (const id of Object.keys(db.results)) delete db.results[id];
+      if (empty) {
+        for (const [id, drop] of Object.entries(db.drops)) {
+          if (drop.status === "LIVE" || drop.status === "PAUSED" || drop.status === "SCHEDULED") {
+            delete db.drops[id];
+          }
+        }
+      }
+    },
+    { empty: state === "guest-empty", noWinners: state === "guest-nowinners" },
+  );
+  await held.release();
+  if (state === "guest-empty") {
+    await expect(page.getByRole("heading", { name: copy.drops.endTitle })).toBeVisible();
+  } else {
+    await expect(
+      page.getByRole("region", { name: new RegExp(`^${copy.home.liveUp}`) }),
+    ).toBeVisible();
+  }
+  if (state === "guest-nowinners") {
+    const first = page.getByRole("link", { name: new RegExp(copy.home.noWinT) });
+    await first.scrollIntoViewIfNeeded();
+  }
+  if (state === "guest-lower") {
+    // Home's footer sits in <main> (no contentinfo landmark there), loaded in its own chunk.
+    await page.locator("main footer").scrollIntoViewIfNeeded();
+  }
+  await settled(page, locale, true);
+  // No bottom nav for a guest on Home (D6).
+  await expect(page.getByRole("navigation", { name: copy.common.navLabel })).toHaveCount(0);
+}
+
+for (const locale of LOCALES) {
+  test.describe(`V3 guest Home in ${locale} (F77)`, () => {
+    test.use(screenUse(locale));
+    for (const state of GUEST_STATES) {
+      test(`home-${state}-${locale}`, async ({ page }, testInfo) => {
+        await reachGuest(page, locale, state);
+        await checkScreen(page, testInfo, { name: `home-${state}`, locale });
+      });
+    }
+  });
+}
+
+test("F77 AC4: a guest's Join → the sign-in sheet → back to that drop's join sheet", async ({
+  page,
+}) => {
+  const copy = MESSAGES.en;
+  await presetLocale(page, "en");
+  await bridgeIs(page, "outside");
+  await page.goto("/");
+  const list = page.getByRole("region", { name: new RegExp(`^${copy.home.liveUp}`) });
+  const lg = list.getByRole("article").filter({ hasText: 'LG 55" TV' });
+  // That drop's own code (review S8): the way back is to the card tapped, not any drop's join.
+  const detail = await lg.getByRole("link", { name: 'LG 55" TV' }).getAttribute("href");
+  const code = new URL(detail!, "https://drop.invalid").searchParams.get("code")!;
+  await lg.getByRole("link", { name: "Join · ETB 10" }).click();
+  // F79's sheet over Home, with the join heading and that drop's join as `next`.
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/\\?sheet=signin&step=start&reason=join&next=%2Fdrop%2F%3Fcode%3D${code}%26sheet%3Djoin$`,
+    ),
+  );
+  await expect(sheet(page, copy.auth.signIn.joinTitle)).toBeVisible();
+  await sendCode(page, "en", OWN_NUMBER);
+  await codeField(page).fill(RIGHT_CODE);
+  await expect(page).toHaveURL(new RegExp(`/drop/\\?code=${code}&sheet=join$`));
+  await expect(page.getByRole("dialog", { name: "Join this drop" })).toBeVisible();
 });

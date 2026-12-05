@@ -92,6 +92,13 @@ const ADDITIONS: Record<string, string> = {
   "--c-field-line": "#8584a3", // field borders, 3:1 on white and paper
   "--ring-field": "inset 0 0 0 1px var(--c-field-line)", // a field's resting border
   "--lh-para": "22px", // 05-design-system §2: Body paragraphs 15/22 (Amharic 15/23, the [lang] block)
+  // V3 Home (docs/drop-handoff-v3/FRONTEND.md §1; F77): the soft guest button, the one card style, the mint glow.
+  "--c-mint-soft": "#e8fbf5",
+  "--c-mint-soft-line": "#a7ead8",
+  "--ring-soft": "inset 0 0 0 1.5px var(--c-mint-soft-line)",
+  "--e-card-v3": "0 10px 30px rgba(27, 26, 58, 0.07)",
+  "--glow-mint": "radial-gradient(circle, rgba(34, 221, 176, 0.28) 0%, transparent 68%)",
+  "--r-card-v3": "24px",
 };
 
 /**
@@ -344,8 +351,13 @@ describe("the theme", () => {
       );
     // `text-v2-para` (F24a): Body at the paragraph line-height (05-design-system §2), over --lh-para.
     expect(names("--text-").sort()).toEqual([...fromHandoff("--text-"), "--text-v2-para"].sort());
-    expect(names("--radius-").sort()).toEqual(fromHandoff("--radius-").sort());
-    expect(names("--shadow-").sort()).toEqual(fromHandoff("--shadow-").sort());
+    // V3 (F77): the one card style's radius and shadow (FRONTEND §1), over --r-card-v3 and --e-card-v3.
+    expect(names("--radius-").sort()).toEqual(
+      [...fromHandoff("--radius-"), "--radius-v3-card"].sort(),
+    );
+    expect(names("--shadow-").sort()).toEqual(
+      [...fromHandoff("--shadow-"), "--shadow-card-v3"].sort(),
+    );
     expect(names("--leading-")).toEqual([]);
     const spacing = names("--spacing");
     expect(spacing.filter((name) => /^--spacing(-\d|$)/.test(name))).toEqual([]);

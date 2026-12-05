@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { KitLinkProps } from "../link";
 import { renderIntl } from "../../test/render";
 import { AppHeader } from "./AppHeader";
+import { GuestActions } from "./GuestActions";
 
 const BELL = "/me/notifications/";
 
@@ -88,6 +89,37 @@ describe("AppHeader", () => {
     renderIntl(<AppHeader />);
     expect(screen.queryAllByRole("link")).toHaveLength(0);
     expect(screen.getByText("DROP")).toBeInTheDocument();
+  });
+
+  it("V3's guest look (F77): the language chip, named with its short text, and the Sign in pill", () => {
+    let switched = 0;
+    renderIntl(
+      <AppHeader
+        actions={
+          <GuestActions
+            guest={{
+              signInHref: "/welcome/",
+              signInLabel: "Sign in",
+              languageLabel: "Language",
+              languageShort: "አማ",
+              languageShortLang: "am",
+              onLanguage: () => {
+                switched += 1;
+              },
+            }}
+          />
+        }
+      />,
+    );
+    const chip = screen.getByRole("button", { name: "Language, አማ" });
+    chip.click();
+    expect(switched).toBe(1);
+    expect(chip.querySelector('[lang="am"]')).toHaveTextContent("አማ");
+    expect(chip).toHaveClass("min-h-tap-min");
+    const signIn = screen.getByRole("link", { name: "Sign in" });
+    expect(signIn).toHaveAttribute("href", "/welcome/");
+    expect(signIn.firstElementChild).toHaveClass("bg-indigo", "text-white");
+    expect(screen.queryByRole("link", { name: /Notifications/ })).toBeNull();
   });
 
   it("speaks Amharic", () => {

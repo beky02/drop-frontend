@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { SignInHost } from "../features/auth/sign-in-host";
 import { isBalanceLow, useCheapestOpenFee } from "../features/drops/cheapest-fee";
+import { useSettledSession } from "../lib/use-settled-session";
 import { useDevicePrefs } from "../state/device-prefs";
 import { useToasts } from "../state/toasts";
 import { ShellLink } from "./shell-link";
@@ -49,16 +50,21 @@ export function useShellTitle(): boolean {
  */
 export function AppShell({ children, ...deps }: { children: ReactNode } & ShellDeps) {
   const tab = tabFor(usePathname());
+  // V3's guest Home (F77 plan D6): Home draws its own guest header (home/guest-header.tsx, so no other page loads it)
+  // and there is no bottom nav, once the session has settled as anonymous (no flash while it starts).
+  const { settled, signedIn } = useSettledSession(deps.session);
+  const guestHome = tab === "home" && settled && !signedIn;
+  const nav = tab !== null && !guestHome;
   // The device's saved preferences, read once after mount: the exported HTML and the first render have the defaults.
   useEffect(() => useDevicePrefs.getState().hydrate(), []);
   return (
     <ShellTitle.Provider value={tab !== null && tab !== "home"}>
       <div className={tab ? "min-h-dvh bg-paper" : undefined}>
-        {tab ? <ShellHeader tab={tab} deps={deps} /> : null}
-        <div data-shell-page="" className={tab ? BOTTOM_NAV_SPACE : undefined}>
+        {tab && !guestHome ? <ShellHeader tab={tab} deps={deps} /> : null}
+        <div data-shell-page="" className={nav ? BOTTOM_NAV_SPACE : undefined}>
           {children}
         </div>
-        {tab ? (
+        {nav ? (
           <div data-shell="nav">
             <BottomNav active={tab} Link={ShellLink} />
           </div>

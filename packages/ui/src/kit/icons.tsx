@@ -6,7 +6,8 @@ import { cx } from "../cx";
 // WifiOff, Clock, Spinner). Always decorative: the text or aria-label next to an icon carries the meaning.
 type IconProps = { className?: string };
 
-function icon(name: string, paths: ReactNode) {
+/** A kit line icon from its paths (also for a feature's own icons, which stay out of this shared module: F77). */
+export function lineIcon(name: string, paths: ReactNode) {
   function Icon({ className }: IconProps) {
     return (
       <svg
@@ -30,7 +31,7 @@ function icon(name: string, paths: ReactNode) {
   return Icon;
 }
 
-export const HomeIcon = /*#__PURE__*/ icon(
+export const HomeIcon = /*#__PURE__*/ lineIcon(
   "HomeIcon",
   <>
     <path d="m3 10.5 9-7 9 7" />
@@ -38,11 +39,11 @@ export const HomeIcon = /*#__PURE__*/ icon(
   </>,
 );
 /** The boards' drop (V2Home…V2Me's nav): the Drops tab. */
-export const DropIcon = /*#__PURE__*/ icon(
+export const DropIcon = /*#__PURE__*/ lineIcon(
   "DropIcon",
   <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />,
 );
-export const TrophyIcon = /*#__PURE__*/ icon(
+export const TrophyIcon = /*#__PURE__*/ lineIcon(
   "TrophyIcon",
   <>
     <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
@@ -50,29 +51,29 @@ export const TrophyIcon = /*#__PURE__*/ icon(
     <path d="M12 13v4M9 21h6M10 17h4" />
   </>,
 );
-export const UserIcon = /*#__PURE__*/ icon(
+export const UserIcon = /*#__PURE__*/ lineIcon(
   "UserIcon",
   <>
     <circle cx="12" cy="8" r="4" />
     <path d="M4 21a8 8 0 0 1 16 0" />
   </>,
 );
-export const SearchIcon = /*#__PURE__*/ icon(
+export const SearchIcon = /*#__PURE__*/ lineIcon(
   "SearchIcon",
   <>
     <circle cx="11" cy="11" r="7" />
     <path d="m20 20-3.5-3.5" />
   </>,
 );
-export const CloseIcon = /*#__PURE__*/ icon("CloseIcon", <path d="M6 6l12 12M18 6 6 18" />);
-export const CopyIcon = /*#__PURE__*/ icon(
+export const CloseIcon = /*#__PURE__*/ lineIcon("CloseIcon", <path d="M6 6l12 12M18 6 6 18" />);
+export const CopyIcon = /*#__PURE__*/ lineIcon(
   "CopyIcon",
   <>
     <rect x="9" y="9" width="11" height="11" rx="2" />
     <path d="M5 15V6a2 2 0 0 1 2-2h9" />
   </>,
 );
-export const HelpIcon = /*#__PURE__*/ icon(
+export const HelpIcon = /*#__PURE__*/ lineIcon(
   "HelpIcon",
   <>
     <circle cx="12" cy="12" r="9" />

@@ -66,6 +66,9 @@
   --c-avatar-3-fg: #1b1a3a;
   --c-avatar-4: #7a48ec; /* the owner, 26 Nov 2026 (F24a): the handoff's #8c5cf5 darkened to 4.5:1 with white */
   --c-avatar-4-fg: #ffffff;
+  /* ---------- V3 Home (docs/drop-handoff-v3/FRONTEND.md §1; F77) ---------- */
+  --c-mint-soft: #e8fbf5; /* the soft guest button's fill: Join while signed out, so Sign up free stays the one strong button */
+  --c-mint-soft-line: #a7ead8; /* its 1.5 px inset line */
 
   /* ---------- Typography ---------- */
   /* Deviation: the self-hosted Inter, then the phone's Ethiopic font (ADR-F07); the handoff loads both from Google. */
@@ -123,6 +126,7 @@
   --r-btn: 18px;
   --r-lg: 20px;
   --r-sheet: 24px;
+  --r-card-v3: 24px; /* V3: the one card style (24–28 on the boards) */
   --r-pill: 999px;
 
   /* ---------- Elevation ---------- */
@@ -134,6 +138,13 @@
   --ring-focus: inset 0 0 0 2px var(--c-indigo);
   --ring-error: inset 0 0 0 2px var(--c-red);
   --ring-field: inset 0 0 0 1px var(--c-field-line); /* F24a: a field's resting border, 3:1 */
+  --ring-soft: inset 0 0 0 1.5px var(--c-mint-soft-line); /* V3: the soft guest button */
+  --e-card-v3: 0 10px 30px rgba(27, 26, 58, 0.07); /* V3: the one card style's soft shadow */
+  --glow-mint: radial-gradient(
+    circle,
+    rgba(34, 221, 176, 0.28) 0%,
+    transparent 68%
+  ); /* V3: behind pictures */
 
   /* ---------- Sizes ---------- */
   --frame-w: 360px;

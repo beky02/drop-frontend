@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 // Types only: `window.__dropMocks` (MockControls).
 import type {} from "../packages/api/src/mocks/browser";
 import { SHEET_ON_HOME, openSheet } from "./auth";
@@ -107,10 +107,12 @@ async function linksReachThePages(
   page: Page,
   locale: Locale,
   labels: { terms: string; privacy: string },
+  // Where the links are: the sheet's own over the guest Home, whose footer has Terms and Privacy too (F77).
+  within: Page | Locator = page,
 ) {
   const hrefs: Record<Doc, string> = { terms: "", privacy: "" };
   for (const { doc } of DOCS) {
-    const link = page.getByRole("link", { name: labels[doc], exact: true });
+    const link = within.getByRole("link", { name: labels[doc], exact: true });
     await expect(link).toHaveAttribute("target", "_blank");
     // `/config`'s link, once it has answered (until then the app holds its fallback's).
     await expect(link).toHaveAttribute("href", `https://drop.test${urlOf(doc, locale)}`);
@@ -130,7 +132,12 @@ for (const locale of LOCALES) {
       page,
     }) => {
       await openSheet(page, locale);
-      await linksReachThePages(page, locale, MESSAGES[locale].auth.signIn);
+      await linksReachThePages(
+        page,
+        locale,
+        MESSAGES[locale].auth.signIn,
+        page.getByRole("dialog"),
+      );
     });
 
     test("on Me", async ({ page }) => {

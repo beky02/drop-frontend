@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@drop/i18n";
+import type { ReactNode } from "react";
 import { BellIcon } from "../../icons";
 import { PlainLink, type KitLink } from "../link";
 import { WalletChip } from "../wallet-chip/WalletChip";
@@ -25,6 +26,11 @@ export type AppHeaderProps = {
   topup?: boolean;
   /** The chip's link (the wallet by default). */
   walletHref?: `/${string}`;
+  /**
+   * V3's guest look on Home (docs/drop-handoff-v3/FRONTEND.md §2 item 1; F77): the actions in place of the bell and the
+   * chip (the language chip and Sign in, `GuestActions`), passed in by the shell so no other page loads them.
+   */
+  actions?: ReactNode;
   Link?: KitLink;
 };
 
@@ -45,6 +51,7 @@ export function AppHeader({
   balanceLow = false,
   topup = false,
   walletHref,
+  actions,
   Link = PlainLink,
 }: AppHeaderProps) {
   const t = useT("common");
@@ -80,6 +87,7 @@ export function AppHeader({
         </span>
       )}
       <div className="flex shrink-0 items-center gap-s-3">
+        {actions}
         {bellHref ? (
           <Link
             href={bellHref}

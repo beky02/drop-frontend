@@ -54,6 +54,7 @@ const LIGHT = [
   "yellow-tint",
   "disabled-bg",
   "yellow-strong",
+  "mint-soft", // V3: the soft guest button (F77)
 ];
 const DARK = ["red", "indigo", "indigo-2"];
 const MINT = ["mint", "mint-pressed"];
@@ -91,6 +92,7 @@ const NOT_TEXT = [
   "line",
   "line-strong",
   "handle",
+  "mint-soft-line", // V3: the soft guest button's line, beside its text (F77)
   ...[1, 2, 3, 4].flatMap((n) => [`avatar-${n}`, `avatar-${n}-fg`]),
 ];
 

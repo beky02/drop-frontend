@@ -680,14 +680,17 @@ test("F26a: V2 Home on drop-backend — each card priced from the server's fee; 
   }
   // Nothing joined yet in this tab (0.13.24 serves GET /me/drops; F30d's step lists a join): no section, no error.
   await expect(page.getByRole("region", { name: "Your drops" })).toHaveCount(0);
-  // 0.13.10 (B23a) serves GET /winners: Recent winners shows when the server has a won drop (the seed has one).
+  // 0.13.10 (B23a) serves GET /winners: "They tapped last" shows its cards when the server has a won drop (the seed has
+  // one), else "Our first winners will show here" (V3, F77).
   const winnersAnswer = await request.get(`${API}/winners`);
   expect(winnersAnswer.status()).toBe(200);
   const winners = (await winnersAnswer.json()) as { items: unknown[] };
   console.log(`GET /winners: ${winners.items.length} winner(s)`);
-  await expect(page.getByRole("region", { name: "Recent winners" })).toHaveCount(
-    winners.items.length > 0 ? 1 : 0,
-  );
+  const winnersRegion = page.getByRole("region", { name: "They tapped last" });
+  await expect(winnersRegion).toHaveCount(1);
+  await expect(
+    winnersRegion.getByRole("link", { name: /Our first winners will show here/ }),
+  ).toHaveCount(winners.items.length > 0 ? 0 : 1);
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 

@@ -76,10 +76,10 @@ const open = (options: Parameters<typeof openScreen>[1] = {}) =>
     ...options,
   });
 
-describe("Recent winners (F26a AC6)", () => {
+describe("They tapped last (F26a AC6; F77)", () => {
   it("the mask only for the winner who opted in; the other reads Verified · number hidden", async () => {
     await open();
-    const section = await screen.findByRole("region", { name: "Recent winners" });
+    const section = await screen.findByRole("region", { name: "They tapped last" });
     const [abel, selam] = within(section).getAllByRole("listitem");
     expect(abel).toHaveTextContent("Abel_77");
     expect(abel).toHaveTextContent("+251 9•• ••• •77");
@@ -104,7 +104,7 @@ describe("Recent winners (F26a AC6)", () => {
             })
           : undefined,
     });
-    const section = await screen.findByRole("region", { name: "Recent winners" });
+    const section = await screen.findByRole("region", { name: "They tapped last" });
     const [delivered, older, pending] = within(section).getAllByRole("listitem");
     expect(delivered!.querySelector("[data-delivered]")).toHaveTextContent(/^Delivered$/);
     expect(older!.querySelector("[data-delivered]")).toBeNull();
@@ -114,7 +114,7 @@ describe("Recent winners (F26a AC6)", () => {
 
   it("each winner links to its result and says what they spent, with the words read", async () => {
     await open();
-    const section = await screen.findByRole("region", { name: "Recent winners" });
+    const section = await screen.findByRole("region", { name: "They tapped last" });
     const links = within(section).getAllByRole("link", { name: /Abel_77|Selam_42/ });
     // By its code (F41), never its id.
     expect(links[0]!.getAttribute("href")).toMatch(/^\/drop\/result\/\?code=DR-[0-9A-Z]{5}$/);
@@ -128,7 +128,7 @@ describe("Recent winners (F26a AC6)", () => {
 
   it("money is never cut: the prize line wraps rather than truncate, the amount on one line", async () => {
     await open();
-    const section = await screen.findByRole("region", { name: "Recent winners" });
+    const section = await screen.findByRole("region", { name: "They tapped last" });
     const [prize] = within(section).getAllByText(/^Prize worth/, { selector: "span" });
     expect(prize!).not.toHaveClass("truncate");
     expect(prize!.textContent).toContain("ETB\u00a016,500");
@@ -141,6 +141,18 @@ describe("Recent winners (F26a AC6)", () => {
       prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
     });
     await waitFor(() => expect(client.getQueryState(queryKeys.winners())?.status).toBe("error"));
-    expect(screen.queryByRole("region", { name: "Recent winners" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "They tapped last" })).toBeNull();
+  });
+
+  it("no winner yet: 'Our first winners will show here' to Fairness, no See all (F77, FRONTEND §2 item 8)", async () => {
+    await open({
+      answer: (path) =>
+        path === "/winners" ? Response.json({ items: [], nextCursor: null }) : undefined,
+    });
+    const section = await screen.findByRole("region", { name: "They tapped last" });
+    const card = within(section).getByRole("link", { name: /Our first winners will show here/ });
+    expect(card).toHaveAttribute("href", "/fairness/");
+    expect(card).toHaveTextContent("Every win is public, with the full bid log.");
+    expect(within(section).queryByRole("link", { name: /See all/ })).toBeNull();
   });
 });

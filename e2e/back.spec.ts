@@ -1,3 +1,4 @@
+import { bridgeIs } from "./auth";
 import { codeOf } from "./codes";
 import type { Page, TestInfo } from "@playwright/test";
 import type {} from "../apps/miniapp/src/lib/mocks";
@@ -86,6 +87,8 @@ test.describe("Back goes where you came from (F40)", () => {
   });
 
   test("Home → story → Close → Home", async ({ page }) => {
+    // The story's link is the guest Home's links row since V3 (F77: the stories row is gone).
+    await bridgeIs(page, "outside");
     await page.goto("/");
     await at(page, "/");
     await go(page, "/story/", "/story/");
