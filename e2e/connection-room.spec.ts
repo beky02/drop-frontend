@@ -462,7 +462,7 @@ test.describe("the live room loses its connection (F43)", () => {
     ).toBe(4);
   });
 
-  test('room 6a: hidden over 30 s (telebirr) — the socket closes; back, a new ticket and sub, and "You were outbid while away" (led when it hid, doesn\'t now)', async ({
+  test('room 6a (F76): hidden 40 s (telebirr) — the socket held (the drop is live) and its room unsubscribed after 10 s; back, the same socket\'s new sub and "You were outbid while away" (led when it hid, doesn\'t now)', async ({
     page,
     request,
   }, testInfo) => {
@@ -471,6 +471,7 @@ test.describe("the live room loses its connection (F43)", () => {
       messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT, LEADING_YOU)],
     });
     await expect(bar(page)).toHaveAttribute("data-state", "leading");
+    const logged = await page.evaluate(() => window.__dropMocks!.log.length);
     await setHidden(page, true);
     // While away: Meron_19 outbid the user.
     const away = nowS(story.startedAtMs) + 20;
@@ -478,14 +479,13 @@ test.describe("the live room loses its connection (F43)", () => {
       story.snapshot(3413, away),
       story.you(3413, away, OUTBID_AFTER_5),
     ]);
-    // Still open 25 s in (the close is the client's 30 s, not sooner), then closed (review L6).
-    await page.waitForTimeout(25_000);
-    expect((await live.state()).connections[0]!.state).toBe("open");
-    await expect
-      .poll(async () => (await live.state()).connections[0]!.state, { timeout: 15_000 })
-      .toBe("closed");
-    const { connections: before } = await live.state();
-    expect(before).toHaveLength(1);
+    // Before F76 the client closed it at 30 s; now it is held (5 min while the drop runs), its room unsubscribed.
+    await page.waitForTimeout(40_000);
+    const held = await live.state();
+    expect(held.connections.map((c) => c.state)).toEqual(["open"]);
+    expect(held.received.filter((m) => m.type === "unsub")).toEqual([
+      { type: "unsub", dropId: LIVE_DROP },
+    ]);
     await setHidden(page, false);
     await expect(
       page.getByRole("status").filter({ hasText: copy.live.outbidAway }).first(),
@@ -494,9 +494,14 @@ test.describe("the live room loses its connection (F43)", () => {
     });
     await expect(bar(page)).toHaveAttribute("data-state", "back");
     const { connections, subs } = await live.state();
-    expect(connections.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(connections.map((c) => c.ticket)).size).toBe(connections.length);
+    expect(connections.map((c) => c.state)).toEqual(["open"]);
     expect(subs[LIVE_DROP]).toBe(2);
+    const tickets = await page.evaluate(
+      (from) =>
+        window.__dropMocks!.log.slice(from).filter((e) => e.op === "POST /live/ticket").length,
+      logged,
+    );
+    expect(tickets).toBe(0);
   });
 
   test('room 6b: hidden under 30 s — the socket stays; back, no new ticket and no "outbid while away" while still leading', async ({

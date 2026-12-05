@@ -91,7 +91,7 @@ export type RefetchWhy = "snapshot" | "latest" | "ended" | "closed" | "you" | "n
 export interface AppLiveOptions {
   api: ApiClient;
   session: Pick<Session, "subscribe" | "getSnapshot" | "pending" | "onWork">;
-  /** The user's state in a drop may be out of date: refetch it (invalidate; refetchUserState). */
+  /** The user's state in a drop may be out of date: refetch it (invalidate; `refetchUserState` in the writer's chunk). */
   refetch: (dropId: string, why: RefetchWhy) => void;
   /** A `you`'s numbers, the server's: written into the cached user state (F75 R1, `writeUserNumbers`). Default: none. */
   write?: (dropId: string, numbers: UserNumbers) => void;

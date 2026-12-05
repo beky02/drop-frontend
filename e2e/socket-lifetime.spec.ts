@@ -38,7 +38,7 @@ test.describe("the socket's lifetime for 10,000 players (F76)", () => {
     request,
   }, testInfo) => {
     test.setTimeout(180_000);
-    const { live } = await openRoom(page, request, testInfo, "en", {
+    const { story, live } = await openRoom(page, request, testInfo, "en", {
       messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT, LEADING_YOU)],
     });
     await expect(bar(page)).toHaveAttribute("data-state", "leading");
@@ -50,6 +50,9 @@ test.describe("the socket's lifetime for 10,000 players (F76)", () => {
       { type: "unsub", dropId: LIVE_DROP },
     ]);
     expect(away.connections.map((connection) => connection.state)).toEqual(["open"]);
+    // The return's `sub` gets the room as it is now (the drop ran on meanwhile), still led by the user.
+    const nowS = (Date.now() - story.startedAtMs) / 1000;
+    await live.reply(LIVE_DROP, [story.snapshot(3412, nowS), story.you(3412, nowS, LEADING_YOU)]);
     await setHidden(page, false);
     await expect.poll(async () => (await live.state()).subs[LIVE_DROP]).toBe(2);
     await expect(bar(page)).toHaveAttribute("data-state", "leading");
