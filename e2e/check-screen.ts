@@ -448,21 +448,25 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
     );
   }
   await page.evaluate(() => document.fonts.ready);
-  // A2/A3 (F33): the number the user typed for their own login, from the app's login state (the tab store), is theirs
-  // to see there (CLAUDE.md rule 9); anywhere else, and any other number, still fails.
-  const loginPhone = /\/login\//.test(new URL(page.url()).pathname)
-    ? await page.evaluate(() => {
-        try {
-          return (
-            JSON.parse(window.sessionStorage.getItem("drop.login") ?? "null") as {
-              phone?: string;
-            } | null
-          )?.phone;
-        } catch {
-          return undefined;
-        }
-      })
-    : undefined;
+  // The sign-in sheet's start (F79; A2 before it): the number the user typed for their own login, from the app's login
+  // state (the tab store), is theirs to see there while they type it (CLAUDE.md rule 9). The code and nickname steps mask
+  // it; anywhere else, and any other number, still fails (security review SEC1).
+  const here = new URL(page.url());
+  const loginPhone =
+    here.searchParams.get("sheet") === "signin" &&
+    (here.searchParams.get("step") ?? "start") === "start"
+      ? await page.evaluate(() => {
+          try {
+            return (
+              JSON.parse(window.sessionStorage.getItem("drop.login") ?? "null") as {
+                phone?: string;
+              } | null
+            )?.phone;
+          } catch {
+            return undefined;
+          }
+        })
+      : undefined;
 
   const found: Found = await page.evaluate(inspect, {
     locale,

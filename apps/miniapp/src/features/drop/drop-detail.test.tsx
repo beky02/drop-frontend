@@ -82,7 +82,7 @@ const joins = (mock: ReturnType<typeof createMockApi>) =>
   mock.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations");
 
 describe("a signed-out visitor (the owner, 29 Nov 2026; F36)", () => {
-  it("the bar's one button is Log in or sign up, to A1 with the way back to this drop", async () => {
+  it("the bar's one button is Log in or sign up: the sign-in sheet over this drop, on to its join sheet (F79)", async () => {
     search = new URLSearchParams(`code=${dropCode(lgTv)}`);
     const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
     await renderLiveRoom(fake, {
@@ -95,12 +95,17 @@ describe("a signed-out visitor (the owner, 29 Nov 2026; F36)", () => {
     await run(300);
     await run(300);
     const code = mock.db.drops[lgTv]!.code!;
-    const link = screen.getByRole("link", { name: "Log in or sign up" });
-    expect(link).toHaveAttribute(
-      "href",
-      `/welcome/?next=${encodeURIComponent(`/drop/?code=${code}`)}`,
-    );
     expect(screen.queryByRole("button", { name: /Join/ })).toBeNull();
+    window.history.replaceState(null, "", `/drop/?code=${code}`);
+    const before = window.history.length;
+    fireEvent.click(screen.getByRole("button", { name: "Log in or sign up" }));
+    // Its own entry over the drop (Back closes it), saying why, and the join sheet once signed in.
+    expect(window.history.length).toBe(before + 1);
+    const opened = new URLSearchParams(window.location.search);
+    expect(window.location.pathname).toBe("/drop/");
+    expect(opened.get("sheet")).toBe("signin");
+    expect(opened.get("reason")).toBe("join");
+    expect(opened.get("next")).toBe(`/drop/?code=${code}&sheet=join`);
   });
 });
 

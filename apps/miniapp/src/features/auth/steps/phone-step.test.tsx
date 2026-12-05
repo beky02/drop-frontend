@@ -1,17 +1,18 @@
-// F33 AC 2: A2 on the app's wiring against the shared mock — what is sent, where the number goes, and each 429's wait.
+// F79: the sign-in sheet's start by phone on the app's wiring against the shared mock (A2's F33 AC 2) — what is sent,
+// where the number goes (the field only: the trust line names its public mask), and each 429's wait.
 import { OWN_PHONE } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { PAGE_MESSAGES } from "../../lib/page-messages";
-import { openScreen } from "../../test/screen";
-import { LoginScreen } from "./login-screen";
-import { instantOf, loginState, signupTokenHolder } from "./login-state";
-import { longTimers } from "../../test/long-timers";
+import { PAGE_MESSAGES } from "../../../lib/page-messages";
+import { openScreen } from "../../../test/screen";
+import { PhoneStep } from "./phone-step";
+import { instantOf, loginState, signupTokenHolder } from "../login-state";
+import { longTimers } from "../../../test/long-timers";
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/login/",
+  usePathname: () => "/",
   useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
 }));
 
@@ -26,12 +27,16 @@ async function pass(ms: number) {
   await act(() => vi.advanceTimersByTimeAsync(1000));
 }
 
+/** The code is on its way: the sheet's code step. */
+const sent = vi.hoisted(() => vi.fn());
+
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   navigation.push.mockReset();
   navigation.replace.mockReset();
+  sent.mockReset();
   window.sessionStorage.clear();
 });
 afterEach(() => {
@@ -41,7 +46,7 @@ afterEach(() => {
 afterAll(() => mock.close());
 
 const open = (options: Parameters<typeof openScreen>[1] = {}) =>
-  openScreen((deps) => <LoginScreen {...deps} />, {
+  openScreen((deps) => <PhoneStep api={deps.api} onSent={sent} onBusy={() => {}} />, {
     insideTelebirr: false,
     copy: PAGE_MESSAGES.auth,
     ...options,
@@ -52,38 +57,48 @@ const requests = () => mock.log.filter((entry) => entry.op === "POST /auth/otp/r
 /** The number's line (its example's no-break spaces read as spaces by Testing Library's normaliser). */
 const BAD = "Enter 9 digits starting with 9 or 7, for example 911 234 142.";
 
-describe("A2 (F33 AC 2)", () => {
-  it("sends the number in the body only — never the URL — keeps the code's times in the tab, and goes to A3", async () => {
-    const { sent } = await open();
+describe("the start step by phone (F79; A2's F33 AC 2)", () => {
+  it("sends the number in the body only — never the URL — keeps the code's times in the tab, and goes to the code step", async () => {
+    const { sent: requested } = await open();
     fireEvent.change(field(), { target: { value: "0911 234 142" } });
     expect(field()).toHaveValue("911 234 142");
     fireEvent.click(send());
-    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/login/code"));
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
     expect(requests().map((entry) => entry.status)).toEqual([202]);
     expect(
-      sent.filter((r) => r.path === "/auth/otp/request").map((r) => JSON.parse(r.body)),
+      requested.filter((r) => r.path === "/auth/otp/request").map((r) => JSON.parse(r.body)),
     ).toEqual([{ phone: "+251911234142", channel: "sms", locale: "en" }]);
     expect(loginState.read()?.phone).toBe("+251911234142");
     expect(window.location.href).not.toMatch(/911|234|142/);
-    expect(navigation.push.mock.calls.flat().join(" ")).not.toMatch(/911|234|142/);
   });
 
-  it("a number with an account and one without: the same request, the same answer, the same screen, both on to A3 — nothing tells them apart before the code (06-acceptance §1; F36)", async () => {
+  it("the full number only in the field while typed (rule 9): the trust line shows its public mask once whole, dots before", async () => {
+    await open();
+    // Nothing typed: the mask's shape, never the board's sample digits.
+    expect(screen.getByText(/Other players only see \+251 ••• ••• •••\./)).toBeInTheDocument();
+    fireEvent.change(field(), { target: { value: "+251911234142" } });
+    expect(field()).toHaveValue("911 234 142");
+    expect(screen.getByText(/Other players only see \+251 9•• ••• •42\./)).toBeInTheDocument();
+    // Outside the field, no full number anywhere on the step.
+    expect(document.body.textContent).not.toMatch(/911\s?234\s?142/);
+  });
+
+  it("a number with an account and one without: the same request, the same answer, the same step, both on to the code — nothing tells them apart before the code (06-acceptance §1; F36)", async () => {
     const seen: { status: number | "NETWORK"; stored: string[]; text: string }[] = [];
     for (const typed of [OWN_PHONE.slice(-9), "911234567"]) {
       const view = await open();
       fireEvent.change(field(), { target: { value: typed } });
       fireEvent.click(send());
-      await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/login/code"));
+      await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
       const { phone: _phone, ...times } = loginState.read() ?? {};
       seen.push({
         status: requests().at(-1)!.status,
         stored: Object.keys(times).sort(),
-        // A2's words once sent, with the number itself taken out.
-        text: (document.body.textContent ?? "").replace(/[\d\s]+/g, " "),
+        // The step's words once sent, with the number and its mask taken out.
+        text: (document.body.textContent ?? "").replace(/[\d\s•]+/g, " "),
       });
       view.view.unmount();
-      navigation.push.mockReset();
+      sent.mockReset();
       window.sessionStorage.clear();
     }
     expect(seen[0]).toEqual(seen[1]);
@@ -119,7 +134,7 @@ describe("A2 (F33 AC 2)", () => {
     expect(screen.queryByText(BAD)).toBeNull();
   });
 
-  it("back from A3 (Change): the number is kept; a new code drops an older sign-up's token", async () => {
+  it("back from the code step (Change): the number is kept; a new code drops an older sign-up's token", async () => {
     loginState.write({
       phone: "+251911234142",
       expires: instantOf(new Date().toISOString(), 0),
@@ -129,12 +144,12 @@ describe("A2 (F33 AC 2)", () => {
     await open();
     expect(field()).toHaveValue("911 234 142");
     fireEvent.click(send());
-    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/login/code"));
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
     expect(signupTokenHolder.get()).toBeNull();
   });
 
   it("a number that can't be one: the red line, Send code locked; 422 PHONE_INVALID says the same", async () => {
-    const { sent } = await open({
+    const { sent: requested } = await open({
       answer: (path) =>
         path === "/auth/otp/request"
           ? Response.json(
@@ -156,7 +171,7 @@ describe("A2 (F33 AC 2)", () => {
     expect(send()).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(field(), { target: { value: "911234142" } });
     fireEvent.click(send());
-    await waitFor(() => expect(sent.some((r) => r.path === "/auth/otp/request")).toBe(true));
+    await waitFor(() => expect(requested.some((r) => r.path === "/auth/otp/request")).toBe(true));
     expect(
       await screen.findByText("Enter 9 digits starting with 9 or 7, for example 911 234 142."),
     ).toBeInTheDocument();
@@ -263,7 +278,7 @@ describe("A2 (F33 AC 2)", () => {
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
     expect(requests()).toHaveLength(1);
-    expect(navigation.push).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalled();
   });
 
   it("503 without Retry-After (not the contract's answer): the generic error, never a wait made up", async () => {

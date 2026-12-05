@@ -15,6 +15,8 @@ import { Providers } from "./providers";
 vi.mock("next/navigation", () => ({
   usePathname: () => "/drop/",
   useRouter: () => ({ replace: vi.fn() }),
+  // The shell's sign-in sheet host reads the URL (F79): no sheet here.
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("../src/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/lib/api")>();

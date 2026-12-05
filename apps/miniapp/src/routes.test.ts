@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ROUTE_PATHS } from "./route-paths";
 import { ROUTES } from "./routes";
 
 // docs/v2/routes.md is the list of V2 routes; ROUTES is what the app builds (F21c). Pages ↔ ROUTES is checked by
@@ -68,5 +69,9 @@ describe("routes.ts and docs/v2/routes.md stay in step", () => {
       if ("headingKey" in route || !route.task.match(/^F(2[1-9]|3\d)/)) continue;
       expect(route.task, route.path).toBe(tasks.get(route.path));
     }
+  });
+
+  it("route-paths.ts lists exactly these paths (the session gate's list, without the table: F79)", () => {
+    expect([...ROUTE_PATHS].sort()).toEqual(ROUTES.map((route) => route.path).sort());
   });
 });

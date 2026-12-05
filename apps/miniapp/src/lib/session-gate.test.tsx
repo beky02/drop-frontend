@@ -164,10 +164,14 @@ const PROTECTED_ROUTES = (path: string) =>
   ["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"].includes(path) ||
   ["/me", "/claim"].some((tree) => path === tree || path.startsWith(`${tree}/`));
 
-describe("Log out lands on plain Welcome (F66a, QA1: 03-flows §1b, the next sign-in goes Home)", () => {
+/** The sign-in sheet over Home (F79), with the way back when there is one. */
+const sheet = (next?: string) =>
+  `/?sheet=signin&step=start&reason=general${next ? `&next=${encodeURIComponent(next)}` : ""}`;
+
+describe("Log out lands on the plain sign-in sheet (F66a, QA1: 03-flows §1b, the next sign-in goes Home; F79)", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
 
-  it("the user's own Log out on Me: Welcome without next; an ended session elsewhere keeps its way back", async () => {
+  it("the user's own Log out on Me: the sheet without next; an ended session elsewhere keeps its way back", async () => {
     navigation.pathname = "/me/";
     const app = renderGate(bootApp({ insideTelebirr: false }));
     app.session.signIn({
@@ -178,7 +182,7 @@ describe("Log out lands on plain Welcome (F66a, QA1: 03-flows §1b, the next sig
     await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
     await act(() => logOut(app.session));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
-    expect(navigation.replace).toHaveBeenLastCalledWith("/welcome");
+    expect(navigation.replace).toHaveBeenLastCalledWith(sheet());
   });
 
   it("a Log out with no session to end leaves no mark: a later session that ends by itself keeps next (review SEC2, Q4)", async () => {
@@ -195,9 +199,7 @@ describe("Log out lands on plain Welcome (F66a, QA1: 03-flows §1b, the next sig
     navigation.replace.mockClear();
     await act(() => app.session.signOut()); // as a refused refresh ends it
     await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
-    expect(navigation.replace).toHaveBeenLastCalledWith(
-      `/welcome?next=${encodeURIComponent("/me/")}`,
-    );
+    expect(navigation.replace).toHaveBeenLastCalledWith(sheet("/me/"));
   });
 
   it("a session that ends without a Log out (signed out by another reason) still comes back with next", async () => {
@@ -211,9 +213,7 @@ describe("Log out lands on plain Welcome (F66a, QA1: 03-flows §1b, the next sig
     await waitFor(() => expect(app.session.getSnapshot().status).toBe("signed-in"));
     await act(() => app.session.signOut()); // not Log out: as a refused refresh ends it
     await waitFor(() => expect(navigation.replace).toHaveBeenCalled());
-    expect(navigation.replace).toHaveBeenLastCalledWith(
-      `/welcome?next=${encodeURIComponent("/me/")}`,
-    );
+    expect(navigation.replace).toHaveBeenLastCalledWith(sheet("/me/"));
   });
 });
 
@@ -274,15 +274,13 @@ describe("protected routes and next= (F33a AC 2)", () => {
     ["/drop/joined/", "?id=d1"],
     ["/drop/live/", "?id=d1"],
   ])(
-    "signed out on %s%s: to A1 with the way back, and the route never shows",
+    "signed out on %s%s: to the sign-in sheet with the way back, and the route never shows",
     async (pathname, search) => {
       navigation.pathname = pathname;
       opened(search);
       renderGate(anonymous());
       await waitFor(() =>
-        expect(navigation.replace).toHaveBeenCalledWith(
-          `/welcome?next=${encodeURIComponent(`${pathname}${search}`)}`,
-        ),
+        expect(navigation.replace).toHaveBeenCalledWith(sheet(`${pathname}${search}`)),
       );
       expect(screen.queryByRole("heading", { name: "Route content" })).toBeNull();
     },

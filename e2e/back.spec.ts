@@ -8,6 +8,7 @@ import { expect, test } from "./fixtures";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { MESSAGES, presetLocale } from "./routes";
 import { holdRequests } from "./welcome";
+import { SHEET_ON_HOME, codeField, sendCode } from "./auth";
 
 // F40 (the owner's bug, 29 Nov 2026): Back goes where the user came from. Every row of the spec's table, walked by
 // clicks in the app (en): a page reached inside this visit goes back to it; a page opened first goes to its
@@ -233,7 +234,7 @@ test("after a live join, the room's Back lands on Detail without the join sheet 
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("signed out, a link to the room, sign in: one Back goes to the room's fallback, not through the sign-in pages (review Q1)", async ({
+test("signed out, a link to the room, sign in: one Back goes to the room's fallback, not through the sign-in sheet (review Q1; F79)", async ({
   page,
   request,
 }, testInfo) => {
@@ -245,14 +246,10 @@ test("signed out, a link to the room, sign in: one Back goes to the room's fallb
   const story = liveStory({ dropId: LIVE, startedAtMs: Date.now() - 2_200_000 });
   await live.reply(LIVE, [story.snapshot(3412, 2200), story.you(3412, 2200)]);
   await page.goto(`/drop/live/?code=${codeOf(LIVE)}`);
-  await at(page, "/welcome/");
-  await page.getByRole("link", { name: copy.auth.phone }).click();
-  await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(OWN_PHONE.slice(4));
-  await page.getByRole("button", { name: copy.auth.send }).click();
-  // A3 drawn before the code is typed (a flake under load otherwise, as F12a found in the auth e2e).
-  await at(page, "/login/code/");
-  await expect(page.getByRole("textbox")).toBeVisible();
-  await page.getByRole("textbox").fill("123456"); // the sample user's number: signed in
+  // The sign-in sheet over Home (F79), the code step drawn before the code is typed (a flake under load otherwise).
+  await expect(page).toHaveURL(SHEET_ON_HOME);
+  await sendCode(page, "en", OWN_PHONE.slice(4));
+  await codeField(page).fill("123456"); // the sample user's number: signed in
   await at(page, "/drop/live/");
   await back(page);
   await at(page, "/me/drops/");
