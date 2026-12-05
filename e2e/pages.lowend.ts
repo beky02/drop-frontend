@@ -15,6 +15,7 @@ import {
   type Profile,
 } from "./lowend";
 import { isLocalBackend } from "./local-backend";
+import { SESSION_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 
 const API = (process.env.SMOKE_API_BASE_URL ?? "http://localhost:8000/v1").replace(/\/+$/, "");
 const SMS_SINK = (process.env.SMOKE_SMS_SINK_URL ?? "http://127.0.0.1:9091").replace(/\/+$/, "");
@@ -129,11 +130,13 @@ for (const profile of Object.keys(PROFILES) as Profile[]) {
         });
         const page = await context.newPage();
         await page.addInitScript(
-          (value) => {
-            if (!window.sessionStorage.getItem("drop.session"))
-              window.sessionStorage.setItem("drop.session", value);
+          ({ key, value }) => {
+            if (!window.sessionStorage.getItem(key)) window.sessionStorage.setItem(key, value);
           },
-          JSON.stringify({ ...session, consentRequired: false }),
+          {
+            key: SESSION_STORAGE_KEY,
+            value: JSON.stringify({ ...session, consentRequired: false }),
+          },
         );
         const measure = await observe(page);
         await throttle(page, profile);

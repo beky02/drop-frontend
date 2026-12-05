@@ -533,6 +533,8 @@ export function createSession(options: SessionOptions): Session {
       adopt(stored(copy, copy.refreshToken), "new", null);
       return true;
     }
+    // A login another tab logged out of while this page lived is never adopted here (F72's rule; F74, F12i SEC-M2).
+    if (copy.login && loggedOut.has(copy.login)) return false;
     const kept = copy.login ? readKept() : null;
     if (!kept || kept.login !== copy.login) return false;
     adopt(stored(copy, kept.refreshToken), "new", { restored: kept.login });
@@ -707,19 +709,31 @@ export function createSession(options: SessionOptions): Session {
    */
   async function refreshWithRetry(token: string, still: () => boolean): Promise<RefreshAnswer> {
     const firstSentAt = performance.now();
+    const firstSentWall = Date.now();
+    /**
+     * Whether a send `aheadMs` from now would land past the server's window, by either clock (F74, F12i SEC1/SEC2): the
+     * monotonic one (a wall clock can jump), or the wall one (a sleeping phone may not move the monotonic one).
+     */
+    const late = (aheadMs = 0) =>
+      performance.now() - firstSentAt + aheadMs >= RETRY_SEND_BY_MS ||
+      Date.now() - firstSentWall + aheadMs >= RETRY_SEND_BY_MS;
     const first = await refreshOnce(token);
     if (first.kind !== "lost" || !still()) return first;
     // Still offline after the wait: the retry isn't sent (it couldn't land); the first loss stands.
     if (!(await backOnline(SESSION_TIMING.refreshOnlineWaitMs))) return first;
     if (!still()) return first;
+    // Its timers (the abort, the online wait) ran late in a backgrounded WebView: past the window, the first loss stands.
+    if (late()) return first;
     let answer = await refreshOnce(token);
     for (let waits = 0; answer.kind === "notUsed" && waits < RETRY_NOT_USED_WAITS; waits += 1) {
       const busy = new ApiError(answer.problem);
       const delay = rateLimitDelayMs(busy) ?? busyDelayMs(busy);
       if (delay === null) break; // longer than the app waits: never sent before the server's time (review C2)
-      if (performance.now() - firstSentAt + delay >= RETRY_SEND_BY_MS) break; // past the window (F72, F12h C2)
+      if (late(delay)) break; // past the window (F72, F12h C2)
       await sleep(delay);
       if (!still()) return first;
+      // A backgrounded WebView runs the timer late: past the window by now, the resend isn't sent (F74, F12i SEC-M3).
+      if (late()) break;
       answer = await refreshOnce(token);
     }
     if (answer.kind !== "notUsed") return answer;
@@ -968,14 +982,20 @@ export function createSession(options: SessionOptions): Session {
       const session = sessionOf(value);
       if (!session) throw new Error("not a session");
       // Under the cross-tab lock (F70, F63 SEC3): never in the middle of a refresh, here or in another tab, so the kept
-      // slot is never written over by a refresh's answer, nor that answer by this. A session this tab held until now (a
-      // launch refresh that finished first) is let go of: its token revoked, as a sign-in that wins always did (F63).
+      // slot is never written over by a refresh's answer, nor that answer by this. The login it replaces ends: this tab's
+      // own session (a launch refresh that finished first), or, from a tab with none, the login another tab keeps on this
+      // phone (F74, F12i SEC-M1; F63 D3: one login kept per phone) — its token revoked and its other tabs told.
       return track(
         lock(async () => {
           // A spent token too: `/auth/logout` ends its whole family, which a refresh with a lost answer may have rotated
           // (review SEC4, as signOut does); it is never sent to `/auth/refresh` again.
-          const replaced = tokens ? newestRefreshToken(tokens) : null;
-          const replacedLogin = tokens ? login : null;
+          const replacing = tokens
+            ? { refreshToken: newestRefreshToken(tokens), login }
+            : keeping()
+              ? readKept() // another tab's login kept on this phone (F74, F12i SEC-M1)
+              : null;
+          const replaced = replacing?.refreshToken ?? null;
+          const replacedLogin = replacing?.login ?? null;
           adopt(session, "new", keeping() ? { as: newLogin() } : null);
           if (replaced) void revoke(replaced);
           // That login's other tabs sign out now, as after a log out (F72, F12h SEC-N1).
@@ -988,10 +1008,10 @@ export function createSession(options: SessionOptions): Session {
       const current = tokens;
       if (!current) return; // no session here: nothing to forget, no new identity
       const revoking = newestRefreshToken(current);
-      const loggedOut = login;
+      const endedLogin = login;
       sessionOver();
       // The other tabs of this login sign out now, not at their next request (F70, F63 D7).
-      if (loggedOut !== null) channel?.post({ type: "logout", login: loggedOut });
+      if (endedLogin !== null) channel?.post({ type: "logout", login: endedLogin });
       // Also a token a refresh may have used (its answer lost, or one in flight): `POST /auth/logout` with a rotated
       // token ends its whole family, so the session that refresh started ends too (the contract's /auth/logout). Never
       // sent to /auth/refresh again (Sessions); a refresh in flight also revokes what it gets back (refresh()).

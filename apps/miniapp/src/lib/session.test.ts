@@ -2131,7 +2131,7 @@ describe("the lost-answer refresh retry (0.13.37, B16g; F68)", () => {
     });
   });
 
-  it("the retry is sent within 22 s of the first send (the request's timeout and the online wait), inside the server's 30 s window (review SEC4)", () => {
+  it("the retry is sent within 30 s of the first send (the request's timeout and the online wait), inside the server's 30 s window (review SEC4; F74, Q5)", () => {
     // The contract's REFRESH_RETRY_WINDOW_S (30 s) counts from the server's rotation, at most one timeout before.
     expect(SESSION_TIMING.refreshRequestMs + SESSION_TIMING.refreshOnlineWaitMs).toBeLessThan(
       30_000,
@@ -2163,6 +2163,98 @@ describe("the lost-answer refresh retry (0.13.37, B16g; F68)", () => {
       expect(sent).toBe(3); // the next would go at 30 s, past what can still land inside the window: none
       vi.useRealTimers();
       expect((await me).response.status).toBe(401); // lost: the request's own answer comes back
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // F74 (F12i review SEC-M3): the bound is checked again after the wait. A backgrounded WebView runs its timer late; the
+  // resend would then land past the server's window, so it isn't sent and the first loss stands.
+  it("a resend whose wait ran past the 28 s bound isn't sent (F74, review SEC-M3)", async () => {
+    let sent = 0;
+    const never = new Promise<void>(() => {});
+    const app = await signedIn({
+      delay: (path) => (path === "/auth/refresh" && ++sent === 1 ? never : undefined),
+      answer: (path) => (path === "/auth/refresh" ? limited(503, 9) : undefined),
+    });
+    expireSessions();
+    let clock = 1_000;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const me = app.api.GET("/me");
+      await settle();
+      clock += SESSION_TIMING.refreshRequestMs;
+      await vi.advanceTimersByTimeAsync(SESSION_TIMING.refreshRequestMs); // the first answer never comes: lost
+      await settle();
+      expect(sent).toBe(2); // the retry; busy, 9 s to wait: inside the window when the wait began
+      clock += 20_000; // the page was in the background: the clock ran on, the timer didn't
+      await vi.advanceTimersByTimeAsync(9_000);
+      await settle();
+      expect(sent).toBe(2); // past 28 s since the first send by the time the wait ended: not sent
+      vi.useRealTimers();
+      expect((await me).response.status).toBe(401); // lost: the request's own answer comes back
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // F74 (F12i review SEC1): the first retry too — its timers (the request's abort, the online wait) run late in a
+  // backgrounded WebView; a retry past the window would land after the server's 30 s, so the first loss stands.
+  it("the first retry isn't sent once the first send is 28 s old (a late abort timer; F74, review SEC1)", async () => {
+    let sent = 0;
+    const never = new Promise<void>(() => {});
+    const app = await signedIn({
+      delay: (path) => (path === "/auth/refresh" && ++sent === 1 ? never : undefined),
+    });
+    expireSessions();
+    let clock = 1_000;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const me = app.api.GET("/me").catch((error: unknown) => error); // its loss caught as it comes
+      await settle();
+      clock += 40_000; // the page was in the background: the abort's timer fires 40 s on
+      await vi.advanceTimersByTimeAsync(SESSION_TIMING.refreshRequestMs);
+      await settle();
+      expect(sent).toBe(1); // no retry past the window
+      vi.useRealTimers();
+      // The first loss stands: a network blip for the request (the token kept, never sent late).
+      expect(await me).toMatchObject({ problem: { code: "NETWORK" } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // F74 (F12i review SEC2): a phone asleep during the wait may not move the monotonic clock: the wall clock bounds it too.
+  it("a resend after the phone slept through its wait isn't sent: the wall clock bounds it too (F74, review SEC2)", async () => {
+    let sent = 0;
+    const never = new Promise<void>(() => {});
+    const app = await signedIn({
+      delay: (path) => (path === "/auth/refresh" && ++sent === 1 ? never : undefined),
+      answer: (path) => (path === "/auth/refresh" ? limited(503, 9) : undefined),
+    });
+    expireSessions();
+    let clock = 1_000;
+    let wall = Date.now();
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    vi.spyOn(Date, "now").mockImplementation(() => wall);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const me = app.api.GET("/me");
+      await settle();
+      clock += SESSION_TIMING.refreshRequestMs;
+      wall += SESSION_TIMING.refreshRequestMs;
+      await vi.advanceTimersByTimeAsync(SESSION_TIMING.refreshRequestMs); // lost
+      await settle();
+      expect(sent).toBe(2); // the retry; busy, 9 s to wait
+      clock += 9_000; // asleep: the monotonic clock counts only the 9 s it was awake
+      wall += 60_000; // the wall clock counts the minute
+      await vi.advanceTimersByTimeAsync(9_000);
+      await settle();
+      expect(sent).toBe(2);
+      vi.useRealTimers();
+      expect((await me).response.status).toBe(401);
     } finally {
       vi.useRealTimers();
     }
@@ -2402,24 +2494,21 @@ describe("the session's follow-ups (F70)", () => {
       expect(logoutBodies(second)).toEqual([{ refreshToken: "mock-refresh-2" }]); // the pair it got, revoked
     });
 
-    it("another login's tab stays signed in", async () => {
-      const { browser, first } = await signedIn();
-      // Someone else signs in on this phone in another tab: a new login replaces the kept one.
-      const other = tab(browser);
-      await other.session.start();
-      expect(other.session.getSnapshot()).toMatchObject({ status: "signed-in" });
-      // A tab that never ran the first login (signed in before its launch): its log out names only its own login. (A tab
-      // that did run it and then signs someone else in ends the first login's tabs: F72's SEC-N1 test.)
+    it("another login's log out names only its own login (F70; its sign-in ending the kept login is SEC-M1's test)", async () => {
+      const { browser } = await signedIn();
       const someoneElse = tab(browser, { storage: memoryStorage() });
       await someoneElse.session.signIn({
         accessToken: "phone-access",
         refreshToken: "phone-refresh",
         consentRequired: false,
       });
+      await settle();
+      const newLogin = kept(browser.keep).login;
+      const posts: unknown[] = [];
+      browser.channel().subscribe((message) => posts.push(message));
       await someoneElse.session.signOut();
       await settle();
-      expect(first.session.getSnapshot()).toMatchObject({ status: "signed-in" });
-      expect(other.session.getSnapshot()).toMatchObject({ status: "signed-in" });
+      expect(posts).toEqual([{ type: "logout", login: newLogin }]);
     });
 
     it("a message that isn't a log out of this login changes nothing", async () => {
@@ -2544,6 +2633,40 @@ describe("the session's follow-ups (F70)", () => {
       await settle();
       expect(waiting.session.getSnapshot()).toMatchObject({ status: "anonymous" });
       expect(waiting.sent.filter((request) => request.path === "/auth/refresh")).toHaveLength(0);
+    });
+  });
+
+  describe("F12i's session minors (F74)", () => {
+    it("a sign-in from a tab with no session ends the kept login: its token revoked, its tabs signed out (review SEC-M1)", async () => {
+      const { browser, first } = await signedIn();
+      const { refreshToken } = kept(browser.keep);
+      const fresh = tab(browser, { storage: memoryStorage() }); // a tab with no session of its own
+      await fresh.session.signIn({
+        accessToken: "phone-access",
+        refreshToken: "phone-refresh",
+        consentRequired: false,
+      });
+      await settle();
+      expect(logoutBodies(fresh)).toEqual([{ refreshToken }]);
+      expect(first.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+      expect(kept(browser.keep).refreshToken).toBe("phone-refresh");
+      expect(await fresh.session.getToken()).toBe("phone-access");
+    });
+
+    it("a reload refuses a login another tab logged out of before its copy was restored (review SEC-M2)", async () => {
+      const { browser, first } = await signedIn();
+      const { login, refreshToken } = kept(browser.keep);
+      const copy = first.storage.getItem(SESSION_STORAGE_KEY);
+      // A reload of the first tab: its copy and the kept slot are still there when the log out of its login arrives.
+      const storage = memoryStorage();
+      storage.setItem(SESSION_STORAGE_KEY, copy!);
+      const reloaded = tab(browser, { storage });
+      browser.channel().post({ type: "logout", login });
+      await settle();
+      // A third tab re-kept that login's token before it heard the log out (as SEC-N2's test).
+      browser.keep.setItem(KEPT_STORAGE_KEY, JSON.stringify({ refreshToken, login }));
+      await reloaded.session.start();
+      expect(reloaded.session.getSnapshot()).toMatchObject({ status: "anonymous" });
     });
   });
 

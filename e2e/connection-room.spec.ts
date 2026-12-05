@@ -9,6 +9,7 @@ import { AT, FINAL_AT, LEADING_YOU, LIVE_DROP, alignMock, openRoom } from "./liv
 import { codeOf } from "./codes";
 import { OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { bridgeIs } from "./auth";
+import { SESSION_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 
 /** The user's state after their 5th bid, outbid since (not live-room.ts's OUTBID_AFTER_5: that one is after the 4th). */
@@ -606,7 +607,11 @@ test.describe("the live room loses its connection (F43)", () => {
     // A3 first: while A2 is still up its phone field is the only textbox (review Q1, F12a's flake).
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.auth.cdTitle);
     await page.getByRole("textbox").fill("123456"); // the sample user's code (e2e/auth.ts)
-    await page.waitForFunction(() => window.sessionStorage.getItem("drop.session") !== null);
+    // The app's own key (F74, F12i review Q4).
+    await page.waitForFunction(
+      (key) => window.sessionStorage.getItem(key) !== null,
+      SESSION_STORAGE_KEY,
+    );
     const { live } = await openRoom(page, request, testInfo, "en", {
       messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT, LEADING_YOU)],
     });

@@ -159,6 +159,8 @@ describe("phone Back with the join sheet open (F58)", () => {
     await run(500);
     expect(back).toHaveBeenCalledTimes(1);
     expect(joins(room.mock)).toHaveLength(1);
+    // The answer was applied all the same: Detail's bar says joining has closed (F74, F12i review N4/Q2).
+    expect(screen.getByText("Joining has closed")).toBeInTheDocument();
     back.mockRestore();
   });
 
@@ -309,9 +311,12 @@ describe("phone Back with the join sheet open (F58)", () => {
 
   it("a double-tapped Pay behaves as one tap: one registration, You're in, nothing else under the finger meanwhile (F66a, QA2)", async () => {
     const room = await open(`code=${dropCode(lgTv)}&sheet=join`);
+    expect(room.mock.db.wallet.balanceSantim).toBe(8500); // the server's balance before the join
     expect(sheet()).toHaveTextContent(/ETB\s85 → ETB\s75/);
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(500); // the 201, then the re-read: the drop reads as registered
+    // The server's balance is now 75 (F74, F12i review N2): a sheet showing 75 → 65 would take the fee off twice.
+    expect(room.mock.db.wallet.balanceSantim).toBe(7500);
     // The double tap's second touch lands on what's under the finger now: the sheet, still drawn and busy.
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     // Still the balance it was paid from, not the wallet's re-read taking the fee off twice (review M1).

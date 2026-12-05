@@ -16,13 +16,13 @@ const keys = {
 };
 
 /**
- * The wallet's lifetime outside drops (F57b, the owner's stance: 5 min). The user's own joins, bids and top-ups invalidate
- * it with their answers; inside a drop the socket's `you` carries the balance, and a followed drop's cancel or postpone
- * reads it. Money the app isn't watching (a refund for a drop it doesn't follow, a demo credit) comes with a notice:
- * the bell's count changing reads it again (`useShellAccount`, review M1). Since F64 the bell has no interval (contract
- * B31): such a credit shows when the user comes back to the app, after their own action, or when a screen that reads by
- * this lifetime mounts past it (the wallet page; F72, F12h MN1). The header, Home and Me read it on mount only without
- * an answer or once marked (F75b). It errs low (only credits arrive this way), and the money also comes by SMS.
+ * The wallet's lifetime outside drops (F57b: 5 min). The user's own joins, bids and top-ups write or mark it with their
+ * answers; inside a drop the socket's `you` carries the balance, and a followed drop's cancel reads it. Money the app
+ * isn't watching (a refund for a drop it doesn't follow, a demo credit) comes with a notice: an unread money notice in an
+ * inbox answer reads it again (lib/query-client.ts, F75b; the bell's count alone doesn't). Since F64 the bell has no
+ * interval (contract B31): such money shows once the inbox is read, after the user's own action, on a return to the app
+ * past this lifetime, or when the wallet page opens. The header, Home and Me read it on mount only without an answer or
+ * once marked (F75b). (F74, F12i money N3: no claim that it errs low or that the money comes by SMS.)
  */
 export const WALLET_STALE_MS = 5 * 60_000;
 
