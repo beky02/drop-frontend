@@ -32,3 +32,16 @@
 | live build | PASS | `pnpm build` |
 | size-limit | PASS: `/drop` 289.46, `/` 288.24, `/drop/live` 286.71 kB | `pnpm size` |
 | e2e (connection-room, auth), smoke, final verify | waiting for AC (battery 29%) | |
+
+## Review findings (quality and spec, on c92ec5fa; security still running)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MINOR | literal `"drop.session"` also in `e2e/live-build.spec.ts:73`, `e2e/pages.lowend.ts:133-134`, `e2e/session.spec.ts:103,158` (on main too) | to fix on AC (outside `owns`: listed in the plan then) |
+| Q2 | quality | MINOR | three "this machine" lists in api-mode.mjs; `resolveApiBase`'s doc still says "https: anywhere"; `isThisMachine` exported but untested directly | to fix on AC (docs, and test or unexport it) |
+| Q3 | quality | MINOR | SEC-M4's test title says "https or not" (all https); nothing pins that a non-release build still takes `https://localhost` | to fix on AC (title, and a `release: false` case) |
+| Q4 | quality | MINOR | `keptHere` names another tab's login; two ternaries for one decision; `signIn`'s doc lacks the no-session case | to fix on AC |
+| Q5 | quality | MINOR | the rewritten F70 test repeats SEC-M1's "ended" assertions | to fix on AC (trim it to its own log out) |
+| S1 | quality (spec) | MINOR | AC3 (verify, smoke) not run; N2, N4/Q2, N3 wait for F75b | open by design: on AC, then a short money/spec look at that diff |
+
+Notes for the security review: D1 also ends the same person's other tabs when they sign in again from a tab with no
+session after an offline launch (F63 D5); `isThisMachine` doesn't refuse `https://[::127.0.0.1]` (`[::7f00:1]`).
