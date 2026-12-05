@@ -24,11 +24,17 @@ const keys = {
 export const mePart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
 /**
- * How long `/me` counts as fresh for a screen (F57b, the owner's stance: 5 min). It changes through the user's own
- * writes, which invalidate it or write their answer into it, and the bell (on a return) keeps its unread count
- * current.
+ * `/me` is read **once a session** (the PM's cache classes, 5 Dec 2026, F75 architecture review §5; F57b had 5 min): a
+ * screen's mount reads it only without a copy or once marked. It changes through the user's own writes, which mark it or
+ * write their answer into it, and the bell reads it again on a return to the app (`BELL_RETURN_SPREAD_MS`).
  */
-export const ME_STALE_MS = 5 * 60_000;
+export const ME_STALE_MS = Infinity;
+
+/**
+ * The bell's read on a return to the app (the return rule: 30 s away) waits a random time under this (F75b, the review's
+ * "the bell on return, jittered"): a "drop starting" SMS brings every player back in the same minute.
+ */
+export const BELL_RETURN_SPREAD_MS = 10_000;
 
 /** The bell's lifetime (F57): a return to the app reads `/me` again once its copy is older than this. */
 export const ME_FOCUS_STALE_MS = 10_000;
@@ -39,14 +45,15 @@ export const MY_DROPS_STALE_MS = 2 * 60_000;
 /**
  * The bell's refetch policy, on the one reader that shows `unreadNotifications`, the shell's (`use-shell-data.ts`). The
  * contract (0.13.35, B31): "read on return and after the user's own actions, never on an interval". A return under the
- * app's return rule (30 s away) reads it again once it is older than 10 s; the user's own actions invalidate it (a read
- * call reads it now; a join, a bid's outcome, a claim mark it, read when the header shows again). The staleness is per
- * reader, so screens keep `/me`'s own lifetime. The header mounts again on every return to a tab: that reads nothing
- * unless `/me` was marked stale (F57 review Q1).
+ * app's return rule (30 s away) reads it again once it is older than 10 s, after a random wait under
+ * `BELL_RETURN_SPREAD_MS` (the shell's own listener, F75b: TanStack's focus refetch would read it at once); the user's
+ * own actions invalidate it (a read call reads it now; a join, a bid's outcome, a claim mark it, read when the header
+ * shows again). The header mounts again on every return to a tab: that reads nothing unless `/me` was marked stale (F57
+ * review Q1).
  */
 export const meBellRefetch = {
   staleTime: ME_FOCUS_STALE_MS,
-  refetchOnWindowFocus: true,
+  refetchOnWindowFocus: false,
   refetchOnMount: (query: { state: { isInvalidated: boolean } }) => query.state.isInvalidated,
 } as const;
 
@@ -55,6 +62,8 @@ export function meQuery(api: ApiClient) {
   return queryOptions({
     queryKey: keys.me,
     staleTime: ME_STALE_MS,
+    // A marked `/me` isn't read by a return through a screen's reader: the bell's jittered read is the return's (F75b).
+    refetchOnWindowFocus: false,
     queryFn: ({ signal }) => unwrap(api.GET("/me", { signal })),
   });
 }
@@ -97,7 +106,10 @@ export function myDropsQuery(api: ApiClient, tab: MyDropsTab) {
 
 /**
  * My drops' pages (`GET /me/drops?tab=&cursor=`, B22; F30b): pages of 20, the next one from the last page's
- * `nextCursor` with the same tab, until it is null.
+ * `nextCursor` with the same tab, until it is null. The first page is the same request as `myDropsQuery`'s (Home's
+ * Your drops, "joined"): its answer is written there too, so that key's next reader reads nothing (F75b: on staging
+ * the room's Back without history opened My drops, then Home read the same page again 6 s later). A next page isn't
+ * (its first page was read earlier), and `myDropsQuery`'s answer never replaces the pages (they may show more).
  */
 export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
   return infiniteQueryOptions({
@@ -105,8 +117,15 @@ export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
     // 0.13.24: reload from the first page (an infinite query's refetch starts there) on a return past its lifetime.
     staleTime: MY_DROPS_STALE_MS,
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) =>
-      readMyDrops(api, { tab, ...(pageParam === null ? {} : { cursor: pageParam }) }, signal),
+    queryFn: async ({ pageParam, signal, client }) => {
+      const page = await readMyDrops(
+        api,
+        { tab, ...(pageParam === null ? {} : { cursor: pageParam }) },
+        signal,
+      );
+      if (pageParam === null) client.setQueryData(keys.myDrops(tab), page);
+      return page;
+    },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }

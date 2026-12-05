@@ -50,16 +50,22 @@ describe("useConfig", () => {
     expect(result.current).toEqual({ ...FALLBACK_CONFIG, fromServer: false });
   });
 
-  it("is fresh for 5 minutes (the owner, F57b): a second reader in them sends nothing", async () => {
+  it("is read once per app open (F75b, the PM's cache classes): a mount however late reads nothing; only a mark (the server's word) does", async () => {
     const app = bootApp();
     const qc = client();
     const first = renderHook(() => useConfig(app.api), { wrapper: wrap(qc) });
     await waitFor(() => expect(first.result.current.fromServer).toBe(true));
-    expect(CONFIG_STALE_MS).toBe(5 * 60_000);
+    expect(CONFIG_STALE_MS).toBe(Infinity);
+    // An hour later, a screen mounting (the room, the result: every player's same second) reads nothing.
+    const state = qc.getQueryState(queryKeys.config)!;
+    qc.setQueryData(queryKeys.config, state.data, { updatedAt: Date.now() - 3_600_000 });
     renderHook(() => useConfig(app.api), { wrapper: wrap(qc) });
-    // A stale query starts its refetch as the second reader mounts (inside renderHook's act): none started.
     expect(qc.isFetching()).toBe(0);
     expect(app.sent.filter((s) => s.path === "/config")).toHaveLength(1);
+    // The server's word (FLAG_OFF, CONSENT_REQUIRED) marks it: the next reader reads it.
+    await qc.invalidateQueries({ queryKey: queryKeys.config, refetchType: "none" });
+    renderHook(() => useConfig(app.api), { wrapper: wrap(qc) });
+    await waitFor(() => expect(app.sent.filter((s) => s.path === "/config")).toHaveLength(2));
   });
 
   it("never hands out defaultDrop: a drop's own terms always win (fees, ladder, max spend come from the drop)", async () => {

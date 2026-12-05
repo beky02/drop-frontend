@@ -25,7 +25,7 @@ import { ChevronRightIcon, States, useNow } from "@drop/ui";
 import { BackBar, Button, EmptyState, Photo, Skeleton, TrophyIcon, safePhoto } from "@drop/ui/kit";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
@@ -33,6 +33,8 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ROUTES } from "../../routes";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
+import { useEndedInCache } from "../drops/ended-drop";
+import { stillToPlay } from "../drops/ended-statuses";
 import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
 import { LiveSlotsProvider, useServerOffset } from "../drops/live-slots";
 import { rowState } from "../home/your-drops";
@@ -136,7 +138,9 @@ function MyDropsScreen({
         <GenericError onRetry={retry} busy={pages.isFetching} />
       );
   } else {
-    const rows = pages.data?.pages.flatMap((page) => page.items) ?? [];
+    // On Active, an ended drop's row (an event's status in the cache) isn't shown (F75b); Finished shows every row.
+    const all = pages.data?.pages.flatMap((page) => page.items) ?? [];
+    const rows = tab === "active" ? all.filter(stillToPlay) : all;
     // Each row with the server's time of the read that brought it (its page's `X-Server-Time`).
     const readAt = new Map<string, ReadAt>(
       (pages.data?.pages ?? []).flatMap((page) =>
@@ -255,13 +259,13 @@ function LiveCard({ row, readAt }: { row: Row; readAt: ReadAt | null }) {
   const overdue = useOverdue(row, live, followed, readAt);
   const state = rowState(row, you, overdue);
   // The drop closed, was cancelled or moved while the page is open (review L1): no outbid line, no Bid back, the
-  // result instead; and the list is read again, so the row moves to Finished (the server decides).
+  // result instead. My drops is marked for its next read, not read here: the live store reads it for a drop the user is
+  // in when it closes or is cancelled (lib/live.tsx), and a second read in the close's second is every player's (F75b).
   const ended = live.end !== null;
   const client = useQueryClient();
   useEffect(() => {
-    if (!ended) return;
-    void client.invalidateQueries({ queryKey: queryKeys.myDrops("active") });
-    void client.invalidateQueries({ queryKey: queryKeys.myDrops("finished") });
+    if (ended)
+      void client.invalidateQueries({ queryKey: queryKeys.myDropsRoot, refetchType: "none" });
   }, [ended, client]);
   const mine = {
     bidsUsed: you?.bidsUsed ?? row.mine.bidsUsed,
@@ -512,15 +516,20 @@ function LiveJoinRow({ drop }: { drop: Schemas["DropSummary"] }) {
   const t = useT("myDrops");
   const etb = useFormatEtb();
   const number = useFormatNumber();
-  const { ref, live, followed } = useFollowedDrop(drop.id);
+  // Joining closed or the drop ended while the page is open (the socket's word): the row goes at once and stays gone,
+  // letting the drop go. No read here (F75b, the review's R5: never a REST read to confirm an end, the close's second
+  // for every player); the list's next read takes it out.
+  // A drop the cache says ended takes no slot either (review L6).
+  const endedInCache = useEndedInCache(drop.id);
+  const [closed, setClosed] = useState(false);
+  const { ref, live, followed } = useFollowedDrop(drop.id, { ended: closed || endedInCache });
+  if (
+    !closed &&
+    (endedInCache || (followed && (live.end !== null || live.lobby?.joinOpen === false)))
+  )
+    setClosed(true);
   const href = cardHref("/drop", drop, { sheet: "join" }) ?? "/drops/";
-  // Joining closed or the drop ended while the page is open (review L2): the live list is read again, and the row
-  // goes once the server says (unmounting it here would stop following it, and it would come back).
-  const closed = followed && (live.end !== null || live.lobby?.joinOpen === false);
-  const client = useQueryClient();
-  useEffect(() => {
-    if (closed) void client.invalidateQueries({ queryKey: queryKeys.allDrops });
-  }, [closed, client]);
+  if (closed) return null;
   return (
     <>
       <p className="mx-s-1 mt-s-7 mb-s-3 text-caption font-bold text-text-3">{t("liveNowJoin")}</p>

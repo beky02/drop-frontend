@@ -527,4 +527,20 @@ describe("You're in (C4, F27c AC 2)", () => {
     expect(page.client.getQueryData<{ status: string }>(queryKeys.drop(lgTv))?.status).toBe("LIVE");
     expect(replace).toHaveBeenCalledWith(`/drop/live/?code=${dropCode(lgTv)}`);
   });
+
+  it("the drop ends while You're in is open: neither the drop nor drop/me is read again (F75b, the review's R5)", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    const page = await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
+    expect(title()).toBeInTheDocument();
+    const reads = (op: string) => page.mock.log.filter((entry) => entry.op === op).length;
+    const drop = reads("GET /drops/{dropId}");
+    const mine = reads("GET /drops/{dropId}/me");
+    fake.push(story.cancelled(0, -599));
+    await run(5_000);
+    expect(reads("GET /drops/{dropId}")).toBe(drop);
+    // The cancel's money (the refund) is the live store's one spread read of drop/me (lib/live.tsx, F75's until request
+    // 026's final `you`): not You're in's.
+    expect(reads("GET /drops/{dropId}/me")).toBe(mine + 1);
+  });
 });

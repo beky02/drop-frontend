@@ -3,10 +3,13 @@
 // in FINAL and LAST. The app's live client on the in-memory fake server (renderLiveRoom), IntersectionObserver faked.
 import { LIVE_TIMING } from "@drop/live";
 import { createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
+import { queryKeys } from "@drop/api";
+import { useQueryClient } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderLiveRoom, serve } from "../../test/live-room";
+import { useEndedInCache } from "./ended-drop";
 import { LiveCardClock, useFollowedDrop } from "./live-clock";
 import { useNow } from "@drop/ui";
 import { LIVE_SLOTS, LiveSlotsProvider, useLiveSlots } from "./live-slots";
@@ -60,8 +63,10 @@ const IDS = Array.from(
 const AT = 2200;
 let fake: FakeLive;
 
+/** A live card as Home's and Drops' are: its drop's ended-in-cache passed in (drop-card.tsx). */
 function Card({ id }: { id: string }) {
-  const { ref, live, followed } = useFollowedDrop(id);
+  const ended = useEndedInCache(id);
+  const { ref, live, followed } = useFollowedDrop(id, { ended });
   return (
     <div ref={ref} data-drop={id}>
       <LiveCardClock dropId={id} live={live} followed={followed} />
@@ -280,5 +285,79 @@ describe("live cards on one connection (F26a AC4)", () => {
     await run(500);
     expect(card().textContent).not.toMatch(/Hot/);
     expect(card().querySelector("[data-digits]")).not.toBeNull();
+  });
+
+  it("a drop whose own cache says it ended (a close's facts, the result's read) gets no slot: no sub, so no ticket (F75b: staging's card for a drop closed 50 s before)", async () => {
+    function Seeded() {
+      const client = useQueryClient();
+      useState(() => {
+        client.setQueryData(queryKeys.drop(IDS[0]!), { id: IDS[0], status: "AWARDED" });
+        client.setQueryData(queryKeys.drop(IDS[1]!), { id: IDS[1], status: "LIVE" });
+      });
+      return (
+        <>
+          <Card id={IDS[0]!} />
+          <Card id={IDS[1]!} />
+        </>
+      );
+    }
+    screenArea.show(IDS.slice(0, 2));
+    await renderLiveRoom(fake, {
+      copy: "all",
+      route: () => (
+        <LiveSlotsProvider>
+          <Seeded />
+        </LiveSlotsProvider>
+      ),
+    });
+    await run(100);
+    expect(fake.subs(IDS[0]!)).toBe(0);
+    expect(followed()).toEqual([IDS[1]]);
+  });
+
+  it("a card waits while its list is read again because it was out of date, follows on its answer, and keeps following through a later re-read (F75b)", async () => {
+    // The list's state as a store the test sets (the card reads `listSettled` from its list's query).
+    const list = (() => {
+      let settled = false;
+      const listeners = new Set<() => void>();
+      return {
+        get: () => settled,
+        set(next: boolean) {
+          settled = next;
+          for (const listener of listeners) listener();
+        },
+        subscribe(listener: () => void) {
+          listeners.add(listener);
+          return () => void listeners.delete(listener);
+        },
+      };
+    })();
+    function Gated() {
+      const settled = useSyncExternalStore(list.subscribe, list.get);
+      const { ref, live, followed: on } = useFollowedDrop(IDS[0]!, { listSettled: settled });
+      return (
+        <div ref={ref} data-drop={IDS[0]}>
+          <LiveCardClock dropId={IDS[0]!} live={live} followed={on} />
+        </div>
+      );
+    }
+    screenArea.show([IDS[0]!]);
+    await renderLiveRoom(fake, {
+      copy: "all",
+      route: () => (
+        <LiveSlotsProvider>
+          <Gated />
+        </LiveSlotsProvider>
+      ),
+    });
+    await run(100);
+    expect(fake.subs(IDS[0]!)).toBe(0); // no ticket and no sub before the list's word
+    act(() => list.set(true));
+    await run(100);
+    expect(followed()).toEqual([IDS[0]]);
+    act(() => list.set(false)); // a return reads the list again: the card keeps its slot (no unsub, no sub again)
+    await run(LIVE_TIMING.lingerMs + 500);
+    expect(followed()).toEqual([IDS[0]]);
+    expect(fake.subs(IDS[0]!)).toBe(1);
   });
 });

@@ -21,6 +21,8 @@ import { ShellLink } from "../../shell/shell-link";
 import { useSlow } from "../home/use-slow";
 import { cheapestOpenFeeSantim } from "./cheapest-fee";
 import { DropListCard } from "./drop-card";
+import { stillToPlay } from "./ended-statuses";
+import { listSettled } from "./live-clock";
 import {
   filterOptions,
   isRunning,
@@ -94,8 +96,9 @@ function Body({
   const slow = useSlow(pending && !live.isError && !upcoming.isError);
   const failed = firstLoadFailed(live) ? live : firstLoadFailed(upcoming) ? upcoming : null;
 
-  const liveDrops = live.data?.items ?? [];
-  const soonDrops = upcoming.data?.items ?? [];
+  // An ended drop's row (an event's status in the cache) is no card, nor counted (F75b).
+  const liveDrops = (live.data?.items ?? []).filter(stillToPlay);
+  const soonDrops = (upcoming.data?.items ?? []).filter(stillToPlay);
   // "Today" by the server's clock: the offset a followed drop's pong gave, phone time before any (plan D4); no time
   // yet, nothing is today.
   const serverNow =
@@ -153,6 +156,8 @@ function Body({
   }
 
   const shown = ordered(liveDrops, soonDrops).filter((drop) => matches(drop, filter, serverNow));
+  // Both lists are shown merged: a live card waits while either is read again because it was out of date (F75b).
+  const settled = listSettled(live) && listSettled(upcoming);
   const shownLive = shown.filter(isRunning);
   const shownSoon = shown.filter((drop) => !isRunning(drop));
   const labels: Record<DropsFilter, string> = {
@@ -190,8 +195,8 @@ function Body({
           </h2>
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {shownLive.map((drop, i) => (
-              <li key={drop.id}>
-                <Card drop={drop} priority={i === 0} />
+              <li key={drop.id} className="empty:hidden">
+                <Card drop={drop} priority={i === 0} listSettled={settled} />
               </li>
             ))}
           </ul>
@@ -204,8 +209,12 @@ function Body({
           </h2>
           <ul className="mt-s-5 flex flex-col gap-s-7">
             {shownSoon.map((drop, i) => (
-              <li key={drop.id}>
-                <Card drop={drop} priority={shownLive.length === 0 && i === 0} />
+              <li key={drop.id} className="empty:hidden">
+                <Card
+                  drop={drop}
+                  priority={shownLive.length === 0 && i === 0}
+                  listSettled={settled}
+                />
               </li>
             ))}
           </ul>

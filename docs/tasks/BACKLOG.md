@@ -126,6 +126,7 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F62 | live-clock, security, spec, quality | spec and quality MAJOR S1/Q2 (the app's `?livelog=1` switch line untested); MINORs Q1 (one log per page), L2 (try/catch around the log), L3 (TIMEOUT/ABORTED tickets), SEC1 (quoted text), Q5, S2 and test hygiene | `fe23ca9a` on `task/F62-live-diagnostics` (merged 8e50b591): each red first; **not re-reviewed** | live-clock on the close causes (no timer moved), security on the log's content |
 | F12i | security, money, live-clock, contract, design-match, quality | design-match D1 (a regression from F72: "Terms · Privacy" wrapped onto two lines in English on Welcome and log in); quality Q3, Q4 | `e439ae83` on `task/F12i-rereview` (merged 9b385b38): each box reaches 6 px toward the "·", 1 px around it; e2e asserts one line and both 48 × 48 boxes (red on F72's: 8 en states); the log-out test reads the app's session key; **not re-reviewed** | design-match and quality on `features/auth/components/legal-line.tsx` |
 ## 2. Waiting on someone outside this repo
+- [ ] **Request 026 → drop-backend B32** (spec bad44d1, 5 Dec 2026; not started, after B30a, **waits for the owner's go on drop-backend**). `closed` gains the result's public fields and `lastBids` (no mask). For `won` the plan picks (c1) `closed.winningBid.seq` against the player's own last accepted bid's seq (+ optional `you.lastBidSeq`) or (c2) a tiny final `you` with `mine.won`; never a handle match (our F08a AC 2), with a test for a winner who renamed. The cancel's final `you` as 026 writes it. Their task session confirms the pick with us before its plan gate. Until then: F75's 0–10 s spread.
 - [ ] **Scale to 10,000 players (drop-backend's PM, 4 Dec 2026; the owner's question).** No edge cache in front of the API (each API process keeps anonymous shared reads for their `s-maxage`, single-flight, but every request still reaches it); a production nginx `proxy_cache` is on drop-backend's board for ops and **the owner's call**. The socket: designed for 20,000 viewers a drop; measured 5,000 sockets at 50 bids/s (fan-out p95 352 ms); 10–20k in one drop and the 10k ticket burst are **not measured**: they need Linux load hosts and paid instances or the in-country host, plus **the owner's go**. Bids: one write path per drop, ~185 bids/s on the laptop (target 200); past it, 503 + Retry-After, nothing charged. The close: request 026 (a final private `you` with the player's part) via F75.
 
 - [ ] **The owner: Terms and Privacy pages are dead on staging (the PM, 3 Dec 2026).** `/config`'s `consent.termsUrl` and
@@ -472,6 +473,10 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
 ### From F75 and F75b (API calls at 10,000 players, 5 Dec 2026)
+- [ ] **The next staging live-log run** (drop-backend B30a, merged 9fa69b2): a quiet machine (no test runs on it) and,
+  if possible, a tester on a second network. A phone can't read the console, so phones need a way to hand the log over
+  first (an idea, not planned). Keep the 3 s stale window (TDD §9) as it is: no evidence yet that it's too tight (the
+  PM, 5 Dec 2026); F76's stale-state log will measure it.
 - [ ] The three "read here" copies become `use-read-here.ts`'s one (`wait-screen.tsx:146` is F75's/lane A's, `joined-screen.tsx:127` lane B's): one small task after both merge (review §2e).
 - [ ] `writeJoinAnswer` (join) switches to F75's `writeUserNumbers` (`lib/user-numbers.ts`) once F75 has merged (lane B, small).
 - [x] My drops stays two keys with one read (F75b plan D6): accepted by the PM, 5 Dec 2026; the budget proves one read.

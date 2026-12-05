@@ -3,7 +3,8 @@
 // (the owner, 28 Nov 2026). Paging keeps the tab. A finished row reads the server's status before "won" (a FORFEITED
 // win has no Claim, plan D4). F30d (0.13.24): live mode lists the route's rows; the photo is `imageSmall ?? image`; a
 // LIVE row whose clock ran out says "result coming", never Bid back; the list reloads from the first page on focus.
-import { MY_DROPS_STALE_MS, type ApiClient } from "@drop/api";
+import { MY_DROPS_STALE_MS, queryKeys, type ApiClient } from "@drop/api";
+import { MY_DROPS_AGAIN_SPREAD_MS } from "./use-overdue";
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { focusManager } from "@tanstack/react-query";
@@ -47,6 +48,7 @@ beforeEach(() => {
   replace.mockReset();
 });
 afterEach(() => {
+  vi.restoreAllMocks(); // a pinned Math.random never outlives its test (review Q9)
   vi.useRealTimers();
   focusManager.setFocused(undefined); // a failed focus test never leaves focus forced
 });
@@ -91,6 +93,27 @@ describe("My drops, active (F30b AC 3)", () => {
       "href",
       expect.stringMatching(/^\/drop\/live\/\?code=DR-/),
     );
+  });
+
+  it("a row whose status says the drop ended isn't shown on Active (F75b: whatever put it in the cache)", async () => {
+    const page = await open("tab=active");
+    expect(card("Galaxy A17")).toBeDefined();
+    act(() =>
+      page.client.setQueryData(
+        queryKeys.myDropsPages("active"),
+        (data: { pages: { items: { dropId: string; status: string }[] }[] } | undefined) =>
+          data && {
+            ...data,
+            pages: data.pages.map((p) => ({
+              ...p,
+              items: p.items.map((r) => (r.dropId === galaxy ? { ...r, status: "AWARDED" } : r)),
+            })),
+          },
+      ),
+    );
+    await run(100);
+    // Nowhere on Active: not as a live card, nor as an upcoming row (where its status would put it).
+    expect(screen.queryByText("Galaxy A17")).toBeNull();
   });
 
   it("the fee is the row's own: a dearer next bid is on the button", async () => {
@@ -220,6 +243,22 @@ describe("My drops, empty (F30b AC 3)", () => {
       "href",
       expect.stringMatching(/^\/drop\/\?code=DR-.+&sheet=join$/),
     );
+  });
+
+  it("the open live drop closes while shown: no list is read (F75b, the review's R5: the close is every player's same second)", async () => {
+    const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2_200_000 });
+    serve(fake, galaxy, [story.lobby(3411, 2200)]);
+    const page = await open("tab=active", (mock) => {
+      delete mock.db.myDrops[galaxy];
+    });
+    expect(screen.getByText("Live now · you can still join")).toBeInTheDocument();
+    const lists = () => page.mock.log.filter((entry) => entry.op === "GET /drops").length;
+    const before = lists();
+    fake.push(story.closed(3411, 2201, "Meron_19"));
+    await run(12_000);
+    expect(lists()).toBe(before);
+    // The row and its priced Join go at once (review S1/M1), on the socket's word.
+    expect(screen.queryByText("Live now · you can still join")).toBeNull();
   });
 
   it("a free live drop says Free, never ETB 0 (review M1)", async () => {
@@ -680,8 +719,13 @@ describe("My drops on 0.13.24 (F30d)", () => {
     expect(
       within(card("Galaxy A17")).getByRole("link", { name: "Bid back · ETB 10" }),
     ).toBeInTheDocument();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
     await run(4_000); // past the deadline read: never "ended" from the phone's guess
-    expect(reads()).toBe(2); // read again once
+    // Read again once, after a random 0–10 s (F75b: the deadline is every player's same second): not at the deadline.
+    expect(reads()).toBe(1);
+    await run(MY_DROPS_AGAIN_SPREAD_MS / 2);
+    expect(reads()).toBe(2);
+    random.mockRestore();
     await run(300);
     // The server answered after the deadline, the drop still LIVE: now it is past it for good.
     expect(within(card("Galaxy A17")).getByText("Drop ended · result coming")).toBeInTheDocument();
@@ -706,8 +750,8 @@ describe("My drops on 0.13.24 (F30d)", () => {
       }),
     );
     page.mock.db.drops[galaxy]!.deadlineAt = new Date(Date.now() + 60_000).toISOString(); // a bid on the server
-    await run(3_500);
-    expect(reads).toBe(2); // the old deadline passed: read again
+    await run(3_500 + MY_DROPS_AGAIN_SPREAD_MS); // the old deadline passed, and the spread's random wait
+    expect(reads).toBe(2); // read again
     const live = () => card("Galaxy A17");
     expect(within(live()).queryByText("Drop ended · result coming")).toBeNull(); // no guess meanwhile
     expect(within(live()).getByRole("link", { name: "Bid back · ETB 10" })).toBeInTheDocument();
