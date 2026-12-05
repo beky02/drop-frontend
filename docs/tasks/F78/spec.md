@@ -3,7 +3,7 @@ id: F78
 title: "V3 Home, part 2: the hero slides on the guest Home, picked on the client from today's reads, with the handoff's timing, loop, swipe, pause, reduced-motion and screen-reader rules"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
-depends_on: [F77]
+depends_on: [F77] # merged 518bc1f4
 frames: ["V3 Guest home (hero slides)"]
 touches_money: true # the winner slide's spent amount and the "ETB 10 to join" line
 touches_live: true # the live slides' card follows the live drop (signed-in clock, guest count)
@@ -13,7 +13,7 @@ touches_security: false
 owns:
   - docs/tasks/F78/**
   - apps/miniapp/src/features/home/hero/**
-  - apps/miniapp/src/features/home/home-screen.tsx # the hero's mount in F77's slot only
+  - apps/miniapp/src/features/home/guest-home.tsx # the hero in F77's HeroSlot only
   - packages/i18n/src/messages/home/** # the hero keys
   - e2e/home-hero*.spec.ts
 ---
