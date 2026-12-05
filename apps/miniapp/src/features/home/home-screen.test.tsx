@@ -279,8 +279,12 @@ describe("Home, signed in (F26a; V3 F77)", () => {
       ),
     );
     await run(100);
+    // The list's cards (Next up above may hold the mock's won Galaxy A17 claim: F80).
+    const soon = screen.getByRole("region", { name: /Starting soon/ });
     expect(
-      screen.queryAllByRole("article").filter((card) => card.textContent?.includes("Galaxy A17")),
+      within(soon)
+        .queryAllByRole("article")
+        .filter((card) => card.textContent?.includes("Galaxy A17")),
     ).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 // F26a: Get started — shown on a first visit until hidden, folded for this visit only, step 1 with the approved
 // phase-1 lines, and step 2 (practice, F35 AC 6) a to-do link: "1 of 2 done". (The hide write, AC2: home-checklist.test.tsx.)
 import { setupMockServer } from "@drop/api/mocks/node";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openScreen } from "../../test/screen";
@@ -47,21 +47,26 @@ function Slot(deps: HomeDeps) {
 const open = () => openScreen((deps) => <Slot {...deps} />, { mocked: true });
 const card = () => screen.queryByRole("heading", { name: "Get started" });
 
-describe("Get started (F26a)", () => {
-  it("a first visit: step 1 done with the phase-1 lines, step 2 the practice link (F35 AC 6), 1 of 2 done", async () => {
+describe("Get started (F26a; V3 F80)", () => {
+  it("a first visit (V3, F80 AC1): 2 steps, ✓ Signed in done and Free practice · 1 min → Go, 1 of 2 done; no starter step", async () => {
     mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
     mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: 0 };
     await open();
-    expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();
-    expect(screen.getByText("1 of 2 done")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Try a free practice drop/ })).toHaveAttribute(
+    const heading = await screen.findByRole("heading", { name: "Get started" });
+    const box = heading.closest("article")!;
+    expect(within(box).getByText("1 of 2 done")).toBeInTheDocument();
+    expect(within(box).getAllByRole("listitem")).toHaveLength(2);
+    // Step 1 done: struck through, and said as done before its title.
+    const done = box.querySelector(".line-through")!;
+    expect(done.textContent).toMatch(/^\S.* Signed in$/);
+    expect(within(box).getByRole("link", { name: /Free practice · 1 min.*Go/ })).toHaveAttribute(
       "href",
       "/practice/",
     );
-    expect(screen.getByText("1 minute · nothing to pay")).toBeInTheDocument();
-    expect(screen.getByText("Signed in with your phone number")).toBeInTheDocument();
-    expect(screen.getByText("Your number is verified by SMS")).toBeInTheDocument();
+    expect(within(box).queryByText(/starter/i)).toBeNull();
     expect(screen.queryByText(/telebirr/i)).toBeNull();
+    // The bar is half full (1 of 2), drawn only.
+    expect(box.querySelector<HTMLElement>('[aria-hidden="true"] > div')?.style.width).toBe("50%");
   });
 
   it("a practice round finished on this phone: 2 of 2, so no card and Home as a return (the owner, 29 Nov 2026; F36)", async () => {
@@ -80,18 +85,6 @@ describe("Get started (F26a)", () => {
     expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();
     act(() => markPracticeDone());
     await waitFor(() => expect(card()).toBeNull());
-  });
-
-  it("folding hides the steps for this visit (not saved anywhere)", async () => {
-    mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
-    mock.db.me.stats = { ...mock.db.me.stats, dropsJoined: 0 };
-    await open();
-    const fold = await screen.findByRole("button", { name: "Fold the steps" });
-    act(() => fold.click());
-    expect(screen.getByText("Signed in with your phone number")).not.toBeVisible();
-    expect(fold).toHaveAttribute("aria-expanded", "false");
-    expect(useHomeUi.getState().checklistFolded).toBe(true);
-    expect(mock.log.filter((entry) => entry.op === "PATCH /me/preferences")).toEqual([]);
   });
 
   it.each([

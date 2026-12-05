@@ -9,7 +9,7 @@ import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { bridgeIs, codeField, OWN_NUMBER, RIGHT_CODE, sendCode, sheet } from "./auth";
 import { holdRequests } from "./welcome";
 
-// F26a AC1, F77 AC1: Home (V3's cards, winners and guest body; V2's Get started and Your drops until F80) at 360 × 800 in
+// F26a AC1, F77 AC1: Home (V3's cards, winners and guest body; F80's Get started and Your drops) at 360 × 800 in
 // en and am, every state ending in checkScreen(). AC5: a live card's clock matches the server's with a skewed phone
 // clock. F77 AC4: a guest's Join → sign-in → that drop's join. The mock build's data; states reached with the mock's
 // scenarios, its db, and a held request.
@@ -18,7 +18,6 @@ const SLOW_MS = 3000;
 
 const STATES = [
   "first",
-  "first-folded",
   "returning",
   "returning-leading",
   "returning-soon",
@@ -90,10 +89,12 @@ async function reach(
       scenario,
     );
   }
-  const first = state === "first" || state === "first-folded";
+  const first = state === "first";
   // A first visit holds every request: `/me` for its onboarding and `/me/drops` for its empty list (a `/me` hold alone
   // let `/me/drops` answer the fixture's joined drop before the db change below: F12d).
-  const held = first ? await holdRequests(page, "") : await holdRequests(page, "/drops");
+  // Leading holds `/me` too: its claim (the mock's won prize ranks above leading) is cleared below (F80).
+  const holdAll = first || state === "returning-leading";
+  const held = holdAll ? await holdRequests(page, "") : await holdRequests(page, "/drops");
   await page.goto("/");
   await held.held();
   if (state === "loading" || state === "slow") {
@@ -111,7 +112,9 @@ async function reach(
         for (const id of Object.keys(db.myDrops)) delete db.myDrops[id];
       }
       if (returning) {
-        // Your drops: the live drop (outbid, or leading) and a joined upcoming one.
+        // Next up: the live drop (outbid, or leading), so the mock's won prize (it ranks above leading) is out of the way
+        // (F80, design review D7). Your drops: a joined upcoming one.
+        for (const claim of Object.values(db.claims)) claim.status = "DELIVERED";
         db.myDrops[ids.lgTv] = {
           registeredAt: new Date().toISOString(),
           entryPaidSantim: db.drops[ids.lgTv]!.entryFeeSantim,
@@ -140,9 +143,6 @@ async function reach(
 
   if (first) {
     await expect(page.getByRole("heading", { name: copy.home.gsTitle })).toBeVisible();
-    if (state === "first-folded") {
-      await page.getByRole("button", { name: copy.home.gsFold }).click();
-    }
   } else if (state === "empty") {
     await expect(page.getByRole("heading", { name: copy.drops.endTitle })).toBeVisible();
   } else if (state === "error") {
@@ -166,13 +166,26 @@ async function reach(
         ? page.getByRole("region", { name: new RegExp(`^${copy.home.soon}`) })
         : page.getByRole("region", { name: copy.home.winners });
     await region.scrollIntoViewIfNeeded();
+    if (state === "returning-soon") {
+      // Its end ("See all N drops") just above the floating nav: F80's top made the page taller, and scrolled into view a
+      // card's button sat half under the nav (axe's target-size). The cards above it stay whole.
+      await region.evaluate((el) => {
+        const nav = document
+          .querySelector('[data-shell="nav"] nav, [data-shell="nav"]')!
+          .getBoundingClientRect();
+        window.scrollBy(0, el.getBoundingClientRect().bottom - (nav.top - 8));
+      });
+    }
   }
   if (state === "returning" || state === "returning-leading") {
     const mine = page.getByRole("region", { name: copy.home.yours });
-    await expect(mine.getByRole("link")).toHaveCount(3); // two rows and See all
-    await expect(mine).toContainText(
-      state === "returning" ? copy.home.mOut.split(" {")[0]! : copy.home.mLead,
-    );
+    await expect(mine.getByRole("link")).toHaveCount(2); // the LG TV's small card and See all
+    // V3's small cards (F80): the joined drops still to come, "You're in"; the live one is Next up's.
+    await expect(mine.locator('[data-card="small"]')).toHaveCount(1);
+    await expect(mine).toContainText(copy.home.mIn);
+    await expect(
+      page.locator(`[data-card="next-${state === "returning" ? "outbid" : "leading"}"]`),
+    ).toBeVisible();
   }
   if (state === "mine-failed") {
     await expect(page.getByRole("region", { name: copy.home.yours })).toHaveCount(0);

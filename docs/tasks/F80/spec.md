@@ -1,7 +1,7 @@
 ---
 id: F80
 title: "V3 Home, part 3: the signed-in Home's top — the greeting, the Next up card (outbid, leading, claim, waiting, join; no starter), Get started in 2 steps, and Your drops as small cards"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F77, F79]
 frames: ["V3 Home (Next up outbid)", "V3 Home · first visit (starter drop)"]

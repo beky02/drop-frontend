@@ -1,7 +1,7 @@
 "use client";
 
 // V3's small "Your drops" card (docs/drop-handoff-v3/FRONTEND.md §4 item 5; F77): the picture tile, the date line, the
-// name and "✓ You're in", for a drop the player joined. Built here; F80 places it in the signed-in Home's sideways row.
+// name and "✓ You're in", for a drop the player joined; F80 places it in the signed-in Home's sideways row.
 import { useDateLine, useT } from "@drop/i18n";
 import { CheckIcon } from "@drop/ui";
 import { useId } from "react";
@@ -14,7 +14,7 @@ export function SmallCard({
   imageUrl,
   startAt,
 }: {
-  /** The joined drop's next page (the waiting room, or the room once live). */
+  /** The joined drop's waiting room. */
   href: `/${string}`;
   name: string;
   imageUrl: string | null | undefined;
@@ -32,7 +32,7 @@ export function SmallCard({
         <h3 id={nameId} className="truncate text-v2-body font-bold text-text">
           <ShellLink
             href={href}
-            className="rounded-xs py-3.5 focus-ring after:absolute after:inset-0"
+            className="rounded-xs py-4 focus-ring after:absolute after:inset-0"
           >
             {name}
           </ShellLink>
