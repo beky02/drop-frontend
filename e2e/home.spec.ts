@@ -92,7 +92,9 @@ async function reach(
   const first = state === "first";
   // A first visit holds every request: `/me` for its onboarding and `/me/drops` for its empty list (a `/me` hold alone
   // let `/me/drops` answer the fixture's joined drop before the db change below: F12d).
-  const held = first ? await holdRequests(page, "") : await holdRequests(page, "/drops");
+  // Leading holds `/me` too: its claim (the mock's won prize ranks above leading) is cleared below (F80).
+  const holdAll = first || state === "returning-leading";
+  const held = holdAll ? await holdRequests(page, "") : await holdRequests(page, "/drops");
   await page.goto("/");
   await held.held();
   if (state === "loading" || state === "slow") {
@@ -165,11 +167,13 @@ async function reach(
         : page.getByRole("region", { name: copy.home.winners });
     await region.scrollIntoViewIfNeeded();
     if (state === "returning-soon") {
-      // Just under the sticky header (F80's top made the page taller: scrolled into view, the first card's button sat
-      // under the floating nav, axe's target-size).
+      // Its end ("See all N drops") just above the floating nav: F80's top made the page taller, and scrolled into view a
+      // card's button sat half under the nav (axe's target-size). The cards above it stay whole.
       await region.evaluate((el) => {
-        const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
-        window.scrollBy(0, el.getBoundingClientRect().top - header.bottom - 8);
+        const nav = document
+          .querySelector('[data-shell="nav"] nav, [data-shell="nav"]')!
+          .getBoundingClientRect();
+        window.scrollBy(0, el.getBoundingClientRect().bottom - (nav.top - 8));
       });
     }
   }

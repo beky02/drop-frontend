@@ -2,7 +2,7 @@
 // with bids made; the room's `you` and snapshot change the card in place (outbid ⇄ leading) with no request; Bid back is
 // priced with `you.nextFeeSantim`, and the spend line is `you`'s; a drop past its deadline is no live step; and Home
 // follows only the drops it followed before (one `sub` for Galaxy, shared by the card, its follower and the list).
-import { queryKeys } from "@drop/api";
+import { queryKeys, type Schemas } from "@drop/api";
 import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, within } from "@testing-library/react";
@@ -216,11 +216,7 @@ describe("Next up (F80)", () => {
         nextFeeSantim: 1000,
       },
       leaderHandle: "Meron_19",
-    } as unknown as Parameters<typeof NextUpCard>[0]["pick"] & { type: "outbid" } extends {
-      row: infer R;
-    }
-      ? R
-      : never;
+    } as unknown as Schemas["MyDropRow"];
     await renderLiveRoom(fake, {
       mock,
       mocked: true,
@@ -228,7 +224,7 @@ describe("Next up (F80)", () => {
       route: () => (
         <LiveSlotsProvider>
           <NextUpCard
-            pick={{ type: "outbid", row, feeSantim: 1000 }}
+            pick={{ type: "outbid", row, followed: undefined, feeSantim: 1000 }}
             listSettled
             onSkip={() => {}}
           />

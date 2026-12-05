@@ -233,7 +233,8 @@ function LiveStepCard({ pick, listSettled }: { pick: LiveStep; listSettled: bool
   const mine = you ?? row.mine;
   const maxSpend = snapshot?.maxSpendSantim ?? row.mine.maxSpendSantim;
   const leader = snapshot?.leaderHandle ?? row.leaderHandle;
-  const count = snapshot?.registeredCount ?? null;
+  const count =
+    snapshot?.registeredCount ?? (followed ? live.lobby?.registeredCount : null) ?? null;
   const href = path(cardHref("/drop/live", { id: row.dropId, code: row.code }) ?? "/me/drops/");
   // The strip, Bid back's fee and the foot all from the card's own `you` (else the row), the same rule the pick used
   // (`rowState`): the pick reads the section's copy a commit later, so on a `you` the card never pairs a new spend line
