@@ -147,9 +147,11 @@ export function CodeStep({
     onSuccess: async ({ data }) => {
       if (data.result === "SIGNED_IN") {
         // Adopted under the cross-tab lock (F70): Verify stays busy until it lands. An answer without a session, or a
-        // sign-in that fails, is the error line, with nothing cleared. Signed in, the sheet goes on and clears the tab.
+        // sign-in that fails, is the error line, with nothing cleared. Signed in, the tab forgets the number here too,
+        // even if the sheet has gone meanwhile (review Q3: the sheet clears it as well).
         await session.signIn(data.session);
         leaving.current = true;
+        loginState.clear();
         signupTokenHolder.set(null); // an older sign-up's token is nobody's now
         return;
       }

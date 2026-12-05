@@ -373,6 +373,14 @@ describe("a sheet's own params (F79)", () => {
     expect(here()).toBe("/");
   });
 
+  it("setSheetParams after the sheet has gone (a step's answer landing after phone Back) changes nothing (review Q3)", () => {
+    window.history.replaceState(null, "", "/drop/?code=DR-7K2Q9");
+    const replace = vi.spyOn(window.history, "replaceState");
+    setSheetParams({ step: "code" });
+    expect(here()).toBe("/drop/?code=DR-7K2Q9");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it("setSheetParams on a sheet nobody stacked keeps it unmarked", () => {
     window.history.replaceState(null, "", "/?sheet=signin&step=start");
     setSheetParams({ step: "code" });

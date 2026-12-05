@@ -31,7 +31,13 @@ import { useHandleCheck } from "../../handle/use-handle-check";
 import { ArrowRightIcon } from "../components/auth-icons";
 import { CheckCard } from "../components/check-card";
 import { LegalLine } from "../components/legal-line";
-import { loginNotice, signupTokenHolder, useLoginState, useSignupToken } from "../login-state";
+import {
+  loginNotice,
+  loginState,
+  signupTokenHolder,
+  useLoginState,
+  useSignupToken,
+} from "../login-state";
 import { timed } from "../timed";
 
 /** A 429's or the busy 503's wait (nothing was stored), when short enough to wait through. */
@@ -156,6 +162,7 @@ export function NicknameStep({
         throw error;
       }
       leaving.current = true;
+      loginState.clear(); // even if the sheet has gone meanwhile (review Q3)
       signupTokenHolder.set(null); // the sheet goes on
     },
     onError: (error, variables) => {

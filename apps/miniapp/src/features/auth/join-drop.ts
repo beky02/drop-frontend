@@ -11,7 +11,7 @@ import {
   type Schemas,
 } from "@drop/api";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo } from "react";
 
 /** What the heading shows of the drop. */
 export type JoinDrop = Pick<
@@ -49,8 +49,11 @@ export function cachedJoinDrop(client: QueryClient, code: string): JoinDrop | nu
 /** The drop for the join heading: the cache's copy, else one read (null while it reads, or when it can't be had). */
 export function useJoinDrop(api: ApiClient, code: string | null): JoinDrop | null {
   const client = useQueryClient();
-  // Looked up once per code: the heading never changes under the user's eyes because a list refreshed.
-  const [cached] = useState(() => (code === null ? null : cachedJoinDrop(client, code)));
+  // Looked up per code, when the heading opens: never copied into the cache (a list row isn't a drop's by-code answer).
+  const cached = useMemo(
+    () => (code === null ? null : cachedJoinDrop(client, code)),
+    [client, code],
+  );
   const read = useQuery({
     ...dropByCodeQuery(api, code ?? ""),
     enabled: code !== null && cached === null,

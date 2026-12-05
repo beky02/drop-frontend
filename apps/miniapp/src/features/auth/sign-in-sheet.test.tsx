@@ -194,6 +194,18 @@ describe("why: the join heading (F79 §2)", () => {
     expect(sent.filter((r) => r.path.startsWith("/drops/by-code/"))).toHaveLength(0);
   });
 
+  it("names the drop from a drop list's row the app read (Home's, Drops'), and reads nothing for it", async () => {
+    const { sent } = await open(joinUrl(), {
+      prepare: (client) => {
+        const drop = mock.db.drops[FIXTURE_IDS.lgTv]!;
+        client.setQueryData(queryKeys.drops("upcoming"), { items: [drop], nextCursor: null });
+      },
+    });
+    const sheet = await dialog("Sign in to join");
+    expect(within(sheet).getByText(/^LG 55" TV · .+ · ETB 10$/)).toBeInTheDocument();
+    expect(sent.filter((r) => r.path.startsWith("/drops/by-code/"))).toHaveLength(0);
+  });
+
   it("with no copy cached, one read by its code", async () => {
     const { sent } = await open(joinUrl());
     const sheet = await dialog("Sign in to join");

@@ -92,6 +92,13 @@ function SignInBody({ api, session }: { api: ApiClient; session: Session }) {
   const [byPhone, setByPhone] = useState(false);
   const left = useRef(false);
 
+  // A sheet opened afresh (not the nickname step's own remount under the new identity) is nobody's sign-up: a mark an
+  // abandoned one left (phone Back while Create was out) goes (review Q2).
+  const [fresh] = useState(() => step !== "nickname"); // as it opened: its later steps are its own
+  useEffect(() => {
+    if (fresh) signedUpNow = false;
+  }, [fresh]);
+
   // Signed in and consented (on arrival, by telebirr, by the code, by signing up): the tab forgets the number, and on.
   // Owing consent, the session gate shows the consent view first; it comes back here, and this goes on then.
   useEffect(() => {
@@ -164,6 +171,7 @@ function SignInBody({ api, session }: { api: ApiClient; session: Session }) {
           <TelebirrStart
             session={session}
             signingIn={status === "signing-in"}
+            onBusy={setBusy}
             {...(phoneLogin ? { onPhone: () => setByPhone(true) } : {})}
           />
         ) : (
@@ -258,14 +266,18 @@ function Progress({ step }: { step: SignInStep }) {
 function TelebirrStart({
   session,
   signingIn,
+  onBusy,
   onPhone,
 }: {
   session: Session;
   signingIn: boolean;
+  /** While telebirr signs in: the sheet doesn't close under it (review Q3). */
+  onBusy: (busy: boolean) => void;
   /** "Use another phone number": only where the phone login is served. */
   onPhone?: () => void;
 }) {
   const t = useT("auth");
+  useEffect(() => onBusy(signingIn), [signingIn, onBusy]);
   return (
     <div className="flex flex-col">
       <Button

@@ -1,6 +1,6 @@
 // The sign-in sheet's in-place moves on its history entry (F79), beside lib/back.tsx's sheets (F58). Here, in the
 // sheet's own chunk, so every route's first load doesn't carry them (the 290 kB gate).
-import { onSheetEntry, SHEET } from "../../lib/back";
+import { onSheetEntry, SHEET, SIGN_IN_SHEET } from "../../lib/back";
 
 /** The state a sheet's entry keeps: the marker when the app put it over its page, else none. Fresh, so Next follows. */
 const stateOf = (win: Window) => (onSheetEntry(win) ? { [SHEET]: true } : {});
@@ -11,6 +11,8 @@ const stateOf = (win: Window) => (onSheetEntry(win) ? { [SHEET]: true } : {});
  */
 export function setSheetParams(params: Readonly<Record<string, string>>, win: Window = window) {
   const url = new URL(win.location.href);
+  // A step's answer that lands after the sheet has gone (phone Back while it was out) changes nothing (review Q3).
+  if (url.searchParams.get("sheet") !== SIGN_IN_SHEET) return;
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   win.history.replaceState(stateOf(win), "", url.href);
 }

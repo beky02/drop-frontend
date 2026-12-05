@@ -109,9 +109,9 @@ describe("the code step (F79; A3's F33 AC 4)", () => {
     expect(steps.change).toHaveBeenCalledTimes(1);
     type(MOCK_OTP_CODE);
     await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
-    // Signed in, the sheet goes on and clears the tab (sign-in-sheet.test.tsx): never back to start meanwhile.
-    await act(() => vi.advanceTimersByTimeAsync(50));
-    expect(steps.start).not.toHaveBeenCalled();
+    // Signed in: the tab forgets the number here, even if the sheet has gone meanwhile (review Q3); the sheet then goes on
+    // and draws no step (sign-in-sheet.test.tsx).
+    expect(loginState.read()).toBeNull();
     expect(steps.nickname).not.toHaveBeenCalled();
     expect(keysSent(sent)).toHaveLength(1);
     expect(keysSent(sent)[0]).toMatch(
