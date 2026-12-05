@@ -1034,7 +1034,8 @@ export function createLiveClient({
     hiddenTimer ??= setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
     if (!parking) parkTimer ??= setTimeout(parkAll, LIVE_TIMING.parkAfterMs);
     clearTimeout(pingTimer);
-    clearTimeout(replaceTimer);
+    // Not open yet: it is the open timeout, which still abandons a hung handshake.
+    if (open) clearTimeout(replaceTimer);
   }
   /** Hidden `parkAfterMs`: every room and lobby is `unsub`bed until the return (no fan-out to a hidden page). */
   function parkAll() {

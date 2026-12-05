@@ -197,6 +197,23 @@ describe("rule 1: a hidden page holds its socket", () => {
     expect(later.closes()).toEqual(["hidden 1000"]);
   });
 
+  it("a handshake still in flight when the page hides is abandoned at its open timeout all the same; back, a new attempt", async () => {
+    const { fake, client, closes } = setup();
+    room(fake);
+    fake.hang(60_000);
+    client.subscribe(DROP, () => {});
+    await run(500); // the ticket is in, the socket hangs in CONNECTING
+    setVisibility("hidden");
+    await run(LIVE_TIMING.openTimeoutMs);
+    expect(closes()).toEqual(["open-timeout 4000"]);
+    expect(fake.connections).toHaveLength(1); // nothing retries while hidden
+    fake.hang(0);
+    setVisibility("visible");
+    await run(500);
+    expect(fake.connections).toHaveLength(2);
+    expect(client.view(DROP).connection).toBe("live");
+  });
+
   it("a lifecycle-only follow stays subscribed while hidden: no unsub, and no sub again on return", async () => {
     const { fake, client, count } = setup();
     fake.play({ name: "home card", dropId: DROP, subReplies: [{ messages: [] }], steps: [] });
