@@ -109,21 +109,27 @@ open:
 ## Files
 - `docs/tasks/F79/{spec,plan,report}.md`.
 - `packages/i18n/src/messages/auth/{en,am}.json`: `signIn` keys; unused A1–A4 keys removed.
-- `apps/miniapp/src/features/auth/`: `sign-in-url.ts`(+test), `sign-in-host.tsx`, `sign-in-sheet.tsx`(+test),
-  `components/sign-in-dialog.tsx`, `steps/{phone,code,nickname}-step.tsx` (+tests ported from A2–A4's),
-  `steps/telebirr-start.tsx`, `join-drop.ts`, `sign-in-redirect.tsx`, `welcome-route.tsx`; deleted: `welcome-screen`,
-  `login-screen`, `code-screen`, `signup-screen` (and their tests), `components/{auth-top-bar,welcome-art,switch}.tsx`,
-  `use-with-next.ts`.
-- `apps/miniapp/app/{welcome,login,login/code,signup}/page.tsx`: the redirect (and `/welcome`'s consent view).
+- `apps/miniapp/src/features/auth/`: `sign-in-url.ts`(+test), `sign-in-host.tsx`(+test), `sign-in-sheet.tsx`(+test,
+  with `TelebirrStart` inline), `sheet-entry.ts` (the step's in-place moves, in the sheet's chunk), `join-drop.ts`,
+  `sign-in-redirect.tsx`, `welcome-route.tsx`, `components/{sign-in-dialog,drop-logo}.tsx`, `components/inline-link.ts`,
+  `components/auth-icons.tsx`, `steps/{phone,code,nickname}-step.tsx` (+tests ported from A2–A4's); deleted:
+  `welcome-screen`, `login-screen`, `code-screen`, `signup-screen` (and their tests),
+  `components/{auth-top-bar,welcome-art,switch}.tsx`, `use-with-next.ts`.
+- `apps/miniapp/app/{login,login/code,signup}/page.tsx`: the redirect (`/welcome` keeps its page: the consent view).
 - `apps/miniapp/src/shell/app-shell.tsx`: one line (and its import) for the host.
 - Outside `owns:`, needed by the change (no lane-A file among them):
-  - `apps/miniapp/src/lib/back.tsx` (+test): a sheet's own params leave and come with it (D8).
-  - `apps/miniapp/src/lib/session-gate.tsx` (+test): a guest on a protected route goes to the sheet (D9).
-  - `apps/miniapp/src/lib/page-messages.ts`: the redirect pages carry no copy.
-  - `apps/miniapp/src/routes.ts` (+test): the old routes' frames and headings (they land on Home with the sheet).
-  - `apps/miniapp/src/features/drop/drop-detail.tsx`: the guest Sign in link (D13).
-  - e2e: `e2e/routes.ts`, `e2e/auth.ts`, `e2e/session.spec.ts`, `e2e/welcome.spec.ts`, and the specs that open the old
-    pages or wait for `/welcome?next=` (`acceptance`, `connection-room`, `legal`, `back`, `live-build`, `api-calls`),
+  - `apps/miniapp/src/lib/back.tsx` (+test): a sheet's own params leave and come with it; the marker and the sheet's
+    name exported (D8).
+  - `apps/miniapp/src/lib/session-gate.tsx` (+test), `lib/sign-in-pages.ts`: a guest on a protected route goes to the
+    sheet (D9); `withNext` (A1–A4's) removed.
+  - `apps/miniapp/src/route-paths.ts` (new) and `routes.ts` (+test): the gate checks `next` against the paths alone, so
+    the route table leaves every first load (the 290 kB gate); the old routes' frames and task.
+  - `apps/miniapp/src/features/drop/{drop-detail,detail-bar}.tsx` (+test): the guest Sign in opens the sheet (D13).
+  - Tests that expected the gate's old target or mocked navigation without `useSearchParams`: `app/providers.test.tsx`,
+    `features/{join/joined-screen,live/room,wait/wait-room}.test.tsx`.
+  - e2e: `e2e/auth.ts`, `e2e/auth.spec.ts`, `e2e/routes.ts` and the loops (`routes`, `messages`, `smoke`,
+    `live-build`), `e2e/check-screen.ts` (the own number allowed on the sheet's start step, as on A2 before), and the
+    specs that signed in through A1–A4 (`auth-stay`, `acceptance`, `connection-room`, `legal`, `back`),
     `e2e/live-backend.smoke.ts` (its in-app login).
 
 ## Acceptance criteria → tests
