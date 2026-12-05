@@ -43,13 +43,16 @@ What each part reads, and what's new: [`docs/tasks/F77/v3-map.md`](../tasks/F77/
 | [F77](../tasks/F77/spec.md) | Foundations, the Home's drop cards (short, row, live, small) with counters and states, the guest Home's body and the signed-in Starting soon list, the new winner cards | A | — | none |
 | [F78](../tasks/F78/spec.md) | The hero slides on the guest Home | A | F77 | Q1 and Q2 widen it later |
 | [F79](../tasks/F79/spec.md) | The sign-in sheet (phone and code, new player), replacing `/welcome`, `/login`, `/login/code` and `/signup` | B | — | none |
-| F80 | The signed-in Home's top: greeting, Next up, Get started, Your drops | A or B | F77; the owner's starter call | none |
+| F80 | The signed-in Home's top: greeting, Next up, Get started (2 steps, no starter), Your drops | B | F77, F79 | none |
 | F81 | The vote: "You pick the next prize" on both Homes (the owner: yes) | A or B | F77; drop-backend's polls (Q4) | yes |
 | F82 | Continue with Telegram in the sign-in sheet (the owner: yes) | B | F79; drop-backend's Telegram login (Q8) | yes |
-| later | Kits row and big cards (Q3), launch mode (Q6), the hero's receipt split (Q2) | — | drop-backend's small version | yes |
+| F83 | Kits row and big cards, launch mode, the hero's receipt split, cards' own max | A | F78; drop-backend's B33 (0.13.41) | yes |
 
-**F76** (the socket's lifetime) runs in lane B after F79. It owns `live-slots.tsx`, which F77 only reads. Lane A runs
-F77 → F78 → F80.
+Order (the PM, 5 Dec 2026, so V3 on today's contract finishes first):
+- lane A: F77 → F78 → F83 → F81;
+- lane B: F79 → F80 → F82 → F76.
+
+F76 (the socket's lifetime) owns `live-slots.tsx`, which F77 only reads.
 
 ## Owner calls (answered 5 Dec 2026)
 - **Starter drop:** none for now, it stays parked (O2 holds). Next up never shows `starter`; Get started has 2 steps.
