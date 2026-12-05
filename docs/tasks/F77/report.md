@@ -31,7 +31,7 @@
 | build | PASS | `pnpm build` |
 | size-limit | PASS: `/` **284.58** (main 288.83), `/drop` 289.56 (289.60), `/drop/live` 289.79 (289.82); `/drop/wait` 285.17 (+0.69), `/drop/result` 282.66 (+0.67), `/drop/bids` 278.81 (+0.65): they carry the whole `home` namespace | `pnpm size` |
 | area e2e | (filled below) | `playwright test --project=static e2e/home.spec.ts …` |
-| final `pnpm verify` | (at the end) | `pnpm verify` |
+| final `pnpm verify`, attempt 1 (21883e8b + docs, main 8884a914 in) | FAIL in `pnpm check`: 192 unit tests in 13 files outside F77's area (topup kept-order, room, drop-detail, room-bid, join, share, practice…), timeouts and screens not yet drawn. It ran beside lane B's F79 smoke (load average 25–28). drop-detail alone: 65/65. Re-run on the combined branch once F79 is in main | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | status | evidence |
