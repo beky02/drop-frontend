@@ -377,11 +377,13 @@ async function reachGuest(page: Page, locale: Locale, state: GuestState) {
     await first.scrollIntoViewIfNeeded();
   }
   if (state === "guest-lower") {
-    // Home's footer sits in <main> (no contentinfo landmark there), loaded in its own chunk; then the page's very end.
+    // Home's footer sits in <main> (no contentinfo landmark there), loaded in its own chunk.
     await page.locator("main footer").scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   }
   await settled(page, locale, true);
+  // Then the page's very end, once everything above the footer has come in (review Q4).
+  if (state === "guest-lower")
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   // The floating BottomNav for a guest on Home too, Home current (F84, the owner, 5 Dec 2026; was F77 D6's none).
   const nav = page.getByRole("navigation", { name: copy.common.navLabel });
   await expect(nav).toBeVisible();

@@ -1,7 +1,7 @@
 ---
 id: F84
 title: "The bottom nav on the guest Home too (the owner, 5 Dec 2026)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F80] # starts when F80 merges, before F76
 frames: ["V3 Guest home (hero slides)"]
