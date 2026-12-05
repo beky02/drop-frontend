@@ -8,13 +8,13 @@
 // the room speaks. Nothing is shown before the reads it needs have answered (no join flashing before an outbid; the
 // lists below show the loading cards).
 import type { Schemas } from "@drop/api";
-import { serverNowMs } from "@drop/core-ts";
+import type { You } from "@drop/live";
 import { useNowSelect } from "@drop/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useEndedInCache } from "../../drops/ended-drop";
 import { stillToPlay } from "../../drops/ended-statuses";
 import { listSettled, useFollowedDrop } from "../../drops/live-clock";
-import { useServerOffset } from "../../drops/live-slots";
+import { useLiveSlots, useServerOffset } from "../../drops/live-slots";
 import { useOverdue, type ReadAt } from "../../my-drops/use-overdue";
 import type { DropList } from "../drop-list";
 import { useMe, useMyDrops, type HomeDeps } from "../home-data";
@@ -45,8 +45,8 @@ const sameFollowed = (a: Followed | undefined, b: Followed | undefined) =>
 type Report = (dropId: string, followed: Followed | undefined) => void;
 
 /**
- * A running drop the player is in, followed for the pick: the room's `you` (null until one comes), its snapshot's leader
- * and maximum, and whether it is done (an end from the socket or the cache, or past its deadline: `useOverdue`, as Your
+ * A running drop the player is in, followed for the pick: the room's `you` (its last one, kept through a gap; null until
+ * one comes), its snapshot's leader and maximum, and whether it is done (an end from the socket or the cache, or past its deadline: `useOverdue`, as Your
  * drops had it). Its probe sits in the section at the top of Home, so the slot counts it near the screen.
  */
 function Follower({
@@ -69,32 +69,54 @@ function Follower({
   // An end seen once is kept: a drop never un-ends (F75b, as Your drops' row).
   if (!ended && (endedInCache || live.end !== null)) setEnded(true);
   const overdue = useOverdue(row, live, followed, readAt);
-  const you = followed ? live.you : null;
+  const slots = useLiveSlots();
   const snapshot = followed ? live.snapshot : null;
+  // The room's last `you`, kept through the gaps where the client clears it (a seq gap, a reconnect, the slot let go
+  // while hidden or scrolled away) until the next one: never the older `/me/drops` row once the room has spoken (review
+  // L1). Only while it is newer than the row's read (a later read of My drops decides then).
+  const [kept, setKept] = useState<You | null>(null);
+  const current = followed ? live.you : null;
+  if (current !== null && current !== kept) setKept(current);
+  const last = current ?? kept;
+  const room =
+    last !== null &&
+    (readAt === null || readAt.serverMs === null || Date.parse(last.serverTime) >= readAt.serverMs)
+      ? last
+      : null;
   const done = ended || endedInCache || overdue;
-  const isLeader = you?.isLeader;
-  const bidsUsed = you?.bidsUsed;
-  const maxBids = you?.maxBids;
-  const spentSantim = you?.spentSantim;
-  const nextFeeSantim = you?.nextFeeSantim;
+  // A kept `you` leads only while no later bid has come (the snapshot's seq past it: someone bid since).
+  const isLeader =
+    room === null
+      ? undefined
+      : room.isLeader && (current !== null || snapshot === null || snapshot.seq <= room.seq);
+  const bidsUsed = room?.bidsUsed;
+  const maxBids = room?.maxBids;
+  const spentSantim = room?.spentSantim;
+  const nextFeeSantim = room?.nextFeeSantim;
   const leaderHandle = snapshot?.leaderHandle ?? null;
   const maxSpendSantim = snapshot?.maxSpendSantim ?? null;
+  // The server's offset for the countdowns that follow no drop (the waiting card, the window), as the cards keep it
+  // (review L5).
+  const offsetMs = followed ? live.serverOffsetMs : null;
   useEffect(() => {
-    report(row.dropId, {
-      you:
-        isLeader === undefined
-          ? null
-          : {
-              isLeader,
-              bidsUsed: bidsUsed!,
-              maxBids: maxBids!,
-              spentSantim: spentSantim!,
-              nextFeeSantim: nextFeeSantim!,
-            },
-      leaderHandle,
-      maxSpendSantim,
-      done,
-    });
+    if (offsetMs !== null) slots.rememberOffset(offsetMs);
+  }, [offsetMs, slots]);
+  useEffect(() => {
+    report(
+      row.dropId,
+      isLeader === undefined ||
+        bidsUsed === undefined ||
+        maxBids === undefined ||
+        spentSantim === undefined ||
+        nextFeeSantim === undefined
+        ? { you: null, leaderHandle, maxSpendSantim, done }
+        : {
+            you: { isLeader, bidsUsed, maxBids, spentSantim, nextFeeSantim },
+            leaderHandle,
+            maxSpendSantim,
+            done,
+          },
+    );
   }, [
     report,
     row.dropId,
@@ -118,9 +140,7 @@ function useStartingSoon(joined: readonly Drop[]): ReadonlySet<string> {
     now === null
       ? ""
       : joined
-          .filter((drop) =>
-            startsWithin(drop, serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 })),
-          )
+          .filter((drop) => startsWithin(drop, now, offset ?? 0))
           .map((drop) => drop.id)
           .join(" "),
   );
@@ -146,7 +166,7 @@ export function NextUp({
       sameFollowed(previous[dropId], value) ? previous : { ...previous, [dropId]: value },
     );
   }, []);
-  // Live drops whose join the socket says closed, or that ended: no join step for them.
+  // Live drops the socket or the cache says ended: no join step for them (a pause only hides the card's button).
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(() => new Set());
   const skip = useCallback((dropId: string) => {
     setSkipped((previous) => (previous.has(dropId) ? previous : new Set(previous).add(dropId)));

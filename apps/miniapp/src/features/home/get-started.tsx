@@ -16,7 +16,9 @@ import { useHideChecklist, type HomeDeps } from "./home-data";
 import { PRACTICE_READY } from "./shows-get-started";
 
 const ROW = "flex min-h-tap-min items-center gap-s-5 py-s-3";
-const MARKER = "flex size-8 shrink-0 items-center justify-center rounded-pill";
+const MARKER = "flex shrink-0 items-center justify-center rounded-pill";
+/** The board's 26 px markers (inline: no new utility for every route's stylesheet, the 290 kB gate). */
+const MARKER_SIZE = { width: "26px", height: "26px" } as const;
 
 export function GetStarted(deps: HomeDeps) {
   const t = useT("home");
@@ -42,12 +44,17 @@ export function GetStarted(deps: HomeDeps) {
             style={{ width: `${(done / total) * 100}%` }}
           />
         </div>
-        <ol className="mt-s-3">
+        <ol className="mt-s-3 border-t border-line">
           <li className={ROW}>
-            <span aria-hidden="true" className={`${MARKER} bg-green-tint text-green-text`}>
+            {/* The board's solid green ✓. */}
+            <span
+              aria-hidden="true"
+              className={`${MARKER} text-white`}
+              style={{ ...MARKER_SIZE, backgroundColor: "var(--c-green-text)" }}
+            >
               <CheckIcon className="size-4" />
             </span>
-            <span className="min-w-0 flex-1 text-v2-body font-bold text-text-3 line-through">
+            <span className="min-w-0 flex-1 text-v2-body font-semibold text-text-3 line-through">
               <span className="sr-only">{common("stepDone")} </span>
               {t("gs1")}
             </span>
@@ -57,18 +64,24 @@ export function GetStarted(deps: HomeDeps) {
               <ShellLink href="/practice/" className={`rounded-sm focus-ring ${ROW}`}>
                 <span
                   aria-hidden="true"
-                  className={`${MARKER} border-2 border-line-strong bg-white text-body-s font-bold text-text-2`}
+                  className={`${MARKER} bg-line-soft text-body-s font-bold text-text-2`}
+                  style={MARKER_SIZE}
                 >
                   2
                 </span>
-                <span className="min-w-0 flex-1 text-v2-body font-bold text-text">{t("gs2")}</span>
-                <span className="shrink-0 text-body-s font-bold text-link">{t("go")}</span>
-                <ChevronRightIcon className="size-4.5 text-link" />
+                <span className="min-w-0 flex-1 text-v2-body font-semibold text-text">
+                  {t("gs2")}
+                </span>
+                {/* "Go ›" as one unit (the board). */}
+                <span className="inline-flex shrink-0 items-center text-body-s font-bold text-link">
+                  {t("go")}
+                  <ChevronRightIcon className="size-4" />
+                </span>
               </ShellLink>
             </li>
           ) : null}
         </ol>
-        <div className="mt-s-2 flex flex-col items-end gap-s-2">
+        <div className="flex flex-col items-end gap-s-2 border-t border-line">
           {hide.isError ? (
             <p role="alert" className="text-body-s text-red-text">
               {common("errorTitle")}

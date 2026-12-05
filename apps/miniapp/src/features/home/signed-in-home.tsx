@@ -13,8 +13,9 @@ import type { HomeDeps } from "./home-data";
 import { WinnersStrip } from "./winners-strip";
 import { YourDrops } from "./your-drops";
 
-// Next up is signed-in only and its own chunk too (the route's 290 kB gate; it shares no module with another route's first
-// load). It shows once its reads have answered, so the chunk loads alongside them.
+// Next up is signed-in only and its own chunk too (the route's 290 kB gate). Of another route's first load it shares only
+// my-drops/use-overdue (`/me/drops`, far under the gate); the claim rule is restated so it shares nothing with `/me`.
+// It shows once its reads have answered, so the chunk loads alongside them.
 const NextUp = lazy(() =>
   import("./next-up/next-up").then((module) => ({ default: module.NextUp })),
 );

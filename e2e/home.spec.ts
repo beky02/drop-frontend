@@ -110,7 +110,9 @@ async function reach(
         for (const id of Object.keys(db.myDrops)) delete db.myDrops[id];
       }
       if (returning) {
-        // Your drops: the live drop (outbid, or leading) and a joined upcoming one.
+        // Next up: the live drop (outbid, or leading), so the mock's won prize (it ranks above leading) is out of the way
+        // (F80, design review D7). Your drops: a joined upcoming one.
+        for (const claim of Object.values(db.claims)) claim.status = "DELIVERED";
         db.myDrops[ids.lgTv] = {
           registeredAt: new Date().toISOString(),
           entryPaidSantim: db.drops[ids.lgTv]!.entryFeeSantim,
@@ -173,10 +175,13 @@ async function reach(
   }
   if (state === "returning" || state === "returning-leading") {
     const mine = page.getByRole("region", { name: copy.home.yours });
-    await expect(mine.getByRole("link")).toHaveCount(3); // two small cards and See all
-    // V3's small cards (F80): "You're in" on each; outbid and leading are Next up's.
-    await expect(mine.locator('[data-card="small"]')).toHaveCount(2);
+    await expect(mine.getByRole("link")).toHaveCount(2); // the LG TV's small card and See all
+    // V3's small cards (F80): the joined drops still to come, "You're in"; the live one is Next up's.
+    await expect(mine.locator('[data-card="small"]')).toHaveCount(1);
     await expect(mine).toContainText(copy.home.mIn);
+    await expect(
+      page.locator(`[data-card="next-${state === "returning" ? "outbid" : "leading"}"]`),
+    ).toBeVisible();
   }
   if (state === "mine-failed") {
     await expect(page.getByRole("region", { name: copy.home.yours })).toHaveCount(0);

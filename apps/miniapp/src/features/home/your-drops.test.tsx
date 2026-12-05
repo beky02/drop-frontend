@@ -1,6 +1,6 @@
-// F26a, V3 F80: Your drops — F77's small cards (the picture, the date line or "Live now", the name, "✓ You're in"), each
-// to its room or waiting room, following nothing (the live state is Next up's), and a section that hides when empty or
-// when its read fails. `rowState` (My drops' state lines, Next up's outbid and leading) keeps its tests here.
+// F26a, V3 F80: Your drops — F77's small cards (the picture, the date line, the name, "✓ You're in") for the joined drops
+// still to come, each to its waiting room, following nothing (a running drop is Next up's and Starting soon's), and a
+// section that hides when empty or when its read fails. `rowState` (My drops' state lines, Next up's outbid and leading) keeps its tests here.
 import { queryKeys, type Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
@@ -177,13 +177,15 @@ describe("Your drops (F26a; V3 small cards, F80)", () => {
     );
   });
 
-  it("a live drop: Live now and ✓ You're in, to the room; no state line, no price, no follow (Next up has them)", async () => {
+  it("a running drop is no small card: Next up and Starting soon carry it (the board; review S2, D2)", async () => {
     follow.mockClear();
     const live = row({
+      dropId: FIXTURE_IDS.galaxy,
       status: "LIVE",
       deadlineAt: new Date(Date.now() + 60_000).toISOString(),
       mine: { bidsUsed: 2, nextFeeSantim: 500 },
       leaderHandle: "Meron_19",
+      product: { ...row({}).product, name: "Galaxy A17" },
     });
     await openScreen(
       (deps) => (
@@ -191,17 +193,29 @@ describe("Your drops (F26a; V3 small cards, F80)", () => {
           <YourDrops {...deps} />
         </LiveSlotsProvider>
       ),
-      { mocked: true, answer: answering([live]) },
+      { mocked: true, answer: answering([live, row({})]) },
     );
     const section = await screen.findByRole("region", { name: "Your drops" });
-    const card = cardOf(section, /LG 55/);
-    expect(card).toHaveTextContent("Live now");
-    expect(card).toHaveTextContent("You're in");
-    expect(card.textContent).not.toMatch(/Outbid|ETB/);
-    expect(within(card).getByRole("link", { name: /LG 55/ }).getAttribute("href")).toMatch(
-      /^\/drop\/live\//,
-    );
+    expect(within(section).getAllByRole("article")).toHaveLength(1);
+    expect(cardOf(section, /LG 55/)).toHaveTextContent("You're in");
+    expect(within(section).queryByRole("article", { name: /Galaxy A17/ })).toBeNull();
     expect(follow).not.toHaveBeenCalled();
+  });
+
+  it("only running drops: no section", async () => {
+    const live = row({ status: "LIVE", deadlineAt: new Date(Date.now() + 60_000).toISOString() });
+    const { client } = await openScreen(
+      (deps) => (
+        <LiveSlotsProvider>
+          <YourDrops {...deps} />
+        </LiveSlotsProvider>
+      ),
+      { mocked: true, answer: answering([live]) },
+    );
+    await waitFor(() =>
+      expect(client.getQueryState(queryKeys.myDrops("active"))?.status).toBe("success"),
+    );
+    expect(screen.queryByRole("region", { name: "Your drops" })).toBeNull();
   });
 
   it("a row whose status says the drop ended isn't shown (F75b: Active is the drops still to play)", async () => {

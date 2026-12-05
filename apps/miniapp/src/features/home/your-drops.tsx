@@ -1,10 +1,10 @@
 "use client";
 
 // "Your drops" (V3's board "Home (Next up outbid)", FRONTEND §4 item 5; F80 over F26a's): the user's active drops as
-// F77's small cards scrolling sideways (`GET /me/drops?tab=active`): the picture, "Tonight · 8:00 PM" (a running drop:
-// "Live now"), the name and "✓ You're in", each to its room (running) or waiting room. The live state (outbid, leading,
-// the clock) is Next up's now, so the cards follow nothing. Hidden while loading, when empty, or when the read failed
-// (only this section). `rowState` stays here: My drops reads its state lines by it.
+// F77's small cards scrolling sideways (`GET /me/drops?tab=active`): the picture, "Tonight · 8:00 PM", the name and
+// "✓ You're in", for the joined drops still to come, each to its waiting room. A running drop (outbid, leading, the
+// clock) is Next up's and Starting soon's, so the cards follow nothing. Hidden while loading, when empty, or when the read
+// failed (only this section). `rowState` stays here: My drops reads its state lines by it.
 import type { Schemas } from "@drop/api";
 import type { You } from "@drop/live";
 import { useT } from "@drop/i18n";
@@ -51,32 +51,27 @@ export function YourDrops(deps: HomeDeps) {
   const t = useT("home");
   const id = useId();
   const mine = useMyDrops(deps);
-  // Active is the drops still to play: an ended drop's row (an event's status in the cache) isn't shown (F75b).
-  const rows = (mine.data?.items ?? []).filter(stillToPlay);
+  // The joined drops still to come (the board): an ended drop's row (an event's status in the cache) isn't shown (F75b),
+  // and a running one is Next up's and Starting soon's (review S2, D2), so the cards are the greeting's "N more".
+  const rows = (mine.data?.items ?? []).filter((row) => stillToPlay(row) && !isRunning(row));
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby={id} className="mt-s-7">
       <SectionHeader id={id} title={t("yours")} seeAllHref="/me/drops/" small />
       <ul className="-mx-page-x mt-s-4 flex gap-s-4 overflow-x-auto px-page-x pb-s-2">
-        {rows.map((row) => {
-          const running = isRunning(row);
-          return (
-            <li key={row.dropId} className="flex">
-              <SmallCard
-                href={
-                  (cardHref(running ? "/drop/live" : "/drop/wait", {
-                    id: row.dropId,
-                    code: row.code,
-                  }) ?? "/me/drops/") as `/${string}`
-                }
-                name={row.product.name}
-                imageUrl={row.product.imageSmall ?? row.product.image}
-                startAt={row.startAt}
-                live={running}
-              />
-            </li>
-          );
-        })}
+        {rows.map((row) => (
+          <li key={row.dropId} className="flex">
+            <SmallCard
+              href={
+                (cardHref("/drop/wait", { id: row.dropId, code: row.code }) ??
+                  "/me/drops/") as `/${string}`
+              }
+              name={row.product.name}
+              imageUrl={row.product.imageSmall ?? row.product.image}
+              startAt={row.startAt}
+            />
+          </li>
+        ))}
       </ul>
     </section>
   );

@@ -9,6 +9,7 @@
 // come from `rowState` (Your drops' and My drops' rule): the room's `you` while the drop is followed, else the row's.
 // Pure: the section passes what it has; nothing here reads, ticks or guesses.
 import type { Schemas } from "@drop/api";
+import { remainingMs } from "@drop/core-ts";
 import type { You } from "@drop/live";
 import { cardAction } from "../../drops/drop-card-action";
 import { merged } from "../../drops/drops-filter";
@@ -23,7 +24,7 @@ export const WAITING_WINDOW_MS = 15 * 60_000;
 
 /** What the room says of a running drop the player is in, while Home follows it (null fields: not said yet). */
 export interface Followed {
-  /** The room's `you`; null before the first one (or after a resubscribe until the next). */
+  /** The room's last `you` (kept through a resubscribe until the next); null before the first one. */
   you: Pick<You, "isLeader" | "bidsUsed" | "maxBids" | "spentSantim" | "nextFeeSantim"> | null;
   /** The room snapshot's leader and maximum spend; null without a snapshot. */
   leaderHandle: string | null;
@@ -33,8 +34,8 @@ export interface Followed {
 }
 
 export type NextUp =
-  | { type: "outbid"; row: Row; feeSantim: number }
-  | { type: "leading"; row: Row }
+  | { type: "outbid"; row: Row; followed: Followed | undefined; feeSantim: number }
+  | { type: "leading"; row: Row; followed: Followed | undefined }
   | { type: "claim"; claim: PendingClaim }
   | { type: "waiting"; drop: Drop }
   | { type: "join"; drop: Drop; href: `/${string}`; feeSantim: number; live: boolean };
@@ -64,9 +65,14 @@ const isRunning = (status: Row["status"]) => status === "LIVE" || status === "PA
 const waitsOnWinner = (status: PendingClaim["status"]) =>
   status === "UNCLAIMED" || status === "UNREACHABLE";
 
-/** Whether `drop` starts within the window on the server's clock (at or past its start too, until it runs). */
-export const startsWithin = (drop: Pick<Drop, "startAt">, serverNowMs: number) =>
-  Date.parse(drop.startAt) - serverNowMs <= WAITING_WINDOW_MS;
+/** Whether `drop` starts within the window on the server's clock (at or past its start too, until it runs): core-ts. */
+export const startsWithin = (
+  drop: Pick<Drop, "startAt">,
+  clientNowMs: number,
+  serverOffsetMs: number,
+) =>
+  remainingMs({ deadlineMs: Date.parse(drop.startAt), clientNowMs, serverOffsetMs }) <=
+  WAITING_WINDOW_MS;
 
 /** The joined, scheduled drops of the upcoming list (the waiting candidates), soonest first as the list gives them. */
 export const joinedUpcoming = (upcoming: readonly Drop[]) =>
@@ -82,11 +88,13 @@ export function pickNextUp(inputs: NextUpInputs): NextUp | null {
   const { claim, rows, followed, live, upcoming, joinedPending, startingSoon } = inputs;
   const states = rows.map((row) => ({ row, state: runningState(row, followed[row.dropId]) }));
   for (const { row, state } of states) {
-    if (state?.key === "mOut") return { type: "outbid", row, feeSantim: state.feeSantim };
+    if (state?.key === "mOut") {
+      return { type: "outbid", row, followed: followed[row.dropId], feeSantim: state.feeSantim };
+    }
   }
   if (claim && waitsOnWinner(claim.status)) return { type: "claim", claim };
   for (const { row, state } of states) {
-    if (state?.key === "mLead") return { type: "leading", row };
+    if (state?.key === "mLead") return { type: "leading", row, followed: followed[row.dropId] };
   }
   if (joinedPending) return null;
   const waiting = joinedUpcoming(upcoming).find((drop) => startingSoon.has(drop.id));

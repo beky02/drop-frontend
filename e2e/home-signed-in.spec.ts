@@ -67,9 +67,14 @@ async function reach(
           spentSantim: db.drops[id]!.entryFeeSantim,
         };
       };
-      // The mock's won prize ranks above leading and waiting: only the claim state keeps it.
-      if (state !== "claim") {
-        for (const claim of Object.values(db.claims)) claim.status = "DELIVERED";
+      // The mock's won prize ranks above leading and waiting: only the claim state keeps it, on a prize of its own (not
+      // the live Galaxy A17 the player is also in: design review D7).
+      for (const claim of Object.values(db.claims)) {
+        if (state !== "claim") claim.status = "DELIVERED";
+        else {
+          const won = db.drops[claim.dropId]!;
+          won.product = { ...won.product, name: "Tecno Spark 30, 256 GB" };
+        }
       }
       if (state === "leading" || state === "claim") db.leaders[ids.galaxy] = db.me.handle;
       if (state === "outbid" || state === "leading" || state === "claim") join(ids.lgTv); // Your drops: two small cards

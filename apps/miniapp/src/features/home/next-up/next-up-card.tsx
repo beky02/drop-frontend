@@ -25,6 +25,7 @@ import { useEndedInCache } from "../../drops/ended-drop";
 import { useCardClock, useFollowedDrop } from "../../drops/live-clock";
 import { useServerOffset } from "../../drops/live-slots";
 import { CardBox, JoinedTag, Players, Stage } from "../card-parts";
+import { rowState } from "../your-drops";
 import type { NextUp } from "./pick";
 
 /** `common`'s word for each phase kind (as the kit's PhaseLabel). */
@@ -76,7 +77,8 @@ function Frame({
   sub: ReactNode;
   picture: ReactNode;
   strip: Strip | null;
-  action: { label: string; href: `/${string}` };
+  /** The one priced button; none while the drop's join is closed (a pause). */
+  action: { label: string; href: `/${string}` } | null;
   foot?: ReactNode;
 }) {
   const t = useT("home");
@@ -89,7 +91,8 @@ function Frame({
         {pill}
         {count ? <span className="text-caption text-text-3">{count}</span> : null}
       </div>
-      <div className="mt-s-2 flex gap-s-4">
+      {/* A card with only a name (the claim) centres it against the picture (design review D6). */}
+      <div className={`mt-s-2 flex gap-s-4 ${main || sub ? "" : "items-center"}`}>
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 id={nameId} className="text-v2-title text-text">
             {name}
@@ -107,11 +110,13 @@ function Frame({
           <span className="min-w-0">{strip.text}</span>
         </p>
       ) : null}
-      <div className="mt-s-4">
-        <Button variant="primary" href={action.href} Link={ShellLink}>
-          {action.label}
-        </Button>
-      </div>
+      {action ? (
+        <div className="mt-s-4">
+          <Button variant="primary" href={action.href} Link={ShellLink}>
+            {action.label}
+          </Button>
+        </div>
+      ) : null}
       {foot ? (
         <p className="mt-s-3 text-center text-caption text-text-3 tabular-nums">{foot}</p>
       ) : null}
@@ -157,7 +162,7 @@ function LiveClock({
       {phase ? (
         <span
           data-phase={phase.phaseKind}
-          className={`text-caption font-semibold ${isFinalPhase(phase.phaseKind) ? "text-red-text" : "text-text-3"}`}
+          className={`text-caption ${isFinalPhase(phase.phaseKind) ? "text-red-text" : "text-text-3"}`}
         >
           {t("nuPhase", {
             phase: common(PHASE_WORD[phase.phaseKind]),
@@ -222,17 +227,24 @@ function LiveStepCard({ pick, listSettled }: { pick: LiveStep; listSettled: bool
   const { row } = pick;
   const endedInCache = useEndedInCache(row.dropId);
   const { ref, live, followed } = useFollowedDrop(row.dropId, { listSettled, ended: endedInCache });
-  const you = followed ? live.you : null;
+  // The room's `you` now, else its last one the section kept through a gap (review L1), else the row's.
+  const you = (followed ? live.you : null) ?? pick.followed?.you ?? null;
   const snapshot = followed ? live.snapshot : null;
   const mine = you ?? row.mine;
   const maxSpend = snapshot?.maxSpendSantim ?? row.mine.maxSpendSantim;
   const leader = snapshot?.leaderHandle ?? row.leaderHandle;
   const count = snapshot?.registeredCount ?? null;
   const href = path(cardHref("/drop/live", { id: row.dropId, code: row.code }) ?? "/me/drops/");
-  const outbid = pick.type === "outbid";
+  // The strip, Bid back's fee and the foot all from the card's own `you` (else the row), the same rule the pick used
+  // (`rowState`): the pick reads the section's copy a commit later, so on a `you` the card never pairs a new spend line
+  // with an old price (review M2, Q4). Only a state the pick hasn't caught up with yet falls back to the pick's.
+  const own = rowState(row, you, false);
+  const outbid = own.key === "mOut" || (own.key !== "mLead" && pick.type === "outbid");
+  const feeSantim =
+    own.key === "mOut" ? own.feeSantim : pick.type === "outbid" ? pick.feeSantim : 0;
   return (
     <Frame
-      state={`next-${pick.type}`}
+      state={outbid ? "next-outbid" : "next-leading"}
       refFor={ref}
       pill={<StatusPill kind="live" />}
       count={count === null ? null : t("bidding", { count })}
@@ -250,7 +262,7 @@ function LiveStepCard({ pick, listSettled }: { pick: LiveStep; listSettled: bool
           : { tone: "green", icon: <CheckIcon className="size-4" />, text: t("mLead") }
       }
       action={{
-        label: outbid ? t("nuBidBack", { fee: noBreak(etb(pick.feeSantim)) }) : t("backLive"),
+        label: outbid ? t("nuBidBack", { fee: noBreak(etb(feeSantim)) }) : t("backLive"),
         href,
       }}
       foot={t("nuSpend", {
@@ -375,18 +387,21 @@ function JoinUpcomingCard({ pick }: { pick: JoinStep }) {
 
 /**
  * The next drop not joined, live: the live card's content (LIVE, the bidding count, the clock and phase, through its
- * slot) and Join live. Once its drop ends or its join closes (the socket's `joinOpen`, a pause) the section skips it.
+ * slot) and Join live. While the socket says its join is closed (a pause) the card stays, without the button, and comes
+ * back on the resume; only its end makes the section skip it for good (review Q2).
  */
 function JoinLiveCard({ pick, onSkip }: { pick: JoinStep; onSkip: (dropId: string) => void }) {
   const home = useT("home");
   const { drop } = pick;
   const endedInCache = useEndedInCache(drop.id);
   const { ref, live, followed } = useFollowedDrop(drop.id, { ended: endedInCache });
-  const closed = endedInCache || live.end !== null || (followed && live.lobby?.joinOpen === false);
+  const ended = endedInCache || live.end !== null;
   useEffect(() => {
-    if (closed) onSkip(drop.id);
-  }, [closed, drop.id, onSkip]);
+    if (ended) onSkip(drop.id);
+  }, [ended, drop.id, onSkip]);
+  const joinClosed = followed && live.lobby?.joinOpen === false;
   const count = live.lobby?.registeredCount ?? drop.registeredCount;
+  const label = useJoinLabel(pick);
   return (
     <Frame
       state="next-join-live"
@@ -402,7 +417,7 @@ function JoinLiveCard({ pick, onSkip }: { pick: JoinStep; onSkip: (dropId: strin
         />
       }
       strip={null}
-      action={{ label: useJoinLabel(pick), href: pick.href }}
+      action={joinClosed ? null : { label, href: pick.href }}
     />
   );
 }
@@ -418,18 +433,20 @@ export function NextUpCard({
   onSkip: (dropId: string) => void;
 }) {
   switch (pick.type) {
+    // Keyed by drop: another drop's card is a new instance (its follow waits for its list again, F75b; review Q3), while
+    // outbid ⇄ leading on one drop changes in place.
     case "outbid":
     case "leading":
-      return <LiveStepCard pick={pick} listSettled={listSettled} />;
+      return <LiveStepCard key={pick.row.dropId} pick={pick} listSettled={listSettled} />;
     case "claim":
-      return <ClaimCard pick={pick} />;
+      return <ClaimCard key={pick.claim.dropId} pick={pick} />;
     case "waiting":
-      return <WaitingCard pick={pick} />;
+      return <WaitingCard key={pick.drop.id} pick={pick} />;
     case "join":
       return pick.live ? (
-        <JoinLiveCard pick={pick} onSkip={onSkip} />
+        <JoinLiveCard key={pick.drop.id} pick={pick} onSkip={onSkip} />
       ) : (
-        <JoinUpcomingCard pick={pick} />
+        <JoinUpcomingCard key={pick.drop.id} pick={pick} />
       );
   }
 }

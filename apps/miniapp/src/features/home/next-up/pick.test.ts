@@ -161,6 +161,19 @@ describe("Next up's pick (BACKEND §5, no starter)", () => {
     expect(pickNextUp(inputs({ rows: [row("a", { status: "PAUSED" })] }))?.type).toBe("outbid");
   });
 
+  it("leading comes before waiting (review S3)", () => {
+    const joined = drop("soon", { isRegistered: true });
+    expect(
+      pickNextUp(
+        inputs({
+          rows: [row("a", { mine: { isLeader: true } })],
+          upcoming: [joined],
+          startingSoon: new Set(["soon"]),
+        }),
+      )?.type,
+    ).toBe("leading");
+  });
+
   it("waiting: a joined drop starting within 15 min, before a join", () => {
     const joined = drop("soon", { isRegistered: true });
     const open = drop("open", { status: "LIVE" });
@@ -206,9 +219,13 @@ describe("the waiting window", () => {
   const start = Date.parse("2026-12-05T20:00:00.000Z");
   it("is 15 minutes on the server's clock, and holds at and past the start until the drop runs", () => {
     const d = drop("d");
-    expect(startsWithin(d, start - WAITING_WINDOW_MS - 1)).toBe(false);
-    expect(startsWithin(d, start - WAITING_WINDOW_MS)).toBe(true);
-    expect(startsWithin(d, start + 5000)).toBe(true);
+    const fifteen = 15 * 60_000; // the spec's number (BACKEND §5 item 4), not the constant (review Q9)
+    expect(WAITING_WINDOW_MS).toBe(fifteen);
+    expect(startsWithin(d, start - fifteen - 1, 0)).toBe(false);
+    expect(startsWithin(d, start - fifteen, 0)).toBe(true);
+    expect(startsWithin(d, start + 5000, 0)).toBe(true);
+    // The server's clock, not the phone's: a phone a minute slow is still within it once the server is.
+    expect(startsWithin(d, start - fifteen - 60_000, 60_000)).toBe(true);
   });
   it("only joined, scheduled drops wait", () => {
     expect(
