@@ -234,6 +234,32 @@ describe("rule 1: a hidden page holds its socket", () => {
     expect(client.view(DROP).connection).toBe("live");
   });
 
+  it("a drop the server refused (NOT_FOUND) isn't unsubscribed at the park: no frame spent on it (review Q2)", async () => {
+    const { fake, client, count } = setup();
+    fake.play({
+      name: "unknown drop",
+      dropId: DROP,
+      subReplies: [
+        {
+          messages: [
+            {
+              type: "error",
+              code: "NOT_FOUND",
+              dropId: DROP,
+              serverTime: new Date().toISOString(),
+            },
+          ],
+        },
+      ],
+      steps: [],
+    });
+    client.subscribe(DROP, () => {});
+    await run(1000);
+    setVisibility("hidden");
+    await run(LIVE_TIMING.parkAfterMs + 500);
+    expect(count("unsub")).toBe(0);
+  });
+
   it("a lifecycle-only follow stays subscribed while hidden: no unsub, and no sub again on return", async () => {
     const { fake, client, count } = setup();
     fake.play({ name: "home card", dropId: DROP, subReplies: [{ messages: [] }], steps: [] });
@@ -265,6 +291,35 @@ describe("rule 2: the return checks the socket fast", () => {
     await run(200);
     expect(fake.connections[0]!.state).not.toBe("open");
     expect(closes()).toEqual(["return 4000"]);
+  });
+
+  it("a held socket whose close lands with the return (killed while frozen): the next socket's slow ticket isn't cut by a snapshot wait (review Q1)", async () => {
+    let tickets = 0;
+    const { fake, client, closes } = setup({
+      // From the second ticket on, a slow 3G answer: 7 s.
+      fetch: async () => {
+        tickets += 1;
+        if (tickets > 1) await new Promise((resolve) => setTimeout(resolve, 7000));
+        return Response.json({
+          ticket: `t-${tickets}`,
+          url: FAKE_LIVE_URL,
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        });
+      },
+    });
+    room(fake);
+    client.subscribe(DROP, () => {});
+    await run(1000);
+    setVisibility("hidden");
+    await run(20_000);
+    fake.drop(1006); // its close is delivered just after the thaw's visibilitychange
+    setVisibility("visible");
+    await run(LIVE_TIMING.backoffMs[0] * 1.2 + 6000);
+    expect(tickets).toBe(2); // one attempt, not cut at 5 s
+    expect(closes()).toEqual(["server-close 1006"]);
+    await run(3000);
+    expect(fake.connections).toHaveLength(2);
+    expect(client.view(DROP).connection).toBe("live");
   });
 
   it("a live room's dead socket is replaced within 5 s of the return too", async () => {
@@ -316,7 +371,10 @@ describe("rule 4: a failure the server caused backs off with full jitter, 30 s a
       const count = fake.connections.length;
       const closedAt = Date.now();
       fake.drop(code);
-      while (fake.connections.length === count) await run(10);
+      // Within the 30 s cap and a margin, or the client stopped reconnecting.
+      for (let waited = 0; fake.connections.length === count && waited < 32_000; waited += 10)
+        await run(10);
+      expect(fake.connections.length, `a socket after close ${i + 1}`).toBeGreaterThan(count);
       gaps.push(fake.connections.at(-1)!.at - closedAt);
       await run(10);
     }

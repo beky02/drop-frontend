@@ -27,8 +27,12 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { api, exposeLive, session } from "./api";
+import { REFETCH_EVERY_MS, type RefetchWhy } from "./refetch";
 import type { UserNumbers } from "./user-numbers";
 import type { Session } from "./session";
+
+// The store's refetch vocabulary, in a leaf module the writer's chunk imports too (F76).
+export { REFETCH_EVERY_MS, type RefetchWhy } from "./refetch";
 
 /**
  * Development or a mock build (F05b D1, D2). Both are inlined at build time and compared here, in this module, so a
@@ -55,9 +59,6 @@ export const SOCKET_OWNED_READ = {
   refetchOnMount: false,
 } as const;
 
-/** Per drop, at most one refetch of the user's state this often (D8): a hot final phase can resync ~5 times a second. */
-export const REFETCH_EVERY_MS = 2500;
-
 /**
  * How long the store waits for the `you` that follows a snapshot of a joined drop or the user's bid before it reads
  * REST instead (F57: "a you that didn't arrive within ~1 s"). The contract sends it right after each snapshot and each
@@ -73,20 +74,6 @@ const CLOSED_STATUSES: ReadonlySet<string> = new Set(["CLOSED", "AWARDED", "NO_W
  * so 10,000 players' drop/me and wallet reads spread over ten seconds until request 026's final `you` carries them).
  */
 export const ENDED_REFETCH_SPREAD_MS = 10_000;
-
-/**
- * Why the user's state in a drop is refetched (F57):
- * - `snapshot`: the throttle's first call after a snapshot: a read already on its way or answered within the window
- *   is this moment's answer, so it is skipped (the `you` that follows the snapshot carries the server's state);
- * - `latest`: the throttle's trailing call (another snapshot came within the window): always read, the state after it,
- *   cancelling an older read as before;
- * - `ended`: a cancel, or an old POSTPONED snapshot (the money moved): always read, cancelling an older read;
- * - `closed`: a drop the user is in closed: no money moved, but My drops' tab and `Me.pendingClaim` (a win) did;
- * - `you`: the `you` after a snapshot or the user's bid came: its numbers were written into the cache (`write`, F75 R1),
- *   so nothing is read or marked;
- * - `noYou`: the `you` after the user's bid didn't come within `YOU_WAIT_MS`: read REST, cancelling an older read.
- */
-export type RefetchWhy = "snapshot" | "latest" | "ended" | "closed" | "you" | "noYou";
 
 export interface AppLiveOptions {
   api: ApiClient;

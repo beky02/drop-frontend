@@ -2,12 +2,13 @@
 // user's own numbers, and a drop's start and status into its read and the lists' rows (F71's `markDropChanged`, moved
 // here from lib/live.tsx with F75 to keep it out of every page's first load). The server's
 // numbers (a `you`, a bid's 201) go into the cached `/wallet` and `/drops/{id}/me` instead of marking them stale, so no
-// screen reads them again for an event. Its own module: the live store loads it when it starts (lib/live.tsx); the
-// room imports it for the bid's 201. F75b calls it too.
+// screen reads them again for an event. Its own module: the live store loads it when it starts (lib/live.tsx), and the
+// bid's 201 reaches it through the store (`AppLive.write`): no page imports it statically, so it stays out of every first
+// load (F76: the 290 kB gate). The refetch rule after socket events (`refetchUserState`) lives here too. F75b calls it.
 import { queryKeys } from "@drop/api";
 import type { DropFacts } from "@drop/live";
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
-import { REFETCH_EVERY_MS, type RefetchWhy } from "./live";
+import { REFETCH_EVERY_MS, type RefetchWhy } from "./refetch";
 import { readLogOn } from "./read-log";
 
 /** The lists that show a drop as a row: Home's and Drops' tabs (`DropSummary.id`), My drops (`MyDropRow.dropId`). */

@@ -44,8 +44,11 @@ export function startLagMeter(): (windowMs: number) => number {
     last = now;
   }, TICK_MS);
   return (windowMs) => {
-    const since = performance.now() - windowMs;
-    return Math.max(0, ...samples.filter(([at]) => at >= since).map(([, late]) => late));
+    const now = performance.now();
+    // The tick still due counts too: a long task can hold the pong and the tick, and the pong may be handled first.
+    const due = document.visibilityState === "visible" ? Math.round(now - last - TICK_MS) : 0;
+    const since = now - windowMs;
+    return Math.max(0, due, ...samples.filter(([at]) => at >= since).map(([, late]) => late));
   };
 }
 

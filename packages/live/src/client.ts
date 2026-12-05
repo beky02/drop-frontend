@@ -1042,7 +1042,7 @@ export function createLiveClient({
     parkTimer = undefined;
     if (!pageHidden()) return;
     parking = true;
-    for (const channel of channels.values()) park(channel, open);
+    for (const channel of channels.values()) park(channel, open && !channel.notFound);
   }
   /**
    * `unsub` (when `subscribed` on this socket) and wait for the return: no event applies, it reads stale (no frame is
@@ -1073,8 +1073,11 @@ export function createLiveClient({
       pingSoon();
       armReplace(LIVE_TIMING.returnCheckMs, "return");
       // After this event's other handlers: a screen's own `resync` on return (the room's outbid while away, F36) finds
-      // its drop still parked and is answered by this `sub`, not one more.
+      // its drop still parked and is answered by this `sub`, not one more. Only on this socket: one closed meanwhile (a
+      // close that lands with the thaw) leaves them to the next socket's own `sub`s (review Q1).
+      const gen = generation;
       setTimeout(() => {
+        if (gen !== generation || !open) return;
         for (const channel of channels.values()) {
           if (!channel.parked || pageHidden()) continue;
           staleNow(channel);

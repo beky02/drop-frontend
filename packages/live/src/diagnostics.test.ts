@@ -198,6 +198,32 @@ describe("F12i Q9, F76: the log's size and the tab's lag", () => {
     }
   });
 
+  it("a slow pong's lagMs is the worst drift over its round trip and half a tick, the tick still due included (review Q3, Q7)", async () => {
+    const { measures } = await import("./diagnostics-read");
+    vi.useFakeTimers();
+    try {
+      let now = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      const measure = measures();
+      now = 1300;
+      vi.advanceTimersByTime(500); // 800 ms late, 1.3 s ago by the pong below
+      for (const at of [1800, 2300, 2800]) {
+        now = at;
+        vi.advanceTimersByTime(500); // on time
+      }
+      now = 2900;
+      // A 1.2 s round trip: the window is 1.7 s back, to 1200, so the 800 ms tick (at 1300) counts.
+      expect(measure({ at: AT, kind: "pong", rttMs: 1200 })).toMatchObject({ lagMs: 800 });
+      // A 0.2 s one: only the on-time ticks are in its window.
+      expect(measure({ at: AT, kind: "pong", rttMs: 200 })).toMatchObject({ lagMs: 0 });
+      // A long task holds the tick that was due at 3300: handled at 4400, the pong first sees 600 ms of it.
+      now = 3900;
+      expect(measure({ at: AT, kind: "pong", rttMs: 200 })).toMatchObject({ lagMs: 600 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a slow pong gets the tab's lag beside it once the meter has loaded; other entries don't", async () => {
     const log = createLiveLog();
     await accessorLoaded();
