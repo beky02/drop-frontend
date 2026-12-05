@@ -1,8 +1,8 @@
 ---
 id: F76
 title: "The socket's lifetime for 10,000 players: hold a hidden socket 5 min while a followed drop is live or about to start, keep it 60 s after the last screen leaves, check fast on return, back off fully when the server is the cause"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
-lane: A # after F75 (both touch the live flow); packages/live is in neither F75 nor F75b (the PM, 4 Dec 2026)
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+lane: B # the PM made it lane B (docs/v3/plan.md: F84 → F76 → F82)
 depends_on: [F75, F75b]
 frames: []
 touches_money: false
