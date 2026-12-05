@@ -27,7 +27,7 @@
 | size-limit | PASS: `/` **286.72** (main 285.73: +0.99, the hero's copy and placeholder; the hero itself is a lazy chunk), `/drop` 289.43 (289.37), `/drop/live` 289.64 (289.59), `/drop/wait` 285.90 (284.97: the `home` copy), `/me` 286.88, `/me/drops` 279.76 (280.87). With the hero in the first load `/` was 292.79 | `pnpm size` |
 | hero e2e | PASS, 14 (AC3 en + am, 12 screens) | `playwright test --project=static e2e/home-hero.spec.ts` |
 | area e2e | PASS, 161 (home, api-calls, shell, acceptance, auth, back, legal) | `playwright test --project=static …` |
-| final `pnpm verify` | (at the end) | `pnpm verify` |
+| final `pnpm verify`, run 1 (0beca61c, main 9c172b06…ce9474ed in; under the lock, AC power) | **PASS**: check (unit mini-app 2,307, api 1,759, ui 507, live 268, core-ts 187, practice 137, config 59, i18n 37, telebirr 15; golden; keys), build, size (`/` **286.65**, `/drop` 289.41, `/drop/live` 289.63, `/drop/wait` 285.83, `/me` 286.86: every route under 290), e2e live **106 passed**, static **1,055 passed**, dev **2 passed**, no flaky | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -37,7 +37,7 @@
 | 3 | PASS | `e2e/home-hero.spec.ts` "AC3: Sign up free never moves" (en, am): one y over the four slides, every slide the same height |
 | 4 | PASS | `hero.test.tsx` "the hero for a screen reader (F78 AC4)" |
 | 5 | PASS | `home-hero-{mix,winner,poster,live,nolive,one}-{en,am}` with `checkScreen()` |
-| 6 | PASS (reads); verify at the end | `e2e/api-calls.spec.ts` unchanged and green; the hero reads only the shared queries |
+| 6 | PASS | `e2e/api-calls.spec.ts` unchanged and green (signed out: `/config` 1, `/drops` 2, `/winners` 1); `pnpm verify` green, `/` 286.65 kB |
 
 ## Tests proven
 Each behaviour broken once, the test seen red, restored (a script, `pnpm vitest run src/features/home/hero`):
@@ -72,6 +72,14 @@ Amharic with reduced motion (`screenUse`).
 | same | live | ✓ | ✓ | yes; LIVE in the clock's place (D5) |
 | same | nolive (winner, poster) | ✓ | ✓ | yes |
 | same | one (poster, no dots) | ✓ | ✓ | yes |
+
+## What changed
+- The guest Home's hero: the slides today's reads allow (mix, winner, poster, live), picked on the client by the
+  handoff's rules, in their own chunk under `features/home/hero/`.
+- The handoff's motion and interaction: 6 s, a forward loop through a copy, dots in step, swipe, dots, arrows, the
+  pauses and the 3 s restart, reduced motion, one height for every slide.
+- No guest clock, no made-up receipt split, the drop's own fee, `/config`'s max; the hero's copy in `home.hero` (en, am).
+- A `matchMedia` stub in the unit-test setup.
 
 ## Review findings
 One pass: spec-verifier, quality-reviewer, design-match, live-clock-reviewer (the spec's panel). No BLOCKER.
