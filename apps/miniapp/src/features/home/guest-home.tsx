@@ -5,6 +5,7 @@
 // last", the final card and the footer. The "Max ETB 168" tick reads `/config` `defaultDrop` (plan D15): no answer, no
 // tick, never a literal.
 import { useFormatEtb, useT } from "@drop/i18n";
+import { lazy, Suspense } from "react";
 import { CheckIcon } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
 import { PlayIcon, UserPlusIcon } from "./icons";
@@ -12,17 +13,28 @@ import { useDefaultDrop } from "../../config/use-default-drop";
 import { api as appApi } from "../../lib/api";
 import { ShellLink } from "../../shell/shell-link";
 import { HomeDropList, type DropList } from "./drop-list";
+import { HeroPlaceholder } from "./hero/placeholder";
+import { LazyPart } from "./lazy-part";
 import type { HomeDeps } from "./home-data";
 import { LazyGuestLower } from "./guest-lower-lazy";
 import { WinnersStrip } from "./winners-strip";
 import { signInHref } from "./sign-in-href";
 
+const HeroChunk = lazy(() => import("./hero/hero").then((module) => ({ default: module.Hero })));
+
 /**
- * Where F78's hero slides go: between the header and Sign up free, so nothing below moves when they come. Until then
- * the handoff's "no slides" case: no hero, the button row stays (FRONTEND §3.1; plan D5).
+ * The hero slides (F78) between the header and Sign up free: one height for every slide, so nothing below moves. No
+ * slides: no hero, the button row stays (FRONTEND §3.1). Their own chunk (the 290 kB gate: about 7 kB), its place held
+ * at the board's height while it loads; a chunk that fails renders nothing and Home stays (LazyPart).
  */
-export function HeroSlot() {
-  return null;
+export function HeroSlot(props: { live: DropList; upcoming: DropList; deps: HomeDeps }) {
+  return (
+    <LazyPart>
+      <Suspense fallback={<HeroPlaceholder />}>
+        <HeroChunk {...props} />
+      </Suspense>
+    </LazyPart>
+  );
 }
 
 function LinksRow() {
@@ -83,7 +95,7 @@ export function GuestHome({
   const t = useT("home");
   return (
     <>
-      <HeroSlot />
+      <HeroSlot live={live} upcoming={upcoming} deps={deps} />
       <div className="mt-s-5">
         <Button href={signInHref()} icon={<UserPlusIcon />} Link={ShellLink}>
           {t("cta")}

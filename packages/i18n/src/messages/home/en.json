@@ -70,5 +70,28 @@
   "nuWon": "You won!",
   "nuClaim": "Claim your prize",
   "nuToWaiting": "Go to waiting room",
-  "go": "Go"
+  "go": "Go",
+  "hero": {
+    "carL": "Winners and highlights",
+    "of": "{n} of {total}",
+    "mH1a": "Tonight,",
+    "mH1b": "someone wins.",
+    "mSub": "Every tap puts the clock back.",
+    "fee": "{fee} to join.",
+    "cSub": "Every tap puts the clock back. Tap last before 0:00 and it’s yours.",
+    "mWin1": "{name} took a {product} home",
+    "mWin2": "{when} · {total} in total · see how",
+    "wH1a": "A new phone",
+    "wH1b": "for {total}.",
+    "wWhen": "Won on {date}",
+    "wTag": "Winner",
+    "worth": "worth {worth}",
+    "wHonest": "A real result. Most players don’t win, and nobody ever spends more than {max} on a drop.",
+    "tH1a": "Last tap",
+    "tH1b": "wins.",
+    "tNext": "{name} · {when}",
+    "tSub": "Live drops for real phones, TVs and more. Every tap resets the clock. Be the last one.",
+    "cEyebrow": "{count, plural, one {Live now · # person bidding} other {Live now · # people bidding}}",
+    "cH1": "This phone goes home with someone tonight."
+  }
 }

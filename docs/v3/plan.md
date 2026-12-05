@@ -50,7 +50,7 @@ What each part reads, and what's new: [`docs/tasks/F77/v3-map.md`](../tasks/F77/
 
 Order (the PM, 5 Dec 2026, so V3 on today's contract finishes first):
 - lane A: F77 → F78 → F83 → F81;
-- lane B: F79 → F80 → F82 → F76.
+- lane B: F79 → F80 → F84 → F76 → F82.
 
 F76 (the socket's lifetime) owns `live-slots.tsx`, which F77 only reads.
 
@@ -68,6 +68,8 @@ F76 (the socket's lifetime) owns `live-slots.tsx`, which F77 only reads.
   spends more than ETB 168 on a drop", show `/config` `defaultDrop`'s maximum, and the owner keeps every public drop on
   the default terms. Cards and the join sheet show each drop's own maximum (`DropSummary.maxSpendSantim` once it
   syncs).
+- **Bottom nav for guests:** "the bottom navigation should be there even if the user was not signed in". This
+  overrides the V3 board and F77's D6. Done by F84 (lane B, before F76).
 - **The rest:** "Accept all".
   - V3-1: hide player counts below 50.
   - V3-3: hero winners from the last 7 days with a prize worth ≥ ETB 5,000.
