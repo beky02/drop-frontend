@@ -15,7 +15,7 @@ import { ChevronRightIcon, noBreak } from "@drop/ui";
 import { Button, PhoneField } from "@drop/ui/kit";
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useConfig } from "../../../config/use-config";
 import { safeLinkHref } from "../../../lib/safe-link";
 import { ShieldIcon } from "../components/auth-icons";
@@ -66,10 +66,16 @@ const NO_NUMBER_MASK = "+251 ••• ••• •••";
 
 export function PhoneStep({
   api,
+  above,
   onSent,
   onBusy,
 }: {
   api: ApiClient;
+  /**
+   * Above the number: where Continue with Telegram and its "or use your phone number" divider go once drop-backend has
+   * a Telegram login (the owner wants it, 5 Dec 2026; F82). Nothing until then: never a button that can't work.
+   */
+  above?: ReactNode;
   /** The code is on its way: the code step. */
   onSent: () => void;
   /** While the request is out: the sheet doesn't close under it. */
@@ -130,6 +136,7 @@ export function PhoneStep({
 
   return (
     <div className="flex flex-col">
+      {above}
       <label className="mb-s-3 text-body-s font-bold" htmlFor={fieldId}>
         {t("signIn.phoneL")}
       </label>
