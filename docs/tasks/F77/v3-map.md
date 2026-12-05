@@ -155,3 +155,11 @@ drop-backend writes the specs from BACKEND §3.3 and §7.3 plus these notes. The
     tell us before its gate;
   - B34 keeps the choice on `/me` (`Me.openPollChoice`);
   - each backend task starts on the owner's go.
+- **B33's plan (contract 0.13.41):**
+  - categories GAMING, BARBER, CAFE, JUICE, TAILORING;
+  - `items` is required ([] for a product);
+  - a kit's `referencePriceSantim` is the whole kit's value;
+  - `DropSummary.maxSpendSantim` is required;
+  - `/config` `display` is required;
+  - `MyDropRow.product` doesn't change (no kind or items), and neither does the WS schema;
+  - pre-change cursors keep paging with no kind.
