@@ -42,14 +42,16 @@ None needs the owner except the copy in D10. Assumptions and calls (the PM decid
 - **D8 Greeting:** device hours 05:00–11:59 morning, 12:00–16:59 afternoon, else evening (FRONTEND §4.2: "by device
   time"); re-read each minute. Handle from `/me`. First visit (`onboarding.dropJoined` false): "Welcome to DROP. Here's
   a good first step." instead of the counts.
-- **D9 Greeting counts:** live = the live list's drops still to play; "you're in" = the active rows still to play. Both
+- **D9 Greeting counts:** live = the live list's drops still to play; "you're in … more" = the joined drops still to come
+  (not running; after review S1: the board counts the others). Both
   > 0 → "N drop(s) live · you're in N more"; one of them → its part alone; none → no line.
 - **D10 New copy (drafts, to the PM for the owner):** "Good morning, {handle}", "Good afternoon, {handle}" (en, am);
   the plural "drops are live" (am plural); the "you're in N" part alone. **Approved as drafted** by the owner (via
   the PM, 5 Dec 2026), en and am exactly as sent; the JSON checked against the sent lines character by character.
-- **D11 Your drops** = F77's small cards: picture, "Tonight · 8:00 PM", name, "✓ You're in"; a running drop's date line
-  is "Live now" (`home.liveNow`) in red. The V2 state lines go (Next up carries outbid and leading): `home.mOut` and
-  `home.mOutbid` are removed (no code reads them; `rowState` keeps its keys as identifiers for My drops).
+- **D11 Your drops** = F77's small cards for the joined drops still to come: picture, "Tonight · 8:00 PM", name, "✓ You're
+  in" (after review S2/D2: a running drop is Next up's and Starting soon's, as on the board). The V2 state lines go:
+  `home.mOut` is removed; `home.mOutbid` stays (Next up's strip without a leader handle); `rowState` keeps its keys for
+  My drops.
 - **D12 Get started** in V3's look (the board): the card style, "Get started" with "1 of 2 done" and its progress bar,
   ✓ Signed in (struck through) and "2 · Free practice · 1 min · Go ›". V3's copy replaces V2's (`gsTitle`, `gsDone`,
   `gs1`, `gs2`, new `go`); the V2 sub-lines and the fold go (`gs1s`, `gs2s`, `gsFold`; the board has neither).
@@ -82,7 +84,8 @@ None needs the owner except the copy in D10. Assumptions and calls (the PM decid
 - **`next-up/pick.ts`** (pure): `pickNextUp({ claim, rows, fresh, live, upcoming, serverNowMs })` →
   `{type: "outbid"|"leading", row, fresh} | {type: "claim", claim} | {type: "waiting", drop} | {type: "join", drop,
   action} | null`.
-- **`next-up/next-up.tsx`**: the section (followers + the card); `next-up/next-up-card.tsx`: the frame (NEXT UP label,
+- **`next-up/next-up.tsx`**: the section (followers + the card), lazy (its own chunk, D17: `/` was 290.17 kB with it in the
+  first load); `next-up/next-up-card.tsx`: the frame (NEXT UP label,
   pill, count, name, main line, sub line, picture, strip, button, foot) and the per-type bodies.
 - **`greeting.tsx`**: the h2 and sub-line.
 - **`get-started.tsx`**: V3 card (lazy as today).
@@ -131,13 +134,13 @@ None needs the owner except the copy in D10. Assumptions and calls (the PM decid
 ## Acceptance criteria → tests
 | AC | test | proves |
 |---|---|---|
-| 1 | `next-up/pick.test.ts` "picks outbid first", "claim before leading", "leading", "waiting within 15 min only", "join: live first, then the soonest", "none when nothing matches", "no outbid without bids left / when overdue / ended" | the order and each type |
+| 1 | `next-up/pick.test.ts` "outbid first…", "claim comes before leading…", "leading…", "leading comes before waiting", "waiting…", "join…", "none when nothing matches", "no outbid without bids made, without bids left, or once the drop is done", "is 15 minutes on the server's clock…" | the order and each type |
 | 1 | `next-up/next-up.test.tsx` "outbid ⇄ leading on a you message, no request" | a `you` message flips the card; MSW sees no request |
 | 1 | `next-up.test.tsx` "Bid back's price is you.nextFeeSantim", "the spend line from you" | the server's numbers |
 | 1 | `get-started.test.tsx` "two steps, 1 of 2 done" | Get started at 2 steps |
 | 1 | `greeting.test.tsx` time of day, counts, first visit | greeting |
 | 2 | `e2e/home-signed-in.spec.ts` `home-signed-in-{outbid,leading,claim,waiting,first}-{en,am}` with `checkScreen()` | screens |
-| 3 | `e2e/api-calls.spec.ts` (F75's per-endpoint budgets, signed in) + `home-signed-in.spec.ts` "follows only the drops Home already follows" (the fake server's subs) | no new reads, no extra socket |
+| 3 | `e2e/api-calls.spec.ts` (F75's per-endpoint budgets, signed in) + `next-up.test.tsx` "follows only what Home followed before" (the fake server's subs) | no new reads, no extra socket |
 | 4 | `pnpm verify` | the gate, routes < 290 kB |
 
 ## Risks

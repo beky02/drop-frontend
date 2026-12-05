@@ -22,6 +22,8 @@
 - **Decisions:** plan D1–D17 (auto-approved, chain and lane mode). D10's new copy: the owner's "Approve as drafted"
   (via the PM, 5 Dec 2026).
 - **Not done:** the hero (F78), the starter, kits (F83), the vote (F81), analytics.
+- **After review:** Your drops shows only the joined drops still to come (the board); the greeting's "more" counts
+  those; the follower keeps the room's last `you` through gaps.
 - **Files outside `owns`:** `small-card.tsx`, `e2e/home.spec.ts`, `home-screen.test.tsx`.
 
 ## Automated gate
@@ -74,7 +76,33 @@ Each was broken once (the test failed), then restored.
 | V3 Home (F77's) | returning, returning-leading, first, … | ✓ | ✓ | re-shot with F80's top |
 
 ## Review findings
-(after the review)
+One pass: spec-verifier, quality-reviewer, design-match, money-reviewer, live-clock-reviewer.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| S1 / D1 | spec, design | MAJOR | "you're in N more" counted the live drop the player is in (the board: live + 2 others → "2 more") | fixed in 72a47a5b: "more" counts the joined drops still to come; tests "'more' leaves out the live drop…", "in only the live drop…" (red, then green) |
+| L1 | live-clock | MAJOR | after a seq gap, reconnect or hidden page, `you` is null and Next up fell back to the older row (a stale "You're leading") | fixed in 72a47a5b + 1682a06f: the follower keeps the room's last `you` (demoted once a later snapshot shows a bid; the row only when read after it), the card reads it through the pick; tests "a seq gap clears the room's you…" (red before), "a kept you that led stops leading…" (proven by removing the demotion) |
+| M1 | money | MAJOR | no test read Next up's Join labels | fixed: "join: the price on the button…" (Join live · ETB 10, Join · ETB 20, Join · Free, no ETB 0); proven by swapping the labels and dropping the free branch |
+| Q1 | quality | MAJOR | three of four "done" paths untested | fixed: "an ended drop is no live step…" × 3 (the drop's own read, the room's closed, a list's row); the own read and list row proven one by one; the close reaches Next up five ways (the socket's end, the cache facts, the list rows, the clock at 0, My drops' re-read without the drop), so that test proves the outcome, not one path |
+| Q2 / L4 | quality, live-clock | MAJOR / MINOR | a pause skipped the live join for good | fixed: only an end skips; while join is closed the card stays without its button; test "a live join paused…" (red before) |
+| M2 / Q4 | money, quality | MINOR | Bid back's price came from the pick (a commit late) while the foot came from the card's own `you` | fixed: strip, fee and foot from one `you` in the card; test "Bid back's price is the card's own you…" (red before) |
+| S2 / D2 | spec, design | MINOR | Your drops showed the live drop again ("Live now"); the board shows only the drops to come | fixed: running rows left out (the small card's `live` flag reverted); tests "a running drop is no small card…", "only running drops: no section" (red before) |
+| Q3 | quality | MINOR | cards not keyed by drop | fixed: keyed by drop id |
+| Q5 | quality | MINOR | the lazy chunk shares `use-overdue` with `/me/drops` | comment corrected; `/me/drops` measured below in the final size run |
+| Q6, Q7 | quality | MINOR | greeting tests on the real clock; "no line" asserted before `/me/drops` answered | fixed: Date pinned per hour (9, 14, 20), literal greetings; waits for the query |
+| Q8 | quality | MINOR | the overdue test asserted only "not outbid" | fixed: asserts `next-join` exactly |
+| Q9, S3 | quality, spec | MINOR | the window tested against its constant; no leading-vs-waiting case | fixed: literal 15 × 60,000 (proven with 20 min) and the server's clock; "leading comes before waiting" (proven) |
+| L5 | live-clock | MINOR | the follower never kept the server offset; the window by hand | fixed: the follower remembers the offset in the slots; `startsWithin` through core-ts `remainingMs` |
+| D5, D6, D8, D9 | design | MINOR | phase line weight; the claim card hollow; Get started's markers, weights, dividers, "Go ›"; the hide link's spacing | fixed |
+| D7 | design | MINOR | the claim shot named the live Galaxy; F77's returning-leading showed the claim | fixed: the claim on its own prize; returning states clear the claim (leading holds `/me`) |
+| L2 | live-clock | MINOR | at the phone's 0:00 the step leaves before a last-second reset | follow-up: `use-overdue.ts` is the shared rule My drops uses (reviewed in F12d); the hold belongs there for both |
+| L3 | live-clock | MINOR | a row overdue at its read paints one frame of Bid back | follow-up (one commit; the button is a link) |
+| L6 | live-clock | MINOR | the strip stays bright while the clock is stale; no paused pill | follow-up |
+| D3, D4, D10, D11 | design | MINOR | card padding 12 vs 16 px, the picture tile vs a free picture, the small card's size, the clock's size | follow-up: CardBox, Stage and SmallCard are F77's shared parts (outside `owns`) |
+| Q10 | quality | MINOR | `checklistFolded` and the kit's `MiniDropCard` unused | follow-up (both outside `owns`) |
+| S4 | spec | MINOR | plan and report out of date | fixed (plan: D11, AC3, test names, lazy) |
+
+Not re-reviewed: the fixes above (one pass, the owner's "less testing"); each has its own test, red before or proven by a break.
 
 ## Self-review
 - Server is right: outbid and leading only from `you`, or the row until `you` comes. Bid back is a link with no bid,
@@ -98,9 +126,9 @@ Each was broken once (the test failed), then restored.
 - Docs: the plan's file list matches, plus `home-screen.test.tsx` (one assertion scoped to Starting soon).
 
 ## Gaps
-- The live join card's "join closed" skip (the socket's `joinOpen: false`) is covered by the pick's skip list in code,
-  but by no test of its own.
 - A `you` that comes before any snapshot has no leader handle, so the strip says "Outbid" alone (`home.mOutbid`).
+- The probe's IntersectionObserver path is not unit-tested (jsdom has none: every mounted probe counts as near); the
+  e2e runs exercise it in Chromium.
 
 ## Deviations from the design
 - "Don't show on Home" is under Get started (D12).
@@ -114,5 +142,10 @@ Each was broken once (the test failed), then restored.
 None. There are no new reads.
 
 ## Follow-ups
+- L2: hold the live step at 0:00 while the socket speaks, until its end, in `my-drops/use-overdue.ts` (My drops too).
+- L3: the row's overdue-at-read worked out during render (no one-frame Bid back).
+- L6: dim the strip and foot while the clock is stale; a paused pill.
+- D3, D4, D10, D11: Next up's 16 px padding, a free-standing picture, the small card's size, the clock size (F77's
+  shared CardBox, Stage, SmallCard).
 - `home-ui.ts`'s `checklistFolded` is unused since V3's card has no fold. The store can go with its test lines.
 - The kit's `MiniDropCard` is no longer used by Home (My drops doesn't use it either). Remove it if nothing else does.
