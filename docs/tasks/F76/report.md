@@ -92,6 +92,26 @@ Notes: the park moved to 12 s (both spec and quality noted that 10 s left no mar
 | 4 (`pnpm verify` green; the smoke) | smoke MET (40/43, 3 skipped for admin tokens); verify: see Automated gate (final) | |
 | 7, 8 (F12i minors, the log) | MET | see Tests proven |
 
+## Smoke step 23 (the PM's addition, BACKLOG 016bd3f5)
+- **Main's red:** the F49 step's selector `[data-digits]:not([data-unit] > [data-digits])` also caught F80's Next up start
+  countdown for a joined drop starting soon (`data-card="next-waiting"`), which rightly runs offline ("0:27" → "0:25").
+  The selector now leaves that card's digits out; every live clock (the big and short Home cards, Next up's live clock,
+  Your drops, the Drops tab's cards) is still in it.
+- **A real gap found behind it:** V3's big Home card dimmed its clock when cut off but had no `data-stale` marker, unlike
+  every other live clock, so the step's "every live clock frozen and marked" check failed (run 2, after the merge). Fixed
+  in `home-card.tsx` (one attribute, no visual change).
+- **The step still goes red when it should:** a clock that keeps running fails its `toEqual(frozen)` (main's red, with
+  the start countdown in the selector), and a live clock that isn't marked fails its `[data-stale]` count (run 2's red).
+  Run 3: "3 live clock(s) frozen and dimmed under the offline banner, running again online" on `/` and `/drops/`.
+
+## Files outside the spec's `owns`
+- `apps/miniapp/src/features/live/use-bid.ts`: the bid's 201 writes the balance through the live store (D13, the 290 kB
+  gate). The money reviewer read this diff on its own: PASS (the server's `balanceAfterSantim` only, no optimistic
+  balance, the button lock and the one key per tap unchanged; ordering against a `you` and a wallet read as on main).
+- `apps/miniapp/src/features/home/home-card.tsx`: the big card's clock gets `data-stale` like its siblings (smoke step 23).
+- `apps/miniapp/src/lib/user-numbers.ts`, `lib/live.tsx`, `lib/refetch.ts`, `e2e/connection-room.spec.ts`,
+  `e2e/live-backend.smoke.ts` and tests: see plan.md's Files.
+
 ## Gaps
 - `live-room` `live-joined-toast-en` flaked once under 7 parallel workers (passed on retry; 12/12 alone).
 - The smoke's 3 admin-token steps skipped (no `SMOKE_ADMIN_TOKENS`); none of them is a live-socket step.
