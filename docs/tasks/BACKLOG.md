@@ -473,6 +473,17 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
+### From V3 (F77–F84, 5 Dec 2026)
+- [ ] **F76 (it owns the live smoke run): smoke step 23 is red on main 576c31ce.** The step is F49's live cards going
+  offline, `e2e/live-backend.smoke.ts:1692`.
+  - What fails: on the signed-in Home, one `[data-digits]` keeps running with the socket cut. On main it went
+    "0:27" → "0:25" in 2 s.
+  - Likely cause: the step's selector `[data-digits]:not([data-unit] > [data-digits])` also catches F80's Next up
+    StartClock, a start countdown that rightly runs offline.
+  - Fix: tighten the selector or mark StartClock, and prove a real live card still freezes.
+  - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
+  - Found by F83 (reproduced on main in a scratch worktree).
+
 ### From F75 and F75b (API calls at 10,000 players, 5 Dec 2026)
 - [ ] F75's own follow-ups (its `report.md`): L3, Q3, M3 (phase 2), the phase-2 wallet read in the room, the live log
   noting page changes.
