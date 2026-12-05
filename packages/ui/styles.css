@@ -103,6 +103,8 @@
   --color-avatar-3-fg: var(--c-avatar-3-fg);
   --color-avatar-4: var(--c-avatar-4);
   --color-avatar-4-fg: var(--c-avatar-4-fg);
+  --color-mint-soft: var(--c-mint-soft);
+  --color-mint-soft-line: var(--c-mint-soft-line);
 
   /* Type: the handoff's scale. Amharic line-heights follow tokens.css's [lang] blocks. */
   --text-clock-live: var(--t-clock-live);
@@ -148,16 +150,19 @@
   --radius-lg: var(--r-lg);
   --radius-sheet: var(--r-sheet);
   --radius-pill: var(--r-pill);
+  --radius-v3-card: var(--r-card-v3);
 
   /* Elevation. The 1 px and 2 px rings are inset shadows, so they stack with an elevation. */
   --shadow-1: var(--e-1);
   --shadow-card: var(--e-card);
   --shadow-float: var(--e-float);
   --shadow-sheet: var(--e-sheet);
+  --shadow-card-v3: var(--e-card-v3);
   --inset-shadow-ring-1: var(--ring-1);
   --inset-shadow-ring-focus: var(--ring-focus);
   --inset-shadow-ring-error: var(--ring-error);
   --inset-shadow-ring-field: var(--ring-field);
+  --inset-shadow-ring-soft: var(--ring-soft);
 
   /* Spacing and sizes, beside Tailwind's numeric scale (`p-4` stays 16 px). */
   --spacing-s-1: var(--s-1);
@@ -210,4 +215,21 @@
       0 0 0 2px var(--c-white),
       var(--tw-shadow, 0 0 #0000);
   }
+}
+
+/* V3 (FRONTEND §1; F77): the mint glow behind a card's picture, and the mint marker under a headline's key words (a mint
+   band behind the lower half of the text, kept on each line of a wrapped phrase). */
+@utility glow-mint {
+  background-image: var(--glow-mint);
+}
+@utility hl-mint {
+  background-image: linear-gradient(
+    to bottom,
+    transparent 55%,
+    var(--c-mint) 55%,
+    var(--c-mint) 92%,
+    transparent 92%
+  );
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }

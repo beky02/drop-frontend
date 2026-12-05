@@ -341,6 +341,36 @@ describe("AppShell (F24b)", () => {
     expect(after).not.toBe(before);
   });
 
+  it("V3's guest Home (F77 D6): the language chip and Sign in, no bell, no chip, no bottom nav", async () => {
+    await open("/", { bridge: createTelebirrBridge(undefined) });
+    await screen.findByRole("link", { name: "Sign in" });
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/welcome/");
+    const chip = screen.getByRole("button", { name: "Language, አማ" });
+    expect(chip.querySelector('[lang="am"]')).toHaveTextContent("አማ");
+    expect(screen.queryByRole("link", { name: /^Notifications/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Wallet/ })).toBeNull();
+    expect(nav()).toHaveLength(0);
+    expect(screen.getByText("the page").parentElement!.className).not.toContain(BOTTOM_NAV_SPACE);
+  });
+
+  it("the guest's language chip switches the app to Amharic, on the device only (no session to save it with)", async () => {
+    await open("/", { bridge: createTelebirrBridge(undefined) });
+    (await screen.findByRole("button", { name: "Language, አማ" })).click();
+    expect(await screen.findByRole("button", { name: "ቋንቋ, EN" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ይግቡ" })).toBeInTheDocument();
+  });
+
+  it("signed out on another tab keeps today's header and the nav; signed in on Home, the nav and no guest chip", async () => {
+    const drops = await open("/drops/", { bridge: createTelebirrBridge(undefined) });
+    expect(nav()).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    drops.view.unmount();
+    await open("/");
+    expect(nav()).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Language/ })).toBeNull();
+  });
+
   it("the tab routes' page is padded clear of the floating nav; other routes are not", async () => {
     const tabbed = await open("/winners/");
     expect(screen.getByText("the page").parentElement!.className).toContain(BOTTOM_NAV_SPACE);

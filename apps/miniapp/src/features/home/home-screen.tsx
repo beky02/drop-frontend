@@ -1,156 +1,65 @@
 "use client";
 
-// V2 Home (B1; the boards V2Home and V2HomeFirst; F26a), inside the shell's AppHeader and BottomNav: Get started on a
-// first visit, Your drops, the stories, Live now and Starting soon as DropCards (the lobby view only, design-spec
-// §2.7), and the latest winners. Every amount from the API; the live clocks through the cards' slots (at most 10 drops
-// followed). A failed winners or Your drops read hides only that section; a failed list read is the G-state with its
-// retry, announced politely (F04 A8).
-import { dropsQuery, toProblem, type Schemas } from "@drop/api";
+// Home (V3, docs/drop-handoff-v3/; F77), inside the shell's header (and, signed in, its BottomNav):
+// - a guest gets V3's guest Home (guest-home.tsx): the hero's slot (F78), Sign up free, "Live & coming up", the winners,
+//   the final card and the footer;
+// - a signed-in player keeps Get started and Your drops until F80, then "Starting soon" with V3's cards and the winners.
+// Every amount from the API (rule 3); the live clocks through the cards' slots (at most 10 drops followed). A failed
+// winners or Your drops read hides only that section; a failed list read is the G-state with its retry, announced
+// politely (F04 A8). The same reads as before (F77 AC3): the two public lists, the winners, and signed in `/me`,
+// `/me/drops` and the wallet (the shell's).
+import { dropsQuery } from "@drop/api";
 import { useT } from "@drop/i18n";
-import { States } from "@drop/ui";
-import { Banner, Button, EmptyState, Skeleton } from "@drop/ui/kit";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { useId } from "react";
-import { GenericError } from "../../components/generic-error";
+import { Banner, Skeleton } from "@drop/ui/kit";
+import { useQuery } from "@tanstack/react-query";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
-import { DropListCard } from "../drops/drop-card";
-import { stillToPlay } from "../drops/ended-statuses";
-import { listSettled } from "../drops/live-clock";
 import { LiveSlotsProvider } from "../drops/live-slots";
 import { useJoined, useSelectJoined } from "../drops/use-joined";
+import { HomeDropList, type DropList } from "./drop-list";
 import { GetStarted, useShowsGetStarted } from "./get-started";
+import { GuestHome } from "./guest-home";
 import type { HomeDeps } from "./home-data";
-import { SectionHeader } from "./section-header";
-import { StoriesRow } from "./stories-row";
-import { useSlow } from "./use-slow";
 import { WinnersStrip } from "./winners-strip";
 import { YourDrops } from "./your-drops";
-
-/** Upcoming cards on Home before "See all N drops" (the board's two; Drops lists them all). */
-export const HOME_UPCOMING = 2;
-
-type List = UseQueryResult<{ items: Schemas["DropSummary"][] }>;
 
 /** A public list (token-less, B31) with "joined" put back from the user's own read (F64). */
 function useList(
   tab: "live" | "upcoming",
   select: ReturnType<typeof useSelectJoined>,
   { api = appApi, session = appSession }: HomeDeps,
-): List {
+): DropList {
   const { settled } = useSettledSession(session);
   return useQuery({ ...dropsQuery(api, tab), enabled: settled, select });
 }
 
-function Lists({
+/** The signed-in Home until F80: Get started (first visit), Your drops, Starting soon, the winners. */
+function SignedInHome({
   live,
   upcoming,
   joinedPending,
+  deps,
 }: {
-  live: List;
-  upcoming: List;
-  /** "Joined" is still unknown for a signed-in user: the cards wait (no Join on a drop the user is in). */
+  live: DropList;
+  upcoming: DropList;
   joinedPending: boolean;
+  deps: HomeDeps;
 }) {
   const t = useT("home");
-  const drops = useT("drops");
-  const states = useT("states");
-  const liveId = useId();
-  const soonId = useId();
-  const pending = live.isPending || upcoming.isPending || joinedPending;
-  const slow = useSlow(pending && !live.isError && !upcoming.isError);
-  // A failed refetch keeps the loaded list (the offline banner says why): the G-state only without a list (review Q7).
-  const failed =
-    live.isError && live.data === undefined
-      ? live
-      : upcoming.isError && upcoming.data === undefined
-        ? upcoming
-        : null;
-
-  if (failed) {
-    const retry = () => {
-      void live.refetch();
-      void upcoming.refetch();
-    };
-    const busy = live.isFetching || upcoming.isFetching;
-    return (
-      <div className="mt-s-9">
-        {toProblem(failed.error).code === "NETWORK" ? (
-          <States state="offline" onRetry={retry} retryBusy={busy} />
-        ) : (
-          <GenericError onRetry={retry} busy={busy} />
-        )}
-      </div>
-    );
-  }
-  if (pending) {
-    return (
-      <div className="mt-s-9 flex flex-col gap-s-7" aria-busy="true">
-        {/* Above the cards, where it is seen (review D3). */}
-        {slow ? (
-          <p className="text-center text-body-s text-text-3">{states("loadingSlow")}</p>
-        ) : null}
-        <Skeleton variant="card" count={2} />
-      </div>
-    );
-  }
-  // An ended drop's row (an event's status in the cache) is no card (F75b).
-  const liveDrops = live.data!.items.filter(stillToPlay);
-  const soonDrops = upcoming.data!.items.filter(stillToPlay);
-  if (liveDrops.length === 0 && soonDrops.length === 0) {
-    return (
-      <div className="mt-s-9">
-        <EmptyState title={drops("endTitle")} body={drops("endSub")} />
-      </div>
-    );
-  }
+  const firstVisit = useShowsGetStarted(deps);
   return (
     <>
-      {liveDrops.length > 0 ? (
-        <section aria-labelledby={liveId} className="mt-s-9">
-          <SectionHeader
-            id={liveId}
-            title={t("liveNow")}
-            count={liveDrops.length}
-            tone="live"
-            seeAllHref="/drops/"
-          />
-          <ul className="mt-s-5 flex flex-col gap-s-7">
-            {liveDrops.map((drop, i) => (
-              <li key={drop.id} className="empty:hidden">
-                <DropListCard drop={drop} priority={i === 0} listSettled={listSettled(live)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {soonDrops.length > 0 ? (
-        <section aria-labelledby={soonId} className="mt-s-10">
-          <SectionHeader
-            id={soonId}
-            title={t("soon")}
-            count={soonDrops.length}
-            seeAllHref="/drops/"
-          />
-          <ul className="mt-s-5 flex flex-col gap-s-7">
-            {soonDrops.slice(0, HOME_UPCOMING).map((drop, i) => (
-              <li key={drop.id} className="empty:hidden">
-                <DropListCard
-                  drop={drop}
-                  priority={liveDrops.length === 0 && i === 0}
-                  listSettled={listSettled(upcoming)}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      <div className="mt-s-7">
-        <Button variant="secondary" href="/drops/">
-          {t("allDrops", { count: liveDrops.length + soonDrops.length })}
-        </Button>
-      </div>
+      {firstVisit ? <GetStarted {...deps} /> : null}
+      <YourDrops {...deps} />
+      <HomeDropList
+        title={t("soon")}
+        live={live}
+        upcoming={upcoming}
+        joinedPending={joinedPending}
+        guest={false}
+      />
+      <WinnersStrip {...deps} />
     </>
   );
 }
@@ -159,11 +68,11 @@ export function HomeScreen(deps: HomeDeps) {
   const common = useT("common");
   const states = useT("states");
   const online = useOnline();
+  const { settled, signedIn } = useSettledSession(deps.session ?? appSession);
   const joined = useJoined({ api: deps.api ?? appApi, session: deps.session ?? appSession });
   const select = useSelectJoined(joined);
   const live = useList("live", select, deps);
   const upcoming = useList("upcoming", select, deps);
-  const firstVisit = useShowsGetStarted(deps);
   return (
     <LiveSlotsProvider>
       <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7">
@@ -176,13 +85,21 @@ export function HomeScreen(deps: HomeDeps) {
         {online || (live.data === undefined && upcoming.data === undefined) ? null : (
           <Banner tone="offline" text={states("offTitle")} />
         )}
-        {firstVisit ? <GetStarted {...deps} /> : null}
-        <YourDrops {...deps} />
-        <div className="mt-s-7">
-          <StoriesRow />
-        </div>
-        <Lists live={live} upcoming={upcoming} joinedPending={joined.pending} />
-        <WinnersStrip {...deps} />
+        {!settled ? (
+          // The session is still starting: nothing is read yet (an anonymous answer would lack "joined").
+          <div className="mt-s-9 flex flex-col gap-s-7" aria-busy="true">
+            <Skeleton variant="card" count={2} />
+          </div>
+        ) : signedIn ? (
+          <SignedInHome
+            live={live}
+            upcoming={upcoming}
+            joinedPending={joined.pending}
+            deps={deps}
+          />
+        ) : (
+          <GuestHome live={live} upcoming={upcoming} deps={deps} />
+        )}
       </main>
     </LiveSlotsProvider>
   );

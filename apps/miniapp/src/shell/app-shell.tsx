@@ -1,10 +1,20 @@
 "use client";
 
-import { useT } from "@drop/i18n";
-import { AppHeader, BOTTOM_NAV_SPACE, BottomNav, ToastHost, type NavTab } from "@drop/ui/kit";
+import { useLocale, useT } from "@drop/i18n";
+import {
+  AppHeader,
+  BOTTOM_NAV_SPACE,
+  BottomNav,
+  ToastHost,
+  type GuestHeader,
+  type NavTab,
+} from "@drop/ui/kit";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { isBalanceLow, useCheapestOpenFee } from "../features/drops/cheapest-fee";
+import { signInHref } from "../features/home/sign-in-href";
+import { useChangeLocale } from "../features/locale/use-change-locale";
+import { useSettledSession } from "../lib/use-settled-session";
 import { useDevicePrefs } from "../state/device-prefs";
 import { useToasts } from "../state/toasts";
 import { ShellLink } from "./shell-link";
@@ -48,16 +58,24 @@ export function useShellTitle(): boolean {
  */
 export function AppShell({ children, ...deps }: { children: ReactNode } & ShellDeps) {
   const tab = tabFor(usePathname());
+  // V3's guest Home (F77 plan D6): no bottom nav, once the session has settled as anonymous (no flash while it starts).
+  const { settled, signedIn } = useSettledSession(deps.session);
+  const guestHome = tab === "home" && settled && !signedIn;
+  const nav = tab !== null && !guestHome;
   // The device's saved preferences, read once after mount: the exported HTML and the first render have the defaults.
   useEffect(() => useDevicePrefs.getState().hydrate(), []);
   return (
     <ShellTitle.Provider value={tab !== null && tab !== "home"}>
       <div className={tab ? "min-h-dvh bg-paper" : undefined}>
-        {tab ? <ShellHeader tab={tab} deps={deps} /> : null}
-        <div data-shell-page="" className={tab ? BOTTOM_NAV_SPACE : undefined}>
+        {guestHome ? (
+          <GuestShellHeader deps={deps} />
+        ) : tab ? (
+          <ShellHeader tab={tab} deps={deps} />
+        ) : null}
+        <div data-shell-page="" className={nav ? BOTTOM_NAV_SPACE : undefined}>
           {children}
         </div>
-        {tab ? (
+        {nav ? (
           <div data-shell="nav">
             <BottomNav active={tab} Link={ShellLink} />
           </div>
@@ -73,6 +91,31 @@ function ShellToasts() {
   const toasts = useToasts((state) => state.toasts);
   const dismiss = useToasts((state) => state.dismiss);
   return <ToastHost toasts={toasts} onDismiss={dismiss} />;
+}
+
+/**
+ * V3's guest header on Home (FRONTEND §2 item 1; F77): the logo, the language chip (to the other language; a guest's
+ * choice stays on the device, use-change-locale.ts) and Sign in (A1, F79's sheet once it merges). Only on Home, whose
+ * page loads the `home` lines it reads.
+ */
+function GuestShellHeader({ deps }: { deps: ShellDeps }) {
+  const home = useT("home");
+  const locale = useLocale();
+  const { changeLocale } = useChangeLocale(deps);
+  const other = locale === "am" ? "en" : "am";
+  const guest: GuestHeader = {
+    signInHref: signInHref(),
+    signInLabel: home("signIn"),
+    languageLabel: home("langL"),
+    languageShort: home("langShort"),
+    languageShortLang: other,
+    onLanguage: () => changeLocale(other),
+  };
+  return (
+    <div data-shell="header" className="sticky top-0 z-20">
+      <AppHeader guest={guest} Link={ShellLink} />
+    </div>
+  );
 }
 
 function ShellHeader({ tab, deps }: { tab: NavTab; deps: ShellDeps }) {

@@ -79,3 +79,45 @@ export const HelpIcon = /*#__PURE__*/ icon(
     <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" />
   </>,
 );
+// V3 Home (F77): the guest header's language chip, Sign up free, the links row, the players line, the final card.
+export const GlobeIcon = /*#__PURE__*/ icon(
+  "GlobeIcon",
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+  </>,
+);
+export const UserPlusIcon = /*#__PURE__*/ icon(
+  "UserPlusIcon",
+  <>
+    <circle cx="9" cy="8" r="4" />
+    <path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" />
+  </>,
+);
+export const PlayIcon = /*#__PURE__*/ icon("PlayIcon", <path d="M7 5v14l11-7z" />);
+export const UsersIcon = /*#__PURE__*/ icon(
+  "UsersIcon",
+  <>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" />
+  </>,
+);
+export const ArrowRightIcon = /*#__PURE__*/ icon(
+  "ArrowRightIcon",
+  <path d="M5 12h14M13 6l6 6-6 6" />,
+);
+export const SparkleIcon = /*#__PURE__*/ icon(
+  "SparkleIcon",
+  <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.5 6.5l2 2M15.5 15.5l2 2M6.5 17.5l2-2M15.5 8.5l2-2" />,
+);
+export const KeyOffIcon = /*#__PURE__*/ icon(
+  "KeyOffIcon",
+  <>
+    <circle cx="8" cy="15" r="4" />
+    <path d="m11 12 9-9M16 7l3 3M3 3l18 18" />
+  </>,
+);
+export const ListIcon = /*#__PURE__*/ icon(
+  "ListIcon",
+  <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />,
+);

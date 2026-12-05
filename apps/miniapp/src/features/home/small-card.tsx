@@ -1,0 +1,44 @@
+"use client";
+
+// V3's small "Your drops" card (docs/drop-handoff-v3/FRONTEND.md §4 item 5; F77): the picture tile, the date line, the
+// name and "✓ You're in", for a drop the player joined. Built here; F80 places it in the signed-in Home's sideways row.
+import { useDateLine, useT } from "@drop/i18n";
+import { CheckIcon } from "@drop/ui";
+import { useId } from "react";
+import { ShellLink } from "../../shell/shell-link";
+import { CardBox, Stage, useServerMinute } from "./card-parts";
+
+export function SmallCard({
+  href,
+  name,
+  imageUrl,
+  startAt,
+}: {
+  /** The joined drop's next page (the waiting room, or the room once live). */
+  href: `/${string}`;
+  name: string;
+  imageUrl: string | null | undefined;
+  startAt: string;
+}) {
+  const home = useT("home");
+  const dateLine = useDateLine();
+  const nameId = useId();
+  const when = dateLine(startAt, useServerMinute(Date.parse(startAt)));
+  return (
+    <CardBox labelledBy={nameId} state="small" className="flex w-64 shrink-0 items-center gap-s-5">
+      <Stage imageUrl={imageUrl} priority={false} className="size-16 shrink-0 rounded-md" />
+      <div className="flex min-w-0 flex-col">
+        <span className="text-caption font-semibold text-text-3">{when}</span>
+        <h3 id={nameId} className="truncate text-v2-body font-bold text-text">
+          <ShellLink href={href} className="rounded-xs focus-ring after:absolute after:inset-0">
+            {name}
+          </ShellLink>
+        </h3>
+        <span className="inline-flex items-center gap-s-1 text-body-s font-bold text-green-text">
+          <CheckIcon className="size-4" />
+          {home("mIn")}
+        </span>
+      </div>
+    </CardBox>
+  );
+}

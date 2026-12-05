@@ -83,6 +83,27 @@ const daysBetween = (from: CalendarDate, to: CalendarDate) =>
   );
 
 /**
+ * A drop's day alone, for V3's row-card tag (docs/drop-handoff-v3/FRONTEND.md §5.2; F77): the date line's word (Today,
+ * Tomorrow, Yesterday), the short weekday within the week ahead ("Sat", "ቅዳሜ"), else the day ("Nov 21"). In Addis
+ * time; `nowMs` is the server-offset clock's now, as for {@link useDateLine}.
+ */
+export function useDayWord(): (iso: string, nowMs: number) => string {
+  const formatter = useFormatter();
+  const t = useTranslations("common");
+  return useCallback(
+    (iso: string, nowMs: number) => {
+      const at = new Date(iso);
+      const diff = daysBetween(calendarDay(nowMs), calendarDay(at.getTime()));
+      if (diff === 0) return t("dateToday");
+      if (diff === 1) return t("dateTomorrow");
+      if (diff === -1) return t("dateYesterday");
+      return formatter.dateTime(at, diff > 1 && diff < 7 ? DATE_FORMATS.weekday : DATE_FORMATS.day);
+    },
+    [formatter, t],
+  );
+}
+
+/**
  * The date line (05-design-system §7.8, F24a): a relative word (Today, Tomorrow, Yesterday) or the date, then the
  * 12-hour time, all in Addis time: `dateLine(drop.startAt, nowMs)` → "Tomorrow, 7:30 PM" / "ነገ 7:30 ከሰዓት";
  * `{ ethiopian: true }` adds "· Hidar 17, 2019 E.C." / "· ኅዳር 17 ቀን 2019 ዓ.ም.". `nowMs` is the server-offset

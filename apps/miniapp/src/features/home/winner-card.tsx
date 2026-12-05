@@ -1,9 +1,11 @@
 "use client";
 
-// A winner on Home's strip (the boards' V2Home, F26a): the prize's photo, the product, what it was worth when the
-// API says, and the winner — Avatar, handle, the phone mask only if they opted in (else "Verified · number hidden",
-// design-spec §2.12) and what they spent ("Won for ETB 38", the words read, the board's crown pill shown). The
-// Delivered pill over the photo when the server says so (0.13.30, F50).
+// A winner on Home's "They tapped last" (V3, docs/drop-handoff-v3/FRONTEND.md §2 item 8; F77; V2Home before): the
+// prize's photo on its stage with the mint glow, the product, what it was worth when the API says, and the winner —
+// Avatar, handle, the phone mask only if they opted in (else "Verified · number hidden", design-spec §2.12) and what
+// they spent ("Won for ETB 38", the words read, the board's crown pill shown). The Delivered pill over the photo when
+// the server says so (0.13.30, F50); never V3's "Delivery booked", which the contract doesn't give (privacy, request
+// 022 B; plan D2). The one card style (FRONTEND §1).
 import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { Avatar, MaskedPhone, safePhoto } from "@drop/ui/kit";
@@ -39,9 +41,10 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
   return (
     <ShellLink
       href={href}
-      className="relative flex w-64 shrink-0 flex-col overflow-hidden rounded-lg bg-white text-text shadow-card focus-ring"
+      className="relative flex w-64 shrink-0 flex-col overflow-hidden rounded-v3-card bg-white text-text shadow-card-v3 inset-shadow-ring-1 focus-ring"
     >
       <span className="relative block h-33 bg-stage">
+        <span aria-hidden="true" className="absolute inset-0 glow-mint" />
         {photo ? (
           <Image
             src={photo}
