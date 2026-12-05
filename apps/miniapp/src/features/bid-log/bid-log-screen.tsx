@@ -5,6 +5,8 @@
 // 403 NOT_REGISTERED show the join, never a partial log (F31 AC 2). The winning bid is the green card with its end note;
 // prices from the drop's ladder, masks only as the API sends them.
 import {
+  FINAL_DROP_STATUSES,
+  FINAL_GC_MS,
   bidPagesQuery,
   dropMeQuery,
   dropQuery,
@@ -28,7 +30,7 @@ import {
   UserIcon,
   safePhoto,
 } from "@drop/ui/kit";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
@@ -129,14 +131,24 @@ const inApp = (href: string | null, fallback: `/${string}`): `/${string}` =>
 function BidLog({ dropId, code, api, session }: { dropId: string; code: string | null } & Deps) {
   const t = useT("bidLog");
   const { settled, signedIn } = useSettledSession(session);
-  const drop = useQuery({ ...dropQuery(api, dropId), enabled: settled });
-  // The winner and the totals only (no `mine`, no refund): the shared, token-less answer (B31; F64 D1). "(you)" comes
-  // from the user's own `GET /drops/{id}/me` below.
-  const result = useQuery({ ...resultQuery(api, dropId, false), enabled: settled });
+  const queryClient = useQueryClient();
+  // An ended drop's log, the user's receipts in it and the drop itself are read once and kept an hour (F75 R8); until
+  // the drop answers (usually at once: by-code seeds it, the result screen holds it), today's lifetimes.
+  const drop = useQuery({ ...dropQuery(api, dropId), enabled: settled, gcTime: FINAL_GC_MS });
+  const final = drop.data !== undefined && FINAL_DROP_STATUSES.has(drop.data.status);
+  // The winner and the totals only (no `mine`, no refund): the shared, token-less answer (B31; F64 D1), or the result
+  // screen's own answer when it has one ("See all bids": no second read, F75 D6). "(you)" comes from the user's own
+  // `GET /drops/{id}/me` below.
+  const theirs =
+    signedIn && queryClient.getQueryData(resultQuery(api, dropId, true).queryKey) != null;
+  const result = useQuery({ ...resultQuery(api, dropId, theirs), enabled: settled });
   // "(you)": the user's own seqs, the server's receipts (`MyDropState.bids`, 0.13.31; F51), never a guess by handle; an
   // API before 0.13.31 sends none, so no row says it.
-  const mine = useQuery({ ...dropMeQuery(api, dropId), enabled: settled && signedIn });
-  const log = useInfiniteQuery({ ...bidPagesQuery(api, dropId, signedIn), enabled: settled });
+  const mine = useQuery({ ...dropMeQuery(api, dropId, final), enabled: settled && signedIn });
+  const log = useInfiniteQuery({
+    ...bidPagesQuery(api, dropId, signedIn, final),
+    enabled: settled,
+  });
   const back = inApp(
     dropHref("/drop/result", { id: dropId, code: drop.data?.code ?? code }), // the page's code until the read (F41 L1)
     "/drops/",

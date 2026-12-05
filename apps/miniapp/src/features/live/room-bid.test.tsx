@@ -20,7 +20,7 @@ import { YOU_WAIT_MS } from "../../lib/live";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { useShellAccount } from "../../shell/use-shell-data";
 import type { Session } from "../../lib/session";
-import { LiveRoute } from "./room-screen";
+import { CLOSE_SPREAD_MS, LiveRoute } from "./room-screen";
 import { BID_SETTLE_MS, BID_TOAST_MS } from "./use-bid";
 
 const navigation = vi.hoisted(() => {
@@ -286,7 +286,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(screen.getByRole("link", { name: /Wallet ETB 75/ })).toBeInTheDocument();
     });
 
-    it("a screen opened within the you's wait after a 201 reads the wallet: the balance after the bid, never the cached one (review M1)", async () => {
+    it("a screen opened within the you's wait after a 201 shows the balance after the bid, written from the 201 (F75 R1), never the cached one and never read (review M1)", async () => {
       let page: "room" | "chip" = "room";
       // No `you` with the sub: REST's wallet, read as the room opened, is fresh and not marked stale when the bid goes.
       const room = await open({
@@ -324,7 +324,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       room.remount();
       await run(YOU_WAIT_MS * 0.3);
       expect(room.mock.log.slice(from).filter((entry) => entry.op === "GET /wallet")).toHaveLength(
-        1,
+        0,
       );
       expect(screen.getByText("chip 7500")).toBeInTheDocument();
     });
@@ -408,6 +408,76 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(bar()).not.toHaveAttribute("data-state", "sending");
   });
 
+  it("F75 D4: after the 201's own you came, a later resubscribe whose snapshot and you take 1.5 s reads nothing (review L1)", async () => {
+    const room = await open();
+    await run(3_000);
+    await tap();
+    await run(0);
+    act(() => {
+      fake.push(story.bid(3412, AT + 6));
+      fake.push(
+        story.you(3412, AT + 6, { ...C5, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+      );
+    });
+    await run(YOU_WAIT_MS + 100);
+    const from = room.mock.log.length;
+    // A gap or a return: the room asks again, and the server's answer is slow (3G, a busy server).
+    fake.play({
+      name: "a slow resync",
+      dropId: DROP,
+      subReplies: [
+        {
+          delayMs: 1_500,
+          messages: [
+            story.snapshot(3412, AT + 8),
+            story.you(3412, AT + 8, { ...C5, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+          ],
+        },
+      ],
+      steps: [],
+    });
+    act(() => room.live.getClient().resync(DROP));
+    await run(3_000);
+    expect(
+      room.mock.log
+        .slice(from)
+        .map((entry) => entry.op)
+        .filter((op) => op === "GET /wallet" || op === "GET /drops/{dropId}/me"),
+    ).toEqual([]);
+  });
+
+  it("F75 D4: a bid too late reads nothing: the drop is over, nothing of the user's moved", async () => {
+    const room = await open();
+    await run(3_000);
+    const userReads = (from: number) =>
+      room.mock.log
+        .slice(from)
+        .map((entry) => entry.op)
+        .filter((op) => op === "GET /wallet" || op === "GET /drops/{dropId}/me");
+    const from = room.mock.log.length;
+    room.use("bid:TOO_LATE", { lateByMs: 400, once: true });
+    await tap();
+    await run(YOU_WAIT_MS + 500);
+    expect(userReads(from)).toEqual([]);
+    expect(text(bar())).toBe("Drop ended");
+  });
+
+  it("F75 D4: a refused bid (the fee moved) reads the user's state once (REST's answer; a held \`you\` still wins on the bar, as on main, review L3)", async () => {
+    const room = await open();
+    await run(3_000);
+    const from = room.mock.log.length;
+    room.use("bid:FEE_CHANGED", { once: true });
+    await tap();
+    await run(YOU_WAIT_MS + 500);
+    expect(
+      room.mock.log
+        .slice(from)
+        .map((entry) => entry.op)
+        .filter((op) => op === "GET /wallet" || op === "GET /drops/{dropId}/me")
+        .sort(),
+    ).toEqual(["GET /drops/{dropId}/me", "GET /wallet"]);
+  });
+
   it("TOO_LATE: 'Too late.' with the seconds from lateByMs, ended, and the result waits for the toast (AC 2)", async () => {
     const room = await open();
     room.use("bid:TOO_LATE", { lateByMs: 1210, once: true });
@@ -424,6 +494,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     await run(1_000);
     expect(navigation.replace).not.toHaveBeenCalled(); // C8's toast is read first (B8)
     await run(3_100);
+    await run(CLOSE_SPREAD_MS); // then the room's own delay after a close (F75 D1)
     expect(navigation.replace).toHaveBeenCalledWith(
       expect.stringMatching(/^\/drop\/result\/\?code=/),
     );
@@ -620,6 +691,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       await run(7_000);
       expect(navigation.replace).not.toHaveBeenCalled(); // the money toast is read first (8 s, A3)
       await run(1_100);
+      await run(CLOSE_SPREAD_MS); // then the room's own delay after a close (F75 D1)
       expect(navigation.replace).toHaveBeenCalledWith(
         expect.stringMatching(/^\/drop\/result\/\?code=/),
       );
@@ -763,6 +835,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
         // The limit states show only with safer play on (phase 1 hides them, O20).
         if (code === "LIMIT_REACHED_DAILY") mock.db.config.flags.saferPlay = true;
         const room = await open({ you: null, mock });
+        await run(YOU_WAIT_MS + 50); // no `you`: REST is due after the wait (F75 D4)
         expect(text(bar())).toBe("Bid back · ETB 10");
         change(room.mock); // changed on the server since the room read it
         room.use(`bid:${code}`, { once: true });

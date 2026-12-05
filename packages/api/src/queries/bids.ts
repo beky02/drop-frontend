@@ -2,6 +2,7 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "../client";
 import { unwrap } from "../problem";
+import { FINAL_GC_MS } from "./drops";
 import type { QueryPart } from "./keys";
 
 const keys = {
@@ -31,13 +32,16 @@ export const BID_LOG_PAGE = 50;
 /**
  * G5's bid log (`GET /drops/{dropId}/bids`, F31a): newest first (`order=desc`), {@link BID_LOG_PAGE} a page; the next
  * page is the bids before the oldest shown (`beforeSeq`, exclusive). A page shorter than the limit ends the log. Signed
- * in it sends the token (a running drop's log is its players'); signed out it reads without one.
+ * in it sends the token (a running drop's log is its players'); signed out it reads without one. `final`: the drop has
+ * ended (F75 R8).
  */
-export function bidPagesQuery(api: ApiClient, id: string, signedIn: boolean) {
+export function bidPagesQuery(api: ApiClient, id: string, signedIn: boolean, final = false) {
   return infiniteQueryOptions({
     queryKey: keys.bidPages(id, signedIn),
-    // The shared 10 s (F57): other players' bids grow a running drop's log; the user's own bid marks it stale.
-    staleTime: BID_LOG_STALE_MS,
+    // The shared 10 s (F57): other players' bids grow a running drop's log; the user's own bid marks it stale. An ended
+    // drop's log never changes: read once, kept (F75 R8).
+    staleTime: final ? Infinity : BID_LOG_STALE_MS,
+    ...(final ? { gcTime: FINAL_GC_MS } : {}),
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam, signal }) =>
       unwrap(
@@ -67,6 +71,8 @@ export function latestBidsQuery(api: ApiClient, id: string, limit = 3) {
   return queryOptions({
     queryKey: keys.latestBids(id, limit),
     staleTime: Infinity,
+    // Kept (F75 R8): an ended drop's last bids never change.
+    gcTime: FINAL_GC_MS,
     queryFn: ({ signal }) =>
       unwrap(
         api.GET("/drops/{dropId}/bids", {

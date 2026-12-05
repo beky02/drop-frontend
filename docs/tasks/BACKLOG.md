@@ -473,6 +473,14 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
 ### From F75 and F75b (API calls at 10,000 players, 5 Dec 2026)
+- [ ] F75's own follow-ups (its `report.md`): L3, Q3, M3 (phase 2), the phase-2 wallet read in the room, the live log
+  noting page changes.
+- [ ] **Flake, repeated:** `e2e/live-room.spec.ts` live-joined-toast (am on 4 Dec, en on 5 Dec): after a join while live
+  the URL briefly shows `sheet=join` (the F28a L3 join-while-live race). Triage, and fix if it's the app.
+- [ ] Watch: `connection-room.spec` lost all its reconnect scenarios once in F75's full run (the fake live server stopped
+  taking reconnects under load); 38/38 alone. If it repeats, triage the fake server under load.
+- [ ] Not re-reviewed: F75b's and F75's review fixes, F75's list-row patch and its move into the lazy chunk (for the next
+  combined re-review).
 - [ ] **The next staging live-log run** (drop-backend B30a, merged 9fa69b2): a quiet machine (no test runs on it) and,
   if possible, a tester on a second network. A phone can't read the console, so phones need a way to hand the log over
   first (an idea, not planned). Keep the 3 s stale window (TDD §9) as it is: no evidence yet that it's too tight (the

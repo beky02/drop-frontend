@@ -5,6 +5,7 @@ import { MOCK_BASE_URL } from "../constants";
 import { FIXTURE_IDS } from "../mocks/fixtures";
 import { setupMockServer } from "../mocks/node";
 import * as bids from "./bids";
+import { FINAL_GC_MS } from "./drops";
 import { describeQueries } from "./test-kit";
 
 describeQueries("bids", bids, {
@@ -17,6 +18,16 @@ describe("latestBidsQuery (F29a: How it was won)", () => {
   beforeAll(() => mock.listen());
   afterEach(() => mock.reset());
   afterAll(() => mock.close());
+
+  it("F75 R8: final data: an ended drop's last bids and its log are read once and kept an hour; a running drop's log lives 10 s", () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
+    const latest = bids.latestBidsQuery(api, FIXTURE_IDS.lost);
+    expect([latest.staleTime, latest.gcTime]).toEqual([Infinity, FINAL_GC_MS]);
+    const ended = bids.bidPagesQuery(api, FIXTURE_IDS.lost, true, true);
+    expect([ended.staleTime, ended.gcTime]).toEqual([Infinity, FINAL_GC_MS]);
+    const running = bids.bidPagesQuery(api, FIXTURE_IDS.lost, true);
+    expect([running.staleTime, running.gcTime]).toEqual([bids.BID_LOG_STALE_MS, undefined]);
+  });
 
   it("the drop's newest three bids, newest first (`order=desc&limit=3`), without a token", async () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });

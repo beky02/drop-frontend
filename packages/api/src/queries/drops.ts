@@ -58,11 +58,13 @@ export const DROPS_STALE_MS = 60_000;
 export const DROP_STALE_MS = DROPS_STALE_MS;
 
 /**
- * The statuses a drop never leaves (the contract's DropStatus): its read stays fresh for good. AWARDED isn't one: it
- * still moves to FULFILLED or FORFEITED. POSTPONED is the old funding gate's final stop (0.13.34). CLOSED isn't one
- * either: reserved, it would be an ended drop whose result is still coming (review C2).
+ * The statuses of a drop that has ended (F75 R8, the PM's cache policy of 5 Dec 2026: final data is read once per app
+ * session): its read stays fresh for good. AWARDED is one now (it still moves to FULFILLED or FORFEITED, which the
+ * claim's own screens read; was review C2). POSTPONED is the old funding gate's final stop (0.13.34). CLOSED isn't one:
+ * reserved, it would be an ended drop whose result is still coming (review C2).
  */
 export const FINAL_DROP_STATUSES: ReadonlySet<components["schemas"]["DropStatus"]> = new Set([
+  "AWARDED",
   "NO_WINNER",
   "FULFILLED",
   "FORFEITED",
@@ -70,14 +72,35 @@ export const FINAL_DROP_STATUSES: ReadonlySet<components["schemas"]["DropStatus"
   "POSTPONED",
 ]);
 
+/**
+ * How long final data stays in memory after its last screen closed (F75 R8): an ended drop reopened within the hour reads
+ * nothing (TanStack's default is 5 min). For an ended drop's read, by-code, result, latest bids, bid log and drop/me.
+ */
+export const FINAL_GC_MS = 60 * 60_000;
+
 /** A drop read's lifetime: forever once final, else {@link DROP_STALE_MS}. */
 export const dropStaleTime = (query: {
   state: { data: Pick<components["schemas"]["DropDetail"], "status"> | undefined };
 }) =>
   query.state.data && FINAL_DROP_STATUSES.has(query.state.data.status) ? Infinity : DROP_STALE_MS;
 
-/** A result's lifetime: an ended result only changes when its prize is delivered or forfeited (its screen polls). */
+/**
+ * A result's lifetime while it can still change for its reader: the winner's own AWARDED result moves when the prize is
+ * claimed, delivered or forfeited (the claim's writes invalidate it).
+ */
 export const RESULT_STALE_MS = 30_000;
+
+/**
+ * A result read's lifetime (F75 D6: an ended drop is read once per session, at 10,000 players): forever, except the
+ * winner's own AWARDED result, and `null` (not over yet: the result screen asks again), each {@link RESULT_STALE_MS}.
+ */
+export const resultStaleTime = (query: {
+  state: { data: components["schemas"]["DropResult"] | null | undefined };
+}) => {
+  const data = query.state.data;
+  if (!data) return RESULT_STALE_MS;
+  return data.status === "AWARDED" && data.mine?.won === true ? RESULT_STALE_MS : Infinity;
+};
 
 /** The most pages one list is read to (200 drops): a server that keeps answering a cursor can't loop the app. */
 const MAX_DROP_PAGES = 10;
@@ -156,12 +179,13 @@ export function dropQuery(api: ApiClient, id: string) {
 /**
  * D1–D4's result (`GET /drops/{dropId}/result`): the status, the winner's handle, the total bids, the cancel reason and,
  * with `mine`, the caller's part (`mine`, `refundedSantim`): the token goes only where the screen shows it (a signed-in
- * result screen; F64), else the request never carries one (`asSpectator`) and gets the shared anonymous answer. Fresh for {@link RESULT_STALE_MS}.
+ * result screen; F64), else the request never carries one (`asSpectator`) and gets the shared anonymous answer. Fresh as {@link resultStaleTime} says.
  */
 export function resultQuery(api: ApiClient, id: string, mine: boolean) {
   return queryOptions({
     queryKey: keys.result(id, mine),
-    staleTime: RESULT_STALE_MS,
+    staleTime: resultStaleTime,
+    gcTime: FINAL_GC_MS, // a result is final data (F75 R8)
     // `null`: the drop isn't over, so there is no result yet (409 INVALID_STATE, contract 0.12.0). Every other
     // refusal stays an error.
     queryFn: ({ signal }) =>
@@ -209,6 +233,8 @@ export function dropByCodeQuery(
   return queryOptions({
     queryKey: keys.byCode(code),
     staleTime: Infinity,
+    // Kept (F75 R8): a code never moves, so a drop opened again by its code reads nothing.
+    gcTime: FINAL_GC_MS,
     queryFn: ({ signal }) => {
       // Paths are logged (0.13.7): only text that reads as a code leaves, in its normal form, whoever calls this
       // (review SEC2). Anything else is no drop, and nothing is sent.
