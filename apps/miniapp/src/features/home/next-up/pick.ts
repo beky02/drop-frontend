@@ -12,7 +12,6 @@ import type { Schemas } from "@drop/api";
 import type { You } from "@drop/live";
 import { cardAction } from "../../drops/drop-card-action";
 import { merged } from "../../drops/drops-filter";
-import { waitsOnWinner } from "../../me/smart-button";
 import { rowState } from "../your-drops";
 
 type Row = Schemas["MyDropRow"];
@@ -57,6 +56,13 @@ export interface NextUpInputs {
 }
 
 const isRunning = (status: Row["status"]) => status === "LIVE" || status === "PAUSED";
+
+/**
+ * A claim waiting on the winner (confirm the details, ask for a call back): Me's rule (`waitsOnWinner` in
+ * me/smart-button.ts), restated so this lazy chunk shares no module with `/me`'s first load (F77's chunking lesson).
+ */
+const waitsOnWinner = (status: PendingClaim["status"]) =>
+  status === "UNCLAIMED" || status === "UNREACHABLE";
 
 /** Whether `drop` starts within the window on the server's clock (at or past its start too, until it runs). */
 export const startsWithin = (drop: Pick<Drop, "startAt">, serverNowMs: number) =>

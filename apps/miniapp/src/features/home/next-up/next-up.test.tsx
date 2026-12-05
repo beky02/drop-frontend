@@ -11,6 +11,7 @@ import { PAGE_MESSAGES } from "../../../lib/page-messages";
 import { renderLiveRoom, serve } from "../../../test/live-room";
 import { HomeScreen } from "../home-screen";
 import "../get-started";
+import "./next-up"; // the lazy chunk, loaded before the fake timers run
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
