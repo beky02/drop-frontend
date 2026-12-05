@@ -1,9 +1,10 @@
-// F26a: Your drops — the server's state line per row (leading, outbid, in), each row to its room or waiting room,
-// and a section that hides when empty or when its read fails.
+// F26a, V3 F80: Your drops — F77's small cards (the picture, the date line, the name, "✓ You're in") for the joined drops
+// still to come, each to its waiting room, following nothing (a running drop is Next up's and Starting soon's), and a
+// section that hides when empty or when its read fails. `rowState` (My drops' state lines, Next up's outbid and leading) keeps its tests here.
 import { queryKeys, type Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openScreen } from "../../test/screen";
@@ -27,14 +28,17 @@ vi.mock("next/link", () => ({
   },
 }));
 
-// A live row's clock follows the drop on the live connection (live-cards.test.tsx covers it): here, not followed.
-vi.mock("../drops/live-clock", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../drops/live-clock")>()),
-  useFollowedDrop: () => ({
+// The small cards follow nothing (F80 plan D4): a follow would show here.
+const follow = vi.hoisted(() =>
+  vi.fn(() => ({
     ref: () => {},
     live: { remainingMs: () => null, lobby: null, snapshot: null, end: null },
     followed: false,
-  }),
+  })),
+);
+vi.mock("../drops/live-clock", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../drops/live-clock")>()),
+  useFollowedDrop: follow,
 }));
 
 const mock = setupMockServer();
@@ -145,30 +149,62 @@ describe("Your drops' state line follows the room's you over the row (review Q2)
   });
 });
 
-describe("Your drops (F26a)", () => {
-  it("an upcoming drop: You're in, to its waiting room; See all to My drops", async () => {
-    await openScreen((deps) => <YourDrops {...deps} />, {
-      mocked: true,
-      answer: answering([row({})]),
-    });
+describe("Your drops (F26a; V3 small cards, F80)", () => {
+  const cardOf = (section: HTMLElement, name: RegExp) =>
+    within(section).getByRole("article", { name });
+
+  it("an upcoming drop: its start, ✓ You're in, to its waiting room; See all to My drops", async () => {
+    await openScreen(
+      (deps) => (
+        <LiveSlotsProvider>
+          <YourDrops {...deps} />
+        </LiveSlotsProvider>
+      ),
+      { mocked: true, answer: answering([row({})]) },
+    );
     const section = await screen.findByRole("region", { name: "Your drops" });
-    const card = within(section).getByRole("link", { name: /LG 55/ });
+    const card = cardOf(section, /LG 55/);
+    expect(card).toHaveAttribute("data-card", "small");
     expect(card).toHaveTextContent("You're in");
-    expect(card).toHaveAttribute("href", "/drop/wait/?code=DR-3M8XA");
+    expect(card).not.toHaveTextContent("Live now");
+    expect(within(card).getByRole("link", { name: /LG 55/ })).toHaveAttribute(
+      "href",
+      "/drop/wait/?code=DR-3M8XA",
+    );
     expect(within(section).getByRole("link", { name: "See all" })).toHaveAttribute(
       "href",
       "/me/drops/",
     );
   });
 
-  it("outbid in a live drop: Outbid · bid back with the next bid's fee from the server, to the room", async () => {
+  it("a running drop is no small card: Next up and Starting soon carry it (the board; review S2, D2)", async () => {
+    follow.mockClear();
     const live = row({
+      dropId: FIXTURE_IDS.galaxy,
       status: "LIVE",
-      deadlineAt: new Date(Date.now() + 60_000).toISOString(), // its clock still running
-      mine: { bidsUsed: 2, nextFeeSantim: 500 }, // after 2 bids the ladder's next is ETB 5 (golden row 2)
+      deadlineAt: new Date(Date.now() + 60_000).toISOString(),
+      mine: { bidsUsed: 2, nextFeeSantim: 500 },
       leaderHandle: "Meron_19",
+      product: { ...row({}).product, name: "Galaxy A17" },
     });
     await openScreen(
+      (deps) => (
+        <LiveSlotsProvider>
+          <YourDrops {...deps} />
+        </LiveSlotsProvider>
+      ),
+      { mocked: true, answer: answering([live, row({})]) },
+    );
+    const section = await screen.findByRole("region", { name: "Your drops" });
+    expect(within(section).getAllByRole("article")).toHaveLength(1);
+    expect(cardOf(section, /LG 55/)).toHaveTextContent("You're in");
+    expect(within(section).queryByRole("article", { name: /Galaxy A17/ })).toBeNull();
+    expect(follow).not.toHaveBeenCalled();
+  });
+
+  it("only running drops: no section", async () => {
+    const live = row({ status: "LIVE", deadlineAt: new Date(Date.now() + 60_000).toISOString() });
+    const { client } = await openScreen(
       (deps) => (
         <LiveSlotsProvider>
           <YourDrops {...deps} />
@@ -176,61 +212,10 @@ describe("Your drops (F26a)", () => {
       ),
       { mocked: true, answer: answering([live]) },
     );
-    const section = await screen.findByRole("region", { name: "Your drops" });
-    const card = within(section).getByRole("link", { name: /LG 55/ });
-    // Exactly the line (not "ETB 50"): the state line is the card's last text. "ETB" and its amount are held together
-    // by a no-break space (U+00A0), so they never split over two lines (F26a D5).
-    expect(card.textContent).toMatch(/Outbid · bid back ETB\u00a05$/);
-    expect(card.getAttribute("href")).toMatch(/^\/drop\/live\//);
-  });
-
-  it("a live row past its deadlineAt (0.13.24): Drop ended · result coming, never Outbid · bid back", async () => {
-    const overdue = row({
-      status: "LIVE",
-      deadlineAt: new Date(Date.now() - 5_000).toISOString(),
-      mine: { bidsUsed: 2, nextFeeSantim: 500 }, // still set past the deadline: no bid is taken then
-      leaderHandle: "Meron_19",
-    });
-    await openScreen(
-      (deps) => (
-        <LiveSlotsProvider>
-          <YourDrops {...deps} />
-        </LiveSlotsProvider>
-      ),
-      { mocked: true, answer: answering([overdue]) },
+    await waitFor(() =>
+      expect(client.getQueryState(queryKeys.myDrops("active"))?.status).toBe("success"),
     );
-    const section = await screen.findByRole("region", { name: "Your drops" });
-    const card = within(section).getByRole("link", { name: /LG 55/ });
-    expect(card.textContent).toMatch(/Drop ended · result coming$/);
-    expect(card.textContent).not.toMatch(/bid back/);
-  });
-
-  it("a live row whose drop's own read says it ended (a close's facts): Drop ended · result coming, never a leader from the old read (F75b, review L1)", async () => {
-    const leading = row({
-      status: "LIVE",
-      deadlineAt: new Date(Date.now() + 60_000).toISOString(),
-      mine: { bidsUsed: 3, isLeader: true },
-    });
-    const { client } = await openScreen(
-      (deps) => (
-        <LiveSlotsProvider>
-          <YourDrops {...deps} />
-        </LiveSlotsProvider>
-      ),
-      { mocked: true, answer: answering([leading]) },
-    );
-    const section = await screen.findByRole("region", { name: "Your drops" });
-    const card = () => within(section).getByRole("link", { name: /LG 55/ });
-    expect(card().textContent).toMatch(/You're leading$/);
-    // The room's `closed` wrote the end into the drop's own read (F71): the row lets the drop go and says so.
-    act(() =>
-      client.setQueryData(queryKeys.drop(FIXTURE_IDS.lgTv), {
-        id: FIXTURE_IDS.lgTv,
-        status: "AWARDED",
-      }),
-    );
-    await waitFor(() => expect(card().textContent).toMatch(/Drop ended · result coming$/));
-    expect(card().textContent).not.toMatch(/leading/);
+    expect(screen.queryByRole("region", { name: "Your drops" })).toBeNull();
   });
 
   it("a row whose status says the drop ended isn't shown (F75b: Active is the drops still to play)", async () => {
@@ -249,8 +234,8 @@ describe("Your drops (F26a)", () => {
       { mocked: true, answer: answering([ended, soon]) },
     );
     const section = await screen.findByRole("region", { name: "Your drops" });
-    expect(within(section).getByRole("link", { name: /LG 55/ })).toBeInTheDocument();
-    expect(within(section).queryByRole("link", { name: /Galaxy A17/ })).toBeNull();
+    expect(within(section).getByRole("article", { name: /LG 55/ })).toBeInTheDocument();
+    expect(within(section).queryByRole("article", { name: /Galaxy A17/ })).toBeNull();
   });
 
   it("the photo is imageSmall when there is one, else the main image (request 021)", async () => {
@@ -272,7 +257,7 @@ describe("Your drops (F26a)", () => {
     );
     const section = await screen.findByRole("region", { name: "Your drops" });
     const src = (name: RegExp) =>
-      within(section).getByRole("link", { name }).querySelector("img")?.getAttribute("src");
+      within(section).getByRole("article", { name }).querySelector("img")?.getAttribute("src");
     expect(src(/LG 55/)).toBe("https://cdn.drop.test/products/lg-tv.png");
     expect(src(/Galaxy A17/)).toBe(small);
   });
