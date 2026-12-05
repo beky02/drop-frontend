@@ -52,15 +52,15 @@ A guest who taps Join, Sign in or Sign up free signs in without leaving the page
    - the phone field (+251 fixed; `0911…`, `911…` and `+251911…` accepted);
    - the privacy line with the player's own mask;
    - Send code, the chips and the legal line.
-   - **Telegram is left out** until the owner's call and drop-backend's Q8: no button and no "or use your phone
-     number" divider.
+   - **Telegram:** the owner wants it (5 Dec 2026), but drop-backend has no Telegram login yet (Q8). F82 adds it. Leave
+     it out here, with the layout ready for the button and the "or use your phone number" divider above the field.
 3. **start inside telebirr:** "Continue with telebirr" while `flags.telebirrLogin` is on (off in phase 1; the code
    path stays), and "Use another phone number".
 4. **code / codeError:**
    - "Sent by SMS to" the masked number, with Change;
    - 6 boxes with `autocomplete="one-time-code"`;
    - Verify;
-   - the resend timer, then "Send a new code". "Call me with the code" is left out (voice OTP, Q7).
+   - the resend timer, then "Send a new code". There is no "Call me with the code" (the owner removed it, 5 Dec 2026).
    - The wrong code and the lock show the server's answers: `OTP_LOCKED`, `lockedUntil`, Retry-After, any tries left
      it gives. Never a count the server didn't send.
 5. **nickname** (new player):
@@ -76,8 +76,8 @@ A guest who taps Join, Sign in or Sign up free signs in without leaving the page
 8. **Privacy:** the full number only while the player types their own (rule 9). Elsewhere it's masked.
 
 Out:
-- Telegram (Q8);
-- the voice code (Q7);
+- Telegram (F82, after drop-backend's Q8);
+- the voice code (removed by the owner);
 - the Home's own Sign up free and Join buttons (F77 links them here);
 - analytics.
 

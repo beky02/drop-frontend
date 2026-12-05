@@ -61,7 +61,7 @@ A signed-in player sees the same cards in "Starting soon". All of it comes from 
      (`packages/core-ts` and the pong offset). At 0 the card turns into its live version.
    - **Live card clock:** from Home's live slots for a signed-in player. A guest has no ticket (B21a), so the guest's
      live card shows the LIVE pill and the count with no clock until drop-backend's Q1. Never show a made-up clock.
-   - **No bell** until Q5 (no reminder for a drop you haven't joined in the contract).
+   - **No bell** (the owner, 5 Dec 2026: no reminder for drops you haven't joined).
 3. **Guest Home body (§2, items 1 and 3–6, 8, 10–11):**
    - the top bar (logo, language chip, Sign in);
    - Sign up free → sign-in (F79's sheet once it merges; until then today's route with `next`);
