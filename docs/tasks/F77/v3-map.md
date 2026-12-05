@@ -170,3 +170,9 @@ drop-backend writes the specs from BACKEND §3.3 and §7.3 plus these notes. The
   - **B34b, 0.13.44:** `POST /polls/{pollId}/votes` `{optionId}` with an Idempotency-Key, answering
     `{poll, choice}`. Errors: 409 `ALREADY_VOTED`, 410 `POLL_CLOSED`, 404, 422, 401, 403. Plus `Me.openPollChoice`.
   - F81 starts after B34b.
+- **B34a is ready to merge (0.13.43).**
+  - `GET /polls/current` has no 429; it answers only 200 and 503 `INTERNAL`.
+  - The sync isn't types-only. It needs a mock area: alias `currentPoll`, errors `{503: [INTERNAL]}`, a handler for null
+    and for a poll, and scenarios `currentPoll:INTERNAL` and `:NETWORK`. `contract.test.ts` goes 41 → 42 operations and
+    230 → 231 scenarios.
+  - F81 starts by syncing 0.13.43 and 0.13.44 together after B34b, with the owner's OK for that sync.
