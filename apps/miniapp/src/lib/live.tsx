@@ -13,7 +13,6 @@
 //   F02d);
 // - the contract's validator and loopback `ws:` (the local fake live server) only in development and mock builds.
 import { queryKeys, type ApiClient, type ApiProblem } from "@drop/api";
-import type { QueryKey } from "@tanstack/react-query";
 import {
   LiveProvider,
   createLiveClient,
@@ -125,6 +124,11 @@ export interface AppLive {
    * `seq` at least this one). It came: REST only marked stale (`you`); it didn't: read (`noYou`).
    */
   expectYou(dropId: string, seq: number): void;
+  /**
+   * The user's own numbers from a server answer (the bid's 201), through the one writer (F75 R1) in its own chunk, so the
+   * room's first load doesn't carry it (F76: the 290 kB gate).
+   */
+  write(dropId: string, numbers: UserNumbers): void;
 }
 
 export function createAppLive({
@@ -305,36 +309,9 @@ export function createAppLive({
     expectYou(dropId, seq) {
       awaitYou(dropId, seq, (came) => (came ? youCame(dropId, came) : refetch(dropId, "noYou")));
     },
+    write: (dropId, numbers) => write?.(dropId, numbers),
   };
 }
-
-/**
- * `refetch` for the app: invalidate the drop's `GET /drops/{id}/me` and `GET /wallet` (with the ledger under it) when
- * no server numbers came, what is on screen read again at once (F57, one refresh per event; `RefetchWhy`):
- * - after a snapshot, a key already being read, or answered within `REFETCH_EVERY_MS` and not marked stale since, is
- *   left alone: a return's read, a bid's or a join's that just answered is this moment's answer;
- * - the trailing call and an end read as the app's writes do, cancelling an older read; an end also marks My drops
- *   (the drop changes tab);
- * - a close of a drop the user is in reads nothing of the money: My drops (the tab) is invalidated (read only where it
- *   shows), `/me` left alone (F75 R1);
- * - a `you` that came: nothing, its numbers were written (`writeUserNumbers`, F75 R1); a bid's `you` that didn't come
- *   reads them as a write does.
- */
-export const refetchUserState =
-  (queryClient: QueryClient, now: () => number = Date.now) =>
-  (dropId: string, why: RefetchWhy) => {
-    if (why === "closed") {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
-      return;
-    }
-    if (why === "you") return;
-    const keys: QueryKey[] = [queryKeys.dropMe(dropId), queryKeys.wallet];
-    for (const queryKey of keys) {
-      if (why === "snapshot" && answersNow(queryClient, queryKey, now())) continue;
-      void queryClient.invalidateQueries({ queryKey });
-    }
-    if (why === "ended") void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
-  };
 
 /**
  * The writer's chunk (user-numbers.ts, F75 R1): the user's numbers and the lists' rows, loaded once the store starts
@@ -352,7 +329,15 @@ export const appLiveCallbacks = (queryClient: QueryClient) => {
   // A write whose chunk didn't load (offline since): the numbers are marked stale, as before F75, so no screen keeps an
   // old balance for good; the next write tries the chunk again.
   return {
-    refetch: refetchUserState(queryClient),
+    // In the writer's chunk too (F76: out of every first load); if it can't load, the user's state is marked as before.
+    refetch: (dropId: string, why: RefetchWhy) =>
+      void loadWriter().then(
+        (module) => module.refetchUserState(queryClient)(dropId, why),
+        () => {
+          for (const queryKey of [queryKeys.dropMe(dropId), queryKeys.wallet, queryKeys.myDropsRoot])
+            void queryClient.invalidateQueries({ queryKey });
+        },
+      ),
     write: (dropId: string, numbers: UserNumbers) =>
       void loadWriter().then(
         (module) => module.writeUserNumbers(queryClient)(dropId, numbers),
@@ -381,18 +366,6 @@ export const appLiveCallbacks = (queryClient: QueryClient) => {
       ),
   };
 };
-
-/** The key's read is on its way, or answered within the throttle's window and not marked stale since (F57). */
-function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number): boolean {
-  const state = queryClient.getQueryState(queryKey);
-  if (!state) return false;
-  if (state.fetchStatus === "fetching") return true;
-  return (
-    !state.isInvalidated &&
-    state.dataUpdatedAt > 0 &&
-    nowMs - state.dataUpdatedAt < REFETCH_EVERY_MS
-  );
-}
 
 /** The app's live store: the app's API client and session, its query client for the refetch. */
 export function createMiniappLive(queryClient: QueryClient): AppLive {

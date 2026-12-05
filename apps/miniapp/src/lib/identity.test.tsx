@@ -12,9 +12,10 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { memo, useEffect, type ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bootApp, expireSessions, refuseNextRefresh } from "../test/app";
-import { AppLiveProvider, createAppLive, refetchUserState } from "./live";
+import { AppLiveProvider, createAppLive } from "./live";
 import { createAppQueryClient, forgetPreviousUser } from "./query-client";
 import type { Session } from "./session";
+import { refetchUserState } from "./user-numbers";
 import { useSettledSession } from "./use-settled-session";
 
 const DROP = "d0000000-0000-4000-8000-0000000a1700";
