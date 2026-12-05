@@ -57,6 +57,8 @@ Decisions inside V3's rules (`docs/v3/plan.md`; recorded for the PM):
   contract's DropStatus) shows "Drop ended · result coming" (V2 `home.mEnded`) with no button. An end from the socket or
   the cache (AWARDED, NO_WINNER, CANCELLED) takes the card out, as today (F75b: settled and cancelled leave the list).
 - **D12, live and joined:** "Back to the live drop" (V2 copy, `meSmartButton.outbid`, Amharic pasted from it) → the room.
+  A row card has no room for that label beside its counter: a joined row (upcoming or live) shows the green ✓ circle,
+  named by its action ("You're in · waiting room" or "Back to the live drop"), as the board's joined row (review S3).
 - **D13, guest taps:**
   - Join → today's sign-in route `/welcome/?next=<the drop's join>` until F79's sheet merges. One helper,
     `home/sign-in-href.ts`, so F79's switch is one line.
@@ -83,7 +85,11 @@ Decisions inside V3's rules (`docs/v3/plan.md`; recorded for the PM):
     winners: the avatar and mask pushed the live room over), so only those two go lazy;
   - the winner card's photo is the kit's Photo: `next/image`, with the export's unoptimized images, only added code.
 
-No file outside `owns:`.
+Files outside `owns:` (the e2e that walks the old Home; for the PM, lane B's F79 owns the sign-in e2e):
+- `e2e/api-calls.spec.ts`: the signed-out cold start waits for Sign in (no guest nav, D6); budgets unchanged.
+- `e2e/back.spec.ts`: Home → story → Close walks as a guest (the story's link is the guest's links row now).
+- `e2e/live-demo.spec.ts`: the one list ("Starting soon") and "They tapped last".
+- `e2e/live-backend.smoke.ts`: "They tapped last" and the first-winners card.
 
 ## Design
 - **Data:**
@@ -126,7 +132,7 @@ No file outside `owns:`.
 | V3 Guest home | `/` signed out | no winners: "Our first winners will show here" | db winners emptied | home-guest-nowinners |
 | V3 Guest home | `/` signed out | no drops (V2 empty state) | db drops emptied | home-guest-empty |
 | V3 Home | `/` signed in | Starting soon: short live card (clock, phase), rows (Join · fee, ✓ joined) | the mock user + the fake live lobby | home-returning-soon |
-| V3 Home | `/` signed in | upcoming joined short card ("You're in · waiting room") | the live drop removed, LG TV joined | home-soon-joined |
+| V3 Home | `/` signed in | upcoming joined short card ("You're in · waiting room") | the live drop removed, LG TV joined | home-soon-joined (added after review D2/S6) |
 | V3 Home | `/` signed in | first visit (today's Get started) and the cards | today's `first` | home-first |
 | V3 Home | `/` signed in | winners with Delivered | today's `winner-delivered` | home-winner-delivered |
 | V3 Home | `/` | loading, error, offline | today's states | home-loading / -error / -offline |

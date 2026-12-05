@@ -38,8 +38,8 @@
 |---|---|---|
 | 1 | (screens below) | `e2e/home.spec.ts` `home-*-{en,am}` with `checkScreen()` |
 | 2 | PASS | `CounterBoxes.test.tsx` (7); `home-screen.test.tsx` "Home cards" (8), "Home, guest" (7); `small-card.test.tsx`; `guest-header.test.tsx` |
-| 3 | (e2e) | `e2e/api-calls.spec.ts` (a) signed in / signed out: F75's per-endpoint budgets, unchanged |
-| 4 | (e2e) | `e2e/home.spec.ts` "F77 AC4: a guest's Join → sign-in → back to that drop's join sheet" |
+| 3 | PASS | `e2e/api-calls.spec.ts` (a) signed in / signed out: F75's per-endpoint budgets, unchanged, green |
+| 4 | PASS | `e2e/home.spec.ts` "F77 AC4: a guest's Join → sign-in → back to that drop's join sheet" (the tapped LG card's code in `next` and the final URL) |
 | 5 | (at the end) | `pnpm verify` |
 
 ## Tests proven
@@ -57,7 +57,36 @@
 (filled after `pnpm screens --grep home`)
 
 ## Review findings
-(after the review pass)
+One pass: spec-verifier, quality-reviewer, design-match, money-reviewer, live-clock-reviewer.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| S1 / design D1 | spec, design | MAJOR / BLOCKER | home-guest-lower timed out on `getByRole("contentinfo")`: a `<footer>` in `<main>` has no landmark | fixed: the e2e and the unit test find `main footer`; both screens shot (fa4b634e…17031e43) |
+| design D2 / S6 | design, spec | BLOCKER / MINOR | the upcoming joined short card had no screen | fixed: `home-soon-joined-{en,am}` (17031e43) |
+| L1 | live-clock | MAJOR | a drop in a fresh live list and a cached upcoming one gave two cards and a count one too high | fixed: `merged()` (the live copy wins), count from it; test "a drop in both lists…", proven |
+| L2 | live-clock | MAJOR | a silence after 0:00 turned "result coming" back into a live card with a priced Join | fixed: the passed deadline held, keyed by it (as use-overdue.ts); test "ended, then the socket goes silent…", proven |
+| Q1 | quality | MAJOR | the lazy chunks had no error boundary: a failed chunk would take Home down | fixed: `LazyPart` (renders nothing on a failed chunk); `lazy-part.test.tsx` |
+| S2 / L6 / Q4 | spec, live-clock, quality | MINOR | the "starting" card drew the live bar | fixed: the upcoming bar at 00·00·00 until the socket says it runs; asserted |
+| L3 | live-clock | MINOR | the socket's status without the lobby's `joinOpen` (a pause) | fixed |
+| L5 / Q2 | live-clock, quality | MINOR | the turn at 0 was latched from one clock reading | fixed: worked out from the ticker with `useNowSelect` (a postpone or a later offset moves it) |
+| Q3 | quality | MINOR | every upcoming card re-rendered each tick | fixed for upcoming cards (`StartCounter` leaf); the live card's whole render stays (as V2's live card with its slot): follow-up |
+| Q6, M2, M3 | quality, money | MINOR | loose counts and amounts in tests | fixed: exact "Join live · ETB 10", a guest's "Join · Free", "1,284 bidding", the pill's count, two cards |
+| Q7 | quality | MINOR | the shell test didn't check the signed-in Home has no guest chip | fixed (the held-session no-flash case: follow-up) |
+| Q8 | quality | MINOR | a re-export from the lazy module could pull it back into the first load | fixed: removed; tests import `shows-get-started` |
+| Q9, L8 | quality, live-clock | MINOR | CounterBoxes vs CountdownBoxes; a wrong memo comment | fixed: doc notes, comment |
+| design D3, D4, D5, D6, D7, D9 | design | MINOR | the live bar's layout, the headline break, the sparkle, the winner's spent chip on the person row, the ticks in one line, a filled play | fixed (the bar centred; English still wraps the phase chip at 360) |
+| S8 | spec | MINOR | AC4 didn't prove the way back was to the tapped drop | fixed: the LG card's code in `next` and the final URL |
+| S3 | spec | MINOR | the live joined row shows only the ✓ circle | recorded in plan D12 |
+| S4 | spec | MINOR | e2e files outside `owns` | listed in the plan |
+| S5 | spec | MINOR | README row still `todo` | rejected: lane mode, the PM owns the README table |
+| S7, M1 | spec, money | MINOR | the "Max ETB 168" tick claims one cap for every drop | rejected: the owner's 5 Dec call (via the PM): lines about drops in general read `/config` `defaultDrop`; per-card max waits for `DropSummary.maxSpendSantim` |
+| L4 | live-clock | MINOR | "result coming" can flash for a second before a last-second reset's tick | follow-up (as use-overdue.ts and the contract word it) |
+| L7 | live-clock | MINOR | a guest's card at 00·00·00 waits for the lists' next read | follow-up (with F83's offset) |
+| Q5 | quality | MINOR | the end rule copied from Drops' card | follow-up (a shared hook in features/drops, outside F77's `owns`) |
+| design D8 | design | MINOR | the guest header's white band (the board: page colour) | follow-up |
+| design D5 (drop mark, trailing arrow) | design | MINOR | the final card's drop mark and "Sign up free →" | follow-up (the kit Button's icon leads) |
+
+Not re-reviewed: the fixes above (one pass, the owner's "less testing").
 
 ## Gaps
 - A guest's counters run on the phone's clock (plan D10's open point): contract 0.13.38 forbids an offset from a shared
@@ -67,6 +96,13 @@
 - A guest's language choice is local (no session): it isn't saved anywhere but the device (as A1's toggle).
 
 ## Follow-ups
+- L4: hold "result coming" until the lobby's 0:00 `joinOpen: false` tick (or a grace past the tick cadence).
+- L7: a guest's card at 0 waits for the lists' next read; with F83's offset, a spread re-read at 0.
+- Q3: the live card's tick in a leaf (as V2's `LiveCardClock`).
+- Q5: one shared "followed card" hook for Home's and Drops' end rule, with a Home test for a socket end (no `/drops`
+  read).
+- Q7: a shell test with a held session start (plain header and nav, then none for a settled guest).
+- Design: the guest header on the page colour; the final card's drop mark and trailing arrow.
 - F79 switches `home/sign-in-href.ts` to the sign-in sheet (`?sheet=signin&reason=…&next=…`): one place.
 - `/drop/wait`, `/drop/result` and `/drop/bids` load the whole `home` namespace for one or two keys: `only(home, […])` in
   `lib/page-messages.ts` would take back about 0.7 kB each (F73's pattern).
