@@ -178,3 +178,9 @@ drop-backend writes the specs from BACKEND §3.3 and §7.3 plus these notes. The
   - F81 starts by syncing 0.13.43 and 0.13.44 together after B34b, with the owner's OK for that sync.
 - **The owner, in drop-backend's session (5 Dec 2026):** "Yes, sync 0.13.43", then "Yes, both": syncing 0.13.43 and 0.13.44
   together at the start of F81 is approved.
+- **B34b is built (0.13.44, not merged yet).**
+  - The vote answers 201 `{poll, choice}`.
+  - 410 `POLL_CLOSED` is final: hide the section at once.
+  - On 409, read `/me` only if our copy is null or for another poll.
+  - `Me.openPollChoice` is required.
+  - The sync work is listed in F81's spec.
