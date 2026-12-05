@@ -233,6 +233,26 @@ describe("Your drops (F26a)", () => {
     expect(card().textContent).not.toMatch(/leading/);
   });
 
+  it("a row whose status says the drop ended isn't shown (F75b: Active is the drops still to play)", async () => {
+    const ended = row({
+      dropId: FIXTURE_IDS.galaxy,
+      status: "AWARDED",
+      product: { ...row({}).product, name: "Galaxy A17" },
+    });
+    const soon = row({});
+    await openScreen(
+      (deps) => (
+        <LiveSlotsProvider>
+          <YourDrops {...deps} />
+        </LiveSlotsProvider>
+      ),
+      { mocked: true, answer: answering([ended, soon]) },
+    );
+    const section = await screen.findByRole("region", { name: "Your drops" });
+    expect(within(section).getByRole("link", { name: /LG 55/ })).toBeInTheDocument();
+    expect(within(section).queryByRole("link", { name: /Galaxy A17/ })).toBeNull();
+  });
+
   it("the photo is imageSmall when there is one, else the main image (request 021)", async () => {
     const small = "https://cdn.drop.test/products/lg-tv-small.png";
     const rows = [

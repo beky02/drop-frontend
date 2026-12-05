@@ -7,3 +7,11 @@ import { FINAL_DROP_STATUSES, type Schemas } from "@drop/api";
  */
 export const isEndedStatus = (status: Schemas["DropStatus"]): boolean =>
   status === "AWARDED" || status === "CLOSED" || FINAL_DROP_STATUSES.has(status);
+
+/**
+ * A row still to play: none whose status says the drop ended (F75b). The live lists and My drops' Active hold only those
+ * as the server answers them, but a row in the cache can carry an end its list doesn't know yet (the live store writes an
+ * event's status into the rows, F75): such a row is no card, live or upcoming.
+ */
+export const stillToPlay = (row: { status: Schemas["DropStatus"] }): boolean =>
+  !isEndedStatus(row.status);

@@ -34,6 +34,7 @@ import { ROUTES } from "../../routes";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
 import { useEndedInCache } from "../drops/ended-drop";
+import { stillToPlay } from "../drops/ended-statuses";
 import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
 import { LiveSlotsProvider, useServerOffset } from "../drops/live-slots";
 import { rowState } from "../home/your-drops";
@@ -137,7 +138,9 @@ function MyDropsScreen({
         <GenericError onRetry={retry} busy={pages.isFetching} />
       );
   } else {
-    const rows = pages.data?.pages.flatMap((page) => page.items) ?? [];
+    // On Active, an ended drop's row (an event's status in the cache) isn't shown (F75b); Finished shows every row.
+    const all = pages.data?.pages.flatMap((page) => page.items) ?? [];
+    const rows = tab === "active" ? all.filter(stillToPlay) : all;
     // Each row with the server's time of the read that brought it (its page's `X-Server-Time`).
     const readAt = new Map<string, ReadAt>(
       (pages.data?.pages ?? []).flatMap((page) =>

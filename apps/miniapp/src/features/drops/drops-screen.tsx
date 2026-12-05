@@ -21,6 +21,7 @@ import { ShellLink } from "../../shell/shell-link";
 import { useSlow } from "../home/use-slow";
 import { cheapestOpenFeeSantim } from "./cheapest-fee";
 import { DropListCard } from "./drop-card";
+import { stillToPlay } from "./ended-statuses";
 import { listSettled } from "./live-clock";
 import {
   filterOptions,
@@ -95,8 +96,9 @@ function Body({
   const slow = useSlow(pending && !live.isError && !upcoming.isError);
   const failed = firstLoadFailed(live) ? live : firstLoadFailed(upcoming) ? upcoming : null;
 
-  const liveDrops = live.data?.items ?? [];
-  const soonDrops = upcoming.data?.items ?? [];
+  // An ended drop's row (an event's status in the cache) is no card, nor counted (F75b).
+  const liveDrops = (live.data?.items ?? []).filter(stillToPlay);
+  const soonDrops = (upcoming.data?.items ?? []).filter(stillToPlay);
   // "Today" by the server's clock: the offset a followed drop's pong gave, phone time before any (plan D4); no time
   // yet, nothing is today.
   const serverNow =

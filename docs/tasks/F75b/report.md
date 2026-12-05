@@ -19,6 +19,14 @@ Re-planned on 5 Dec after main widened the spec (the architecture review, bindin
 - Size (gate 290 kB): `/drop` 289.41 → 289.95, `/` 288.19 → 288.94, `/drop/live` 286.68 → 287.12 (every route +0.44:
   the bell's rules and the read policies). Under the gate, ~50 B left on `/drop` (before the review fixes): a risk when F75 merges.
 
+## The ended-rows guard (5 Dec, the PM: "they're your screens")
+F75's writer puts an event's status into cached list rows (3af4e53c, lane A); a row whose status says the drop ended
+then showed as an upcoming card. Now Home's and Drops' lists, Your drops and My drops' Active drop such rows
+(`stillToPlay`, features/drops/ended-statuses.ts); Me's smart button already needs a LIVE row (`isOutbidLive`). Tests, each
+red first: home-screen "a cached list's row whose status says the drop ended isn't shown…", drops-screen (the same),
+your-drops "a row whose status says the drop ended isn't shown", my-drops "… isn't shown on Active" (first written green:
+the row moved to Starting soon, not an article; strengthened to no text anywhere).
+
 ## Self-review
 - Server is right: no number shown before the server's; nothing patched from a local sum; the money-notice rule reads the
   wallet (never writes it); an end shows from the event's own facts (F71's write), never guessed.

@@ -16,6 +16,7 @@ import { api as appApi, session as appSession } from "../../lib/api";
 import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { DropListCard } from "../drops/drop-card";
+import { stillToPlay } from "../drops/ended-statuses";
 import { listSettled } from "../drops/live-clock";
 import { LiveSlotsProvider } from "../drops/live-slots";
 import { useJoined, useSelectJoined } from "../drops/use-joined";
@@ -94,8 +95,9 @@ function Lists({
       </div>
     );
   }
-  const liveDrops = live.data!.items;
-  const soonDrops = upcoming.data!.items;
+  // An ended drop's row (an event's status in the cache) is no card (F75b).
+  const liveDrops = live.data!.items.filter(stillToPlay);
+  const soonDrops = upcoming.data!.items.filter(stillToPlay);
   if (liveDrops.length === 0 && soonDrops.length === 0) {
     return (
       <div className="mt-s-9">

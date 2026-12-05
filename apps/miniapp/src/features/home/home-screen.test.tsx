@@ -1,5 +1,6 @@
 // F26a: V2 Home's screen — its sections and states from the server, on the app's live client (the fake server) and
 // the mock API as the mock build runs it. AC1's screenshots are e2e/home.spec.ts; these pin the behaviour.
+import { queryKeys } from "@drop/api";
 import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, screen, within } from "@testing-library/react";
@@ -58,6 +59,19 @@ async function openHome(
   });
   await run(200);
   return room;
+}
+
+/** A cached list's row for `id` with an ended status, as F75's writer (or any later read) puts it in. */
+function endedIn<P extends { items: { id: string; status: string }[] }>(
+  page: P | undefined,
+  id: string,
+) {
+  return (
+    page && {
+      ...page,
+      items: page.items.map((d) => (d.id === id ? { ...d, status: "AWARDED" } : d)),
+    }
+  );
 }
 
 describe("V2 Home (F26a)", () => {
@@ -253,5 +267,21 @@ describe("V2 Home (F26a)", () => {
     } finally {
       Object.defineProperty(window.navigator, "onLine", { value: true, configurable: true });
     }
+  });
+
+  it("a cached list's row whose status says the drop ended isn't shown, live or upcoming (F75b: an ended drop is no card)", async () => {
+    const room = await openHome();
+    expect(screen.getAllByRole("article").map((card) => card.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining("Galaxy A17")]),
+    );
+    act(() =>
+      room.client.setQueryData(queryKeys.drops("live"), (page: never) =>
+        endedIn(page, FIXTURE_IDS.galaxy),
+      ),
+    );
+    await run(100);
+    expect(
+      screen.queryAllByRole("article").filter((card) => card.textContent?.includes("Galaxy A17")),
+    ).toEqual([]);
   });
 });

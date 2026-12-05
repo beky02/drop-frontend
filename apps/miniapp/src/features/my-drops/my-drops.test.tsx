@@ -3,7 +3,7 @@
 // (the owner, 28 Nov 2026). Paging keeps the tab. A finished row reads the server's status before "won" (a FORFEITED
 // win has no Claim, plan D4). F30d (0.13.24): live mode lists the route's rows; the photo is `imageSmall ?? image`; a
 // LIVE row whose clock ran out says "result coming", never Bid back; the list reloads from the first page on focus.
-import { MY_DROPS_STALE_MS, type ApiClient } from "@drop/api";
+import { MY_DROPS_STALE_MS, queryKeys, type ApiClient } from "@drop/api";
 import { MY_DROPS_AGAIN_SPREAD_MS } from "./use-overdue";
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
@@ -93,6 +93,27 @@ describe("My drops, active (F30b AC 3)", () => {
       "href",
       expect.stringMatching(/^\/drop\/live\/\?code=DR-/),
     );
+  });
+
+  it("a row whose status says the drop ended isn't shown on Active (F75b: whatever put it in the cache)", async () => {
+    const page = await open("tab=active");
+    expect(card("Galaxy A17")).toBeDefined();
+    act(() =>
+      page.client.setQueryData(
+        queryKeys.myDropsPages("active"),
+        (data: { pages: { items: { dropId: string; status: string }[] }[] } | undefined) =>
+          data && {
+            ...data,
+            pages: data.pages.map((p) => ({
+              ...p,
+              items: p.items.map((r) => (r.dropId === galaxy ? { ...r, status: "AWARDED" } : r)),
+            })),
+          },
+      ),
+    );
+    await run(100);
+    // Nowhere on Active: not as a live card, nor as an upcoming row (where its status would put it).
+    expect(screen.queryByText("Galaxy A17")).toBeNull();
   });
 
   it("the fee is the row's own: a dearer next bid is on the button", async () => {

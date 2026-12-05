@@ -14,6 +14,7 @@ import { useId, useState, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
 import { useEndedInCache } from "../drops/ended-drop";
+import { stillToPlay } from "../drops/ended-statuses";
 import { LiveClockText, listSettled, useFollowedDrop } from "../drops/live-clock";
 import { useOverdue, type ReadAt } from "../my-drops/use-overdue";
 import { useMyDrops, type HomeDeps } from "./home-data";
@@ -148,7 +149,8 @@ export function YourDrops(deps: HomeDeps) {
   const t = useT("home");
   const id = useId();
   const mine = useMyDrops(deps);
-  const rows = mine.data?.items ?? [];
+  // Active is the drops still to play: an ended drop's row (an event's status in the cache) isn't shown (F75b).
+  const rows = (mine.data?.items ?? []).filter(stillToPlay);
   if (rows.length === 0) return null;
   const readAt: ReadAt | null = mine.data
     ? { serverMs: mine.data.readAtServerMs, clientMs: mine.dataUpdatedAt }
