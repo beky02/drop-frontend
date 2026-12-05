@@ -477,6 +477,7 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   noting page changes.
 - [ ] **Flake, repeated:** `e2e/live-room.spec.ts` live-joined-toast (am on 4 Dec, en on 5 Dec): after a join while live
   the URL briefly shows `sheet=join` (the F28a L3 join-while-live race). Triage, and fix if it's the app.
+- [ ] Slow unit tests under load: `topup-sheet.test.tsx` "one key per tap…" hit vitest's 5 s timeout at load ~7.5 (5,115 ms; 3/3 alone), like `handle-sheet.test.tsx` and the 4 Dec timeouts. Speed them (fake timers) or give them their own timeout; one small task.
 - [ ] Watch: `connection-room.spec` lost all its reconnect scenarios once in F75's full run (the fake live server stopped
   taking reconnects under load); 38/38 alone. If it repeats, triage the fake server under load.
 - [ ] Not re-reviewed: F75b's and F75's review fixes, F75's list-row patch and its move into the lazy chunk (for the next
