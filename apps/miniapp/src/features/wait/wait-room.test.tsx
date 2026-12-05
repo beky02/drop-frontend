@@ -26,7 +26,8 @@ import { createPendingTopups } from "../topup/pending-topup";
 // The screen loads the top-up sheet lazily (phase 2 only): loaded here first, so the tap's import resolves at once.
 import "../topup/topup-sheet";
 import { YOU_WAIT_MS } from "../../lib/live";
-import { ANSWER_WAIT_MS, WaitRoute } from "./wait-screen";
+import { ANSWER_WAIT_MS } from "../live/use-rest-due";
+import { WaitRoute } from "./wait-screen";
 
 const navigation = vi.hoisted(() => {
   let url = new URL("https://app.test/");

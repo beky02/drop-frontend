@@ -1,7 +1,7 @@
 ---
 id: F75
 title: "API calls at 10,000 players, part 1 (live): no REST read per live event, none at the start, at most one jittered read at the close, an ended drop read once — from the 4 Dec staging run"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # the owner asked for it after the 4 Dec staging run (the PM, 4 Dec 2026)
 depends_on: [F62]
 frames: []
@@ -13,8 +13,16 @@ touches_security: false
 owns:
   - docs/tasks/F75/**
   - apps/miniapp/src/config/use-config.ts # `{ readOnMount: false }` only (agreed with lane B)
-  - apps/miniapp/src/features/bid-log/bid-log-screen.tsx # the result key, one line
+  - apps/miniapp/src/features/bid-log/bid-log-screen.tsx # the result key, one line; R8's `final` (F75's plan D15)
   - apps/miniapp/src/lib/live.tsx # what an event re-reads
+  - apps/miniapp/src/lib/user-numbers.ts # new: R1's one writer (moved out of live.tsx for size, plan D11)
+  - apps/miniapp/src/lib/live-writer.test.ts # new: the writer's chunk failing to load
+  - apps/miniapp/src/lib/read-log.ts # new: R7's switch
+  - apps/miniapp/src/lib/read-log-record.ts # new: R7's recorder (lazy)
+  - apps/miniapp/src/lib/read-log.test.ts # new
+  - packages/api/src/queries.test.ts # the lifetimes table (R8)
+  - e2e/fixtures.ts # one init script: no close delay outside F75's budgets (plan D1)
+  - docs/contract-requests/026-close-and-cancel-without-reads.md # new: R3
   - apps/miniapp/src/features/live/**
   - apps/miniapp/src/features/wait/**
   - apps/miniapp/src/features/result/**

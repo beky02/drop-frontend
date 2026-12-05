@@ -1,11 +1,19 @@
 "use client";
 
-import { dropMeQuery, meQuery, walletQuery, type ApiClient } from "@drop/api";
+import {
+  DROP_ME_STALE_MS,
+  WALLET_STALE_MS,
+  dropMeQuery,
+  meQuery,
+  walletQuery,
+  type ApiClient,
+} from "@drop/api";
 import type { LiveDrop } from "@drop/live";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { SOCKET_OWNED_READ } from "../../lib/live";
 import type { Session } from "../../lib/session";
+import { useStaleUntilReadHere } from "../../lib/use-read-here";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { userStateOf, type LastYou, type RestUserState, type UserState } from "./user-state";
 
@@ -22,6 +30,7 @@ export function useRoomUser(
     api,
     session,
     readRest = true,
+    hereOnly = false,
   }: {
     api: ApiClient;
     session: Session;
@@ -30,6 +39,12 @@ export function useRoomUser(
      * didn't come; the room reads them as before.
      */
     readRest?: boolean;
+    /**
+     * REST's state counts only once both its reads answered since this page opened (F57; F75 D4: the room, which reads
+     * them only when no `you` comes): a cached answer from another page never shows, and a read made due goes out
+     * whatever the cache holds.
+     */
+    hereOnly?: boolean;
   },
 ): {
   user: UserState | null;
@@ -41,19 +56,28 @@ export function useRoomUser(
   retrying: boolean;
 } {
   const { signedIn } = useSettledSession(session);
-  const me = useQuery({ ...meQuery(api), enabled: signedIn });
+  // The handle and the month limit's line (REST's fallback): read only without one (F75 D5: not at the start, when every
+  // player's room mounts in the same second); the user's own writes invalidate it.
+  const me = useQuery({ ...meQuery(api), enabled: signedIn, ...SOCKET_OWNED_READ });
   // While the room (or the waiting room) follows the drop, the socket's `you` owns the user's state in it (F57, the
   // owner's yes): REST isn't read again on a return; the live store reads it when no `you` comes.
+  const [openedAt] = useState(() => Date.now());
+  const dropMeHereStale = useStaleUntilReadHere(DROP_ME_STALE_MS);
+  const walletHereStale = useStaleUntilReadHere(WALLET_STALE_MS);
   const dropMe = useQuery({
     ...dropMeQuery(api, dropId),
     enabled: signedIn && readRest,
+    ...(hereOnly ? { staleTime: dropMeHereStale } : {}),
     ...SOCKET_OWNED_READ,
   });
   const wallet = useQuery({
     ...walletQuery(api),
     enabled: signedIn && readRest,
+    ...(hereOnly ? { staleTime: walletHereStale } : {}),
     ...SOCKET_OWNED_READ,
   });
+  const answeredHere =
+    !hereOnly || (dropMe.dataUpdatedAt > openedAt && wallet.dataUpdatedAt > openedAt);
 
   // The last `you`, and the newest REST answer it has seen: only answers after it can be newer.
   const [last, setLast] = useState<LastYou | null>(null);
@@ -65,7 +89,7 @@ export function useRoomUser(
   // last `you` mustn't replace that `you`'s balance, tokens and today (M1). `/me` isn't refetched after a snapshot: only
   // its month limit is read from it, never its age.
   const rest: RestUserState | null =
-    dropMe.data && wallet.data && me.data
+    answeredHere && dropMe.data && wallet.data && me.data
       ? {
           dropMe: dropMe.data,
           wallet: wallet.data,

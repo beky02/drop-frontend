@@ -6,7 +6,7 @@ import { LOCAL_LIVE_URL, createMockApi } from "@drop/api/mocks";
 import { createLiveClient, createLiveLog, useLiveDrop, type LiveClientOptions } from "@drop/live";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { createSchemaValidator } from "@drop/live/validate";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -15,10 +15,10 @@ import {
   YOU_WAIT_MS,
   createAppLive,
   createMiniappLive,
-  markDropChanged,
   refetchUserState,
   type RefetchWhy,
 } from "./live";
+import { markDropChanged, writeUserNumbers, type UserNumbers } from "./user-numbers";
 import type { SessionSnapshot, SessionStatus } from "./session";
 
 // F62 (review S1/Q2): whether the app makes the live log, watched; it still makes the real one.
@@ -81,6 +81,7 @@ function setup({
 } = {}) {
   const mock = createMockApi({ liveUrl });
   const refetch = vi.fn<(dropId: string, why: RefetchWhy) => void>();
+  const write = vi.fn<(dropId: string, numbers: UserNumbers) => void>();
   const dropChanged = vi.fn<(dropId: string) => void>();
   const made: LiveClientOptions[] = [];
   const live = createAppLive({
@@ -92,6 +93,7 @@ function setup({
     }),
     session,
     refetch,
+    write,
     devTools,
     random,
     log,
@@ -103,7 +105,7 @@ function setup({
   });
   stops.push(live.start(), () => live.getClient().close());
   const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
-  return { live, refetch, dropChanged, made, mock, session, story };
+  return { live, refetch, write, dropChanged, made, mock, session, story };
 }
 
 /** Follow a drop on the store's current client, as a mounted useLiveDrop would. */
@@ -241,7 +243,7 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     ]);
   });
 
-  it("R5: a cancel refetches once after a random 0–2 s, and a hand-over drops the wait (F05g)", async () => {
+  it("R5: a cancel refetches once after a random 0–10 s (F75 R3), and a hand-over drops the wait (F05g)", async () => {
     const session = fakeSession("signed-in");
     const { live, refetch, story } = setup({ session, random: () => 0.9995 });
     const at: number[] = [];
@@ -254,14 +256,14 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       steps: [{ afterMs: 100, do: "send", messages: [story.cancelled(3410, 2201)] }],
     });
     follow(live);
-    await run(2000);
-    // The cancel's (at 100 ms) waits 1,999 ms; the snapshot's wait for a `you` ends after the cancel, which reads anyway.
+    await run(9_000);
+    // The cancel's (at 100 ms) waits 9,995 ms; the snapshot's wait for a `you` ends after the cancel, which reads anyway.
     expect(refetch).not.toHaveBeenCalled();
     await run(5000);
     expect(refetch.mock.calls).toEqual([[DROP, "ended"]]);
     const [cancel] = at;
-    expect(cancel).toBeGreaterThanOrEqual(2099);
-    expect(cancel).toBeLessThan(2150);
+    expect(cancel).toBeGreaterThanOrEqual(10_094);
+    expect(cancel).toBeLessThan(10_150);
 
     // Again, with a hand-over while the cancel's refetch waits: the old identity's is dropped.
     const second = setup({ session: fakeSession("signed-in"), random: () => 0.9995 });
@@ -278,8 +280,8 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     follow(second.live, OTHER);
     await run(500);
     second.session.publish("signing-in", { handOver: true });
-    await run(5000);
-    // The cancel's, due at 2.1 s, went with the old identity, and so did the snapshot's wait for a `you` (due at 1 s):
+    await run(12_000);
+    // The cancel's, due at 10.1 s, went with the old identity, and so did the snapshot's wait for a `you` (due at 1 s):
     // nothing at all for the next identity (review Q3).
     expect(second.refetch).not.toHaveBeenCalled();
   });
@@ -407,7 +409,7 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
           }),
       });
 
-    it("markDropChanged writes the facts into the cached drop (never its other fields), and marks its own read stale (not the user's /me)", () => {
+    it("markDropChanged writes the facts into the cached drop (never its other fields), never marked stale for them (F75 R1), the user's /me untouched", () => {
       const queryClient = new QueryClient();
       cached(queryClient);
       queryClient.setQueryData(queryKeys.dropMe(DROP), { isRegistered: true });
@@ -418,17 +420,20 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
         postponedFromStartAt: OLD,
         product: { name: "LG" },
       });
-      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(false);
       expect(queryClient.getQueryState(queryKeys.dropMe(DROP))?.isInvalidated).toBe(false);
+      // An event without facts (a resync's new start a snapshot can't say as a move): nothing to write, so marked.
+      markDropChanged(queryClient)(DROP, {});
+      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(true);
     });
 
-    it("a read within 6 s that still has the old values gets the facts back and is marked stale again; past 6 s the read stands", async () => {
+    it("a read within 6 s that still has the old values gets the facts back (never marked stale, F75 R1); past 6 s the read stands", async () => {
       const queryClient = new QueryClient();
       cached(queryClient);
       markDropChanged(queryClient)(DROP, { status: "CANCELLED" });
       await oldRead(queryClient);
       expect(drop(queryClient)?.status).toBe("CANCELLED");
-      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(true); // its next reader reads again
+      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(false); // no reader reads it again
       await run(6_000);
       await oldRead(queryClient);
       expect(drop(queryClient)?.status).toBe("SCHEDULED"); // the server's newest word by then
@@ -453,7 +458,80 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       });
       await inFlight;
       expect(drop(queryClient)).toMatchObject({ startAt: NEW, postponedFromStartAt: OLD });
-      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(false);
+    });
+
+    describe("F75: the lists' rows (F75b R5: an ended drop's card leaves Live without a re-read)", () => {
+      const row = (id: string, status: string) => ({ id, status, startAt: OLD, title: "LG" });
+      const mine = (dropId: string, status: string) => ({ dropId, status, startAt: OLD });
+      const seed = (queryClient: QueryClient, at = Date.now() - 20_000) => {
+        queryClient.setQueryData(
+          queryKeys.drops("live"),
+          { items: [row(DROP, "LIVE"), row(OTHER, "LIVE")], nextCursor: null },
+          { updatedAt: at },
+        );
+        queryClient.setQueryData(
+          queryKeys.myDrops("active"),
+          { items: [mine(DROP, "LIVE"), { dropId: OTHER, status: "LIVE" }] },
+          { updatedAt: at },
+        );
+        queryClient.setQueryData(
+          [...queryKeys.myDropsRoot, "pages", "finished"],
+          { pages: [{ items: [mine(DROP, "LIVE")] }], pageParams: [null] },
+          { updatedAt: at },
+        );
+      };
+
+      it("an event's status and start go into the drop's rows only, as the server said, keeping each list's age; no field or row made up; nothing marked", async () => {
+        const queryClient = new QueryClient();
+        const at = Date.now() - 20_000;
+        seed(queryClient, at);
+        markDropChanged(queryClient)(DROP, { status: "AWARDED" });
+        markDropChanged(queryClient)(DROP, { startAt: NEW, postponedFromStartAt: OLD });
+        await run(10); // the rows are the writer's chunk's
+        expect(queryClient.getQueryData(queryKeys.drops("live"))).toEqual({
+          items: [{ ...row(DROP, "AWARDED"), startAt: NEW }, row(OTHER, "LIVE")],
+          nextCursor: null,
+        });
+        expect(queryClient.getQueryData(queryKeys.myDrops("active"))).toEqual({
+          items: [
+            { ...mine(DROP, "AWARDED"), startAt: NEW },
+            { dropId: OTHER, status: "LIVE" },
+          ],
+        });
+        expect(queryClient.getQueryData([...queryKeys.myDropsRoot, "pages", "finished"])).toEqual({
+          pages: [{ items: [{ ...mine(DROP, "AWARDED"), startAt: NEW }] }],
+          pageParams: [null],
+        });
+        for (const queryKey of [queryKeys.drops("live"), queryKeys.myDrops("active")]) {
+          expect(queryClient.getQueryState(queryKey)?.dataUpdatedAt).toBe(at);
+          expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
+        }
+      });
+
+      it("newest wins: a list read within 6 s that still says the old status gets the facts back; past 6 s it stands", async () => {
+        const queryClient = new QueryClient();
+        seed(queryClient);
+        markDropChanged(queryClient)(DROP, { status: "AWARDED" });
+        await run(10);
+        const oldList = () =>
+          queryClient.fetchQuery({
+            queryKey: queryKeys.drops("live"),
+            queryFn: () => Promise.resolve({ items: [row(DROP, "LIVE")], nextCursor: null }),
+            staleTime: 0,
+          });
+        await oldList(); // B31's shared copy, made before the close
+        await run(10);
+        expect(queryClient.getQueryData(queryKeys.drops("live"))).toMatchObject({
+          items: [{ id: DROP, status: "AWARDED" }],
+        });
+        await run(6_000);
+        await oldList();
+        await run(10);
+        expect(queryClient.getQueryData(queryKeys.drops("live"))).toMatchObject({
+          items: [{ id: DROP, status: "LIVE" }],
+        });
+      });
     });
 
     it("two events within the window: the newer status replaces the older, the older's other facts kept (review Q3, L5)", async () => {
@@ -599,6 +677,32 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     ]);
   });
 
+  it("F75 D7: a closed drop's snapshot (a card that subscribed just after the close) marks the lists and reads nothing: no `you` follows it", async () => {
+    const { live, refetch, story } = setup();
+    // Staging, 4 Dec 20:19:22: Home's card subscribed to a drop that had closed 50 s before; with no `you` after the
+    // snapshot, the wait for one ended in a wallet read 1.2 s later.
+    fake.play({
+      name: "a card's sub, just after the close",
+      dropId: DROP,
+      subReplies: [
+        {
+          messages: [
+            story.snapshot(3415, 2215, {
+              status: "AWARDED",
+              deadlineAt: story.at(2215),
+              nextPhaseAt: null,
+            }),
+          ],
+        },
+      ],
+      steps: [],
+    });
+    const view = follow(live);
+    await run(YOU_WAIT_MS + REFETCH_EVERY_MS + 1000);
+    expect(view().status).toBe("AWARDED");
+    expect(refetch.mock.calls).toEqual([[DROP, "closed"]]);
+  });
+
   it("a close learned from a resync's snapshot (its event lost meanwhile) marks the lists too, once (review L1)", async () => {
     const { live, refetch, story } = setup();
     fake.play({
@@ -657,26 +761,179 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(refetch).not.toHaveBeenCalled();
   });
 
-  it("refetchUserState after a you came: the drop's /me and the wallet only marked stale, nothing read or patched", () => {
+  describe("F75 R1: the one writer of the user's numbers", () => {
+    const WALLET = {
+      balanceSantim: 8_500,
+      balanceCapSantim: 1_000_000,
+      freeTokens: 0,
+      todaySpentSantim: 2_800,
+      dailyLimitSantim: 30_000,
+      waitingTopupSantim: 0,
+      topupRoomSantim: 991_500,
+    };
+    const MINE = {
+      isRegistered: true,
+      entryPaidSantim: 1_000,
+      bidsUsed: 4,
+      maxBids: 10,
+      bids: [{ seq: 1 }, { seq: 2 }, { seq: 3 }, { seq: 4 }],
+      spentSantim: 2_800,
+      nextBidNumber: 5,
+      nextFeeSantim: 1_000,
+      isLeader: false,
+    };
+    const YOU: UserNumbers = {
+      balanceSantim: 7_500,
+      todaySpentSantim: 3_800,
+      dailyLimitSantim: 30_000,
+      isRegistered: true,
+      entryPaidSantim: 1_000,
+      bidsUsed: 4,
+      spentSantim: 2_800,
+      nextBidNumber: 5,
+      nextFeeSantim: 1_000,
+      isLeader: true,
+      maxBids: 10,
+    };
+
+    it("a you's numbers go into the cached wallet and drop/me as the server gave them, never marked stale; the fields it lacks stay", () => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(queryKeys.wallet, WALLET);
+      queryClient.setQueryData(queryKeys.dropMe(DROP), MINE);
+      writeUserNumbers(queryClient)(DROP, YOU);
+      expect(queryClient.getQueryData(queryKeys.wallet)).toEqual({
+        ...WALLET,
+        balanceSantim: 7_500,
+        todaySpentSantim: 3_800,
+      });
+      expect(queryClient.getQueryData(queryKeys.dropMe(DROP))).toEqual({ ...MINE, isLeader: true });
+      expect(queryClient.getQueryState(queryKeys.wallet)?.isInvalidated).toBe(false);
+      expect(queryClient.getQueryState(queryKeys.dropMe(DROP))?.isInvalidated).toBe(false);
+    });
+
+    it("only into what the cache holds: nothing is made up for a read never made", () => {
+      const queryClient = new QueryClient();
+      writeUserNumbers(queryClient)(DROP, YOU);
+      expect(queryClient.getQueryData(queryKeys.wallet)).toBeUndefined();
+      expect(queryClient.getQueryData(queryKeys.dropMe(DROP))).toBeUndefined();
+    });
+
+    it("the receipts a you doesn't carry: a bid past them marks drop/me for the next screen that shows them", () => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(queryKeys.dropMe(DROP), MINE);
+      writeUserNumbers(queryClient)(DROP, { ...YOU, bidsUsed: 5, nextBidNumber: 6 });
+      expect(queryClient.getQueryData(queryKeys.dropMe(DROP))).toMatchObject({
+        bidsUsed: 5,
+        bids: MINE.bids,
+      });
+      expect(queryClient.getQueryState(queryKeys.dropMe(DROP))?.isInvalidated).toBe(true);
+    });
+
+    it("newest wins: a wallet read requested before the write can't answer over it (cancelled); one requested after stands", async () => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(queryKeys.wallet, WALLET);
+      let answer!: (value: unknown) => void;
+      void queryClient
+        .fetchQuery({
+          queryKey: queryKeys.wallet,
+          queryFn: () => new Promise((resolve) => (answer = resolve)),
+          staleTime: 0,
+        })
+        .catch(() => {}); // cancelled
+      await run(10);
+      writeUserNumbers(queryClient)(DROP, YOU);
+      await run(0);
+      answer({ ...WALLET, balanceSantim: 8_500 }); // from before the bid, too late
+      await run(10);
+      expect(queryClient.getQueryData(queryKeys.wallet)).toEqual({
+        ...WALLET,
+        balanceSantim: 7_500,
+        todaySpentSantim: 3_800,
+      });
+      await queryClient.fetchQuery({
+        queryKey: queryKeys.wallet,
+        queryFn: () => Promise.resolve({ ...WALLET, balanceSantim: 6_500 }), // a later bid elsewhere
+        staleTime: 0,
+      });
+      expect(queryClient.getQueryData(queryKeys.wallet)).toMatchObject({ balanceSantim: 6_500 });
+    });
+
+    it("a write that cancelled a fuller read reads again for the screen holding it: the fields a you lacks come from a read after it (review M1)", async () => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(queryKeys.wallet, { ...WALLET, topupRoomSantim: 50_000 });
+      const answers: ((value: unknown) => void)[] = [];
+      const observer = new QueryObserver(queryClient, {
+        queryKey: queryKeys.wallet,
+        queryFn: () => new Promise((resolve) => answers.push(resolve)),
+        staleTime: 0,
+      });
+      const stop = observer.subscribe(() => {});
+      await run(10); // the screen's read is on its way (the room's phase-2 mount read)
+      expect(answers).toHaveLength(1);
+      writeUserNumbers(queryClient)(DROP, { ...YOU, balanceSantim: 9_500 });
+      await run(10);
+      expect(answers).toHaveLength(2); // read again, after the write
+      answers[1]!({ ...WALLET, balanceSantim: 9_500, topupRoomSantim: 20_000 });
+      await run(10);
+      expect(queryClient.getQueryData(queryKeys.wallet)).toMatchObject({
+        balanceSantim: 9_500,
+        topupRoomSantim: 20_000,
+      });
+      stop();
+    });
+
+    it("an older seq never writes over a newer one: a 201 after its own drop's later you, a snapshot's older you after a 201 (review M2)", () => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(queryKeys.wallet, WALLET);
+      const write = writeUserNumbers(queryClient);
+      write(DROP, { seq: 53, balanceSantim: 6_500 });
+      write(DROP, { seq: 52, balanceSantim: 7_500 }); // the 201 of bid 52, after the you of 53
+      expect(queryClient.getQueryData(queryKeys.wallet)).toMatchObject({ balanceSantim: 6_500 });
+      write(DROP, { seq: 53, balanceSantim: 6_400 }); // the same seq again: the server's newest word
+      expect(queryClient.getQueryData(queryKeys.wallet)).toMatchObject({ balanceSantim: 6_400 });
+    });
+
+    it("the store writes a snapshot's you and a bid's you (once each), and reads nothing for them", async () => {
+      const { live, refetch, write, story } = setup();
+      const you = story.you(3410, 2200, { balanceSantim: 7_500 });
+      fake.play({
+        name: "a room",
+        dropId: DROP,
+        subReplies: [{ messages: [story.snapshot(3410, 2200), you] }],
+        steps: [],
+      });
+      follow(live);
+      await run(YOU_WAIT_MS + 500);
+      expect(write.mock.calls).toEqual([[DROP, expect.objectContaining({ balanceSantim: 7_500 })]]);
+      expect(refetch.mock.calls).toEqual([[DROP, "you"]]);
+      act(() => {
+        live.expectYou(DROP, 3411);
+        fake.push(story.bid(3411, 2201));
+        fake.push(story.you(3411, 2201, { balanceSantim: 6_500 }));
+      });
+      await run(YOU_WAIT_MS + 100);
+      expect(write.mock.calls.at(-1)).toEqual([
+        DROP,
+        expect.objectContaining({ balanceSantim: 6_500 }),
+      ]);
+      expect(refetch.mock.calls.at(-1)).toEqual([DROP, "you"]);
+    });
+  });
+
+  it("refetchUserState after a you came: nothing read, marked or patched (F75 R1: the writer wrote its numbers)", () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const set = vi.spyOn(queryClient, "setQueryData");
     refetchUserState(queryClient)(DROP, "you");
-    expect(invalidate.mock.calls).toEqual([
-      [{ queryKey: queryKeys.dropMe(DROP), refetchType: "none" }],
-      [{ queryKey: queryKeys.wallet, refetchType: "none" }],
-    ]);
+    expect(invalidate).not.toHaveBeenCalled();
     expect(set).not.toHaveBeenCalled();
   });
 
-  it("refetchUserState after a close: My drops invalidated, /me marked stale (read by its next reader), the money untouched", () => {
+  it("refetchUserState after a close: My drops invalidated (read only where it shows), /me left alone (F75 R1), the money untouched", () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     refetchUserState(queryClient)(DROP, "closed");
-    expect(invalidate.mock.calls).toEqual([
-      [{ queryKey: queryKeys.myDropsRoot }],
-      [{ queryKey: queryKeys.me, refetchType: "none" }],
-    ]);
+    expect(invalidate.mock.calls).toEqual([[{ queryKey: queryKeys.myDropsRoot }]]);
   });
 
   it("a snapshot of a drop the user isn't in (an ended drop's public snapshot, on a card or a result) refetches nothing (F57)", async () => {

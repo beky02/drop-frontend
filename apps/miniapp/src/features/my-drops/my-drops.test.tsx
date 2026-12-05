@@ -192,18 +192,19 @@ describe("My drops, a followed live card (review Q1, M2, L1)", () => {
     expect(within(live).getByRole("link", { name: "Enter live drop" })).toBeInTheDocument();
   });
 
-  it("the drop closes while the page is open: no Bid back, the result, and the list is read again", async () => {
+  it("the drop closes while the page is open: the card leaves Active at once, never a Bid back, and the list is read again (F75 writes the close's status into the row; F75b: Active shows no ended row)", async () => {
     const story = room({ isLeader: false });
     const page = await open("tab=active");
     await run(1000);
+    expect(card("Galaxy A17")).toBeInTheDocument();
     const reads = () => page.mock.log.filter((entry) => entry.op === "GET /me/drops").length;
     const before = reads();
     fake.push(story.closed(3411, 2210, "Meron_19")); // the close carries the last bid's seq
     await run(1000);
-    const live = card("Galaxy A17");
-    expect(within(live).queryByRole("link", { name: /Bid back/ })).toBeNull();
-    expect(within(live).queryByText(/Outbid by/)).toBeNull();
-    expect(within(live).getByRole("link", { name: "See the result ›" })).toBeInTheDocument();
+    const cards = screen.queryAllByRole("article");
+    expect(cards.find((article) => within(article).queryByText("Galaxy A17"))).toBeUndefined(); // on Finished now
+    expect(screen.queryByRole("link", { name: /Bid back/ })).toBeNull();
+    expect(screen.queryByText(/Outbid by/)).toBeNull();
     expect(reads()).toBeGreaterThan(before);
   });
 });

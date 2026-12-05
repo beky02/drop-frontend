@@ -27,6 +27,7 @@ import {
   notificationsPagesQuery,
   queryKeys,
   resultQuery,
+  resultStaleTime,
   walletQuery,
   winnersPagesQuery,
   winnersQuery,
@@ -81,15 +82,15 @@ describe("query options", () => {
     expect(dropQuery(api, FIXTURE_IDS.lgTv).staleTime).toBe(dropStaleTime);
   });
 
-  it.each(["SCHEDULED", "LIVE", "PAUSED", "AWARDED", "CLOSED", undefined] as const)(
+  it.each(["SCHEDULED", "LIVE", "PAUSED", "CLOSED", undefined] as const)(
     "a drop that isn't final (%s) stays fresh for 60 s, as the lists (F66b item 9; CLOSED is reserved, review C2)",
     (status) => {
       expect(dropStaleTime({ state: { data: status ? { status } : undefined } })).toBe(60_000);
     },
   );
 
-  it.each(["NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"] as const)(
-    "a final drop (%s) never changes: fresh forever (F66b item 9)",
+  it.each(["AWARDED", "NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"] as const)(
+    "a final drop (%s) is read once per session: fresh forever (F66b item 9; F75 R8, AWARDED too)",
     (status) => {
       expect(dropStaleTime({ state: { data: { status } } })).toBe(Infinity);
     },
@@ -136,12 +137,12 @@ describe("query options", () => {
 });
 
 describe("resultQuery (F08a)", () => {
-  it("reads GET /drops/{dropId}/result, keyed by the id and whether a session sent it, fresh for 30 s", async () => {
+  it("reads GET /drops/{dropId}/result, keyed by the id and whether a session sent it, its lifetime resultStaleTime's (F75 R8)", async () => {
     const signedIn = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
     const id = FIXTURE_IDS.lost;
     expect(resultQuery(signedIn, id, true).queryKey).toEqual(["result", id, true]);
     expect(queryKeys.result(id, false)).toEqual(["result", id, false]);
-    expect(resultQuery(signedIn, id, true).staleTime).toBe(30_000);
+    expect(resultQuery(signedIn, id, true).staleTime).toBe(resultStaleTime);
     const result = await new QueryClient().fetchQuery(resultQuery(signedIn, id, true));
     expect(result).toMatchObject({
       status: "AWARDED",
@@ -414,7 +415,11 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
       60 * S,
     ],
     ["GET /drops/{id}/me", dropMeQuery(api, id).staleTime, 10 * S],
-    ["GET /drops/{id}/result", resultQuery(api, id, true).staleTime, 30 * S],
+    [
+      "GET /drops/{id}/result (the winner's AWARDED, or not over; else forever, F75 R8)",
+      resultStaleTime({ state: { data: null } }),
+      30 * S,
+    ],
     ["GET /drops/by-code/{code}", dropByCodeQuery(api, "DR-7K2Q9").staleTime, Infinity],
     ["GET /drops/{id}/bids (the log)", bidPagesQuery(api, id, true).staleTime, 10 * S],
     ["GET /drops/{id}/bids (the result's latest)", latestBidsQuery(api, id).staleTime, Infinity],

@@ -41,7 +41,7 @@ import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import { reloadPage } from "../../lib/reload";
-import { SOCKET_OWNED_READ, YOU_WAIT_MS } from "../../lib/live";
+import { SOCKET_OWNED_READ } from "../../lib/live";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useRetryWhenOnline } from "../../lib/use-retry-when-online";
@@ -50,6 +50,7 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
 import { RoomBoundary } from "../live/room-boundary";
+import { useRestDue } from "../live/use-rest-due";
 import { useRoomUser } from "../live/use-room-user";
 import type { UserState } from "../live/user-state";
 import { GetReady, type CoverState } from "./components/get-ready";
@@ -147,50 +148,6 @@ function useAnsweredHere(queryKey: QueryKey): boolean {
   const client = useQueryClient();
   const [atMount] = useState(() => client.getQueryState(queryKey)?.dataUpdateCount ?? 0);
   return (client.getQueryState(queryKey)?.dataUpdateCount ?? 0) > atMount;
-}
-
-/**
- * How long the waiting room waits for the socket to answer its `sub` before reading REST anyway (F57c D4): an
- * unregistered user's scheduled drop gets no snapshot, and a socket that can't connect says nothing. Well under the live
- * client's 5 s wait for a snapshot, so REST's word (lifecycle-only) can land before it replaces the socket on 3G
- * (review L2).
- */
-export const ANSWER_WAIT_MS = 2_000;
-
-/**
- * When the waiting room reads REST for the user's state (F57c D4): only when the socket's `you` doesn't come.
- * `YOU_WAIT_MS` after a snapshot that answered this page's `sub` (a resubscribe clears the `you` but keeps the snapshot
- * it had: only a newer one answers it, review L1); at once on the lobby or a non-player's snapshot (no `you` follows
- * them, the contract), an offline socket or a stop; after `ANSWER_WAIT_MS` with no answer at all. Latched once due
- * (`setDue`, the page's state, which the reads above `useLiveDrop` already use).
- */
-function useRestDue(
-  live: LiveDrop,
-  signedIn: boolean,
-  [due, setDue]: [boolean, (due: boolean) => void],
-) {
-  // The snapshot held when the `you` went: not an answer to the `sub` that cleared it.
-  const [lastYou, setLastYou] = useState(live.you);
-  const [held, setHeld] = useState<LiveDrop["snapshot"]>(null);
-  if (live.you !== lastYou) {
-    setLastYou(live.you);
-    if (live.you === null) setHeld(live.snapshot);
-  }
-  const youCame = live.you !== null;
-  const answered = live.snapshot !== null && live.snapshot !== held;
-  const atOnce =
-    !youCame &&
-    (live.mode === "lobby" ||
-      (answered && live.snapshot?.isRegistered === false) ||
-      live.connection === "offline" ||
-      live.stopped !== null);
-  // Adjusted as the page renders, never from an effect: the reads go out on this render.
-  if (signedIn && atOnce && !due) setDue(true);
-  useEffect(() => {
-    if (!signedIn || due || youCame) return;
-    const timer = setTimeout(() => setDue(true), answered ? YOU_WAIT_MS : ANSWER_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [signedIn, due, youCame, answered, setDue]);
 }
 
 /**

@@ -76,6 +76,9 @@ export const screenUse = (locale: Locale) =>
 export const test = base.extend<{ screenLog: ScreenLog }>({
   screenLog: [
     async ({ page }, use) => {
+      // The live room opens the result right after a close, as before F75: its random delay (F75 D1, up to 10 s) only in
+      // F75's own budgets (e2e/api-calls-live.spec.ts), which set it themselves. Mock builds only read it.
+      await page.addInitScript(() => window.sessionStorage.setItem("drop.mocks.closeDelayMs", "0"));
       const log = listen(page);
       logs.set(page, log);
       await use(log);
