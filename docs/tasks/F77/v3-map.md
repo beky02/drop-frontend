@@ -120,3 +120,16 @@ drop-backend writes the specs from BACKEND §3.3 and §7.3 plus these notes. The
   - the app polls every 2 s up to `expiresAt`;
   - it's shown only outside telebirr.
   - The rejection copy goes to the owner.
+
+## drop-backend's B33 (the small version, spec 30a00fb)
+- **Winner:** `registeredCount`, and `entryFeeSantim` (the winner's paid entry; entry + bid fees =
+  `winnerSpentSantim`).
+- **Kits:**
+  - `kind` `PRODUCT` | `KIT` and `items` on `DropSummary.product` and the detail's product; `kind` only on `Winner`;
+  - lists take `kind=product|kit`, and a cursor is tied to its kind;
+  - a kit has 2–12 items, qty 1–99;
+  - new categories, e.g. GAMING, BARBER, CAFE, TAILORING. The app shows OTHER's picture for an unknown one.
+- **Launch mode:** `/config` `display.launchMode` and `minPlayersToShow` (50), from server settings, with no admin
+  switch yet.
+- **Cards:** `DropSummary.maxSpendSantim`.
+- It starts on the owner's go in drop-backend. We sync it as its own commit when it merges.
