@@ -473,6 +473,10 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
 ### From F75 and F75b (API calls at 10,000 players, 5 Dec 2026)
+- [ ] **The next staging live-log run** (drop-backend B30a, merged 9fa69b2): a quiet machine (no test runs on it) and,
+  if possible, a tester on a second network. A phone can't read the console, so phones need a way to hand the log over
+  first (an idea, not planned). Keep the 3 s stale window (TDD §9) as it is: no evidence yet that it's too tight (the
+  PM, 5 Dec 2026); F76's stale-state log will measure it.
 - [ ] The three "read here" copies become `use-read-here.ts`'s one (`wait-screen.tsx:146` is F75's/lane A's, `joined-screen.tsx:127` lane B's): one small task after both merge (review §2e).
 - [ ] `writeJoinAnswer` (join) switches to F75's `writeUserNumbers` (`lib/user-numbers.ts`) once F75 has merged (lane B, small).
 - [x] My drops stays two keys with one read (F75b plan D6): accepted by the PM, 5 Dec 2026; the budget proves one read.
