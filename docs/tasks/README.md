@@ -27,12 +27,11 @@ Updated 30 Nov 2026, main `e9f33a0` (30 Nov–1 Dec: F41, F39, F42, F12e, F12f, 
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
-- **Next:** (4 Dec 2026, the owner resumed after the weekly-limit stop) lane A [F71](F71/spec.md) merged 16bc617c (the
-  live-demo.spec red not reproduced) → [F62](F62/spec.md) merged 8e50b591; lane B [F73](F73/spec.md) merged 8f6b4ac4 (`/drop/live`
-  285.96 kB) → [F12i](F12i/spec.md) merged 9b385b38 (no BLOCKER or MAJOR). The owner's queue is done; origin is 2599d823
-  (F12i pushed). Both lanes idle. Next (the owner, 4 Dec: "we have to really optimize the api calls"): lane A [F75](F75/spec.md),
-  lane B [F75b](F75b/spec.md), both widened by the architecture review
-  ([F75/architecture-review.md](F75/architecture-review.md)); then [F76](F76/spec.md) (the socket's lifetime, lane A), then F74. Local main is 11 commits ahead of origin c85ef115, not pushed.
+- **Next:** (5 Dec 2026) every branch through F74 is in local main (not pushed; origin 2599d823). The owner's V3 handoff
+  (`docs/drop-handoff-v3/`: the new Home and sign-in) is planned in [docs/v3/plan.md](../v3/plan.md): lane A
+  [F77](F77/spec.md) → [F78](F78/spec.md) → F80 (the signed-in top, after the owner's starter call); lane B [F79](F79/spec.md) →
+  [F76](F76/spec.md). Kits, polls, the card bell, launch mode, a guest's live clock and Telegram wait for drop-backend
+  ([F77/v3-map.md](F77/v3-map.md), Q0–Q8 sent to its PM).
 - **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
   the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
 - **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
@@ -523,6 +522,9 @@ Owner's notes:
 | [F75b](F75b/spec.md) | API calls at 10,000 players, part 2 (around the drop): Home, the lists and navigation read each thing once; private reads only on an action, a return or a missing number; no ticket for an ended drop (lane B; merged 818127ab, 5 Dec 2026: final verify green, smoke 40 + 3 skipped; `/drop` 289.94 kB; review fixes not re-reviewed) | — | F62 | done |
 | [F76](F76/spec.md) | The socket's lifetime for 10,000 players: hold a hidden socket 5 min while a followed drop is live or about to start, keep it 60 s after the last screen leaves, check fast on return, full backoff when the server is the cause (from the 4 Dec architecture review; lane A after F75) | — | F75, F75b | todo |
 | [F74](F74/spec.md) | F12i's minors outside the live client: the session's restore and C2 bound, the release check's loopback spellings, the money tests, the wallet comment, test hygiene (lane B; merged a70074a5, 5 Dec 2026: final verify green on the retry, smoke 40 + 3 skipped; review fixes f29b491b not re-reviewed) | — | F12i | done |
+| [F77](F77/spec.md) | V3 Home, part 1: foundations, the Home's drop cards (short, row, live, small) with counters and states, the guest Home's body, Starting soon, the new winner cards (the owner's V3 handoff, 5 Dec 2026; lane A; `docs/v3/plan.md`) | V3 Guest home, Home (Next up outbid), Home · first visit | — | todo |
+| [F78](F78/spec.md) | V3 Home, part 2: the hero slides on the guest Home, picked on the client from today's reads (lane A after F77) | V3 Guest home (hero slides) | F77 | todo |
+| [F79](F79/spec.md) | V3 sign-in: one bottom sheet over any page (phone and code, new player), replacing /welcome, /login, /login/code and /signup (lane B; then F76) | V3 Sign in ×5 | — | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |

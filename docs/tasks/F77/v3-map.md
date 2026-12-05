@@ -1,0 +1,66 @@
+# V3 Home and sign-in: what each part needs (the PM, 5 Dec 2026)
+
+Source: the owner's V3 handoff, `docs/drop-handoff-v3/` (README, FRONTEND, BACKEND, API, `strings/`, `screens/`). It
+changes only the Home (guest and signed in) and sign-in; every other page stays V2. Today's Home is in
+`home-today.md`. This is step (1) of the order agreed with drop-backend's PM: (1) what each part needs, (2) what
+drop-backend serves, (3) what ships on today's contract and what waits for a backend task.
+
+## What we keep over the handoff's API sketch (technical: the PM's call)
+`API.md` is the designer's sketch ("names are suggestions"). drop-backend's contract stays the contract.
+- **Money:** integer santim (CLAUDE.md rule 3), not API.md's integer ETB.
+- **Socket:** `/v1/live` with tickets and `sub`/`unsub` per drop, not `/v1/ws` topics.
+- **Routes:** query params, because the app is a static export. The drop is `/drop?id=…`. The sign-in sheet is
+  `?sheet=signin&step=…&reason=…&next=…` over any page.
+- **No `home_changed` refetch.** It would make every open Home read at the same moment at 8 PM, which breaks the 10k
+  rule (F75). Socket events change card states in place; lists refresh on return and navigation (F75b lifetimes).
+- **No `serverTime` in every response.** The clock offset already comes from `pong` (CLAUDE.md rule 4).
+- **Amounts in copy:**
+  - lines about every drop ("ETB 10 to join", "max ETB 168") read `/config` `defaultDrop`;
+  - cards read the drop's own terms;
+  - nothing is hard-coded.
+- **Composition:**
+  - Home is built from the reads it already makes: `/drops?status=live|upcoming`, `/winners`, `/me`, `/me/drops`,
+    and the socket;
+  - Next up and the hero slides are picked on the client by the handoff's rules (BACKEND §4–5);
+  - a `GET /home` aggregate waits for drop-backend's view (question Q0 below).
+
+## Part by part
+
+| # | Part | Today's contract (0.13.40) | Needs |
+|---|---|---|---|
+| 1 | Guest top bar: logo, language, Sign in | yes | — |
+| 2 | Hero, live and mix slides: live card with the clock and the bidding count | `GET /drops?status=live`. The clock and counts come from the lobby, but `POST /live/ticket` needs a session (B21a), so a guest has no clock | **Q1** guest lobby. Until then a guest's live card shows LIVE and the count, with no clock (never a made-up one) |
+| 3 | Hero, winner slide and strip: handle, prize, worth, date, players, entry + bids, total | `/winners`: handle, prize, worth, `winnerBidsUsed`, `winnerSpentSantim`, `closedAt`, mask, delivery | **Q2** the drop's `registeredCount` and `entryFeeSantim` on `Winner` (receipt row "ETB 10 entry + 5 bids", "980 players") |
+| 4 | Hero, poster slide | static, bundled | — |
+| 5 | Hero, kit slide and strip; "Start a business" row of big cards | none | **Q3** kits: `kind` (product or kit) and `items` (`qty`, name am/en) on the drop's product; kits left out of the product lists |
+| 6 | Hero order, on/off, headline overrides | the client applies BACKEND §4 (nothing live → winner, poster, kit) | later, with admin (admin work waits: owner, 29 Nov) |
+| 7 | Live & coming up (guest), Starting soon (signed in): short card, row cards, "See all N" | `status=live` and `status=upcoming` lists; card fields as in `home-today.md` | filtering kits out needs Q3 |
+| 8 | Winners, "They tapped last": delivery status, mask, spent | `/winners` (`deliveryStatus`, `winnerPhoneMask` only when the winner opts in) | — |
+| 9 | Vote, "You pick the next prize" | none | **Q4** polls |
+| 10 | Final card: "1 drop live now · 1,284 bidding" | the live list (count of drops, their counts) | — |
+| 11 | Signed-in header: bell, wallet chip | `/me`, `/wallet` | — |
+| 12 | Greeting: "1 drop is live · you're in 2 more" | `/me/drops?tab=active` + the live list | — |
+| 13 | Next up: outbid, leading | room `you` (`isLeader`, `bidsUsed`, `maxBids`, `spentSantim`, `nextFeeSantim`) and `leaderHandle` for registered drops Home already follows | — |
+| 14 | Next up: claim, waiting (joined, starts within 15 min), join | `/me/drops` (finished: the award), the lists | — |
+| 15 | Next up: starter; Get started step 3 "Join the starter drop" | **the owner's O2: no starter drop** (design-spec §2.11); AIRTIME is "parked" | the owner first |
+| 16 | Get started | `/me` `onboarding` (2 steps under O2) | — |
+| 17 | Your drops (small cards, sideways) | `/me/drops?tab=active` | — |
+| 18 | Card bell: remind me about a drop I haven't joined | the 15-minute reminder exists only for joined drops (`smsReminders`) | **Q5** a per-drop reminder for a drop not joined: on/off, read back on cards, and its channel (SMS has a cost: the owner) |
+| 19 | Launch mode: hide small player counts, winners placeholder | none | **Q6** `/config` `display.launchMode` + `minPlayersToShow` (the client hides counts) |
+| 20 | Sign-in sheet: phone + 6-digit code, resend, wrong code | `/auth/otp/request`, `/auth/otp/verify` | "Call me with the code" (voice) is **Q7** (paid; the owner). Hidden until then |
+| 21 | Sign-in sheet: new player (nickname, suggestions, 18+, Terms) | `/auth/signup` (`handle`, `isAdult`, `consentVersion`, `smsReminders`), `/handles/check`, `/handles/suggest` | — |
+| 22 | Sign-in sheet: telebirr one tap | `/auth/telebirr`, hidden while `flags.telebirrLogin` is off | — |
+| 23 | Sign-in sheet: Continue with Telegram | none | **Q8** Telegram bot login (the owner first) |
+| 24 | Analytics events (FRONTEND §10) | the app has no analytics pipeline | the owner (where events go) |
+
+## Questions for drop-backend
+- **Q0:** a `GET /home` aggregate, or Home composed from today's reads? The PM's lean is to compose: no new reads,
+  and the guest reads are already token-less and server-cached.
+- **Q1:** can a guest get a lobby-only ticket (clock and counts of LIVE drops, nothing else), and at what cost at 8 PM?
+- **Q2:** `registeredCount` and `entryFeeSantim` on `Winner`.
+- **Q3:** kits as a product kind with items.
+- **Q4:** polls: public read, one vote per person, the voter's choice.
+- **Q5:** per-drop reminders for drops not joined.
+- **Q6:** the launch-mode keys in `/config`.
+- **Q7:** voice OTP.
+- **Q8:** Telegram login.
