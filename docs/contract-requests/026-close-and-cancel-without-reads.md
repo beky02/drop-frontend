@@ -17,7 +17,8 @@ At the end of a drop, every player in it learns the end in the same second, from
   `closed` carries only `winnerHandle`, `totalBids`, `closedAt` and `finalHash`, so each player reads
   `GET /drops/{dropId}/result` with their token. That is 10,000 private reads at the close. The lost view also reads
   `GET /drops/{dropId}/bids?order=desc&limit=3` for "How it was won": the bid before the winning one, with its
-  `bidNumber`. The socket's bid rows don't carry a bid number.
+  `bidNumber`. The socket's bid rows don't carry a bid number. The table below lists every result field the page
+  shows and where each would come from.
 - **The cancel.** The refund screen shows what came back (`refundedSantim`) and the balance now. `cancelled` says
   "Refetch GET /drops/{id}/me and the wallet", so each player reads both. That is 20,000 reads within seconds.
 
@@ -46,11 +47,6 @@ the drop at that moment):
 "bidderCount": { "type": "integer", "minimum": 0, "description": "As DropResult.bidderCount" },
 "winnerBidsUsed": { "type": ["integer", "null"], "minimum": 1, "maximum": 10, "description": "As DropResult.winnerBidsUsed" },
 "winnerSpentSantim": { "type": ["integer", "null"], "minimum": 0, "description": "As DropResult.winnerSpentSantim" },
-"winnerPhoneMask": {
-  "type": ["string", "null"],
-  "pattern": "^\\+251 [0-9]•• ••• •[0-9]{2}$",
-  "description": "As DropResult.winnerPhoneMask: only if the winner opted in at the close"
-},
 "lastBids": {
   "type": "array",
   "maxItems": 3,
@@ -62,14 +58,18 @@ the drop at that moment):
       "seq": { "type": "integer", "minimum": 1 },
       "handle": { "type": "string" },
       "bidNumber": { "type": "integer", "minimum": 1, "maximum": 10 },
-      "acceptedAt": { "$ref": "#/$defs/isoTime" },
-      "phoneMask": { "type": ["string", "null"], "pattern": "^\\+251 [0-9]•• ••• •[0-9]{2}$" }
+      "acceptedAt": { "$ref": "#/$defs/isoTime" }
     }
   }
 }
 ```
 
 (`closedAt` already gives the result's `endedAt` for a close, so no new field is needed for it.)
+
+**No phone mask on `closed`** (drop-backend's privacy point, 5 Dec): `closed` is one public broadcast to every socket,
+room and lobby alike, and it can't be taken back. A mask shows only while its owner opts in, and B31 made every answer
+carrying one `no-store`, so an opt-out hides it at once. The winner's mask stays on `GET /drops/{dropId}/result`, and
+`lastBids` rows carry none.
 
 `ws-events.schema.json`, `$defs.you.properties` (optional; only on the final `you`):
 
@@ -109,12 +109,36 @@ Example, the Galaxy A17 closing with Selam_42 winning:
 - `closed`: `{ "type": "closed", "dropId": "…", "seq": 3412, "closedAt": "2026-12-04T20:18:29.835Z",
   "winnerHandle": "Selam_42", "totalBids": 3412, "finalHash": "…", "winningBid": { "seq": 3412, "handle": "Selam_42",
   "acceptedAt": "2026-12-04T20:13:29.835Z" }, "bidderCount": 640, "winnerBidsUsed": 9, "winnerSpentSantim": 12800,
-  "winnerPhoneMask": null, "lastBids": [{ "seq": 3412, "handle": "Selam_42", "bidNumber": 9, "acceptedAt":
-  "2026-12-04T20:13:29.835Z", "phoneMask": null }, { "seq": 3411, "handle": "Meron_19", "bidNumber": 4, "acceptedAt":
-  "2026-12-04T20:13:21.102Z", "phoneMask": null }] }` (9 bids on the default ladder: ETB 10 entry + ETB 118 in fees =
+  "lastBids": [{ "seq": 3412, "handle": "Selam_42", "bidNumber": 9, "acceptedAt": "2026-12-04T20:13:29.835Z" },
+  { "seq": 3411, "handle": "Meron_19", "bidNumber": 4, "acceptedAt": "2026-12-04T20:13:21.102Z" }] }` (9 bids on the default ladder: ETB 10 entry + ETB 118 in fees =
   ETB 128);
 - the final `you` for Meron_19: `{ "type": "you", …, "seq": 3412, "balanceSantim": 8500, "mine": { "won": false,
   "bidsUsed": 4, "spentSantim": 2800 } }`.
+
+## What the result page needs, field by field
+Every field of `GET /drops/{dropId}/result` (DropResult) the result screen (G4) and its parts read, and where it would
+come from once this lands:
+
+| DropResult field | what shows it | from |
+|---|---|---|
+| `status` | which view (won, lost, no winner, cancelled) | `closed` (`winnerHandle` null → NO_WINNER, else AWARDED); `cancelled` |
+| `winnerHandle` | the lost view's "won" line, the share card | `closed.winnerHandle` (already there) |
+| `totalBids` | the share card, "Your result" | `closed.totalBids` (already there) |
+| `closedAt`, `endedAt` | the hero's "ended" line, How it was won's quiet seconds | `closed.closedAt` (already there) |
+| `winningBid` (`seq`, `handle`, `acceptedAt`) | How it was won | `closed.winningBid` (new) |
+| `winnerBidsUsed` | How it was won, the share card | `closed.winnerBidsUsed` (new) |
+| `winnerSpentSantim` | the share card | `closed.winnerSpentSantim` (new) |
+| `bidderCount` | the share card | `closed.bidderCount` (new) |
+| the latest bids' runner-up (`bidNumber`, `handle`, `acceptedAt`) | How it was won's "bid N" row | `closed.lastBids` (new; today a second, token-less read) |
+| `winnerPhoneMask` | the share card, only if the winner opted in | stays on `GET /drops/{dropId}/result` (no mask on a broadcast): the page's one public read |
+| `mine.won` | won vs lost | the final `you`'s `mine` (new) |
+| `mine.bidsUsed`, `mine.spentSantim` | "Your result" (bids, spent) | the final `you`'s `mine` (new) |
+| `refundedSantim` | the cancel's "ETB … is back in your balance" | the final `you`'s `refundedSantim` after `cancelled` (new) |
+| `cancelReason` | the cancel's reason line | `cancelled.reason` (already there) |
+| `dropId`, `code` | links | the page's own |
+
+So once this lands, a loser's close needs no private read: everything but the winner's opt-in mask comes on the
+socket, and that mask comes from the one token-less (B31-shared) read. A winner's claim screens read as before.
 
 ## Golden cases
 None: no clock, fee or limit maths changes.
