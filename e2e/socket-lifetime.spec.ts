@@ -16,7 +16,8 @@ const mark = (page: Page) => page.evaluate(() => window.__dropMocks!.log.length)
 const ticketsSince = (page: Page, from: number) =>
   page.evaluate(
     (from) =>
-      window.__dropMocks!.log.slice(from).filter((entry) => entry.op === "POST /live/ticket").length,
+      window.__dropMocks!.log.slice(from).filter((entry) => entry.op === "POST /live/ticket")
+        .length,
     from,
   );
 

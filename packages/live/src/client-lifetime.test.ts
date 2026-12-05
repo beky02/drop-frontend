@@ -432,7 +432,9 @@ describe("AC3: no more sockets than today, and well under the 1008 limit", () =>
     }
     expect(count("unsub")).toBe(20);
     const most = Math.max(
-      ...sent.map(({ at }) => sent.filter((frame) => frame.at >= at && frame.at < at + 10_000).length),
+      ...sent.map(
+        ({ at }) => sent.filter((frame) => frame.at >= at && frame.at < at + 10_000).length,
+      ),
     );
     // At most one batch of unsubs and one of subs (10 each) and a ping per 2 s: 25 of the 30 allowed.
     expect(most).toBeLessThanOrEqual(25);

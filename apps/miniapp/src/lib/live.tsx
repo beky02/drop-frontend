@@ -334,7 +334,11 @@ export const appLiveCallbacks = (queryClient: QueryClient) => {
       void loadWriter().then(
         (module) => module.refetchUserState(queryClient)(dropId, why),
         () => {
-          for (const queryKey of [queryKeys.dropMe(dropId), queryKeys.wallet, queryKeys.myDropsRoot])
+          for (const queryKey of [
+            queryKeys.dropMe(dropId),
+            queryKeys.wallet,
+            queryKeys.myDropsRoot,
+          ])
             void queryClient.invalidateQueries({ queryKey });
         },
       ),

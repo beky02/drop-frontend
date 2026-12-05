@@ -104,7 +104,8 @@ export function createLiveLog(limit = 500) {
   return (shared = {
     entries,
     push(entry: LiveLogEntry) {
-      if (entries.push(enrich ? enrich(entry) : entry) > kept) entries.splice(0, entries.length - kept);
+      if (entries.push(enrich ? enrich(entry) : entry) > kept)
+        entries.splice(0, entries.length - kept);
     },
   });
 }

@@ -462,7 +462,7 @@ test.describe("the live room loses its connection (F43)", () => {
     ).toBe(4);
   });
 
-  test('room 6a (F76): hidden 40 s (telebirr) — the socket held (the drop is live) and its room unsubscribed after 10 s; back, the same socket\'s new sub and "You were outbid while away" (led when it hid, doesn\'t now)', async ({
+  test("room 6a (F76): hidden 40 s (telebirr) — the socket held (the drop is live) and its room unsubscribed after 10 s; back, the same socket's new sub and \"You were outbid while away\" (led when it hid, doesn't now)", async ({
     page,
     request,
   }, testInfo) => {

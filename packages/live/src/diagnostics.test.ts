@@ -155,12 +155,18 @@ describe("F12i Q9, F76: the log's size and the tab's lag", () => {
       vi.advanceTimersByTime(500);
       expect(lagOver(1000)).toBe(700);
       expect(lagOver(400)).toBe(0); // only the last tick in the window
-      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "hidden",
+      });
       now = 9000;
       vi.advanceTimersByTime(500); // a hidden page's timer, throttled on purpose
       expect(lagOver(1000)).toBe(0);
     } finally {
-      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "visible",
+      });
       vi.useRealTimers();
     }
   });
@@ -172,13 +178,21 @@ describe("F12i Q9, F76: the log's size and the tab's lag", () => {
       let now = 1000;
       vi.spyOn(performance, "now").mockImplementation(() => now);
       const measure = measures();
-      expect(measure({ at: AT, kind: "stale", dropId: "a" })).toEqual({ at: AT, kind: "stale", dropId: "a" });
+      expect(measure({ at: AT, kind: "stale", dropId: "a" })).toEqual({
+        at: AT,
+        kind: "stale",
+        dropId: "a",
+      });
       now = 1400;
       measure({ at: AT, kind: "stale", dropId: "b" });
       now = 4200;
       expect(measure({ at: AT, kind: "stale-end", dropId: "a" })).toMatchObject({ staleMs: 3200 });
       expect(measure({ at: AT, kind: "stale-end", dropId: "b" })).toMatchObject({ staleMs: 2800 });
-      expect(measure({ at: AT, kind: "stale-end", dropId: "a" })).toEqual({ at: AT, kind: "stale-end", dropId: "a" });
+      expect(measure({ at: AT, kind: "stale-end", dropId: "a" })).toEqual({
+        at: AT,
+        kind: "stale-end",
+        dropId: "a",
+      });
     } finally {
       vi.useRealTimers();
     }

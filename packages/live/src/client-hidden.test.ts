@@ -195,6 +195,8 @@ describe("F62: the log's hidden close, visibility and network", () => {
     ]);
     const close = entries.find((entry) => entry.kind === "close");
     expect(close).toMatchObject({ cause: "hidden", code: 1000, reason: "hidden" });
-    expect(close?.kind === "close" && close.livedMs).toBeGreaterThanOrEqual(LIVE_TIMING.hiddenHoldMs);
+    expect(close?.kind === "close" && close.livedMs).toBeGreaterThanOrEqual(
+      LIVE_TIMING.hiddenHoldMs,
+    );
   });
 });
