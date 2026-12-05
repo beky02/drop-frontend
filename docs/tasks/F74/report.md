@@ -31,7 +31,8 @@
 | unit, lint, typecheck, i18n, contract types, prettier | PASS: 30/30 | `pnpm check` |
 | live build | PASS | `pnpm build` |
 | size-limit | PASS: `/drop` 289.46, `/` 288.24, `/drop/live` 286.71 kB | `pnpm size` |
-| e2e (connection-room, auth), smoke, final verify | waiting for AC (battery 29%) | |
+| final `pnpm verify` | **PASS** on f29b491b (main 1280ff41 in: F75b), on AC, `caffeinate -i`, under final-verify.lock: 30/30 turbo tasks; unit mini-app 2,172, api 1,755; e2e 106 (live) + 1,042 (static) + 2 (dev), none flaky; `/drop` 289.99, `/` 289.22, `/drop/live` 287.14 kB (the session fixes: about +50 B on every route; 10 B left on `/drop`) | `pnpm verify` |
+| smoke (the session) | first run **FAIL** 1/40: F12e (`live-backend.smoke.ts:3441`), the test's 9.9 min timeout ran out waiting for the seeded drop's close (the run took 17.9 min vs 6.6 earlier: environmental); retry with a fresh seed: see below | `make seed-drop`, `DROP_PORT_BASE=4173 pnpm smoke` |
 
 ## Review findings (quality, spec and security, on c92ec5fa; fixes not re-reviewed)
 | id | reviewer | severity | summary | decision |
