@@ -7,7 +7,7 @@ import { act, render, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLiveClient, type LiveClient } from "./client";
+import { LIVE_TIMING, createLiveClient, type LiveClient } from "./client";
 import { LiveProvider, useLiveDrop, useLiveResync } from "./react";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "./testing";
 import { createSchemaValidator } from "./validate";
@@ -185,12 +185,12 @@ describe("the window's signals", () => {
     expect(result.current.connection).toBe("live");
   });
 
-  it("D5/P1b: a page hidden for 30 s closes its socket; visible again, a new ticket, socket and sub", async () => {
+  it("D5/P1b, F76: a page hidden past its hold (5 min: the drop is live) closes its socket; visible again, a new ticket, socket and sub", async () => {
     const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
     await run(50);
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
-    await run(29_900);
+    await run(LIVE_TIMING.hiddenHoldMs - 100);
     expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
     await run(200);
     expect(fake.connections.map((c) => c.state)).toEqual(["closed"]);
@@ -209,7 +209,7 @@ describe("the window's signals", () => {
     expect(result.current.connection).toBe("live");
   });
 
-  it("D5: back to the front within 30 s keeps the socket, and each time it hides counts from then", async () => {
+  it("D5, F76: back to the front within the hold keeps the socket, and each time it hides counts from then", async () => {
     renderHook(() => useLiveDrop(DROP), { wrapper });
     await run(50);
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
@@ -222,18 +222,20 @@ describe("the window's signals", () => {
     flip("visible");
     await run(5000);
     flip("hidden"); // 25 s after the first hide
-    await run(29_000); // 54 s after the first: still within 30 s of the second
+    await run(LIVE_TIMING.hiddenHoldMs - 1000); // past 5 min from the first: still within the hold of the second
     expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
     await run(1100);
     expect(fake.connections.map((c) => c.state)).toEqual(["closed"]);
   });
 
-  it("D5 (review P2): a drop followed while the page is already hidden closes its socket 30 s later", async () => {
+  it("D5 (review P2), F76: a live drop followed while the page is already hidden closes its socket at the hold", async () => {
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     renderHook(() => useLiveDrop(DROP), { wrapper });
     await run(50);
     expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
-    await run(30_000);
+    await run(LIVE_TIMING.hiddenHoldMs - 1000);
+    expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
+    await run(1000);
     expect(fake.connections.map((c) => c.state)).toEqual(["closed"]);
     visibility.mockReturnValue("visible");
     document.dispatchEvent(new Event("visibilitychange"));
@@ -246,7 +248,7 @@ describe("the window's signals", () => {
     await run(50);
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
-    await run(30_100); // the hidden close
+    await run(LIVE_TIMING.hiddenHoldMs + 100); // the hidden close (F76: the drop is live, so its hold)
     window.dispatchEvent(new Event("online")); // a 3G flap behind telebirr
     await run(60_000);
     expect(fake.connections.map((c) => c.state)).toEqual(["closed"]);
@@ -343,12 +345,16 @@ describe("the window's signals", () => {
     expect(result.current.connection).toBe("live");
   });
 
-  it("L9: coming back to the front pings at once on a socket that slept", async () => {
+  it("L9: coming back to the front pings at once on a socket that slept (F76: none while hidden)", async () => {
     renderHook(() => useLiveDrop(DROP), { wrapper });
     await run(500);
     const pings = () => fake.received.filter((m) => m.type === "ping").length;
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
     const before = pings();
-    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    await run(20_000);
+    expect(pings()).toBe(before);
+    visibility.mockReturnValue("visible");
     document.dispatchEvent(new Event("visibilitychange"));
     await run(10);
     expect(pings()).toBe(before + 1);
@@ -423,21 +429,22 @@ describe("a closed client (F05c)", () => {
       }),
       WebSocket: fake.WebSocket,
       random: () => 0,
+      // A sign-in that takes its time: the ticket request waits on it, so it is still in flight at the hidden close.
+      waitForSession: () => (working ? new Promise(() => {}) : null),
     });
+    let working = true;
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-    client.subscribe(DROP, () => {}); // followed while hidden: 30 s of grace
-    await run(25_000); // the first request timed out at 10 s, and nothing retries while hidden
+    client.subscribe(DROP, () => {}); // followed while hidden: 30 s of grace (no drop known to be running)
+    await run(29_990);
     expect(requests).toHaveLength(1);
-    client.subscribe("d0000000-0000-4000-8000-000000055000", () => {}); // a second drop: a new request
-    await run(4990);
-    expect(requests).toHaveLength(2);
-    expect(requests[1]!.signal.aborted).toBe(false);
-    await run(20); // 30 s hidden, well before this request's own timeout
-    expect(requests[1]!.signal.aborted).toBe(true);
+    expect(requests[0]!.signal.aborted).toBe(false);
+    await run(20); // 30 s hidden
+    expect(requests[0]!.signal.aborted).toBe(true);
+    working = false;
     visibility.mockReturnValue("visible");
     document.dispatchEvent(new Event("visibilitychange"));
     await run(20);
-    expect(requests).toHaveLength(3);
+    expect(requests).toHaveLength(2);
     visibility.mockRestore();
   });
 });

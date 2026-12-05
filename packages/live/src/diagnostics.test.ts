@@ -72,8 +72,7 @@ describe("F62: the ring buffer and the accessor", () => {
     const thrownAway = createLiveLog();
     expect(thrownAway).toBe(kept);
     kept.push({ at: AT, kind: "open" });
-    await accessorLoaded();
-    await new Promise((resolve) => setTimeout(resolve, 20)); // every load started has landed
+    await accessorLoaded(); // one log, so one load: nothing else lands after it (F12i Q8: no real sleep)
     expect(window.__dropSocketLog!()).toEqual([{ at: AT, kind: "open" }]);
   });
 
@@ -127,5 +126,70 @@ describe("F62: the ring buffer and the accessor", () => {
     // Entries pushed after it loaded show too: it reads the same buffer.
     log.push({ at: AT + 9002, kind: "hidden" });
     expect(window.__dropSocketLog!()).toHaveLength(6);
+  });
+});
+
+describe("F12i Q9, F76: the log's size and the tab's lag", () => {
+  it("each createLiveLog(limit) sets the page log's size from then (Q9)", async () => {
+    const log = createLiveLog();
+    for (let i = 0; i < 5; i += 1) log.push({ at: AT + i, kind: "visible" });
+    expect(createLiveLog(3)).toBe(log);
+    expect(log.entries.map((entry) => entry.at)).toEqual([AT + 2, AT + 3, AT + 4]);
+    log.push({ at: AT + 5, kind: "hidden" });
+    expect(log.entries).toHaveLength(3);
+    await accessorLoaded();
+  });
+
+  it("the lag meter: a 0.5 s timer that fires late is the tab's own lag, the worst in the window; a hidden page's throttled timers don't count", async () => {
+    const { startLagMeter } = await import("./diagnostics-read");
+    vi.useFakeTimers();
+    try {
+      let now = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      const lagOver = startLagMeter();
+      now = 500;
+      vi.advanceTimersByTime(500); // on time
+      now = 1700;
+      vi.advanceTimersByTime(500); // 700 ms late: a long task held the tab
+      now = 2200;
+      vi.advanceTimersByTime(500);
+      expect(lagOver(1000)).toBe(700);
+      expect(lagOver(400)).toBe(0); // only the last tick in the window
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      now = 9000;
+      vi.advanceTimersByTime(500); // a hidden page's timer, throttled on purpose
+      expect(lagOver(1000)).toBe(0);
+    } finally {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      vi.useRealTimers();
+    }
+  });
+
+  it("the log's measures: a stale stretch's length on the monotonic clock, per drop; an end it didn't see begin stays as it came", async () => {
+    const { measures } = await import("./diagnostics-read");
+    vi.useFakeTimers();
+    try {
+      let now = 1000;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      const measure = measures();
+      expect(measure({ at: AT, kind: "stale", dropId: "a" })).toEqual({ at: AT, kind: "stale", dropId: "a" });
+      now = 1400;
+      measure({ at: AT, kind: "stale", dropId: "b" });
+      now = 4200;
+      expect(measure({ at: AT, kind: "stale-end", dropId: "a" })).toMatchObject({ staleMs: 3200 });
+      expect(measure({ at: AT, kind: "stale-end", dropId: "b" })).toMatchObject({ staleMs: 2800 });
+      expect(measure({ at: AT, kind: "stale-end", dropId: "a" })).toEqual({ at: AT, kind: "stale-end", dropId: "a" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a slow pong gets the tab's lag beside it once the meter has loaded; other entries don't", async () => {
+    const log = createLiveLog();
+    await accessorLoaded();
+    log.push({ at: AT, kind: "pong", rttMs: 1500 });
+    log.push({ at: AT, kind: "open" });
+    expect(log.entries[0]).toMatchObject({ kind: "pong", rttMs: 1500, lagMs: expect.any(Number) });
+    expect(log.entries[1]).toEqual({ at: AT, kind: "open" });
   });
 });

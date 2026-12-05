@@ -3,6 +3,11 @@
 // 3 s without a message, a quiet socket replaced after 6 s, reconnect with backoff 0.5 → 8 s, and time sync from
 // `ping` every 2 s (contract request 005's stopgap until the server sends a heartbeat; F05 plan gate C1).
 //
+// F76, the socket's lifetime for 10,000 players: hidden, the socket is held (5 min while a followed drop runs or starts
+// within 10 min, else 30 s) with no app ping, and its rooms `unsub`bed after 10 s so the server sends a hidden page
+// nothing; back, they `sub` again (a fresh snapshot, no ticket) and the socket must answer within 5 s; the last screen
+// gone, it stays 60 s for the next one; a failure the server caused backs off with full jitter up to 30 s.
+//
 // The server is always right: nothing here guesses. `you` comes only from `you` events and is cleared whenever the
 // client resubscribes (it may have missed one); `onSnapshot` lets the app refetch the user's state meanwhile (005).
 import { toProblem, unwrap, type ApiClient, type ApiProblem } from "@drop/api";
@@ -50,8 +55,8 @@ export interface DropFacts {
 
 /**
  * The facts a lifecycle message carries (F66b item 9; F71), or null for any other message. A close goes straight to
- * AWARDED or NO_WINNER (the contract; CLOSED is reserved); a postpone without its new start (the old funding gate's)
- * carries none.
+ * AWARDED or NO_WINNER (the contract; CLOSED is reserved); a postpone always carries its new start and the first one
+ * (0.13.34: the funding gate's postpone without them is no longer sent; F12i contract N1).
  */
 function lifecycleFacts(message: ServerMessage): DropFacts | null {
   switch (message.type) {
@@ -65,9 +70,7 @@ function lifecycleFacts(message: ServerMessage): DropFacts | null {
     case "cancelled":
       return { status: "CANCELLED" };
     case "postponed":
-      return typeof message.startAt === "string"
-        ? { startAt: message.startAt, postponedFromStartAt: message.postponedFromStartAt }
-        : {};
+      return { startAt: message.startAt, postponedFromStartAt: message.postponedFromStartAt };
     default:
       return null;
   }
@@ -112,14 +115,39 @@ export const LIVE_TIMING = {
   /** After the last listener leaves a drop, `unsub` waits this long (StrictMode remounts, waiting → live room). */
   lingerMs: 1000,
   /**
-   * A page hidden this long closes its socket (F05b D5): no pings and no server socket held while the user is in
-   * telebirr or another app. Long enough for the top-up round trip; visible again → a new ticket, socket and `sub`.
+   * The last drop gone, an open socket stays this long (F76): the next screen (room → result → Home, another room)
+   * follows on it with no ticket, and 10,000 players leaving a room at its close don't fetch tickets for Home's cards.
+   */
+  socketLingerMs: 60_000,
+  /**
+   * A page hidden this long closes its socket (F05b D5), unless a followed drop runs or starts soon (`hiddenHoldMs`).
+   * Long enough for the top-up round trip; visible again after it → a new ticket, socket and `sub`.
    */
   hiddenCloseAfterMs: 30_000,
+  /**
+   * F76: hidden while a followed drop is LIVE or PAUSED or starts within `soonStartMs`, the socket stays this long from
+   * the hide: a phone locks after about 30 s, and its player comes back at the moment that matters. Holding it costs the
+   * server what a visible viewer costs; the server's protocol ping (every 20 s) keeps it open and closes a dead one.
+   */
+  hiddenHoldMs: 300_000,
+  soonStartMs: 600_000,
+  /**
+   * F76: hidden this long, the drops' rooms and lobbies are `unsub`bed (no fan-out to a hidden page) and `sub`bed again on
+   * return. The server's 1008 window (30 messages in 10 s): a hide and a return send at most one batch of each in it,
+   * and a glance away costs nothing.
+   */
+  parkAfterMs: 10_000,
+  /** F76: visible again, a socket that sends nothing within this long is replaced (staging's pongs took up to 2.9 s). */
+  returnCheckMs: 5000,
   /** Reconnect delays (spec: 0.5 → 8 s), then the last one again. */
   backoffMs: [500, 1000, 2000, 4000, 8000],
   /** Up to this fraction is added at random, so a gateway restart doesn't bring every socket back at once. */
   jitter: 0.2,
+  /**
+   * F76: after a failure the server caused (a 1011, 1012 or 1013 close, a ticket's 5xx or 429, a snapshot that never
+   * came), a random share of these (full jitter), after any Retry-After: 10,000 sockets come back spread, not together.
+   */
+  serverBackoffMs: [1000, 2000, 4000, 8000, 16_000, 30_000],
 } as const;
 
 export interface LiveClientOptions {
@@ -236,6 +264,10 @@ interface Channel {
   lifecycleOnly: boolean;
   /** The listeners that want the room (no `lifecycleOnly`): the channel is lifecycle-only while there are none. */
   readonly roomListeners: Set<() => void>;
+  /** `unsub`bed while the page is hidden (F76): its messages are ignored, it reads stale, the return `sub`s it again. */
+  parked?: boolean;
+  /** F76's log: its stale stretch was logged, so its end is too. */
+  staleLogged?: boolean;
   staleTimer?: ReturnType<typeof setTimeout>;
   snapshotTimer?: ReturnType<typeof setTimeout>;
   lingerTimer?: ReturnType<typeof setTimeout>;
@@ -319,6 +351,15 @@ export function createLiveClient({
   let replaceTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+  /** F76: the park's timer during a hide; `parking` once it fired (rooms are unsubscribed until the return). */
+  let parkTimer: ReturnType<typeof setTimeout> | undefined;
+  let parking = false;
+  /** F76: when the page hid (Date.now: a frozen WebView's overdue timer sees the real time away); 0 while visible. */
+  let hiddenAt = 0;
+  /** F76: the socket kept after its last drop went (`socketLingerMs`). */
+  let doneTimer: ReturnType<typeof setTimeout> | undefined;
+  /** F76's log: when the last ping went on the monotonic clock (round trips, not the wall clock). */
+  let lastPingPerf = 0;
   /** The server asked us to wait (`Retry-After`) until then: no attempt before it, whatever the trigger. */
   let notBefore = 0;
   let watchingWindow = false;
@@ -394,16 +435,36 @@ export function createLiveClient({
   const cadenceSlackMs = () => pingCadenceMs - LIVE_TIMING.pingActiveMs;
 
   function heard(channel: Channel) {
-    channel.quiet = false;
+    // F76's log: the end of a stale stretch it logged (the log's chunk times it).
+    if (channel.staleLogged) note?.({ kind: "stale-end", dropId: channel.dropId });
+    channel.quiet = channel.staleLogged = false;
     armStale(channel);
+  }
+  /** F76's log: the drop went stale with the page in view (hidden, nobody sees it, and a parked room is stale). */
+  function staleNow(channel: Channel) {
+    if (!note || pageHidden()) return;
+    channel.staleLogged = true;
+    note({ kind: "stale", dropId: channel.dropId });
   }
   /** The drop goes `stale` if nothing is heard within the stale window at the cadence that holds now. */
   function armStale(channel: Channel) {
     clearTimeout(channel.staleTimer);
     channel.staleTimer = setTimeout(() => {
       channel.quiet = true;
+      staleNow(channel);
       refresh(channel);
     }, LIVE_TIMING.staleAfterMs + cadenceSlackMs());
+  }
+  /**
+   * The socket is replaced after `ms` without a frame (by default the cadence's), never while the page is hidden
+   * (F76: nothing reconnects then, and the server's protocol ping closes a dead socket).
+   */
+  function armReplace(
+    ms = LIVE_TIMING.replaceAfterMs + cadenceSlackMs(),
+    cause: LiveCloseCause = "silent",
+  ) {
+    clearTimeout(replaceTimer);
+    if (!pageHidden()) replaceTimer = setTimeout(() => replaceSocket(cause), ms);
   }
   /**
    * The cadence just quickened (the page is visible again, or a followed drop runs): the timers that judge a quiet
@@ -412,11 +473,7 @@ export function createLiveClient({
    */
   function tightenTimers() {
     if (!open) return;
-    clearTimeout(replaceTimer);
-    replaceTimer = setTimeout(
-      () => replaceSocket("silent"),
-      LIVE_TIMING.replaceAfterMs + cadenceSlackMs(),
-    );
+    armReplace();
     for (const channel of channels.values()) {
       if (channel.syncedOn === generation && !channel.quiet) armStale(channel);
     }
@@ -424,6 +481,9 @@ export function createLiveClient({
 
   /** Ask for a fresh snapshot (first `sub`, a gap, a new socket): the `you` held may be out of date. */
   function subscribeChannel(channel: Channel) {
+    // Hidden past the park (F76): a room waits for the return; a lifecycle-only follow subscribes.
+    if (parking && !channel.lifecycleOnly) return park(channel, channel.syncedOn === generation);
+    channel.parked = false;
     if (channel.notFound) return; // the server doesn't know it: asking again only counts toward its 1008 (R2)
     channel.resyncAgain = false;
     channel.state = clearYou(channel.state);
@@ -479,11 +539,7 @@ export function createLiveClient({
   }
 
   function onFrame(gen: number, data: unknown) {
-    clearTimeout(replaceTimer);
-    replaceTimer = setTimeout(
-      () => replaceSocket("silent"),
-      LIVE_TIMING.replaceAfterMs + cadenceSlackMs(),
-    );
+    armReplace();
     // Any frame on the socket a drop is synced on is a sign of life for it — even one we can't use.
     for (const channel of channels.values()) if (channel.syncedOn === gen) heard(channel);
     handle(gen, data);
@@ -508,7 +564,8 @@ export function createLiveClient({
     if (message.type === "pong") {
       unanswered = 0;
       if (note) {
-        const rttMs = Date.now() - message.t0;
+        // On the monotonic clock (F76): the last ping's, moved back to this pong's own ping by their wall-clock gap.
+        const rttMs = Math.round(performance.now() - lastPingPerf + lastPingAt - message.t0);
         if (rttMs > SLOW_PONG_MS) note({ kind: "pong", rttMs });
       }
       const before = sync.offsetMs;
@@ -518,7 +575,8 @@ export function createLiveClient({
     }
     if (message.type === "error") return refused(message.code, message.dropId);
     const channel = channels.get(message.dropId);
-    if (!channel) return;
+    // Parked (F76): sent before its `unsub` arrived; the return's snapshot has it.
+    if (!channel || channel.parked) return;
     // The drop's start or status changed, whatever its state here makes of it (a start outside the room shows nothing
     // new, but the drop is LIVE now): a copy kept elsewhere takes the message's facts (F66b item 9; F71). A repeat
     // tells it again.
@@ -551,16 +609,19 @@ export function createLiveClient({
       // A resync's snapshot or lobby that shows other facts than the channel held (an event missed while cut off, review
       // L5): a new status is told as an event's would be; a new start (both sides having one: a lobby has none, review
       // L1) only as a change, since a snapshot has no `postponedFromStartAt` (the screens' own re-read brings the move).
-      // A channel's first one isn't a change.
+      // Both changed: the move first, then the status, so the status doesn't stamp the kept move again (F12i L2). A
+      // channel's first one isn't a change.
       const held = heldFacts(state);
       const was = heldFacts(before);
       const moved =
         held.startAt !== undefined &&
         was.startAt !== undefined &&
         Date.parse(held.startAt) !== Date.parse(was.startAt);
-      if (was.status !== undefined && (held.status !== was.status || moved)) {
-        const facts = held.status !== was.status ? { status: held.status } : {};
-        tell("onDropChanged", () => onDropChanged?.(channel.dropId, facts));
+      if (was.status !== undefined) {
+        if (moved) tell("onDropChanged", () => onDropChanged?.(channel.dropId, {}));
+        if (held.status !== was.status) {
+          tell("onDropChanged", () => onDropChanged?.(channel.dropId, { status: held.status }));
+        }
       }
       channel.awaiting = false;
       clearTimeout(channel.snapshotTimer);
@@ -653,23 +714,29 @@ export function createLiveClient({
   /** The socket is quiet, unanswered or never opened (`cause`: the rule that fired): close it and connect again. */
   function replaceSocket(cause: LiveCloseCause, network = false) {
     closeSocket(cause, 4000, "replaced");
-    retry(network);
+    retry(network, 0, cause === "snapshot-wait");
   }
 
-  function retry(network: boolean, waitAtLeastMs = 0) {
+  /** `server`: the server caused it (F76): full jitter on `serverBackoffMs`, after any Retry-After. */
+  function retry(network: boolean, waitAtLeastMs = 0, server = false) {
     networkFailed = network;
     if (waitAtLeastMs > 0) notBefore = Date.now() + waitAtLeastMs;
     // Back to the first step only after a socket that worked for a while (not one that dies after its snapshot).
     if (syncedAt !== null && Date.now() - syncedAt >= LIVE_TIMING.healthyAfterMs) attempt = 0;
     syncedAt = null;
     refreshAll();
-    if (channels.size === 0 || reconnectTimer !== undefined) return;
+    if (channels.size === 0) return shutDown(); // the socket kept after its last drop went (F76)
+    if (reconnectTimer !== undefined) return;
     // Hidden behind telebirr, or offline: no attempts (battery, data); `online` and `visibilitychange` retry at once.
     if (pageHidden() || deviceOffline()) return;
-    const step = LIVE_TIMING.backoffMs[Math.min(attempt, LIVE_TIMING.backoffMs.length - 1)]!;
-    const base = Math.max(step, notBefore - Date.now());
+    const steps = server ? LIVE_TIMING.serverBackoffMs : LIVE_TIMING.backoffMs;
+    const step = steps[Math.min(attempt, steps.length - 1)]!;
+    const wait = Math.max(0, notBefore - Date.now());
+    const base = Math.max(step, wait);
     attempt += 1;
-    const delay = base + Math.floor(base * LIVE_TIMING.jitter * random());
+    const delay = Math.floor(
+      server ? wait + step * random() : base * (1 + LIVE_TIMING.jitter * random()),
+    );
     reconnectTimer = setTimeout(() => {
       reconnectTimer = undefined;
       // The page went behind telebirr meanwhile: no attempt (review L1); becoming visible retries at once.
@@ -770,9 +837,11 @@ export function createLiveClient({
         return;
       }
       if (problem.code !== "NETWORK") tell("onTicketError", () => onTicketError?.(problem));
-      // A busy 503 (or a 429) says when to come back: never sooner (the contract's Retry-After).
+      // A busy 503 (or a 429) says when to come back: never sooner (the contract's Retry-After). A 5xx or a 429 is the
+      // server's own trouble (F76).
       const retryAfterS = "retryAfterS" in problem ? (problem.retryAfterS ?? 0) : 0;
-      retry(problem.code === "NETWORK", retryAfterS * 1000);
+      const status = ("status" in problem && problem.status) || 0;
+      retry(problem.code === "NETWORK", retryAfterS * 1000, status >= 500 || status === 429);
       return;
     }
     if (channels.size === 0) return;
@@ -797,16 +866,10 @@ export function createLiveClient({
       open = true;
       openedAt = Date.now();
       note?.({ kind: "open" });
-      // However it opened while hidden, the same 30 s grace as a hide (a backstop for review L1).
-      if (pageHidden() && hiddenTimer === undefined) {
-        hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
-      }
+      // However it opened while hidden, the same rules as a hide (a backstop for review L1).
+      if (pageHidden()) hide();
       networkFailed = false;
-      clearTimeout(replaceTimer);
-      replaceTimer = setTimeout(
-        () => replaceSocket("silent"),
-        LIVE_TIMING.replaceAfterMs + cadenceSlackMs(),
-      );
+      armReplace();
       ping();
       channels.forEach(subscribeChannel);
     };
@@ -829,7 +892,8 @@ export function createLiveClient({
       teardownSocket();
       // 4409: the same user has more than 5 connections on one server and this, their oldest, was closed (R3).
       if (event.code === 4409) replaced = true;
-      retry(!wasOpen);
+      // 1011 (server error), 1012 (restart), 1013 (try again later): the server's own trouble (F76).
+      retry(!wasOpen, 0, event.code >= 1011 && event.code <= 1013);
     };
   }
 
@@ -853,7 +917,8 @@ export function createLiveClient({
   function setLifecycleOnly(channel: Channel, lifecycleOnly: boolean) {
     if (channel.lifecycleOnly === lifecycleOnly) return;
     channel.lifecycleOnly = lifecycleOnly;
-    if (!open) return; // the next socket subscribes it as it is then
+    // The next socket (or the return, parked) subscribes it as it is then.
+    if (!open || channel.parked) return;
     if (!lifecycleOnly) {
       subscribeChannel(channel);
       return;
@@ -876,30 +941,53 @@ export function createLiveClient({
     !pageHidden() && [...channels.values()].some(running)
       ? LIVE_TIMING.pingActiveMs
       : LIVE_TIMING.pingIdleMs;
+  /**
+   * F76: a followed drop runs, or a waiting room's start (its snapshot's, on the server's clock) is within `soonStartMs`.
+   * A lifecycle-only follow carries no start: the players who matter at a start are in it, with a snapshot.
+   */
+  const hot = (channel: Channel) => {
+    const { snapshot } = channel.state;
+    return (
+      running(channel) ||
+      (snapshot?.status === "SCHEDULED" &&
+        Date.parse(snapshot.startAt) -
+          serverNowMs({ clientNowMs: Date.now(), serverOffsetMs: sync.offsetMs ?? 0 }) <
+          LIVE_TIMING.soonStartMs)
+    );
+  };
 
   /**
    * One ping, then the next at the cadence that holds then. `pongsMissedDead` pings in a row without a pong: the
-   * socket is dead (0.13.0's rule; a lifecycle-only sub has nothing else to judge it by).
+   * socket is dead (0.13.0's rule; a lifecycle-only sub has nothing else to judge it by). None while hidden (F76: the
+   * server's protocol ping keeps the line; the return pings at once).
    */
   function ping() {
     clearTimeout(pingTimer);
-    if (!open) return;
+    if (!open || pageHidden()) return;
     if (unanswered >= LIVE_TIMING.pongsMissedDead) return replaceSocket("pongs-missed");
     unanswered += 1;
     lastPingAt = Date.now();
+    lastPingPerf = performance.now();
     send({ type: "ping", t0: sync.ping(lastPingAt) });
     pingCadenceMs = pingEveryMs();
     pingTimer = setTimeout(ping, pingCadenceMs);
   }
 
-  /** A drop started running (or the page came back): bring the next ping forward to the 2 s cadence. */
+  /** A drop started running: bring the next ping forward to the 2 s cadence. */
   function quickenPing() {
     if (!open || pingCadenceMs === LIVE_TIMING.pingActiveMs) return;
-    if (pingEveryMs() !== LIVE_TIMING.pingActiveMs) return;
+    if (pingEveryMs() === LIVE_TIMING.pingActiveMs) pingSoon();
+  }
+  /**
+   * The next ping 2 s after the last one, or now if that's past (never two within 2 s: a glance back right after one
+   * waits for its time, for the 1008 window, F76), at the cadence that holds now; a quicker one tightens the timers.
+   */
+  function pingSoon() {
     clearTimeout(pingTimer);
-    pingCadenceMs = LIVE_TIMING.pingActiveMs;
-    pingTimer = setTimeout(ping, Math.max(0, lastPingAt + pingCadenceMs - Date.now()));
-    tightenTimers();
+    const before = pingCadenceMs;
+    pingCadenceMs = pingEveryMs();
+    pingTimer = setTimeout(ping, lastPingAt + LIVE_TIMING.pingActiveMs - Date.now());
+    if (pingCadenceMs < before) tightenTimers();
   }
 
   /** Back online, or the page is visible again: don't wait out the backoff. */
@@ -922,28 +1010,73 @@ export function createLiveClient({
       void connect();
     }, wait);
   }
-  /** Hidden for `hiddenCloseAfterMs`: let the socket go; nothing retries while hidden (`retry`). */
+  /**
+   * Hidden for `hiddenCloseAfterMs`: let the socket go, unless a followed drop is `hot` (then at `hiddenHoldMs` from the
+   * hide); nothing retries while hidden (`retry`). No drop left: the kept socket goes now.
+   */
   function sleep() {
     hiddenTimer = undefined;
-    if (!pageHidden() || channels.size === 0) return;
+    if (!pageHidden()) return;
+    if (channels.size === 0) return shutDown();
+    const awayMs = Date.now() - hiddenAt;
+    if (awayMs < LIVE_TIMING.hiddenHoldMs && [...channels.values()].some(hot)) {
+      hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenHoldMs - awayMs);
+      return;
+    }
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
     closeSocket("hidden", 1000, "hidden");
     retry(false);
   }
+  /** The page is hidden (F76): the hold's and the park's timers, once per hide; no app ping and no replace meanwhile. */
+  function hide() {
+    hiddenAt ||= Date.now();
+    hiddenTimer ??= setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
+    if (!parking) parkTimer ??= setTimeout(parkAll, LIVE_TIMING.parkAfterMs);
+    clearTimeout(pingTimer);
+    clearTimeout(replaceTimer);
+  }
+  /** Hidden `parkAfterMs`: every room and lobby is `unsub`bed until the return (no fan-out to a hidden page). */
+  function parkAll() {
+    parkTimer = undefined;
+    if (!pageHidden()) return;
+    parking = true;
+    for (const channel of channels.values()) park(channel, open);
+  }
+  /**
+   * `unsub` (when `subscribed` on this socket) and wait for the return: no event applies, it reads stale (no frame is
+   * its sign of life). A lifecycle-only follow stays: it gets only lifecycle messages, so nothing is saved or missed.
+   */
+  function park(channel: Channel, subscribed: boolean) {
+    if (channel.lifecycleOnly || channel.parked) return;
+    if (subscribed) send({ type: "unsub", dropId: channel.dropId });
+    channel.parked = true;
+    channel.awaiting = false;
+    channel.syncedOn = -1;
+    channel.quiet = true;
+    clearTimeout(channel.snapshotTimer);
+    clearTimeout(channel.staleTimer);
+    refresh(channel);
+  }
   const onVisibility = () => {
     note?.({ kind: document.visibilityState });
-    if (document.visibilityState !== "visible") {
-      clearTimeout(hiddenTimer);
-      hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
-      return;
-    }
     clearTimeout(hiddenTimer);
-    hiddenTimer = undefined;
-    // A socket that slept in the background: ask for a sign of life now rather than at the next (throttled) ping.
-    const cadenceBefore = pingCadenceMs;
-    if (open) ping();
-    if (pingCadenceMs < cadenceBefore) tightenTimers();
+    clearTimeout(parkTimer);
+    hiddenTimer = parkTimer = undefined;
+    hiddenAt = 0;
+    if (document.visibilityState !== "visible") return hide();
+    parking = false;
+    if (open) {
+      // A socket held in the background: a ping now (`pingSoon`), and a frame within `returnCheckMs` or it is replaced
+      // (armed before the `sub`s, so at the same instant it goes first); then the parked drops `sub` again.
+      pingSoon();
+      armReplace(LIVE_TIMING.returnCheckMs, "return");
+      for (const channel of channels.values()) {
+        if (!channel.parked) continue;
+        staleNow(channel);
+        subscribeChannel(channel);
+      }
+    }
     retryNow();
   };
   // F62: the network's changes are logged; they close nothing here.
@@ -982,15 +1115,18 @@ export function createLiveClient({
       clearTimeout(timer);
     }
     send({ type: "unsub", dropId: channel.dropId });
-    if (channels.size === 0) shutDown();
+    if (channels.size !== 0) return;
+    // No drop left (F76): an open socket stays `socketLingerMs` for the next screen; anything else goes now.
+    clearTimeout(doneTimer);
+    if (open && !closed) doneTimer = setTimeout(shutDown, LIVE_TIMING.socketLingerMs);
+    else shutDown();
   }
 
   function shutDown() {
     closeSocket("done", 1000, "done");
-    clearTimeout(reconnectTimer);
-    reconnectTimer = undefined;
-    clearTimeout(hiddenTimer);
-    hiddenTimer = undefined;
+    for (const timer of [reconnectTimer, hiddenTimer, parkTimer, doneTimer]) clearTimeout(timer);
+    reconnectTimer = hiddenTimer = parkTimer = undefined;
+    parking = false;
     attempt = 0;
     // `notBefore` stays: the server's Retry-After holds for the next follower too (review L3).
     syncedAt = null;
@@ -1019,11 +1155,10 @@ export function createLiveClient({
         };
         channels.set(dropId, channel);
         idle.delete(dropId); // the channel holds that view now
+        clearTimeout(doneTimer); // the kept socket serves it (F76)
         watchWindow(true);
-        // Followed while already hidden (e.g. a hand-off back from telebirr): the same 30 s grace as a hide.
-        if (pageHidden() && hiddenTimer === undefined) {
-          hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
-        }
+        // Followed while already hidden (e.g. a hand-off back from telebirr): the same rules as a hide.
+        if (pageHidden()) hide();
         if (replaced)
           refresh(channel); // 4409: it shows why nothing connects (R3)
         else if (open) subscribeChannel(channel);
@@ -1052,8 +1187,8 @@ export function createLiveClient({
     },
     resync(dropId) {
       const channel = channels.get(dropId);
-      // Not open: the socket's own `sub` will ask, after this.
-      if (closed || !open || !channel) return;
+      // Not open: the socket's own `sub` will ask, after this; parked: the return's (F76).
+      if (closed || !open || !channel || channel.parked) return;
       if (channel.awaiting) channel.resyncAgain = true;
       else subscribeChannel(channel);
     },

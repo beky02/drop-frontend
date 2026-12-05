@@ -481,7 +481,7 @@ describe("validation and lifecycle", () => {
     expect(drop.view.snapshot?.seq).toBe(3411);
   });
 
-  it("two followers share one sub; unsub 1 s after the last leaves, then the socket closes and no timer is left", async () => {
+  it("two followers share one sub; unsub 1 s after the last leaves, the socket kept 60 s for the next screen (F76), then closed with no timer left", async () => {
     const { fake, client, story } = setup();
     fake.play({
       name: "a",
@@ -505,6 +505,8 @@ describe("validation and lifecycle", () => {
     await run(LIVE_TIMING.lingerMs);
     await run(10);
     expect(fake.received.at(-1)).toEqual({ type: "unsub", dropId: DROP });
+    expect(fake.connections[0]!.state).toBe("open");
+    await run(LIVE_TIMING.socketLingerMs);
     expect(fake.connections[0]!.state).toBe("closed");
     // fetch (undici) keeps a 1 s timer of its own after the ticket request; the client's would outlast it (the
     // stale timer was due 3 s after the last pong, the socket's replace timer 6 s).
@@ -754,7 +756,7 @@ describe("review round 1 — minors", () => {
               }),
       }),
       WebSocket: fake.WebSocket,
-      random: () => 0,
+      random: () => 0.5, // F76: a 503 is the server's, retried after a random share of 1 s
     });
     clients.push(client);
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
@@ -768,7 +770,7 @@ describe("review round 1 — minors", () => {
     await run(10);
     expect(calls).toBe(1);
     expect(drop.view.connection).toBe("connecting");
-    await run(LIVE_TIMING.backoffMs[0]);
+    await run(LIVE_TIMING.serverBackoffMs[0] / 2);
     expect(calls).toBe(2);
     expect(drop.view.connection).toBe("live");
   });
@@ -1077,6 +1079,33 @@ describe("F05b — what the app hears from the client", () => {
     listening.resync(DROP); // the same facts again: nothing new to tell
     await run(500);
     expect(told).toHaveLength(1);
+  });
+
+  it("onDropChanged on a resync whose status and start both changed: the move first (`{}`), then the status, so the status doesn't stamp the kept move again (F12i L2)", async () => {
+    const fake = createFakeLive();
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() + 60_000 });
+    const told: DropFacts[] = [];
+    const listening = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
+      WebSocket: fake.WebSocket,
+      validate: createSchemaValidator(),
+      onDropChanged: (_dropId, facts) => told.push(facts),
+    });
+    clients.push(listening);
+    fake.play({
+      name: "a resync after a postpone and a start the socket missed",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.scheduled(-60)] },
+        { messages: [story.snapshot(0, 10, { startAt: story.at(-30) })] },
+      ],
+      steps: [],
+    });
+    follow(listening, DROP);
+    await run(500);
+    listening.resync(DROP);
+    await run(500);
+    expect(told).toEqual([{}, { status: "LIVE" }]);
   });
 
   it("onDropChanged: a lobby that becomes the room (a join while live) with the same status tells nothing (review L1, Q1)", async () => {
