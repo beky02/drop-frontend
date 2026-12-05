@@ -37,8 +37,10 @@
 | `pnpm check` (95306463 + the PM's yes) | turbo PASS (unit mini-app 2,377, api 1,759+, ui 507, live 268…), golden, keys and contract-generated all PASS. format:check FAIL (script-edited files), fixed by prettier in d022d5db | `pnpm check` |
 | build (live) and size | PASS. Before D7's change `/drop/live` was **290.2** (over the gate). After it, and with F80 merged in: `/` **289.16**, `/drop` 289.44, `/drop/live` 289.66, `/me` 286.89, `/drop/wait` 286.72; every route under 290 | `pnpm build && pnpm size` |
 | area e2e (home, home-hero, home-signed-in, api-calls, shell) | run 1: 100 passed, 6 failed (checkScreen on the kit card: the name link, cut-off text, axe target-size), all fixed. Run 2: **106 passed** | `playwright test --project=static …` |
-| smoke vs local drop-backend | **blocked by drop-backend**: step 1 (`/config`) passed. Step 2 got 500 INTERNAL from `GET /v1/drops?status=live`, and `upcoming` and `/winners` 500 too (curl). The dev stack runs drop-backend's newer code (0.13.43, B34a) on a database that looks behind it. Reported to the PM for drop-backend's PM; re-run when it's up | `make seed-drop`; `DROP_PORT_BASE=4173 SMOKE_ADMIN_TOKENS=… pnpm smoke` |
-| final `pnpm verify` | (below, once on AC power) | `pnpm verify` |
+| smoke vs local drop-backend (0.13.43 on main: polls added over our 0.13.42) | run 1: step 1 passed, then 500 INTERNAL on every list and `/winners` (drop-backend's dev database was behind its code). Their PM migrated it to 0026 and restarted. Run 2: steps 1–3 passed; step 4 (F26a) still looked for a guest's "Starting soon", "Live & coming up" since F77, and the steps run in order, so every later step was skipped. Fixed in 5c7dde95 (either heading). Run 3 (5c7dde95): **22 passed**, then step 23 (F49: the live cards cut off) failed: one live clock on the signed-in Home kept running with the socket cut ("2:48" → "2:46"), and the 13 steps after it didn't run. **Main's run** (a scratch worktree of main with only the F26a line, same backend): 22 passed, the same step failed the same way ("0:27" → "0:25"). Outside F83, recorded both; follow-up | `make seed-drop`; `DROP_PORT_BASE=4173 SMOKE_ADMIN_TOKENS=… pnpm smoke` |
+| final `pnpm verify` (2836b7b1 + F77's AC5 fix 082fff75; main merged, unchanged since) | **PASS on run 1**, 23:28–23:41 EAT under final-verify.lock and `caffeinate -i`, battery 73 → 64% with the lid open (the PM's rule: AC, or ≥ 50% lid open). check PASS (unit mini-app 2,388, api 1,760, ui 507, live 268, core-ts 187, practice 137, config 59, i18n 37, telebirr 15; golden 431; keys; contract-generated; format; static export), build PASS, size PASS (`/` **287.89**, `/drop` 289.33, `/drop/live` 289.54, `/me` 286.78, `/drop/wait` 286.62: every route under 290), e2e live **106 passed**, static **1,071 passed**, dev **2 passed**, **0 flaky** | `pnpm verify` |
+| F77's AC5 e2e ("a live card's clock matches…") | before: red alone 5/5 here and 3/3 on a scratch build of main (it read the "–:––" placeholder). The fix (082fff75, test only) waits for the lobby's first clock. After: green in the verify and alone 3/3 and 2/2. Proof: with the live clock 5 min off (`live.remainingMs(now + 300000)`, restored) it goes red | `playwright test --project=static e2e/home.spec.ts --grep AC5` |
+| after merging main with F84 (the guest Home's bottom nav; 576c31ce) | check **PASS**, build and size **PASS** (`/` 287.89, `/drop` 289.33, `/drop/live` 289.55), e2e home, home-hero, home-signed-in, shell and api-calls **112 passed**, 0 flaky. That's the run for what F84 can touch; the full verify ran just before it | `pnpm check && pnpm build && pnpm size`; `playwright test --project=static …` |
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -52,7 +54,7 @@
 | 2 offset | PASS | `server-offset.test.ts` (5 tests: lists only, never `/config`, `/drops/{id}` or `/me`; not with a token; once per client; min-RTT; ageing); `home-screen.test.tsx` "a guest's clock (F83)"; `kit-card.test.tsx` "the boxes on the shared lists' offset…" |
 | 3 | PASS | `home-kits-{en,am}`, `home-hero-kit-{en,am}`, `home-hero-mix-kit-{en,am}` through `checkScreen()` |
 | 4 | PASS | `api-calls.spec.ts` unchanged and green (signed out: `/config` 1, `/drops` 2, `/winners` 1; (m) no repeat read); the kits come from the same two reads |
-| 5 | verify: below; smoke: blocked by drop-backend (above) | — |
+| 5 | verify PASS (above); smoke: 22 steps passed, step 23 red here and on main the same way (outside F83; above) | `pnpm verify`; `pnpm smoke` |
 
 ## Tests proven
 Each behaviour broken once, its test seen red, then restored.
@@ -82,6 +84,8 @@ Each behaviour broken once, its test seen red, then restored.
 - `kit-card.test.tsx` "no worth (null)…" and `home-screen.test.tsx` "a kit on other terms…": the guard removed → red (M2, M1).
 - `home-screen.test.tsx` "a joined kit starting within 15 min…": Next up given the products-only lists → red (D8).
 - `home-screen.test.tsx` "signed in (plan D8)…": Starting soon given every drop → red (D8).
+- `e2e/home.spec.ts` "AC5: a live card's clock matches…" (F77's, fixed here): with the live clock 5 min off
+  (`live.remainingMs(now + 300000)`) → red; restored → green 2/2.
 - Found by the suite, not by a break: `home-screen.test.tsx` "no /config answer: no Max tick" (F77) went red when `useShowsCount` used a disabled `/config` observer (the query took the app's default client); green with the cache read.
 
 ## Screens
@@ -154,21 +158,32 @@ None. Plan D1 replaces the spec's `kind=` reads (the PM's yes). D4's SCHEDULED r
 PM's yes); a wording note in `Config.display` is the PM's to raise if wanted.
 
 ## Gaps
-- The smoke didn't get past `/config`: the local drop-backend answers 500 on every list and `/winners` (its dev
-  database looks behind its code). It's re-run once drop-backend's PM fixes it.
+- The smoke's steps after step 23 (F49's live cards offline) haven't run: that step is red on main too (one clock on the
+  signed-in Home keeps running with the socket cut), and the smoke runs in order.
 - No real kit on any backend (no kit seed). The kits row and slides are proven on the mock only.
-- F77's `e2e/home.spec.ts` "AC5: a live card's clock matches…" fails alone 5/5 here and 3/3 on main (a scratch main
-  build, 23:25 EAT): it reads the clock's placeholder before the lobby arrives. Outside F83 (a weak test); recorded.
-- `/` is 289.16 kB with F80 merged in (0.84 kB under the gate): lane B's F84 should watch it.
+- `/` is 287.89 kB in the final verify (F80 merged in): lane B's F84 should still watch the 290 gate.
 
 ## Follow-ups
+- **The smoke's step 23, red on main** (sent to the PM for BACKLOG §4):
+  - The step is `e2e/live-backend.smoke.ts:1692`, "F49: Home's and Drops' live cards on drop-backend — cut off, every
+    live clock frozen and dimmed under the offline banner; back online, running again". It failed on its first path,
+    `/`, signed in.
+  - The error is at `:1710`, `expect(await clocks.allTextContents()).toEqual(frozen)`. 2 s after the cut-off the first
+    clock had moved: here `["2:48", "2:28", "4:22"]` → `"2:46"`; on main `["0:27", "0:08", "2:02", "4:08"]` →
+    `"0:25"`.
+  - Reproduced on main **576c31ce** (F84 merged; a scratch worktree with only the F26a line from 5c7dde95, the same
+    drop-backend at 0.13.43, 23:46 EAT). The same failure shows on F83 at 5c7dde95.
+  - The likely cause: the step's selector, `[data-digits]:not([data-unit] > [data-digits])`, also takes F80's Next up
+    `StartClock` (a waiting card's countdown to the start, which rightly keeps running offline). Otherwise it's a live
+    card that doesn't freeze.
+  - The fix belongs to whoever owns the smoke or Next up (F80's files): the step's selector, or a marker on
+    `StartClock`. The 13 steps after it don't run until then.
 - When kits are many: a kit beyond the unfiltered list's 10 pages of 20 doesn't reach the row (the PM: fine today; a
   `kind=kit` read or drop-backend's Home view then).
 - Launch mode on the other count screens: Drops, Detail, the waiting room, the live room (contract C2; `useShowsCount`).
 - A pure `bestOffset` in core-ts shared by `packages/live` time-sync and Home's sampler (L4), checking the chunk effect.
 - The prize's "ETB" smaller than the amount (design D8; the shared `Prize`).
 - A kit badge on winner cards (`Winner.kind`), if the design wants one (C4).
-- F77's AC5 e2e: wait for the clock's digits (not the placeholder) before reading.
 - A live kit's clock on its big card (D3).
 - F77's L7 (a spread re-read when a guest's card reaches 0) stays open.
 
