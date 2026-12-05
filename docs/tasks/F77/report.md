@@ -54,7 +54,20 @@
 - "a guest's live card: … no clock": the clock bar shown for a guest → failed.
 
 ## Screens
-(filled after `pnpm screens --grep home`)
+`e2e/screenshots/home-<state>-{en,am}.png`, 360 × 800, each through `checkScreen()` (the final verify re-shoots every one).
+
+| frame | state | am | en | matches? |
+|---|---|---|---|---|
+| V3 Guest home | guest (header, Sign up free, links, ticks, live short card with no clock, rows) | ✓ | ✓ | yes; hero empty (F78); D1, D4, D9 |
+| V3 Guest home | guest-lower (winners, final card, footer) | ✓ | ✓ | yes; D2, D7; design D5's drop mark and arrow, D8's header band: follow-ups |
+| V3 Guest home | guest-nowinners ("Our first winners will show here") | ✓ | ✓ | yes |
+| V3 Guest home | guest-empty (V2's empty state) | ✓ | ✓ | yes (FRONTEND §9) |
+| V3 Home | returning, returning-leading (Starting soon: live joined short card) | ✓ | ✓ | yes; D3, D12; the greeting and Next up are F80's |
+| V3 Home | returning-soon, returning-winners | ✓ | ✓ | yes |
+| V3 Home | soon-joined (upcoming joined short card) | ✓ | ✓ | yes |
+| V3 Home | first, first-folded (V2's Get started until F80) | ✓ | ✓ | the cards V3; Get started V2 by design |
+| V3 Home | winner-delivered, moved | ✓ | ✓ | yes |
+| V2 states kept | loading, slow, error, offline, winners-failed, mine-failed, empty | ✓ | ✓ | as main |
 
 ## Review findings
 One pass: spec-verifier, quality-reviewer, design-match, money-reviewer, live-clock-reviewer.
