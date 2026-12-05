@@ -31,7 +31,8 @@
 | build (live) | PASS | `pnpm build` |
 | size-limit | PASS, all routes under 290 kB. `/` **285.61** (main 285.73; first try with Next up in the first load: 290.17, so Next up moved into its own chunk); `/drop` 289.39 (+0.02); `/drop/live` 289.61 (+0.02); `/drop/wait` 285.36 (+0.39, the `home` keys); `/drops` 278.57; `/me` 286.84; `/me/drops` 280.39 | `pnpm size` |
 | area e2e | PASS: `home-signed-in.spec.ts` 10/10, `home.spec.ts` 40/40 after the fixes below | `playwright test --project=static e2e/home-signed-in.spec.ts e2e/home.spec.ts` |
-| `pnpm check` | (running) | `pnpm check` |
+| `pnpm check` | run 1 FAIL in the i18n key check: am `home.greetMine` was `{mine, number}`, en a plural. Fixed (am a plural with only `other`, the approved words unchanged, as F77's `livePill`); key check OK, its test 23/23, greeting 6/6. Every unit suite passed in run 1 (mini-app 136 files) | `pnpm check`; `node scripts/check-i18n.mjs` |
+| more e2e | PASS: 147 (`api-calls`, `acceptance`, `back`, `me`, `my-drops`) | `playwright test --project=static …` |
 | final `pnpm verify` | (at the end) | `pnpm verify` |
 
 ## Acceptance criteria
@@ -39,7 +40,7 @@
 |---|---|---|
 | 1 | PASS | `pick.test.ts` (13): each type, the order, none, `you` over the row, the window, joined unknown. `next-up.test.tsx` (5): outbid from the room with Bid back · `you.nextFeeSantim` and the spend line from `you`; outbid ⇄ leading on `you` messages with `mock.log` unchanged; claim above leading; overdue is no live step; one `sub`. `get-started.test.tsx`: 2 steps, 1 of 2 done. `greeting.test.tsx` (6) |
 | 2 | PASS | `e2e/home-signed-in.spec.ts` `home-signed-in-{outbid,leading,claim,waiting,first}-{en,am}`, each through `checkScreen()` |
-| 3 | PASS (unit) / e2e running | `next-up.test.tsx` "follows only what Home followed before": the only `sub` is Galaxy's, once. `e2e/api-calls.spec.ts`: F75's per-endpoint budgets |
+| 3 | PASS | `next-up.test.tsx` "follows only what Home followed before": the only `sub` is Galaxy's, once. `e2e/api-calls.spec.ts`: F75's per-endpoint budgets |
 | 4 | (at the end) | `pnpm verify` |
 
 ## Tests proven

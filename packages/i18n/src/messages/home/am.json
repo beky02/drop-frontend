@@ -60,7 +60,7 @@
   "greetEvening": "እንደምን አመሹ፣ {handle}",
   "greetSub": "{live, plural, one {# ጨረታ ቀጥታ ነው} other {# ጨረታዎች ቀጥታ ናቸው}} · በ{mine, number} ተጨማሪ ገብተዋል",
   "greetLive": "{live, plural, one {# ጨረታ ቀጥታ ነው} other {# ጨረታዎች ቀጥታ ናቸው}}",
-  "greetMine": "በ{mine, number} ጨረታ ገብተዋል",
+  "greetMine": "{mine, plural, other {በ# ጨረታ ገብተዋል}}",
   "greetFirst": "እንኳን ወደ DROP መጡ። ጥሩ የመጀመሪያ ደረጃ ይኸውና።",
   "nextUp": "ቀጥሎ",
   "nuPhase": "{phase} · እያንዳንዱ ቢድ ሰዓቱን ወደ {time} ይመልሳል",
