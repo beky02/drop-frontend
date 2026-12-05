@@ -149,3 +149,9 @@ drop-backend writes the specs from BACKEND §3.3 and §7.3 plus these notes. The
     pick them from 3. A wrong pick ends the nonce. The copy goes to the owner;
   - the first link to an existing account needs one SMS code (the sheet reuses its code step);
   - the owner creates the bot.
+- **Step 3 closed (drop-backend f140824):**
+  - B35 start also returns `matchCode` (2 digits), and a wrong pick gives `REJECTED` `CODE_MISMATCH`;
+  - B35's plan may add choices or cap fresh starts after its security review (a blind guess is right 1 in 3), and will
+    tell us before its gate;
+  - B34 keeps the choice on `/me` (`Me.openPollChoice`);
+  - each backend task starts on the owner's go.
