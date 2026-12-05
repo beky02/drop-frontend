@@ -1,4 +1,5 @@
-// F33 AC 4: A3 on the app's wiring against the stateful mock (its right code is MOCK_OTP_CODE).
+// F79: the sign-in sheet's code step on the app's wiring against the stateful mock (its right code is MOCK_OTP_CODE):
+// A3's behaviour (F33 AC 4) in the sheet, with the V3 lines, the number masked and the server's tries only (AC 3).
 import { MOCK_OTP_CODE, OWN_PHONE } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -14,24 +15,20 @@ import {
   vi,
 } from "vitest";
 import { messages as authCopy } from "@drop/i18n/messages/auth";
-import { PAGE_MESSAGES } from "../../lib/page-messages";
-import { openScreen } from "../../test/screen";
-import { CodeScreen } from "./code-screen";
-import { instantOf, loginState, signupTokenHolder } from "./login-state";
-import { longTimers } from "../../test/long-timers";
+import { PAGE_MESSAGES } from "../../../lib/page-messages";
+import { openScreen } from "../../../test/screen";
+import { CodeStep } from "./code-step";
+import { instantOf, loginState, signupTokenHolder } from "../login-state";
+import { longTimers } from "../../../test/long-timers";
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/login/code/",
+  usePathname: () => "/",
   useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
 }));
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+
+/** Where the step sends the sheet: Change, the nickname step, back to start. */
+const steps = vi.hoisted(() => ({ change: vi.fn(), nickname: vi.fn(), start: vi.fn() }));
 
 /**
  * Minutes pass without running each second of them (F66b item 8: under load the 1 s ticker's thousands of renders
@@ -50,6 +47,9 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   navigation.push.mockReset();
   navigation.replace.mockReset();
+  steps.change.mockReset();
+  steps.nickname.mockReset();
+  steps.start.mockReset();
   window.sessionStorage.clear();
   signupTokenHolder.set(null);
 });
@@ -61,7 +61,19 @@ afterAll(() => mock.close());
 
 const NEW_NUMBER = "+251911234567";
 
-/** A2 has asked for a code for `phone` (through the mock, so it holds the code), then A3 opens. */
+/** The code step as the sheet draws it, its moves recorded in `steps`. */
+const step = (deps: Parameters<Parameters<typeof openScreen>[0]>[0]) => (
+  <CodeStep
+    api={deps.api}
+    session={deps.session}
+    onChange={steps.change}
+    onNewPlayer={steps.nickname}
+    onStartAgain={steps.start}
+    onBusy={() => {}}
+  />
+);
+
+/** The start step has asked for a code for `phone` (through the mock, so it holds the code), then the code step opens. */
 async function open(phone = OWN_PHONE, options: Parameters<typeof openScreen>[1] = {}) {
   const view = await openScreen(() => null, { insideTelebirr: false, copy: PAGE_MESSAGES.auth });
   const { data } = await view.api.POST("/auth/otp/request", {
@@ -73,7 +85,7 @@ async function open(phone = OWN_PHONE, options: Parameters<typeof openScreen>[1]
     resend: instantOf(data!.resendAvailableAt, 0),
   });
   view.view.unmount();
-  return openScreen((deps) => <CodeScreen {...deps} />, {
+  return openScreen(step, {
     insideTelebirr: false,
     copy: PAGE_MESSAGES.auth,
     ...options,
@@ -88,17 +100,19 @@ const keysSent = (sent: { path: string; headers: string }[]) =>
     .filter((r) => r.path === "/auth/otp/verify")
     .map((r) => /^idempotency-key: (.+)$/im.exec(r.headers)?.[1]);
 
-describe("A3 (F33 AC 4)", () => {
-  it("shows the user's own number and Change; the right code signs in, and the tab forgets the number", async () => {
+describe("the code step (F79; A3's F33 AC 4)", () => {
+  it("shows the user's own number masked (in full only while typed, rule 9) and Change; the right code signs in", async () => {
     const { session, sent } = await open();
-    expect(screen.getByText("+251 912 345 142")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Change" })).toHaveAttribute("href", "/login");
+    expect(screen.getByText("+251 9•• ••• 142")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/912\s?345\s?142/);
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    expect(steps.change).toHaveBeenCalledTimes(1);
     type(MOCK_OTP_CODE);
     await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
+    // Signed in: the tab forgets the number here, even if the sheet has gone meanwhile (review Q3); the sheet then goes on
+    // and draws no step (sign-in-sheet.test.tsx).
     expect(loginState.read()).toBeNull();
-    // Clearing the tab on the way on never sends the user back to A2 (the gate takes them to next).
-    await act(() => vi.advanceTimersByTimeAsync(50));
-    expect(navigation.replace).not.toHaveBeenCalledWith("/login");
+    expect(steps.nickname).not.toHaveBeenCalled();
     expect(keysSent(sent)).toHaveLength(1);
     expect(keysSent(sent)[0]).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
@@ -123,7 +137,8 @@ describe("A3 (F33 AC 4)", () => {
     });
     expect(input()).not.toHaveAttribute("readonly");
     expect(loginState.read()).not.toBeNull(); // nothing cleared: the code can go again
-    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(steps.start).not.toHaveBeenCalled();
+    expect(steps.nickname).not.toHaveBeenCalled();
   });
 
   it("signed in: an older sign-up's token is dropped (it is nobody's now; F33 SEC1, F12a SEC2)", async () => {
@@ -134,23 +149,20 @@ describe("A3 (F33 AC 4)", () => {
     expect(signupTokenHolder.get()).toBeNull();
   });
 
-  it("a new number gets a sign-up token, kept in memory only, and goes to A4", async () => {
+  it("a new number gets a sign-up token, kept in memory only, and goes to the nickname step with its number kept", async () => {
     await open(NEW_NUMBER);
     type(MOCK_OTP_CODE);
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/signup"));
+    await waitFor(() => expect(steps.nickname).toHaveBeenCalledTimes(1));
     await act(() => vi.advanceTimersByTimeAsync(50));
-    // Clearing the tab on the way to A4 never sends the user back to A2 as well.
-    expect(navigation.replace.mock.calls).toEqual([["/signup"]]);
+    expect(steps.start).not.toHaveBeenCalled();
+    // The nickname step names the number (masked): the tab keeps it until the sheet is done.
+    expect(loginState.read()?.phone).toBe(NEW_NUMBER);
     expect(signupTokenHolder.get()).toMatch(/^mock-signup-/);
     expect(JSON.stringify(window.sessionStorage)).not.toMatch(/mock-signup/);
   });
 
   it.each([
-    [
-      "en",
-      "That code isn't right. You have 2 tries left.",
-      "That code isn't right. You have 1 try left.",
-    ],
+    ["en", "That code isn't right. 2 tries left.", "That code isn't right. 1 try left."],
     ["am", "ኮዱ ትክክል አይደለም። 2 ሙከራ ቀርቶዎታል።", "ኮዱ ትክክል አይደለም። 1 ሙከራ ቀርቶዎታል።"],
   ] as const)(
     "wrong codes in %s: the boxes empty, focus stays, triesLeft reads right",
@@ -170,6 +182,22 @@ describe("A3 (F33 AC 4)", () => {
       expect(second).not.toBe(first);
     },
   );
+
+  it("a wrong code without triesLeft: the line without a count, never one the server didn't send (F79 AC 3)", async () => {
+    await open(OWN_PHONE, {
+      answer: (path) =>
+        path === "/auth/otp/verify"
+          ? Response.json(
+              { type: "about:blank", title: "INVALID_CODE", status: 400, code: "INVALID_CODE" },
+              { status: 400, headers: { "Content-Type": "application/problem+json" } },
+            )
+          : undefined,
+    });
+    type("000000");
+    const line = await screen.findByText("That code isn't right.");
+    expect(line.textContent).not.toMatch(/\d/);
+    expect(input()).toHaveValue("");
+  });
 
   it("a lost answer: the same code goes again with the same key; a new code takes a new key", async () => {
     let drop = 1;
@@ -246,7 +274,7 @@ describe("A3 (F33 AC 4)", () => {
     expect(mock.db.auth.revokedSessions).toEqual([]);
   });
 
-  it("locked: counts down to lockedUntil on the server's clock (the phone's an hour off), then back to A2", async () => {
+  it("locked: counts down to lockedUntil on the server's clock (the phone's an hour off), then back to start", async () => {
     const serverNow = Date.now() + 60 * 60_000;
     await open(OWN_PHONE, {
       answer: (path) =>
@@ -283,12 +311,12 @@ describe("A3 (F33 AC 4)", () => {
     await act(() => vi.advanceTimersByTimeAsync(1_000));
     expect(screen.getByText(/^Too many wrong codes\. Try again in 0:59\.$/)).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(59_000));
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+    await waitFor(() => expect(steps.start).toHaveBeenCalledTimes(1));
   });
 
   it("the lock in Amharic reads in minutes (ደቂቃ), from the messages' own plural (F48b)", async () => {
     await open(OWN_PHONE, { locale: "am" });
-    // Each wrong code answered by A3 before the next (it clears the field on the 400; review Q4: the screen's answer,
+    // Each wrong code answered by the step before the next (it clears the field on the 400; review Q4: the screen's answer,
     // not the mock's log).
     // The third locks the number and keeps its code on screen: its answer is the lock line below.
     for (const code of ["000000", "000001"]) {
@@ -316,19 +344,17 @@ describe("A3 (F33 AC 4)", () => {
     ).toBeInTheDocument();
   });
 
-  it("resend only after resendAvailableAt; then Send SMS again asks for a new code; no Call me while voice is off", async () => {
+  it("a new code only after resendAvailableAt (in minutes, then New code in 0:59); then Send a new code asks for one; no Call me", async () => {
     await open();
     expect(screen.getByText(/^You can ask for a new code in 1 minute$/)).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(1_000));
-    // Under a minute: the countdown (F48b).
-    expect(screen.getByText(/^You can ask for a new code in 0:59$/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Send SMS again/ })).toBeNull();
+    // Under a minute: the V3 countdown (F48b's rule).
+    expect(screen.getByText(/^New code in 0:59$/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Send a new code/ })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(59_000));
-    const again = await screen.findByRole("button", { name: /Send SMS again/ });
+    const again = await screen.findByRole("button", { name: /Send a new code/ });
+    expect(screen.queryByText(/New code in/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Call me/ })).toBeNull();
-    expect(
-      screen.getByText("Codes work for 5 minutes. After 3 wrong tries, wait 10 minutes."),
-    ).toBeInTheDocument();
     fireEvent.click(again);
     await waitFor(() =>
       expect(
@@ -337,29 +363,29 @@ describe("A3 (F33 AC 4)", () => {
     );
   });
 
-  it("Send SMS again answered 503 with a long Retry-After (the SMS budget spent, B16b): the wait, the code and Resend off, nothing sent again meanwhile (F48)", async () => {
+  it("Send a new code answered 503 with a long Retry-After (the SMS budget spent, B16b): the wait, the code and Resend off, nothing sent again meanwhile (F48)", async () => {
     await open();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     mock.use("otpRequest:INTERNAL", { status: 503, retryAfterS: 2400 });
     const timers = longTimers();
     onTestFinished(() => timers.stop());
-    fireEvent.click(await screen.findByRole("button", { name: /Send SMS again/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Send a new code/ }));
     expect(
       await screen.findByText(/^Too many codes for now\. Try again in 40 minutes\.$/),
     ).toBeInTheDocument();
     expect(input()).toBeDisabled();
     expect(screen.getByRole("button", { name: /Verify/ })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.queryByRole("button", { name: /Send SMS again/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Send a new code/ })).toBeNull();
     // The contract: after this 503 the last code is void either way, so nothing is left to type during the wait.
     await pass(600_000);
     expect(mock.log.filter((e) => e.op === "POST /auth/otp/request").map((e) => e.status)).toEqual([
       202, 503,
     ]);
-    // At its end: Send SMS again is back for the user to tap, and nothing went by itself (review S1, Q2), nor was set to
+    // At its end: Send a new code is back for the user to tap, and nothing went by itself (review S1, Q2), nor was set to
     // (F66b review Q1).
     await pass(1_800_000);
     expect(timers.seen).toEqual([]);
-    expect(await screen.findByRole("button", { name: /Send SMS again/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Send a new code/ })).toBeInTheDocument();
     expect(screen.queryByText(/Too many codes for now/)).toBeNull();
     expect(mock.log.filter((e) => e.op === "POST /auth/otp/request").map((e) => e.status)).toEqual([
       202, 503,
@@ -371,7 +397,7 @@ describe("A3 (F33 AC 4)", () => {
     mock.db.auth.otp!.expiresAtMs = Date.now() - 1;
     type(MOCK_OTP_CODE);
     expect(await screen.findByText("The code expired.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Send SMS again/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Send a new code/ })).toBeInTheDocument();
     // The dead code isn't offered again: empty boxes, Verify locked until a new code (the board's codeResend).
     expect(input()).toHaveValue("");
     expect(screen.getByRole("button", { name: /Verify/ })).toHaveAttribute("aria-disabled", "true");
@@ -384,7 +410,7 @@ describe("A3 (F33 AC 4)", () => {
     expect(await screen.findByText("The code expired.")).toBeInTheDocument();
     expect(input()).toHaveValue("");
     expect(input()).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Send SMS again/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Send a new code/ })).toBeInTheDocument();
   });
 
   it.each([
@@ -410,7 +436,7 @@ describe("A3 (F33 AC 4)", () => {
       if (limitedPath === "/auth/otp/verify") type("000000");
       else {
         await act(() => vi.advanceTimersByTimeAsync(60_000));
-        fireEvent.click(await screen.findByRole("button", { name: /Send SMS again/ }));
+        fireEvent.click(await screen.findByRole("button", { name: /Send a new code/ }));
       }
       expect(
         await screen.findByText(/^Too many codes for now\. Try again in (0:30|0:29)\.$/),
@@ -421,32 +447,16 @@ describe("A3 (F33 AC 4)", () => {
     },
   );
 
-  it("voice codes on (/config): Call me offered beside Send SMS again", async () => {
+  it("voice codes on in /config: still no Call me with the code (Q7: the voice code waits for the owner)", async () => {
     mock.db.config.otp.voice = true;
     await open();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(
-      await screen.findByRole("button", { name: /Call me with the code/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Send a new code/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Call me/ })).toBeNull();
   });
 
-  it("Call me with the code asks for a voice code for the same number (06-acceptance §1; F36)", async () => {
-    mock.db.config.otp.voice = true;
-    const { sent } = await open();
-    await act(() => vi.advanceTimersByTimeAsync(60_000));
-    fireEvent.click(await screen.findByRole("button", { name: /Call me with the code/ }));
-    await waitFor(() =>
-      expect(
-        sent.filter((r) => r.path === "/auth/otp/request").map((r) => JSON.parse(r.body)),
-      ).toContainEqual(expect.objectContaining({ phone: OWN_PHONE, channel: "voice" })),
-    );
-  });
-
-  it("no number in the tab (a reload elsewhere): back to A2", async () => {
-    await openScreen((deps) => <CodeScreen {...deps} />, {
-      insideTelebirr: false,
-      copy: PAGE_MESSAGES.auth,
-    });
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+  it("no number in the tab (a reload elsewhere): back to start", async () => {
+    await openScreen(step, { insideTelebirr: false, copy: PAGE_MESSAGES.auth });
+    await waitFor(() => expect(steps.start).toHaveBeenCalledTimes(1));
   });
 });

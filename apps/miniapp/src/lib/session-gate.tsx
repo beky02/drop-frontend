@@ -3,9 +3,9 @@
 import { useT } from "@drop/i18n";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ROUTES } from "../routes";
+import { ROUTE_PATHS } from "../route-paths";
 import { session as appSession } from "./api";
-import { SIGN_IN_PAGES } from "./sign-in-pages";
+import { SIGN_IN_PAGES, signInSheetOnHome } from "./sign-in-pages";
 import type { Session, SessionSnapshot } from "./session";
 
 const IDLE: SessionSnapshot = { status: "idle", consentRequired: false, identity: 0 };
@@ -46,7 +46,6 @@ export const isProtected = (pathname: string): boolean => {
 const LEGAL_PAGES = new Set(["/legal/terms", "/legal/privacy"]);
 const isLegal = (path: string) => LEGAL_PAGES.has(path);
 
-const ROUTE_PATHS = new Set<string>(ROUTES.map((route) => route.path));
 const BASE = "https://drop.invalid";
 
 /**
@@ -73,12 +72,13 @@ export function safeNext(value: string | null): string | null {
 const here = (pathname: string | null) =>
   `${pathname ?? HOME}${typeof window === "undefined" ? "" : window.location.search}`;
 
-/**
- * A1 with the way back: `next` only when there is somewhere to come back to. From a sign-in page (signed in on A3 or
- * A4, then asked to consent) that is the page's own `next`, never the sign-in page.
- */
+/** The way back: where the user is, or from a sign-in page that page's own `next` (never the sign-in page). */
+const wayBack = (pathname: string | null) =>
+  SIGN_IN_PAGES.has(normalise(pathname)) ? currentNext() : safeNext(here(pathname));
+
+/** The consent view with the way back: `next` only when there is somewhere to come back to. */
 const welcomeFor = (pathname: string | null) => {
-  const next = SIGN_IN_PAGES.has(normalise(pathname)) ? currentNext() : safeNext(here(pathname));
+  const next = wayBack(pathname);
   return next ? `${WELCOME}?next=${encodeURIComponent(next)}` : WELCOME;
 };
 
@@ -95,23 +95,18 @@ export const logOut = (session: Session): Promise<void> => {
 };
 
 /** This page's `?next=` when it is safe (D6), else null. Read from the URL only in effects and handlers. */
-export const currentNext = (): string | null =>
+const currentNext = (): string | null =>
   safeNext(
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("next"),
   );
-
-/** `path` with this page's safe `?next=` carried on (A1 → /login → /login/code → /signup, F33). */
-export const withNext = (path: string): string => {
-  const next = currentNext();
-  return next ? `${path}?next=${encodeURIComponent(next)}` : path;
-};
 
 /** The page a sign-in page sends a signed-in user to: `?next=` when it is safe, else Home. */
 const leaveSignIn = () => currentNext() ?? HOME;
 
 /**
  * Starts the session and owns the routing around it (F33a; F02c before it):
- * - an anonymous user on a protected route goes to A1 (`/welcome?next=<that path and query>`);
+ * - an anonymous user on a protected route gets the sign-in sheet over Home (`/?sheet=signin&…&next=<that path and
+ *   query>`, F79; A1 before it);
  * - a signed-in user who hasn't consented goes to `/welcome`, which shows the consent view, with `next` the same way;
  * - a signed-in user who has consented leaves A1 and the login pages for `next` when it is one of routes.ts's paths
  *   (D6), else Home.
@@ -150,9 +145,14 @@ export function SessionGate({
     // that ended by itself keeps the way back to the page it was on. The mark is spent on the first anonymous run.
     const ownLogOut = status === "anonymous" && loggingOut;
     if (status === "anonymous") loggingOut = false;
+    // Signed out: the sign-in sheet over Home (F79), with the way back unless the user logged out themself.
     if (redirect)
       router.replace(
-        redirect === "next" ? leaveSignIn() : ownLogOut ? WELCOME : welcomeFor(pathname),
+        redirect === "next"
+          ? leaveSignIn()
+          : status === "anonymous"
+            ? signInSheetOnHome("general", ownLogOut ? null : wayBack(pathname))
+            : welcomeFor(pathname),
       );
   }, [redirect, pathname, router, status]);
 

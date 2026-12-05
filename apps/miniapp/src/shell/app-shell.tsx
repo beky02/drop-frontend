@@ -4,6 +4,7 @@ import { useT } from "@drop/i18n";
 import { AppHeader, BOTTOM_NAV_SPACE, BottomNav, ToastHost, type NavTab } from "@drop/ui/kit";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { SignInHost } from "../features/auth/sign-in-host";
 import { isBalanceLow, useCheapestOpenFee } from "../features/drops/cheapest-fee";
 import { useDevicePrefs } from "../state/device-prefs";
 import { useToasts } from "../state/toasts";
@@ -64,6 +65,7 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
         ) : null}
       </div>
       <ShellToasts />
+      <SignInHost />
     </ShellTitle.Provider>
   );
 }

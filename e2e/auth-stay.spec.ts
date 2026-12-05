@@ -4,7 +4,7 @@
 import type {} from "../packages/api/src/mocks/browser";
 import type { BrowserContext, Page } from "@playwright/test";
 import { OWN_PHONE } from "../packages/api/src/mocks/fixtures";
-import { bridgeIs } from "./auth";
+import { RIGHT_CODE as CODE, SHEET_ON_HOME, bridgeIs, codeField, sendCode } from "./auth";
 import { expect, test } from "./fixtures";
 import { MESSAGES, presetLocale } from "./routes";
 import { KEPT_STORAGE_KEY } from "../apps/miniapp/src/lib/session-keys";
@@ -25,15 +25,12 @@ const ops = (page: Page) =>
   page.evaluate(() => window.__dropMocks?.log.map((entry) => `${entry.op} ${entry.status}`) ?? []);
 const kept = (page: Page) => page.evaluate((key) => window.localStorage.getItem(key), KEPT);
 
-/** The phone login (A2 → A3) with the sample user's number: signed in on Me. */
+/** The phone login in the sign-in sheet (F79) with the sample user's number: signed in on Me. */
 async function logIn(page: Page) {
   await page.goto("/me/");
-  await expect(page).toHaveURL(/\/welcome\//);
-  await page.getByRole("link", { name: copy.auth.phone }).click();
-  await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(OWN_PHONE.slice(4));
-  await page.getByRole("button", { name: copy.auth.send }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.auth.cdTitle);
-  await page.getByRole("textbox").fill(RIGHT_CODE);
+  await expect(page).toHaveURL(SHEET_ON_HOME);
+  await sendCode(page, "en", OWN_PHONE.slice(4));
+  await codeField(page).fill(CODE);
   await expect(page).toHaveURL(/\/me\/$/);
 }
 
@@ -69,13 +66,13 @@ test.describe("stay signed in between launches (F63)", () => {
     const first = await phase1Page(context);
     await logIn(first);
     await first.getByRole("button", { name: copy.me.logout }).click();
-    await expect(first).toHaveURL(/\/welcome\//);
+    await expect(first).toHaveURL(SHEET_ON_HOME);
     expect(await kept(first)).toBeNull();
     await first.close();
 
     const next = await phase1Page(context);
     await next.goto("/me/");
-    await expect(next).toHaveURL(/\/welcome\//);
+    await expect(next).toHaveURL(SHEET_ON_HOME);
     expect((await ops(next)).some((op) => op.startsWith("POST /auth/refresh"))).toBe(false);
   });
 
@@ -91,10 +88,13 @@ test.describe("stay signed in between launches (F63)", () => {
 
     const before = await ops(second);
     await first.getByRole("button", { name: copy.me.logout }).click();
-    await expect(first).toHaveURL(/\/welcome\//);
-    await expect(second).toHaveURL(/\/welcome\//);
-    // The channel signed it out, not a request of its own: nothing sent since the click (review Q6), no second log out.
-    expect((await ops(second)).slice(before.length)).toEqual([]);
+    await expect(first).toHaveURL(SHEET_ON_HOME);
+    await expect(second).toHaveURL(SHEET_ON_HOME);
+    // The channel signed it out, not a request of its own: no auth call since the click (review Q6), no second log out.
+    // (Home under the sign-in sheet reads its public lists: F79.)
+    expect((await ops(second)).slice(before.length).filter((op) => op.includes("/auth/"))).toEqual(
+      [],
+    );
   });
 
   test("a kept token the server refuses (401): signed out, the token gone, no error screen", async ({
@@ -110,8 +110,8 @@ test.describe("stay signed in between launches (F63)", () => {
       window.sessionStorage.setItem("drop.mocks", JSON.stringify(["refresh:UNAUTHENTICATED"])),
     );
     await next.goto("/me/");
-    await expect(next).toHaveURL(/\/welcome\//);
-    await expect(next.getByRole("heading", { level: 1 })).toHaveText(copy.auth.title);
+    await expect(next).toHaveURL(SHEET_ON_HOME);
+    await expect(next.getByRole("dialog", { name: copy.auth.signIn.genTitle })).toBeVisible();
     expect(await kept(next)).toBeNull();
     const seen = await ops(next);
     expect(seen.filter((op) => op.startsWith("POST /auth/refresh"))).toEqual([

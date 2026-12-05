@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { ROUTES, type MiniappRoute } from "../apps/miniapp/src/routes";
 import type { Messages } from "../packages/i18n/src/app-config";
 
@@ -73,19 +73,23 @@ export const FIRST_TIME_USER = { consentVersion: null } as const;
  */
 export const SIGNED_OUT = { signedOut: true } as const;
 
-/** A2 has asked for a code for this number (F33): the login state A3 reads from the tab, seeded before the page. */
-export const ASKED_FOR_A_CODE = { signedOut: true, loginPhone: "+251911234567" } as const;
+/** The old sign-in pages (F79): a guest is sent on to the sign-in sheet over Home, with the same `next`. */
+export const isOldSignInPage = (route: MiniappRoute): boolean =>
+  ["/welcome", "/login", "/login/code", "/signup"].includes(route.path);
+
+/** The sign-in sheet over Home as the old pages open it: its URL and its dialog, named by the general heading. */
+export async function expectSignInSheet(page: Page, locale: Locale) {
+  await expect(page).toHaveURL(/\/\?sheet=signin&step=start&reason=general/);
+  await expect(
+    page.getByRole("dialog", { name: MESSAGES[locale].auth.signIn.genTitle }),
+  ).toBeVisible();
+}
 
 /**
- * Who opens a route in the loops over every route: someone signed out for the sign-in pages (A1, A2, A4; a signed-in
- * user who has consented is sent on), someone who has asked for a code for A3, the sample user otherwise.
+ * Who opens a route in the loops over every route: someone signed out for the old sign-in pages (a signed-in user who
+ * has consented is sent on), the sample user otherwise.
  */
-export const userFor = (route: MiniappRoute): object =>
-  route.path === "/login/code"
-    ? ASKED_FOR_A_CODE
-    : ["/welcome", "/login", "/signup"].includes(route.path)
-      ? SIGNED_OUT
-      : {};
+export const userFor = (route: MiniappRoute): object => (isOldSignInPage(route) ? SIGNED_OUT : {});
 
 /**
  * The routes only a signed-in user may open (apps/miniapp/src/lib/session-gate.tsx's list, F33): signed out, the gate
@@ -94,13 +98,6 @@ export const userFor = (route: MiniappRoute): object =>
 export const isProtectedPath = (path: string): boolean =>
   ["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"].includes(path) ||
   ["/me", "/claim"].some((tree) => path === tree || path.startsWith(`${tree}/`));
-
-/**
- * Where a route's loop lands when it can't be opened cold: `/signup` without a sign-up token (memory only, F33) goes
- * back to `/login`. Every other route stays.
- */
-export const landsOn = (route: MiniappRoute): MiniappRoute =>
-  route.path === "/signup" ? ROUTES.find((other) => other.path === "/login")! : route;
 
 /**
  * Before the page loads: the cached locale (first paint) and, in a mock build, the mock user's `/me` locale, which

@@ -4,7 +4,8 @@ import {
   MESSAGES,
   ROUTES,
   presetLocale,
-  landsOn,
+  expectSignInSheet,
+  isOldSignInPage,
   redirectFor,
   titleFor,
   urlFor,
@@ -37,13 +38,12 @@ for (const locale of LOCALES) {
         await presetLocale(page, locale, userFor(route));
         await page.goto(urlFor(route));
         const redirect = redirectFor(route);
-        // Phase 1 sends this route elsewhere (F34b): the page it lands on loads its copy. `/signup` without its
-        // in-memory token lands on `/login` (F33).
-        if (redirect) await expect(page).toHaveURL(new RegExp(`${redirect}$`));
+        // Phase 1 sends this route elsewhere (F34b): the page it lands on loads its copy. An old sign-in page opens the
+        // sign-in sheet over Home, whose copy loads with it (F79).
+        if (isOldSignInPage(route)) await expectSignInSheet(page, locale);
+        else if (redirect) await expect(page).toHaveURL(new RegExp(`${redirect}$`));
         else
-          await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-            titleFor(landsOn(route), locale),
-          );
+          await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, locale));
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await page.waitForLoadState("networkidle");
         expect(missing).toEqual([]);

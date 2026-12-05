@@ -8,6 +8,8 @@ import type { Schemas } from "@drop/api";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { Button, StickyActionBar } from "@drop/ui/kit";
 import Link from "next/link";
+import { pushSheet } from "../../lib/back";
+import { SIGN_IN_SHEET } from "../../lib/sign-in-pages";
 import { remindsBeforeStart } from "../join/sms-reminder";
 import type { DetailBar as Bar } from "./cta";
 import { isFreeEntry } from "../join/entry-label";
@@ -44,7 +46,7 @@ export function DetailBar({
   /** `states.closedBody`, when the last join was refused after the end and nothing may have charged. */
   closedNote: string | null;
   onJoin: () => void;
-  links: { wait: string; live: string; result: string; signIn: string };
+  links: { wait: string; live: string; result: string; signInNext: string };
 }) {
   const t = useT("dropDetail");
   const etb = useFormatEtb();
@@ -155,12 +157,21 @@ export function DetailBar({
         />
       );
     case "signIn":
-      // No session to join with: log in or sign up, then back to this drop (the owner, 29 Nov 2026; F36).
+      // No session to join with: the sign-in sheet over this drop, then its join sheet (the owner, 29 Nov 2026; F36;
+      // F79: "Sign in to join", never leaving the page). Its own entry, so Back closes it.
       return (
         <StickyActionBar
           left={null}
           button={
-            <Button href={links.signIn as `/${string}`} Link={Link}>
+            <Button
+              onClick={() =>
+                pushSheet(SIGN_IN_SHEET, window, {
+                  step: "start",
+                  reason: "join",
+                  next: links.signInNext,
+                })
+              }
+            >
               {t("signIn")}
             </Button>
           }

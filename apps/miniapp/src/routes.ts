@@ -29,11 +29,10 @@ export const ROUTES = [
   {
     path: "/welcome",
     titleKey: "welcome",
-    // A1's h1, in the exported HTML too: the route loops open /welcome signed out (e2e/routes.ts `userFor`). The
-    // consent view (a signed-in user who must consent) has the same h1 since F35, checked by e2e/welcome.spec.ts.
-    headingKey: "auth.title",
-    frames: ["V2Auth"],
-    task: "F33a",
+    // F79: the sign-in sheet replaced A1. A guest is sent on to it over Home (e2e/routes.ts `signInRedirect`); a
+    // signed-in user who must consent gets the consent view here (its h1 checked by e2e/welcome.spec.ts).
+    frames: ["V3 Sign in · start", "V2Auth"],
+    task: "F79",
     needsDrop: false,
   },
   {
@@ -111,25 +110,25 @@ export const ROUTES = [
   {
     path: "/login",
     titleKey: "login",
-    headingKey: "auth.phone",
-    frames: ["V2AuthPhone", "V2AuthPhoneError"],
-    task: "F33",
+    // An old sign-in page (F79): on to the sign-in sheet over Home with the same `next`.
+    frames: ["V3 Sign in · start"],
+    task: "F79",
     needsDrop: false,
   },
   {
     path: "/login/code",
     titleKey: "loginCode",
-    headingKey: "auth.cdTitle",
-    frames: ["V2AuthCode", "V2AuthCodeError", "V2AuthCodeResend"],
-    task: "F33",
+    // An old sign-in page (F79): on to the sign-in sheet over Home with the same `next`.
+    frames: ["V3 Sign in · enter code", "V3 Sign in · wrong code"],
+    task: "F79",
     needsDrop: false,
   },
   {
     path: "/signup",
     titleKey: "signup",
-    headingKey: "auth.pfTitle",
-    frames: ["V2AuthProfile"],
-    task: "F33",
+    // An old sign-in page (F79): on to the sign-in sheet over Home with the same `next`.
+    frames: ["V3 New player · nickname & 18+"],
+    task: "F79",
     needsDrop: false,
   },
   {
