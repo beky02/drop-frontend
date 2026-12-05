@@ -527,6 +527,7 @@ Owner's notes:
 | [F79](F79/spec.md) | V3 sign-in: one bottom sheet over any page (phone and code, new player), replacing /welcome, /login, /login/code and /signup (lane B; then F80) | V3 Sign in ×5 | — | done (merged 2f032193, 5 Dec 2026) |
 | [F80](F80/spec.md) | V3 Home, part 3: the signed-in top — greeting, Next up (no starter), Get started in 2 steps, Your drops (lane B) | V3 Home (Next up outbid), Home · first visit | F77, F79 | todo |
 | [F83](F83/spec.md) | V3 Home, part 4: contract sync to 0.13.42 (the owner: yes, 5 Dec 2026), then the kits row and big cards, launch mode, the hero's kit slide and receipt split, cards' own max, a guest's offset from shared answers (lane A after F78) | V3 Guest home, Home | F78; drop-backend B33 + B28b | todo |
+| [F84](F84/spec.md) | The bottom nav on the guest Home too (the owner, 5 Dec 2026; lane B after F80, before F76) | V3 Guest home | F80 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
