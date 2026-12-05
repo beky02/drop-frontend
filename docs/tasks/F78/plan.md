@@ -78,8 +78,10 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 - **D20, copy:** the hero's keys in a nested `hero` object in `home/en.json` and `home/am.json` (their own block for the
   merge with lane B), pasted from `strings/*.json`, sample values replaced by placeholders. Reused: `home.bidding`
   ("1,284 bidding"), `common.ethMonth.*`, the date line.
-- **D21, `cAria` without a clock:** the card's label is the string's own parts minus "47 seconds left": "{name}, live,
-  {count} bidding" ("…፣ ቀጥታ፣ 1,284 እየተጫረቱ"), from `cAria` and `mBidding`. Q1's follow-up adds the seconds.
+- **D21, `cAria` without a clock (changed in implementation):** no label on the cards. `cAria` stands in for a clock that
+  would talk every second; a guest's card has none, and axe's label-in-name rule (WCAG 2.5.3) needs the visible text
+  ("LIVE · 1,284 bidding · Galaxy A17 · worth ETB 35,000") inside a label, so the visible text is the name. Q1's
+  follow-up, which adds the clock, adds `cAria` with it.
 - **D22, "1 person bidding":** the eyebrow's English plural (one/other), as F77 D17 did for the live pill; Amharic has
   one form.
 - **D24, Amharic headlines at line-height 1.5:** CLAUDE.md rule 8 and checkScreen() hold every Amharic text to 1.5;
@@ -110,8 +112,8 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 - **Money shown:** the prize worth (`referencePriceSantim`), the winner's total (`winnerSpentSantim`), the join fee (the
   drop's `entryFeeSantim`), the max (`defaultDrop.maxSpendSantim`); all through `useFormatEtb`.
 - **i18n keys (en + am), `home.hero.*`:** `carL`, `of`, `mH1a`, `mH1b`, `mSub` (rule), `fee`, `mWin1`, `mWin2`, `wH1a`,
-  `wH1b`, `wWhen`, `wTag`, `worth`, `bids`, `wHonest`, `tH1a`, `tH1b`, `tLive`, `tNext`, `tSub`, `cEyebrow`, `cH1`,
-  `cSub` (rule), `cAria`.
+  `wH1b`, `wWhen`, `wTag`, `worth`, `wHonest`, `tH1a`, `tH1b`, `tLive`, `tNext`, `tSub`, `cEyebrow`, `cH1`, `cSub`
+  (rule); the bids from `dropCard.bids`.
 
 ## Screens and states
 | frame | where | state | how a test reaches it | screenshot |
@@ -135,6 +137,8 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 - `apps/miniapp/src/features/home/guest-home.tsx`: `HeroSlot` mounts the hero.
 - `packages/i18n/src/messages/home/en.json`, `am.json`: the `hero` block.
 - `e2e/home-hero.spec.ts`: AC3 (the button's y on every slide), AC4 in the browser, AC5 screens, AC6 reads.
+- `apps/miniapp/src/test/setup.ts` (outside `owns`, test-only): a `matchMedia` stub (motion on). jsdom has none, so the
+  kit's `useReducedMotion` threw inside every guest Home test and `LazyPart` hid the hero there.
 - `docs/tasks/F78/V3Slides.dc.html`: the design canvas's slides board (the owner's artifact), for the design review.
 
 ## Acceptance criteria → tests
