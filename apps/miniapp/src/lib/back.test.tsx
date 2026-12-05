@@ -13,6 +13,7 @@ import {
   useBack,
   type BackHistory,
 } from "./back";
+import { setSheetParams, switchSheet } from "../features/auth/sheet-entry";
 
 const router = vi.hoisted(() => ({ back: vi.fn(), replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -306,5 +307,92 @@ describe("a sheet's own entry (F58)", () => {
     // This page still, by its whole URL: never a write that reads `//drop/` as another host (review Q9).
     expect(window.location.href).toBe(`${window.location.origin}//drop/?code=DR-7K2Q9&sheet=join`);
     expect(onSheetEntry()).toBe(true);
+  });
+});
+
+// F79: the sign-in sheet owns `step`, `reason` and `next` besides `sheet`: they come and go with it.
+describe("a sheet's own params (F79)", () => {
+  const here = () => `${window.location.pathname}${window.location.search}`;
+  const NEXT = encodeURIComponent("/drop?code=DR-7K2Q9&sheet=join");
+
+  it("pushSheet sets them with the sheet; Back is the page without any of them", async () => {
+    window.history.replaceState(null, "", "/?tab=upcoming");
+    pushSheet("signin", window, { step: "start", reason: "join", next: "/drop?code=DR-7K2Q9&sheet=join" });
+    expect(here()).toBe(`/?tab=upcoming&sheet=signin&step=start&reason=join&next=${NEXT}`);
+    await traverse(() => closeSheet());
+    expect(here()).toBe("/?tab=upcoming");
+  });
+
+  it("closeSheet in place (nothing under it) takes them out with the sheet; another sheet's same-named params stay", () => {
+    window.history.replaceState(null, "", `/?sheet=signin&step=code&reason=general&next=${NEXT}&tab=live`);
+    closeSheet();
+    expect(here()).toBe("/?tab=live");
+    window.history.replaceState(null, "", "/drop/?code=DR-7K2Q9&sheet=join&step=2");
+    closeSheet();
+    expect(here()).toBe("/drop/?code=DR-7K2Q9&step=2");
+  });
+
+  it("a sheet name that is an object's own key (`__proto__`) owns nothing and never throws", () => {
+    window.history.replaceState(null, "", "/?sheet=__proto__&step=code");
+    expect(() => closeSheet()).not.toThrow();
+    expect(here()).toBe("/?step=code");
+  });
+
+  it("stackSheet: the page under it has none of them, the sheet on top keeps them all", async () => {
+    window.history.replaceState(null, "", "/drops/");
+    window.history.pushState({ __NA: true }, "", `/?sheet=signin&step=start&reason=general&next=${NEXT}`);
+    stackSheet();
+    expect(here()).toBe(`/?sheet=signin&step=start&reason=general&next=${NEXT}`);
+    expect(onSheetEntry()).toBe(true);
+    await traverse(() => window.history.back());
+    expect(here()).toBe("/");
+  });
+
+  it("setSheetParams changes the step in place: no entry added, the sheet still over its page", async () => {
+    window.history.replaceState(null, "", "/");
+    pushSheet("signin", window, { step: "start", reason: "general" });
+    const before = window.history.length;
+    const replace = vi.spyOn(window.history, "replaceState");
+    setSheetParams({ step: "code" });
+    expect(window.history.length).toBe(before);
+    expect(here()).toBe("/?sheet=signin&step=code&reason=general");
+    expect(replace.mock.calls.at(-1)![0]).toEqual({ __dropSheet: true });
+    await traverse(() => window.history.back());
+    expect(here()).toBe("/");
+  });
+
+  it("setSheetParams on a sheet nobody stacked keeps it unmarked", () => {
+    window.history.replaceState(null, "", "/?sheet=signin&step=start");
+    setSheetParams({ step: "code" });
+    expect(here()).toBe("/?sheet=signin&step=code");
+    expect(onSheetEntry()).toBe(false);
+  });
+
+  it("switchSheet: the sign-in sheet's entry becomes the join sheet over the same page, never a second page under it", async () => {
+    window.history.replaceState(null, "", "/drops/");
+    window.history.pushState(null, "", "/drop/?code=DR-7K2Q9");
+    pushSheet("signin", window, { step: "code", reason: "join", next: "/drop/?code=DR-7K2Q9&sheet=join" });
+    const before = window.history.length;
+    switchSheet("/drop/?code=DR-7K2Q9&sheet=join");
+    expect(window.history.length).toBe(before);
+    expect(here()).toBe("/drop/?code=DR-7K2Q9&sheet=join");
+    expect(onSheetEntry()).toBe(true);
+    await traverse(() => window.history.back());
+    expect(here()).toBe("/drop/?code=DR-7K2Q9");
+    await traverse(() => window.history.back());
+    expect(here()).toBe("/drops/");
+  });
+
+  it("switchSheet never writes another origin", () => {
+    window.history.replaceState(null, "", "/?sheet=signin&step=code");
+    switchSheet("https://evil.example/?sheet=join");
+    expect(window.location.origin).not.toBe("https://evil.example");
+    expect(here()).toBe("/?sheet=signin&step=code");
+  });
+
+  it("dropSheetFromUrl takes them out with the sheet", () => {
+    window.history.replaceState({ __NA: true }, "", `/?sheet=signin&step=code&next=${NEXT}`);
+    dropSheetFromUrl();
+    expect(here()).toBe("/");
   });
 });

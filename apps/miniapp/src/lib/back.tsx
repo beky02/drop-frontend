@@ -170,15 +170,16 @@ export function useBack(fallback: `/${string}`) {
  * its tree; on Back it reads the URL, which no longer opens the sheet).
  */
 export function dropSheetFromUrl(win: Window = window) {
-  const url = new URL(win.location.href);
-  if (!url.searchParams.has("sheet")) return;
-  url.searchParams.delete("sheet");
+  if (!new URL(win.location.href).searchParams.has("sheet")) return;
   // The whole URL, never a path: a path starting with `//` would read as another host (review SEC2).
-  win.history.replaceState(win.history.state, "", url.href);
+  win.history.replaceState(win.history.state, "", withSheet(win, null));
 }
 
-/** The marker on a sheet's own entry: the app put it over its page without the sheet (F58). */
-const SHEET = "__dropSheet";
+/**
+ * The marker on a sheet's own entry: the app put it over its page without the sheet (F58). Exported for the sign-in
+ * sheet's in-place moves (features/auth/sheet-entry.ts, F79), which live in its own chunk, not every route's first load.
+ */
+export const SHEET = "__dropSheet";
 
 /** Whether the entry the user is on is a sheet the app put over its page (so Back, or closing it, lands on that page). */
 export function onSheetEntry(win: Window = window): boolean {
@@ -190,11 +191,28 @@ export function onSheetEntry(win: Window = window): boolean {
   );
 }
 
-/** This page's URL with the sheet set or taken out: the whole URL, never a path (a `//` path reads as a host; SEC2). */
-function withSheet(win: Window, name: string | null) {
+/**
+ * The query params a sheet owns besides `sheet` (F79: the sign-in sheet's step, why it opened and where it goes after):
+ * they come and go with it, so the page under it never keeps them.
+ */
+const SHEET_PARAMS: ReadonlyMap<string, readonly string[]> = new Map([
+  ["signin", ["step", "reason", "next"]],
+]);
+
+/**
+ * This page's URL with the sheet set (with its own `params`) or taken out, the open sheet's own params leaving with it:
+ * the whole URL, never a path (a `//` path reads as a host; SEC2).
+ */
+function withSheet(win: Window, name: string | null, params: Readonly<Record<string, string>> = {}) {
   const url = new URL(win.location.href);
+  for (const owned of SHEET_PARAMS.get(url.searchParams.get("sheet") ?? "") ?? []) {
+    url.searchParams.delete(owned);
+  }
   if (name === null) url.searchParams.delete("sheet");
-  else url.searchParams.set("sheet", name);
+  else {
+    url.searchParams.set("sheet", name);
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  }
   return url.href;
 }
 
@@ -204,10 +222,14 @@ function withSheet(win: Window, name: string | null) {
  * copy of the entry's: Next's patch reads a state carrying its own `__NA` as its internal write and wouldn't tell
  * `useSearchParams`; it copies its tree in itself, and its traverse and restore keep the marker beside it.
  */
-export function pushSheet(name: string, win: Window = window) {
+export function pushSheet(
+  name: string,
+  win: Window = window,
+  params: Readonly<Record<string, string>> = {},
+) {
   const state = { [SHEET]: true };
-  if (onSheetEntry(win)) win.history.replaceState(state, "", withSheet(win, name));
-  else win.history.pushState(state, "", withSheet(win, name));
+  if (onSheetEntry(win)) win.history.replaceState(state, "", withSheet(win, name, params));
+  else win.history.pushState(state, "", withSheet(win, name, params));
 }
 
 /**
@@ -227,8 +249,10 @@ export function closeSheet(win: Window = window) {
 export function stackSheet(win: Window = window) {
   const name = new URL(win.location.href).searchParams.get("sheet");
   if (name === null || onSheetEntry(win)) return;
+  // The sheet's URL as it arrived, its own params with it (F79).
+  const sheetUrl = win.location.href;
   win.history.replaceState({}, "", withSheet(win, null));
-  pushSheet(name, win);
+  win.history.pushState({ [SHEET]: true }, "", sheetUrl);
 }
 
 /**

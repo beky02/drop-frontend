@@ -1,11 +1,6 @@
-import { WithMessages } from "@drop/i18n";
-import { LoginScreen } from "@/features/auth/login-screen";
-import { PAGE_MESSAGES } from "@/lib/page-messages";
+import { SignInRedirect } from "@/features/auth/sign-in-redirect";
 
+/** An old sign-in page: on to the sign-in sheet over Home with the same `next` (F79). */
 export default function Page() {
-  return (
-    <WithMessages add={PAGE_MESSAGES.auth}>
-      <LoginScreen />
-    </WithMessages>
-  );
+  return <SignInRedirect />;
 }

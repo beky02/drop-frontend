@@ -1,25 +1,41 @@
-// F33 AC 5: A4 on the app's wiring against the stateful mock: a new number's sign-up token from a real verify.
+// F79: the sign-in sheet's new player step on the app's wiring against the stateful mock (A4's F33 AC 5): a new
+// number's sign-up token from a real verify.
 import { MOCK_OTP_CODE } from "@drop/api/mocks";
 import { messages as authCopy } from "@drop/i18n/messages/auth";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { PAGE_MESSAGES } from "../../lib/page-messages";
-import { openScreen } from "../../test/screen";
-import { loginNotice, signupTokenHolder } from "./login-state";
-import { SignupScreen } from "./signup-screen";
+import { PAGE_MESSAGES } from "../../../lib/page-messages";
+import { openScreen } from "../../../test/screen";
+import { instantOf, loginNotice, loginState, signupTokenHolder } from "../login-state";
+import { NicknameStep } from "./nickname-step";
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/signup/",
+  usePathname: () => "/",
   useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
 }));
+
+/** Where the step sends the sheet: signing up (a new player's way on), back to start. */
+const steps = vi.hoisted(() => ({ signingUp: vi.fn(), start: vi.fn() }));
+const step = (deps: Parameters<Parameters<typeof openScreen>[0]>[0]) => (
+  <NicknameStep
+    api={deps.api}
+    session={deps.session}
+    onSigningUp={steps.signingUp}
+    onStartAgain={steps.start}
+    onBusy={() => {}}
+  />
+);
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   navigation.replace.mockReset();
+  steps.signingUp.mockReset();
+  steps.start.mockReset();
+  window.sessionStorage.clear();
   signupTokenHolder.set(null);
   loginNotice.take();
 });
@@ -37,7 +53,7 @@ const problemAnswer = (status: number, code: string, extras: Record<string, unkn
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
 
-/** A3 verified a new number: its sign-up token is in memory; then A4 opens. */
+/** The code step verified a new number: its sign-up token is in memory, the number in the tab; then this step opens. */
 async function open(options: Parameters<typeof openScreen>[1] = {}) {
   const first = await openScreen(() => null, { insideTelebirr: false, copy: PAGE_MESSAGES.auth });
   await first.api.POST("/auth/otp/request", {
@@ -49,7 +65,9 @@ async function open(options: Parameters<typeof openScreen>[1] = {}) {
   });
   first.view.unmount();
   signupTokenHolder.set(data && "signupToken" in data ? data.signupToken : null);
-  return openScreen((deps) => <SignupScreen {...deps} />, {
+  const at = instantOf(new Date(Date.now() + 300_000).toISOString(), 0);
+  loginState.write({ phone: NEW_NUMBER, expires: at, resend: at });
+  return openScreen(step, {
     insideTelebirr: false,
     copy: PAGE_MESSAGES.auth,
     ...options,
@@ -69,22 +87,34 @@ const typeName = async (name: string) => {
   await act(() => vi.advanceTimersByTimeAsync(450)); // the check's 400 ms
 };
 
-describe("A4 (F33 AC 5)", () => {
-  it("the check and Suggest send the Signup-Token header, and no session", async () => {
+describe("the new player step (F79; A4's F33 AC 5)", () => {
+  it("names the number verified, masked (rule 9); the suggestions arrive as chips, the first filled in; a chip picks", async () => {
     const { sent } = await open();
-    await typeName("Abebe_7");
-    expect(await screen.findAllByText("This nickname is free")).not.toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
+    expect(screen.getByText("+251 9•• ••• 567")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/911\s?234\s?567/);
     await waitFor(() => expect(nickname()).toHaveValue("Selam_43"));
+    const chip = (name: string) => screen.getByRole("button", { name });
+    expect(chip("Selam_43")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(chip("Falcon_42"));
+    expect(nickname()).toHaveValue("Falcon_42");
+    expect(chip("Falcon_42")).toHaveAttribute("aria-pressed", "true");
+    expect(chip("Selam_43")).toHaveAttribute("aria-pressed", "false");
+    // The suggestions once, and the check, with the Signup-Token header and no session.
+    await act(() => vi.advanceTimersByTimeAsync(450));
+    expect(sent.filter((r) => r.path === "/handles/suggest")).toHaveLength(1);
     for (const path of ["/handles/check", "/handles/suggest"]) {
       const request = sent.find((r) => r.path === path)!;
       expect(request.headers).toMatch(/^signup-token: mock-signup-\d+$/im);
       expect(request.authorization).toBeNull();
     }
-    // The next Suggest takes the next of the three, without asking again.
-    fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
-    expect(nickname()).toHaveValue("Falcon_42");
-    expect(sent.filter((r) => r.path === "/handles/suggest")).toHaveLength(1);
+  });
+
+  it("a name typed before the suggestions arrive is never replaced by them", async () => {
+    await open({ delay: (path) => (path === "/handles/suggest" ? new Promise((r) => setTimeout(r, 300)) : undefined) });
+    await typeName("Abebe_7");
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(screen.getByRole("button", { name: "Selam_43" })).toBeInTheDocument();
+    expect(nickname()).toHaveValue("Abebe_7");
   });
 
   it("each reason has its line: the rule's before any request, TAKEN from the server", async () => {
@@ -99,24 +129,24 @@ describe("A4 (F33 AC 5)", () => {
     expect(await screen.findAllByText("This nickname is taken. Try another.")).not.toHaveLength(0);
   });
 
-  it("Create account waits for the tick and a free name; the body has smsReminders and the consent version, never newDropAlerts", async () => {
+  it("Create account waits for the tick and a free name; the body has SMS reminders on (A4's default), the consent version, never newDropAlerts", async () => {
     const { sent, session } = await open();
     await typeName("Abebe_7");
     await screen.findAllByText("This nickname is free");
     expect(create()).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(screen.getByRole("switch", { name: /SMS notices/ })); // off
     tick();
     expect(create()).not.toHaveAttribute("aria-disabled");
     fireEvent.click(create());
     await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
-    await act(() => vi.advanceTimersByTimeAsync(50));
-    expect(navigation.replace).not.toHaveBeenCalledWith("/login"); // the used token never bounces the user to A2
+    // A new player's way on (Home without `next`), said before the session lands. Signed in, the sheet goes on (its
+    // remount under the new identity draws no step: sign-in-sheet.test.tsx).
+    expect(steps.signingUp).toHaveBeenCalledTimes(1);
     const [request] = sent.filter((r) => r.path === "/auth/signup");
     expect(JSON.parse(request!.body)).toEqual({
       signupToken: expect.stringMatching(/^mock-signup-/),
       handle: "Abebe_7",
       locale: "en",
-      smsReminders: false,
+      smsReminders: true,
       isAdult: true,
       consentVersion: mock.db.config.consent.currentVersion,
     });
@@ -178,25 +208,7 @@ describe("A4 (F33 AC 5)", () => {
     expect(signupTokenHolder.get()).toBe(token);
   });
 
-  it("the SMS switch: the owner's lines (money-copy §9, 30 Nov 2026), as its name and description (F47)", async () => {
-    await open();
-    const sms = await screen.findByRole("switch", { name: "SMS notices" });
-    expect(sms).toHaveAccessibleDescription(
-      "A reminder before a drop you joined starts, and its result or any change to its time. Wins and money always come by SMS.",
-    );
-  });
-
-  it("SMS notices are on unless switched off", async () => {
-    const { sent } = await open();
-    await typeName("Abebe_7");
-    await screen.findAllByText("This nickname is free");
-    tick();
-    fireEvent.click(create());
-    await waitFor(() => expect(sent.some((r) => r.path === "/auth/signup")).toBe(true));
-    expect(JSON.parse(sent.find((r) => r.path === "/auth/signup")!.body).smsReminders).toBe(true);
-  });
-
-  it("Create answered SIGNUP_TOKEN_INVALID: back to A2, with its line waiting there", async () => {
+  it("Create answered SIGNUP_TOKEN_INVALID: back to start, with its line waiting there", async () => {
     await open({
       answer: (path) =>
         path === "/auth/signup" ? problemAnswer(400, "SIGNUP_TOKEN_INVALID") : undefined,
@@ -205,16 +217,16 @@ describe("A4 (F33 AC 5)", () => {
     await screen.findAllByText("This nickname is free");
     tick();
     fireEvent.click(create());
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+    await waitFor(() => expect(steps.start).toHaveBeenCalledTimes(1));
     expect(loginNotice.take()).toBe("signupExpired");
     expect(signupTokenHolder.get()).toBeNull();
   });
 
-  it("the token refused on the check (401: past its 15 minutes, used): back to A2 at once, not a stuck Create", async () => {
+  it("the token refused on the check (401: past its 15 minutes, used): back to start at once, not a stuck Create", async () => {
     await open();
     mock.db.auth.signupTokens = []; // used or expired meanwhile
     await typeName("Abebe_7");
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+    await waitFor(() => expect(steps.start).toHaveBeenCalled());
     expect(loginNotice.take()).toBe("signupExpired");
   });
 
@@ -346,11 +358,8 @@ describe("A4 (F33 AC 5)", () => {
     );
   });
 
-  it("no token (a reload): back to A2", async () => {
-    await openScreen((deps) => <SignupScreen {...deps} />, {
-      insideTelebirr: false,
-      copy: PAGE_MESSAGES.auth,
-    });
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+  it("no token (a reload): back to start", async () => {
+    await openScreen(step, { insideTelebirr: false, copy: PAGE_MESSAGES.auth });
+    await waitFor(() => expect(steps.start).toHaveBeenCalledTimes(1));
   });
 });

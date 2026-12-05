@@ -312,8 +312,8 @@ function Detail({
       live: dropHref("/drop/live", drop) ?? "/",
       joined: dropHref("/drop/joined", drop) ?? "/",
       result: dropHref("/drop/result", drop) ?? "/",
-      // A1, then back to this drop once signed in (F33's `next`; F36).
-      signIn: `/welcome/?next=${encodeURIComponent(dropHref("/drop", drop) ?? "/")}`,
+      // Where the sign-in sheet goes once signed in: this drop's join sheet (F79; F33's `next`, F36).
+      signInNext: dropHref("/drop", drop, { sheet: "join" }) ?? "/",
     }),
     [drop],
   );
