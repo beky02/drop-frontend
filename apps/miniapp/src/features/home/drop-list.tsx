@@ -94,6 +94,8 @@ export function HomeDropList({
   const liveDrops = live.data!.items.filter(stillToPlay);
   const soonDrops = upcoming.data!.items.filter(stillToPlay);
   if (liveDrops.length === 0 && soonDrops.length === 0) {
+    // Only kits on sale (the guest's row shows them): no "nothing to play" line above it (review Q5).
+    if (countedToo(alsoCounted) > 0) return null;
     return (
       <div className="mt-s-9">
         <EmptyState title={drops("endTitle")} body={drops("endSub")} />

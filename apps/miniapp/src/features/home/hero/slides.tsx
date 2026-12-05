@@ -19,7 +19,7 @@ import { ShellLink } from "../../../shell/shell-link";
 import { detailHref } from "../../drops/drop-card-action";
 import { GLOW_MINT, HL_MINT } from "../card-parts";
 import { UsersIcon } from "../icons";
-import { ItemChips, KitTag, useItemsLine } from "../kit-parts";
+import { ItemChips, KitTag, ShieldIcon, useItemsLine } from "../kit-parts";
 import { useShowsCount } from "../launch-mode";
 import { useHomeOffset } from "../server-offset";
 import { useLoop } from "./loop";
@@ -81,7 +81,15 @@ const AT = {
   /** The kit green (FRONTEND §1): strip and card `#E8FBF5` with the `#BDEFE0` line. */
   kitStrip: { backgroundColor: "var(--c-mint-soft)", boxShadow: "inset 0 0 0 1px #bdefe0" },
   kitThumb: { width: 38, height: 38 },
-  kitGlow: circle(260, { right: -70, top: -40 }),
+  /** The board's white glow, centred above the kit picture on the mint card (design review D3). */
+  kitGlow: {
+    backgroundImage: "radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, transparent 68%)",
+    left: "50%",
+    top: -50,
+    width: 260,
+    height: 260,
+    marginLeft: -130,
+  },
   kitPicture: { height: 112 },
 } satisfies Record<string, CSSProperties>;
 
@@ -521,17 +529,17 @@ function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
 
 function KitSlide({ kit, motion }: { kit: Drop; motion: boolean }) {
   const t = useT("home");
-  const card = useT("dropCard");
   const etb = useFormatEtb();
   const worth = useWorth(kit.product.referencePriceSantim);
   const when = useKitWhen(kit);
   const shows = useShowsCount();
   const picture = useLoop<HTMLSpanElement>("bob", motion);
   const running = kit.status === "LIVE" || kit.status === "PAUSED";
+  // The slide's own word (the handoff's kbPlayers, as the winner slide's); the big card keeps dropCard.players.
   const players = shows(kit.registeredCount, kit.status)
     ? running
       ? t("bidding", { count: kit.registeredCount })
-      : card("players", { count: kit.registeredCount })
+      : t("kits.players", { count: kit.registeredCount })
     : null;
   return (
     <>
@@ -560,23 +568,24 @@ function KitSlide({ kit, motion }: { kit: Drop; motion: boolean }) {
           ) : null}
         </span>
         <span className="relative block">
-          <ItemChips drop={kit} />
+          <ItemChips drop={kit} onMint />
         </span>
-        <span className="relative mt-s-3 flex flex-wrap items-center gap-x-s-2 text-caption text-text-2">
+        {/* Players on the left, the day and time in bold green on the right (the board; design review D1). */}
+        <span className="relative mt-s-3 flex flex-wrap items-center justify-between gap-x-s-3 text-caption">
           {players ? (
-            <>
-              <span className="inline-flex items-center gap-s-1 font-bold text-text">
-                <UsersIcon className="size-3.5" />
-                {players}
-              </span>
-              <span aria-hidden="true">·</span>
-            </>
+            <span className="inline-flex items-center gap-s-1 font-bold text-text">
+              <UsersIcon className="size-3.5" />
+              {players}
+            </span>
           ) : null}
-          <span>{when}</span>
+          <span className="font-bold text-link">{when}</span>
         </span>
         {typeof kit.maxSpendSantim === "number" ? (
           <span className="relative mt-s-4 flex items-center justify-between gap-s-3 rounded-box bg-white px-s-5 py-s-4">
-            <span className="text-micro text-text-3">{t("kits.maxL")}</span>
+            <span className="inline-flex items-center gap-s-2 text-micro text-text-3">
+              <ShieldIcon className="size-3.5 shrink-0 text-green-text" />
+              {t("kits.maxL")}
+            </span>
             <span className="shrink-0 text-v2-title font-bold text-green-text tabular-nums">
               {etb(kit.maxSpendSantim)}
             </span>

@@ -5,6 +5,7 @@
 // language), the items in one line, and the icons. Only the kits row's and the hero's chunks load them.
 import type { Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
+import { noBreak } from "@drop/ui";
 import { lineIcon } from "@drop/ui/kit";
 import { kitItems } from "./kinds";
 
@@ -43,11 +44,12 @@ export function KitTag() {
 /** One item as a kit lists it: "2 × Smart TV" (plain text, never a link: the contract). */
 export function useItemLabel(): (item: Schemas["KitItem"]) => string {
   const t = useT("home");
-  return (item) => t("kits.item", { qty: item.qty, name: item.name });
+  // One item never splits across lines ("2 × PS5"; design review D6).
+  return (item) => noBreak(t("kits.item", { qty: item.qty, name: item.name }));
 }
 
-/** The kit's items as chips that wrap. */
-export function ItemChips({ drop }: { drop: Drop }) {
+/** The kit's items as chips that wrap: grey with a line on the big card, white on the hero's mint card (the board). */
+export function ItemChips({ drop, onMint = false }: { drop: Drop; onMint?: boolean }) {
   const label = useItemLabel();
   const items = kitItems(drop);
   if (items.length === 0) return null;
@@ -56,7 +58,9 @@ export function ItemChips({ drop }: { drop: Drop }) {
       {items.map((item, index) => (
         <li
           key={`${index}-${item.name}`}
-          className="inline-flex h-6.5 items-center rounded-pill bg-paper px-s-3 text-micro font-semibold text-text inset-shadow-ring-1"
+          className={`inline-flex h-6.5 items-center rounded-pill px-s-3 text-micro font-semibold text-text ${
+            onMint ? "bg-white" : "bg-paper inset-shadow-ring-1"
+          }`}
         >
           {label(item)}
         </li>

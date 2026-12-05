@@ -14,6 +14,7 @@ import { StatusPill } from "@drop/ui/kit";
 import { memo, useId, type CSSProperties } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { detailHref } from "../drops/drop-card-action";
+import { useEndedInCache } from "../drops/ended-drop";
 import { isRunning } from "../drops/drops-filter";
 import { CardAction, CardBox, JoinedTag, Prize, Stage } from "./card-parts";
 import { useAction, useWhen } from "./home-card";
@@ -120,6 +121,8 @@ export function KitCard({
   const action = useAction(drop, guest);
   const when = useWhen(drop);
   const shows = useShowsCount();
+  // A drop its own cache says ended (a close's facts, the result read) is no card, as Home's live card (F75b; review L5).
+  const ended = useEndedInCache(drop.id);
   const running = isRunning(drop);
   const joined = drop.isRegistered === true;
   const count = drop.registeredCount;
@@ -136,6 +139,7 @@ export function KitCard({
     : joined
       ? "upcoming-joined"
       : "upcoming";
+  if (ended) return null;
   return (
     <div className="shrink-0" style={AT.card}>
       <CardBox labelledBy={nameId} state={state} className="flex h-full flex-col">

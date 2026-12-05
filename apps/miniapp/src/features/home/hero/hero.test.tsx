@@ -628,11 +628,11 @@ describe("the hero's kits (F83 plan D6)", () => {
     );
     expect(view.getByText("Game zone kit")).toBeInTheDocument();
     expect(view.getByText("worth ETB 230,000")).toBeInTheDocument();
-    expect(view.getAllByRole("listitem", { hidden: true }).map((li) => li.textContent)).toEqual([
-      "2 × Smart TV",
-      "2 × PS5",
-      "4 × Controller",
-    ]);
+    expect(
+      view
+        .getAllByRole("listitem", { hidden: true })
+        .map((li) => li.textContent!.replaceAll(" ", " ")),
+    ).toEqual(["2 × Smart TV", "2 × PS5", "4 × Controller"]);
     expect(view.getByText("3,410 players")).toBeInTheDocument();
     expect(view.getByText("Max spend per player")).toBeInTheDocument();
     expect(view.getByText("ETB 168")).toBeInTheDocument();
@@ -646,7 +646,11 @@ describe("the hero's kits (F83 plan D6)", () => {
     mount(pickSlides({ live: [galaxy], kits: [{ ...kit, maxSpendSantim: 9_900 }], nowMs: NOW }));
     const mix = within(track().children[0] as HTMLElement);
     expect(mix.getByText("Win a whole Game zone kit")).toBeInTheDocument();
-    expect(mix.getByText(/ · 2 × Smart TV \+ 2 × PS5 · max ETB 99$/)).toBeInTheDocument();
+    expect(
+      mix.getByText(
+        / · 2[ \u00a0]×[ \u00a0]Smart[ \u00a0]TV \+ 2[ \u00a0]×[ \u00a0]PS5 · max ETB 99$/,
+      ),
+    ).toBeInTheDocument();
     expect(mix.getByText("Win a whole Game zone kit").closest("a")).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/drop\/\?/),

@@ -94,7 +94,7 @@
     "cEyebrow": "{count, plural, one {Live now · # person bidding} other {Live now · # people bidding}}",
     "cH1": "This phone goes home with someone tonight.",
     "wMath": "{entry} entry + {bids}",
-    "wWhenN": "Won on {date} · {count, plural, one {# player} other {# players}}"
+    "wWhenN": "Won on {date} · {count, plural, one {# player} other {# players}}"
   },
   "kits": {
     "title": "Start a business",
@@ -109,7 +109,8 @@
     "sH1b": "Win the whole kit.",
     "maxL": "Max spend per player",
     "strip1": "Win a whole {name}",
-    "strip2": "{when} · {items} · max {max}"
+    "strip2": "{when} · {items} · max {max}",
+    "players": "{count, plural, one {# player} other {# players}}"
   },
   "launch": {
     "livePill": "{drops, plural, one {# drop live now} other {# drops live now}}"

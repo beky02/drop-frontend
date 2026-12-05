@@ -668,9 +668,13 @@ describe("Home's kits (F83)", () => {
       mock.db.config.display = { launchMode: true, minPlayersToShow: 5000 };
     }, asGuest);
     await run(500);
-    const [live] = cardsIn(/Live & coming up/);
+    const [live, lg] = cardsIn(/Live & coming up/);
     expect(live).toHaveTextContent("Live now");
     expect(live).not.toHaveTextContent(/bidding/);
+    // The upcoming card too: its players line goes, its "when" stays (review S2).
+    expect(lg).toHaveAttribute("data-card", "upcoming");
+    expect(lg).not.toHaveTextContent(/players/);
+    expect(lg).toHaveTextContent(/\d:\d\d/);
     const final = screen.getByRole("region", { name: /Ready for/ });
     expect(final).toHaveTextContent("1 drop live now");
     expect(final).not.toHaveTextContent(/bidding/);
@@ -710,6 +714,21 @@ describe("Home's kits (F83)", () => {
     expect(kits).not.toHaveTextContent("Same rules");
   });
 
+  it("only kits on sale: no 'no drops' empty state above the kits row (review Q5)", async () => {
+    await openHome((mock) => {
+      addKit(mock);
+      for (const [id, drop] of Object.entries(mock.db.drops))
+        if (id !== KIT_ID && ["LIVE", "PAUSED", "SCHEDULED"].includes(drop.status))
+          delete mock.db.drops[id];
+    }, asGuest);
+    await run(500);
+    expect(screen.queryByRole("heading", { name: "New drops every Monday" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Live & coming up/ })).toBeNull();
+    expect(
+      within(screen.getByRole("region", { name: /Start a business/ })).getAllByRole("article"),
+    ).toHaveLength(1);
+  });
+
   it("no kits: no Start a business section (FRONTEND §9)", async () => {
     await openHome(undefined, asGuest);
     await run(500);
@@ -719,7 +738,7 @@ describe("Home's kits (F83)", () => {
 
 // F83 AC 2 (plan D7): a guest's countdowns on the server's clock from the token-less lists' X-Server-Time.
 describe("a guest's clock (F83)", () => {
-  it("the lists' X-Server-Time sets the counter; /config's never does", async () => {
+  it("the lists' X-Server-Time sets the counter (the /config exclusion: server-offset.test.ts)", async () => {
     const SKEW = 2 * 3_600_000;
     await openHome((mock) => {
       noLiveDrops(mock);

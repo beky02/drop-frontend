@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveSlotsProvider } from "../drops/live-slots";
 import { drop, NOW } from "./hero/test-data";
 import { KitCard } from "./kit-card";
+import { resetHomeOffset, takeListReading } from "./server-offset";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -29,7 +30,10 @@ vi.mock("next/link", () => ({
 }));
 
 beforeEach(() => vi.useFakeTimers({ now: NOW }));
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  resetHomeOffset();
+});
 
 const HOUR = 3_600_000;
 
@@ -61,10 +65,17 @@ function mount(
   {
     guest = false,
     display = { launchMode: false, minPlayersToShow: 50 },
-  }: { guest?: boolean; display?: { launchMode: boolean; minPlayersToShow: number } } = {},
+    ended = false,
+  }: {
+    guest?: boolean;
+    display?: { launchMode: boolean; minPlayersToShow: number };
+    /** The drop's own cache says it ended (a close's facts, the result read). */
+    ended?: boolean;
+  } = {},
 ) {
   const queries = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   queries.setQueryData(queryKeys.config, { display });
+  if (ended) queries.setQueryData(queryKeys.drop(item.id), { status: "AWARDED" });
   render(
     <QueryClientProvider client={queries}>
       <LiveSlotsProvider>
@@ -75,10 +86,10 @@ function mount(
     </QueryClientProvider>,
   );
   act(() => vi.advanceTimersByTime(300));
-  return screen.getByRole("article");
+  return screen.queryByRole("article")!;
 }
 
-const label = (el: Element) => el.textContent!.replaceAll(" ", " ");
+const label = (el: Element) => el.textContent!.replaceAll(" ", " ");
 
 describe("the kit's big card (F83 AC 2, plan D3)", () => {
   it("upcoming: the pill, the Business kit tag, the name to its detail, the chips, the prize box, the card's own max, 4 boxes, Join · fee", () => {
@@ -91,7 +102,7 @@ describe("the kit's big card (F83 AC 2, plan D3)", () => {
       "href",
       expect.stringMatching(/^\/drop\/\?/),
     );
-    expect(view.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    expect(view.getAllByRole("listitem").map(label)).toEqual([
       "2 × Smart TV",
       "2 × PS5",
       "4 × Controller",
@@ -156,17 +167,25 @@ describe("the kit's big card (F83 AC 2, plan D3)", () => {
     expect(within(card).getByRole("timer")).toHaveAccessibleName("0 days 0 hrs 0 min 0 sec");
   });
 
-  it("launch mode (plan D4): a small count isn't drawn, the date stays", () => {
-    const card = mount(kit({ registeredCount: 12 }), {
-      display: { launchMode: true, minPlayersToShow: 50 },
-    });
-    expect(card).not.toHaveTextContent(/12 players/);
-    expect(card).not.toHaveTextContent(/0 players/);
+  it("launch mode (plan D4): a live kit's small count isn't drawn, Live now stays (review Q4)", () => {
+    const card = mount(
+      kit({ status: "LIVE", registeredCount: 12, startAt: new Date(NOW - HOUR).toISOString() }),
+      { display: { launchMode: true, minPlayersToShow: 50 } },
+    );
+    expect(card).not.toHaveTextContent(/12 bidding/);
+    expect(within(card).getByText("Live now")).toBeInTheDocument();
   });
 
-  it("launch mode off: a kit not started yet still hides a small count; a live one shows it", () => {
+  it("the boxes on the shared lists' offset: the server two hours ahead, two hours less to go (review L6)", () => {
+    takeListReading(NOW, NOW, NOW + 2 * HOUR);
+    const card = mount(kit());
+    expect(within(card).getByRole("timer")).toHaveAccessibleName("4 days 3 hrs 14 min 30 sec");
+  });
+
+  it("launch mode off: a kit not started yet still hides a small count, its date stays", () => {
     const upcoming = mount(kit({ registeredCount: 12 }));
     expect(upcoming).not.toHaveTextContent("12 players");
+    expect(within(upcoming).getByText("Starts in")).toBeInTheDocument();
   });
 
   it("launch mode off, live: the small count shows", () => {
@@ -188,5 +207,10 @@ describe("the kit's big card (F83 AC 2, plan D3)", () => {
     );
     expect(card).not.toHaveTextContent("Prize worth");
     expect(within(card).getByText("3,410 players")).toBeInTheDocument();
+  });
+
+  it("a live kit its own cache says ended: no card, never LIVE with Join live (review L5)", () => {
+    mount(kit({ status: "LIVE", startAt: new Date(NOW - HOUR).toISOString() }), { ended: true });
+    expect(screen.queryByRole("article")).toBeNull();
   });
 });

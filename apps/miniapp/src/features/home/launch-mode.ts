@@ -8,11 +8,15 @@
 // cards, hero and final card hide them.
 import { queryKeys, type Schemas } from "@drop/api";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 export type Display = Schemas["Config"]["display"];
 
-/** Until `/config` says otherwise: hide counts under 50 (the contract's default threshold). */
+/**
+ * Until `/config` says otherwise: hide counts under 50 (the contract's default threshold). Home's own rule on purpose,
+ * stricter than `FALLBACK_CONFIG.display` (launch mode off, the contract's default): a count hidden for a moment costs
+ * nothing, a "3 players" shown for a moment is what launch mode prevents (plan D4).
+ */
 export const UNTIL_CONFIG: Display = { launchMode: true, minPlayersToShow: 50 };
 
 /** Whether Home shows `count` players for a drop in `status` (a winner's drop: no status, it has ended). */
@@ -33,8 +37,13 @@ export function showsCount(
  */
 export function useShowsCount(): (count: number, status: Schemas["DropStatus"] | null) => boolean {
   const client = useQueryClient();
+  // Stable, so a card's re-render doesn't subscribe to the cache again (review Q1).
+  const subscribe = useCallback(
+    (onChange: () => void) => client.getQueryCache().subscribe(onChange),
+    [client],
+  );
   const cached = useSyncExternalStore(
-    (onChange) => client.getQueryCache().subscribe(onChange),
+    subscribe,
     // A 0.13.40 server's `/config` has no `display`.
     () => client.getQueryData<Schemas["Config"]>(queryKeys.config)?.display,
     () => undefined,

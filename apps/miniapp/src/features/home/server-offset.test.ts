@@ -84,4 +84,14 @@ describe("a guest's clock from the shared lists (F83 plan D7)", () => {
     // The exact one has left the window of 5: the best of the rest (rtt 270, 115 ms off).
     expect(listOffsetNow()).toBe(2 * HOUR - 115);
   });
+
+  it("a reading older than 2 minutes no longer counts: a phone clock corrected since takes over (review L1)", () => {
+    const T = 5_000_000;
+    takeListReading(T, T + 100, T + 50 + 2 * HOUR); // rtt 100: exact, two hours ahead
+    expect(listOffsetNow()).toBe(2 * HOUR);
+    // Three minutes later the phone's clock was corrected by a minute; a slower answer says so.
+    const later = T + 3 * 60_000;
+    takeListReading(later, later + 400, later + 200 + 2 * HOUR - 60_000);
+    expect(listOffsetNow()).toBe(2 * HOUR - 60_000);
+  });
 });

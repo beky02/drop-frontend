@@ -21,8 +21,13 @@ const SHARED_LISTS = new Set(["/drops", "/winners"]);
 
 /** How many readings the estimate looks at (TDD §6.3, as the live socket's pongs). */
 const WINDOW = 5;
+/**
+ * A reading older than this is dropped (review L1): list reads come minutes apart, not every 2 s like pings, so an old
+ * reading would outlast a clock the phone corrected since.
+ */
+const MAX_AGE_MS = 2 * 60_000;
 
-let readings: { rttMs: number; offsetMs: number }[] = [];
+let readings: { rttMs: number; offsetMs: number; atMs: number }[] = [];
 const listeners = new Set<() => void>();
 let offsetMs: number | null = null;
 const sentAt = new Map<string, number>();
@@ -34,7 +39,8 @@ const sentAt = new Map<string, number>();
 export function takeListReading(sentAtMs: number, receivedAtMs: number, serverMs: number): void {
   const rttMs = receivedAtMs - sentAtMs;
   if (rttMs < 0) return;
-  readings.push({ rttMs, offsetMs: serverMs - (sentAtMs + rttMs / 2) });
+  readings = readings.filter((reading) => receivedAtMs - reading.atMs <= MAX_AGE_MS);
+  readings.push({ rttMs, offsetMs: serverMs - (sentAtMs + rttMs / 2), atMs: receivedAtMs });
   if (readings.length > WINDOW) readings.shift();
   const best = readings.reduce((a, b) => (b.rttMs <= a.rttMs ? b : a));
   const next = Math.round(best.offsetMs);
@@ -56,9 +62,15 @@ export const listClock: Middleware = {
     const sent = sentAt.get(id);
     sentAt.delete(id);
     const header = response.headers.get("X-Server-Time")?.trim() ?? "";
-    if (sent === undefined || request.headers.has("Authorization") || !/^\d{1,16}$/.test(header))
+    const serverMs = Number(header);
+    if (
+      sent === undefined ||
+      request.headers.has("Authorization") ||
+      !/^\d{1,16}$/.test(header) ||
+      !Number.isSafeInteger(serverMs)
+    )
       return undefined;
-    takeListReading(sent, Date.now(), Number(header));
+    takeListReading(sent, Date.now(), serverMs);
     return undefined;
   },
   onError({ id }) {
