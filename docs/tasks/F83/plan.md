@@ -173,6 +173,11 @@ testing").
 - `apps/miniapp/src/features/home/guest-home.tsx`: the kits row, the hero's kits.
 - `apps/miniapp/src/features/home/home-card.tsx`, `card-parts.tsx`: launch-mode counts, `useHomeOffset`.
 - `apps/miniapp/src/features/home/final-card.tsx`: the pill under launch mode.
+- `apps/miniapp/src/features/home/drop-list.tsx`: "See all N" counts the guest's kits too (the PM); no empty state
+  when only kits are on sale (review Q5).
+- `apps/miniapp/src/features/home/next-up/next-up-card.tsx` (+ test): its three counts under launch mode (review S1;
+  the spec's owns allows F80's files where launch mode hides counts).
+- `apps/miniapp/src/features/home/hero/loop.ts`: the kit picture's bob.
 - `apps/miniapp/src/features/home/hero/{pick-slides,hero,slides}.tsx` (+ tests, `test-data.ts`).
 - (The briefcase, shield and calendar icons sit in `kit-parts.tsx`: only the lazy chunks load them.)
 - `packages/i18n/src/messages/home/{en,am}.json`: the `kits` and `launch` blocks, `hero.wMath`, `hero.wWhenN`.
