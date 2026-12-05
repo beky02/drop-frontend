@@ -20,7 +20,8 @@ All of this uses no new reads.
 
 ## Doc conflicts and decisions
 Each one is settled by `docs/v3/plan.md`, the contract, or a technical call (the PM decides those: the owner, 5 Dec).
-D1 and D4 were sent to the PM as a notice ("going ahead unless you say no").
+D1 and D4 went to the PM, who said yes to both (5 Dec 2026, "F83: yes to both"). **D1 is a spec change:** it replaces
+the spec's `kind=product` / `kind=kit` reads.
 
 - **D1, kits split on the client, not by `kind=` reads (spec scope 2 vs AC4).** Asking `kind=product` for the lists and
   `kind=kit` for the row adds 1–2 `/drops` reads to Home, which breaks AC4 ("Home's request count isn't higher than on
@@ -35,6 +36,11 @@ D1 and D4 were sent to the PM as a notice ("going ahead unless you say no").
 
   Live kits stay (in the row). All drops (V2) is unchanged. The mock still serves `kind=` per the contract (tested in
   the sync commit).
+  - **The PM's yes (5 Dec 2026):** a spec change, replacing the `kind=` reads.
+  - The limit: a kit sits in the unfiltered list, which reads at most 10 pages of 20 (`MAX_DROP_PAGES`). A kit past
+    that cap wouldn't reach the row. That's fine at today's numbers; a follow-up is due for when kits are many (a
+    `kind=kit` read then, or drop-backend's Home view).
+  - "See all N drops" counts every drop still to play, kits included, since Drops lists them all (the PM).
 - **D2, the kits row** (FRONTEND §2 item 7, §5.3; the board's markup in `docs/tasks/F78/V3Slides.dc.html`):
   - the heading "Start a business" with "See all ›" (→ `/drops/`);
   - the sub-line "Win a whole kit to open a small business." plus "Same rules: {fee} to join, max {max}." from
@@ -61,7 +67,7 @@ D1 and D4 were sent to the PM as a notice ("going ahead unless you say no").
   - a count is shown when it is above 0 and at or over `minPlayersToShow`;
   - with `launchMode` on, a lower one is hidden;
   - with launch mode off, a lower one is hidden only on a SCHEDULED drop (BACKEND §6's "brand-new drops": not started
-    yet).
+    yet; the PM's yes, 5 Dec 2026). An upcoming card under the threshold hides its count; a live one shows it.
   - "0 players" is never shown.
   - Until `/config` answers, or when its answer has no `display` (a 0.13.40 server), counts are judged as in launch mode
     with 50: a flash of "3 players" is what launch mode exists to prevent.

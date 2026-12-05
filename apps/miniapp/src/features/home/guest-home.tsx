@@ -120,6 +120,7 @@ export function GuestHome({
         upcoming={upcoming}
         joinedPending={false}
         guest
+        alsoCounted={kits}
       />
       <LazyKitsRow live={kits.live} upcoming={kits.upcoming} guest api={deps.api ?? appApi} />
       <WinnersStrip {...deps} />

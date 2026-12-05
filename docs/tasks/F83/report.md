@@ -22,8 +22,8 @@
   - the kit max and the receipt (money lines from the drop and the winner);
   - the offset (never `/config`);
   - the route gate: `/drop/live` was over before D7's change, now +0.02.
-- **Decisions:** plan D1–D10, auto-approved (chain mode). D1 (client split) and D4 ("brand-new" = not started) were
-  sent to the PM as a notice. No answer yet.
+- **Decisions:** plan D1–D11, auto-approved (chain mode). The PM said yes to D1 (the client split: a spec change, and
+  "See all N" counts every drop) and to D4 ("brand-new" = SCHEDULED), 5 Dec 2026.
 - **Not done:**
   - the signed-in Home's kits row and products-only Starting soon (lane B's `signed-in-home.tsx`, plan D8);
   - a live kit's clock (D3);

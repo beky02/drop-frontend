@@ -657,8 +657,8 @@ describe("Home's kits (F83)", () => {
       "Win a whole kit to open a small business. Same rules: ETB 10 to join, max ETB 168.",
     );
     expect(kits).toHaveTextContent("Coming next: coffee stand, juice bar and tailoring kits.");
-    // See all N counts products only (every drop still to play is on Drops).
-    expect(screen.getByRole("link", { name: "See all 2 drops" })).toBeInTheDocument();
+    // See all N counts every drop still to play, the kit included: Drops lists them all (the PM, 5 Dec 2026).
+    expect(screen.getByRole("link", { name: "See all 3 drops" })).toBeInTheDocument();
     const reads = room.mock.log.filter((entry) => entry.op === "GET /drops");
     expect(reads.map((entry) => entry.query)).toEqual([{ status: "live" }, { status: "upcoming" }]);
   });

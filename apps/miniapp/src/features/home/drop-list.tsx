@@ -22,6 +22,15 @@ import { useSlow } from "./use-slow";
 /** Cards on Home before "See all N drops" (the boards' short card and two rows). */
 export const HOME_CARDS = 3;
 
+/** The other drops still to play that "See all N" counts (each once). */
+function countedToo(lists: { live: DropList; upcoming: DropList } | undefined): number {
+  if (!lists) return 0;
+  return merged(
+    (lists.live.data?.items ?? []).filter(stillToPlay),
+    (lists.upcoming.data?.items ?? []).filter(stillToPlay),
+  ).length;
+}
+
 export type DropList = UseQueryResult<{ items: Schemas["DropSummary"][] }>;
 
 export function HomeDropList({
@@ -30,6 +39,7 @@ export function HomeDropList({
   upcoming,
   joinedPending,
   guest,
+  alsoCounted,
 }: {
   title: string;
   live: DropList;
@@ -37,6 +47,8 @@ export function HomeDropList({
   /** "Joined" is still unknown for a signed-in user: the cards wait (no Join on a drop the user is in). */
   joinedPending: boolean;
   guest: boolean;
+  /** Drops not in these cards but on Drops, counted in "See all N" (the guest's kits, F83: Drops lists every drop). */
+  alsoCounted?: { live: DropList; upcoming: DropList };
 }) {
   const t = useT("home");
   const drops = useT("drops");
@@ -112,7 +124,7 @@ export function HomeDropList({
       </ul>
       <div className="mt-s-5">
         <Button variant="secondary" href="/drops/">
-          {t("allDrops", { count: all.length })}
+          {t("allDrops", { count: all.length + countedToo(alsoCounted) })}
         </Button>
       </div>
     </section>
