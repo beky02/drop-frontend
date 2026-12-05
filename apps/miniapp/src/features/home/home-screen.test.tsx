@@ -12,6 +12,10 @@ import { createMockTelebirr } from "@drop/telebirr/mock";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { HOME_CARDS } from "./drop-list";
 import { HomeScreen } from "./home-screen";
+// Home's lazy chunks (Get started, the guest's last parts): loaded up front, so the fake clock's first steps find them
+// ready.
+import "./get-started";
+import "./guest-lower";
 import { useHomeUi } from "./home-ui";
 import { SLOW_MS } from "./use-slow";
 
@@ -313,6 +317,19 @@ describe("Home, guest (V3, F77)", () => {
       "18+ only. DROP never asks for your telebirr PIN.",
     );
     expect(screen.queryByRole("region", { name: /Starting soon/ })).toBeNull();
+  });
+
+  it("the guest header: the logo, the language chip and Sign in (F77 D6)", async () => {
+    await openHome(undefined, asGuest);
+    const banner = screen.getByRole("banner");
+    expect(within(banner).getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/welcome/",
+    );
+    expect(within(banner).queryByRole("link", { name: /^Notifications/ })).toBeNull();
+    const chip = within(banner).getByRole("button", { name: "Language, አማ" });
+    expect(chip.querySelector('[lang="am"]')).toHaveTextContent("አማ");
+    // The switch itself: guest-header.test.tsx (this harness keeps its locale store from the page).
   });
 
   it("guest buttons are soft: Sign up free is the only strong button (FRONTEND §1)", async () => {

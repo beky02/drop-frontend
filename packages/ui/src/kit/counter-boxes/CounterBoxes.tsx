@@ -56,7 +56,7 @@ const Face = memo(function Face({ days, clock }: { days: number; clock: string |
           key={unit}
           aria-hidden="true"
           data-unit={unit}
-          className="flex min-w-s-10 flex-col items-center rounded-md bg-paper px-s-2 py-s-1"
+          className="flex flex-col items-center rounded-md bg-paper px-s-3 py-s-1"
         >
           <span data-digits className="text-v2-body font-extrabold text-indigo tabular-nums">
             {value === null ? NO_DIGITS : value.padStart(2, "0")}

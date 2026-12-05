@@ -6,11 +6,13 @@
 // telebirr or Telegram" promise sign-ins phase 1 doesn't offer, so they wait for the owner's Telegram call (plan D7).
 import type { Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
-import { Button, KeyOffIcon, ListIcon, SparkleIcon, UserPlusIcon } from "@drop/ui/kit";
+import { Button } from "@drop/ui/kit";
+import { KeyOffIcon, ListIcon, SparkleIcon, UserPlusIcon } from "./icons";
 import type { ReactNode } from "react";
 import { useId } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { stillToPlay } from "../drops/ended-statuses";
+import { GLOW_MINT, HL_MINT } from "./card-parts";
 import { signInHref } from "./sign-in-href";
 
 function Feature({ icon, title, sub }: { icon: ReactNode; title: string; sub: string }) {
@@ -28,7 +30,9 @@ function Feature({ icon, title, sub }: { icon: ReactNode; title: string; sub: st
   );
 }
 
-export function FinalCard({ live }: { live: Schemas["DropSummary"][] | undefined }) {
+export type FinalCardProps = { live: Schemas["DropSummary"][] | undefined };
+
+export function FinalCard({ live }: FinalCardProps) {
   const t = useT("home");
   const id = useId();
   const liveDrops = (live ?? []).filter(stillToPlay);
@@ -36,15 +40,15 @@ export function FinalCard({ live }: { live: Schemas["DropSummary"][] | undefined
   return (
     <section
       aria-labelledby={id}
-      className="relative mt-s-10 overflow-hidden rounded-v3-card bg-white p-s-8 shadow-card-v3 inset-shadow-ring-1"
+      className="relative mt-s-10 overflow-hidden rounded-v3-card bg-white p-s-7 shadow-card-v3 inset-shadow-ring-1"
     >
-      <span aria-hidden="true" className="absolute -top-16 -right-16 size-56 glow-mint" />
+      <span aria-hidden="true" className="absolute top-0 right-0 size-56" style={GLOW_MINT} />
       <span className="relative inline-flex h-8 items-center gap-s-2 rounded-pill bg-mint-soft px-s-5 text-caption font-bold text-link">
         <SparkleIcon className="size-4" />
         {t("tag")}
       </span>
       <h2 id={id} className="relative mt-s-5 text-h1 text-text">
-        {t("finalA")} <span className="hl-mint">{t("finalB")}</span>
+        {t("finalA")} <span style={HL_MINT}>{t("finalB")}</span>
       </h2>
       <ul className="relative mt-s-7 grid grid-cols-2 gap-s-5">
         <Feature icon={<KeyOffIcon />} title={t("f2")} sub={t("f2s")} />

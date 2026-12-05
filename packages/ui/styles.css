@@ -216,20 +216,3 @@
       var(--tw-shadow, 0 0 #0000);
   }
 }
-
-/* V3 (FRONTEND §1; F77): the mint glow behind a card's picture, and the mint marker under a headline's key words (a mint
-   band behind the lower half of the text, kept on each line of a wrapped phrase). */
-@utility glow-mint {
-  background-image: var(--glow-mint);
-}
-@utility hl-mint {
-  background-image: linear-gradient(
-    to bottom,
-    transparent 55%,
-    var(--c-mint) 55%,
-    var(--c-mint) 92%,
-    transparent 92%
-  );
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}

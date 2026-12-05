@@ -17,7 +17,7 @@ export function HomeFooter() {
   const t = useT("home");
   return (
     <footer className="mt-s-9 flex flex-col items-center gap-s-3 pb-s-7">
-      <ul className="flex flex-wrap justify-center gap-x-s-5">
+      <ul className="flex flex-wrap justify-center gap-s-5">
         {LINKS.map(([key, href]) => (
           <li key={key}>
             <ShellLink

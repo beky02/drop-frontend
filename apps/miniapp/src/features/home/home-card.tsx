@@ -14,7 +14,7 @@
 // Amounts come from the drop (rule 7). No bell (Q5), no launch mode (Q6).
 import { queryKeys, type Schemas } from "@drop/api";
 import { formatCountdown, remainingMs as remainingTo } from "@drop/core-ts";
-import { useDateLine, useDayWord, useFormatEtb, useT } from "@drop/i18n";
+import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { NO_TIME, useNow } from "@drop/ui";
 import { CounterBoxes, PhaseLabel, StatusPill } from "@drop/ui/kit";
 import { useQueryClient } from "@tanstack/react-query";
@@ -37,6 +37,7 @@ import {
   useServerMinute,
   type CardButton,
 } from "./card-parts";
+import { useDayWord } from "./day-word";
 import { signInHref } from "./sign-in-href";
 
 type Drop = Schemas["DropSummary"];
@@ -93,7 +94,7 @@ function useAction(drop: Drop, guest: boolean): CardButton | null {
   if (action === null) return null;
   switch (action.kind) {
     case "enterLive":
-      return { label: home("backLive"), href: href(action.href), variant: "primary", joined: true };
+      return { label: home("backLive"), href: href(action.href), variant: "strong", joined: true };
     case "inSoon":
       return { label: card("inSoon"), href: href(action.href), variant: "joined", joined: true };
     case "joinLive":
@@ -105,7 +106,7 @@ function useAction(drop: Drop, guest: boolean): CardButton | null {
           : card(action.kind, { entry: etb(action.feeSantim) });
       return guest
         ? { label, href: signInHref(action.href), variant: "soft", joined: false }
-        : { label, href: href(action.href), variant: "primary", joined: false };
+        : { label, href: href(action.href), variant: "strong", joined: false };
     }
   }
 }
@@ -295,7 +296,7 @@ function LiveBar({
 }) {
   const home = useT("home");
   return (
-    <div className="flex flex-wrap items-center gap-x-s-4 gap-y-s-1 rounded-v2-card bg-white px-s-5 py-s-3 shadow-float">
+    <div className="flex flex-wrap items-center gap-s-3 rounded-v2-card bg-white px-s-5 py-s-3 shadow-float">
       <span className="text-caption font-semibold text-text-3">{home("liveClock")}</span>
       <span
         data-digits
@@ -353,7 +354,7 @@ function ShortCard({
         className="h-52 rounded-lg"
       >
         {pill ? <span className="absolute top-s-5 left-s-5">{pill}</span> : null}
-        {corner ? <span className="absolute top-s-5 right-s-5">{corner}</span> : null}
+        {corner ? <span className="absolute top-s-5 right-s-4">{corner}</span> : null}
         {bar ? (
           <span className="absolute inset-x-s-4 bottom-s-4 flex justify-center">{bar}</span>
         ) : null}
@@ -411,7 +412,7 @@ function RowCard({
           priority={priority}
           className="w-24 shrink-0 self-stretch rounded-lg"
         >
-          <span className="absolute bottom-s-3 left-s-2">{tag}</span>
+          <span className="absolute bottom-s-4 left-s-4">{tag}</span>
         </Stage>
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 id={nameId} className="truncate text-v2-body font-bold text-text">

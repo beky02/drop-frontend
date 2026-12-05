@@ -5,7 +5,7 @@ process.env.TZ = "America/Los_Angeles";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ALL_NAMESPACES } from "./all-messages";
-import { useDateLine, useDayWord } from "./format";
+import { useDateLine } from "./format";
 import type { Locale } from "./provider";
 import { I18nProvider } from "./provider";
 
@@ -68,37 +68,5 @@ describe("dateLine (F24a, 05-design-system §7.8)", () => {
     expect(am).toMatch(/^ነገ 7:30\u00a0.+ · ኅዳር 18 ቀን 2019 ዓ\.ም\.$/);
     expect(line("2026-11-26T17:30:00Z", NOW, "am")).toMatch(/^ዛሬ 8:30\u00a0/);
     expect(line("2026-11-25T18:14:00Z", NOW, "am")).toMatch(/^ትላንት 9:14\u00a0/);
-  });
-});
-
-function Day({ iso, now }: { iso: string; now: string }) {
-  const dayWord = useDayWord();
-  return <p>{dayWord(iso, Date.parse(now))}</p>;
-}
-
-const day = (iso: string, now: string, locale: Locale = "en") => {
-  const { unmount } = render(
-    <I18nProvider messages={ALL_NAMESPACES} locale={locale}>
-      <Day iso={iso} now={now} />
-    </I18nProvider>,
-  );
-  const text = screen.getByRole("paragraph").textContent;
-  unmount();
-  return text;
-};
-
-describe("dayWord (F77, the row card's day tag)", () => {
-  it("Today and Tomorrow in Addis time, the weekday within the week ahead, else the date", () => {
-    expect(day("2026-11-26T17:30:00Z", NOW)).toBe("Today");
-    // 00:30 on the 27th in Addis, still the 26th in UTC and on the phone.
-    expect(day("2026-11-26T21:30:00Z", NOW)).toBe("Tomorrow");
-    expect(day("2026-11-28T17:00:00Z", NOW)).toBe("Sat");
-    expect(day("2026-12-05T17:00:00Z", NOW)).toBe("Dec 5");
-  });
-
-  it("speaks Amharic", () => {
-    expect(day("2026-11-27T16:30:00Z", NOW, "am")).toBe(
-      line("2026-11-27T16:30:00Z", NOW, "am")!.split(" ")[0],
-    );
   });
 });

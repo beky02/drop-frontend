@@ -8,11 +8,11 @@
 // 022 B; plan D2). The one card style (FRONTEND §1).
 import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
-import { Avatar, MaskedPhone, safePhoto } from "@drop/ui/kit";
-import Image from "next/image";
+import { Avatar, MaskedPhone, Photo, safePhoto } from "@drop/ui/kit";
 import { ShellLink } from "../../shell/shell-link";
 import { dropHref } from "../../lib/links";
 import { DeliveredPill } from "../winners/delivered-pill";
+import { GLOW_MINT } from "./card-parts";
 
 function CrownIcon() {
   return (
@@ -44,16 +44,17 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
       className="relative flex w-64 shrink-0 flex-col overflow-hidden rounded-v3-card bg-white text-text shadow-card-v3 inset-shadow-ring-1 focus-ring"
     >
       <span className="relative block h-33 bg-stage">
-        <span aria-hidden="true" className="absolute inset-0 glow-mint" />
+        <span aria-hidden="true" className="absolute inset-0" style={GLOW_MINT} />
+        {/* The kit's Photo (a plain img that steps aside when it can't load), as the cards': Next's image component,
+            with the export's unoptimized images, added only its own code to Home's first load (F77: the 290 kB gate). */}
         {photo ? (
-          <Image
+          <Photo
             src={photo}
             alt=""
-            fill
-            sizes="256px"
-            unoptimized
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
-            className="object-contain p-s-3"
+            className="absolute inset-0 size-full object-contain p-s-3"
           />
         ) : null}
         <DeliveredPill

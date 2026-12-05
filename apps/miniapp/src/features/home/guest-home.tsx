@@ -6,16 +6,16 @@
 // tick, never a literal.
 import { useFormatEtb, useT } from "@drop/i18n";
 import { CheckIcon } from "@drop/ui";
-import { Button, PlayIcon, UserPlusIcon } from "@drop/ui/kit";
+import { Button } from "@drop/ui/kit";
+import { PlayIcon, UserPlusIcon } from "./icons";
 import { useDefaultDrop } from "../../config/use-default-drop";
 import { api as appApi } from "../../lib/api";
 import { ShellLink } from "../../shell/shell-link";
 import { HomeDropList, type DropList } from "./drop-list";
-import { FinalCard } from "./final-card";
-import { HomeFooter } from "./home-footer";
 import type { HomeDeps } from "./home-data";
-import { signInHref } from "./sign-in-href";
+import { LazyGuestLower } from "./guest-lower-lazy";
 import { WinnersStrip } from "./winners-strip";
+import { signInHref } from "./sign-in-href";
 
 /**
  * Where F78's hero slides go: between the header and Sign up free, so nothing below moves when they come. Until then
@@ -28,7 +28,7 @@ export function HeroSlot() {
 function LinksRow() {
   const t = useT("home");
   return (
-    <p className="mt-s-3 flex flex-wrap items-center justify-center gap-x-s-3">
+    <p className="mt-s-3 flex flex-wrap items-center justify-center gap-x-s-2">
       <ShellLink
         href="/story/?id=how"
         className="inline-flex min-h-tap-min items-center gap-s-2 rounded-xs text-body-l text-link focus-ring"
@@ -60,7 +60,7 @@ function TicksRow({ api }: { api: HomeDeps["api"] }) {
     t("tick3"),
   ];
   return (
-    <ul className="flex flex-wrap justify-center gap-x-s-5 gap-y-s-1 text-body-s text-text-3">
+    <ul className="flex flex-wrap justify-center gap-s-3 text-body-s text-text-3">
       {ticks.map((tick) => (
         <li key={tick} className="inline-flex items-center gap-s-1">
           <CheckIcon className="size-4 text-link" />
@@ -99,8 +99,7 @@ export function GuestHome({
         guest
       />
       <WinnersStrip {...deps} />
-      <FinalCard live={live.data?.items} />
-      <HomeFooter />
+      <LazyGuestLower live={live.data?.items} />
     </>
   );
 }

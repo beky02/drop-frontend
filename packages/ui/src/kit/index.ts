@@ -3,7 +3,8 @@
 // in, no data: amounts arrive in santim; every string is `common`'s or a prop. One named export per component.
 
 // Chrome
-export { AppHeader, type AppHeaderProps, type GuestHeader } from "./app-header/AppHeader";
+export { AppHeader, type AppHeaderProps } from "./app-header/AppHeader";
+export { GuestActions, type GuestHeader } from "./app-header/GuestActions";
 export { BackBar, type BackBarProps } from "./back-bar/BackBar";
 export {
   BOTTOM_NAV_SPACE,
@@ -56,21 +57,14 @@ export { PlainLink, type KitLink, type KitLinkProps } from "./link";
 
 // Icons the V1 set lacks
 export {
-  ArrowRightIcon,
   CloseIcon,
   CopyIcon,
-  GlobeIcon,
   HelpIcon,
   HomeIcon,
-  KeyOffIcon,
-  ListIcon,
-  PlayIcon,
   SearchIcon,
-  SparkleIcon,
   TrophyIcon,
   UserIcon,
-  UserPlusIcon,
-  UsersIcon,
+  lineIcon,
 } from "./icons";
 export { safePhoto } from "../photo";
 export { Photo } from "../product-photo/Photo";

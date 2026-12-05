@@ -17,12 +17,11 @@ import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { LiveSlotsProvider } from "../drops/live-slots";
 import { useJoined, useSelectJoined } from "../drops/use-joined";
-import { HomeDropList, type DropList } from "./drop-list";
-import { GetStarted, useShowsGetStarted } from "./get-started";
+import type { DropList } from "./drop-list";
+import { GuestHeader } from "./guest-header";
 import { GuestHome } from "./guest-home";
 import type { HomeDeps } from "./home-data";
-import { WinnersStrip } from "./winners-strip";
-import { YourDrops } from "./your-drops";
+import { SignedInHome } from "./signed-in-home";
 
 /** A public list (token-less, B31) with "joined" put back from the user's own read (F64). */
 function useList(
@@ -34,33 +33,12 @@ function useList(
   return useQuery({ ...dropsQuery(api, tab), enabled: settled, select });
 }
 
-/** The signed-in Home until F80: Get started (first visit), Your drops, Starting soon, the winners. */
-function SignedInHome({
-  live,
-  upcoming,
-  joinedPending,
-  deps,
-}: {
-  live: DropList;
-  upcoming: DropList;
-  joinedPending: boolean;
-  deps: HomeDeps;
-}) {
-  const t = useT("home");
-  const firstVisit = useShowsGetStarted(deps);
+/** While the session starts: nothing read yet, the cards' shape. */
+function Pending() {
   return (
-    <>
-      {firstVisit ? <GetStarted {...deps} /> : null}
-      <YourDrops {...deps} />
-      <HomeDropList
-        title={t("soon")}
-        live={live}
-        upcoming={upcoming}
-        joinedPending={joinedPending}
-        guest={false}
-      />
-      <WinnersStrip {...deps} />
-    </>
+    <div className="mt-s-9 flex flex-col gap-s-7" aria-busy="true">
+      <Skeleton variant="card" count={2} />
+    </div>
   );
 }
 
@@ -73,8 +51,11 @@ export function HomeScreen(deps: HomeDeps) {
   const select = useSelectJoined(joined);
   const live = useList("live", select, deps);
   const upcoming = useList("upcoming", select, deps);
+  const guest = settled && !signedIn;
   return (
     <LiveSlotsProvider>
+      {/* A guest's header is Home's own (the shell draws none for a guest here: F77 D6). */}
+      {guest ? <GuestHeader deps={deps} /> : null}
       <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7">
         <h1 className="sr-only">{common("navHome")}</h1>
         {/* The list's first load failing, read out once, politely (F04 A8). */}
@@ -87,9 +68,7 @@ export function HomeScreen(deps: HomeDeps) {
         )}
         {!settled ? (
           // The session is still starting: nothing is read yet (an anonymous answer would lack "joined").
-          <div className="mt-s-9 flex flex-col gap-s-7" aria-busy="true">
-            <Skeleton variant="card" count={2} />
-          </div>
+          <Pending />
         ) : signedIn ? (
           <SignedInHome
             live={live}

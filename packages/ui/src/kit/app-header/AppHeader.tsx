@@ -1,8 +1,8 @@
 "use client";
 
 import { useT } from "@drop/i18n";
+import type { ReactNode } from "react";
 import { BellIcon } from "../../icons";
-import { GlobeIcon } from "../icons";
 import { PlainLink, type KitLink } from "../link";
 import { WalletChip } from "../wallet-chip/WalletChip";
 
@@ -27,22 +27,11 @@ export type AppHeaderProps = {
   /** The chip's link (the wallet by default). */
   walletHref?: `/${string}`;
   /**
-   * V3's guest look on Home (docs/drop-handoff-v3/FRONTEND.md §2 item 1; F77): the language chip and the indigo Sign in
-   * pill, in place of the bell and the chip. Every string comes from the caller's namespace.
+   * V3's guest look on Home (docs/drop-handoff-v3/FRONTEND.md §2 item 1; F77): the actions in place of the bell and the
+   * chip (the language chip and Sign in, `GuestActions`), passed in by the shell so no other page loads them.
    */
-  guest?: GuestHeader;
+  actions?: ReactNode;
   Link?: KitLink;
-};
-
-export type GuestHeader = {
-  signInHref: `/${string}`;
-  signInLabel: string;
-  /** The chip's name before its short text: "Language". */
-  languageLabel: string;
-  /** The other language's short name the chip switches to ("አማ" in English, "EN" in Amharic), and its language. */
-  languageShort: string;
-  languageShortLang: "am" | "en";
-  onLanguage: () => void;
 };
 
 /** A count too wide for the badge. */
@@ -62,7 +51,7 @@ export function AppHeader({
   balanceLow = false,
   topup = false,
   walletHref,
-  guest,
+  actions,
   Link = PlainLink,
 }: AppHeaderProps) {
   const t = useT("common");
@@ -98,7 +87,7 @@ export function AppHeader({
         </span>
       )}
       <div className="flex shrink-0 items-center gap-s-3">
-        {guest ? <GuestActions guest={guest} Link={Link} /> : null}
+        {actions}
         {bellHref ? (
           <Link
             href={bellHref}
@@ -135,38 +124,5 @@ export function AppHeader({
         ) : null}
       </div>
     </header>
-  );
-}
-
-/**
- * The guest's two actions: the language chip (white, the 1 px line, a globe and the other language's short name) and
- * Sign in (indigo pill). Each drawn 40 px inside a 48 px hit area (design-spec §2.2).
- */
-function GuestActions({ guest, Link }: { guest: GuestHeader; Link: KitLink }) {
-  return (
-    <>
-      <button
-        type="button"
-        onClick={guest.onLanguage}
-        // "Language, አማ": the visible short text is in the name (WCAG 2.5.3), after the word that says what it is.
-        aria-label={`${guest.languageLabel}, ${guest.languageShort}`}
-        data-language
-        className="flex min-h-tap-min items-center rounded-pill focus-ring"
-      >
-        <span className="flex h-10 items-center gap-s-2 rounded-pill bg-white px-s-5 text-body-s font-bold text-indigo inset-shadow-ring-1">
-          <GlobeIcon />
-          <span lang={guest.languageShortLang}>{guest.languageShort}</span>
-        </span>
-      </button>
-      <Link
-        href={guest.signInHref}
-        data-sign-in
-        className="flex min-h-tap-min items-center rounded-pill focus-ring"
-      >
-        <span className="flex h-10 items-center rounded-pill bg-indigo px-s-7 text-body-s font-bold whitespace-nowrap text-white">
-          {guest.signInLabel}
-        </span>
-      </Link>
-    </>
   );
 }

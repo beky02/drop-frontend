@@ -6,8 +6,9 @@
 import { serverNowMs } from "@drop/core-ts";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { CheckIcon, useNow } from "@drop/ui";
-import { Button, Photo, safePhoto, UsersIcon, type ButtonVariant } from "@drop/ui/kit";
-import type { ReactNode, Ref } from "react";
+import { Photo, safePhoto } from "@drop/ui/kit";
+import { UsersIcon } from "./icons";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { useServerOffset } from "../drops/live-slots";
 
@@ -15,9 +16,23 @@ import { useServerOffset } from "../drops/live-slots";
 export type CardButton = {
   label: string;
   href: `/${string}`;
-  variant: ButtonVariant;
+  /** `strong` mint (signed in), `soft` the guest's (FRONTEND §1), `joined` the green "You're in". */
+  variant: "strong" | "soft" | "joined";
   /** Joined: the row card's green ✓ circle instead of a pill. */
   joined: boolean;
+};
+
+/**
+ * V3's mint glow behind a picture and mint marker under a headline's key words (FRONTEND §1), from the tokens in
+ * packages/ui (`--glow-mint`, `--c-mint`). Inline on Home's own elements, so the shared stylesheet every route loads
+ * carries no utility for them (the 290 kB gate).
+ */
+export const GLOW_MINT: CSSProperties = { backgroundImage: "var(--glow-mint)" };
+export const HL_MINT: CSSProperties = {
+  backgroundImage:
+    "linear-gradient(to bottom, transparent 55%, var(--c-mint) 55%, var(--c-mint) 92%, transparent 92%)",
+  boxDecorationBreak: "clone",
+  WebkitBoxDecorationBreak: "clone",
 };
 
 /** The server clock's now to the minute (the offset a followed drop saw; the phone's before any), for date lines. */
@@ -70,7 +85,7 @@ export function Stage({
   const photo = imageUrl ? safePhoto(imageUrl) : null;
   return (
     <div className={`relative overflow-hidden bg-stage ${className}`}>
-      <span aria-hidden="true" className="absolute inset-0 glow-mint" />
+      <span aria-hidden="true" className="absolute inset-0" style={GLOW_MINT} />
       {photo ? (
         <Photo
           src={photo}
@@ -118,20 +133,23 @@ export function Prize({ santim, className }: { santim: number; className: string
   );
 }
 
-/** The short card's full-width button, above the card's stretched link. */
+/** Each card button's look, the pressed one only while it takes taps (FRONTEND §1, §4.6). */
+const LOOK: Record<CardButton["variant"], string> = {
+  strong: "bg-mint text-indigo active:bg-mint-pressed",
+  soft: "bg-mint-soft text-link inset-shadow-ring-soft active:bg-line-soft",
+  joined: "bg-green-tint text-green-text active:bg-line-soft",
+};
+
+/** The short card's full-width 48 px button, above the card's stretched link (FRONTEND §5.1). */
 export function CardAction({ action, describedBy }: { action: CardButton; describedBy: string }) {
   return (
-    <div className="relative z-10 mt-s-5">
-      <Button
-        href={action.href}
-        variant={action.variant}
-        compact
-        describedBy={describedBy}
-        Link={ShellLink}
-      >
-        {action.label}
-      </Button>
-    </div>
+    <ShellLink
+      href={action.href}
+      aria-describedby={describedBy}
+      className={`relative z-10 mt-s-5 flex min-h-btn-h-2 items-center justify-center rounded-box px-s-7 text-center text-body-l focus-ring transition-colors duration-fast ease-standard ${LOOK[action.variant]}`}
+    >
+      {action.label}
+    </ShellLink>
   );
 }
 
@@ -149,15 +167,11 @@ export function RowAction({ action, describedBy }: { action: CardButton; describ
       </ShellLink>
     );
   }
-  const look =
-    action.variant === "soft"
-      ? "bg-mint-soft text-link inset-shadow-ring-soft active:bg-green-tint"
-      : "bg-mint text-indigo active:bg-mint-pressed";
   return (
     <ShellLink
       href={action.href}
       aria-describedby={describedBy}
-      className={`relative z-10 ml-auto inline-flex min-h-tap-min shrink-0 items-center rounded-pill px-s-6 text-body-s font-bold whitespace-nowrap focus-ring ${look}`}
+      className={`relative z-10 ml-auto inline-flex min-h-tap-min shrink-0 items-center rounded-pill px-s-6 text-body-s font-bold whitespace-nowrap focus-ring ${LOOK[action.variant]}`}
     >
       {action.label}
     </ShellLink>

@@ -94,7 +94,8 @@ Files outside `owns:` (for the PM):
 - **Amounts:** each card's from its drop's `entryFeeSantim` (`formatEtb`), the tick's from `defaultDrop.maxSpendSantim`,
   the winner's from `winnerSpentSantim` and `referencePriceSantim`. No literal.
 - **i18n (home namespace, both languages, Amharic pasted from `strings/am.json` by script):**
-  - the header: `signIn`, `langL`, `langShort`;
+  - the header: `signIn`, `langL` (the chip's short name, "አማ" or "EN", is each language in its own script, a
+    constant as A1's toggle's, not copy);
   - `cta`, `how`, `freePractice`, `tick1`, `tick2` (`{max}`), `tick3`, `liveUp`;
   - the winners: `noWinT`, `noWinB`;
   - the final card: `tag`, `finalA`, `finalB`, `f2`, `f2s`, `f3`, `f3s`, `livePill` (`{drops}`, `{count}`);

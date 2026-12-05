@@ -8,28 +8,12 @@
 // (`PATCH /me/preferences`), and the card goes only on its answer.
 import { useT } from "@drop/i18n";
 import { Button, ChecklistCard, type ChecklistRow } from "@drop/ui/kit";
-import { ROUTES } from "../../routes";
 import { ShellLink } from "../../shell/shell-link";
-import { usePracticeDone } from "../practice/practice-done";
-import { useHideChecklist, useMe, type HomeDeps } from "./home-data";
+import { useHideChecklist, type HomeDeps } from "./home-data";
+import { PRACTICE_READY } from "./shows-get-started";
 import { useHomeUi } from "./home-ui";
 
-/** Whether `/me` says this is a first visit with the card still wanted (false while `/me` or onboarding is unknown). */
-export function useShowsGetStarted(deps: HomeDeps) {
-  const me = useMe(deps);
-  const practiced = usePracticeDone();
-  const onboarding = me.data?.onboarding;
-  return (
-    onboarding !== undefined &&
-    !onboarding.dropJoined &&
-    !onboarding.checklistHidden &&
-    // Every step done (2 of 2): no card, Home as a return.
-    !(PRACTICE_READY && practiced)
-  );
-}
-
-/** Step 2 waits for the real practice screen (F35 gives `/practice` its `headingKey`), as Me's row. */
-const PRACTICE_READY = ROUTES.some((route) => route.path === "/practice" && "headingKey" in route);
+export { useShowsGetStarted } from "./shows-get-started";
 
 export function GetStarted(deps: HomeDeps) {
   const t = useT("home");

@@ -388,7 +388,7 @@ test("the demo journey: Home → join → waiting room → live → result → H
   const live = await openHome(page, request, testInfo);
   await demo(page, "Fast drop (~2 min)");
 
-  // Home's Starting soon (V2, F26a) → Detail with the join sheet open (V2, F27b): the entry fee from the mock's balance.
+  // Home's Starting soon (V3, F77) → Detail with the join sheet open (V2, F27b): the entry fee from the mock's balance.
   await galaxyCard(page, "soon").getByRole("link", { name: "Join · ETB 10" }).click();
   await expect(page).toHaveURL(new RegExp(`/drop/\\?(id=${LIVE_DROP}|code=DR-)`));
   const join = page.getByRole("dialog", { name: "Join this drop" });
@@ -497,7 +497,7 @@ test("the demo journey: Home → join → waiting room → live → result → H
   expect(await walletSantim(page)).toBe(8500 - spent);
   await expect(galaxyCard(page, "live")).toHaveCount(0);
   await expect(galaxyCard(page, "soon")).toHaveCount(0);
-  const winners = page.getByRole("region", { name: "Recent winners" });
+  const winners = page.getByRole("region", { name: "They tapped last" });
   await expect(winners.getByRole("listitem").first()).toContainText("Galaxy A17");
   await winners.getByRole("listitem").first().getByRole("link").click();
   await expect(page).toHaveURL(RESULT_URL);
@@ -512,15 +512,15 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
   test.setTimeout(150_000);
   const fake = await openHome(page, request, testInfo);
   await demo(page, "Fast drop (~2 min)");
-  // Not joined this time: under Live now once it starts (Home's lists follow the start), the card is the lobby view —
-  // the clock and the counts, the bots' bids counted, never their handles (0.13.0, B21; design-spec §2.7): no way
-  // into the room without paying (rule 11).
+  // Not joined this time: live once it starts (Home's lists follow the start), the card is the lobby view — the clock
+  // and the players, never a bot's handle (0.13.0, B21; design-spec §2.7): no way into the room without paying (rule 11).
   // The demo reschedules the drop (Starting soon) before it goes live (~2 min): wait for it there, then live.
   await expect(galaxyCard(page, "soon")).toBeVisible({ timeout: 30_000 });
   const lobby = galaxyCard(page, "live");
   await expect(lobby).toBeVisible({ timeout: 150_000 });
-  // The card's lines run together in its text ("1,284 players5 bidsJoin live…"): no word boundaries to lean on.
-  await expect(lobby).toContainText(/[1-9][\d,]* bids?/, { timeout: 60_000 });
+  // V3's live card (F77): the lobby's clock and "N bidding", no bid count.
+  await expect(lobby.locator("[data-digits]")).toHaveText(/^\d+:\d\d$/, { timeout: 60_000 });
+  await expect(lobby).toContainText(/[1-9][\d,]* bidding/);
   // No bot's handle on the card (Recent winners may name a past winner: that's a finished drop's public record).
   await expect(lobby.getByText(/(Meron_19|Abel_77|Hana_8)/)).toHaveCount(0);
   // The room by its link (a reload there below resets the mock to its fixture anyway).
@@ -570,11 +570,15 @@ async function openHome(page: Page, request: APIRequestContext, testInfo: TestIn
   return fake;
 }
 
-/** The Galaxy A17's DropCard under Home's Live now or Starting soon (V2, F26a; not its row under Recent winners). */
-const galaxyCard = (page: Page, section: "live" | "soon") =>
+/**
+ * The Galaxy A17's card under Home's Starting soon, live or upcoming (V3, F77: one list, live first; not its row under
+ * the winners).
+ */
+const galaxyCard = (page: Page, state: "live" | "soon") =>
   page
-    .getByRole("region", { name: section === "live" ? /^Live now/ : /^Starting soon/ })
-    .getByRole("article", { name: /Galaxy A17/ });
+    .getByRole("region", { name: /^Starting soon/ })
+    .locator(state === "live" ? '[data-card^="live"]' : '[data-card^="upcoming"]')
+    .filter({ has: page.getByRole("link", { name: /Galaxy A17/ }) });
 
 const walletSantim = (page: Page) =>
   page.evaluate(() => window.__dropMocks!.db.wallet.balanceSantim);

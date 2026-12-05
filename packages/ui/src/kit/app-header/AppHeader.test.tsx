@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { KitLinkProps } from "../link";
 import { renderIntl } from "../../test/render";
 import { AppHeader } from "./AppHeader";
+import { GuestActions } from "./GuestActions";
 
 const BELL = "/me/notifications/";
 
@@ -94,16 +95,20 @@ describe("AppHeader", () => {
     let switched = 0;
     renderIntl(
       <AppHeader
-        guest={{
-          signInHref: "/welcome/",
-          signInLabel: "Sign in",
-          languageLabel: "Language",
-          languageShort: "አማ",
-          languageShortLang: "am",
-          onLanguage: () => {
-            switched += 1;
-          },
-        }}
+        actions={
+          <GuestActions
+            guest={{
+              signInHref: "/welcome/",
+              signInLabel: "Sign in",
+              languageLabel: "Language",
+              languageShort: "አማ",
+              languageShortLang: "am",
+              onLanguage: () => {
+                switched += 1;
+              },
+            }}
+          />
+        }
       />,
     );
     const chip = screen.getByRole("button", { name: "Language, አማ" });

@@ -14,9 +14,6 @@ const LOOKS: Record<ButtonVariant, string[]> = {
   quiet: ["bg-white", "text-indigo", "inset-shadow-ring-1", "min-h-btn-h-2", "text-body-s"],
   "danger-text": ["bg-transparent", "text-red-text", "min-h-tap-min", "min-w-tap-min"],
   link: ["bg-transparent", "text-link", "min-h-tap-min", "min-w-tap-min"],
-  // V3 (F77): the soft guest button and the green "You're in".
-  soft: ["bg-mint-soft", "text-link", "inset-shadow-ring-soft", "min-h-btn-h", "text-body-l"],
-  joined: ["bg-green-tint", "text-green-text", "min-h-btn-h", "text-body-l"],
 };
 const VARIANTS = Object.keys(LOOKS) as ButtonVariant[];
 const TEXT_ONLY = new Set<ButtonVariant>(["danger-text", "link"]);
@@ -151,17 +148,6 @@ describe("Button", () => {
     expect(link).toHaveAttribute("data-app-link");
     expect(link).toHaveClass("focus-ring", ...LOOKS.strong);
     expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it("compact: a card's 48 px button with the box radius (V3, F77)", () => {
-    renderIntl(
-      <Button variant="soft" compact href="/drop">
-        Join · ETB 10
-      </Button>,
-    );
-    const link = screen.getByRole("link", { name: "Join · ETB 10" });
-    expect(link).toHaveClass("min-h-btn-h-2", "rounded-box", "bg-mint-soft");
-    expect(link).not.toHaveClass("min-h-btn-h");
   });
 
   it("speaks Amharic", () => {
