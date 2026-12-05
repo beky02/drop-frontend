@@ -5,8 +5,8 @@
 // first load carries it, not the hero.
 import { Skeleton } from "@drop/ui/kit";
 
-/** The board's hero height at 360 px (FRONTEND §3.2). */
-const BOARD_HEIGHT = 404;
+/** The board's hero height at 360 px (FRONTEND §3.2), the viewport's 6 px above and below, and the 48 px dot row. */
+const BOARD_HEIGHT = 404 + 12 + 48;
 
 export function HeroPlaceholder() {
   return (

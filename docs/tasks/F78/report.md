@@ -20,7 +20,7 @@
 ## Automated gate
 | check | result | command |
 |---|---|---|
-| hero unit tests | PASS, 34 (pick-slides 10, hero 24) | `pnpm vitest run src/features/home/hero` |
+| hero unit tests | PASS, 38 after the review fixes (pick-slides 10, hero 28) | `pnpm vitest run src/features/home/hero` |
 | Home unit tests | PASS, 110 | `pnpm vitest run src/features/home` |
 | `pnpm check` | PASS (unit mini-app 135 files, ui 20 files / 431 tests…; it showed the hero throwing in F77's guest Home tests: jsdom's missing `matchMedia`, stubbed in `src/test/setup.ts`, 140 Home/shell/tour tests green after) | `pnpm check` |
 | build (live) | PASS | `pnpm build` |
@@ -73,6 +73,36 @@ Amharic with reduced motion (`screenUse`).
 | same | nolive (winner, poster) | ✓ | ✓ | yes |
 | same | one (poster, no dots) | ✓ | ✓ | yes |
 
+## Review findings
+One pass: spec-verifier, quality-reviewer, design-match, live-clock-reviewer (the spec's panel). No BLOCKER.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| S1 / L4 | spec (MAJOR), live-clock (MINOR) | MAJOR | the poster's pill said "{name} · final seconds" of a live (or paused) drop: a time state a guest has no data for | fixed: "{name} · Live now" (`home.liveNow`), `tLive` dropped until Q1; test "poster: a live drop is named with Live now…" red, then green |
+| L1 / Q1 | live-clock, quality | MAJOR | fewer slides while a later one shows (the live drop ended, the winner aged out) froze autoplay for good: `position` stayed out of range | fixed: back to slide 1 during render, the timers from a slide that exists; test "fewer slides while a later one shows…" red, then green |
+| L2 / Q2 | live-clock, quality | MAJOR | on Android a dot tap's focus (made after the finger lifts) counted as keyboard focus and paused the hero until another tap | fixed: focus within 1 s of a pointer is a tap's; test "a tap's focus on a dot…" red, then green |
+| L3 | live-clock | MINOR | a spring-back during a move kept the move's 0.96 s timer: the neighbour hid mid-spring | fixed: a move counter restarts the timer for each move |
+| Q3 | quality | MINOR | after a touch drag, the next keyboard or screen-reader click was swallowed once | fixed: a click with `detail` 0 is never a drag's |
+| Q4 / L5 | quality, live-clock | MINOR | a mouse press released outside the hero left it paused | fixed: a mouse leaving with no button down ends the press |
+| Q5 | quality | MINOR | every pointermove re-rendered every slide | fixed: `SlideContent` memoised |
+| Q9 | quality | MINOR | a test's `Element.prototype.animate` stub outlived it | fixed: removed in `afterEach` |
+| perf note | live-clock | note | the loops ran on hidden slides and the copy | fixed: loops only on the slide being read |
+| D1 | design | MINOR | the live card kept the board's 240 px without its clock: blank space, and the tallest slide set every slide's height | fixed: the card as tall as its content |
+| D2 | design | MINOR | the poster's glow cut off at the hero's edge with one slide | fixed: a 220 px glow that fades out inside the slide |
+| D4 | design | MINOR | the placeholder reserved 404 px, not the dot row | fixed: 404 + 12 + 48; one shift at first load remains when the real height differs (recorded) |
+| D3 | design | MINOR | raw hex for the winner strip and the phone art | recorded as plan D26 (FRONTEND §1's colour, no token; a token would load on every route) |
+| S2 | spec | MINOR | the plan's AC2 row named a "max 5" test | fixed in the plan: max 5 can't be reached until Q3 |
+| S3 | spec | MINOR | the report's final verify row empty | filled at the end |
+| S4 | spec | MINOR | "took … home" is said of every win, a forfeited one too (the contract can't tell them apart) | follow-up: the owner's copy call or a contract field (asks) |
+| D5 | design | MINOR | "took a LG 55" TV home": the handoff's "a" before a vowel sound | follow-up: the owner's copy call (asks) |
+| Q6 | quality | MINOR | one hero render a minute for the winner window | rejected: one render a minute is negligible; the memo keeps the slides' trees during drags |
+| Q8 / L6 | quality, live-clock | MINOR | no unit test of HeroData (pending, a failed read) or LazyPart's failed chunk; race tests | partly fixed (unmount leaves no timer, shrink, tap focus); HeroData's states: follow-up |
+
+Notes: the money reviewer wasn't on the spec's panel; the money lines are covered by tests (the drop's own fee, a free
+drop's none, the total and the bids from `/winners`, the max from `/config` or nothing). WCAG 2.2.2 (a pause control for
+autoplay over 5 s): focus and hover pause it, as the handoff specifies; an explicit pause button would be a design
+addition (follow-up).
+
 ## Deviations from the design
 - No clock on the live card and the live slide (the owner, Q1): LIVE and the count.
 - The winner receipt: "{n} bids" and the total, no entry split or players (Q2).
@@ -87,6 +117,11 @@ Amharic with reduced motion (`screenUse`).
 None.
 
 ## Follow-ups
+- HeroData's own tests: the placeholder while a read is pending; a failed `/winners` or `/config` removing only its
+  slides; a failed chunk leaving Home (LazyPart).
+- Copy for the owner: "took a {product} home" before a vowel sound, and for a forfeited win (or a contract field that
+  tells a forfeited win apart).
+- A pause button for autoplay (WCAG 2.2.2), if the owner wants one beyond focus and hover.
 - Q1 (a guest's clock) and Q2 (the receipt split, players): the slides' clock with its `cAria` label, and the receipt
   row, as the spec's note says.
 - Q3: the kit slide and the mix's kit strip.

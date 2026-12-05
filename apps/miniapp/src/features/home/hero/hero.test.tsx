@@ -62,6 +62,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  // jsdom has no Web Animations: a test's stub never outlives it (review Q9).
+  delete (Element.prototype as { animate?: unknown }).animate;
 });
 
 const posters = (n: number): HeroSlide[] =>
@@ -71,14 +73,14 @@ function mount(
   slides: HeroSlide[],
   { locale = "en", maxSantim = 16_800 }: { locale?: Locale; maxSantim?: number | null } = {},
 ) {
-  // A new element each time, so a rerender reads the URL again.
-  const ui = () => (
+  // A new element each time, so a rerender reads the URL again (and can bring other slides).
+  const ui = (shown: HeroSlide[]) => (
     <I18nProvider messages={ALL_NAMESPACES} locale={locale}>
-      <HeroSlides slides={slides} maxSantim={maxSantim} />
+      <HeroSlides slides={shown} maxSantim={maxSantim} />
     </I18nProvider>
   );
-  const view = render(ui());
-  return { ...view, rerender: () => view.rerender(ui()) };
+  const view = render(ui(slides));
+  return { ...view, rerender: (shown: HeroSlide[] = slides) => view.rerender(ui(shown)) };
 }
 
 const region = () => screen.getByRole("region", { name: "Winners and highlights" });
@@ -221,6 +223,40 @@ describe("the hero's motion (F78 AC1)", () => {
     view.rerender();
     advance(RESTART_MS);
     expect(position()).toBe(3);
+  });
+
+  it("fewer slides while a later one shows (the live drop ended): back to slide 1, and autoplay goes on (review L1)", () => {
+    const view = mount(posters(4));
+    advance(HOLD_MS + 2 * (MOVE_MS + HOLD_MS));
+    expect(position()).toBe(3);
+    view.rerender(posters(2));
+    expect(position()).toBe(0);
+    advance(MOVE_MS + HOLD_MS);
+    expect(position()).toBe(1);
+    advance(MOVE_MS + HOLD_MS);
+    // On to the copy, then back to slide 1: the loop goes on.
+    expect(position()).toBe(2);
+    advance(MOVE_MS);
+    expect(position()).toBe(0);
+  });
+
+  it("a tap's focus on a dot (Android focuses it after the finger lifts) isn't keyboard focus: 3 s later it moves (review L2)", () => {
+    mount(posters(4));
+    const dot = dots()[2]!;
+    fireEvent.pointerDown(dot, { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(dot, { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 10 });
+    act(() => dot.focus());
+    fireEvent.click(dot);
+    expect(position()).toBe(2);
+    advance(RESTART_MS);
+    expect(position()).toBe(3);
+  });
+
+  it("no timer left once it unmounts", () => {
+    const view = mount(posters(3));
+    advance(HOLD_MS);
+    view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("a dot tap goes to its slide", () => {
@@ -457,6 +493,12 @@ describe("what the slides show (F78 scope 1–2, plan D4–D9)", () => {
     mount(all());
     const poster = track().children[2] as HTMLElement;
     expect(poster).toHaveTextContent(/LG 55" TV · Today, \d{1,2}:\d{2}/);
+  });
+
+  it('poster: a live drop is named with Live now, never "final seconds" (a guest has no clock, review S1)', () => {
+    mount([{ kind: "poster", drop: drop({ status: "LIVE", name: "Galaxy A17" }) }]);
+    expect(track()).toHaveTextContent("Galaxy A17 · Live now");
+    expect(track().textContent).not.toContain("final seconds");
   });
 
   it("live: the eyebrow's count, LIVE where the clock goes, the drop's fee; a free drop says no fee", () => {

@@ -6,6 +6,7 @@
 // Swipe (40 px or a flick, the track following the finger), dots and arrow keys move it. Reduced motion: no autoplay,
 // and every change is instant. Its own timers, one at a time: not a clock (nothing here is server time).
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -27,6 +28,11 @@ export const SWIPE_PX = 40;
 export const FLICK_SPEED = 0.4;
 /** Movement before a press counts as a drag (and its click is swallowed). */
 const SLOP_PX = 8;
+/**
+ * Focus this soon after a finger or a mouse is tap focus, not keyboard focus. Android focuses a tapped button on the
+ * mouse-down it makes up after the finger lifts (review L2): counted as keyboard focus, it would never let go.
+ */
+const TAP_FOCUS_MS = 1000;
 
 type Drag = { id: number; x: number; y: number; at: number; dx: number; horizontal: boolean };
 
@@ -68,11 +74,24 @@ export function useCarousel({
   outsidePaused: boolean;
 }): Carousel {
   const withCopy = count > 1 && !reduced;
-  const [{ position, animated, moving }, setState] = useState({
+  // `step` counts the moves, so each one (a spring-back during a move too) gets its own 0.96 s before the slides left
+  // behind are hidden (review L3).
+  const [{ position, animated, moving, step }, setState] = useState({
     position: 0,
     animated: false,
     moving: false,
+    step: 0,
   });
+  const go = useCallback(
+    (to: number, animate: boolean) =>
+      setState((state) => ({
+        position: to,
+        animated: animate,
+        moving: animate,
+        step: state.step + 1,
+      })),
+    [],
+  );
   const [touch, setTouch] = useState(false);
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -80,8 +99,8 @@ export function useCarousel({
   const drag = useRef<Drag | null>(null);
   /** A press that turned into a drag: its click is swallowed. */
   const dragged = useRef(false);
-  /** A press in progress: the focus it gives a dot isn't keyboard focus (it would never let go on a phone). */
-  const pressing = useRef(false);
+  /** When a finger or a mouse last went down or up (tap focus, TAP_FOCUS_MS). */
+  const lastPointer = useRef(Number.NEGATIVE_INFINITY);
   const paused = touch || hover || focus || outsidePaused;
   const playing = count > 1 && !reduced && !paused;
   /** How long until the next autoplay move, set by whatever happened last. */
@@ -95,6 +114,13 @@ export function useCarousel({
   }, [paused]);
 
   const dragging = dragX !== null;
+  // Fewer slides than before (a read changed them: the live drop ended, the winner aged out): back to slide 1, so the
+  // timers count from a slide that exists (review L1).
+  const last = withCopy ? count : count - 1;
+  if (position > last && count > 0) go(0, false);
+  const current = position > last ? 0 : position;
+  const shown = count === 0 ? 0 : current % count;
+
   useEffect(() => {
     if (withCopy && position === count) {
       // On the copy of slide 1: back to the real one, with no transition, once the move has ended.
@@ -102,37 +128,28 @@ export function useCarousel({
       const id = setTimeout(() => {
         // The rest of the 6 s (or a restart's 3 s, when a pause ended during the move).
         delay.current = Math.min(delay.current, HOLD_MS);
-        setState({ position: 0, animated: false, moving: false });
+        go(0, false);
       }, MOVE_MS);
       return () => clearTimeout(id);
     }
-    if (!playing || dragging) return;
+    // Playing implies the copy (more than one slide, motion on): always one step forward.
+    if (!playing || dragging || position > last) return;
     const id = setTimeout(() => {
       delay.current = MOVE_MS + HOLD_MS;
-      setState({
-        position: withCopy ? position + 1 : (position + 1) % count,
-        animated: true,
-        moving: true,
-      });
+      go(position + 1, true);
     }, delay.current);
     return () => clearTimeout(id);
-  }, [position, playing, dragging, withCopy, count]);
+  }, [position, playing, dragging, withCopy, count, last, go]);
 
   // A move has ended: the slides left behind can be hidden.
   useEffect(() => {
     if (!moving) return;
     const id = setTimeout(() => setState((state) => ({ ...state, moving: false })), MOVE_MS);
     return () => clearTimeout(id);
-  }, [moving, position]);
+  }, [moving, step]);
 
-  // Fewer slides than before (a read changed them): back inside the new range.
-  const last = withCopy ? count : count - 1;
-  const current = position > last ? 0 : position;
-  const shown = count === 0 ? 0 : current % count;
-
-  const jump = (to: number) => setState({ position: to, animated: false, moving: false });
-  const move = (to: number) =>
-    reduced ? jump(to) : setState({ position: to, animated: true, moving: true });
+  const jump = (to: number) => go(to, false);
+  const move = (to: number) => go(to, !reduced);
   const goTo = (index: number) =>
     // From the copy, a jump (a move would rewind across every slide).
     current === count ? jump(index) : move(index);
@@ -149,7 +166,7 @@ export function useCarousel({
 
   const endDrag = (event: PointerEvent<HTMLElement>, cancelled: boolean) => {
     const press = drag.current;
-    pressing.current = false;
+    lastPointer.current = Date.now();
     setTouch(false);
     if (press === null || press.id !== event.pointerId) return;
     drag.current = null;
@@ -159,8 +176,13 @@ export function useCarousel({
     const speed = Math.abs(dx) / Math.max(1, Date.now() - press.at);
     const far = Math.abs(dx) >= SWIPE_PX || (Math.abs(dx) > SLOP_PX && speed >= FLICK_SPEED);
     if (cancelled || !far) {
-      // Springs back to the slide it left.
-      setState((state) => ({ ...state, animated: !reduced, moving: !reduced }));
+      // Springs back to the slide it left, a move of its own.
+      setState((state) => ({
+        ...state,
+        animated: !reduced,
+        moving: !reduced,
+        step: state.step + 1,
+      }));
     } else if (dx < 0) next();
     else prev();
   };
@@ -168,7 +190,7 @@ export function useCarousel({
   const handlers: Carousel["handlers"] = {
     onPointerDown: (event) => {
       if (event.pointerType === "mouse" && event.button !== 0) return;
-      pressing.current = true;
+      lastPointer.current = Date.now();
       dragged.current = false;
       setTouch(true);
       drag.current = {
@@ -212,10 +234,14 @@ export function useCarousel({
       if (event.pointerType === "mouse") setHover(true);
     },
     onPointerLeave: (event) => {
-      if (event.pointerType === "mouse") setHover(false);
+      if (event.pointerType !== "mouse") return;
+      setHover(false);
+      // A mouse press let go outside the hero (no pointerup here): no longer pressing (review Q4).
+      if (event.buttons === 0) setTouch(false);
     },
     onFocus: () => {
-      if (!pressing.current) setFocus(true);
+      // Keyboard focus only: a tap's focus comes with (or, on Android, just after) its pointer events.
+      if (Date.now() - lastPointer.current > TAP_FOCUS_MS) setFocus(true);
     },
     onBlur: (event) => {
       // Still inside (a dot to the next): still focused.
@@ -228,7 +254,11 @@ export function useCarousel({
       event.preventDefault();
     },
     onClickCapture: (event) => {
-      if (!dragged.current) return;
+      // A click from a key or a screen reader (`detail` 0) is never a drag's.
+      if (!dragged.current || event.detail === 0) {
+        dragged.current = false;
+        return;
+      }
       dragged.current = false;
       event.preventDefault();
       event.stopPropagation();

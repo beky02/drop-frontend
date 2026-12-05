@@ -10,7 +10,7 @@ import type { Schemas } from "@drop/api";
 import { useDateLine, useFormatEtb, useLocale, useT } from "@drop/i18n";
 import { ChevronRightIcon, useNow } from "@drop/ui";
 import { Avatar, Photo, StatusPill, TrophyIcon, safePhoto } from "@drop/ui/kit";
-import type { CSSProperties, ReactNode } from "react";
+import { memo, type CSSProperties, type ReactNode } from "react";
 import { addisDay, useAddisDate } from "../../../lib/addis-date";
 import { dropHref } from "../../../lib/links";
 import { ShellLink } from "../../../shell/shell-link";
@@ -44,11 +44,11 @@ const circle = (size: number, at: CSSProperties): CSSProperties => ({
 const AT = {
   mixGlow: circle(280, { left: -70, top: -50 }),
   winnerGlow: circle(240, { right: -60, top: 40 }),
-  posterGlow: circle(280, { left: "50%", top: 0, marginLeft: -140 }),
+  // Smaller than the board's 280: it fades out inside the slide, never cut by the hero's edge (review D2).
+  posterGlow: circle(220, { left: "50%", top: 0, marginLeft: -110 }),
   liveGlow: circle(300, { left: "50%", top: -60, marginLeft: -150 }),
   mixPicture: { width: 118, height: 132 },
   winnerPicture: { height: 104 },
-  liveCard: { height: 240 },
   livePicture: { height: 128 },
   /** "winner strip #FFFBEA" (FRONTEND §1) and its line. */
   strip: { backgroundColor: "#fffbea", boxShadow: "inset 0 0 0 1px #f3e3b0" },
@@ -331,18 +331,19 @@ function PhoneArt() {
   );
 }
 
-/** The pill: the live drop's "final seconds", or the next drop's day and time (D4). */
+/**
+ * The pill: the drop's name, then "Live now" for a running drop or its day and time (D4). Never the board's "final
+ * seconds": a guest has no clock to back it (the owner, Q1; review S1). Q1's follow-up can bring it back with the clock.
+ */
 function PosterPill({ drop, motion }: { drop: Drop; motion: boolean }) {
   const t = useT("home");
   const dateLine = useDateLine();
   const minute = useMinute();
   const live = drop.status === "LIVE" || drop.status === "PAUSED";
-  const label = live
-    ? t("hero.tLive", { name: drop.product.name })
-    : t("hero.tNext", {
-        name: drop.product.name,
-        when: dateLine(drop.startAt, minute ?? Date.parse(drop.startAt)),
-      });
+  const label = t("hero.tNext", {
+    name: drop.product.name,
+    when: live ? t("liveNow") : dateLine(drop.startAt, minute ?? Date.parse(drop.startAt)),
+  });
   return (
     <span
       className="absolute inline-flex items-center gap-s-2 rounded-pill bg-white px-s-5 text-caption font-bold whitespace-nowrap text-text inset-shadow-ring-1"
@@ -403,7 +404,8 @@ function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
         className="relative mt-s-5 block overflow-hidden rounded-v3-card bg-white px-s-5 text-text shadow-card-v3 inset-shadow-ring-1 focus-ring"
       >
         <span aria-hidden="true" className="absolute rounded-pill" style={AT.liveGlow} />
-        <span className="relative flex flex-col items-center" style={AT.liveCard}>
+        {/* As tall as its content: the board's 240 px held the clock a guest doesn't get (review D1). */}
+        <span className="relative flex flex-col items-center pb-s-6">
           <span aria-hidden="true" className="relative block w-full" style={AT.livePicture}>
             <Picture
               src={drop.product.imageMedium ?? drop.product.image}
@@ -427,8 +429,8 @@ function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
   );
 }
 
-/** One slide's content, by its kind. */
-export function SlideContent({
+/** One slide's content, by its kind; kept as it is while the track moves under a finger (review Q5). */
+export const SlideContent = memo(function SlideContent({
   slide,
   maxSantim,
   motion,
@@ -449,4 +451,4 @@ export function SlideContent({
     case "live":
       return <LiveSlide drop={slide.drop} motion={motion} />;
   }
-}
+});

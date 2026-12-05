@@ -26,8 +26,9 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
   alike).
 - **D4, the poster's pill:** names a drop, the live or the next. With a live slide beside it, another drop when one
   exists (the second live drop, else the next upcoming), else the live one ("don't reuse the same drop in neighbouring
-  slides"). Nothing live: the next upcoming. No drop: no pill. A live drop reads `tLive` ("Galaxy A17 · final seconds");
-  an upcoming one "{name} · {when}" with the cards' date line (no new words).
+  slides"). Nothing live: the next upcoming. No drop: no pill. The pill reads "{name} · {when}": a running drop's when is
+  `home.liveNow` ("Live now"), an upcoming one's the cards' date line (no new words). Not the board's `tLive` ("Galaxy
+  A17 · final seconds"): a guest has no clock to back "final seconds" (Q1; review S1). Q1's follow-up can bring it back.
 - **D5, no clock for a guest (the owner, Q1):** the mix card and the live slide show LIVE and the bidding count; the big
   clock and "LEFT ON THE CLOCK" are not drawn. The live slide's LIVE pill takes the clock's place.
 - **D6, the winner slide until Q2:** no "ETB 10 entry + 5 bids" split and no "980 players". `wWhen` reads "Won on
@@ -87,6 +88,9 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 - **D24, Amharic headlines at line-height 1.5:** CLAUDE.md rule 8 and checkScreen() hold every Amharic text to 1.5;
   the board's Amharic headlines are tighter (28/38, 25/34, 36/46). Ours: 28/42, 25/38, 36/54, so the Amharic hero is
   taller than the board's.
+- **D26, inline colours (review D3):** the winner strip's `#FFFBEA` and its `#F3E3B0` line (FRONTEND §1 names the strip
+  colour; packages/ui has no token for it, and a new one would load on every route) and the poster phone's illustration
+  palette (the board's SVG) are inline in `slides.tsx`. Everything else uses tokens.
 - **D25, slides at rest off screen are not drawn:** a slide neither shown nor moving nor dragged has `visibility:
   hidden` (as well as `aria-hidden` and `inert`). checkScreen() counts text outside a clipping box as cut off, and a
   hidden slide can't be tabbed to or read. A move or a drag draws them all until it ends.
@@ -112,7 +116,7 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 - **Money shown:** the prize worth (`referencePriceSantim`), the winner's total (`winnerSpentSantim`), the join fee (the
   drop's `entryFeeSantim`), the max (`defaultDrop.maxSpendSantim`); all through `useFormatEtb`.
 - **i18n keys (en + am), `home.hero.*`:** `carL`, `of`, `mH1a`, `mH1b`, `mSub` (rule), `fee`, `mWin1`, `mWin2`, `wH1a`,
-  `wH1b`, `wWhen`, `wTag`, `worth`, `wHonest`, `tH1a`, `tH1b`, `tLive`, `tNext`, `tSub`, `cEyebrow`, `cH1`, `cSub`
+  `wH1b`, `wWhen`, `wTag`, `worth`, `wHonest`, `tH1a`, `tH1b`, `tNext`, `tSub`, `cEyebrow`, `cH1`, `cSub`
   (rule); the bids from `dropCard.bids`.
 
 ## Screens and states
@@ -145,7 +149,7 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 | AC | test | how |
 |---|---|---|
 | 1 | `hero.test.tsx` "the hero's motion (F78 AC1)": "6 s a slide…", "always forward…", "the dots in step…", "a touch pauses it…", "a mouse over it…", "keyboard focus inside…", "off screen, a hidden page or the sign-in sheet…", "a swipe of 40 px…", "a quick flick…", "a swipe back from slide 1…", "reduced motion…", "with motion on…", "one slide: no autoplay and no dots", "no slide: no hero" | fake timers: the track's transform, transition and the active dot at each step |
-| 2 | `pick-slides.test.ts`: one test per rule (live + winner, nothing live, no eligible winner (old, cheap), empty winners, the most players, the poster's pill, max 5) | pure function |
+| 2 | `pick-slides.test.ts`: one test per rule (live + winner, nothing live, no eligible winner (old, cheap), empty winners, the most players, the poster's pill). Max 5 can't be reached with today's four kinds (it waits for Q3's kit slide) | pure function |
 | 3 | `e2e/home-hero.spec.ts` "the button below never moves" (en, am) | the Sign up free button's y on every slide, by dot taps |
 | 4 | `hero.test.tsx` "the hero for a screen reader (F78 AC4)" | region, roledescription, "2 of 3", one group in the tree, the copy and off-screen slides `aria-hidden` + `inert`, no live region |
 | 5 | `e2e/home-hero.spec.ts` screens with `checkScreen()` | the rows above |

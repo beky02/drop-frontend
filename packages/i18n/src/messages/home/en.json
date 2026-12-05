@@ -77,7 +77,6 @@
     "wHonest": "A real result. Most players don’t win, and nobody ever spends more than {max} on a drop.",
     "tH1a": "Last tap",
     "tH1b": "wins.",
-    "tLive": "{name} · final seconds",
     "tNext": "{name} · {when}",
     "tSub": "Live drops for real phones, TVs and more. Every tap resets the clock. Be the last one.",
     "cEyebrow": "{count, plural, one {Live now · # person bidding} other {Live now · # people bidding}}",

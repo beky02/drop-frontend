@@ -110,7 +110,8 @@ export function HeroSlides({
                 className="flex flex-col justify-center px-page-x"
                 style={unseen ? { visibility: "hidden" } : undefined}
               >
-                <SlideContent slide={slide} maxSantim={maxSantim} motion={!reduced} />
+                {/* The small loops only on the slide being read (not the copy or the slides off screen). */}
+                <SlideContent slide={slide} maxSantim={maxSantim} motion={!reduced && !off} />
               </div>
             );
           })}
