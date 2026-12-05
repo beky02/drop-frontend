@@ -24,7 +24,7 @@ export {
 } from "./problem";
 // Every query, by area (queries/<area>.ts, F22b): re-exported whole, so a new query needs no edit here.
 export * from "./queries";
-export { DEFAULT_STALE_MS, queryClientConfig } from "./query-client";
+export { DEFAULT_STALE_MS, queryClientConfig, readOnMountWhenMarked } from "./query-client";
 export {
   RATE_LIMIT_MAX_WAIT_S,
   isOutcomeUnknown,

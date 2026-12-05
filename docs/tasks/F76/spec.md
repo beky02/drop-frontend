@@ -15,6 +15,8 @@ owns:
   - packages/live/src/client.ts # the hide, linger, return and backoff timings
   - packages/live/src/*.test.ts
   - apps/miniapp/src/features/drops/live-slots.tsx # Home's cards copy the hide rule today
+  - apps/miniapp/src/lib/live.tsx # F12i's live-client minors (after F75 merges)
+  - packages/live/src/diagnostics*.ts # Q8, Q9; the lag meter and stale entries (8)
 ---
 # F76 — The socket's lifetime for 10,000 players
 
@@ -45,6 +47,21 @@ against. Holding a socket costs the server what a visible viewer costs (designed
 5. Home's cards (`live-slots.tsx:143-161`) follow the same rules, not a copy of the old one.
 6. **4409 in a live room stays as it is** (the owner, 5 Dec 2026: "Keep as is"): no "Reconnect here". Fewer reconnects
    under rules 1–3 already mean fewer sockets counted against the 5.
+7. **F12i's live-client minors** (from `docs/tasks/F12i/report.md`):
+   - L1: F71's `EVENT_WINS_MS` on the monotonic clock, with F71's C1 window follow-up;
+   - L2: a resync changing status and start doesn't re-stamp a kept postpone;
+   - L3/Q1: the `?livelog=1` test proves the log's `push` reaches the client;
+   - contract N1: drop `postponed`'s dead `typeof startAt` guard (and `{}` must not end a kept start);
+   - contract N2: C2's test pins FORFEITED too;
+   - Q8: no real 20 ms sleep in `diagnostics.test.ts:76`;
+   - Q9: the page log singleton honours `limit`.
+   These touch `lib/live.tsx` (merge F75 in first) and `packages/live`.
+
+8. **Tell the tab's lag apart from the path's** (drop-backend's B30a, 5 Dec 2026: the 1.0–2.9 s pongs were delayed outside
+   the gateway, in the tab or on the path). In F62's log: time round trips with `performance.now()`, not `Date.now()`; log
+   the tab's own lag (a 0.5 s timer-drift meter, or a long-task observer where the WebView has one) beside each slow
+   pong; and log each entry to and exit from the stale state (3 s without a frame), so it's measured, not estimated.
+   Off unless `?livelog=1`, lazy as F62's accessor.
 
 ## From drop-backend (answered 4 Dec 2026)
 - Idle timeouts: production nginx `proxy_read_timeout`/`proxy_send_timeout` 60 s on `/v1/live`; staging (Render behind

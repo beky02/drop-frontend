@@ -10,10 +10,12 @@ import type { LiveDrop, You } from "@drop/live";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { MiniDropCard } from "@drop/ui/kit";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
-import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
+import { useEndedInCache } from "../drops/ended-drop";
+import { stillToPlay } from "../drops/ended-statuses";
+import { LiveClockText, listSettled, useFollowedDrop } from "../drops/live-clock";
 import { useOverdue, type ReadAt } from "../my-drops/use-overdue";
 import { useMyDrops, type HomeDeps } from "./home-data";
 import { SectionHeader } from "./section-header";
@@ -101,15 +103,32 @@ function RowCard({
 }
 
 /** A live row: follows its drop (sharing its DropCard's slot) for the clock and the user's fresh numbers (`you`). */
-function LiveRow({ row, readAt }: { row: Row; readAt: ReadAt | null }) {
-  const { ref, live, followed } = useFollowedDrop(row.dropId);
+function LiveRow({
+  row,
+  readAt,
+  listSettled,
+}: {
+  row: Row;
+  readAt: ReadAt | null;
+  listSettled: boolean;
+}) {
+  // No slot while My drops is read again because it was out of date, nor for a drop its cache says ended (F75b).
+  // An end seen once (the drop's own cache, the socket's event) is kept: the row says "result coming", never a leader
+  // from the old read once it lets the drop go (review L1/L3).
+  const endedInCache = useEndedInCache(row.dropId);
+  const [ended, setEnded] = useState(false);
+  const { ref, live, followed } = useFollowedDrop(row.dropId, {
+    listSettled,
+    ended: ended || endedInCache,
+  });
+  if (!ended && (endedInCache || live.end !== null)) setEnded(true);
   const overdue = useOverdue(row, live, followed, readAt);
   return (
     <div ref={ref} className="flex">
       <RowCard
         row={row}
         fresh={followed ? live.you : null}
-        overdue={overdue}
+        overdue={overdue || ended || endedInCache}
         badge={<LiveBadge row={row} live={live} followed={followed} />}
       />
     </div>
@@ -130,7 +149,8 @@ export function YourDrops(deps: HomeDeps) {
   const t = useT("home");
   const id = useId();
   const mine = useMyDrops(deps);
-  const rows = mine.data?.items ?? [];
+  // Active is the drops still to play: an ended drop's row (an event's status in the cache) isn't shown (F75b).
+  const rows = (mine.data?.items ?? []).filter(stillToPlay);
   if (rows.length === 0) return null;
   const readAt: ReadAt | null = mine.data
     ? { serverMs: mine.data.readAtServerMs, clientMs: mine.dataUpdatedAt }
@@ -142,7 +162,7 @@ export function YourDrops(deps: HomeDeps) {
         {rows.map((row) => (
           <li key={row.dropId} className="flex">
             {isRunning(row) ? (
-              <LiveRow row={row} readAt={readAt} />
+              <LiveRow row={row} readAt={readAt} listSettled={listSettled(mine)} />
             ) : (
               <RowCard row={row} badge={<StartBadge row={row} />} />
             )}

@@ -401,8 +401,8 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
   });
 
   it.each([
-    ["GET /config (the owner: 5 min, never on a return)", configQuery(api).staleTime, 5 * 60 * S],
-    ["GET /me (screens)", meQuery(api).staleTime, 5 * 60 * S],
+    ["GET /config (F75b: once per app open)", configQuery(api).staleTime, Infinity],
+    ["GET /me (screens; F75b: once a session)", meQuery(api).staleTime, Infinity],
     ["GET /me/drops (Home's strip, Me)", myDropsQuery(api, "active").staleTime, 2 * 60 * S],
     ["GET /me/drops (My drops' pages)", myDropsPagesQuery(api, "finished").staleTime, 2 * 60 * S],
     ["GET /me/notifications", notificationsPagesQuery(api, "all").staleTime, 2 * 60 * S],
@@ -432,9 +432,10 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
   });
 
   it("the bell (the shell's /me reader): read on a return past 10 s, never on an interval (0.13.35, B31); its header mounting again reads only a /me marked stale", () => {
+    // The return's read is the shell's own, after a random wait (F75b): not TanStack's focus refetch.
     expect(meBellRefetch).toEqual({
       staleTime: 10 * S,
-      refetchOnWindowFocus: true,
+      refetchOnWindowFocus: false,
       refetchOnMount: expect.any(Function),
     });
     expect(meBellRefetch).not.toHaveProperty("refetchInterval");
@@ -442,8 +443,14 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
     expect(meBellRefetch.refetchOnMount({ state: { isInvalidated: true } })).toBe(true);
   });
 
-  it("/config is never read on a return by itself, nor on an interval (the owner, 3 Dec 2026)", () => {
+  it("/me is never read on a return by a screen's reader (F75b): the bell's jittered read is the return's", () => {
+    expect(meQuery(api).refetchOnWindowFocus).toBe(false);
+    expect(meQuery(api).staleTime).toBe(Infinity);
+  });
+
+  it("/config is never read on a return by itself, nor on an interval (the owner, 3 Dec 2026), nor by a mount once read (F75b: once per app open)", () => {
     expect(configQuery(api).refetchOnWindowFocus).toBe(false);
+    expect(configQuery(api).staleTime).toBe(Infinity);
     expect((configQuery(api) as { refetchInterval?: unknown }).refetchInterval).toBeUndefined();
   });
 

@@ -1,6 +1,7 @@
 // F26b: the Drops tab — the sub line priced from the cheapest open drop (the owner, 27 Nov; none open, or a free one:
 // no line), the chips with their counts filter the cards, "Today" by the server's clock, an empty filter shows the end
 // card alone, the end card leads to Me.
+import { queryKeys } from "@drop/api";
 import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, screen, within } from "@testing-library/react";
@@ -64,6 +65,19 @@ const subLine = () =>
 /** The cards shown, by name, in order. */
 const articles = () =>
   screen.queryAllByRole("article").map((card) => within(card).getByRole("heading").textContent);
+
+/** A cached list's row for `id` with an ended status, as F75's writer (or any later read) puts it in. */
+function endedIn<P extends { items: { id: string; status: string }[] }>(
+  page: P | undefined,
+  id: string,
+) {
+  return (
+    page && {
+      ...page,
+      items: page.items.map((d) => (d.id === id ? { ...d, status: "AWARDED" } : d)),
+    }
+  );
+}
 
 describe("the Drops tab (F26b)", () => {
   it("the sub line prices joining from the cheapest open drop, live or upcoming (review M2)", async () => {
@@ -214,5 +228,33 @@ describe("a moved drop's card (0.13.32, B25; F54)", () => {
     await openDrops();
     expect(text(tvCard())).toMatch(/Starts in/);
     expect(text(tvCard())).not.toMatch(/Moved/);
+  });
+
+  it("a live card whose drop closes leaves Live at once and reads no list (F75b, the review's R5: the close is every player's same second)", async () => {
+    const room = await openDrops();
+    const lists = () => room.mock.log.filter((entry) => entry.op === "GET /drops").length;
+    const before = lists();
+    expect(articles()).toContain("Galaxy A17");
+    const story = liveStory({
+      dropId: FIXTURE_IDS.galaxy,
+      startedAtMs: fake.serverNow() - 2200_000,
+    });
+    fake.push(story.closed(100, 2201, "Meron_19"));
+    await run(12_000);
+    expect(lists()).toBe(before);
+    // Its card and its priced Join are gone (review S1/M1): the event's word, not a read.
+    expect(articles()).not.toContain("Galaxy A17");
+  });
+
+  it("a cached list's row whose status says the drop ended isn't shown, live or upcoming (F75b: an ended drop is no card)", async () => {
+    const room = await openDrops();
+    expect(articles()).toContain("Galaxy A17");
+    act(() =>
+      room.client.setQueryData(queryKeys.drops("live"), (page: never) =>
+        endedIn(page, FIXTURE_IDS.galaxy),
+      ),
+    );
+    await run(100);
+    expect(articles()).not.toContain("Galaxy A17");
   });
 });

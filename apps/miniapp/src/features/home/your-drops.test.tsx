@@ -3,7 +3,7 @@
 import { queryKeys, type Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openScreen } from "../../test/screen";
@@ -32,7 +32,7 @@ vi.mock("../drops/live-clock", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../drops/live-clock")>()),
   useFollowedDrop: () => ({
     ref: () => {},
-    live: { remainingMs: () => null, lobby: null, snapshot: null },
+    live: { remainingMs: () => null, lobby: null, snapshot: null, end: null },
     followed: false,
   }),
 }));
@@ -203,6 +203,54 @@ describe("Your drops (F26a)", () => {
     const card = within(section).getByRole("link", { name: /LG 55/ });
     expect(card.textContent).toMatch(/Drop ended · result coming$/);
     expect(card.textContent).not.toMatch(/bid back/);
+  });
+
+  it("a live row whose drop's own read says it ended (a close's facts): Drop ended · result coming, never a leader from the old read (F75b, review L1)", async () => {
+    const leading = row({
+      status: "LIVE",
+      deadlineAt: new Date(Date.now() + 60_000).toISOString(),
+      mine: { bidsUsed: 3, isLeader: true },
+    });
+    const { client } = await openScreen(
+      (deps) => (
+        <LiveSlotsProvider>
+          <YourDrops {...deps} />
+        </LiveSlotsProvider>
+      ),
+      { mocked: true, answer: answering([leading]) },
+    );
+    const section = await screen.findByRole("region", { name: "Your drops" });
+    const card = () => within(section).getByRole("link", { name: /LG 55/ });
+    expect(card().textContent).toMatch(/You're leading$/);
+    // The room's `closed` wrote the end into the drop's own read (F71): the row lets the drop go and says so.
+    act(() =>
+      client.setQueryData(queryKeys.drop(FIXTURE_IDS.lgTv), {
+        id: FIXTURE_IDS.lgTv,
+        status: "AWARDED",
+      }),
+    );
+    await waitFor(() => expect(card().textContent).toMatch(/Drop ended · result coming$/));
+    expect(card().textContent).not.toMatch(/leading/);
+  });
+
+  it("a row whose status says the drop ended isn't shown (F75b: Active is the drops still to play)", async () => {
+    const ended = row({
+      dropId: FIXTURE_IDS.galaxy,
+      status: "AWARDED",
+      product: { ...row({}).product, name: "Galaxy A17" },
+    });
+    const soon = row({});
+    await openScreen(
+      (deps) => (
+        <LiveSlotsProvider>
+          <YourDrops {...deps} />
+        </LiveSlotsProvider>
+      ),
+      { mocked: true, answer: answering([ended, soon]) },
+    );
+    const section = await screen.findByRole("region", { name: "Your drops" });
+    expect(within(section).getByRole("link", { name: /LG 55/ })).toBeInTheDocument();
+    expect(within(section).queryByRole("link", { name: /Galaxy A17/ })).toBeNull();
   });
 
   it("the photo is imageSmall when there is one, else the main image (request 021)", async () => {
