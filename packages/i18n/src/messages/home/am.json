@@ -92,6 +92,27 @@
     "tNext": "{name} · {when}",
     "tSub": "ለእውነተኛ ስልኮች፣ ቲቪዎችና ሌሎችም የቀጥታ ጨረታ። እያንዳንዱ ንክኪ ሰዓቱን ይመልሳል፤ የመጨረሻው ይሁኑ።",
     "cEyebrow": "{count, plural, other {አሁን ቀጥታ · # ሰዎች እየተጫረቱ}}",
-    "cH1": "ይህ ስልክ ዛሬ ማታ ባለቤት ያገኛል።"
+    "cH1": "ይህ ስልክ ዛሬ ማታ ባለቤት ያገኛል።",
+    "wMath": "{entry} መግቢያ + {bids}",
+    "wWhenN": "{date} · {count, plural, other {# ተጫዋቾች}}"
+  },
+  "kits": {
+    "title": "ሥራ ይጀምሩ",
+    "sub": "አነስተኛ ንግድ ለመክፈት ሙሉ ኪቱን ያሸንፉ።",
+    "rules": "ተመሳሳይ ደንብ፦ ለመቀላቀል {fee}፣ ቢበዛ {max}።",
+    "next": "በቅርቡ፦ የቡና፣ የጭማቂ ቤትና የልብስ ስፌት ኪቶች።",
+    "tag": "የንግድ ኪት",
+    "prize": "የሽልማቱ ዋጋ",
+    "maxSpend": "ቢበዛ ወጪ {max}",
+    "item": "{qty} × {name}",
+    "sH1a": "ሥራ ይጀምሩ።",
+    "sH1b": "ሙሉ ኪቱን ያሸንፉ።",
+    "maxL": "ለአንድ ተጫዋች ከፍተኛ ወጪ",
+    "strip1": "ሙሉ {name} ያሸንፉ",
+    "strip2": "{when} · {items} · ቢበዛ {max}",
+    "players": "{count, plural, other {# ተጫዋቾች}}"
+  },
+  "launch": {
+    "livePill": "{drops, plural, other {# ጨረታ አሁን ቀጥታ}}"
   }
 }

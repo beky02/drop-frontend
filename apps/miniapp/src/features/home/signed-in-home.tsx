@@ -1,11 +1,15 @@
 "use client";
 
-// The signed-in Home (V3, FRONTEND §4; F77, F80): the greeting, Next up, Get started on a first visit, Your drops,
-// "Starting soon" with V3's cards, and the winners (F83's kits and F81's vote slot in later). Get started is its own
-// chunk, loaded only on a first visit.
+// The signed-in Home (V3, FRONTEND §4; F77, F80, F83): the greeting, Next up, Get started on a first visit, Your drops,
+// "Starting soon" with V3's cards (products), "Start a business" (the kits), and the winners (F81's vote slots in
+// later). Next up and the greeting read every drop, kits included: a joined kit's waiting step (F83 plan D8). Get
+// started is its own chunk, loaded only on a first visit.
 import { useT } from "@drop/i18n";
 import { lazy } from "react";
+import { api as appApi } from "../../lib/api";
 import { HomeDropList, type DropList } from "./drop-list";
+import type { HomeKits } from "./guest-home";
+import { LazyKitsRow } from "./kits-row-lazy";
 import { Greeting } from "./greeting";
 import { LazyPart } from "./lazy-part";
 import { useShowsGetStarted } from "./shows-get-started";
@@ -26,11 +30,18 @@ const GetStarted = lazy(() =>
 export function SignedInHome({
   live,
   upcoming,
+  kits,
+  every,
   joinedPending,
   deps,
 }: {
+  /** Products only (kinds.ts): Starting soon. */
   live: DropList;
   upcoming: DropList;
+  /** The kits, for "Start a business". */
+  kits: HomeKits;
+  /** Every drop, kits included: Next up and the greeting. */
+  every: HomeKits;
   joinedPending: boolean;
   deps: HomeDeps;
 }) {
@@ -38,9 +49,14 @@ export function SignedInHome({
   const firstVisit = useShowsGetStarted(deps);
   return (
     <>
-      <Greeting live={live} deps={deps} />
+      <Greeting live={every.live} deps={deps} />
       <LazyPart>
-        <NextUp live={live} upcoming={upcoming} joinedPending={joinedPending} deps={deps} />
+        <NextUp
+          live={every.live}
+          upcoming={every.upcoming}
+          joinedPending={joinedPending}
+          deps={deps}
+        />
       </LazyPart>
       {firstVisit ? (
         <LazyPart>
@@ -54,6 +70,13 @@ export function SignedInHome({
         upcoming={upcoming}
         joinedPending={joinedPending}
         guest={false}
+        alsoCounted={kits}
+      />
+      <LazyKitsRow
+        live={kits.live}
+        upcoming={kits.upcoming}
+        guest={false}
+        api={deps.api ?? appApi}
       />
       <WinnersStrip {...deps} />
     </>

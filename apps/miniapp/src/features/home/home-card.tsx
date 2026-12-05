@@ -9,11 +9,11 @@
 // - ended (LIVE past its deadline, before `closed`): "Drop ended · result coming", no button; an end from the socket or
 //   the cache takes the card out (F75b), as settled and cancelled drops leave the list;
 // - guest: soft buttons that go to sign-in and back to that drop's join, and no clock on a live card (no ticket, B21a).
-// The counter runs on the shared ticker with the live slots' server offset (a guest has no socket: the phone's clock, plan
-// D10). No card says LIVE from a clock alone: at 0 a signed-in card follows its drop and shows LIVE, and its button the
+// The counter runs on the shared ticker with the server's offset: the live slots' pong offset, else the shared lists'
+// X-Server-Time (a guest's, F83 plan D7). No card says LIVE from a clock alone: at 0 a signed-in card follows its drop and shows LIVE, and its button the
 // socket's status, once the socket says the drop runs ("starting" until then); a guest's card stays upcoming until its
 // row's status says LIVE (the PM, 5 Dec 2026).
-// Amounts come from the drop (rule 7). No bell (Q5), no launch mode (Q6).
+// Amounts come from the drop (rule 7). No bell (the owner). Launch mode hides small counts (F83 plan D4).
 import { queryKeys, type Schemas } from "@drop/api";
 import { formatCountdown, remainingMs as remainingTo } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
@@ -27,7 +27,6 @@ import { isRunning } from "../drops/drops-filter";
 import { useEndedInCache } from "../drops/ended-drop";
 import { isEndedStatus } from "../drops/ended-statuses";
 import { useCardClock, useFollowedDrop, type CardPhase } from "../drops/live-clock";
-import { useServerOffset } from "../drops/live-slots";
 import {
   CardAction,
   CardBox,
@@ -40,6 +39,8 @@ import {
   type CardButton,
 } from "./card-parts";
 import { useDayWord } from "./day-word";
+import { useShowsCount } from "./launch-mode";
+import { useHomeOffset } from "./server-offset";
 import { signInHref } from "./sign-in-href";
 
 type Drop = Schemas["DropSummary"];
@@ -81,13 +82,13 @@ export function HomeCard({ drop, shape, guest, priority = false, listSettled = t
   );
 }
 
-/** Time to `startAt` on the server's clock: the pong offset a followed drop saw, the phone's before any (plan D10). */
+/** Time to `startAt` on the server's clock (`useHomeOffset`: the pong's, else the shared lists'; the phone's before any). */
 const startRemaining = (startAt: string, now: number, offsetMs: number | null) =>
   remainingTo({ deadlineMs: Date.parse(startAt), clientNowMs: now, serverOffsetMs: offsetMs ?? 0 });
 
 /** Whether the counter has reached `startAt` (only asked for a signed-in, upcoming card: `watch`). */
 function useStartReached(startAt: string, watch: boolean): boolean {
-  const offset = useServerOffset();
+  const offset = useHomeOffset();
   return useNowSelect(
     TICK_MS,
     (now) => watch && now !== null && startRemaining(startAt, now, offset) === 0,
@@ -96,13 +97,13 @@ function useStartReached(startAt: string, watch: boolean): boolean {
 
 /** The counter on the one ticker, its own leaf: only it re-renders each tick, not the card (review Q3). */
 function StartCounter({ startAt }: { startAt: string }) {
-  const offset = useServerOffset();
+  const offset = useHomeOffset();
   const now = useNow();
   return <CounterBoxes remainingMs={now === null ? null : startRemaining(startAt, now, offset)} />;
 }
 
 /** The card's one action (drop-card-action.ts), worded for Home; a guest's Join goes to sign-in and back (D13). */
-function useAction(drop: Drop, guest: boolean): CardButton | null {
+export function useAction(drop: Drop, guest: boolean): CardButton | null {
   const card = useT("dropCard");
   const home = useT("home");
   const etb = useFormatEtb();
@@ -131,7 +132,7 @@ function useAction(drop: Drop, guest: boolean): CardButton | null {
 const href = (path: string) => path as `/${string}`;
 
 /** "Today, 8:00 PM", or "Moved to …" for a postponed drop (V2's `dropCard.moved`, F54). */
-function useWhen(drop: Drop): string {
+export function useWhen(drop: Drop): string {
   const card = useT("dropCard");
   const dateLine = useDateLine();
   const when = dateLine(drop.startAt, useServerMinute(Date.parse(drop.startAt)));
@@ -148,7 +149,9 @@ function UpcomingCard({
   const action = useAction(drop, guest);
   const when = useWhen(drop);
   const joined = drop.isRegistered === true;
-  const players = <PlayersCount drop={drop} />;
+  const shows = useShowsCount();
+  // Launch mode (F83 D4): a small count isn't drawn; the line keeps its "when".
+  const players = shows(drop.registeredCount, drop.status) ? <PlayersCount drop={drop} /> : null;
   return shape === "short" ? (
     <ShortCard
       drop={drop}
@@ -157,13 +160,7 @@ function UpcomingCard({
       pill={joined ? null : <StatusPill kind="upcoming" />}
       corner={joined ? <JoinedTag /> : null}
       bar={<StartsBar counter={<StartCounter startAt={drop.startAt} />} />}
-      line={
-        <>
-          {players}
-          <span aria-hidden="true">·</span>
-          <span className="min-w-0">{when}</span>
-        </>
-      }
+      line={<CountAndWhen players={players} when={when} />}
       action={action}
     />
   ) : (
@@ -181,6 +178,19 @@ function UpcomingCard({
       bottom={<StartCounter startAt={drop.startAt} />}
       action={action}
     />
+  );
+}
+
+/** "2,140 players · Today, 8:00 PM", or the "when" alone when launch mode hides the count. */
+function CountAndWhen({ players, when }: { players: ReactNode; when: string }) {
+  return players ? (
+    <>
+      {players}
+      <span aria-hidden="true">·</span>
+      <span className="min-w-0">{when}</span>
+    </>
+  ) : (
+    <span className="min-w-0">{when}</span>
   );
 }
 
@@ -211,6 +221,7 @@ function LiveCard({
   const home = useT("home");
   const card = useT("dropCard");
   const when = useWhen(drop);
+  const shows = useShowsCount();
   const endedInCache = useEndedInCache(drop.id);
   // An end seen once (the socket's event or ended status, or the drop's own cache) is kept: a drop never un-ends, and
   // the card stays gone (F75b, as V2's card).
@@ -256,9 +267,10 @@ function LiveCard({
   const pill = <StatusPill kind={running ? "live" : "upcoming"} />;
   const count = live.lobby?.registeredCount ?? drop.registeredCount;
   // "1,284 bidding · Live now" once it runs; before the server says so, the upcoming line ("2,140 players · Today, …").
-  const players = (
+  // Launch mode (F83 D4) hides a small count, judged as the drop runs or hasn't started yet.
+  const players = shows(count, running ? "LIVE" : "SCHEDULED") ? (
     <Players>{running ? home("bidding", { count }) : card("players", { count })}</Players>
-  );
+  ) : null;
   const status = running ? home("liveNow") : when;
   const ending = resultComing ? <EndedLine /> : null;
   const timeText = clock.remainingMs === null ? NO_TIME : formatCountdown(clock.remainingMs);
@@ -279,13 +291,7 @@ function LiveCard({
           <StartsBar counter={<CounterBoxes remainingMs={0} />} />
         )
       }
-      line={
-        <>
-          {players}
-          <span aria-hidden="true">·</span>
-          <span className="min-w-0">{status}</span>
-        </>
-      }
+      line={<CountAndWhen players={players} when={status} />}
       action={ending ? null : action}
       footer={ending}
     />

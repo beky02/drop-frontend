@@ -1,6 +1,6 @@
 // F78 AC2: which hero slides a guest sees (BACKEND §4 on the client, plan D1–D4), one test per rule.
 import { describe, expect, it } from "vitest";
-import { heroWinner, pickSlides, type HeroSlide } from "./pick-slides";
+import { heroWinner, nextKit, pickSlides, type HeroSlide } from "./pick-slides";
 import { DAY, NOW, drop, winner } from "./test-data";
 
 const kinds = (slides: HeroSlide[]) => slides.map((slide) => slide.kind);
@@ -11,7 +11,7 @@ describe("pickSlides (F78 AC2)", () => {
     const hana = winner();
     const slides = pickSlides({ live: [live], upcoming: [drop()], winners: [hana], nowMs: NOW });
     expect(kinds(slides)).toEqual(["mix", "winner", "poster", "live"]);
-    expect(slides[0]).toEqual({ kind: "mix", drop: live, winner: hana });
+    expect(slides[0]).toEqual({ kind: "mix", drop: live, winner: hana, kit: null });
     expect(slides[3]).toEqual({ kind: "live", drop: live });
   });
 
@@ -46,7 +46,7 @@ describe("pickSlides (F78 AC2)", () => {
     const unpriced = winner({ referencePriceSantim: null });
     const slides = pickSlides({ live: [live], winners: [old, cheap, unpriced], nowMs: NOW });
     expect(kinds(slides)).toEqual(["mix", "poster", "live"]);
-    expect(slides[0]).toEqual({ kind: "mix", drop: live, winner: null });
+    expect(slides[0]).toEqual({ kind: "mix", drop: live, winner: null, kit: null });
   });
 
   it("launch-mode style empty winners: mix without the strip, poster, live", () => {
@@ -96,4 +96,53 @@ describe("pickSlides (F78 AC2)", () => {
     expect(kinds(slides)).toEqual(["mix", "poster", "live"]);
     expect(slides[1]).toEqual({ kind: "poster", drop: started });
   });
+
+  it("kits (F83 plan D6): the kit slide after the poster, the mix's strip with the same kit; five slides at most", () => {
+    const live = drop({ status: "LIVE", name: "Galaxy A17" });
+    const later = kitDrop({ startAt: new Date(NOW + 3 * DAY).toISOString() });
+    const soon = kitDrop({ startAt: new Date(NOW + DAY).toISOString() });
+    const slides = pickSlides({
+      live: [live],
+      upcoming: [drop()],
+      kits: [later, soon],
+      winners: [winner()],
+      nowMs: NOW,
+    });
+    expect(kinds(slides)).toEqual(["mix", "winner", "poster", "kit", "live"]);
+    expect(slides[0]).toMatchObject({ kind: "mix", kit: soon });
+    expect(slides[3]).toEqual({ kind: "kit", kit: soon });
+  });
+
+  it("nothing live: winner, poster, kit; a live kit is the next one; an ended kit isn't", () => {
+    const ended = kitDrop({ status: "CLOSED" });
+    const running = kitDrop({ status: "LIVE", startAt: new Date(NOW - DAY).toISOString() });
+    const slides = pickSlides({
+      kits: [ended, kitDrop(), running],
+      winners: [winner()],
+      nowMs: NOW,
+    });
+    expect(kinds(slides)).toEqual(["winner", "poster", "kit"]);
+    expect(slides[2]).toEqual({ kind: "kit", kit: running });
+    expect(nextKit([ended])).toBeNull();
+  });
 });
+
+function kitDrop(over: Parameters<typeof drop>[0] = {}) {
+  return drop({
+    name: "Game zone kit",
+    category: "GAMING",
+    worth: 23_000_000,
+    ...over,
+    product: {
+      name: "Game zone kit",
+      image: "https://cdn.drop.test/kit.svg",
+      category: "GAMING",
+      referencePriceSantim: 23_000_000,
+      kind: "KIT",
+      items: [
+        { qty: 2, name: "Smart TV" },
+        { qty: 2, name: "PS5" },
+      ],
+    },
+  });
+}
