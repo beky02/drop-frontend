@@ -143,7 +143,7 @@ describe("the new player step (F79; A4's F33 AC 5)", () => {
     await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
     // A new player's way on (Home without `next`), said before the session lands. Signed in, the sheet goes on (its
     // remount under the new identity draws no step: sign-in-sheet.test.tsx).
-    expect(steps.signingUp).toHaveBeenCalledTimes(1);
+    expect(steps.signingUp.mock.calls).toEqual([[true]]);
     const [request] = sent.filter((r) => r.path === "/auth/signup");
     expect(JSON.parse(request!.body)).toEqual({
       signupToken: expect.stringMatching(/^mock-signup-/),
@@ -209,6 +209,8 @@ describe("the new player step (F79; A4's F33 AC 5)", () => {
     });
     expect(create()).not.toHaveAttribute("aria-busy");
     expect(signupTokenHolder.get()).toBe(token);
+    // No account adopted: the new-player mark goes again (a later sign-in is a returning player's: security note).
+    expect(steps.signingUp.mock.calls).toEqual([[true], [false]]);
   });
 
   it("Create answered SIGNUP_TOKEN_INVALID: back to start, with its line waiting there", async () => {

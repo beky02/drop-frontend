@@ -448,10 +448,13 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
     );
   }
   await page.evaluate(() => document.fonts.ready);
-  // The sign-in sheet (F79; A2/A3 before it): the number the user typed for their own login, from the app's login state
-  // (the tab store), is theirs to see there (CLAUDE.md rule 9); anywhere else, and any other number, still fails.
+  // The sign-in sheet's start (F79; A2 before it): the number the user typed for their own login, from the app's login
+  // state (the tab store), is theirs to see there while they type it (CLAUDE.md rule 9). The code and nickname steps mask
+  // it; anywhere else, and any other number, still fails (security review SEC1).
+  const here = new URL(page.url());
   const loginPhone =
-    new URL(page.url()).searchParams.get("sheet") === "signin"
+    here.searchParams.get("sheet") === "signin" &&
+    (here.searchParams.get("step") ?? "start") === "start"
       ? await page.evaluate(() => {
           try {
             return (

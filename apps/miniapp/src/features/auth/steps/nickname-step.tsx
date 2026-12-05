@@ -53,8 +53,11 @@ export function NicknameStep({
 }: {
   api: ApiClient;
   session: Session;
-  /** Just before the new account's session is adopted: the sheet goes on as a new player's (Home without `next`). */
-  onSigningUp: () => void;
+  /**
+   * True just before the new account's session is adopted, so the sheet goes on as a new player's (Home without `next`);
+   * false again if that sign-in fails (a later sign-in is a returning player's).
+   */
+  onSigningUp: (signingUp: boolean) => void;
   /** No token, or the token refused: back to start (with its line when refused). */
   onStartAgain: () => void;
   onBusy: (busy: boolean) => void;
@@ -145,8 +148,13 @@ export function NicknameStep({
     onSuccess: async ({ data }) => {
       // Adopted under the cross-tab lock (F70): Create stays busy until it lands. An answer without a session, or a
       // sign-in that fails, is the error line, with the token kept.
-      onSigningUp();
-      await session.signIn(data);
+      onSigningUp(true);
+      try {
+        await session.signIn(data);
+      } catch (error) {
+        onSigningUp(false);
+        throw error;
+      }
       leaving.current = true;
       signupTokenHolder.set(null); // the sheet goes on
     },

@@ -298,6 +298,22 @@ describe("the start step's footer and telebirr (F79 §2–3)", () => {
     ).toBeInTheDocument();
   });
 
+  it("the phone login only where it is served (flags.otpLogin: its calls answer 404 elsewhere): no form, and no Use another phone number inside telebirr", async () => {
+    mock.db.config.flags.otpLogin = false;
+    const first = await open(`/${query({ sheet: "signin", reason: "general" })}`);
+    const sheet = await dialog("Sign in or sign up");
+    expect(screen.queryByRole("textbox", { name: "Phone number" })).toBeNull();
+    expect(within(sheet).queryByRole("list", { name: "Sign-in steps" })).toBeNull();
+    first.view.unmount();
+    mock.db.config.flags.telebirrLogin = true;
+    await open(`/${query({ sheet: "signin", reason: "general" })}`);
+    const inside = await dialog("Sign in or sign up");
+    expect(
+      within(inside).getByRole("button", { name: /Continue with telebirr/ }),
+    ).toBeInTheDocument();
+    expect(within(inside).queryByRole("button", { name: "Use another phone number" })).toBeNull();
+  });
+
   it("inside telebirr (flags.telebirrLogin): Continue with telebirr, and Use another phone number shows the phone form", async () => {
     mock.db.config.flags.telebirrLogin = true;
     await open(`/${query({ sheet: "signin", reason: "general" })}`);

@@ -108,15 +108,18 @@ function SignInBody({ api, session }: { api: ApiClient; session: Session }) {
   const toStart = useCallback(() => go("start"), [go]);
   const toCode = useCallback(() => go("code"), [go]);
   const toNickname = useCallback(() => go("nickname"), [go]);
-  const markNew = useCallback(() => {
-    signedUpNow = true;
+  const markNew = useCallback((signingUp: boolean) => {
+    signedUpNow = signingUp;
   }, []);
   const close = () => {
     if (!busy) closeSheet();
   };
 
   if (signedIn) return null;
-  const telebirr = config.flags.telebirrLogin && step === "start" && !byPhone;
+  // The phone login only where it is served (`flags.otpLogin`, contract 0.13.4; A1 hid it the same way): elsewhere
+  // its calls answer 404, so the form would never work.
+  const phoneLogin = config.flags.otpLogin;
+  const telebirr = config.flags.telebirrLogin && step === "start" && (!byPhone || !phoneLogin);
 
   return (
     <SignInDialog onClose={close} labelledBy={titleId}>
@@ -138,7 +141,7 @@ function SignInBody({ api, session }: { api: ApiClient; session: Session }) {
       ) : (
         <Heading id={titleId} title={t("signIn.genTitle")} sub={t("signIn.genSub")} />
       )}
-      {telebirr ? null : <Progress step={step} />}
+      {telebirr || (step === "start" && !phoneLogin) ? null : <Progress step={step} />}
       <div className="mt-s-7">
         {step === "code" ? (
           <CodeStep
@@ -161,10 +164,10 @@ function SignInBody({ api, session }: { api: ApiClient; session: Session }) {
           <TelebirrStart
             session={session}
             signingIn={status === "signing-in"}
-            onPhone={() => setByPhone(true)}
+            {...(phoneLogin ? { onPhone: () => setByPhone(true) } : {})}
           />
         ) : (
-          <PhoneStep api={api} onSent={toCode} onBusy={setBusy} />
+          phoneLogin && <PhoneStep api={api} onSent={toCode} onBusy={setBusy} />
         )}
       </div>
       {step === "start" ? <StartFooter api={api} /> : null}
@@ -259,7 +262,8 @@ function TelebirrStart({
 }: {
   session: Session;
   signingIn: boolean;
-  onPhone: () => void;
+  /** "Use another phone number": only where the phone login is served. */
+  onPhone?: () => void;
 }) {
   const t = useT("auth");
   return (
@@ -276,14 +280,16 @@ function TelebirrStart({
         {t("signIn.tb")}
       </Button>
       <p className="mt-s-3 text-center text-caption text-text-2">{t("signIn.tbHelp")}</p>
-      <button
-        type="button"
-        onClick={onPhone}
-        disabled={signingIn}
-        className="mt-s-5 inline-flex min-h-tap-min items-center self-center px-s-3 text-v2-body font-bold text-link focus-ring disabled:opacity-60"
-      >
-        {t("signIn.otherNum")}
-      </button>
+      {onPhone ? (
+        <button
+          type="button"
+          onClick={onPhone}
+          disabled={signingIn}
+          className="mt-s-5 inline-flex min-h-tap-min items-center self-center px-s-3 text-v2-body font-bold text-link focus-ring disabled:opacity-60"
+        >
+          {t("signIn.otherNum")}
+        </button>
+      ) : null}
     </div>
   );
 }
