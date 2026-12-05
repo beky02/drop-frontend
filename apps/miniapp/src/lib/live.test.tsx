@@ -506,6 +506,15 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       expect(drop(queryClient)?.status).toBe("SCHEDULED");
     });
 
+    it("a phone asleep past the window (the monotonic clock stops, the wall clock doesn't): a fresh read stands (review L6)", async () => {
+      const queryClient = new QueryClient();
+      cached(queryClient);
+      markDropChanged(queryClient)(DROP, { status: "CANCELLED" });
+      vi.setSystemTime(Date.now() + 600_000); // ten minutes asleep: performance.now() didn't move
+      await oldRead(queryClient);
+      expect(drop(queryClient)?.status).toBe("SCHEDULED");
+    });
+
     describe("F75: the lists' rows (F75b R5: an ended drop's card leaves Live without a re-read)", () => {
       const row = (id: string, status: string) => ({ id, status, startAt: OLD, title: "LG" });
       const mine = (dropId: string, status: string) => ({ dropId, status, startAt: OLD });

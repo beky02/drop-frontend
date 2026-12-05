@@ -322,6 +322,83 @@ describe("rule 2: the return checks the socket fast", () => {
     expect(client.view(DROP).connection).toBe("live");
   });
 
+  it("a glance away (under the park) in a quiet stretch comes back live at once, not stale until the next pong (review L2)", async () => {
+    const { fake, client } = setup({ latencyMs: () => 1200 }); // 3G: a pong takes 2.4 s
+    room(fake);
+    client.subscribe(DROP, () => {});
+    await run(5000);
+    expect(client.view(DROP).connection).toBe("live");
+    setVisibility("hidden");
+    await run(5000); // no app ping while hidden: no frame for 5 s
+    setVisibility("visible");
+    await run(100);
+    expect(client.view(DROP).connection).toBe("live");
+  });
+
+  it("a glance away on a socket that died meanwhile: back, it reads stale within 3 s and is replaced within 5 s", async () => {
+    const { fake, client } = setup();
+    room(fake);
+    client.subscribe(DROP, () => {});
+    await run(1000);
+    setVisibility("hidden");
+    fake.silence();
+    await run(5000);
+    setVisibility("visible");
+    await run(LIVE_TIMING.staleAfterMs + 100);
+    expect(client.view(DROP).connection).not.toBe("live");
+    await run(2000);
+    expect(fake.connections[0]!.state).not.toBe("open");
+  });
+
+  it("a sub still waiting for its snapshot when the page hides isn't replaced while hidden: it is parked and asked again on return (review L3)", async () => {
+    const { fake, client, count, closes } = setup();
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    fake.play({
+      name: "a slow first snapshot",
+      dropId: DROP,
+      subReplies: [{ messages: [] }, { messages: [story.snapshot(3420, 2330)] }],
+      steps: [],
+    });
+    client.subscribe(DROP, () => {});
+    await run(500); // the sub is out, its answer never comes
+    setVisibility("hidden");
+    await run(LIVE_TIMING.snapshotWaitMs + 2000);
+    expect(closes()).toEqual([]);
+    expect(count("unsub")).toBe(1); // no fan-out meanwhile
+    setVisibility("visible");
+    await run(500);
+    expect(count("sub")).toBe(2);
+    expect(client.view(DROP).connection).toBe("live");
+    expect(fake.connections).toHaveLength(1);
+  });
+
+  it("on return, a socket that missed its last pongs before the hide is replaced at once, and the next socket's slow ticket isn't cut (review L1, trigger B)", async () => {
+    let tickets = 0;
+    const { fake, client } = setup({
+      fetch: async () => {
+        tickets += 1;
+        if (tickets > 1) await new Promise((resolve) => setTimeout(resolve, 7000));
+        return Response.json({
+          ticket: `t-${tickets}`,
+          url: FAKE_LIVE_URL,
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        });
+      },
+    });
+    room(fake);
+    client.subscribe(DROP, () => {});
+    await run(1000);
+    fake.silence(); // the pings at 2 s and 4 s go unanswered...
+    await run(3500);
+    setVisibility("hidden"); // ...before the hide (and before the 6 s replace)
+    await run(120_000);
+    setVisibility("visible");
+    await run(LIVE_TIMING.backoffMs[0] * 1.2 + 6000);
+    expect(tickets).toBe(2);
+    await run(3000);
+    expect(client.view(DROP).connection).toBe("live");
+  });
+
   it("a live room's dead socket is replaced within 5 s of the return too", async () => {
     const { fake, client } = setup();
     room(fake);

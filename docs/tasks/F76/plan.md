@@ -102,7 +102,7 @@ No API call, contract operation, screen, copy, money or i18n key changes. All in
 meter's lag to a slow pong; `limit` honoured per call (Q9). `diagnostics-read.ts`: the drift meter (lazy chunk).
 
 `apps/miniapp/src/features/drops/live-slots.tsx`: no hidden state (D9). `apps/miniapp/src/lib/user-numbers.ts`: D12 L1 and
-C1. `lib/live.tsx`: no code change expected (L3 is a test); comment only if needed.
+C1. `lib/live.tsx`: `AppLive.write` and the refetch through the writer's chunk (D13); the refetch vocabulary re-exported from `lib/refetch.ts`.
 
 ## Screens and states
 None: no screen changes (`touches_ui: false`). The room and the waiting room keep their states; the return shows the
@@ -122,26 +122,37 @@ existing `stale` state until the snapshot (TDD §9).
 - `apps/miniapp/src/features/live/use-bid.ts` — D13: the 201's write through `AppLive.write` (outside `owns`).
 - `apps/miniapp/src/lib/live.tsx` — D13: `AppLive.write`; the refetch through the writer's chunk.
 - `apps/miniapp/src/lib/identity.test.tsx` — imports `refetchUserState` from its new module.
+- `apps/miniapp/src/lib/refetch.ts` (new) — the refetch vocabulary, a leaf both the store and the writer import (review Q5).
+- `apps/miniapp/src/lib/live-writer.test.ts` — the refetch fallback when the writer's chunk won't load (money M1).
+- `e2e/connection-room.spec.ts` — room 6a pinned the 30 s close of a live room that rule 1 removes: now the held socket,
+  its unsub and the same socket's new sub (outside `owns`).
+- `e2e/live-backend.smoke.ts` — step 23 (the PM's BACKLOG note: F76 owns the live smoke): the F49 step leaves Next up's
+  start countdown out.
+- `apps/miniapp/src/features/home/home-card.tsx` — the big card's dimmed clock gets `data-stale` like every other live
+  clock, so the smoke sees it go stale (outside `owns`, lane A's area; one attribute).
 - `packages/live/src/react.test.tsx` — the D5 hidden tests to the hold (5 min for a live drop), L9 with a real hide.
 - `e2e/socket-lifetime.spec.ts` (new) — AC2 (not `e2e/home*.spec.ts`, F83's).
 - `docs/tasks/F76/*`.
 
 ## Acceptance criteria → tests
+Test titles as in the code (`client-lifetime.test.ts` unless named).
+
 | AC | Test | Proves |
 |---|---|---|
-| 1 rule 1 | `client-lifetime.test.ts` "hidden 2 min with a live drop: same socket, no ticket, unsub at 10 s, no ping, re-sub on return" | 5 min hold, park, no ping (red today: closed at 30 s) |
-| 1 rule 1 | "hidden with only a drop starting in 8 min: held past 30 s; one starting in 20 min: closed at 30 s"; "held 5 min, then closed" | the 10 min window, the 5 min cap |
-| 1 rule 1 | "a silent socket while hidden isn't replaced; the return check replaces it" (client-hidden) | no replace while hidden |
-| 1 rule 1 | "a lifecycle-only follow stays subscribed while hidden" | D4 |
-| 1 rule 2 | "return: sub and ping at once; nothing within 5 s → replaced (cause return)" | 5 s check (red today: 6 s) |
-| 1 rule 3 | "the last screen leaves: the socket stays 60 s; a follow within it takes no ticket; after it, closed done" | linger (red today: 1 s) |
-| 1 rule 4 | "1013 / ticket 503 / snapshot-wait: full jitter to 30 s; Retry-After first"; "a network drop keeps 0.5–8 s" | D8 (red today: 8 s cap) |
-| 1 rule 5 | `live-cards.test.tsx` "hidden 2 min: the cards keep their slots, no unsub of …, same socket" | D9 (red today: let go at 30 s) |
-| 2 | `e2e/socket-lifetime.spec.ts` "the room hidden 2 min and back: the same socket, no new ticket"; "room → result → Home within 60 s: no new ticket" | fake live server + MSW log |
-| 3 | "10 room drops hidden and shown twice in 10 s: no 10 s window over 25 messages"; "one socket at a time through hide, return and linger"; the backlog's 4409-on-an-old-socket test | 1008, 4409 |
+| 1 rule 1 | "hidden 2 min while a followed drop is live: the same socket and no ticket; its unsub after 10 s and no ping while hidden; back, one sub and one ping, its fresh snapshot shown" | 5 min hold, park, no ping (red on main: closed at 30 s) |
+| 1 rule 1 | "a waiting room 8 min before its start is held past 30 s, then let go at 5 min; one 20 min away goes at 30 s" | the 10 min window, the 5 min cap |
+| 1 rule 1 | `client-hidden.test.ts` "F76: a socket that stops answering while hidden isn't replaced (no app ping, no replace while hidden); the return finds it within 5 s, then one ticket" | no replace while hidden |
+| 1 rule 1 | "a lifecycle-only follow stays subscribed while hidden: no unsub, and no sub again on return"; "a drop the server refused (NOT_FOUND) isn't unsubscribed at the park" | D4 |
+| 1 rule 1 | "back, the held room reads stale (the bid button off) until its fresh snapshot, though the pong comes first"; "a handshake still in flight when the page hides is abandoned at its open timeout all the same" | a parked room never reads live; the open timeout kept |
+| 1 rule 2 | "back after a hide: a socket that sends nothing within 5 s is replaced (logged as the return's); 4.9 s isn't yet"; "a live room's dead socket is replaced within 5 s of the return too"; "back, the room's own resync in the same visibility event … folds into the return's sub"; "a held socket whose close lands with the return …" (review Q1) | 5 s check (red on main: 6 s) |
+| 1 rule 3 | "the last screen leaves: its unsub goes after 1 s, the socket stays; a follow within 60 s takes no ticket; then it closes as done" | linger (red on main: 1 s) |
+| 1 rule 4 | "1013 (and 1012): each delay a random share of 1 → 2 → 4 → 8 → 16 → 30 s; a network drop keeps 0.5 → 8 s + 20 %"; "a ticket's 503: Retry-After first, then a random share of the step; a snapshot that never came is the server's too" | D8 (red on main: 8 s cap) |
+| 1 rule 5 | `live-cards.test.tsx` "F76: a hidden page keeps its cards' slots and the client's own rules hold …" | D9 (red with main's `live-slots.tsx`) |
+| 2 | `e2e/socket-lifetime.spec.ts` "the room hidden 2 min and back: …"; "room → result → the lists → Home within 60 s: …" | fake live server + MSW log |
+| 3 | "10 room drops hidden past the park and back, twice: no 10 s window over 25 messages; ten quick glances away send no unsub"; "a 4409 on a socket already replaced leaves the client connected; nothing from it applies"; one-connection assertions in the rule 1–3 tests and the e2e | 1008, 4409 |
 | 4 | `pnpm verify`; the smoke against local drop-backend | gate |
-| item 7 | `live.test.tsx` L1 (clock set back doesn't stretch), C1 (a late read sent before the event), L2, N2; `client.test.ts` N1, L2; `live.test.tsx` L3; `diagnostics.test.ts` Q8, Q9 | F12i minors |
-| item 8 | `client-log.test.ts` "a slow pong timed on performance.now(), with the tab's lag"; "stale and stale-end entries" | log |
+| item 7 | `live.test.tsx` "a read sent before the event that answers 10 s after it …" (C1), "the window is on the monotonic clock …" (L1), "a kept close (AWARDED) is met by a later FULFILLED or FORFEITED read …" (N2), "F62: the app makes the live log only on ?livelog=1" (L3); `client.test.ts` "onDropChanged on a resync whose status and start both changed …" (L2), the existing postpone tests (N1); `diagnostics.test.ts` "one log per page …" (Q8), "each createLiveLog(limit) sets the page log's size from then" (Q9) | F12i minors |
+| item 8 | "a slow pong's round trip is timed on the monotonic clock …"; "each drop's entry to and exit from stale …"; "a return with its room parked logs the stale stretch …"; `diagnostics.test.ts` the lag meter, "the log's measures …", "a slow pong's lagMs is the worst drift …" | log |
 
 ## Risks
 - **Live/clock:** a parked channel must never show live state: quiet + not synced, so pongs don't revive it; the bid

@@ -133,10 +133,10 @@ export const LIVE_TIMING = {
   soonStartMs: 600_000,
   /**
    * F76: hidden this long, the drops' rooms and lobbies are `unsub`bed (no fan-out to a hidden page) and `sub`bed again on
-   * return. The server's 1008 window (30 messages in 10 s): a hide and a return send at most one batch of each in it,
-   * and a glance away costs nothing.
+   * return. Past the server's 1008 window (30 messages in 10 s) with 2 s for the network's jitter (reviews): a hide and a
+   * return send at most one batch of each in it, and a glance away costs nothing.
    */
-  parkAfterMs: 10_000,
+  parkAfterMs: 12_000,
   /** F76: visible again, a socket that sends nothing within this long is replaced (staging's pongs took up to 2.9 s). */
   returnCheckMs: 5000,
   /** Reconnect delays (spec: 0.5 → 8 s), then the last one again. */
@@ -442,7 +442,7 @@ export function createLiveClient({
   }
   /** F76's log: the drop went stale with the page in view (hidden, nobody sees it, and a parked room is stale). */
   function staleNow(channel: Channel) {
-    if (!note || pageHidden()) return;
+    if (!note) return;
     channel.staleLogged = true;
     note({ kind: "stale", dropId: channel.dropId });
   }
@@ -450,6 +450,8 @@ export function createLiveClient({
   function armStale(channel: Channel) {
     clearTimeout(channel.staleTimer);
     channel.staleTimer = setTimeout(() => {
+      // Hidden, the silence is ours (no app ping, F76): the return judges it afresh (review L2).
+      if (pageHidden()) return;
       channel.quiet = true;
       staleNow(channel);
       refresh(channel);
@@ -497,8 +499,9 @@ export function createLiveClient({
         heard(channel);
       }
     } else {
+      // Hidden meanwhile: no replace (F76), it waits for the return's `sub` (review L3).
       channel.snapshotTimer = setTimeout(
-        () => replaceSocket("snapshot-wait"),
+        () => (pageHidden() ? park(channel, open) : replaceSocket("snapshot-wait")),
         LIVE_TIMING.snapshotWaitMs,
       );
     }
@@ -950,9 +953,11 @@ export function createLiveClient({
     return (
       running(channel) ||
       (snapshot?.status === "SCHEDULED" &&
-        Date.parse(snapshot.startAt) -
-          serverNowMs({ clientNowMs: Date.now(), serverOffsetMs: sync.offsetMs ?? 0 }) <
-          LIVE_TIMING.soonStartMs)
+        remainingMs({
+          deadlineMs: Date.parse(snapshot.startAt) || 0,
+          clientNowMs: Date.now(),
+          serverOffsetMs: sync.offsetMs ?? 0,
+        }) < LIVE_TIMING.soonStartMs)
     );
   };
 
@@ -1071,6 +1076,7 @@ export function createLiveClient({
       // A socket held in the background: a ping now (`pingSoon`), and a frame within `returnCheckMs` or it is replaced
       // (armed before the `sub`s, so at the same instant it goes first); then the parked drops `sub` again.
       pingSoon();
+      tightenTimers(); // the stale timers from now: a socket that died while hidden reads stale within 3 s
       armReplace(LIVE_TIMING.returnCheckMs, "return");
       // After this event's other handlers: a screen's own `resync` on return (the room's outbid while away, F36) finds
       // its drop still parked and is answered by this `sub`, not one more. Only on this socket: one closed meanwhile (a

@@ -164,16 +164,24 @@ export function startReadLog(queryClient: QueryClient): void {
 }
 
 /**
- * How long an event's facts win over a re-read (F71): B31a's shared copy lags a change by up to 5 s, and a second. Timed
- * on the monotonic clock (F12i L1: a phone's clock set back or forward neither stretches nor cuts it) and from when a
- * read was sent (F71 C1: a read sent before the event, or in its window, is an older copy however late it answers).
+ * How long an event's facts win over a re-read (F71): B31a's shared copy lags a change by up to 5 s, and a second. Over
+ * when either clock says so: the monotonic one (F12i L1: a phone's clock set back doesn't stretch it) or the wall clock
+ * (review L6: the monotonic one stops while an Android phone sleeps). Timed from when a read was sent (F71 C1: a read
+ * sent before the event, or in its window, is an older copy however late it answers).
  */
 export const EVENT_WINS_MS = 6_000;
 
-/** `at`: the event's `performance.now()`. */
-type Kept = { facts: DropFacts; at: number };
-/** When each read was sent (the query cache's `fetch`), on the monotonic clock (F71 C1). */
-const sentAt = new WeakMap<Query, number>();
+/** A moment on both clocks: `performance.now()`, `Date.now()`. */
+type Stamp = readonly [monotonic: number, wall: number];
+const stamp = (): Stamp => [performance.now(), Date.now()];
+/** `to` is within the window of `from` on both clocks. */
+const within = (from: Stamp, to: Stamp) =>
+  to[0] - from[0] < EVENT_WINS_MS && to[1] - from[1] < EVENT_WINS_MS;
+
+/** `at`: the event's moment. */
+type Kept = { facts: DropFacts; at: Stamp };
+/** When each read was sent (the query cache's `fetch`, F71 C1). */
+const sentAt = new WeakMap<Query, Stamp>();
 type DropRead = Record<string, unknown>;
 const keptFor = new WeakMap<QueryClient, Map<string, Kept>>();
 /** A close's AWARDED is met by what follows it (the prize delivered or forfeited, review C2). */
@@ -219,17 +227,17 @@ function keptFacts(queryClient: QueryClient): Map<string, Kept> {
   keptFor.set(queryClient, facts);
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== "updated") return;
-    if (event.action.type === "fetch") return void sentAt.set(event.query, performance.now());
+    if (event.action.type === "fetch") return void sentAt.set(event.query, stamp());
     if (event.action.type !== "success") return;
     const [root, dropId, part] = event.query.queryKey;
     // Sent within the event's window (or before it): an older copy than the event. A write (`manual`) is now's, and
     // leaves a read on its way its own time.
-    let sent = performance.now();
+    let sent = stamp();
     if (!event.action.manual) {
       sent = sentAt.get(event.query) ?? sent;
       sentAt.delete(event.query);
     }
-    const older = (held: Kept) => sent - held.at < EVENT_WINS_MS;
+    const older = (held: Kept) => within(held.at, sent);
     // A list read that answers within the window and still shows an old row takes the facts again (newest wins).
     if (LIST_ROOTS.has(root)) {
       for (const [id, held] of facts)
@@ -254,8 +262,8 @@ function keptFacts(queryClient: QueryClient): Map<string, Kept> {
 export const markDropChanged = (queryClient: QueryClient) => (dropId: string, facts: DropFacts) => {
   const kept = keptFacts(queryClient);
   const held = kept.get(dropId);
-  const now = performance.now();
-  const live = held && now - held.at < EVENT_WINS_MS ? held : undefined;
+  const now = stamp();
+  const live = held && within(held.at, now) ? held : undefined;
   // Reads already on their way before the watch began: sent by now at the latest (F71 C1).
   for (const query of queryClient.getQueryCache().getAll())
     if (query.state.fetchStatus === "fetching" && !sentAt.has(query)) sentAt.set(query, now);
