@@ -329,7 +329,9 @@ test("AC5: a live card's clock matches deadlineAt − serverNow within 1 s with 
   await page.goto("/");
   const card = page.locator('[data-card^="live"]').first();
   const digits = card.locator("[data-digits]");
-  await expect(digits).toBeVisible({ timeout: 15_000 });
+  // The lobby's first clock, not the placeholder ("–:––" is visible too, before the fake live server's first message):
+  // read too early, the comparison was NaN (red on main too, 5 Dec 2026; F83).
+  await expect(digits).toHaveText(/^\d+:\d\d$/, { timeout: 15_000 });
   const shown = (await digits.textContent())!.split(":").map(Number);
   const shownS = shown.reduce((total, part) => total * 60 + part, 0);
   const expectedS = (Date.parse(lobby.deadlineAt!) - Date.now()) / 1000;
