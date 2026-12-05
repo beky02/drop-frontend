@@ -119,8 +119,9 @@ the spec's `kind=product` / `kind=kit` reads.
 - **D9, copy:** from `docs/drop-handoff-v3/strings/*.json` by script (Amharic never retyped). Amounts, names and dates
   become ICU placeholders (`ETB 10` → `{fee}`, `ETB 168` → `{max}`, "game zone kit" → `{name}`). New keys sit in their
   own `kits` and `launch` blocks in `messages/home`, plus `hero.wMath` and `hero.wWhenN`.
-- **D10, outside `owns`:** none after D7's change. The `config/` fallback stays as the sync left it (D4's rule lives in
-  `features/home`).
+- **D10, outside `owns`:** `e2e/live-backend.smoke.ts`, one line: F26a's step looked for a guest's "Starting soon",
+  which has been "Live & coming up" since F77. The smoke runs in order, so that stale step stopped every later step;
+  it now accepts either heading. The `config/` fallback stays as the sync left it (D4's rule lives in `features/home`).
 - **0.13.39 / 0.13.40 / 0.13.42:** nothing to build (their "Frontend" notes). 0.13.40's ws-events note (nothing newer
   than a sub's answer comes before it) needs no change.
 
