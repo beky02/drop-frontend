@@ -10,7 +10,7 @@ import { DEVICE_PREFS_KEY, useDevicePrefs } from "../state/device-prefs";
 import { writeJson } from "../state/storage";
 import { useToasts } from "../state/toasts";
 import { refuseNextRefresh } from "../test/app";
-import { openScreen } from "../test/screen";
+import { holdRequests, openScreen } from "../test/screen";
 import { AppShell, tabFor } from "./app-shell";
 
 // The path, as a tiny store: `go()` moves to another route in the same render, as a client-side navigation does.
@@ -341,12 +341,55 @@ describe("AppShell (F24b)", () => {
     expect(after).not.toBe(before);
   });
 
-  it("V3's guest Home (F77 D6): no shell header (Home draws the guest's own) and no bottom nav", async () => {
-    await open("/", { bridge: createTelebirrBridge(undefined) });
+  it("a settled guest on Home (F84): Home's own header, the BottomNav with Home current, padded clear of it, never removed while the session starts", async () => {
+    // Any nav taken out of the page between the first paint and the settled guest is the flash F84 forbids.
+    const removed: Node[] = [];
+    const note = (records: MutationRecord[]) => {
+      for (const record of records)
+        for (const node of record.removedNodes)
+          if (
+            node instanceof Element &&
+            (node.matches("[data-shell=nav]") || node.querySelector("[data-shell=nav]"))
+          )
+            removed.push(node);
+    };
+    const watch = new MutationObserver(note);
+    watch.observe(document.body, { childList: true, subtree: true });
+    const { session } = await open("/", { bridge: createTelebirrBridge(undefined) });
     await screen.findByText("the page");
-    expect(header()).toHaveLength(0);
-    expect(nav()).toHaveLength(0);
-    expect(screen.getByText("the page").parentElement!.className).not.toContain(BOTTOM_NAV_SPACE);
+    expect(session.getSnapshot()).toMatchObject({ status: "anonymous" });
+    note(watch.takeRecords()); // the records not delivered yet, which disconnect() would drop (review Q2)
+    watch.disconnect();
+    expect(header()).toHaveLength(0); // the guest header is Home's own (F77)
+    expect(nav()).toHaveLength(1);
+    expect(within(nav()[0]!).getByRole("link", { current: "page" })).toHaveAccessibleName("Home");
+    expect(within(nav()[0]!).getByRole("link", { name: "Me" })).toHaveAttribute("href", "/me/");
+    expect(screen.getByText("the page").parentElement!.className).toContain(BOTTOM_NAV_SPACE);
+    expect(removed).toHaveLength(0);
+  });
+
+  it("from the first paint (F84, review Q1): the BottomNav on Home while the session is still starting, the same one once it settles", async () => {
+    // The sign-in held: the session hasn't settled, as in the exported HTML and the first render.
+    const gate = holdRequests("/auth/telebirr");
+    let settled = false;
+    const opening = open("/", { delay: gate.delay }).then((opened) => {
+      settled = true;
+      return opened;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Read while it starts, asserted once the sign-in is let go and awaited: a failure never leaves it pending.
+    const starting = {
+      settled,
+      navs: nav().length,
+      current: nav()[0]?.querySelector('[aria-current="page"]')?.textContent,
+      node: nav()[0],
+    };
+    gate.release();
+    const { session } = await opening;
+    expect(starting).toMatchObject({ settled: false, navs: 1, current: "Home" });
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in" });
+    expect(nav()).toHaveLength(1);
+    expect(nav()[0]).toBe(starting.node);
   });
 
   it("signed out on another tab keeps today's header and the nav; signed in on Home, the nav and no guest chip", async () => {

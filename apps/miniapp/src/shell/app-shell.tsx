@@ -50,11 +50,13 @@ export function useShellTitle(): boolean {
  */
 export function AppShell({ children, ...deps }: { children: ReactNode } & ShellDeps) {
   const tab = tabFor(usePathname());
-  // V3's guest Home (F77 plan D6): Home draws its own guest header (home/guest-header.tsx, so no other page loads it)
-  // and there is no bottom nav, once the session has settled as anonymous (no flash while it starts).
+  // V3's guest Home (F77 plan D6): Home draws its own guest header (home/guest-header.tsx, so no other page loads it),
+  // once the session has settled as anonymous (no flash while it starts).
   const { settled, signedIn } = useSettledSession(deps.session);
   const guestHome = tab === "home" && settled && !signedIn;
-  const nav = tab !== null && !guestHome;
+  // The BottomNav on every tab route, signed in or not, from the first paint (F84, the owner, 5 Dec 2026: overrides the
+  // V3 board and D6's nav half).
+  const nav = tab !== null;
   // The device's saved preferences, read once after mount: the exported HTML and the first render have the defaults.
   useEffect(() => useDevicePrefs.getState().hydrate(), []);
   return (

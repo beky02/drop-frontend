@@ -448,8 +448,23 @@ async function reachGuest(page: Page, locale: Locale, state: GuestState) {
     await page.locator("main footer").scrollIntoViewIfNeeded();
   }
   await settled(page, locale, true);
-  // No bottom nav for a guest on Home (D6).
-  await expect(page.getByRole("navigation", { name: copy.common.navLabel })).toHaveCount(0);
+  // Then the page's very end, once everything above the footer has come in (review Q4).
+  if (state === "guest-lower")
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // The floating BottomNav for a guest on Home too, Home current (F84, the owner, 5 Dec 2026; was F77 D6's none).
+  const nav = page.getByRole("navigation", { name: copy.common.navLabel });
+  await expect(nav).toBeVisible();
+  await expect(nav.getByRole("link", { name: copy.common.navHome })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+  if (state === "guest-lower") {
+    // At the page's end the footer's last line sits above the nav: nothing hidden under it (F84 AC2).
+    const foot = (await page.locator("main footer > p").last().boundingBox())!;
+    const bar = (await nav.boundingBox())!;
+    expect(foot.y + foot.height).toBeLessThanOrEqual(bar.y);
+  }
 }
 
 for (const locale of LOCALES) {
