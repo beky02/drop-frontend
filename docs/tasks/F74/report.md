@@ -33,7 +33,7 @@
 | size-limit | PASS: `/drop` 289.46, `/` 288.24, `/drop/live` 286.71 kB | `pnpm size` |
 | e2e (connection-room, auth), smoke, final verify | waiting for AC (battery 29%) | |
 
-## Review findings (quality and spec, on c92ec5fa; security still running)
+## Review findings (quality, spec and security, on c92ec5fa)
 | id | reviewer | severity | summary | decision |
 |---|---|---|---|---|
 | Q1 | quality | MINOR | literal `"drop.session"` also in `e2e/live-build.spec.ts:73`, `e2e/pages.lowend.ts:133-134`, `e2e/session.spec.ts:103,158` (on main too) | to fix on AC (outside `owns`: listed in the plan then) |
@@ -41,7 +41,12 @@
 | Q3 | quality | MINOR | SEC-M4's test title says "https or not" (all https); nothing pins that a non-release build still takes `https://localhost` | to fix on AC (title, and a `release: false` case) |
 | Q4 | quality | MINOR | `keptHere` names another tab's login; two ternaries for one decision; `signIn`'s doc lacks the no-session case | to fix on AC |
 | Q5 | quality | MINOR | the rewritten F70 test repeats SEC-M1's "ended" assertions | to fix on AC (trim it to its own log out) |
+| SEC1 | security | MINOR | the first lost-answer retry isn't bound-checked on the monotonic clock either (a late abort or `online` timer can send it past 28 s; fails closed) | to fix on AC: the bound before that `refreshOnce`, a test like SEC-M3's |
+| SEC2 | security | MINOR | `performance.now()` may not advance while a phone sleeps: a resend after deep sleep can pass the bound | to fix on AC: also bound by `Date.now()` from the first send |
+| SEC3 | security | MINOR | release check still passes `[::ffff:0:0]`, `[::7f00:1]`, hosts aliases (`ip6-localhost`, `localhost.localdomain`) and DNS names to loopback (`127.0.0.1.nip.io` allowed by the test) | to fix on AC: the two literals and the common aliases; the comment to say "any literal address" (DNS can't be checked at build) |
 | S1 | quality (spec) | MINOR | AC3 (verify, smoke) not run; N2, N4/Q2, N3 wait for F75b | open by design: on AC, then a short money/spec look at that diff |
 
-Notes for the security review: D1 also ends the same person's other tabs when they sign in again from a tab with no
-session after an offline launch (F63 D5); `isThisMachine` doesn't refuse `https://[::127.0.0.1]` (`[::7f00:1]`).
+Security notes: SEC-M1's races checked sound (every kept-slot write is under the lock; the new login's token is never
+the one revoked; telebirr untouched); an empty kept slot at that moment revokes nothing, as before F74. D1 also ends
+the same person's other tabs when they sign in again from a tab with no session after an offline launch (F63 D5): the
+rule's intent (one login kept per phone).
