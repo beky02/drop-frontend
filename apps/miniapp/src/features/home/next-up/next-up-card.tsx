@@ -84,7 +84,8 @@ function Frame({
   return (
     <CardBox labelledBy={nameId} state={state} refFor={refFor}>
       <div className="flex flex-wrap items-center gap-x-s-3 gap-y-s-1">
-        <span className="text-caption font-extrabold tracking-wide text-link">{t("nextUp")}</span>
+        {/* The section's heading (the page's h1, then this h2, then the card's name). */}
+        <h2 className="text-caption font-extrabold tracking-wide text-link">{t("nextUp")}</h2>
         {pill}
         {count ? <span className="text-caption text-text-3">{count}</span> : null}
       </div>

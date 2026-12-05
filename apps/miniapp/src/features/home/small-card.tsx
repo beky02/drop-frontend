@@ -40,7 +40,7 @@ export function SmallCard({
         <h3 id={nameId} className="truncate text-v2-body font-bold text-text">
           <ShellLink
             href={href}
-            className="rounded-xs py-3.5 focus-ring after:absolute after:inset-0"
+            className="rounded-xs py-4 focus-ring after:absolute after:inset-0"
           >
             {name}
           </ShellLink>
