@@ -133,3 +133,19 @@ drop-backend writes the specs from BACKEND §3.3 and §7.3 plus these notes. The
   switch yet.
 - **Cards:** `DropSummary.maxSpendSantim`.
 - It starts on the owner's go in drop-backend. We sync it as its own commit when it merges.
+
+## drop-backend's B34 (polls) and B35 (Telegram), specs cbd331f
+- **Order:** B28b + B33 → B34 → B35 → B32. Ours: F81 after B34, F82 after B35.
+- **B34:**
+  - `GET /polls/current` is public, shared for about 10 s, and returns the poll or null (percentages add to 100);
+  - `POST /polls/{id}/votes` takes a session, the current consent and an Idempotency-Key. It answers 409
+    `ALREADY_VOTED` or `POLL_CLOSED`, 422 for another poll's option, and returns the poll and the choice;
+  - the choice: our preference is `/me`. Otherwise `GET /polls/{id}/me`, read once a session only when a poll is open.
+- **B35:**
+  - start returns `{deepLink, pollToken, expiresAt}`, and the status takes the `pollToken` in a header;
+  - the status is `PENDING` | `SIGNED_IN` | `PROFILE_REQUIRED` | `EXPIRED`, like `/auth/otp/verify`;
+  - it sits behind `flags.telegramLogin`;
+  - **our view for the forwarded-link defence:** a matching code. The sheet shows 2 digits and the bot asks the player to
+    pick them from 3. A wrong pick ends the nonce. The copy goes to the owner;
+  - the first link to an existing account needs one SMS code (the sheet reuses its code step);
+  - the owner creates the bot.
