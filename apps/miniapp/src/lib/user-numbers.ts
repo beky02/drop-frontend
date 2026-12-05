@@ -6,6 +6,7 @@ import { queryKeys } from "@drop/api";
 import type { DropFacts } from "@drop/live";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { contradicts, type DropRead } from "./live";
+import { readLogOn } from "./read-log";
 
 /** The lists that show a drop as a row: Home's and Drops' tabs (`DropSummary.id`), My drops (`MyDropRow.dropId`). */
 const LIST_ROOTS: ReadonlySet<unknown> = new Set(["drops", "myDrops"]);
@@ -144,4 +145,17 @@ export function patchRows(
       : page(data);
     if (next !== data) queryClient.setQueryData(queryKey, next, { updatedAt: state.dataUpdatedAt });
   }
+}
+
+/**
+ * F75 R7: the read log, when this visit asked for it with `?readlog=1` (read-log.ts), as its own chunk; read with
+ * `window.__dropReadLog()` in the console. Called once the live store has loaded this chunk (its start), so reads already
+ * on their way then show as `before`.
+ */
+export function startReadLog(queryClient: QueryClient): void {
+  if (readLogOn())
+    void import("./read-log-record").then(
+      (read) => read.recordReads(queryClient),
+      () => {}, // offline: no log this visit
+    );
 }

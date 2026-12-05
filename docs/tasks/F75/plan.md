@@ -115,7 +115,8 @@ token-less read at the close, after the delay; 0 once request 026 lands").
     - Lifecycle facts are written without the stale mark (`takeFacts`). They also go into the drop's rows in the cached
       drop lists and My drops (`patchRows` in `markDropChanged`, the PM, 5 Dec: the review's "status and start written to
       the drop and list rows"; F75b's R5 relies on it). Only fields a row has, only where it says otherwise, keeping each
-      list's age, and a list re-read within `EVENT_WINS_MS` takes them again (newest wins). No row is made up. The close leaves `/me` alone; My drops (F75b's
+      list's age, and a list re-read within `EVENT_WINS_MS` takes them again (newest wins). No row is made up. The row
+      patch itself is in the writer's chunk (user-numbers.ts `patchRows`), out of every page's first load. The close leaves `/me` alone; My drops (F75b's
       area) keeps its active-only invalidation.
     - The wallet fields `you` lacks (`topupRoomSantim`, the cap, waiting top-ups) are read when the top-up sheet or the
       wallet opens: F75b's, noted for the PM.
@@ -133,8 +134,9 @@ token-less read at the close, after the delay; 0 once request 026 lands").
       (`ENDED_REFETCH_SPREAD_MS` 2 s → 10 s).
   - **D14 = R7, the read log.**
     - `?readlog=1` (remembered for the visit as F62's switch), any build, off by default.
-    - The first load gets only the switch. The recorder (a query-cache subscription) and the accessor
-      `window.__dropReadLog()` / `.text()` load as their own chunk from `createMiniappLive`.
+    - No page's first load carries it: the switch rides the writer's chunk, loaded when the live store starts
+      (`startReadLog`). The recorder (a query-cache subscription) and the accessor `window.__dropReadLog()` /
+      `.text()` are their own chunk. (Moved from `createMiniappLive` once F75b left `/drop` at 289.94 kB.)
     - Each entry: the time, the query key, how many screens hold it, and what started it. The cause is inferred:
       - `first`: no data yet;
       - `invalidated`: marked;

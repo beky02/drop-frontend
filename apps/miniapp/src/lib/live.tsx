@@ -28,7 +28,6 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { api, exposeLive, session } from "./api";
-import { readLogOn } from "./read-log";
 import type { UserNumbers } from "./user-numbers";
 import type { Session } from "./session";
 
@@ -466,7 +465,12 @@ export const appLiveCallbacks = (queryClient: QueryClient) => {
             void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
         },
       ),
-    warm: () => void loadWriter().catch(() => {}),
+    // Loaded once the store starts; with it, F75 R7's read log when `?readlog=1` asked for it (out of every first load).
+    warm: () =>
+      void loadWriter().then(
+        ({ startReadLog }) => startReadLog(queryClient),
+        () => {},
+      ),
     dropChanged: markDropChanged(queryClient),
   };
 };
@@ -485,13 +489,6 @@ function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number)
 
 /** The app's live store: the app's API client and session, its query client for the refetch. */
 export function createMiniappLive(queryClient: QueryClient): AppLive {
-  // F75 R7: off unless this visit asked with `?readlog=1`; the recorder is its own chunk. Read with
-  // `window.__dropReadLog()` in the console.
-  if (readLogOn())
-    void import("./read-log-record").then(
-      (read) => read.recordReads(queryClient),
-      () => {}, // offline: no log this visit
-    );
   return createAppLive({
     api,
     session,
