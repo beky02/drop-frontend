@@ -210,6 +210,13 @@ after a close. It is the room's existing state (F28a `live-room` screens: `ended
 - `apps/miniapp/src/features/bid-log/bid-log-screen.tsx` (**outside owns**, neither lane's): the result screen's
   answer when it has one, else the shared token-less one as before (D6; F64 D1 kept).
 - `apps/miniapp/src/features/live/use-bid.ts`: its `/config` (the decision ceiling) read only when missing (D5).
+- `apps/miniapp/src/features/my-drops/my-drops.test.tsx` (**outside owns**, lane B's; one test): with F75's row patch
+  and F75b's "Active shows no ended row", a drop that closes while My drops is open leaves Active at once. The old
+  expectation (the card stays with "See the result ›") predates the two together.
+- `apps/miniapp/src/lib/user-numbers.ts` also holds F71's `markDropChanged` (with `takeFacts`, `keptFacts`,
+  `contradicts`, `EVENT_WINS_MS`), moved out of `lib/live.tsx` so no page's first load carries it: `/drop` measured
+  290.06 kB with it there after F75b. The store calls it once the chunk is loaded; if the chunk can't load, the drop is
+  marked for its next reader, as before F75.
 - `e2e/fixtures.ts` (**outside owns**, shared e2e setup; one init script): every e2e test runs the room with no close
   delay, as before F75 (`sessionStorage["drop.mocks.closeDelayMs"] = "0"`, read in mock builds only). F75's own
   budgets set their delay. So the room's 0–10 s doesn't slow or break the room → result tests.

@@ -15,11 +15,10 @@ import {
   YOU_WAIT_MS,
   createAppLive,
   createMiniappLive,
-  markDropChanged,
   refetchUserState,
   type RefetchWhy,
 } from "./live";
-import { writeUserNumbers, type UserNumbers } from "./user-numbers";
+import { markDropChanged, writeUserNumbers, type UserNumbers } from "./user-numbers";
 import type { SessionSnapshot, SessionStatus } from "./session";
 
 // F62 (review S1/Q2): whether the app makes the live log, watched; it still makes the real one.
