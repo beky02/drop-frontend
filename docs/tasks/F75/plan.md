@@ -112,7 +112,10 @@ token-less read at the close, after the delay; 0 once request 026 lands").
     - One exception: the receipts. `you` carries no `MyDropState.bids` (the bid log's "(you)", Help's receipts). When
       a written `bidsUsed` runs past the cached receipts, drop/me is also marked stale for the next screen that shows
       them. The room's reads are gated (D4) and don't react.
-    - Lifecycle facts are written without the stale mark (`takeFacts`). The close leaves `/me` alone; My drops (F75b's
+    - Lifecycle facts are written without the stale mark (`takeFacts`). They also go into the drop's rows in the cached
+      drop lists and My drops (`patchRows` in `markDropChanged`, the PM, 5 Dec: the review's "status and start written to
+      the drop and list rows"; F75b's R5 relies on it). Only fields a row has, only where it says otherwise, keeping each
+      list's age, and a list re-read within `EVENT_WINS_MS` takes them again (newest wins). No row is made up. The close leaves `/me` alone; My drops (F75b's
       area) keeps its active-only invalidation.
     - The wallet fields `you` lacks (`topupRoomSantim`, the cap, waiting top-ups) are read when the top-up sheet or the
       wallet opens: F75b's, noted for the PM.

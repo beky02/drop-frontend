@@ -374,6 +374,50 @@ function takeFacts(queryClient: QueryClient, dropId: string, facts: DropFacts) {
   }
 }
 
+/** The lists that show a drop as a row: Home's and Drops' tabs (`DropSummary.id`), My drops (`MyDropRow.dropId`). */
+const LIST_ROOTS: ReadonlySet<unknown> = new Set(["drops", "myDrops"]);
+
+/**
+ * The drop's rows in the cached lists take the facts where they say otherwise, only the fields a row has, keeping each
+ * list's age, never marked stale (F75 R1; F75b R5: an ended drop's card leaves Live without a re-read). No row is made
+ * up. `only`: one list (a re-read that just answered), else every list.
+ */
+function patchRows(
+  queryClient: QueryClient,
+  dropId: string,
+  facts: DropFacts,
+  only?: { queryKey: QueryKey },
+) {
+  const row = (item: DropRead | null) => {
+    if (!item || (item.id !== dropId && item.dropId !== dropId)) return item;
+    const fields = Object.entries(facts).filter(
+      ([key, value]) => key in item && contradicts(item, { [key]: value }),
+    );
+    return fields.length ? { ...item, ...Object.fromEntries(fields) } : item;
+  };
+  type Page = { items?: (DropRead | null)[] } | null;
+  const page = (data: Page) =>
+    data?.items?.some((item) => row(item) !== item)
+      ? { ...data, items: data.items.map(row) }
+      : data;
+  const lists = only
+    ? [only]
+    : queryClient
+        .getQueryCache()
+        .findAll({ predicate: ({ queryKey }) => LIST_ROOTS.has(queryKey[0]) });
+  for (const { queryKey } of lists) {
+    const state = queryClient.getQueryState<Page & { pages?: Page[] }>(queryKey);
+    const data = state?.data;
+    if (!state || !data) continue;
+    const next = data.pages
+      ? data.pages.some((one) => page(one) !== one)
+        ? { ...data, pages: data.pages.map(page) }
+        : data
+      : page(data);
+    if (next !== data) queryClient.setQueryData(queryKey, next, { updatedAt: state.dataUpdatedAt });
+  }
+}
+
 /**
  * The facts kept per drop for this query client, and once per client the rule that keeps them: a drop read that
  * answers within `EVENT_WINS_MS` of the event and still says what the event changed (B31a's degraded case, or a read
@@ -387,6 +431,13 @@ function keptFacts(queryClient: QueryClient): Map<string, Kept> {
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== "updated" || event.action.type !== "success") return;
     const [root, dropId, part] = event.query.queryKey;
+    // A list read that answers within the window and still shows an old row takes the facts again (newest wins).
+    if (LIST_ROOTS.has(root)) {
+      for (const [id, held] of facts)
+        if (Date.now() - held.at < EVENT_WINS_MS)
+          patchRows(queryClient, id, held.facts, event.query);
+      return;
+    }
     const held =
       typeof dropId === "string" && root === "drop" && part === false && facts.get(dropId);
     const drop = event.query.state.data as DropRead | undefined;
@@ -419,6 +470,7 @@ export const markDropChanged = (queryClient: QueryClient) => (dropId: string, fa
   const all = live ? { ...live.facts, ...facts } : facts;
   kept.set(dropId, { facts: all, at: now });
   takeFacts(queryClient, dropId, all);
+  patchRows(queryClient, dropId, all);
 };
 
 /** The app's answers to the socket, in one place for the app and its test harness (review S3). */

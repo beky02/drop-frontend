@@ -462,6 +462,75 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(false);
     });
 
+    describe("F75: the lists' rows (F75b R5: an ended drop's card leaves Live without a re-read)", () => {
+      const row = (id: string, status: string) => ({ id, status, startAt: OLD, title: "LG" });
+      const mine = (dropId: string, status: string) => ({ dropId, status, startAt: OLD });
+      const seed = (queryClient: QueryClient, at = Date.now() - 20_000) => {
+        queryClient.setQueryData(
+          queryKeys.drops("live"),
+          { items: [row(DROP, "LIVE"), row(OTHER, "LIVE")], nextCursor: null },
+          { updatedAt: at },
+        );
+        queryClient.setQueryData(
+          queryKeys.myDrops("active"),
+          { items: [mine(DROP, "LIVE"), { dropId: OTHER, status: "LIVE" }] },
+          { updatedAt: at },
+        );
+        queryClient.setQueryData(
+          [...queryKeys.myDropsRoot, "pages", "finished"],
+          { pages: [{ items: [mine(DROP, "LIVE")] }], pageParams: [null] },
+          { updatedAt: at },
+        );
+      };
+
+      it("an event's status and start go into the drop's rows only, as the server said, keeping each list's age; no field or row made up; nothing marked", () => {
+        const queryClient = new QueryClient();
+        const at = Date.now() - 20_000;
+        seed(queryClient, at);
+        markDropChanged(queryClient)(DROP, { status: "AWARDED" });
+        markDropChanged(queryClient)(DROP, { startAt: NEW, postponedFromStartAt: OLD });
+        expect(queryClient.getQueryData(queryKeys.drops("live"))).toEqual({
+          items: [{ ...row(DROP, "AWARDED"), startAt: NEW }, row(OTHER, "LIVE")],
+          nextCursor: null,
+        });
+        expect(queryClient.getQueryData(queryKeys.myDrops("active"))).toEqual({
+          items: [
+            { ...mine(DROP, "AWARDED"), startAt: NEW },
+            { dropId: OTHER, status: "LIVE" },
+          ],
+        });
+        expect(queryClient.getQueryData([...queryKeys.myDropsRoot, "pages", "finished"])).toEqual({
+          pages: [{ items: [{ ...mine(DROP, "AWARDED"), startAt: NEW }] }],
+          pageParams: [null],
+        });
+        for (const queryKey of [queryKeys.drops("live"), queryKeys.myDrops("active")]) {
+          expect(queryClient.getQueryState(queryKey)?.dataUpdatedAt).toBe(at);
+          expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
+        }
+      });
+
+      it("newest wins: a list read within 6 s that still says the old status gets the facts back; past 6 s it stands", async () => {
+        const queryClient = new QueryClient();
+        seed(queryClient);
+        markDropChanged(queryClient)(DROP, { status: "AWARDED" });
+        const oldList = () =>
+          queryClient.fetchQuery({
+            queryKey: queryKeys.drops("live"),
+            queryFn: () => Promise.resolve({ items: [row(DROP, "LIVE")], nextCursor: null }),
+            staleTime: 0,
+          });
+        await oldList(); // B31's shared copy, made before the close
+        expect(queryClient.getQueryData(queryKeys.drops("live"))).toMatchObject({
+          items: [{ id: DROP, status: "AWARDED" }],
+        });
+        await run(6_000);
+        await oldList();
+        expect(queryClient.getQueryData(queryKeys.drops("live"))).toMatchObject({
+          items: [{ id: DROP, status: "LIVE" }],
+        });
+      });
+    });
+
     it("two events within the window: the newer status replaces the older, the older's other facts kept (review Q3, L5)", async () => {
       const queryClient = new QueryClient();
       cached(queryClient);

@@ -86,6 +86,11 @@ Each new test fails with the behaviour it guards undone, and passes with it.
   - `read-log.test.ts` "a run of digits someone typed … is hidden" (SEC1): with `/\d{6,}/`, "0911 234 567" and
     "+251-911-234-567" stay visible (red) → green.
   - `drops.test.ts` the 10-minute reopen now holds the drop read too (S6), 4 reads then none.
+- After the review, at the PM's request (5 Dec; F75b R5), `live.test.tsx` "F75: the lists' rows":
+  - "an event's status and start go into the drop's rows only…": red before `patchRows`, green after;
+  - "newest wins: a list read within 6 s…": red before; with the re-read branch removed alone, red again; green with it.
+  Not reviewed. Its size is to be measured by the final verify: ~0.49 kB gzipped standalone, so `/drop` should land
+  about 289.8–289.9 kB of 290. If it goes over, the row patch moves into the lazy writer chunk.
 - `lib/read-log.test.ts` "each read's cause…": the cause decided at once, not after TanStack's listeners → the focus
   read classified as `refetch` (red); deciding it once the notice has finished → green.
 - e2e `api-calls-live.spec.ts` on main d13eb4e2's build (today's code), then on F75's:
