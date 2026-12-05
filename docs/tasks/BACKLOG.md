@@ -463,7 +463,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   needs a trim first (the owner's speed work waits, so a trim only to stay under the gate). **F71's lean gate: 289.37 kB
   (0.63 kB left)**; F72 adds the session's few lines. Before F62: a small trim task (find what `/drop/live` carries that it
   doesn't need at first paint), sized by the PM once F71 and F72 merge. **F73 done** (8f6b4ac4): 285.96 kB with F71; **286.66 kB with F62**
-  (8e50b591), 3.34 kB left.
+  (8e50b591), 3.34 kB left. **5 Dec, after F75b, F75 and F74 (a70074a5): `/drop/live` 289.82 kB, `/drop`
+  289.60 kB: under 0.4 kB left on each.** The next change to the live room or Detail needs a trim first.
 - [ ] "Call me with the code" is built, but drop-backend offers no voice codes in phase 1 (`otp.voice=false`).
 
 ### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
