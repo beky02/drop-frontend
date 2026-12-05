@@ -76,6 +76,9 @@ function product(
     retailerReference: "[STORE]",
     // Placeholders like the design's [STORE]: delivery terms are a product decision, not the mock's.
     deliveryTerms: "[DELIVERY TERMS]",
+    // 0.13.41 (B33): a product unless the fixture says it's a kit (2–12 items, the whole kit's worth).
+    kind: "PRODUCT" as S["ProductKind"],
+    items: [] as S["KitItem"][],
     ...extra,
   } satisfies S["Product"] & S["DropSummary"]["product"];
 }

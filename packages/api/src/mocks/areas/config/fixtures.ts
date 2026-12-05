@@ -62,5 +62,7 @@ export const defaultConfig = (): S["Config"] => ({
     ],
     maxSpendSantim: ETB(10) + sum(LADDER),
   },
+  // 0.13.41 (B33): launch mode off by default, counts shown from 50 when it's on (the contract's defaults).
+  display: { launchMode: false, minPlayersToShow: 50 },
   minAppBuild: 1,
 });

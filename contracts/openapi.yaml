@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DROP API
-  version: 0.13.38
+  version: 0.13.42
   description: |
     Contract between drop-backend (owner) and drop-frontend (mini-app + admin).
     This file is the source of truth. FastAPI routes must match it; CI fails on drift
@@ -41,7 +41,8 @@ info:
       session is checked, with an error of type `json_invalid` whose `loc` starts with `body`: a syntax error, JSON
       in UTF-16 or UTF-32 (with a byte-order mark or without), bytes that aren't UTF-8, a byte-order mark, `NaN` or
       `Infinity`, a name twice in one object, nesting deeper than the parser allows, an integer of more than 4300
-      digits. An empty body, or one with another content type or none, is refused with 422 after the session is
+      digits. A body over the size cap gets 413 first: see Body size. An empty body, or one with another content
+      type or none, is refused with 422 after the session is
       checked, except where the operation takes none, and on the join, which takes an empty body as no body
       (its body is optional, B20b).
     - Idempotency-Key: a retry with the same key and the same request returns the stored response (same
@@ -123,30 +124,49 @@ info:
       lost its database connection while saving a change, or after part of it was saved: the change may or may
       not have been saved, as when a response is lost, so retry with the same Idempotency-Key
       (`POST /auth/refresh`: a lost answer, retry once at once with the same token, see Sessions).
-    - The ingress in front of the API answers some requests itself, with a problem+json body and `Cache-Control:
-      no-store` like the API's (but no `X-Request-ID`): 400 `VALIDATION` for a path holding an encoded `/`, `.`, `\`
-      or NUL (`%2F`, `%2E`, `%5C`, `%00`, any case), `//`, a `.` or `..` segment, or a `#`; 404 `NOT_FOUND` for a path
-      it doesn't serve; 413 `VALIDATION` for a body over 16 KiB (8 KiB on the webhook, 64 KiB on the admin ingress);
-      403 `FORBIDDEN` for a webhook from an address that isn't telebirr's, or for any request to the admin ingress
-      from outside its allowlist; 429 `RATE_LIMITED` with `Retry-After` (see Rate limits), also for a `/live`
-      handshake over the sockets one client address may hold at once (reconnect as after any close). Nothing reached
-      the API, so nothing was changed. Its 502 and 504, and its 400 or 414 for a request line or header too long to
-      read, are nginx's own pages, with no problem body and no `Cache-Control`: treat a 502 or 504 as a lost answer.
+    - In production, the ingress in front of the API answers some requests itself, with a problem+json body and
+      `Cache-Control: no-store` like the API's (but no `X-Request-ID`): 400 `VALIDATION` for a path holding an encoded
+      `/`, `.`, `\` or NUL (`%2F`, `%2E`, `%5C`, `%00`, any case), `//`, a `.` or `..` segment, or a `#`; 404
+      `NOT_FOUND` for a path it doesn't serve; 413 `VALIDATION` for a body over 16 KiB (8 KiB on the webhook, 128 KiB
+      on the admin ingress); 403 `FORBIDDEN` for a webhook from an address that isn't telebirr's, or for any request to
+      the admin ingress from outside its allowlist; 429 `RATE_LIMITED` with `Retry-After` (see Rate limits), also for
+      a `/live` handshake over the sockets one client address may hold at once (reconnect as after any close).
+      Nothing reached the API, so nothing was changed. Its 502 and 504, and its 400 or 414 for a request line or
+      header too long to read, are nginx's own pages, with no problem body and no `Cache-Control`: treat a 502 or 504
+      as a lost answer. This whole paragraph is production's (0.13.40): staging has no such ingress, so none of these
+      answers comes from one there (the API's own answers still apply); a 502 or 504 from the host in front of
+      staging is a lost answer too.
+    - Body size (0.13.42): The API caps request bodies itself as well, at the same numbers, wherever it runs: a
+      body over 16 KiB (16,384 bytes), or over 128 KiB (131,072) on the admin endpoints, is answered 413 `VALIDATION`
+      before the token, the Idempotency-Key or the body is checked, so nothing was changed. This holds on any path
+      the API's own 404 rules let through, served or not: such a body to a path the API doesn't serve gets this 413,
+      not the 404 (a CORS preflight is answered as a preflight). The API closes its connection after the answer
+      (`Connection: close`; a proxy in front may keep the client's open), and after its guards' 404s (the rules
+      above) and a preflight, which it gives without reading a body that was sent. A client still sending a large
+      body may see
+      the connection reset instead of the 413: a lost answer. In production the ingress answers first; on staging
+      this is the only problem+json 413. It is the API's own answer, so unlike the ingress's it carries a `detail`,
+      `X-Request-ID`, `X-Server-Time` and, for an allowlisted origin, the CORS headers. The payment webhook keeps
+      its own rule (see its operation: over its size limit, 8 KiB by default, a body is unverified: 400, or 429
+      over its rate limit).
     - Server time and CORS (0.13.1): every REST answer from the API carries `X-Server-Time`, the server's clock in
       epoch milliseconds, the same database-clock estimate as the live socket's `serverTime` (the offset for
       countdowns outside the live room: `serverTime − (sentAt + rtt/2)`, from the lowest-round-trip answers, as with
       `pong`). It is for display only: every deadline is decided by the server. **Never take the offset from
-      `GET /config`, nor from a shared read's anonymous answer** (see the `Cache-Control` rule): it may come from a
-      cache (60 s; a shared read's N s), with a round trip near zero and the time it was first sent, and a client
-      can't tell. Browsers on an allowlisted origin (exact origins, a server setting for each process)
+      `GET /config`**: its `max-age=60` lets the browser reuse it from its own cache, with the time it was first sent
+      and a round trip near zero, and a client can't tell. A shared read's answer, token-less included (see the
+      `Cache-Control` rule), carries an `X-Server-Time` stamped when the API sent it, also when the API replays it
+      from its own copy (`max-age=0`: a browser never reuses one without asking the API), so it may be used
+      (0.13.41; no cache stands in front of the API: a change that puts one there changes this rule first).
+      Browsers on an allowlisted origin (exact origins, a server setting for each process)
       get CORS headers on every API answer, errors included: requests may carry `Authorization`, `Content-Type`,
       `Idempotency-Key` and `Signup-Token` with GET, POST, PUT, PATCH or DELETE (no cookies: credentials are not
       allowed), and `Access-Control-Expose-Headers: Retry-After, X-Server-Time` lets a mini-app on another origin
       read both. Cross-origin, leave revalidation (`If-None-Match`, `ETag`) to the browser's own cache: the app's
       code can't send or read those headers. The public address's allowlist holds the mini-app's origin, and the
       admin console's if the console calls the public address from a browser (see the admin endpoints rule); the
-      admin address's holds the console's only. The ingress's own answers (below) carry neither `X-Server-Time`
-      nor CORS headers yet: a browser on another origin sees them as a network failure.
+      admin address's holds the console's only. The ingress's own answers (above; production only) carry neither
+      `X-Server-Time` nor CORS headers yet: a browser on another origin sees them as a network failure.
     - Rate limits: over a limit → 429 `RATE_LIMITED` with `Retry-After` (whole seconds, at least 1). Nothing
       was changed or stored: retry after that delay with the same Idempotency-Key. Limited routes: bids (per
       user per drop: one bid per 700 ms, and a per-user cap across drops; a retry with the same key is never
@@ -164,11 +184,12 @@ info:
       also a signed one for another merchant or over the size limit; a signed payment or refund notify for this
       merchant within the size limit is never limited), `POST /live/ticket` (per user),
       `POST /support/cases` (per user), the winner's `/awards/{dropId}/*` writes (the claim, the callback and the
-      photo consent: one bucket per user) and, at the ingress, public log reads (`GET /drops/{dropId}/bids`,
-      `/public/*` and `GET /winners`, per client address) and the share page (`https://<shareHost>/d/<code>`, per
+      photo consent: one bucket per user) and, at the ingress (production), public log reads
+      (`GET /drops/{dropId}/bids`, `/public/*` and `GET /winners`, per client address) and the share page (`https://<shareHost>/d/<code>`, per
       client address). Values are server settings and may change without a contract bump.
     - `Cache-Control: no-store` on every response except these:
-      - **The shared reads (B31, 0.13.35):** the 200s of `GET /drops`, `GET /drops/{dropId}`,
+      - **The shared reads (B31, 0.13.35):** the 200s of `GET /drops` (each `status`, `kind` and `cursor` its own
+        answer), `GET /drops/{dropId}`,
         `GET /drops/by-code/{code}`, `GET /winners` (with or without `q` and `cursor`) and
         `GET /drops/{dropId}/result` to a request **without an Authorization header** send
         `Cache-Control: public, max-age=0, s-maxage=N`: N is 5 for the drop lists, a drop and by-code, 10 for
@@ -176,12 +197,12 @@ info:
         FORFEITED). A change of N is a contract patch, never above 60. Such an answer is the same for everyone and
         may be up to N seconds old (counts, statuses, `joinOpen`, a LIVE drop's `deadlineAt`, which each bid moves
         later, a handle; a drop's status and start follow the next sentence): the server keeps it for up to N
-        seconds itself, and a shared cache may too. **An admin's or the engine's change to a drop** (publish,
+        seconds itself (no shared cache stands in front of the API today: one added there would change the Server
+        time rule above first). **An admin's or the engine's change to a drop** (publish,
         postpone, cancel, pause, resume, start, close; B31a, 0.13.38) **ends the server's own shared copies of the
         drop reads** (`GET /drops/{dropId}`, `GET /drops/by-code/{code}` and every `GET /drops` page): within about
         a second of the change, no read is answered from a copy made before it. While the server can't hear these
-        changes (its event channel down or behind) a copy may still be up to N seconds old, as before; a cache
-        outside the server may serve one for up to N seconds. Counts, a LIVE drop's `deadlineAt`, a `joinOpen` that
+        changes (its event channel down or behind) a copy may still be up to N seconds old, as before. Counts, a LIVE drop's `deadlineAt`, a `joinOpen` that
         turns with time (at `registrationOpensAt`, at `deadlineAt`), a prize's end (AWARDED → FULFILLED or
         FORFEITED) and a winner's handle aren't such changes: they stay up to N seconds old. An answer from a cache (the server's own included) may carry `Age`, for caches: the app
         needn't read it. Count down from the live socket in the live room, never from a shared `deadlineAt`. **An
@@ -195,24 +216,27 @@ info:
       - The share page's 200s and 302s through the share host (`GET /share/{code}`: `public, max-age=60`,
         `Vary: User-Agent`). Their errors (a 404 included) are `no-store` too.
     - A problem's `detail` never holds a phone number, a code or a token, and no response echoes one back.
-    - Admin endpoints (`/admin/*`) use `adminBearer`: an ES256 JWT issued by the admin identity proxy (VPN or IP
-      allowlist + TOTP 2FA, enforced there), never by this API, and never valid as a user token or vice versa.
-      Header `typ: at+jwt`; audience `drop-admin`; a `role` claim of ADMIN, OPS, FINANCE, SUPPORT or COMPLIANCE;
-      at most 1 h between `iat` and `exp`. Missing, invalid or expired → 401 `UNAUTHENTICATED`; a role the route
-      doesn't allow → 403 `FORBIDDEN`. Admin Idempotency-Keys are scoped to the admin (`sub`). Roles: create and
-      publish = ADMIN, OPS; pause, resume and cancel = ADMIN, OPS, always two different admins (one requests, another
-      approves); postpone = ADMIN, OPS, also two different admins (B25, 0.13.32); list = ADMIN, OPS, FINANCE,
-      COMPLIANCE; SUPPORT has no drop routes. Users: revoking a user's sessions = SUPPORT, OPS; user
-      search and test credit = OPS, FINANCE (one admin, audited). Reports (B11): per drop and
-      the monthly drop rows = ADMIN, OPS, FINANCE, COMPLIANCE; the monthly compliance CSV = ADMIN, FINANCE,
-      COMPLIANCE. Support cases = SUPPORT, OPS. Products (B29): add = ADMIN, OPS;
-      list = ADMIN, OPS, FINANCE, COMPLIANCE. An admin path that arrives percent-encoded (`/v1/%61dmin/…`)
-      answers 404. In staging and production the admin endpoints are served only by the admin ingress, an
-      address of its own (one per environment, from ops) reached through the VPN or an IP allowlist. It serves
-      `/admin/*` and nothing else: any other path answers 404 `NOT_FOUND` there, so a console's other calls
-      (e.g. `/drops/*`, `/live/ticket`, `/live`) use the public address. To an address outside its allowlist it
-      answers 403 `FORBIDDEN` itself, without `detail` or `X-Request-ID` (a role the route doesn't allow is the
-      API's 403, with both). On the public address every `/admin/*` path answers 404 `NOT_FOUND`.
+    - Admin endpoints (`/admin/*`) use `adminBearer`: an ES256 JWT issued in production by the admin identity proxy
+      (VPN or IP allowlist + TOTP 2FA, enforced there) and in staging signed by the operators with a staging-only key
+      (no proxy, no 2FA; one key signs every admin id, so the two-admin approvals are a rehearsal there); never by
+      this API, and never valid as a user token or vice versa. Header `typ: at+jwt`; audience `drop-admin`; a `role`
+      claim of ADMIN, OPS, FINANCE, SUPPORT or COMPLIANCE; at most 1 h between `iat` and `exp`. Missing, invalid or
+      expired → 401 `UNAUTHENTICATED`; a role the route doesn't allow → 403 `FORBIDDEN`. Admin Idempotency-Keys are
+      scoped to the admin (`sub`). Roles: create and publish = ADMIN, OPS; pause, resume and cancel = ADMIN, OPS,
+      always two different admins (one requests, another approves); postpone = ADMIN, OPS, also two different admins
+      (B25, 0.13.32); list = ADMIN, OPS, FINANCE, COMPLIANCE; SUPPORT has no drop routes. Users: revoking a user's
+      sessions = SUPPORT, OPS; user search and test credit = OPS, FINANCE (one admin, audited). Reports (B11): per
+      drop and the monthly drop rows = ADMIN, OPS, FINANCE, COMPLIANCE; the monthly compliance CSV = ADMIN, FINANCE,
+      COMPLIANCE. Support cases = SUPPORT, OPS. Products (B29): add = ADMIN, OPS; list = ADMIN, OPS, FINANCE,
+      COMPLIANCE. An admin path that arrives percent-encoded (`/v1/%61dmin/…`) answers 404. In staging and production
+      the admin endpoints are served only at an admin address of their own (one per environment, from ops). It serves
+      `/admin/*` and nothing else: any other path under `/v1` answers 404 `NOT_FOUND` there, so a console's other
+      calls (e.g. `/drops/*`, `/live/ticket`, `/live`) use the public address. In production that address is the admin
+      ingress, reached through the VPN or an IP allowlist: to an address outside its allowlist it answers 403
+      `FORBIDDEN` itself, without `detail` or `X-Request-ID` (a role the route doesn't allow is the API's 403, with
+      both). In staging (B28a, 0.13.39) it is a public https address with no VPN, allowlist or ingress: the admin
+      token is the only check there, and no 403 comes from an allowlist. On the public address every `/admin/*` path
+      answers 404 `NOT_FOUND`.
 servers:
   - url: https://api.drop.et/v1
     description: public ingress (the mini-app); `/admin/*` answers 404 here (see the admin endpoints rule)
@@ -1179,17 +1203,25 @@ paths:
         AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (newest start first: every final status). A
         postponed drop stays SCHEDULED with its new start and `postponedFromStartAt` (B25, 0.13.32), so it stays among
         the upcoming ones. POSTPONED is no longer produced (0.13.34, B25a: no funding gate); an old drop the gate
-        stopped keeps it and is listed in results. DRAFT drops are never listed. Pages of 20; pass `nextCursor`
-        back as `cursor` with the same `status`. The bearer token is optional: with a valid one, every item carries
+        stopped keeps it and is listed in results. DRAFT drops are never listed. `kind` (B33, 0.13.41) keeps only
+        the drops whose prize is a product (`product`) or a business kit (`kit`); without it every drop is listed,
+        kits included, as before. Pages of 20; pass `nextCursor` back as `cursor` with the same `status` and the same
+        `kind` (or none, if the page had none). The bearer token is optional: with a valid one, every item carries
         `isRegistered` (a private answer); without one the answer is shared and may be up to 5 s old (about a second
         after an admin's or the engine's change to a drop: publish, postpone, cancel, pause, resume, start, close;
-        see the `Cache-Control` rule). Take "joined" from `GET /me/drops`.
+        see the `Cache-Control` rule; `kind` is part of what is shared, so a kit page and an every-drop page are two
+        answers). Take "joined" from `GET /me/drops`.
       security: [{}, { bearer: [] }]
       parameters:
         - name: status
           in: query
           required: true
           schema: { type: string, enum: [live, upcoming, results] }
+        - name: kind
+          in: query
+          description: >-
+            Only drops whose `product.kind` is PRODUCT (`product`) or KIT (`kit`); omitted, every drop (B33, 0.13.41)
+          schema: { type: string, enum: [product, kit] }
         - name: cursor
           in: query
           schema: { type: string, maxLength: 200 }
@@ -1217,7 +1249,10 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "422":
-          description: VALIDATION (unknown status, or a cursor that is malformed or from another status)
+          description: >-
+            VALIDATION (unknown status or kind, or a cursor that is malformed or from another status or another
+            `kind`: a cursor from a `kind=kit` page is refused on a `kind=product` page and on a page without `kind`,
+            and one from a page without `kind` on a page with one)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -2442,15 +2477,17 @@ paths:
         **Verified** means: signed by telebirr, within the size limit (8 KiB by default; a larger body is never
         verified), for this merchant, and a payment or refund notify. Any other body that arrived counts as
         unverified: over the rate limit it is answered 429 and not stored, else its first KiB is stored, with its size
-        and hash if it was within the size limit, and it is answered 400. (These rules are the API's: the ingress
-        in front of it answers a body over 8 KiB with 413, and a sender that isn't telebirr's with 403, itself.)
+        and hash if it was within the size limit, and it is answered 400. (These rules are the API's: in
+        production the ingress in front of it answers a body over 8 KiB with 413, and a sender that isn't
+        telebirr's with 403, itself. The API's own 16 KiB body cap doesn't apply to this operation.)
         **Copies** (the same signed fields): a verified message is stored as received for its first 3 copies, and
         each of those is processed. So is a later copy while none has been processed. Once 3 copies are stored and
         one was processed (or, for one answered 400, flagged), later copies are answered again without being stored
         or processed. A copy that can be read when none of the stored ones could is stored once more and processed.
         **Only this spelling of the path** reaches the operation: any percent-encoding, another case, an empty
         segment or a trailing slash is 404 at the API (400 at the ingress for an encoded `/` or `//`), and nothing
-        is stored.
+        is stored. A body over 16 KiB on a path that differs only in case after `/v1/webhooks/` gets the API's 413
+        first (see Body size), and so does one sent with another method on this path.
         **A payment notify** decides only if its `notifyTime` is fresh (at most 24 hours old and 5 minutes ahead).
         One with an older, future-dated or unreadable `notifyTime` only makes the server ask telebirr if it names an
         order of ours that isn't PAID (an unknown order is flagged, below), and that answer decides: the notify's
@@ -2504,7 +2541,7 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
 
-  # ---------------------------------------------------------------- admin (RBAC, 2FA, VPN)
+  # ---------------------------------------------------------------- admin (RBAC; production: 2FA, VPN)
   /admin/drops:
     post:
       tags: [admin]
@@ -2576,9 +2613,10 @@ paths:
       tags: [admin]
       summary: Lifecycle command. pause/resume/cancel need a second approver.
       description: >-
-        publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least 15 minutes away (players get
-        notice of it; 30 minutes before 0.13.34, the funding gate's window, which B25a removed) and the product has
-        an image (else 409 INVALID_STATE); the guardrails are checked again in create's order: the ladder (422
+        publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least the server's start lead away
+        (15 minutes by default and never less in production: players' notice of it; 30 minutes before 0.13.34, the
+        funding gate's window, which B25a removed; since 0.13.40 a test environment may set it shorter, down to
+        1 minute) and the product has an image (else 409 INVALID_STATE); the guardrails are checked again in create's order: the ladder (422
         LADDER_INVALID with `reason`), then the phase rules of `AdminDropCreate`, the stored kinds and the schedule
         (422 VALIDATION, `errors[].loc` from `drop`). So a DRAFT made before 0.13.36 with 6–8 phases answers
         `guardrail.phases_length`, and one with a reset above 3600 s `guardrail.reset_too_long` (create it again).
@@ -2655,9 +2693,10 @@ paths:
         "409":
           description: >-
             INVALID_STATE (the drop's status, its start time, its deadline or its product doesn't allow this command,
-            e.g. not a DRAFT, the start is less than 15 minutes away, the deadline has passed or the product has no
-            image; or you already have a request for this command pending; or the approval has expired, was
-            already used, or was set aside because another request for the command was applied; `detail` says why)
+            e.g. not a DRAFT, the start is less than the server's start lead away (15 minutes by default, never less
+            in production), the deadline has passed or the product has no image; or you already have a request for
+            this command pending; or the approval has expired, was already used, or was set aside because another
+            request for the command was applied; `detail` says why)
             | NEEDS_APPROVAL (another admin must approve it: you made this request, or you created the drop you are
             cancelling)
             | BALANCE_CAP (cancel only, rare: one participant's refund would take their balance over the 200000
@@ -2695,13 +2734,15 @@ paths:
         the engine hasn't started it yet), to any later `startAt`: **no cap** on how far ahead or how often (the owner,
         1 Dec 2026). Admin create's schedule rules apply to the new start (→ 422 VALIDATION, `errors[].type`
         `guardrail.start_not_later` when it isn't later than the current start, also one in the past;
-        `guardrail.start_too_soon` when it is less than 15 minutes away, 0.13.34); the approval checks them again on the
-        database clock (the request's start can have come too close by then: 422, and the request stays PENDING).
-        Approving with another `startAt` than the request's → 422 VALIDATION, `errors[].type` `approval.start_at`
-        at `body.startAt`. A request whose start comes within 15 minutes before anyone approves it can't be
-        approved and holds your one pending postpone of the drop until its `expiresAt`: ask for a start well
-        beyond 15 minutes plus the approval's time. A request alone holds nothing back, and nothing stops a drop
-        that isn't postponed: it starts at its time whatever its registrations (no funding gate since 0.13.34).
+        `guardrail.start_too_soon` when it is less than the server's start lead away: 15 minutes by default and never
+        less in production since 0.13.34; since 0.13.40 a test environment may set it shorter, down to 1 minute);
+        the approval checks them again on the database clock with the server's start lead (the same setting; the
+        request doesn't store one), so the request's start can have come too close by then: 422, and the request
+        stays PENDING. Approving with another `startAt` than the request's → 422 VALIDATION, `errors[].type`
+        `approval.start_at` at `body.startAt`. A request whose start comes within the start lead before anyone
+        approves it can't be approved and holds your one pending postpone of the drop until its `expiresAt`: ask
+        for a start well beyond the start lead plus the approval's time. A request alone holds nothing back, and
+        nothing stops a drop that isn't postponed: it starts at its time whatever its registrations (no funding gate since 0.13.34).
         Times are kept to the millisecond. The drop stays SCHEDULED with the new `startAt`; `postponedFromStartAt`
         keeps the first start (set by the first postpone, never changed). Every registration and entry fee carries
         over: **nothing is refunded**, no money moves, and joining stays open (also once it is live, until 0:00). Every
@@ -2709,7 +2750,8 @@ paths:
         it replaced) and an SMS by their settings (`smsReminders`; push by `remindersEnabled` once there is push),
         written in the approval's transaction; the SMS isn't sent if, before it goes, the drop is postponed again
         (the later one's goes) or cancelled; the 15-minute reminder goes again for the new start (DROP_STARTING
-        included), and a reminder still unsent for the old start is dropped. The live socket sends `postponed` with the new start. The hash chain's genesis uses the start the
+        included; none for a new start less than 10 minutes away, which only a test environment's shorter start
+        lead allows), and a reminder still unsent for the old start is dropped. The live socket sends `postponed` with the new start. The hash chain's genesis uses the start the
         drop actually starts at. `reason` goes into the hash-chained audit log (the same rules as the lifecycle
         commands' reason: no personal data, 422); neither admin's reason is shown to users (the postpone message
         says the new date). A retry with the same Idempotency-Key returns the stored response.
@@ -2728,7 +2770,9 @@ paths:
                   type: string
                   format: date-time
                   description: >-
-                    The new start: later than the current one and at least 15 minutes away, kept to the millisecond
+                    The new start: later than the current one and at least the server's start lead away (15 minutes
+                    by default and never less in production; a test environment may set it shorter, down to
+                    1 minute), kept to the millisecond
                     (2000–2099 UTC, as every date-time). The approver sends the request's start
                 reason: { type: string, minLength: 5, maxLength: 500 }
                 approvalId:
@@ -2782,15 +2826,21 @@ paths:
       tags: [admin]
       summary: Add a product to DROP's catalogue (B29)
       description: >-
-        Roles ADMIN, OPS; one admin; audited (`product.created`: the category, condition, cost, reference price,
-        stock and the number of images; no text, not even the name). The product can then be used by `POST /admin/drops`
+        Roles ADMIN, OPS; one admin; audited (`product.created`: the category, kind, condition, cost, reference price,
+        stock, the number of images and the number of kit items; no text, not even the name). The product can then be used by `POST /admin/drops`
         (`productId`). Products are added, never changed or removed through the API (no rename: a drop's history
         names its product as it was made). Image URLs are https, plain ASCII with a host; where the deployment lists
         image hosts (`PRODUCT_IMAGE_HOSTS`, required in production) every image's host must be one of them, exactly
-        (a URL with a port matches none; → 422, `errors[].type` `product.image_host`). Names, spec keys and values
-        and the two references fill one line (no line breaks). The texts users see (name, specs, warranty, delivery terms, the
-        reference source and the retailer reference) take no phone numbers, long digit runs, emails, links or
-        control characters (→ 422). A retry with the same Idempotency-Key returns the stored response.
+        (a URL with a port matches none; → 422, `errors[].type` `product.image_host`). Names, kit item names, spec
+        keys and values and the two references fill one line (no line breaks). The texts users see (name, kit item
+        names, specs, warranty, delivery terms, the reference source and the retailer reference) take no phone
+        numbers, long digit runs, emails, links or control characters (→ 422); since 0.13.41 a link includes a bare
+        domain (`shop.com`, `drop.et/x`), a `t.me` / `wa.me` / `telegram.me` handle and a `javascript:` text, and a
+        text takes at most 2 combining marks in a row; a product's and a kit item's name needs a letter or a digit
+        (never only blank-looking characters). A business kit (B33, 0.13.41) is
+        `kind` KIT with 2–12 `items`; a PRODUCT takes none (→ 422, `errors[].loc` `[body, items]`). A kit drop is made
+        and run as any drop (`POST /admin/drops` with the kit's `productId`): one winner gets the whole kit. A retry
+        with the same Idempotency-Key returns the stored response.
       security: [{ adminBearer: [] }]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
@@ -3371,7 +3421,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: ES256 JWT from the admin identity proxy (audience drop-admin, role claim); see info.description.
+      description: ES256 JWT from the admin identity proxy (in staging, signed by the operators with a staging-only key; audience drop-admin, role claim); see info.description.
 
   parameters:
     UserId:
@@ -3813,10 +3863,18 @@ components:
 
     Product:
       type: object
-      required: [id, name, image, images, category, condition, referencePriceSantim]
+      required: [id, name, image, images, category, kind, items, condition, referencePriceSantim]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        kind: { $ref: "#/components/schemas/ProductKind" }
+        items:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/KitItem" }
+          description: >-
+            A kit's items in the admin's order, 2–12 of them; empty for a PRODUCT (B33, 0.13.41). One language, like
+            `name`.
         image: { type: string, format: uri, description: "The main image (= images[0])" }
         images: { type: array, minItems: 1, items: { type: string, format: uri } }
         imageSmall:
@@ -3837,7 +3895,9 @@ components:
         specs: { type: object, additionalProperties: { type: string } }
         condition: { type: string, enum: [NEW, USED, REFURBISHED] }
         warranty: { type: [string, "null"] }
-        referencePriceSantim: { type: [integer, "null"] }
+        referencePriceSantim:
+          type: [integer, "null"]
+          description: The retail price ("prize worth"); for a KIT, the whole kit's value (B33, 0.13.41)
         referenceSource: { type: [string, "null"], example: "Avg of 3 Addis retailers, 12 Nov" }
         retailerReference: { type: [string, "null"] }
         deliveryTerms: { type: string }
@@ -3845,9 +3905,34 @@ components:
     ProductCategory:
       type: string
       description: >-
-        The product's kind, for filters and icons. OTHER for anything else (and every product made before 0.13.7).
-        AIRTIME is kept for the parked starter drop's prize; no phase-1 product uses it.
-      enum: [PHONE, TV, APPLIANCE, AIRTIME, OTHER]
+        The prize's picture and filter group (not its `kind`). OTHER for anything else (and every product made before
+        0.13.7). AIRTIME is kept for the parked starter drop's prize; no phase-1 product uses it. GAMING, BARBER,
+        CAFE, JUICE and TAILORING (B33, 0.13.41) are for business kits (a game zone, a barber's, a coffee stand, a
+        juice bar, a tailor's), though any product may use them. More values may come in a patch: show OTHER's
+        picture for one you don't know.
+      enum: [PHONE, TV, APPLIANCE, AIRTIME, OTHER, GAMING, BARBER, CAFE, JUICE, TAILORING]
+
+    ProductKind:
+      type: string
+      description: >-
+        What the prize is (B33, 0.13.41): PRODUCT, one item (every product made before 0.13.41), or KIT, a business
+        kit of several items won whole by one winner, with the same rules, money and clock as any drop
+      enum: [PRODUCT, KIT]
+
+    KitItem:
+      type: object
+      description: One line of a kit (B33, 0.13.41), e.g. 2 × "PS5 console"
+      required: [qty, name]
+      additionalProperties: false
+      properties:
+        qty: { type: integer, minimum: 1, maximum: 99 }
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: >-
+            One line, one language, like a product name. Plain text: show it as text, never as HTML or Markdown, and
+            never make it a link
 
     DropStatus:
       type: string
@@ -3866,7 +3951,7 @@ components:
     DropSummary:
       type: object
       required: [id, code, status, startAt, postponedFromStartAt, registrationOpensAt, joinOpen, product, entryFeeSantim,
-                 registeredCount]
+                 registeredCount, maxSpendSantim]
       properties:
         id: { type: string, format: uuid }
         code:
@@ -3896,16 +3981,31 @@ components:
         deadlineAt: { type: [string, "null"], format: date-time }
         product:
           type: object
-          required: [name, image, category, referencePriceSantim]
+          required: [name, image, category, kind, items, referencePriceSantim]
           properties:
             name: { type: string }
             image: { type: string, format: uri }
             imageSmall: { type: string, format: uri, pattern: "^https://", description: "As `Product.imageSmall` (160 px)" }
             imageMedium: { type: string, format: uri, pattern: "^https://", description: "As `Product.imageMedium` (720 px)" }
             category: { $ref: "#/components/schemas/ProductCategory" }
+            kind: { $ref: "#/components/schemas/ProductKind" }
+            items:
+              type: array
+              maxItems: 12
+              items: { $ref: "#/components/schemas/KitItem" }
+              description: As `Product.items` (a kit card lists them; empty for a PRODUCT)
             referencePriceSantim: { type: [integer, "null"], description: "As `Product.referencePriceSantim`" }
-        entryFeeSantim: { type: integer }
-        registeredCount: { type: integer }
+        entryFeeSantim: { type: integer, minimum: 0 }
+        registeredCount: { type: integer, minimum: 0 }
+        maxSpendSantim:
+          type: integer
+          minimum: 0
+          description: >-
+            The most one player can spend in this drop: its entry fee + every fee on its ladder (B33, 0.13.41; also on
+            `DropDetail`). The server caps every player there (no bid past the ladder's end). Gross: a refund doesn't
+            lower it, and a player's own daily or monthly limit may stop them sooner. Admin sets each drop's terms, so
+            show this drop's figure on its card; a line about every drop reads `GET /config`
+            `defaultDrop.maxSpendSantim`.
         bidCount: { type: integer }
         winnerHandle: { type: [string, "null"] }
         isRegistered:
@@ -3930,7 +4030,7 @@ components:
                 Deprecated (0.13.0): drops have no hard stop (B26a): every drop still ends (the clock runs out in
                 its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids` bids:
                 a bound in bids, not time, which each late joiner raises). Always null (0.13.36).
-            maxSpendSantim: { type: integer, description: entry + sum(ladder) }
+            maxSpendSantim: { type: integer, minimum: 0, description: "entry + sum(ladder), as `DropSummary.maxSpendSantim`" }
             registrationClosesAt:
               type: string
               format: date-time
@@ -4352,8 +4452,12 @@ components:
         at most once (`guardrail.kinds_not_in_order`), the last FINAL or LAST (`guardrail.last_kind_not_final`); a
         missing or unknown kind is a schema error (422 VALIDATION). The kinds are stored with the phases. There is
         no `maxDurationS` (no hard stop since B26a) and no `minRegistrations` (no funding gate since 0.13.34):
-        both are refused (0.13.36: bodies are exact). Schedule (→ 422 VALIDATION): startAt at least 15 minutes in
-        the future (players get notice of it; 30 before 0.13.34, the gate's window) and registrationOpensAt before
+        both are refused (0.13.36: bodies are exact). Schedule (→ 422 VALIDATION): startAt at least the server's
+        start lead in the future (15 minutes by default and never less in production: players get notice of it; 30
+        before 0.13.34, the gate's window; since 0.13.40 a test environment may set it shorter, down to 1 minute.
+        The 15-minute reminder and DROP_STARTING go once, as their window opens 15 minutes before the start, to who
+        has joined by then: a drop published less than 15 minutes ahead reminds nobody who joins after its publish,
+        and one published less than 10 minutes ahead reminds nobody) and registrationOpensAt before
         startAt (the T−30 rule for registration went with the gate); both between 2000 and 2099 UTC. Their
         `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`,
         `guardrail.registration_not_before_start` (`guardrail.registration_after_funding_gate` is no longer
@@ -4380,11 +4484,28 @@ components:
         A catalogue product (B29). Texts have no leading or trailing blanks. `specs` is a flat map
         of strings (at most 30 entries). Money is integer santim. The first image is the product's main image
         (`Product.image`); `imageSmall` / `imageMedium` are its 160 px and 720 px WebP sizes, given as URLs (the
-        server doesn't resize or check them).
+        server doesn't resize or check them). A business kit (B33, 0.13.41): `kind` KIT with 2–12 `items`, and
+        `referencePriceSantim` the whole kit's value; a PRODUCT (the default) takes no `items`.
       required: [name, condition, category, costSantim, images]
       additionalProperties: false
       properties:
-        name: { type: string, minLength: 1, maxLength: 120, example: "Galaxy A17 128 GB" }
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          example: "Galaxy A17 128 GB"
+          description: "One line with a letter or a digit; the text rules are `POST /admin/products`'s (0.13.41: links include bare domains)"
+        kind: { $ref: "#/components/schemas/ProductKind", default: PRODUCT }
+        items:
+          type: array
+          maxItems: 12
+          default: []
+          items: { $ref: "#/components/schemas/KitItem" }
+          description: >-
+            A KIT's items, 2–12, in the order users see them (each name follows `name`'s rules: one line, no blanks
+            at either end, a letter or a digit, no phone numbers, long digit runs, emails, links, contact handles or
+            control characters: see `POST /admin/products`); none for a PRODUCT (→ 422 either way, `errors[].loc`
+            `[body, items]`). Names may repeat.
         specs:
           type: object
           maxProperties: 30
@@ -4434,7 +4555,7 @@ components:
     AdminProduct:
       type: object
       description: A catalogue product as admins see it (B29). Every member is sent; null where the catalogue has none.
-      required: [id, name, specs, condition, category, costSantim, referencePriceSantim, referenceSource,
+      required: [id, name, specs, condition, category, kind, items, costSantim, referencePriceSantim, referenceSource,
                  retailerReference, images, imageSmall, imageMedium, warranty, deliveryTerms, stock, createdAt,
                  dropCount]
       additionalProperties: false
@@ -4444,6 +4565,12 @@ components:
         specs: { type: object, additionalProperties: { type: string } }
         condition: { type: string, enum: [NEW, USED, REFURBISHED] }
         category: { $ref: "#/components/schemas/ProductCategory" }
+        kind: { $ref: "#/components/schemas/ProductKind" }
+        items:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/KitItem" }
+          description: As `Product.items` (B33, 0.13.41)
         costSantim: { type: integer }
         referencePriceSantim: { type: [integer, "null"] }
         referenceSource: { type: [string, "null"] }
@@ -4629,7 +4756,8 @@ components:
     Config:
       type: object
       description: "`GET /config` (A1). No personal data, no copy: the app has its strings."
-      required: [flags, money, consent, phone, otp, handle, claimName, bid, live, support, links, defaultDrop, minAppBuild]
+      required: [flags, money, consent, phone, otp, handle, claimName, bid, live, support, links, defaultDrop, display,
+                 minAppBuild]
       additionalProperties: false
       properties:
         flags:
@@ -4756,6 +4884,25 @@ components:
                   resetS: { type: integer }
                   kind: { type: string, enum: [WARMUP, HEATING, HOT, FINAL, LAST] }
             maxSpendSantim: { type: integer }
+        display:
+          type: object
+          required: [launchMode, minPlayersToShow]
+          additionalProperties: false
+          description: >-
+            How the app shows player counts (B33, 0.13.41). Server settings set per deployment (`LAUNCH_MODE`,
+            `MIN_PLAYERS_TO_SHOW`), shown after the processes restart; no admin switch yet. Counts aren't private:
+            every answer still carries every count, and the app decides what to show.
+          properties:
+            launchMode:
+              type: boolean
+              description: >-
+                While true (DROP is new), hide a player count below `minPlayersToShow` (a drop's `registeredCount`,
+                a winner's `registeredCount`, the live room's counts). False by default
+            minPlayersToShow:
+              type: integer
+              minimum: 0
+              maximum: 1000000
+              description: The smallest player count shown while `launchMode` is true; 50 by default
         minAppBuild:
           type: integer
           minimum: 0
@@ -4864,7 +5011,7 @@ components:
             maxSpendSantim:
               type: integer
               minimum: 1
-              description: "The drop's entry + sum(ladder), as DropDetail's (\"Spent ETB 28 of 168\")"
+              description: "The drop's entry + sum(ladder), as `DropSummary.maxSpendSantim` (\"Spent ETB 28 of 168\")"
             isLeader: { type: boolean, description: "As `MyDropState.isLeader`: never on a CANCELLED drop" }
             nextFeeSantim:
               type: [integer, "null"]
@@ -4964,8 +5111,9 @@ components:
         A drop won, as its result reads it (`GET /drops/{dropId}/result`: the same `code`, `winnerHandle`,
         `winnerBidsUsed`, `winnerSpentSantim`, `winnerPhoneMask` and `closedAt`). `imageSmall` and `imageMedium` are
         sent as null when the catalogue has none, where `Product` and `DropSummary.product` leave them out.
-      required: [dropId, code, productName, image, imageSmall, imageMedium, referencePriceSantim, category, winnerHandle,
-                 winnerPhoneMask, winnerBidsUsed, winnerSpentSantim, closedAt, deliveryPhotoUrl, deliveryStatus]
+      required: [dropId, code, productName, image, imageSmall, imageMedium, referencePriceSantim, category, kind,
+                 registeredCount, entryFeeSantim, winnerHandle, winnerPhoneMask, winnerBidsUsed, winnerSpentSantim,
+                 closedAt, deliveryPhotoUrl, deliveryStatus]
       additionalProperties: false
       properties:
         dropId: { type: string, format: uuid }
@@ -4974,8 +5122,26 @@ components:
         image: { type: string, format: uri, description: The product's main image }
         imageSmall: { type: [string, "null"], format: uri, description: "Null without one: use image" }
         imageMedium: { type: [string, "null"], format: uri, description: "Null without one: use image" }
-        referencePriceSantim: { type: [integer, "null"] }
+        referencePriceSantim:
+          type: [integer, "null"]
+          description: The prize's worth, as `Product.referencePriceSantim` (a kit's whole value)
         category: { $ref: "#/components/schemas/ProductCategory" }
+        kind:
+          $ref: "#/components/schemas/ProductKind"
+          description: A business kit's win says so (B33, 0.13.41); its items are on the drop (`GET /drops/{dropId}`)
+        registeredCount:
+          type: integer
+          minimum: 0
+          description: >-
+            The drop's players: its ACTIVE registrations, as `DropSummary.registeredCount` counts them (B33, 0.13.41;
+            the receipt's "980 players")
+        entryFeeSantim:
+          type: integer
+          minimum: 0
+          description: >-
+            The entry fee the winner paid, which is the drop's entry fee (B33, 0.13.41). With the bid fees the winner
+            paid from the balance it makes `winnerSpentSantim`: the receipt's "ETB 10 entry + 5 bids" reads this and
+            `winnerBidsUsed`
         winnerHandle:
           type: string
           description: >-

@@ -14,8 +14,15 @@ type S = components["schemas"];
 
 /** The list's page size (contract: pages of 20). */
 const PAGE_SIZE = 20;
-/** The mock's cursor: the status it pages and the next offset (opaque to the app; the contract's maxLength 200). */
-const cursorOf = (tab: string, offset: number) => `${tab}:${offset}`;
+/**
+ * The mock's cursor: the status it pages, its `kind` when the page had one (0.13.41: a cursor is tied to its kind), and
+ * the next offset (opaque to the app; the contract's maxLength 200).
+ */
+const cursorOf = (tab: string, kind: string | null, offset: number) =>
+  kind ? `${tab}.${kind}:${offset}` : `${tab}:${offset}`;
+
+/** `kind=product|kit` (0.13.41, B33): which product kind a list keeps; omitted, every drop. */
+const KINDS: Record<"product" | "kit", S["ProductKind"]> = { product: "PRODUCT", kit: "KIT" };
 
 /** Which statuses each Home tab shows (`GET /drops`; 0.5.0: POSTPONED is final, so it is listed with the results). */
 const TABS: Record<"live" | "upcoming" | "results", readonly S["DropStatus"][]> = {
@@ -48,6 +55,9 @@ function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropS
       image: drop.product.image,
       category: drop.product.category,
       referencePriceSantim: drop.product.referencePriceSantim,
+      // 0.13.41 (B33): always sent, `[]` for a PRODUCT.
+      kind: drop.product.kind,
+      items: drop.product.items.map((item) => ({ ...item })),
       ...pick(drop.product, ["imageSmall", "imageMedium"]),
     },
     code: drop.code,
@@ -55,6 +65,8 @@ function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropS
     // 0.13.32 (B25): always sent, the first start of a drop an admin moved, else null.
     postponedFromStartAt: drop.postponedFromStartAt ?? null,
     entryFeeSantim: drop.entryFeeSantim,
+    // 0.13.41 (B33): the drop's own cap, entry + its ladder, as the detail's.
+    maxSpendSantim: drop.maxSpendSantim,
     registeredCount: drop.registeredCount,
     bidCount: drop.bidCount ?? 0,
     winnerHandle: drop.winnerHandle ?? null,
@@ -76,20 +88,29 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
             detail: "status must be live, upcoming or results.",
           });
         }
-        // A cursor is ours and for this status, or the contract's 422 (malformed, or from another status).
+        const kind = info.query.get("kind");
+        if (kind !== null && !Object.hasOwn(KINDS, kind)) {
+          return problemResponse(422, "VALIDATION", { detail: "kind must be product or kit." });
+        }
+        // A cursor is ours and for this status and kind, or the contract's 422 (malformed, from another status, or
+        // from another kind: a page with a kind and one without don't share cursors).
         const cursor = info.query.get("cursor");
         let offset = 0;
         if (cursor !== null) {
-          const match = /^(live|upcoming|results):(\d{1,6})$/.exec(cursor);
-          if (!match || match[1] !== tab) {
+          const match = /^(live|upcoming|results)(?:\.(product|kit))?:(\d{1,6})$/.exec(cursor);
+          if (!match || match[1] !== tab || (match[2] ?? null) !== kind) {
             return problemResponse(422, "VALIDATION", {
-              detail: "cursor is malformed or from another status.",
+              detail: "cursor is malformed or from another status or kind.",
             });
           }
-          offset = Number(match[2]);
+          offset = Number(match[3]);
         }
         const statuses: readonly string[] = TABS[tab];
-        const drops = Object.values(db().drops).filter((drop) => statuses.includes(drop.status));
+        const wanted = kind === null ? null : KINDS[kind as keyof typeof KINDS];
+        const drops = Object.values(db().drops).filter(
+          (drop) =>
+            statuses.includes(drop.status) && (wanted === null || drop.product.kind === wanted),
+        );
         drops.sort((a, b) =>
           tab === "results"
             ? endedAt(db(), b) - endedAt(db(), a)
@@ -99,7 +120,7 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
         const end = offset + PAGE_SIZE;
         return info.response(200).json({
           items: drops.slice(offset, end).map((drop) => summary(db(), drop, signedIn)),
-          nextCursor: end < drops.length ? cursorOf(tab, end) : null,
+          nextCursor: end < drops.length ? cursorOf(tab, kind, end) : null,
         });
       }),
     ),
