@@ -19,6 +19,15 @@
 - **Decisions:** all technical (plan D1–D13); 4409 kept (the owner). Not done: a start for lifecycle-only follows (D3),
   F12h m1.
 
+## Automated gate (lean, before review)
+| Check | Result | Command |
+|---|---|---|
+| typecheck, lint, unit (2,347 miniapp, 289 live, all 30 tasks), golden, i18n, contract types | PASS (Prettier fixed in `cafa810c`) | `pnpm check` |
+| static export (live build) | PASS | `pnpm build` |
+| size-limit | PASS: `/drop` 289.73 (main 289.42, +0.31), `/drop/live` 288.77 (main 289.63, −0.86), `/` 286.75 (main 286.45, +0.30), `/me` 287.18, `/drop/wait` 286.59 | `pnpm size` |
+| AC2 e2e | PASS (both) | `playwright test --project=static e2e/socket-lifetime.spec.ts` |
+| area e2e | PASS: 183 passed, 1 flaky (`live-room` `live-joined-toast-en`: passed on retry; alone 12/12 with `--repeat-each 6 --retries 0`) | `playwright test --project=static` connection-room, live-socket, live-room, api-calls-live, wait-room, drops, home |
+
 ## Tests proven
 Each new test was run against the behaviour broken once (the old code or a one-line break), seen failing, then restored.
 
