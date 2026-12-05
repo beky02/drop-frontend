@@ -103,3 +103,20 @@ drop-backend serves, (3) what ships on today's contract and what waits for a bac
   - a mask is never copied into anything cached or shared;
   - the "max ETB 168 for every drop" claim isn't true (admin sets each drop's terms), so general lines read
     `defaultDrop` and the honesty line's wording goes to the owner.
+
+## Requirements sent for polls (F81) and Telegram (F82) (5 Dec 2026)
+drop-backend writes the specs from BACKEND §3.3 and §7.3 plus these notes. There are no separate contract requests.
+- **Polls:**
+  - a token-less, shared read of the open poll (cached 30–60 s, read with Home's lists, no socket event);
+  - labels in one language;
+  - the voter's choice in `/me` (e.g. `openPollChoice`), not a new private read;
+  - `POST` the vote with an Idempotency-Key, answering with the updated poll and the choice;
+  - errors: 409 for a second vote, 410 after the end, 401 for a guest;
+  - percentages add to 100.
+- **Telegram:**
+  - start returns the deep link and a secret `statusToken` (the nonce in the link alone never fetches a session);
+  - the status is pending, confirmed, expired or rejected (with a reason);
+  - "confirmed" carries `/auth/otp/verify`'s answer (a session, or a `signupToken` for the usual sign-up);
+  - the app polls every 2 s up to `expiresAt`;
+  - it's shown only outside telebirr.
+  - The rejection copy goes to the owner.
