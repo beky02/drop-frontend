@@ -64,3 +64,11 @@ drop-backend serves, (3) what ships on today's contract and what waits for a bac
 - **Q6:** the launch-mode keys in `/config`.
 - **Q7:** voice OTP.
 - **Q8:** Telegram login.
+
+## The owner's answers (5 Dec 2026)
+- **Starter:** parked.
+- **Vote:** yes (Q4 is needed).
+- **Card bell for drops not joined:** no (Q5 dropped).
+- **Telegram:** yes (Q8 is needed).
+- **Voice code:** removed (Q7 dropped).
+- **One account per phone number:** yes.

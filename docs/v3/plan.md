@@ -25,11 +25,11 @@ What each part reads, and what's new: [`docs/tasks/F77/v3-map.md`](../tasks/F77/
   backend task syncs:
   - kits;
   - polls;
-  - the card bell for drops you haven't joined;
   - launch mode;
   - a guest's live clock;
-  - Telegram;
-  - the voice code.
+  - Telegram.
+
+  The card bell for drops you haven't joined and the voice code are out (the owner, 5 Dec 2026).
 - **Amounts in copy:** lines about every drop read `/config` `defaultDrop`. Cards read the drop's own terms.
 - **Copy:** from `strings/*.json`, pasted literally (Amharic never retyped), into `packages/i18n` in both languages.
 - **The V2 pages that V3 links to stay as they are.** That covers `/drops`, the drop detail, the join sheet, the room,
@@ -45,16 +45,24 @@ What each part reads, and what's new: [`docs/tasks/F77/v3-map.md`](../tasks/F77/
 | [F78](../tasks/F78/spec.md) | The hero slides on the guest Home | A | F77 | Q1 and Q2 widen it later |
 | [F79](../tasks/F79/spec.md) | The sign-in sheet (phone and code, new player), replacing `/welcome`, `/login`, `/login/code` and `/signup` | B | — | none |
 | F80 | The signed-in Home's top: greeting, Next up, Get started, Your drops | A or B | F77; the owner's starter call | none |
-| later | Kits row and big cards (Q3), polls (Q4), the card bell (Q5), launch mode (Q6), a guest's live clock (Q1), Telegram (Q8) | — | drop-backend tasks | yes |
+| F81 | The vote: "You pick the next prize" on both Homes (the owner: yes) | A or B | F77; drop-backend's polls (Q4) | yes |
+| F82 | Continue with Telegram in the sign-in sheet (the owner: yes) | B | F79; drop-backend's Telegram login (Q8) | yes |
+| later | Kits row and big cards (Q3), launch mode (Q6), a guest's live clock (Q1) | — | drop-backend tasks | yes |
 
 **F76** (the socket's lifetime) runs in lane B after F79. It owns `live-slots.tsx`, which F77 only reads. Lane A runs
 F77 → F78 → F80.
 
-## Owner calls (asked 5 Dec 2026)
-1. The starter drop: O2 said "no starter drop", and V3 brings it back.
-2. Sign-in methods: Telegram and the voice code.
-3. The default language: ADR-F08 says English, and V3 says Amharic.
-4. The lines that promise "max ETB 168" for every drop, when admin can set other terms per drop.
-
-V3-1 to V3-6 take the handoff's suggested defaults unless the owner says otherwise. Analytics (FRONTEND §10) waits:
-the app has no analytics pipeline.
+## Owner calls (answered 5 Dec 2026)
+- **Starter drop:** none for now, it stays parked (O2 holds). Next up never shows `starter`; Get started has 2 steps.
+- **Vote:** yes. Polls need a drop-backend task (Q4), then F81.
+- **Card bell for drops you haven't joined:** not wanted. No bell on the Home's cards; Q5 dropped.
+- **Telegram sign-in:** yes. It needs a drop-backend task (Q8: the bot, the contact check), then F82 adds it to F79's sheet.
+- **"Call me with the code" (voice):** removed. Q7 dropped.
+- **One account per phone number (V3-6):** yes, whatever the method.
+- **Not answered; the PM's defaults until the owner says otherwise:**
+  - the default language stays English (ADR-F08);
+  - the "every drop" money lines read `/config` `defaultDrop`;
+  - V3-1 to V3-5 take the handoff's suggested defaults.
+- **Guest live clock (Q1):** the owner asked what it means; it's explained to them. Until drop-backend answers, a guest's
+  live card shows LIVE and the count without a clock.
+- Analytics (FRONTEND §10) waits: the app has no analytics pipeline.
