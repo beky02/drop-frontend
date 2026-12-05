@@ -90,6 +90,8 @@ Files outside `owns:` (the e2e that walks the old Home; for the PM, lane B's F79
 - `e2e/back.spec.ts`: Home → story → Close walks as a guest (the story's link is the guest's links row now).
 - `e2e/live-demo.spec.ts`: the one list ("Starting soon") and "They tapped last".
 - `e2e/live-backend.smoke.ts`: "They tapped last" and the first-winners card.
+- `e2e/legal.spec.ts` (F79's): the sheet's Terms and Privacy looked up inside the sheet (the guest Home's footer has its
+  own).
 
 ## Design
 - **Data:**

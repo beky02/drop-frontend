@@ -1,7 +1,7 @@
 ---
 id: F77
 title: "V3 Home, part 1: the foundations, the Home's drop cards (short, row, live, small) with their counters and states, the guest Home's body, Starting soon, and the new winner cards"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: []
 frames: ["V3 Guest home (hero slides)", "V3 Home (Next up outbid)", "V3 Home · first visit"]

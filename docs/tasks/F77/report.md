@@ -27,11 +27,14 @@
 | check | result | command |
 |---|---|---|
 | unit (home, shell, ui, i18n) | PASS | `pnpm vitest run …` |
-| `pnpm check` | (filled at the end) | `pnpm check` |
+| `pnpm check` | PASS (run 4) | `pnpm check` |
 | build | PASS | `pnpm build` |
-| size-limit | PASS: `/` **284.58** (main 288.83), `/drop` 289.56 (289.60), `/drop/live` 289.79 (289.82); `/drop/wait` 285.17 (+0.69), `/drop/result` 282.66 (+0.67), `/drop/bids` 278.81 (+0.65): they carry the whole `home` namespace | `pnpm size` |
-| area e2e | (filled below) | `playwright test --project=static e2e/home.spec.ts …` |
+| size-limit | PASS before F79: `/` **284.58** (main 288.83), `/drop` 289.56 (289.60), `/drop/live` 289.79 (289.82); `/drop/wait` 285.17 (+0.69), `/drop/result` 282.66 (+0.67), `/drop/bids` 278.81 (+0.65): they carry the whole `home` namespace. With F79 in (run 4): `/` **285.73** (F79's main 289.32), `/drop` 289.37, `/drop/live` 289.59, `/drop/wait` 284.97, `/me` 286.82 | `pnpm size` |
+| area e2e | PASS (home, shell, acceptance, api-calls, back, connection-screens, auth) after the fixes in the table below | `playwright test --project=static …` |
 | final `pnpm verify`, attempt 1 (21883e8b + docs, main 8884a914 in) | FAIL in `pnpm check`: 192 unit tests in 13 files outside F77's area (topup kept-order, room, drop-detail, room-bid, join, share, practice…), timeouts and screens not yet drawn. It ran beside lane B's F79 smoke (load average 25–28). drop-detail alone: 65/65. Re-run on the combined branch once F79 is in main | `pnpm verify` |
+| final `pnpm verify`, run 2 (main 2f032193 with F79 merged in, e53f7315) | FAIL in `pnpm check`: one unit test, `me-refetch.test.tsx` "reads it again on a return…" (2 reads, not 1: timing under the full suite; it renders a probe, not Home). Alone: 3/3 passes | `pnpm verify` |
+| final `pnpm verify`, run 3 | FAIL in `pnpm check`'s key check: `home.result` read by no code (with F79 in). Removed (05d3f5c1) | `pnpm verify` |
+| final `pnpm verify`, run 4 (05d3f5c1) | check PASS (unit mini-app 2,269, api 1,759, ui 507, live 268…), build PASS, size PASS, e2e live **106 passed**, static **1,039 passed, 2 failed**: F79's `legal.spec.ts` "on the sign-in sheet" (en, am) found two "Terms" links, the sheet's and the guest Home's new footer (strict mode). Fixed by scoping the lookup to the sheet; `legal.spec.ts` alone: **18 passed**. The dev project (not reached by the chain) alone: **2 passed**. No fifth full run (the PM: the owner's "less testing") | `pnpm verify`; `playwright test --project=static e2e/legal.spec.ts`; `E2E_DEV=1 playwright test --project=dev` |
 
 ## Acceptance criteria
 | AC | status | evidence |
