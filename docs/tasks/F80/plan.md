@@ -45,8 +45,8 @@ None needs the owner except the copy in D10. Assumptions and calls (the PM decid
 - **D9 Greeting counts:** live = the live list's drops still to play; "you're in" = the active rows still to play. Both
   > 0 → "N drop(s) live · you're in N more"; one of them → its part alone; none → no line.
 - **D10 New copy (drafts, to the PM for the owner):** "Good morning, {handle}", "Good afternoon, {handle}" (en, am);
-  the plural "drops are live" (am plural); the "you're in N" part alone. Built with the drafts marked in
-  `report.md`; the owner's words replace them in one JSON edit.
+  the plural "drops are live" (am plural); the "you're in N" part alone. **Approved as drafted** by the owner (via
+  the PM, 5 Dec 2026), en and am exactly as sent; the JSON checked against the sent lines character by character.
 - **D11 Your drops** = F77's small cards: picture, "Tonight · 8:00 PM", name, "✓ You're in"; a running drop's date line
   is "Live now" (`home.liveNow`) in red. The V2 state lines go (Next up carries outbid and leading): `home.mOut` and
   `home.mOutbid` are removed (no code reads them; `rowState` keeps its keys as identifiers for My drops).

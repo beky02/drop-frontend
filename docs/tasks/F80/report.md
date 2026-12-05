@@ -14,12 +14,13 @@
 - **Your drops** (`your-drops.tsx`, `small-card.tsx`): F77's small cards. A running drop shows "Live now". The cards
   follow nothing now.
 - **Copy:** `home` messages. The handoff's lines are pasted with placeholders. V2 lines are copied where the same words
-  exist. Four new lines are drafts for the owner (plan D10).
+  exist. The four new lines (plan D10) were approved by the owner as drafted.
 - **Where the risk is:**
   - live: `you` over the row, plus the follower's done flag (overdue, ended, a list's ended row);
   - money: Bid back's fee and the spend line, all from the server;
   - the size gate.
-- **Decisions:** plan D1–D17 (auto-approved, chain and lane mode). Only D10 (new copy) waits for the owner.
+- **Decisions:** plan D1–D17 (auto-approved, chain and lane mode). D10's new copy: the owner's "Approve as drafted"
+  (via the PM, 5 Dec 2026).
 - **Not done:** the hero (F78), the starter, kits (F83), the vote (F81), analytics.
 - **Files outside `owns`:** `small-card.tsx`, `e2e/home.spec.ts`, `home-screen.test.tsx`.
 
@@ -90,7 +91,8 @@ Each was broken once (the test failed), then restored.
 - Async tests: each waits on its data. The fake-live tests advance the timers after each push.
 - Static export: no route or config change.
 - Boundaries and privacy: handles only, never a mask.
-- Copy: in both languages through `home`. The four drafts are flagged (D10).
+- Copy: in both languages through `home`. D10's four lines were approved as drafted; the stored Amharic was compared
+  with the sent lines character by character (all four equal).
 - Screens: every state in am and en.
 - Docs: the plan's file list matches, plus `home-screen.test.tsx` (one assertion scoped to Starting soon).
 
@@ -103,10 +105,13 @@ Each was broken once (the test failed), then restored.
 - "Don't show on Home" is under Get started (D12).
 - The claim card shows a trophy in place of the prize's picture (D5).
 
+## Owner decisions
+- D10, the four new copy lines (`greetMorning`, `greetAfternoon`, `greetSub`/`greetLive` plurals, `greetMine`), en and
+  am: **"Approve as drafted"** (the owner, via the PM, 5 Dec 2026).
+
 ## Contract requests
 None. There are no new reads.
 
 ## Follow-ups
-- The owner's words for D10's four draft lines. They're one JSON edit in `packages/i18n/src/messages/home/{en,am}.json`.
 - `home-ui.ts`'s `checklistFolded` is unused since V3's card has no fold. The store can go with its test lines.
 - The kit's `MiniDropCard` is no longer used by Home (My drops doesn't use it either). Remove it if nothing else does.
