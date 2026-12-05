@@ -60,8 +60,8 @@
 (after the review pass)
 
 ## Gaps
-- A guest's counters run on the phone's clock (plan D10's open point): the contract forbids an offset from a shared
-  anonymous answer; drop-backend is asked which answer a guest may use.
+- A guest's counters run on the phone's clock (plan D10's open point): contract 0.13.38 forbids an offset from a shared
+  anonymous answer. 0.13.41 allows the token-less `/drops` or `/winners` answer's X-Server-Time: F83, once it syncs.
 - The ended state ("Drop ended · result coming") and the turn to live at 0 are unit-tested; no screenshot (the mock's
   clock doesn't reach a deadline during a screens run).
 - A guest's language choice is local (no session): it isn't saved anywhere but the device (as A1's toggle).

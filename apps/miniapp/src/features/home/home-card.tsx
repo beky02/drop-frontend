@@ -434,10 +434,10 @@ function RowCard({
         </Stage>
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 id={nameId} className="truncate text-v2-body font-bold text-text">
-            {/* The stretched link; its own box 14 px above and below (no change to the line), a 48 px target too. */}
+            {/* The stretched link; its own box 16 px above and below (no change to the line), a 48 px target too. */}
             <ShellLink
               href={detailHref(drop) ?? "/drops/"}
-              className="rounded-xs py-3.5 focus-ring after:absolute after:inset-0"
+              className="rounded-xs py-4 focus-ring after:absolute after:inset-0"
             >
               {drop.product.name}
             </ShellLink>

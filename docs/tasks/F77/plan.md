@@ -47,8 +47,9 @@ Decisions inside V3's rules (`docs/v3/plan.md`; recorded for the PM):
   StartCountdown.
   - **Open point: guest offset, phone clock until drop-backend names an allowed source.** The PM's note (5 Dec) asked for
     X-Server-Time, but the contract forbids an offset from `/config` or a shared anonymous answer, which is every read a
-    guest's Home makes. The PM chose the contract; drop-backend is asked which answer a guest may use (a one-line
-    follow-up).
+    guest's Home makes. The PM chose the contract. drop-backend's answer: 0.13.41 rewords the rule (a token-less shared
+    answer may be used, never `/config`); the switch to the `/drops` or `/winners` answer's X-Server-Time is F83, once
+    0.13.41 syncs.
   - **No LIVE from a clock alone** (the PM, 5 Dec): at 0 a signed-in card follows its drop and shows LIVE (and its
     button the socket's status) once the socket says it runs ("starting", the upcoming pill and line, until then). A
     guest's card stays upcoming until its row's status says LIVE.

@@ -257,7 +257,8 @@ for (const locale of LOCALES) {
         .filter({ hasText: tail })
         .first();
       await expect(moved).toBeVisible({ timeout: 15_000 });
-      await moved.scrollIntoViewIfNeeded();
+      // Centred: scrolled only to its top, Your drops' See all sat under the sticky header (axe's target-size).
+      await moved.evaluate((card) => card.scrollIntoView({ block: "center" }));
       await settled(page, locale);
       await checkScreen(page, testInfo, { name: "home-moved", locale });
     });
