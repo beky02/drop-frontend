@@ -356,6 +356,7 @@ test("F77 AC4: a guest's Join → sign-in → back to that drop's join sheet", a
   await page.getByRole("link", { name: copy.auth.phone }).click();
   await page.getByRole("textbox", { name: copy.auth.phLabel }).fill("912345142");
   await page.getByRole("button", { name: copy.auth.send }).click();
+  await expect(page).toHaveURL(/\/login\/code\/\?next=/);
   await page.getByRole("textbox").fill("123456");
   await expect(page).toHaveURL(/\/drop\/\?code=DR-[0-9A-Z]{5}&sheet=join$/);
   await expect(page.getByRole("dialog", { name: "Join this drop" })).toBeVisible();

@@ -230,7 +230,8 @@ test.describe("the call budget per journey (F57)", () => {
     await bridgeIs(page, "outside");
     await fakeLive(request, scopeFor(testInfo)).reset();
     await page.goto("/");
-    await expect(nav(page, copy.common.navHome)).toBeVisible();
+    // V3's guest Home: its own header with Sign in, no bottom nav (F77 D6).
+    await expect(page.getByRole("link", { name: copy.home.signIn })).toBeVisible();
     await settle(page);
     withinBudget("a-cold-home-signed-out", await countsSince(page, 0));
   });

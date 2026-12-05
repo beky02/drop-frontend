@@ -22,7 +22,7 @@ export function HomeFooter() {
           <li key={key}>
             <ShellLink
               href={href}
-              className="inline-flex min-h-tap-min items-center rounded-xs text-body-s font-bold text-link focus-ring"
+              className="inline-flex min-h-tap-min min-w-tap-min items-center justify-center rounded-xs text-body-s font-bold text-link focus-ring"
             >
               {t(key)}
             </ShellLink>

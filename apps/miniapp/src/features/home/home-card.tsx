@@ -9,8 +9,10 @@
 // - ended (LIVE past its deadline, before `closed`): "Drop ended · result coming", no button; an end from the socket or
 //   the cache takes the card out (F75b), as settled and cancelled drops leave the list;
 // - guest: soft buttons that go to sign-in and back to that drop's join, and no clock on a live card (no ticket, B21a).
-// The counter runs on the shared ticker with the live slots' server offset; at 0 an upcoming card turns into its live
-// version, and its button follows the socket's status once it speaks (the server is right; until then the list's).
+// The counter runs on the shared ticker with the live slots' server offset (a guest has no socket: the phone's clock, plan
+// D10). No card says LIVE from a clock alone: at 0 a signed-in card follows its drop and shows LIVE, and its button the
+// socket's status, once the socket says the drop runs ("starting" until then); a guest's card stays upcoming until its
+// row's status says LIVE (the PM, 5 Dec 2026).
 // Amounts come from the drop (rule 7). No bell (Q5), no launch mode (Q6).
 import { queryKeys, type Schemas } from "@drop/api";
 import { formatCountdown, remainingMs as remainingTo } from "@drop/core-ts";
@@ -55,11 +57,14 @@ type CardProps = {
   listSettled?: boolean;
 };
 
-/** A drop's card on Home: live (or an upcoming one whose counter reached 0), else upcoming. */
+/**
+ * A drop's card on Home: live by its row's status, or, signed in, an upcoming one whose counter reached 0 (it follows the
+ * drop to hear whether it runs); else upcoming. A guest has no socket to hear it from: the row's status alone.
+ */
 export function HomeCard({ drop, shape, guest, priority = false, listSettled = true }: CardProps) {
   const [started, setStarted] = useState(false);
   const start = useCallback(() => setStarted(true), []);
-  return isRunning(drop) || started ? (
+  return isRunning(drop) || (started && !guest) ? (
     <LiveCard
       drop={drop}
       shape={shape}
@@ -205,6 +210,8 @@ function LiveCard({
   listSettled,
 }: CardProps & { priority: boolean; listSettled: boolean }) {
   const home = useT("home");
+  const card = useT("dropCard");
+  const when = useWhen(drop);
   const endedInCache = useEndedInCache(drop.id);
   // An end seen once (the socket's event or ended status, or the drop's own cache) is kept: a drop never un-ends, and
   // the card stays gone (F75b, as V2's card).
@@ -223,23 +230,34 @@ function LiveCard({
   const clock = useCardClock(drop.id, live, followed);
   // The button follows the socket's status once it speaks (a card that turned live at 0 included); the list's before.
   const action = useAction(live.status === null ? drop : { ...drop, status: live.status }, guest);
+  // Running by the server's word: the row's status, or the socket's for a card that reached its start (never the clock).
+  const running = isRunning(drop) || (live.status !== null && isRunning({ status: live.status }));
   if (ended) return null;
   // LIVE past its deadline, before `closed`: the result is coming (the contract's DropStatus), no button.
-  const resultComing = followed && !clock.stale && clock.remainingMs === 0;
+  const resultComing = running && followed && !clock.stale && clock.remainingMs === 0;
+  const state = !running
+    ? "starting"
+    : resultComing
+      ? "ended"
+      : drop.isRegistered
+        ? "live-joined"
+        : "live";
+  const pill = <StatusPill kind={running ? "live" : "upcoming"} />;
+  const count = live.lobby?.registeredCount ?? drop.registeredCount;
+  // "1,284 bidding · Live now" once it runs; before the server says so, the upcoming line ("2,140 players · Today, …").
   const players = (
-    <Players>
-      {home("bidding", { count: live.lobby?.registeredCount ?? drop.registeredCount })}
-    </Players>
+    <Players>{running ? home("bidding", { count }) : card("players", { count })}</Players>
   );
+  const status = running ? home("liveNow") : when;
   const ending = resultComing ? <EndedLine /> : null;
   const timeText = clock.remainingMs === null ? NO_TIME : formatCountdown(clock.remainingMs);
   return shape === "short" ? (
     <ShortCard
       drop={drop}
-      state={resultComing ? "ended" : drop.isRegistered ? "live-joined" : "live"}
+      state={state}
       priority={priority}
       refFor={ref}
-      pill={<StatusPill kind="live" />}
+      pill={pill}
       corner={drop.isRegistered ? <JoinedTag /> : null}
       // A guest has no ticket, so no clock (D9): the pill and the count, never a made-up time.
       bar={guest ? null : <LiveBar time={timeText} phase={clock.phase} stale={clock.stale} />}
@@ -247,7 +265,7 @@ function LiveCard({
         <>
           {players}
           <span aria-hidden="true">·</span>
-          <span>{home("liveNow")}</span>
+          <span className="min-w-0">{status}</span>
         </>
       }
       action={ending ? null : action}
@@ -256,14 +274,14 @@ function LiveCard({
   ) : (
     <RowCard
       drop={drop}
-      state={resultComing ? "ended" : drop.isRegistered ? "live-joined" : "live"}
+      state={state}
       priority={priority}
       refFor={ref}
-      tag={<StatusPill kind="live" />}
+      tag={pill}
       lines={
         <>
           {players}
-          <span className="block">{home("liveNow")}</span>
+          <span className="block">{status}</span>
         </>
       }
       bottom={
@@ -416,9 +434,10 @@ function RowCard({
         </Stage>
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 id={nameId} className="truncate text-v2-body font-bold text-text">
+            {/* The stretched link; its own box 14 px above and below (no change to the line), a 48 px target too. */}
             <ShellLink
               href={detailHref(drop) ?? "/drops/"}
-              className="rounded-xs focus-ring after:absolute after:inset-0"
+              className="rounded-xs py-3.5 focus-ring after:absolute after:inset-0"
             >
               {drop.product.name}
             </ShellLink>

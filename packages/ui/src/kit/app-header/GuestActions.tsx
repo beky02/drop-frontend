@@ -41,7 +41,10 @@ export function GuestActions({ guest, Link = PlainLink }: { guest: GuestHeader; 
       >
         <span className="flex h-10 items-center gap-s-2 rounded-pill bg-white px-s-5 text-body-s font-bold text-indigo inset-shadow-ring-1">
           <GlobeIcon />
-          <span lang={guest.languageShortLang}>{guest.languageShort}</span>
+          {/* Its own text style, so an Amharic short name takes Amharic's line-height (rule 8). */}
+          <span lang={guest.languageShortLang} className="text-body-s">
+            {guest.languageShort}
+          </span>
         </span>
       </button>
       <Link

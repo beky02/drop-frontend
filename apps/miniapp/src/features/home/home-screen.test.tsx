@@ -505,7 +505,10 @@ describe("Home cards (V3, F77)", () => {
     expect(lg.querySelector("[role='timer']")).toHaveAccessibleName("1 days 2 hrs 30 min");
   });
 
-  it("at 0 an upcoming card turns into its live version", async () => {
+  it("at 0 a signed-in card follows its drop and shows LIVE once the socket says it runs", async () => {
+    serve(fake, FIXTURE_IDS.lgTv, [
+      liveStory({ dropId: FIXTURE_IDS.lgTv, startedAtMs: fake.serverNow() + 3000 }).lobby(1, 0),
+    ]);
     await openHome((mock) => {
       noLiveDrops(mock);
       notJoined(mock);
@@ -514,7 +517,34 @@ describe("Home cards (V3, F77)", () => {
     const lg = () => cardsIn(/Starting soon/).find((card) => card.textContent?.includes("LG"))!;
     expect(lg().getAttribute("data-card")).toMatch(/^upcoming/);
     await run(3500);
-    expect(lg().getAttribute("data-card")).toMatch(/^live/);
+    expect(lg()).toHaveAttribute("data-card", "live");
     expect(lg().querySelector("[data-status='live']")).not.toBeNull();
+    expect(within(lg()).getAllByRole("link").map(label)).toContain("Join live · ETB 10");
+  });
+
+  it("at 0 with the socket silent: no LIVE from the clock alone ('starting', the upcoming pill and line)", async () => {
+    await openHome((mock) => {
+      noLiveDrops(mock);
+      notJoined(mock);
+      mock.db.drops[FIXTURE_IDS.lgTv]!.startAt = new Date(Date.now() + 3000).toISOString();
+    });
+    const lg = () => cardsIn(/Starting soon/).find((card) => card.textContent?.includes("LG"))!;
+    await run(3500);
+    expect(lg()).toHaveAttribute("data-card", "starting");
+    expect(lg().querySelector("[data-status='live']")).toBeNull();
+    expect(lg().querySelector("[data-status='upcoming']")).not.toBeNull();
+    expect(lg()).not.toHaveTextContent("Live now");
+  });
+
+  it("at 0 a guest's card stays upcoming until its row says LIVE (no socket to hear it from)", async () => {
+    await openHome((mock) => {
+      noLiveDrops(mock);
+      mock.db.drops[FIXTURE_IDS.lgTv]!.startAt = new Date(Date.now() + 3000).toISOString();
+    }, asGuest);
+    const lg = () =>
+      cardsIn(/Live & coming up/).find((card) => card.textContent?.includes("LG"))!;
+    await run(3500);
+    expect(lg()).toHaveAttribute("data-card", "upcoming");
+    expect(lg().querySelector("[data-status='live']")).toBeNull();
   });
 });

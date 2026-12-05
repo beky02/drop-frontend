@@ -28,10 +28,12 @@ Decisions inside V3's rules (`docs/v3/plan.md`; recorded for the PM):
 - **D5, the hero slot:** F77 renders the guest Home as the handoff's "0 slides" case: the hero is hidden and the button
   row stays (FRONTEND §3.1). `HeroSlot` is the one place F78 fills. It sits between the header and Sign up free, so
   nothing below moves when the slides come.
-- **D6, no bottom nav for a guest on Home:** the guest board has none (FRONTEND §2 lists none; §4 lists it for signed in
-  only). The footer and "See all" links lead on. The bottom nav stays on Home for a signed-in player, and on every other
-  tab for everyone. While the session is still starting, the shell shows today's plain header and nav. The guest look
-  comes only once the session is settled as anonymous (no flash for a signed-in player).
+- **D6, no bottom nav for a guest on Home, and Home draws the guest header:** the guest board has no nav (FRONTEND §2
+  lists none; §4 lists it for signed in only). The footer and "See all" links lead on. The bottom nav stays on Home for a
+  signed-in player, and on every other tab for everyone. While the session is still starting, the shell shows today's
+  plain header and nav. The guest look comes only once the session is settled as anonymous (no flash for a signed-in
+  player). Then the shell draws no header and Home draws the guest's own (the shell's AppHeader with the kit's
+  GuestActions), so no other route's first load carries it (the 290 kB gate).
 - **D7, the final card without the sign-in methods:** `finalSub` ("…with telebirr, Telegram or your number…") and the "One
   tap · telebirr or Telegram" feature promise sign-ins that phase 1 doesn't offer (`flags.telebirrLogin` off; Telegram is
   Q8, the owner's call). The card keeps the tag, the headline, "No password" and "Nothing hidden", the live pill and Sign
@@ -41,10 +43,15 @@ Decisions inside V3's rules (`docs/v3/plan.md`; recorded for the PM):
 - **D9, a guest's live card:** no ticket for a guest (B21a), so no clock bar. The card shows the LIVE pill and "N bidding ·
   Live now" (Q1). It never shows "–:––" pretending to be a clock.
 - **D10, the counter (§5.4):** 3 boxes, days·hrs·min from 1 day out, else hrs·min·sec, two digits each. Built from core-ts
-  `remainingMs` and `countdownParts` with the live slots' server offset, the shared ticker, the same as V2's StartCountdown.
-  A guest has no offset (no socket), so the phone's clock is used, as today. At 0 an upcoming card turns into its live
-  version and follows the drop through a slot. Its button follows the socket's status once it speaks (server truth).
-  Until then it keeps the list's.
+  `remainingMs` and `countdownParts` with the live slots' server offset (the pong's) on the shared ticker, as V2's
+  StartCountdown.
+  - **Open point: guest offset, phone clock until drop-backend names an allowed source.** The PM's note (5 Dec) asked for
+    X-Server-Time, but the contract forbids an offset from `/config` or a shared anonymous answer, which is every read a
+    guest's Home makes. The PM chose the contract; drop-backend is asked which answer a guest may use (a one-line
+    follow-up).
+  - **No LIVE from a clock alone** (the PM, 5 Dec): at 0 a signed-in card follows its drop and shows LIVE (and its
+    button the socket's status) once the socket says it runs ("starting", the upcoming pill and line, until then). A
+    guest's card stays upcoming until its row's status says LIVE.
 - **D11, ended (§5.5):** a live drop past its deadline before `closed` ("LIVE past deadlineAt = result coming", the
   contract's DropStatus) shows "Drop ended · result coming" (V2 `home.mEnded`) with no button. An end from the socket or
   the cache (AWARDED, NO_WINNER, CANCELLED) takes the card out, as today (F75b: settled and cancelled leave the list).
@@ -65,9 +72,17 @@ Decisions inside V3's rules (`docs/v3/plan.md`; recorded for the PM):
 - **D17, "1 drop live now" with more drops:** the English plural ("2 drops live now") is the same line's ICU plural. Amharic
   keeps one form, as its noun does after a number. Flagged for the PM.
 
-Files outside `owns:` (for the PM):
-- `packages/i18n/src/format.ts`: a `useDayWord` helper beside `useDateLine` (the row tile's day tag, D4). Lane B's F79
-  doesn't touch it.
+- **D18, the 290 kB gate** (measured against main e74d9f05: `/` 288.83, `/drop` 289.60, `/drop/live` 289.82 kB):
+  - only Home loads Home's code: the guest header, the new icons (`home/icons.tsx`) and the day word (`home/day-word.ts`).
+    The kit's shared icons module and kit Button are unchanged; the cards' buttons are Home's own links;
+  - the glow and the headline marker are inline styles over the V3 tokens, not utilities in the stylesheet every route
+    loads;
+  - Get started (first visit only) and the guest's final card and footer (below the cards and winners) are their own
+    chunks. A lazy chunk that shares a module with another route's first load splits that route's chunks (tried with the
+    winners: the avatar and mask pushed the live room over), so only those two go lazy;
+  - the winner card's photo is the kit's Photo: `next/image`, with the export's unoptimized images, only added code.
+
+No file outside `owns:`.
 
 ## Design
 - **Data:**
@@ -84,13 +99,12 @@ Files outside `owns:` (for the PM):
   - The short and row layouts share the parts (stage, pills, counter, players line).
   - `SmallCard` (Your drops) is built for F80 and not placed yet.
 - **packages/ui:**
-  - tokens: `--c-mint-soft`, `--c-mint-soft-line`, `--ring-soft`, `--e-card-v3`, `--r-card-v3`, `--glow-mint`;
-  - utilities: `glow-mint`, `hl-mint`;
-  - Button variant `soft`;
-  - kit `CounterBoxes` (the 3 boxes);
-  - AppHeader's guest look: a language chip and a Sign in pill, passed in by the shell.
-- **The shell:** a settled guest on Home gets the guest header (language chip → `useChangeLocale`, local for a guest; Sign
-  in → `/welcome/`) and no bottom nav (D6).
+  - tokens: `--c-mint-soft`, `--c-mint-soft-line`, `--ring-soft`, `--e-card-v3`, `--r-card-v3`, `--glow-mint` (utilities
+    `bg-mint-soft`, `inset-shadow-ring-soft`, `shadow-card-v3`, `rounded-v3-card`);
+  - kit `CounterBoxes` (the 3 boxes) and `GuestActions` (the language chip and the Sign in pill);
+  - AppHeader's `actions` slot; `lineIcon` exported for a feature's own icons.
+- **The shell:** for a settled guest on Home, no header and no bottom nav (D6); Home draws the guest header (language
+  chip → `useChangeLocale`, local for a guest; Sign in → `/welcome/`).
 - **Amounts:** each card's from its drop's `entryFeeSantim` (`formatEtb`), the tick's from `defaultDrop.maxSpendSantim`,
   the winner's from `winnerSpentSantim` and `referencePriceSantim`. No literal.
 - **i18n (home namespace, both languages, Amharic pasted from `strings/am.json` by script):**
@@ -119,35 +133,37 @@ Files outside `owns:` (for the PM):
 The ended and live-joined states are unit-tested (the mock's clock doesn't reach a deadline in a screenshot run).
 
 ## Files
-- `packages/ui/tokens.css`, `styles.css`, `src/tokens.test.ts`: the V3 tokens and utilities.
-- `packages/ui/src/kit/button/Button.tsx` (+ test): the `soft` variant.
+- `packages/ui/tokens.css`, `styles.css`, `src/tokens.test.ts`, `src/contrast.test.ts`: the V3 tokens.
 - `packages/ui/src/kit/counter-boxes/CounterBoxes.tsx` (+ test), `kit/index.ts`: the 3-box counter.
-- `packages/ui/src/kit/app-header/AppHeader.tsx` (+ test): the guest chip and Sign in pill.
-- `packages/i18n/src/format.ts`: `useDayWord` (D4).
+- `packages/ui/src/kit/app-header/AppHeader.tsx` (+ test), `GuestActions.tsx`: the `actions` slot, the guest's chip and
+  Sign in pill.
+- `packages/ui/src/kit/icons.tsx`: `lineIcon` exported (the helper, unchanged).
 - `packages/i18n/src/messages/home/en.json`, `am.json`: the V3 keys.
-- `apps/miniapp/src/shell/app-shell.tsx` (+ test): the guest header on Home and no nav (D6).
+- `apps/miniapp/src/shell/app-shell.tsx` (+ test): no header and no nav for a guest on Home (D6).
 - `apps/miniapp/src/features/home/`:
-  - `home-screen.tsx`: guest vs signed in;
+  - `home-screen.tsx`: guest vs signed in; `signed-in-home.tsx`; `shows-get-started.ts` (Get started's lazy split);
   - `drop-list.tsx`: the list rules;
-  - `home-card.tsx`, `card-parts.tsx`: the cards;
+  - `home-card.tsx`, `card-parts.tsx`, `day-word.ts`, `icons.tsx`: the cards;
   - `small-card.tsx`: built for F80;
-  - `guest-home.tsx`, `final-card.tsx`, `home-footer.tsx`: the guest body;
+  - `guest-header.tsx`, `guest-home.tsx`, `guest-lower.tsx`, `guest-lower-lazy.tsx`, `final-card.tsx`,
+    `home-footer.tsx`: the guest Home;
   - `sign-in-href.ts`;
   - `winner-card.tsx`, `winners-strip.tsx`: V3 look and the no-winners card;
   - the tests;
   - remove `stories-row.tsx`.
-- `e2e/home.spec.ts`: the V3 states, AC3 (the reads) and AC4 (guest Join).
+- `e2e/home.spec.ts`: the V3 states and AC4 (guest Join); `e2e/live-demo.spec.ts`, `e2e/live-backend.smoke.ts`: the one
+  list and "They tapped last".
 
 ## Acceptance criteria → tests
 | AC | test | proves |
 |---|---|---|
 | 1 | `e2e/home.spec.ts` `home-*-{en,am}` with `checkScreen()` | the boards' parts at 360 × 800, no clipped Amharic |
-| 2 | `CounterBoxes.test.tsx` "3 boxes switch at one day", "two digits" | the §5.4 rule |
-| 2 | `home-card.test.tsx` "ticks on the server offset", "turns live at 0" | tick and turn on the offset |
-| 2 | `home-card.test.tsx` "each state" (upcoming, joined, live, live joined, ended, guest) | every §5.5 state the data gives |
-| 2 | `home-screen.test.tsx` "guest: Sign up free is the only strong button" | soft guest buttons |
-| 2 | `home-screen.test.tsx` "the max tick reads /config", "no tick without config" | D15 |
-| 3 | `e2e/home.spec.ts` "AC3: Home's reads" (guest and signed in, `?readlog=1`) | the same reads as main |
+| 2 | `CounterBoxes.test.tsx` "switches to hrs · min · sec under one day", "ticks", "days · hrs · min from one day out" | the §5.4 rule |
+| 2 | `home-screen.test.tsx` "Home cards": "the counter … on the server's clock …, ticking each second", "at 0 an upcoming card turns into its live version" | tick and turn on the offset |
+| 2 | `home-screen.test.tsx` "Home cards": live, live joined, upcoming, upcoming joined, ended; "Home, guest": the guest's live card | every §5.5 state the data gives |
+| 2 | `home-screen.test.tsx` "guest buttons are soft: Sign up free is the only strong button" | soft guest buttons |
+| 2 | `home-screen.test.tsx` "the Max tick reads /config's defaultDrop", "no /config answer: no Max tick" | D15 |
+| 3 | `e2e/api-calls.spec.ts` "(a) cold start → Home, signed in" and "signed out" (F75's per-endpoint budgets, unchanged) | the same reads as main |
 | 4 | `e2e/home.spec.ts` "AC4: guest Join → sign-in → that drop's join" | the way back |
 | 5 | `pnpm verify` | the gate and the 290 kB route budget |
 
