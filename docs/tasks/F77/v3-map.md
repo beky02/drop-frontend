@@ -163,3 +163,10 @@ drop-backend writes the specs from BACKEND §3.3 and §7.3 plus these notes. The
   - `/config` `display` is required;
   - `MyDropRow.product` doesn't change (no kind or items), and neither does the WS schema;
   - pre-change cursors keep paging with no kind.
+- **B34 (polls), split:**
+  - **B34a, 0.13.43:** `GET /polls/current`, token-less, always 200 `{poll: Poll | null}`, shared 30 s. Poll is `{id,
+    title, endsAt, totalVotes, options[{id, label, votes, percent}]}`, in array order, with integer percents adding to
+    100.
+  - **B34b, 0.13.44:** `POST /polls/{pollId}/votes` `{optionId}` with an Idempotency-Key, answering
+    `{poll, choice}`. Errors: 409 `ALREADY_VOTED`, 410 `POLL_CLOSED`, 404, 422, 401, 403. Plus `Me.openPollChoice`.
+  - F81 starts after B34b.
