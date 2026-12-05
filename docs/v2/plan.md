@@ -96,9 +96,9 @@ the other screens, performance and hardening.** Only what the screens need comes
 6. **F37** (clock without a hard stop) goes into whichever lane is free when B26's golden patch lands.
 
 **The owner's speed-up (26 Nov 2026): V2 UI and integration first, quality through tests.**
-- **Rolling lane sessions.** When a lane task merges, the PM messages that lane's session to start the next lane task
-  in the same worktree (`git switch -c task/<ID>-<slug> main`, `/task <ID> auto`), so no new session and no start click.
-  A fresh session only when a lane's session is gone or its context is spent.
+- **A new session per task** (the owner, 5 Dec 2026, replacing the rolling lane sessions of 26 Nov). Each task starts
+  in its own new session with its own worktree from local main (`/task <ID> auto`), named "Lane A — <ID> <short title>".
+  After its merge, the PM archives that session and its worktree.
 - **No 2-hour splits for screen tasks.** One task per screen or area (F24, F26, F27…); a plan splits only past ~4 h.
 - **Tests replace two reviewers.** `checkScreen()` (axe, 48 px, width 360, Amharic ≥ 13 px / 1.5, motion, console, raw
   keys, the phone rule) and size-limit run in every `pnpm verify`, so `a11y-i18n` and `perf-budget` are no longer on
