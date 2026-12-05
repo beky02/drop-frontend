@@ -72,3 +72,34 @@ drop-backend serves, (3) what ships on today's contract and what waits for a bac
 - **Telegram:** yes (Q8 is needed).
 - **Voice code:** removed (Q7 dropped).
 - **One account per phone number:** yes.
+
+## Step (3): drop-backend's answers and the split (5 Dec 2026; their record: drop-backend `docs/v3-joint-plan.md`)
+- **Ships on today's contract (A):**
+  - F77 (cards, guest body, Starting soon, winner cards);
+  - F78 (the hero, built in the app);
+  - F79 (the phone sign-in sheet);
+  - F80 (the signed-in top). Next up needs no server rule:
+    - claim comes from `Me.pendingClaim`;
+    - outbid and leading from the room's `you`;
+    - waiting and join from the lists.
+- **drop-backend's small additive version (B):**
+  - Q2: `Winner.registeredCount` and `entryFeeSantim`;
+  - Q3 kits: the product's `kind` and `items` [{qty, name}] in one language like product names, new categories, an
+    optional `kind` filter on the lists (no filter = everything);
+  - Q6: `/config` `display.launchMode` and `minPlayersToShow`;
+  - `DropSummary.maxSpendSantim`.
+
+  Then our kits row and big cards, launch mode, and the hero's receipt split.
+- **After their specs (C):**
+  - polls (Q4) → F81;
+  - Telegram (Q8, L, security review) → F82.
+- **Q1, a guest's live clock:**
+  - a guest lobby ticket is M–L plus a load run, because caps keyed per IP lock out phones behind carrier NAT;
+  - the owner decides;
+  - until then: LIVE + the count, no clock;
+  - a guest's "starts in" offset comes from `X-Server-Time`.
+- **Agreed:**
+  - Q0: compose, no `GET /home`;
+  - a mask is never copied into anything cached or shared;
+  - the "max ETB 168 for every drop" claim isn't true (admin sets each drop's terms), so general lines read
+    `defaultDrop` and the honesty line's wording goes to the owner.
