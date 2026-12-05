@@ -4,7 +4,9 @@
 // server allows 10 subscriptions per connection and refuses the 11th (`TOO_MANY_SUBSCRIPTIONS`), which the live client
 // only logs (F05g); so the cards ask for a slot and at most LIVE_SLOTS are granted: first come, first served, a drop
 // counted once however many cards show it (Your drops' row and its DropCard share a channel). A card asks while it is
-// near the screen (one screen above and below) and gives its slot back when it leaves, unmounts, or the page hides.
+// near the screen (one screen above and below) and gives its slot back when it leaves or unmounts. A hidden page keeps
+// its slots: the live client's own rules hold and let go of the socket (F76: unsubscribed after 10 s hidden, the socket
+// kept 5 min while a followed drop runs, else 30 s), the same for the cards as for the room.
 import {
   createContext,
   useCallback,
@@ -33,9 +35,8 @@ export type LastShown = {
 export interface LiveSlots {
   /** Ask for `dropId`'s slot; the returned function gives it back. Several holders of one drop count once. */
   want(dropId: string): () => void;
-  /** Whether `dropId` may be followed now: among the first `limit` asked, and the page is visible. */
+  /** Whether `dropId` may be followed now: among the first `limit` asked. */
   granted(dropId: string): boolean;
-  setHidden(hidden: boolean): void;
   subscribe(listener: () => void): () => void;
   /**
    * The server's clock offset a followed drop last saw (the pong's), for the countdowns that follow no drop. A change
@@ -57,7 +58,6 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
   /** A released drop's slot stays taken while the client lingers before its `unsub` (review Q1/L1). */
   const lingering = new Map<string, ReturnType<typeof setTimeout>>();
   let offset: number | null = null;
-  let hidden = false;
   const emit = () => {
     for (const listener of listeners) listener();
   };
@@ -99,14 +99,9 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
     granted(dropId) {
       // A lingering drop keeps its place (no one else takes it) but isn't followed: its card stops listening at
       // once, so the client's linger starts and its `unsub` goes out before the slot is free.
-      if (hidden || (holders.get(dropId) ?? 0) === 0) return false;
+      if ((holders.get(dropId) ?? 0) === 0) return false;
       const at = order.indexOf(dropId);
       return at !== -1 && at < limit;
-    },
-    setHidden(next) {
-      if (next === hidden) return;
-      hidden = next;
-      emit();
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -131,7 +126,7 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
 
 const SlotsContext = createContext<LiveSlots | null>(null);
 
-/** One set of slots for a screen's cards; hidden once the page has been for 30 s (`visibilitychange`, F57b). */
+/** One set of slots for a screen's cards (a hidden page keeps them: the live client's rules hold, F76). */
 export function LiveSlotsProvider({
   children,
   limit = LIVE_SLOTS,
@@ -140,25 +135,6 @@ export function LiveSlotsProvider({
   limit?: number;
 }) {
   const slots = useMemo(() => createLiveSlots(limit), [limit]);
-  useEffect(() => {
-    // The cards keep following through a short absence (F57b, the owner's stance: a return within 30 s costs nothing,
-    // no new ticket); after the live client's own 30 s, when it lets its socket go, they stop too.
-    let away: ReturnType<typeof setTimeout> | undefined;
-    const sync = () => {
-      clearTimeout(away);
-      if (document.visibilityState !== "hidden") return slots.setHidden(false);
-      // Checked again when it fires: a WebView woken from a freeze runs overdue timers before it says it's visible.
-      away = setTimeout(() => {
-        if (document.visibilityState === "hidden") slots.setHidden(true);
-      }, LIVE_TIMING.hiddenCloseAfterMs);
-    };
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      clearTimeout(away);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [slots]);
   return <SlotsContext.Provider value={slots}>{children}</SlotsContext.Provider>;
 }
 

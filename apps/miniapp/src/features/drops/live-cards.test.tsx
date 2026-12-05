@@ -189,7 +189,7 @@ describe("live cards on one connection (F26a AC4)", () => {
     expect(followed()).toEqual(IDS.slice(4, 7));
   });
 
-  it("a page hidden under 30 s keeps its cards followed: back, no sub is sent again (F57b); hidden longer, they let go with the socket and follow again on return", async () => {
+  it("F76: a hidden page keeps its cards' slots and the client's own rules hold: a glance away sends nothing; hidden 2 min (live drops), their lobbies unsubscribed after 10 s and the socket held; back, each one subscribed again on the same socket", async () => {
     screenArea.show(IDS.slice(0, 3));
     await openCards();
     const subs = () => fake.received.filter((message) => message.type === "sub").length;
@@ -200,19 +200,22 @@ describe("live cards on one connection (F26a AC4)", () => {
     };
     const before = subs();
     visibility("hidden");
-    await run(LIVE_TIMING.hiddenCloseAfterMs - 1000);
+    await run(LIVE_TIMING.parkAfterMs - 1000);
     expect(unsubs()).toBe(0); // a glance away: still followed
     visibility("visible");
     await run(1500);
-    expect(subs()).toBe(before); // back within 30 s: nothing sent again
-    expect(followed()).toEqual(IDS.slice(0, 3));
+    expect(subs()).toBe(before); // nothing sent again
 
     visibility("hidden");
-    await run(LIVE_TIMING.hiddenCloseAfterMs + 1500); // the socket goes, and the cards let go
+    await run(120_000);
+    expect(unsubs()).toBe(3); // no lobby ticks to a hidden page
+    expect(followed()).toEqual([]);
+    expect(fake.connections).toHaveLength(1); // held: a followed drop is live
     visibility("visible");
     await run(1500);
-    expect(subs()).toBe(before + 3); // back: each card near the screen follows again, on a new socket
+    expect(subs()).toBe(before + 3); // each card near the screen, on the same socket: no ticket
     expect(followed()).toEqual(IDS.slice(0, 3));
+    expect(fake.connections).toHaveLength(1);
   });
 
   it("the slots keep the server's offset a followed drop saw: the upcoming countdowns use it (review L3)", async () => {
