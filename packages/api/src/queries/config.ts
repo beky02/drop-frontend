@@ -16,12 +16,15 @@ const keys = {
 export const configPart = { keys, spectatorRoots: ["config"] } satisfies QueryPart;
 
 /**
- * `/config`'s lifetime (the owner, 3 Dec 2026: "not like polling… called when it is necessary, but every 5 minutes
- * ok"): read at app start, then by a screen that needs it once the copy is 5 minutes old, never on a return to the app
- * by itself and never on an interval. The server's `max-age=60` is shorter: a flag switched shows within 5 minutes,
- * and a write a flag turns off is refused (`FLAG_OFF`), which marks the copy stale (F57b).
+ * `/config`'s lifetime: **once per app open** (the PM's cache classes, 5 Dec 2026, F75 architecture review §5; F57b had
+ * 5 min). Read at app start (no copy yet), then only on the server's word: a write refused `FLAG_OFF`, or
+ * `CONSENT_REQUIRED`, marks it stale (query-client.ts) and its next reader reads it. Never by a screen's mount (the room
+ * and the result mount in the same second for every player), never on a return, never on an interval (the owner, 3 Dec:
+ * "not like polling … called when it is necessary"). The server's `public, max-age=60` and ETag let the browser's
+ * cache answer or revalidate a read; they set no cadence for the app. The cost, named for the PM: a raised `minAppBuild`
+ * or a flag switched on reaches an open session at its next app open (a flag switched off is refused at once).
  */
-export const CONFIG_STALE_MS = 5 * 60_000;
+export const CONFIG_STALE_MS = Infinity;
 
 /**
  * `GET /config` (0.13.1): flags, money, consent, the rules the forms check, the default drop and `minAppBuild`. Sent

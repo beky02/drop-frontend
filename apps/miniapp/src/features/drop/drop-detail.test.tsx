@@ -998,7 +998,7 @@ describe("an event's own fields win over a re-read (F71)", () => {
     expect(screen.getByText(/^Moved to /)).toBeInTheDocument();
   });
 
-  it("a cancel's status survives the re-reads that still say SCHEDULED", async () => {
+  it("a cancel reads the drop no more (F75b, the review's R5: no REST read to confirm an end); its result link holds", async () => {
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);
     const room = await open(`code=${dropCode(lgTv)}`);
@@ -1009,7 +1009,7 @@ describe("an event's own fields win over a re-read (F71)", () => {
     await run(500);
     expect(screen.getByRole("link", { name: "See the result" })).toBeInTheDocument();
     await run(SHARED_DROP_AGE_MS * 3);
-    expect(reads()).toBeGreaterThan(before);
+    expect(reads()).toBe(before);
     expect(screen.getByRole("link", { name: "See the result" })).toBeInTheDocument();
     expect(screen.queryByText("UPCOMING")).toBeNull();
   });

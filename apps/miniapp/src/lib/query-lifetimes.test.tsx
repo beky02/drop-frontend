@@ -6,6 +6,7 @@
 // focus listener), the shell's bell, the live store, the shared mock API under fake timers; the page hidden and shown
 // as the browser does (`document.visibilityState` and its event).
 import {
+  BELL_RETURN_SPREAD_MS,
   configQuery,
   dropsQuery,
   meQuery,
@@ -84,12 +85,12 @@ function setVisibility(state: "hidden" | "visible") {
   });
 }
 
-/** Away from the app for `ms`, then back (the page hidden, then visible). */
+/** Away from the app for `ms`, then back (the page hidden, then visible), and the bell's random wait out (F75b). */
 async function awayFor(ms: number) {
   setVisibility("hidden");
   await run(ms);
   setVisibility("visible");
-  await run(300);
+  await run(BELL_RETURN_SPREAD_MS);
 }
 
 describe("each read's lifetime and the return rule (F57 AC 2, F57b AC 2)", () => {
@@ -107,7 +108,7 @@ describe("each read's lifetime and the return rule (F57 AC 2, F57b AC 2)", () =>
     expect(readsSince(from)).toEqual(["GET /me"]);
   });
 
-  it("past 60 s the drop lists too; past 5 min /me's and the wallet's; /config never on a return, /winners at 10 min", async () => {
+  it("past 60 s the drop lists too; past 5 min the wallet's; /me only the bell's; /config never on a return (once per app open, F75b), /winners at 10 min", async () => {
     await open();
     let from = mock.log.length;
     await awayFor(61_000);

@@ -2,7 +2,14 @@
 // that shows `unreadNotifications`; `meBellRefetch`) reads it again on a return to the app once its copy is 10 s old
 // (F57) and after the user's own actions, never on an interval (0.13.35, B31), and never while signed out. A read call
 // invalidates `/me` too: notifications.test.tsx proves it for a row's tap and for Mark all read.
-import { ME_FOCUS_STALE_MS, meQuery, queryKeys, type ApiClient } from "@drop/api";
+import {
+  BELL_RETURN_SPREAD_MS,
+  ME_FOCUS_STALE_MS,
+  meQuery,
+  notificationsPagesQuery,
+  queryKeys,
+  type ApiClient,
+} from "@drop/api";
 import { createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { createMockTelebirr } from "@drop/telebirr/mock";
@@ -36,6 +43,7 @@ beforeEach(() => {
   mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
 });
 afterEach(() => {
+  vi.restoreAllMocks(); // a pinned Math.random never outlives its test (review Q9)
   focusManager.setFocused(undefined);
   vi.useRealTimers();
 });
@@ -90,29 +98,67 @@ describe("the bell's refetch (F32a AC 3)", () => {
     const before = meReads();
     act(() => focusManager.setFocused(false));
     act(() => focusManager.setFocused(true));
-    await run(300);
+    await run(BELL_RETURN_SPREAD_MS);
     expect(meReads()).toBe(before); // a copy under 10 s old is the answer a focus read would bring
     act(() => focusManager.setFocused(false));
     await run(ME_FOCUS_STALE_MS);
     act(() => focusManager.setFocused(true));
-    await run(300);
+    await run(BELL_RETURN_SPREAD_MS);
     expect(meReads()).toBe(before + 1);
   });
 
-  it("the bell's count changing marks the inbox stale and reads the wallet again: a refund or a demo credit comes with a notice (F57b, review M1)", async () => {
+  it("the return's read waits a random time under BELL_RETURN_SPREAD_MS, not the return's second (F75b: every player back after one SMS)", async () => {
+    await open();
+    const before = meReads();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    act(() => focusManager.setFocused(false));
+    await run(ME_FOCUS_STALE_MS);
+    act(() => focusManager.setFocused(true));
+    await run(300);
+    expect(meReads()).toBe(before);
+    await run(BELL_RETURN_SPREAD_MS / 2);
+    expect(meReads()).toBe(before + 1);
+    random.mockRestore();
+  });
+
+  it("the bell's count moving marks the inbox stale and reads no wallet; an unread money notice the inbox brings reads it once (F75b, the review's R6)", async () => {
     const app = await open();
     app.client.setQueryData(queryKeys.notifications("all"), { cached: true });
     const walletReads = () => mock.log.filter((entry) => entry.op === "GET /wallet").length;
     const before = walletReads();
-    mock.db.notifications.find((notice) => notice.readAt === null)!.readAt =
-      new Date().toISOString();
+    // A demo credit arrives: the count moves on the next /me (a return).
+    const sample = mock.db.notifications[0]!;
+    mock.db.notifications.unshift({
+      ...sample,
+      id: "f75b0000-0000-4000-8000-000000000001",
+      type: "DEMO_CREDIT",
+      createdAt: new Date().toISOString(),
+      readAt: null,
+      dropId: null,
+      dropCode: null,
+      productName: null,
+      params: { amountSantim: 5000 },
+    });
     act(() => focusManager.setFocused(false));
     await run(ME_FOCUS_STALE_MS);
-    act(() => focusManager.setFocused(true)); // a return reads the new count
-    await run(300);
-    expect(screen.getByText("bell 1")).toBeInTheDocument();
+    act(() => focusManager.setFocused(true));
+    await run(BELL_RETURN_SPREAD_MS);
+    expect(screen.getByText("bell 3")).toBeInTheDocument();
     expect(app.client.getQueryState(queryKeys.notifications("all"))?.isInvalidated).toBe(true);
-    expect(walletReads()).toBe(before + 1); // the header's balance, read again (its 5 min aside)
+    expect(walletReads()).toBe(before); // a count isn't money (on staging it read the wallet twice in 0.3 s)
+    // The inbox read (its screen opened): the unread money notice reads the wallet once.
+    await act(() => app.client.fetchInfiniteQuery(notificationsPagesQuery(app.api, "unread")));
+    await run(300);
+    expect(walletReads()).toBe(before + 1);
+    // The same notice again: no more.
+    await act(() =>
+      app.client.fetchInfiniteQuery({
+        ...notificationsPagesQuery(app.api, "unread"),
+        staleTime: 0,
+      }),
+    );
+    await run(300);
+    expect(walletReads()).toBe(before + 1);
   });
 
   it("the header mounting again (back on a tab from a page without it) reads nothing within /me's lifetime (F57 review Q1)", async () => {

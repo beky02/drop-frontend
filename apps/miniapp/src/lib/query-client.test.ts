@@ -259,3 +259,42 @@ describe("a cached drop against another read's start and status (F66b item 9)", 
     expect(empty.getQueryState(queryKeys.drop(ID))).toBeUndefined();
   });
 });
+
+describe("the wallet read again for a money notice, from the app's query cache (F75b, the review's R6)", () => {
+  const notice = (id: string, type: string, readAt: string | null = null) => ({
+    id,
+    type,
+    readAt,
+    createdAt: "2026-12-05T08:00:00Z",
+    dropId: null,
+    dropCode: null,
+    productName: null,
+    params: {},
+  });
+  /** An inbox answer, as the inbox's own page reads it (no header, no bell there: review Q1). */
+  const inbox = (client: QueryClient, items: unknown[]) =>
+    client.fetchInfiniteQuery({
+      queryKey: queryKeys.notifications("all"),
+      queryFn: () => Promise.resolve({ items, nextCursor: null, unreadCount: items.length }),
+      initialPageParam: null,
+      staleTime: 0,
+    });
+  const walletMarked = (client: QueryClient) =>
+    client.getQueryState(queryKeys.wallet)?.isInvalidated === true;
+
+  it("an unread refund or demo credit marks the wallet once; a postpone, a read notice or another type never", async () => {
+    const client = createAppQueryClient(appSession);
+    client.setQueryData(queryKeys.wallet, { balanceSantim: 8500 });
+    await inbox(client, [
+      notice("n1", "DROP_POSTPONED"), // the entry carries over: no money moved (review C1/M3)
+      notice("n2", "OUTBID"),
+      notice("n3", "DEMO_CREDIT", "2026-12-05T08:01:00Z"),
+    ]);
+    expect(walletMarked(client)).toBe(false);
+    await inbox(client, [notice("n4", "DROP_CANCELLED")]);
+    expect(walletMarked(client)).toBe(true);
+    client.setQueryData(queryKeys.wallet, { balanceSantim: 9500 }); // the wallet read again
+    await inbox(client, [notice("n4", "DROP_CANCELLED")]); // the same notice, read again
+    expect(walletMarked(client)).toBe(false);
+  });
+});

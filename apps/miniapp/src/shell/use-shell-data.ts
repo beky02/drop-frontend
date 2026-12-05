@@ -1,7 +1,15 @@
 "use client";
 
-import { meBellRefetch, meQuery, queryKeys, walletQuery, type ApiClient } from "@drop/api";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  BELL_RETURN_SPREAD_MS,
+  meBellRefetch,
+  meQuery,
+  queryKeys,
+  readOnMountWhenMarked,
+  walletQuery,
+  type ApiClient,
+} from "@drop/api";
+import { focusManager, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { api as appApi, session as appSession } from "../lib/api";
 import type { Session } from "../lib/session";
@@ -19,25 +27,32 @@ export interface ShellDeps {
  */
 export function useShellAccount({ api = appApi, session = appSession }: ShellDeps = {}) {
   const { signedIn } = useSettledSession(session);
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  // Read on mount only without an answer or once marked (a write, the bell below), never because its 5 min ran out on a
+  // navigation (F75b); a return to the app reads it past them.
+  const wallet = useQuery({
+    ...walletQuery(api),
+    refetchOnMount: readOnMountWhenMarked,
+    enabled: signedIn,
+  });
   // The unread count is the server's (B22): the bell reads `/me` again on a return to the app once its copy is 10 s old
   // (`meBellRefetch`, F32a, F57), and after the user's own actions (an inbox read call invalidates it); never on an
   // interval (0.13.35, B31; F64). The rest of `/me` changes through the app's own writes, which invalidate it.
   const me = useQuery({ ...meQuery(api), ...meBellRefetch, enabled: signedIn });
   const unread = me.data?.unreadNotifications;
   // The inbox lives 2 min (F57b); a new notice shows in the bell's count first: the inbox is read again (if it is open)
-  // or marked stale (its next opening reads it). So is the wallet (5 min): a refund for a drop the app doesn't follow
-  // and a demo credit each come with a notice (DROP_CANCELLED, DROP_POSTPONED, DEMO_CREDIT; review M1).
+  // or marked stale (its next opening reads it). The wallet is read again only for a money notice (F75b, the review's
+  // R6): one the inbox's answer brings (`walletForMoneyNotices`, lib/query-client.ts), never because the count moved (on
+  // staging the header's own wallet read and the count's landed 1 ms apart, and the wallet was read twice).
   const queryClient = useQueryClient();
   const seenUnread = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (typeof unread !== "number") return;
     if (seenUnread.current !== undefined && seenUnread.current !== unread) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notificationsRoot });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
     }
     seenUnread.current = unread;
   }, [unread, queryClient]);
+  useBellOnReturn(queryClient, signedIn);
   return {
     signedIn,
     /**
@@ -47,4 +62,32 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
     balanceSantim: wallet.data?.balanceSantim,
     unread: typeof unread === "number" ? unread : undefined,
   };
+}
+
+/**
+ * The bell on a return to the app (the return rule: 30 s away), while signed in: `/me` read again once its copy is 10 s
+ * old, after a random wait under `BELL_RETURN_SPREAD_MS` (F75b, the review's "the bell on return, jittered": a "drop
+ * starting" SMS brings every player back in the same minute). Skipped if the page is hidden again when the wait ends
+ * (the next return reads it), and if the header has gone meanwhile (a page without the bell).
+ */
+function useBellOnReturn(queryClient: QueryClient, signedIn: boolean) {
+  useEffect(() => {
+    if (!signedIn) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = focusManager.subscribe((focused) => {
+      clearTimeout(timer);
+      if (!focused) return;
+      timer = setTimeout(() => {
+        if (document.visibilityState === "hidden") return;
+        void queryClient.refetchQueries(
+          { queryKey: queryKeys.me, exact: true, type: "active", stale: true },
+          { cancelRefetch: false },
+        );
+      }, Math.random() * BELL_RETURN_SPREAD_MS);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, [queryClient, signedIn]);
 }
