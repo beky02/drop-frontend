@@ -35,7 +35,8 @@
 | area e2e | PASS: `home-signed-in.spec.ts` 10/10, `home.spec.ts` 40/40 after the fixes below | `playwright test --project=static e2e/home-signed-in.spec.ts e2e/home.spec.ts` |
 | `pnpm check` | run 1 FAIL in the i18n key check: am `home.greetMine` was `{mine, number}`, en a plural. Fixed (am a plural with only `other`, the approved words unchanged, as F77's `livePill`); key check OK, its test 23/23, greeting 6/6. Every unit suite passed in run 1 (mini-app 136 files) | `pnpm check`; `node scripts/check-i18n.mjs` |
 | more e2e | PASS: 147 (`api-calls`, `acceptance`, `back`, `me`, `my-drops`) | `playwright test --project=static …` |
-| final `pnpm verify` | (at the end) | `pnpm verify` |
+| final `pnpm verify`, run 1 (5fc8edeb, main merged in; under the lock) | FAIL in `pnpm check`: one unit test outside F80, `features/me/components/handle-sheet.test.tsx` "says what the rule rules out without a request…" timed out at 5 s under the full suite (mini-app 2,305 of 2,306 passed; every other package green). Alone: **27/27 passed**. F80 changes nothing in `features/me` | `pnpm verify`; `pnpm vitest run src/features/me/components/handle-sheet.test.tsx` |
+| the rest of verify (build, size, e2e live, static, dev) | (running, after lane A's lock) | the verify chain after `check` |
 
 ## Acceptance criteria
 | AC | status | evidence |
