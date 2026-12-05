@@ -1,13 +1,16 @@
 "use client";
 
-// The signed-in Home until F80 (F77): Get started on a first visit, Your drops, "Starting soon" with V3's cards, and the
-// winners. Get started is its own chunk, loaded only on a first visit (the route's 290 kB gate).
+// The signed-in Home (V3, FRONTEND §4; F77, F80): the greeting, Next up, Get started on a first visit, Your drops,
+// "Starting soon" with V3's cards, and the winners (F83's kits and F81's vote slot in later). Get started is its own
+// chunk, loaded only on a first visit (the route's 290 kB gate).
 import { useT } from "@drop/i18n";
 import { lazy } from "react";
 import { HomeDropList, type DropList } from "./drop-list";
+import { Greeting } from "./greeting";
 import { LazyPart } from "./lazy-part";
 import { useShowsGetStarted } from "./shows-get-started";
 import type { HomeDeps } from "./home-data";
+import { NextUp } from "./next-up/next-up";
 import { WinnersStrip } from "./winners-strip";
 import { YourDrops } from "./your-drops";
 
@@ -30,6 +33,8 @@ export function SignedInHome({
   const firstVisit = useShowsGetStarted(deps);
   return (
     <>
+      <Greeting live={live} deps={deps} />
+      <NextUp live={live} upcoming={upcoming} joinedPending={joinedPending} deps={deps} />
       {firstVisit ? (
         <LazyPart>
           <GetStarted {...deps} />
