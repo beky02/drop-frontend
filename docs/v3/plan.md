@@ -46,7 +46,7 @@ What each part reads, and what's new: [`docs/tasks/F77/v3-map.md`](../tasks/F77/
 | F80 | The signed-in Home's top: greeting, Next up, Get started (2 steps, no starter), Your drops | B | F77, F79 | none |
 | F81 | The vote: "You pick the next prize" on both Homes (the owner: yes) | A or B | F77; drop-backend's polls (Q4) | yes |
 | F82 | Continue with Telegram in the sign-in sheet (the owner: yes) | B | F79; drop-backend's Telegram login (Q8) | yes |
-| F83 | Kits row and big cards, launch mode, the hero's receipt split, cards' own max | A | F78; drop-backend's B33 (0.13.41) | yes |
+| F83 | Kits row and big cards, launch mode, the hero's receipt split, cards' own max; a guest's clock offset from a token-less `/drops` or `/winners` answer's `X-Server-Time` (0.13.41 rewords the server time rule: never `/config`; F77 uses the phone clock until then) | A | F78; drop-backend's B33 (0.13.41) | yes |
 
 Order (the PM, 5 Dec 2026, so V3 on today's contract finishes first):
 - lane A: F77 → F78 → F83 → F81;
