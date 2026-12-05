@@ -24,9 +24,11 @@
 |---|---|---|
 | typecheck, lint, unit (2,347 miniapp, 289 live, all 30 tasks), golden, i18n, contract types | PASS (Prettier fixed in `cafa810c`) | `pnpm check` |
 | static export (live build) | PASS | `pnpm build` |
-| size-limit | PASS: `/drop` 289.73 (main 289.42, +0.31), `/drop/live` 288.77 (main 289.63, −0.86), `/` 286.75 (main 286.45, +0.30), `/me` 287.18, `/drop/wait` 286.59 | `pnpm size` |
+| size-limit | PASS: `/drop` 289.73 (main 289.42, +0.31), `/drop/live` 288.77 (main 289.63, −0.86), `/` 286.75 (main 286.45, +0.30), `/me` 287.18, `/drop/wait` 286.59. After merging main (F83) and the review fixes (`57ba1323`): `/drop` 289.68, `/drop/live` 288.71, `/` 288.23 (main after F83: 287.89), `/me` 287.12, `/drop/wait` 287.07 | `pnpm size` |
 | AC2 e2e | PASS (both) | `playwright test --project=static e2e/socket-lifetime.spec.ts` |
 | area e2e | PASS: 183 passed, 1 flaky (`live-room` `live-joined-toast-en`: passed on retry; alone 12/12 with `--repeat-each 6 --retries 0`) | `playwright test --project=static` connection-room, live-socket, live-room, api-calls-live, wait-room, drops, home |
+
+| smoke vs local drop-backend | **PASS: 40 passed, 3 skipped** (the admin-token steps, no `SMOKE_ADMIN_TOKENS`) on `39e3b5f1`. Step 23 (F49's live cards offline): "3 live clock(s) frozen and dimmed under the offline banner, running again online" on `/` and `/drops/`. Earlier runs: run 1 (before merging main) stopped at step 4 (F26a looked for V2's "Starting soon"; fixed on main by F83's 5c7dde95); run 2 (after the merge) 22 passed, step 23 red: Next up's start countdown in the selector, then V3's big card had no `data-stale` (both fixed in `39e3b5f1`) | `make seed-drop` (drop-backend), `DROP_PORT_BASE=4173 SMOKE_DEV_CA=… pnpm smoke` |
 
 ## Tests proven
 Each new test was run against the behaviour broken once (the old code or a one-line break), seen failing, then restored.
@@ -56,6 +58,47 @@ Each new test was run against the behaviour broken once (the old code or a one-l
 | lifetime: a 4409 on a replaced socket leaves the client connected (backlog) | — already held on main: a guard test (F49's follow-up asked for the pin) |
 | lifetime: a lifecycle-only follow stays subscribed while hidden | — new rule's guard (parking skips it); held from the first run |
 
+## Review findings
+Panel: spec-verifier (PASS), quality-reviewer (FAIL: 1 MAJOR), live-clock-reviewer (FAIL: 2 MAJOR, one the same as quality's), money-reviewer (PASS). All on `b9f57bd6` (before merging main).
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 / L1 | quality, live-clock | MAJOR | the return's deferred re-sub ran on a socket already closed (a close landing with the thaw, or pongs-missed on return): a snapshot wait with no socket cut the next ticket and backed off as the server's | fixed in `84f1ab5f` (only on the same open socket); tests "a held socket whose close lands with the return …" and "… (review L1, trigger B)", each red before the fix, green after |
+| L2 | live-clock | MAJOR | with no app ping while hidden, a glance away under the park came back stale until the next pong (bid button off ~1 RTT) | fixed in `57ba1323`: hidden, a stale timer doesn't flip the drop; the return re-arms them from then (a dead socket still reads stale within 3 s of the return); tests "a glance away … comes back live at once" (red before) and "a glance away on a socket that died meanwhile …" (red without the re-arm) |
+| L3 | live-clock | MINOR | a snapshot wait could still replace the socket while hidden | fixed in `57ba1323`: it parks the drop instead; test "a sub still waiting for its snapshot when the page hides …" (red before) |
+| L6 | live-clock | MINOR | `performance.now()` stops while an Android phone sleeps: F71's window stretched by the sleep | fixed in `57ba1323`: over when either clock says so; test "a phone asleep past the window …" (red before) |
+| L8 | live-clock | MINOR | the hold's time to start computed by hand, not core-ts | fixed in `57ba1323` (`remainingMs`); covered by the waiting-room hold test |
+| Q2 | quality | MINOR | the park sent an `unsub` for a drop the server refused | fixed in `84f1ab5f`; test "a drop the server refused (NOT_FOUND) isn't unsubscribed …" (red before) |
+| Q3, Q7 | quality | MINOR | the lag meter missed the tick still due; the lag test asserted any number | fixed in `84f1ab5f` (lazy chunk); test "a slow pong's lagMs is the worst drift …" exact, red without the due tick |
+| Q5 | quality | MINOR | an import cycle writer ↔ store for the refetch constants | fixed in `84f1ab5f`: `lib/refetch.ts` |
+| Q6 | quality | MINOR | an unbounded reconnect loop in a test | fixed in `84f1ab5f` |
+| M1 | money | MINOR | the refetch fallback (writer chunk won't load) had no test | fixed in `84f1ab5f`: `live-writer.test.ts` (red with `refetchType: "none"`) |
+| M2 | money | MINOR | the writer's header still said the room imports it | fixed in `84f1ab5f` |
+| S1, S2 | spec | MINOR | plan's Files list missing connection-room.spec.ts and the live.tsx change; AC table's test names | fixed in `57ba1323` |
+| Q4 | quality | MINOR | the e2e's real 2-minute wait | rejected: AC2 names "hide 2 min"; it's one test (2 min of one worker) |
+| Q8 | quality | MINOR | a stale stretch cut by a hide has no `stale-end` | rejected: the `hidden` entry right after it marks where it ended; the log is read by a person |
+| L4 | live-clock | MINOR | `retryNow` (a return, `online`) reconnects at once after a server-caused close, skipping its jitter | follow-up (returns are spread by people; first-load bytes) |
+| L5 | live-clock | MINOR | a room turning lifecycle-only while parked re-subscribes without a snapshot, missing a close meanwhile | follow-up (rare: needs the room's listener to leave during a hide) |
+| L7 | live-clock | MINOR | TanStack's `cancelRefetch` path might not dispatch `fetch` | rejected: the money reviewer's probe of query-core 5.108 shows a new `fetch` action on that path (scratchpad `probe.mjs`) |
+
+Notes: the park moved to 12 s (both spec and quality noted that 10 s left no margin for network jitter in the server's 1008 window); the refetch fallback marks all three keys for any reason (degraded path only); `markDropChanged` scans the cache once per lifecycle event (small cache, rare events). No re-review of the fixes (the owner's one-pass rule): each has its own test, proven red then green.
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 (rules 1–5 on the fake clock, red on today's timings) | MET | `client-lifetime.test.ts` (22 tests), `client-hidden.test.ts`, `live-cards.test.tsx` F76 test; each proven red (Tests proven) |
+| 2 (e2e: 2 min hide → same socket, no ticket; room → result → Home in 60 s → no ticket) | MET | `e2e/socket-lifetime.spec.ts` both pass; room 6a too |
+| 3 (no more sockets than today; 1008 not approached) | MET | AC3 tests (≤ 25 in any 10 s with 10 rooms, one connection, 4409 on an old socket) |
+| 4 (`pnpm verify` green; the smoke) | smoke MET (40/43, 3 skipped for admin tokens); verify: see Automated gate (final) | |
+| 7, 8 (F12i minors, the log) | MET | see Tests proven |
+
+## Gaps
+- `live-room` `live-joined-toast-en` flaked once under 7 parallel workers (passed on retry; 12/12 alone).
+- The smoke's 3 admin-token steps skipped (no `SMOKE_ADMIN_TOKENS`); none of them is a live-socket step.
+- Real device behaviour (an Android WebView frozen and thawed, a locked phone) isn't reproducible here: the fake clock
+  and Playwright's emulated visibility stand in; staging's `?livelog=1` run will show the effect (fewer hidden closes,
+  no ticket on short returns).
+
 ## Self-review
 - Server is right: no state shown before the server's; a parked room reads `stale` (bid button off) until the return's
   snapshot; the bid's 201 still writes only the server's `balanceAfterSantim`, now through the store's writer.
@@ -69,3 +112,28 @@ Each new test was run against the behaviour broken once (the old code or a one-l
 - Copy: none.
 - Screens: none (no UI change).
 - Docs: plan Files and AC table updated with the offsets (D13).
+
+## What changed
+- The live client holds one socket per player: hidden, no app ping and no replace; rooms and lobbies unsubscribed after
+  12 s; the socket kept 5 min while a followed drop runs or starts within 10 min, else 30 s. Back: a ping, the parked
+  drops `sub` again (stale until their snapshot), replaced if silent 5 s. Kept 60 s after the last screen. Full jitter
+  up to 30 s after a server-caused failure.
+- Home's cards keep their slots while hidden; the client's rules hold for them.
+- F12i's minors and the log's lag and stale entries (measures in the log's lazy chunk).
+- To stay under the 290 kB gate: the bid's 201 writes through the live store, and the refetch rule moved into the
+  writer's chunk (the writer left the room's first load).
+- Smoke step 23 green again (selector, and V3's big card marks its dimmed clock `data-stale`).
+
+## Deviations from the design
+None (no screen changes). V3's big Home card gains the `data-stale` attribute its siblings have (no visual change).
+
+## Contract requests
+None.
+
+## Follow-ups
+- L4: after a server-caused close, a return or `online` reconnects at once (skips the jitter); keep the jittered timer.
+- L5: a room channel that turns lifecycle-only while parked should re-subscribe as a room once (to learn a missed close).
+- Staging `?livelog=1` run (after a push): count hidden closes, tickets on returns, `stale` lengths and `lagMs` beside
+  slow pongs.
+- Not re-reviewed (one pass): the review fixes in `84f1ab5f` and `57ba1323` (each proven red then green), and the
+  smoke-found fix in `39e3b5f1`.
