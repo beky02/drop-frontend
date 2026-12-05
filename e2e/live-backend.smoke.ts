@@ -1695,8 +1695,11 @@ test("F49: Home's and Drops' live cards on drop-backend — cut off, every live 
   const copy = MESSAGES.en;
   for (const path of ["/", "/drops/"]) {
     const { page, sockets } = await roomPage();
-    // The live cards' clocks (an upcoming card's countdown sits in `data-unit`s: not live).
-    const clocks = page.locator("[data-digits]:not([data-unit] > [data-digits])");
+    // The live cards' clocks: not an upcoming card's countdown (in `data-unit`s), nor Next up's start countdown for a
+    // joined drop starting soon (F80's waiting card), which rightly runs offline (F76: smoke step 23 on main 576c31ce).
+    const clocks = page.locator(
+      '[data-digits]:not([data-unit] > [data-digits]):not([data-card="next-waiting"] [data-digits])',
+    );
     await page.goto(path);
     await expect(clocks.first()).toBeVisible({ timeout: 15_000 });
     const start = await clocks.allTextContents();

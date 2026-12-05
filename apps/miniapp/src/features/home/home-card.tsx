@@ -314,6 +314,7 @@ function LiveCard({
         ) : (
           <span
             data-digits
+            data-stale={clock.stale || undefined}
             className={`rounded-md bg-paper px-s-4 py-s-2 text-v2-title font-extrabold tabular-nums ${
               clock.stale ? "text-text-3" : "text-indigo"
             }`}
