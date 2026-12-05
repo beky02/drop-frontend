@@ -419,7 +419,11 @@ async function reachGuest(page: Page, locale: Locale, state: GuestState) {
   if (state === "kits") {
     const kits = page.getByRole("region", { name: new RegExp(`^${copy.home.kits.title}`) });
     await expect(kits.getByRole("article")).toHaveCount(2);
-    await kits.scrollIntoViewIfNeeded();
+    // Just under the sticky header: its See all never half under it (axe's target-size).
+    await kits.evaluate((el) => {
+      const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
+      window.scrollBy(0, el.getBoundingClientRect().top - header.bottom - 16);
+    });
   }
   if (state === "guest-lower") {
     // Home's footer sits in <main> (no contentinfo landmark there), loaded in its own chunk.

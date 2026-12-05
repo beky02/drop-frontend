@@ -26,18 +26,21 @@ import { onlyKits, onlyProducts } from "./kinds";
 import { useListClock } from "./server-offset";
 import { SignedInHome } from "./signed-in-home";
 
+/** Every drop, as before kits (the signed-in Home until lane B splits its Starting soon: plan D8). */
+const allKinds = <P,>(page: P) => page;
+
 /**
- * A public list (token-less, B31) with "joined" put back from the user's own read (F64), keeping only its products or
- * only its kits (F83 plan D1): the same query either way, so the kits cost no read.
+ * A public list (token-less, B31) with "joined" put back from the user's own read (F64), keeping only its products, only
+ * its kits, or all (F83 plan D1): the same query each way, so the kits cost no read.
  */
 function useList(
   tab: "live" | "upcoming",
-  kind: "product" | "kit",
+  kind: "product" | "kit" | "all",
   select: ReturnType<typeof useSelectJoined>,
   { api = appApi, session = appSession }: HomeDeps,
 ): DropList {
   const { settled } = useSettledSession(session);
-  const pick = kind === "kit" ? onlyKits : onlyProducts;
+  const pick = kind === "kit" ? onlyKits : kind === "product" ? onlyProducts : allKinds;
   const selectKind = useCallback(
     (page: { items: Schemas["DropSummary"][]; nextCursor: string | null }) => pick(select(page)),
     [pick, select],
@@ -63,12 +66,14 @@ export function HomeScreen(deps: HomeDeps) {
   const { settled, signedIn } = useSettledSession(deps.session ?? appSession);
   const joined = useJoined({ api: deps.api ?? appApi, session: deps.session ?? appSession });
   const select = useSelectJoined(joined);
-  // Products for the lists and the hero, kits for their row (F83): two reads in all, as before.
-  const live = useList("live", "product", select, deps);
-  const upcoming = useList("upcoming", "product", select, deps);
+  const guest = settled && !signedIn;
+  // A guest: products for the lists and the hero, kits for their row (F83). Signed in: every drop, as before, for
+  // Starting soon, Next up and the greeting, until lane B splits Starting soon and places the kits row (plan D8). Two
+  // reads in all either way.
+  const live = useList("live", guest ? "product" : "all", select, deps);
+  const upcoming = useList("upcoming", guest ? "product" : "all", select, deps);
   const liveKits = useList("live", "kit", select, deps);
   const upcomingKits = useList("upcoming", "kit", select, deps);
-  const guest = settled && !signedIn;
   return (
     <LiveSlotsProvider>
       {/* A guest's header is Home's own (the shell draws none for a guest here: F77 D6). */}

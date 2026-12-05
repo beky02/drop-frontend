@@ -26,11 +26,14 @@ type Drop = Schemas["DropSummary"];
 
 /** The board's one-off sizes, inline (the shared stylesheet every route loads gets no utility for them). */
 const AT = {
-  card: { width: 300 },
+  // 300 px from a 372 px screen up; at 360 px 288, so the next card peeks 32 px and its button is never a sliver
+  // narrower than a 24 px target (axe's target-size).
+  card: { width: "min(300px, calc(100vw - 72px))" },
   stage: { height: 196 },
   boxes: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 },
   box: { height: 50 },
-  prize: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 },
+  // The prize as wide as it needs; players and the date take the rest and wrap (Amharic, a long date line).
+  prize: { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: 12 },
 } satisfies Record<string, CSSProperties>;
 
 type Unit = "unitDays" | "unitHrs" | "unitMin" | "unitSec";
@@ -154,27 +157,27 @@ export function KitCard({
             {/* The stretched link: a tap anywhere on the card opens the drop's Detail (FRONTEND §2). */}
             <ShellLink
               href={detailHref(drop) ?? "/drops/"}
-              className="rounded-xs focus-ring after:absolute after:inset-0"
+              className="rounded-xs py-3.5 focus-ring after:absolute after:inset-0"
             >
               {drop.product.name}
             </ShellLink>
           </h3>
           <ItemChips drop={drop} />
           <div className="mt-s-4 rounded-box bg-paper px-s-6 py-s-4" style={AT.prize}>
-            <div className="min-w-0">
+            <div>
               <p className="text-micro text-text-3">{t("kits.prize")}</p>
               {prize !== null ? <Prize santim={prize} className="text-v2-title" /> : null}
             </div>
             <div className="flex min-w-0 flex-col justify-center gap-s-1 border-l border-line pl-s-5 text-caption text-text-2">
               {players ? (
-                <span className="inline-flex items-center gap-s-2 font-bold text-text">
+                <span className="flex items-center gap-s-2 font-bold text-text">
                   <UsersIcon className="size-3.5 shrink-0" />
-                  <span className="truncate">{players}</span>
+                  <span className="min-w-0">{players}</span>
                 </span>
               ) : null}
-              <span className="inline-flex items-center gap-s-2">
+              <span className="flex items-center gap-s-2">
                 <CalendarIcon className="size-3.5 shrink-0" />
-                <span className="truncate">{running ? t("liveNow") : when}</span>
+                <span className="min-w-0">{running ? t("liveNow") : when}</span>
               </span>
             </div>
           </div>

@@ -676,6 +676,14 @@ describe("Home's kits (F83)", () => {
     expect(final).not.toHaveTextContent(/bidding/);
   });
 
+  it("signed in, until lane B splits Starting soon (plan D8): a kit is a card there, as any drop; no row yet", async () => {
+    const room = await openHome(addKit);
+    await run(500);
+    expect(screen.getByRole("region", { name: /Starting soon/ })).toHaveTextContent("Game zone kit");
+    expect(screen.queryByRole("region", { name: /Start a business/ })).toBeNull();
+    expect(room.mock.log.filter((entry) => entry.op === "GET /drops")).toHaveLength(2);
+  });
+
   it("no kits: no Start a business section (FRONTEND §9)", async () => {
     await openHome(undefined, asGuest);
     await run(500);
