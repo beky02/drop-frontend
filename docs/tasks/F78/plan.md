@@ -20,8 +20,8 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 - **D2, the live drop:** the live list's drop with the most players (`registeredCount`), ties by list order; ended rows
   (`stillToPlay`) left out and the lists merged as Home's list does (a drop in both: the live copy wins).
 - **D3, the eligible winner (V3-3):** the first `/winners` row (newest `closedAt` first, the contract) that closed in the
-  last 7 days and whose prize is worth ≥ ETB 5,000 (`referencePriceSantim ≥ 500000`; null fails). Now is the server
-  minute (`useServerMinute`: a guest has no offset, so the phone's clock, F77 D10). The strip's "took … home" is said of
+  last 7 days and whose prize is worth ≥ ETB 5,000 (`referencePriceSantim ≥ 500000`; null fails). Now is the phone's
+  minute: the hero is a guest's only, and a guest has no socket, so no server offset (F77 D10; F83 brings one). The strip's "took … home" is said of
   every listed win: the contract doesn't tell a forfeited win from one not delivered yet (the Winners page lists them
   alike).
 - **D4, the poster's pill:** names a drop, the live or the next. With a live slide beside it, another drop when one
@@ -31,8 +31,10 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 - **D5, no clock for a guest (the owner, Q1):** the mix card and the live slide show LIVE and the bidding count; the big
   clock and "LEFT ON THE CLOCK" are not drawn. The live slide's LIVE pill takes the clock's place.
 - **D6, the winner slide until Q2:** no "ETB 10 entry + 5 bids" split and no "980 players". `wWhen` reads "Won on
-  {date}" with the board's Ethiopian day ("Hidar 15", core-ts `toEthiopian`, `common.ethMonth.*`); the receipt row reads
-  "{n} bids" (`winnerBidsUsed`) and the total (`winnerSpentSantim`). No phone line: the board draws none, so nothing is
+  {date}" with the app's day (`lib/addis-date.ts`: "Dec 4" in English, the Ethiopian "ኅዳር 25" in Amharic, as H2's and
+  I2's days; the board's English "Hidar 15" is a sample); the strip's day is Today or Yesterday (`common.dateToday`,
+  `dateYesterday`: the app's "ትላንት", where the board's string has "ትናንት") or that date. The receipt row reads "{n}
+  bids" (`dropCard.bids`) and the total (`winnerSpentSantim`). No phone line: the board draws none, so nothing is
   masked (rule 9 holds).
 - **D7, headlines that say "phone":** `wH1a` ("A new phone") and `cH1` ("This phone goes home…") only for a `PHONE`
   prize. Otherwise the winner headline's first line is the product's name ("LG 55" TV / for ETB 38.") and the live slide
@@ -51,10 +53,12 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
   settled guest, so no `style` attribute reaches the exported HTML (`style-src-attr 'none'`, deploy/nginx/render.mjs).
 - **D12, the loop:** after the last slide the track moves on to the copy of slide 1 (`aria-hidden`, `inert`), then
   jumps back to slide 1 with no transition when the move ends (a timer, not `transitionend`).
-- **D13, dots:** one 24 × 24 px button per slide (the handoff's tap rule), labelled "2 of 4" with `aria-current` on the
-  active one; the visible dot stays 6 px (18 px active) and its width and colour transition with the move (the handoff's
-  own table; everything else animates transform and opacity). With 24 px targets the visible gap is 18 px, not 6: the
-  targets can't overlap.
+- **D13, dots:** one button per slide, labelled "2 of 4" (the story counter's copy) with `aria-current` on the active
+  one; the visible dot stays 6 px (18 px active) and its width and colour transition with the move (the handoff's own
+  table; everything else animates transform and opacity). Each button is 48 × 48 px: CLAUDE.md rule 10 and
+  checkScreen()'s target check, over the handoff's 24 px minimum, so the visible dots sit 48 px apart (the board: 12 px)
+  and the row is 48 px tall. The dots are also the keyboard's way in (the poster has no link): arrows work once one has
+  focus.
 - **D14, pauses:** pointer down, hover (a mouse inside), focus inside, the hero off screen (IntersectionObserver), a
   hidden page, the sign-in sheet open (`?sheet=signin`). When the last pause ends, the next move starts 3 s later, from
   the current slide. Off-screen slides are `aria-hidden` and `inert`, so Tab reaches only the shown slide's links.
@@ -78,6 +82,12 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
   {count} bidding" ("…፣ ቀጥታ፣ 1,284 እየተጫረቱ"), from `cAria` and `mBidding`. Q1's follow-up adds the seconds.
 - **D22, "1 person bidding":** the eyebrow's English plural (one/other), as F77 D17 did for the live pill; Amharic has
   one form.
+- **D24, Amharic headlines at line-height 1.5:** CLAUDE.md rule 8 and checkScreen() hold every Amharic text to 1.5;
+  the board's Amharic headlines are tighter (28/38, 25/34, 36/46). Ours: 28/42, 25/38, 36/54, so the Amharic hero is
+  taller than the board's.
+- **D25, slides at rest off screen are not drawn:** a slide neither shown nor moving nor dragged has `visibility:
+  hidden` (as well as `aria-hidden` and `inert`). checkScreen() counts text outside a clipping box as cut off, and a
+  hidden slide can't be tabbed to or read. A move or a drag draws them all until it ends.
 - **D23, counts below 50 (V3-1):** shown as the list gives them, as F77's cards do: the server's `null` count (B33)
   lands with F83.
 
@@ -115,11 +125,13 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 
 ## Files
 - `apps/miniapp/src/features/home/hero/pick-slides.ts` (+ `.test.ts`): the picking rules.
-- `apps/miniapp/src/features/home/hero/use-carousel.ts` (+ `.test.tsx`): timing, loop, pauses, swipe, keys, reduced motion.
+- `apps/miniapp/src/features/home/hero/use-carousel.ts`: timing, loop, pauses, swipe, keys, reduced motion (tested
+  through `hero.test.tsx`).
 - `apps/miniapp/src/features/home/hero/use-pauses.ts`: off-screen, hidden page, the sheet.
 - `apps/miniapp/src/features/home/hero/loop.ts`: the micro-animations (WAAPI).
 - `apps/miniapp/src/features/home/hero/slides.tsx`: the four slides.
 - `apps/miniapp/src/features/home/hero/hero.tsx` (+ `hero.test.tsx`): the region, track, dots, loading.
+- `apps/miniapp/src/features/home/hero/test-data.ts`: the tests' contract-shaped drops and winners.
 - `apps/miniapp/src/features/home/guest-home.tsx`: `HeroSlot` mounts the hero.
 - `packages/i18n/src/messages/home/en.json`, `am.json`: the `hero` block.
 - `e2e/home-hero.spec.ts`: AC3 (the button's y on every slide), AC4 in the browser, AC5 screens, AC6 reads.
@@ -128,10 +140,10 @@ None needs the owner: each is settled by `docs/v3/plan.md` (the PM's rules and t
 ## Acceptance criteria → tests
 | AC | test | how |
 |---|---|---|
-| 1 | `use-carousel.test.tsx`: "moves every 6 s…", "eases the move…", "loops forward through the copy…", "dots in step…", "pauses on touch / focus / off-screen / hidden / sheet", "restarts 3 s after release", "reduced motion…", "one slide: no autoplay"; `hero.test.tsx` "one slide: no dots", "none: hidden" | fake timers: the track's transform, transition and the active dot at each step |
+| 1 | `hero.test.tsx` "the hero's motion (F78 AC1)": "6 s a slide…", "always forward…", "the dots in step…", "a touch pauses it…", "a mouse over it…", "keyboard focus inside…", "off screen, a hidden page or the sign-in sheet…", "a swipe of 40 px…", "a quick flick…", "a swipe back from slide 1…", "reduced motion…", "with motion on…", "one slide: no autoplay and no dots", "no slide: no hero" | fake timers: the track's transform, transition and the active dot at each step |
 | 2 | `pick-slides.test.ts`: one test per rule (live + winner, nothing live, no eligible winner (old, cheap), empty winners, the most players, the poster's pill, max 5) | pure function |
 | 3 | `e2e/home-hero.spec.ts` "the button below never moves" (en, am) | the Sign up free button's y on every slide, by dot taps |
-| 4 | `hero.test.tsx` "screen-reader attributes": region, roledescription, "2 of 4", one shown slide, the copy and off-screen slides `aria-hidden` + `inert`, no live region | DOM attributes |
+| 4 | `hero.test.tsx` "the hero for a screen reader (F78 AC4)" | region, roledescription, "2 of 3", one group in the tree, the copy and off-screen slides `aria-hidden` + `inert`, no live region |
 | 5 | `e2e/home-hero.spec.ts` screens with `checkScreen()` | the rows above |
 | 6 | `e2e/api-calls.spec.ts` (F75's per-endpoint budgets, signed out) unchanged, green; `pnpm verify` | reads and the gate |
 

@@ -7,41 +7,25 @@
 // region. No new reads: the lists Home passes down, the winners strip's `/winners` and the ticks row's `/config`.
 import { useT } from "@drop/i18n";
 import { useNow, useReducedMotion } from "@drop/ui";
-import { Skeleton } from "@drop/ui/kit";
 import { Suspense, type CSSProperties } from "react";
 import { useDefaultDrop } from "../../../config/use-default-drop";
 import { api as appApi } from "../../../lib/api";
 import type { DropList } from "../drop-list";
 import { useWinners, type HomeDeps } from "../home-data";
 import { pickSlides, type HeroSlide } from "./pick-slides";
+import { HeroPlaceholder } from "./placeholder";
 import { SlideContent } from "./slides";
 import { useCarousel } from "./use-carousel";
 import { useOutsidePauses } from "./use-pauses";
-
-/** The board's hero height at 360 px (FRONTEND §3.2), for the skeleton before the reads answer. */
-const BOARD_HEIGHT = 404;
 
 type HeroProps = { live: DropList; upcoming: DropList; deps: HomeDeps };
 
 /** `useSearchParams` (the sheet's pause) waits for the browser: a boundary of its own. */
 export function Hero(props: HeroProps) {
   return (
-    <Suspense fallback={<Placeholder />}>
+    <Suspense fallback={<HeroPlaceholder />}>
       <HeroData {...props} />
     </Suspense>
-  );
-}
-
-/** Before the reads answer: the first slide's place at the board's height (FRONTEND §9). */
-function Placeholder() {
-  return (
-    <div
-      aria-busy="true"
-      className="flex flex-col justify-center"
-      style={{ minHeight: BOARD_HEIGHT }}
-    >
-      <Skeleton variant="card" count={1} />
-    </div>
   );
 }
 
@@ -59,7 +43,7 @@ function HeroData({ live, upcoming, deps }: HeroProps) {
     terms.isPending ||
     now === null
   ) {
-    return <Placeholder />;
+    return <HeroPlaceholder />;
   }
   const slides = pickSlides({
     live: live.data?.items,
@@ -70,7 +54,8 @@ function HeroData({ live, upcoming, deps }: HeroProps) {
   return <HeroSlides slides={slides} maxSantim={terms.data?.maxSpendSantim ?? null} />;
 }
 
-const VIEWPORT: CSSProperties = { overflow: "hidden", touchAction: "pan-y" };
+// A little room above and below: a big headline's glyphs reach past its line box, and the clip mustn't cut them.
+const VIEWPORT: CSSProperties = { overflow: "hidden", touchAction: "pan-y", paddingBlock: 6 };
 
 export function HeroSlides({
   slides,

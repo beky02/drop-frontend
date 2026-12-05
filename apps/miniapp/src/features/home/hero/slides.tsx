@@ -70,7 +70,8 @@ const AT = {
     fontSize: 28,
     boxShadow: "0 8px 20px rgba(214, 47, 51, 0.3)",
   },
-  pill: { left: "50%", top: 146, height: 30, transform: "translateX(-50%)" },
+  pill: { left: "50%", top: 146, height: 30, maxWidth: "100%", transform: "translateX(-50%)" },
+  trophy: { right: -4, bottom: -4, boxShadow: "0 0 0 2px #fffbea" },
 } satisfies Record<string, CSSProperties>;
 
 function Headline({
@@ -168,7 +169,6 @@ function MixLiveCard({ drop }: { drop: Drop }) {
   return (
     <ShellLink
       href={detailHref(drop) ?? "/drops/"}
-      aria-label={t("hero.cAria", { name: drop.product.name, count: drop.registeredCount })}
       className="relative mt-s-5 flex items-center overflow-hidden rounded-v3-card bg-white text-text shadow-card-v3 inset-shadow-ring-1 focus-ring"
     >
       <span aria-hidden="true" className="absolute rounded-pill" style={AT.mixGlow} />
@@ -206,7 +206,8 @@ function WinnerStrip({ winner }: { winner: Winner }) {
         <Avatar nickname={winner.winnerHandle} size="lg" />
         <span
           aria-hidden="true"
-          className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-pill bg-yellow-strong text-yellow-text"
+          className="absolute flex size-5 items-center justify-center rounded-pill bg-yellow-strong text-yellow-text"
+          style={AT.trophy}
         >
           <TrophyIcon className="size-3" />
         </span>
@@ -344,7 +345,7 @@ function PosterPill({ drop, motion }: { drop: Drop; motion: boolean }) {
       });
   return (
     <span
-      className="absolute inline-flex max-w-full items-center gap-s-2 rounded-pill bg-white px-s-5 text-caption font-bold whitespace-nowrap text-text inset-shadow-ring-1"
+      className="absolute inline-flex items-center gap-s-2 rounded-pill bg-white px-s-5 text-caption font-bold whitespace-nowrap text-text inset-shadow-ring-1"
       style={AT.pill}
     >
       {live ? <LiveDot motion={motion} /> : null}
@@ -399,7 +400,6 @@ function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
       ) : null}
       <ShellLink
         href={detailHref(drop) ?? "/drops/"}
-        aria-label={t("hero.cAria", { name: drop.product.name, count: drop.registeredCount })}
         className="relative mt-s-5 block overflow-hidden rounded-v3-card bg-white px-s-5 text-text shadow-card-v3 inset-shadow-ring-1 focus-ring"
       >
         <span aria-hidden="true" className="absolute rounded-pill" style={AT.liveGlow} />
@@ -414,7 +414,7 @@ function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
           <span className="relative mt-s-3">
             <StatusPill kind="live" />
           </span>
-          <span className="relative mt-s-3 max-w-full truncate text-v2-body font-bold">
+          <span className="relative mt-s-3 w-full truncate text-center text-v2-body font-bold">
             {drop.product.name}
             {worth ? <span className="font-semibold text-text-3"> · {worth}</span> : null}
           </span>

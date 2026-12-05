@@ -81,7 +81,6 @@
     "tNext": "{name} · {when}",
     "tSub": "Live drops for real phones, TVs and more. Every tap resets the clock. Be the last one.",
     "cEyebrow": "{count, plural, one {Live now · # person bidding} other {Live now · # people bidding}}",
-    "cH1": "This phone goes home with someone tonight.",
-    "cAria": "{name}, live, {count, number} bidding"
+    "cH1": "This phone goes home with someone tonight."
   }
 }

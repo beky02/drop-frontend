@@ -412,7 +412,7 @@ describe("what the slides show (F78 scope 1–2, plan D4–D9)", () => {
     const mix = within(track().children[0] as HTMLElement);
     expect(mix.getByRole("heading")).toHaveTextContent("Tonight,someone wins.");
     expect(mix.getByText("ETB 10 to join. Every tap puts the clock back.")).toBeInTheDocument();
-    const card = mix.getByRole("link", { name: "Galaxy A17, live, 1,284 bidding" });
+    const card = mix.getByRole("link", { name: /LIVE.*1,284 bidding.*Galaxy A17/ });
     expect(card).toHaveAttribute("href", expect.stringContaining("/drop"));
     expect(within(card).getByText("LIVE")).toBeInTheDocument();
     expect(within(card).getByText("1,284 bidding")).toBeInTheDocument();
@@ -466,8 +466,8 @@ describe("what the slides show (F78 scope 1–2, plan D4–D9)", () => {
     expect(live.getByRole("heading", { hidden: true })).toHaveTextContent(
       "This phone goes home with someone tonight.",
     );
-    // Off screen, so out of the accessibility tree: found by its label.
-    expect(live.getByLabelText("Galaxy A17, live, 1,284 bidding")).not.toHaveTextContent(/\d:\d\d/);
+    // Off screen, so out of the accessibility tree: found by its text.
+    expect(live.getByText("Galaxy A17").closest("a")!).not.toHaveTextContent(/\d:\d\d/);
     expect(
       live.getByText(
         "Every tap puts the clock back. Tap last before 0:00 and it’s yours. ETB 10 to join.",
