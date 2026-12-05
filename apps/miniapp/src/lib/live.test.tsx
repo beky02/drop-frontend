@@ -483,12 +483,13 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
         );
       };
 
-      it("an event's status and start go into the drop's rows only, as the server said, keeping each list's age; no field or row made up; nothing marked", () => {
+      it("an event's status and start go into the drop's rows only, as the server said, keeping each list's age; no field or row made up; nothing marked", async () => {
         const queryClient = new QueryClient();
         const at = Date.now() - 20_000;
         seed(queryClient, at);
         markDropChanged(queryClient)(DROP, { status: "AWARDED" });
         markDropChanged(queryClient)(DROP, { startAt: NEW, postponedFromStartAt: OLD });
+        await run(10); // the rows are the writer's chunk's
         expect(queryClient.getQueryData(queryKeys.drops("live"))).toEqual({
           items: [{ ...row(DROP, "AWARDED"), startAt: NEW }, row(OTHER, "LIVE")],
           nextCursor: null,
@@ -513,6 +514,7 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
         const queryClient = new QueryClient();
         seed(queryClient);
         markDropChanged(queryClient)(DROP, { status: "AWARDED" });
+        await run(10);
         const oldList = () =>
           queryClient.fetchQuery({
             queryKey: queryKeys.drops("live"),
@@ -520,11 +522,13 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
             staleTime: 0,
           });
         await oldList(); // B31's shared copy, made before the close
+        await run(10);
         expect(queryClient.getQueryData(queryKeys.drops("live"))).toMatchObject({
           items: [{ id: DROP, status: "AWARDED" }],
         });
         await run(6_000);
         await oldList();
+        await run(10);
         expect(queryClient.getQueryData(queryKeys.drops("live"))).toMatchObject({
           items: [{ id: DROP, status: "LIVE" }],
         });

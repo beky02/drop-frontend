@@ -3,7 +3,12 @@
 // screen reads them again for an event. Its own module: the live store loads it when it starts (lib/live.tsx); the
 // room imports it for the bid's 201. F75b calls it too.
 import { queryKeys } from "@drop/api";
+import type { DropFacts } from "@drop/live";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { contradicts, type DropRead } from "./live";
+
+/** The lists that show a drop as a row: Home's and Drops' tabs (`DropSummary.id`), My drops (`MyDropRow.dropId`). */
+const LIST_ROOTS: ReadonlySet<unknown> = new Set(["drops", "myDrops"]);
 
 /**
  * The server's numbers for the user in a drop: a `you`'s, or a bid's 201 (`balanceAfterSantim` as `balanceSantim`).
@@ -99,3 +104,44 @@ export const writeUserNumbers =
       }
     });
   };
+
+/**
+ * The drop's rows in the cached lists take the facts where they say otherwise, only the fields a row has, keeping each
+ * list's age, never marked stale (F75 R1; F75b R5: an ended drop's card leaves Live without a re-read). No row is made
+ * up. `only`: one list (a re-read that just answered), else every list.
+ */
+export function patchRows(
+  queryClient: QueryClient,
+  dropId: string,
+  facts: DropFacts,
+  only?: { queryKey: QueryKey },
+) {
+  const row = (item: DropRead | null) => {
+    if (!item || (item.id !== dropId && item.dropId !== dropId)) return item;
+    const fields = Object.entries(facts).filter(
+      ([key, value]) => key in item && contradicts(item, { [key]: value }),
+    );
+    return fields.length ? { ...item, ...Object.fromEntries(fields) } : item;
+  };
+  type Page = { items?: (DropRead | null)[] } | null;
+  const page = (data: Page) =>
+    data?.items?.some((item) => row(item) !== item)
+      ? { ...data, items: data.items.map(row) }
+      : data;
+  const lists = only
+    ? [only]
+    : queryClient
+        .getQueryCache()
+        .findAll({ predicate: ({ queryKey }) => LIST_ROOTS.has(queryKey[0]) });
+  for (const { queryKey } of lists) {
+    const state = queryClient.getQueryState<Page & { pages?: Page[] }>(queryKey);
+    const data = state?.data;
+    if (!state || !data) continue;
+    const next = data.pages
+      ? data.pages.some((one) => page(one) !== one)
+        ? { ...data, pages: data.pages.map(page) }
+        : data
+      : page(data);
+    if (next !== data) queryClient.setQueryData(queryKey, next, { updatedAt: state.dataUpdatedAt });
+  }
+}

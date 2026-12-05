@@ -341,7 +341,7 @@ export const refetchUserState =
 export const EVENT_WINS_MS = 6_000;
 
 type Kept = { facts: DropFacts; at: number };
-type DropRead = Record<string, unknown>;
+export type DropRead = Record<string, unknown>;
 const keptFor = new WeakMap<QueryClient, Map<string, Kept>>();
 /** A close's AWARDED is met by what follows it (the prize delivered or forfeited, review C2). */
 const SETTLED = new Set(["AWARDED", "FULFILLED", "FORFEITED"]);
@@ -350,7 +350,7 @@ const SETTLED = new Set(["AWARDED", "FULFILLED", "FORFEITED"]);
  * Whether a drop read says otherwise than the facts: the status as is (AWARDED met by a later FULFILLED or FORFEITED),
  * the times as instants; an equal value never does, whatever it reads as (review L4).
  */
-const contradicts = (drop: DropRead, facts: DropFacts) =>
+export const contradicts = (drop: DropRead, facts: DropFacts) =>
   Object.entries(facts).some(([key, value]) => {
     const read = drop[key];
     if (read === value) return false;
@@ -374,49 +374,19 @@ function takeFacts(queryClient: QueryClient, dropId: string, facts: DropFacts) {
   }
 }
 
-/** The lists that show a drop as a row: Home's and Drops' tabs (`DropSummary.id`), My drops (`MyDropRow.dropId`). */
+/** The lists that show a drop as a row: Home's and Drops' tabs, My drops (their rows: user-numbers.ts `patchRows`). */
 const LIST_ROOTS: ReadonlySet<unknown> = new Set(["drops", "myDrops"]);
 
 /**
- * The drop's rows in the cached lists take the facts where they say otherwise, only the fields a row has, keeping each
- * list's age, never marked stale (F75 R1; F75b R5: an ended drop's card leaves Live without a re-read). No row is made
- * up. `only`: one list (a re-read that just answered), else every list.
+ * The writer's chunk (user-numbers.ts, F75 R1): the user's numbers and the lists' rows, loaded once the store starts
+ * (online, before any event). A load that fails (offline since) is tried again the next time.
  */
-function patchRows(
-  queryClient: QueryClient,
-  dropId: string,
-  facts: DropFacts,
-  only?: { queryKey: QueryKey },
-) {
-  const row = (item: DropRead | null) => {
-    if (!item || (item.id !== dropId && item.dropId !== dropId)) return item;
-    const fields = Object.entries(facts).filter(
-      ([key, value]) => key in item && contradicts(item, { [key]: value }),
-    );
-    return fields.length ? { ...item, ...Object.fromEntries(fields) } : item;
-  };
-  type Page = { items?: (DropRead | null)[] } | null;
-  const page = (data: Page) =>
-    data?.items?.some((item) => row(item) !== item)
-      ? { ...data, items: data.items.map(row) }
-      : data;
-  const lists = only
-    ? [only]
-    : queryClient
-        .getQueryCache()
-        .findAll({ predicate: ({ queryKey }) => LIST_ROOTS.has(queryKey[0]) });
-  for (const { queryKey } of lists) {
-    const state = queryClient.getQueryState<Page & { pages?: Page[] }>(queryKey);
-    const data = state?.data;
-    if (!state || !data) continue;
-    const next = data.pages
-      ? data.pages.some((one) => page(one) !== one)
-        ? { ...data, pages: data.pages.map(page) }
-        : data
-      : page(data);
-    if (next !== data) queryClient.setQueryData(queryKey, next, { updatedAt: state.dataUpdatedAt });
-  }
-}
+let writerChunk: Promise<typeof import("./user-numbers")> | undefined;
+const loadWriter = () =>
+  (writerChunk ??= import("./user-numbers").catch((error: unknown) => {
+    writerChunk = undefined;
+    throw error;
+  }));
 
 /**
  * The facts kept per drop for this query client, and once per client the rule that keeps them: a drop read that
@@ -433,9 +403,14 @@ function keptFacts(queryClient: QueryClient): Map<string, Kept> {
     const [root, dropId, part] = event.query.queryKey;
     // A list read that answers within the window and still shows an old row takes the facts again (newest wins).
     if (LIST_ROOTS.has(root)) {
-      for (const [id, held] of facts)
-        if (Date.now() - held.at < EVENT_WINS_MS)
-          patchRows(queryClient, id, held.facts, event.query);
+      const now = Date.now();
+      const held = [...facts].filter(([, kept]) => now - kept.at < EVENT_WINS_MS);
+      if (held.length > 0)
+        void loadWriter().then(
+          ({ patchRows }) =>
+            held.forEach(([id, kept]) => patchRows(queryClient, id, kept.facts, event.query)),
+          () => {},
+        );
       return;
     }
     const held =
@@ -470,31 +445,28 @@ export const markDropChanged = (queryClient: QueryClient) => (dropId: string, fa
   const all = live ? { ...live.facts, ...facts } : facts;
   kept.set(dropId, { facts: all, at: now });
   takeFacts(queryClient, dropId, all);
-  patchRows(queryClient, dropId, all);
+  // The lists' rows, from the writer's chunk (kept out of every page's first load).
+  void loadWriter().then(
+    ({ patchRows }) => patchRows(queryClient, dropId, all),
+    () => {},
+  );
 };
 
 /** The app's answers to the socket, in one place for the app and its test harness (review S3). */
 export const appLiveCallbacks = (queryClient: QueryClient) => {
-  // The writer is its own chunk (F75 R1), loaded once the store starts (online, before any `you`). A load that fails
-  // (offline since) is tried again with the next write; meanwhile the numbers are marked stale, as before F75, so no
-  // screen keeps an old balance for good.
-  let writer: Promise<typeof import("./user-numbers")> | undefined;
-  const load = () =>
-    (writer ??= import("./user-numbers").catch((error: unknown) => {
-      writer = undefined;
-      throw error;
-    }));
+  // A write whose chunk didn't load (offline since): the numbers are marked stale, as before F75, so no screen keeps an
+  // old balance for good; the next write tries the chunk again.
   return {
     refetch: refetchUserState(queryClient),
     write: (dropId: string, numbers: UserNumbers) =>
-      void load().then(
+      void loadWriter().then(
         (module) => module.writeUserNumbers(queryClient)(dropId, numbers),
         () => {
           for (const queryKey of [queryKeys.dropMe(dropId), queryKeys.wallet])
             void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
         },
       ),
-    warm: () => void load().catch(() => {}),
+    warm: () => void loadWriter().catch(() => {}),
     dropChanged: markDropChanged(queryClient),
   };
 };
