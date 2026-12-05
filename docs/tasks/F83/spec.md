@@ -1,7 +1,7 @@
 ---
 id: F83
 title: "V3 Home, part 4: sync the contract to 0.13.42, then the kits row and big cards, launch mode, the hero's kit slide and receipt split, each card's own max, and a guest's clock offset from shared answers"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F78] # and drop-backend B33 (0.13.41) + B28b (0.13.42), merged c9b6efa
 frames: ["V3 Guest home (hero slides)", "V3 Home (Next up outbid)"]
