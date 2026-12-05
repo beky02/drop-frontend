@@ -14,7 +14,8 @@ owns:
   - docs/tasks/F77/**
   - apps/miniapp/src/features/home/** # except hero/ (F78)
   - packages/i18n/src/messages/home/**
-  - packages/ui/** # the new tokens only: soft guest button, card style, mint glow, headline highlight
+  - packages/ui/** # the new tokens (soft guest button, card style, mint glow, headline highlight) and AppHeader's V3 guest look
+  - apps/miniapp/src/shell/app-shell.tsx # the header on Home: guest Sign in pill and language chip (F79 adds one line for its sheet's host)
   - e2e/home*.spec.ts
   - "one line each in packages/i18n/src/namespaces.ts and all-messages.ts if a new namespace is needed"
 ---

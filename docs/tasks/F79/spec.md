@@ -16,7 +16,7 @@ owns:
   - apps/miniapp/app/welcome/** # now opens the sheet
   - apps/miniapp/app/login/**
   - apps/miniapp/app/signup/**
-  - apps/miniapp/src/shell/** # the sheet's host over every page, and the top bar's Sign in only
+  - "apps/miniapp/src/shell/app-shell.tsx: one line mounting the sheet's host (F77 owns the rest of the header)"
   - packages/i18n/src/messages/auth/**
   - e2e/auth*.spec.ts
   - e2e/login*.spec.ts
