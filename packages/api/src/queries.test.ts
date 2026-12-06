@@ -31,6 +31,7 @@ import {
   walletQuery,
   winnersPagesQuery,
   winnersQuery,
+  currentPollQuery,
 } from "./queries";
 import { DEFAULT_STALE_MS, queryClientConfig } from "./query-client";
 
@@ -184,7 +185,7 @@ describe("resultQuery (F08a)", () => {
 });
 
 describe("spectator reads (F02e)", () => {
-  it("the five public reads never send a token, whatever the session; only a result that shows the caller's part does (B31; F64 AC 2)", async () => {
+  it("the six public reads never send a token, whatever the session; only a result that shows the caller's part does (B31; F64 AC 2)", async () => {
     // A session that has a token.
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
     const client = new QueryClient();
@@ -195,6 +196,7 @@ describe("spectator reads (F02e)", () => {
     await client.fetchQuery(winnersQuery(api));
     await client.fetchQuery(resultQuery(api, FIXTURE_IDS.lost, false));
     await client.fetchQuery(resultQuery(api, FIXTURE_IDS.lost, true)); // the result screen's own outcome
+    await client.fetchQuery(currentPollQuery(api)); // 0.13.43 (F81)
     expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
       ["GET /drops", false],
       ["GET /drops/{dropId}", false],
@@ -202,6 +204,7 @@ describe("spectator reads (F02e)", () => {
       ["GET /winners", false],
       ["GET /drops/{dropId}/result", false],
       ["GET /drops/{dropId}/result", true],
+      ["GET /polls/current", false],
     ]);
   });
 
@@ -373,6 +376,8 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     winners: [[queryKeys.winners(), false]],
     winnersPages: [[queryKeys.winnersPages("phone"), false]],
     dailyRoot: [[queryKeys.dailyRoot("2026-11-17"), false]],
+    // The current poll (F81): totals only, public; your own choice is in /me.
+    currentPoll: [[queryKeys.currentPoll, false]],
   };
 
   it("every queryKeys entry is classified: the user's unless answered without a token", () => {
@@ -427,6 +432,7 @@ describe("each read's lifetime, in its own options (F57 AC 1, F57b: the plans' r
     ["GET /winners (G3's pages)", winnersPagesQuery(api, "").staleTime, 10 * 60 * S],
     ["GET /awards/{id}", awardQuery(api, id).staleTime, 2 * 60 * S],
     ["GET /handles/check", checkHandleQuery(api, "Lidya_7").staleTime, 30 * S],
+    ["GET /polls/current (the server's shared 30 s)", currentPollQuery(api).staleTime, 30 * S],
   ])("%s", (_read, staleTime, expected) => {
     expect(staleTime).toBe(expected);
   });
