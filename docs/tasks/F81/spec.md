@@ -1,7 +1,7 @@
 ---
 id: F81
 title: "V3 Home, part 5: sync the contract to 0.13.44, then the vote — \"You pick the next prize\" on both Homes"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F83] # and drop-backend B34a (0.13.43, merged) + B34b (0.13.44)
 frames: ["V3 Guest home (hero slides)", "V3 Home (Next up outbid)"]
