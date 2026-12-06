@@ -14,7 +14,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useId } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { stillToPlay } from "../drops/ended-statuses";
-import { GLOW_MINT, HL_MINT } from "./card-parts";
+import { GLOW_MINT } from "./card-parts";
 import { useShowsCount } from "./launch-mode";
 import { signInHref } from "./sign-in-href";
 
@@ -64,9 +64,10 @@ const FC = {
   tag: { paddingInline: 10, letterSpacing: "0.6px" },
   /** The board's HL3: the marker from 58 % to 92 %, 3 px past the words, its corners rounded. */
   hl: {
-    ...HL_MINT,
     backgroundImage:
       "linear-gradient(to bottom, transparent 58%, var(--c-mint) 58%, var(--c-mint) 92%, transparent 92%)",
+    boxDecorationBreak: "clone",
+    WebkitBoxDecorationBreak: "clone",
     padding: "0 3px",
     borderRadius: 3,
   },
@@ -139,8 +140,8 @@ export function FinalCard({ live }: FinalCardProps) {
         className="relative mt-s-6 font-extrabold text-text"
         style={{ fontSize, lineHeight: `${lineHeight}px`, letterSpacing }}
       >
-        {/* A space a screen reader keeps between the two lines. */}
-        <span className="block">{t("finalA")} </span>
+        {/* The space between the two lines is its own text node: one at the end of a line is trimmed from the name. */}
+        <span className="block">{t("finalA")}</span>{" "}
         <span className="block">
           <span style={FC.hl}>{t("finalB")}</span>
         </span>

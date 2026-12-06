@@ -35,6 +35,7 @@ afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
 const LIVE = [drop({ status: "LIVE", registeredCount: 1284 })];
+const NAME = { en: "Ready for your last tap?", am: "ለመጨረሻው ንክኪዎ ዝግጁ ነዎት?" } as const;
 
 async function open({
   locale = "en",
@@ -53,7 +54,8 @@ async function open({
       client.setQueryData(queryKeys.config, { ...config, display });
     },
   });
-  return screen.getByRole("region");
+  // The headline's two lines read with a space between them (review Q2).
+  return screen.getByRole("region", { name: NAME[locale] });
 }
 
 describe("the guest's sign-up card (F87)", () => {
@@ -105,11 +107,13 @@ describe("the guest's sign-up card (F87)", () => {
     expect(svg).toHaveAttribute("height", "64");
   });
 
-  it("the pill: the count at or above the threshold, none under it (F83)", async () => {
-    let card = await open({ display: { launchMode: true, minPlayersToShow: 1284 } });
+  it("the pill: the count at the threshold (F83)", async () => {
+    const card = await open({ display: { launchMode: true, minPlayersToShow: 1284 } });
     expect(card).toHaveTextContent("1 drop live now · 1,284 bidding");
-    document.body.innerHTML = "";
-    card = await open({ display: { launchMode: true, minPlayersToShow: 1285 } });
+  });
+
+  it("the pill: no count under the threshold (F83)", async () => {
+    const card = await open({ display: { launchMode: true, minPlayersToShow: 1285 } });
     expect(card).toHaveTextContent("1 drop live now");
     expect(card).not.toHaveTextContent(/bidding/);
   });

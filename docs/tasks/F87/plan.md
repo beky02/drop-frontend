@@ -34,6 +34,13 @@ No conflict needs the owner: the copy is the owner's (spec), the rest is the boa
 - **D9, the pill's dot is static:** the board's `v3s-blink` is the hero's loop (`hero/loop.ts`, its own chunk); importing
   it into the lower chunk is a chunking change the spec doesn't ask for. Follow-up if the owner wants it.
 - **D10, the tag** is 12 px in en (`text-micro`), 13 px in am by the token (rule 8), 28 px tall (`h-pill-h`).
+- **D11, the headline at 800 (design-match D4):** design-spec §2 item 3 keeps 800 for clock digits and prize amounts;
+  the V3 boards draw their headlines at 800 (`h2Style`), and F85's hero headline already ships at 800 by its spec. This
+  card follows the board and the hero, so Home's two big headlines match. Listed for the owner: if 800 is wrong for
+  headlines, both change together (the hero and this card), not one.
+- **D12, the Amharic first line beside the mark (design-match D1):** the drop's tip touches the tops of the last glyphs
+  of "ለመጨረሻው ንክኪዎ" by 2–3 px; the text paints over the mark and reads in full. The board places both the same way
+  (its 40 px line-height puts the glyphs 2.5 px higher, so it touches at least as much). Kept as the board.
 
 ## Design
 No API, live, money or contract change. `FinalCard({ live })` as today: `live` from the guest Home's live list,
@@ -44,8 +51,8 @@ amount. The button stays the kit's `primary` link to `signInHref()` through `She
 ## Screens and states
 | frame | route | state | how a test reaches it | screenshot |
 |---|---|---|---|---|
-| Final · Guest home | `/` guest | the lower half: the final card with one drop live (no count: 2 players… the mock's count, F83 rule) and the footer | `e2e/home.spec.ts` `reachGuest(…, "guest-lower")` | `home-guest-lower-en/am` |
-| Final · Guest home | `/` guest | the card itself in view (added if `guest-lower` cuts it) | `reachGuest(…, "guest-final")` scrolls the card under the header | `home-guest-final-en/am` |
+| Final · Guest home | `/` guest | the lower half: the final card with one drop live, with the count (the mock's 1,284 is at or above the threshold of 50), and the footer | `e2e/home.spec.ts` `reachGuest(…, "guest-lower")` | `home-guest-lower-en/am` |
+| Final · Guest home | `/` guest | the card itself in view (added: `guest-lower` cuts its top under the header in am; in en the scroll stops at the page's end, so its picture equals `guest-lower`'s) | `reachGuest(…, "guest-final")` scrolls the card under the header | `home-guest-final-en/am` |
 
 ## Files
 - `apps/miniapp/src/features/home/final-card.tsx`: the card as the board (mark, line, tiles, button, pill).
@@ -53,7 +60,7 @@ amount. The button stays the kit's `primary` link to `signInHref()` through `She
 - `packages/i18n/src/messages/home/en.json`, `am.json`: `finalSub` (scripted).
 - `apps/miniapp/src/features/home/icons.tsx` (**outside owns**): drop Sparkle, KeyOff and List, used only by the final
   card, now drawn from the board in it.
-- `e2e/home.spec.ts`: a `guest-final` state only if `guest-lower` doesn't show the whole card.
+- `e2e/home.spec.ts`: a `guest-final` state (added: `guest-lower` cuts the card's top in am).
 - `docs/tasks/F87/plan.md`, `report.md`, `spec.md`.
 
 ## Acceptance criteria → tests
@@ -65,7 +72,7 @@ amount. The button stays the kit's `primary` link to `signInHref()` through `She
 | 1 | "the drop mark is hidden from screen readers" | the 64 px mark inside an `aria-hidden` element |
 | 1 | "the pill: the count at or above the threshold, none under it" | `display.minPlayersToShow` from the cache |
 | 1 | `home-screen.test.tsx` (kept) guest body + launch mode | the card in the page, still no Telegram |
-| 2 | `e2e/home.spec.ts` `home-guest-lower-{en,am}` (+ `guest-final`) | `checkScreen()` at 360 × 800 |
+| 2 | `e2e/home.spec.ts` `home-guest-final-{en,am}`, `home-guest-lower-{en,am}` | `checkScreen()` at 360 × 800 |
 | 3 | final `pnpm verify` | the gate |
 
 ## Risks

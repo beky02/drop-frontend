@@ -456,19 +456,32 @@ async function reachGuest(page: Page, locale: Locale, state: GuestState) {
     // Home's footer sits in <main> (no contentinfo landmark there), loaded in its own chunk.
     await page.locator("main footer").scrollIntoViewIfNeeded();
   }
-  if (state === "guest-final") {
-    // The card in its own chunk, its top 16 px under the sticky header.
-    const final = page.getByRole("region", { name: new RegExp(`^${copy.home.finalA}`) });
-    await expect(final.getByText(copy.home.finalSub)).toBeVisible();
-    await final.evaluate((el) => {
-      const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
-      window.scrollBy(0, el.getBoundingClientRect().top - header.bottom - 16);
-    });
-  }
+  const final = page.getByRole("region", { name: new RegExp(`^${copy.home.finalA}`) });
+  if (state === "guest-final") await expect(final.getByText(copy.home.finalSub)).toBeVisible();
   await settled(page, locale, true);
   // Then the page's very end, once everything above the footer has come in (review Q4).
   if (state === "guest-lower")
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  if (state === "guest-final") {
+    // The card 16 px under the sticky header (or as far as the page's end lets it), once the parts above it, each in
+    // its own chunk, have come in (F87 review Q1); then the whole card between the header and the nav.
+    await final.evaluate((el) => {
+      const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
+      window.scrollBy(0, el.getBoundingClientRect().top - header.bottom - 16);
+    });
+    await expect
+      .poll(() =>
+        final.evaluate((el, navLabel) => {
+          const card = el.getBoundingClientRect();
+          const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
+          const nav = document
+            .querySelector(`nav[aria-label="${navLabel}"]`)!
+            .getBoundingClientRect();
+          return card.top >= header.bottom && card.bottom <= nav.top;
+        }, copy.common.navLabel),
+      )
+      .toBe(true);
+  }
   // The floating BottomNav for a guest on Home too, Home current (F84, the owner, 5 Dec 2026; was F77 D6's none).
   const nav = page.getByRole("navigation", { name: copy.common.navLabel });
   await expect(nav).toBeVisible();
