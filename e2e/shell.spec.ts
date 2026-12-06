@@ -1,22 +1,30 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { bridgeIs } from "./auth";
 import { SCREEN, checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
-import { LOCALES, MESSAGES, presetLocale } from "./routes";
+import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
+import { reachWinnersState } from "./winners";
 
 // F24b: the V2 shell on the four tab routes, in a real browser (the BottomNav checks F20f would have moved; the
 // owner, 26 Nov 2026). One AppHeader and one BottomNav, the tab's own link `aria-current`, the nav's four slots fixed
-// (the same boxes on every tab) and fully on screen at 360 × 800; no chrome on any other route. Each tab ends in
-// checkScreen() with its screenshot, en and am.
+// (the same boxes on every tab); no chrome on any other route. F88: the nav is board D, the Flat bar (the owner, 6 Dec
+// 2026): full width and flush with the bottom, the current tab indigo at 800 under a 34 × 3 px mint line, the others
+// muted-strong at 600, and a red dot on Drops while the live list the app holds has a live drop (blinking in en, still
+// in am: am runs with reduced motion). Each tab ends in checkScreen() with its screenshot, en and am.
 
 const TABS = [
-  { path: "/", tab: "home", label: "navHome" },
-  { path: "/drops/", tab: "drops", label: "navDrops" },
-  { path: "/winners/", tab: "winners", label: "navWinners" },
-  { path: "/me/", tab: "me", label: "navMe" },
+  // `live`: the page reads the live list (Home, Drops and Me do), so the dot shows; Winners doesn't read it.
+  { path: "/", tab: "home", label: "navHome", live: true },
+  { path: "/drops/", tab: "drops", label: "navDrops", live: true },
+  { path: "/winners/", tab: "winners", label: "navWinners", live: false },
+  { path: "/me/", tab: "me", label: "navMe", live: true },
 ] as const;
 
+/** The bar: 64 px of tabs and the 12 px under them (no safe area in the test browser). */
+const BAR_HEIGHT = 76;
+
 /** Home has loaded: the AppHeader's WalletChip with its amount, and every photo near the screen painted. */
-async function homeSettled(page: Page, locale: (typeof LOCALES)[number]) {
+async function homeSettled(page: Page, locale: Locale) {
   await expect(
     page.getByRole("link", { name: new RegExp(`^${MESSAGES[locale].common.nav.wallet} ETB`) }),
   ).toBeVisible();
@@ -41,24 +49,87 @@ function backdropAt(page: Page, x: number, y: number) {
   );
 }
 
-/** The `--c-paper` token as the browser paints it (a `bg-paper` probe), so the check doesn't copy the hex. */
-function paper(page: Page) {
-  return page.evaluate(() => {
-    const probe = document.createElement("div");
-    probe.className = "bg-paper";
-    document.body.append(probe);
-    const colour = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return colour;
-  });
+/** A token's colour as the browser paints it (a probe with the utility), so the checks don't copy the hex. */
+function paint(page: Page, className: string, property: "color" | "backgroundColor") {
+  return page.evaluate(
+    ([name, prop]) => {
+      const probe = document.createElement("div");
+      probe.className = name;
+      document.body.append(probe);
+      const colour = getComputedStyle(probe)[prop];
+      probe.remove();
+      return colour;
+    },
+    [className, property] as const,
+  );
 }
 
+const mainNav = (page: Page, locale: Locale) =>
+  page.getByRole("navigation", { name: MESSAGES[locale].common.navLabel });
+const tabLink = (nav: Locator, name: string) => nav.getByRole("link", { name, exact: true });
+const liveDot = (nav: Locator) => nav.locator("[data-live-dot]");
+
 /** The nav's four links' boxes, left to right. */
-async function slots(page: Page, navLabel: string) {
-  const nav = page.getByRole("navigation", { name: navLabel });
-  const links = nav.getByRole("link");
+async function slots(page: Page, locale: Locale) {
+  const links = mainNav(page, locale).getByRole("link");
   await expect(links).toHaveCount(4);
   return Promise.all([0, 1, 2, 3].map(async (i) => (await links.nth(i).boundingBox())!));
+}
+
+/** Board D as drawn, with `current` the current tab's link. */
+async function expectFlatBar(page: Page, locale: Locale, current: Locator) {
+  const nav = mainNav(page, locale);
+  await expect(current).toHaveAttribute("aria-current", "page");
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+  // Full width and flush with the bottom of the screen, fully on it.
+  await expect(nav).toBeInViewport({ ratio: 1 });
+  const bar = (await nav.boundingBox())!;
+  expect(bar).toEqual({
+    x: 0,
+    y: SCREEN.height - BAR_HEIGHT,
+    width: SCREEN.width,
+    height: BAR_HEIGHT,
+  });
+  // White to the screen's last pixel: the bar, with no strip of the page under it.
+  expect(await backdropAt(page, 4, SCREEN.height - 1)).toBe(
+    await paint(page, "bg-white", "backgroundColor"),
+  );
+  // Each tab the bar's full 64 px, from its top.
+  const tab = (await current.boundingBox())!;
+  expect([tab.y, tab.height]).toEqual([bar.y, 64]);
+  // The 34 × 3 px mint line at the current tab's top, centred on it.
+  const indicator = current.locator("[data-indicator]");
+  const line = (await indicator.boundingBox())!;
+  expect([line.width, line.height, line.y]).toEqual([34, 3, tab.y]);
+  expect(Math.abs(line.x + line.width / 2 - (tab.x + tab.width / 2))).toBeLessThan(1);
+  await expect(indicator).toHaveCSS(
+    "background-color",
+    await paint(page, "bg-mint", "backgroundColor"),
+  );
+  // Current: indigo at 800; the others muted-strong at 600 (plan D1: the board's grey is under 4.5:1). Labels: English
+  // 12 px, Amharic 13 px (plan D2; checkScreen() checks Amharic's line-height).
+  await expect(current).toHaveCSS("color", await paint(page, "text-indigo", "color"));
+  await expect(current).toHaveCSS("font-weight", "800");
+  const size = locale === "am" ? "13px" : "12px";
+  await expect(current).toHaveCSS("font-size", size);
+  const others = nav.locator("a:not([aria-current])");
+  await expect(others).toHaveCount(3);
+  const muted = await paint(page, "text-muted-strong", "color");
+  for (const other of await others.all()) {
+    await expect(other).toHaveCSS("color", muted);
+    await expect(other).toHaveCSS("font-weight", "600");
+    await expect(other).toHaveCSS("font-size", size);
+    await expect(other.locator("[data-indicator]")).toHaveCount(0);
+  }
+  // Four 22 px icons, level.
+  const icons = await nav
+    .locator("svg")
+    .evaluateAll((all) =>
+      all.map((icon) => [Math.round(icon.getBoundingClientRect().top), icon.clientWidth]),
+    );
+  expect(icons).toHaveLength(4);
+  expect(new Set(icons.map(([top]) => top)).size).toBe(1);
+  expect(icons.map(([, width]) => width)).toEqual([22, 22, 22, 22]);
 }
 
 for (const locale of LOCALES) {
@@ -66,68 +137,94 @@ for (const locale of LOCALES) {
   test.describe(`the shell in ${locale}`, () => {
     test.use(screenUse(locale));
 
-    for (const { path, tab, label } of TABS) {
-      test(`shell-${tab}-${locale}: one AppHeader, one BottomNav, ${tab} current`, async ({
+    for (const { path, tab, label, live } of TABS) {
+      test(`shell-${tab}-${locale}: one AppHeader, one BottomNav (the Flat bar), ${tab} current${live ? ", the live dot" : ", no live dot"}`, async ({
         page,
       }, testInfo) => {
         await presetLocale(page, locale);
         await page.goto(path);
         const banner = page.getByRole("banner");
         await expect(banner).toHaveCount(1);
-        const nav = page.getByRole("navigation", { name: copy.navLabel });
+        const nav = mainNav(page, locale);
         await expect(nav).toHaveCount(1);
-        await expect(nav.getByRole("link", { name: copy[label], exact: true })).toHaveAttribute(
-          "aria-current",
-          "page",
-        );
-        await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
-        // The mint dot clear of the icon (design-match D2), and the four icons level.
-        const current = nav.getByRole("link", { name: copy[label], exact: true });
-        const dot = (await current.locator("[data-indicator]").boundingBox())!;
-        const glyph = (await current.locator("svg").boundingBox())!;
-        expect(dot.y + dot.height).toBeLessThanOrEqual(glyph.y);
-        const tops = await nav
-          .locator("svg")
-          .evaluateAll((icons) =>
-            icons.map((icon) => Math.round(icon.getBoundingClientRect().top)),
-          );
-        expect(new Set(tops).size).toBe(1);
-        // Signed in (the mock user): the bell and the wallet chip are in the header.
+        await expectFlatBar(page, locale, tabLink(nav, copy[label]));
+        // Signed in (the mock user): the bell and the wallet chip are in the header, on top.
         await expect(
           banner.getByRole("link", { name: new RegExp(`^${copy.nav.wallet} ETB`) }),
         ).toBeVisible();
         await expect(banner.locator('a[href="/me/notifications/"]')).toHaveAccessibleName(/\S/);
-        // The paper page (05 §1) to the bottom of the screen, around the floating nav too.
-        expect(await backdropAt(page, 4, SCREEN.height - 4)).toBe(await paper(page));
-        // The header on top, the nav fully on screen at the bottom.
         expect((await banner.boundingBox())!.y).toBe(0);
-        await expect(nav).toBeInViewport({ ratio: 1 });
-        const box = (await nav.boundingBox())!;
-        expect(box.y + box.height).toBeLessThanOrEqual(SCREEN.height);
+        if (live) await expect(liveDot(nav)).toBeVisible();
         await checkScreen(page, testInfo, { name: `shell-${tab}`, locale });
+        // Winners, settled and checked, never read the live list: no dot.
+        if (!live) await expect(liveDot(nav)).toHaveCount(0);
       });
     }
+
+    test(`shell-home-guest-${locale}: a guest's Home has the same bar, Home current, the live dot`, async ({
+      page,
+    }, testInfo) => {
+      await presetLocale(page, locale);
+      await bridgeIs(page, "outside");
+      await page.goto("/");
+      await expect(
+        page.getByRole("link", { name: MESSAGES[locale].home.signIn, exact: true }),
+      ).toBeVisible();
+      const nav = mainNav(page, locale);
+      await expectFlatBar(page, locale, tabLink(nav, copy.navHome));
+      await expect(liveDot(nav)).toBeVisible();
+      await checkScreen(page, testInfo, { name: "shell-home-guest", locale });
+    });
+
+    test(`the live dot (${locale}): none on a cold Winners; once Home has read the live list, on Drops' icon, ${locale === "am" ? "still (reduced motion)" : "blinking"}, and still there back on Winners`, async ({
+      page,
+    }) => {
+      await reachWinnersState(page, locale, "list");
+      const nav = mainNav(page, locale);
+      await expect(liveDot(nav)).toHaveCount(0);
+      await tabLink(nav, copy.navHome).click();
+      await expect(page).toHaveURL(/\/$/);
+      const dot = liveDot(nav);
+      await expect(dot).toBeVisible();
+      await expect(dot).toHaveAttribute("aria-hidden", "true");
+      // 8 px, red with a 2 px white ring, at the drop icon's top right (3 px out, 2 px up).
+      const glyph = (await tabLink(nav, copy.navDrops).locator("svg").boundingBox())!;
+      const box = (await dot.boundingBox())!;
+      expect([box.width, box.height]).toEqual([8, 8]);
+      expect(box.x + box.width).toBeCloseTo(glyph.x + glyph.width + 3, 0);
+      expect(box.y).toBeCloseTo(glyph.y - 2, 0);
+      await expect(dot).toHaveCSS(
+        "background-color",
+        await paint(page, "bg-red", "backgroundColor"),
+      );
+      await expect(dot).toHaveCSS("box-shadow", /rgb\(255, 255, 255\) 0px 0px 0px 2px/);
+      await expect(dot).toHaveCSS("animation-name", locale === "am" ? "none" : "live-blink");
+      await expect(dot).toHaveCSS("animation-duration", locale === "am" ? "0s" : "1.2s");
+      // Drops' name is still its label: the dot says nothing to a screen reader.
+      await expect(tabLink(nav, copy.navDrops)).toHaveAccessibleName(copy.navDrops);
+      await tabLink(nav, copy.navWinners).click();
+      await expect(page).toHaveURL(/\/winners\/$/);
+      await expect(liveDot(nav)).toBeVisible();
+    });
 
     test(`the nav's four slots are the same boxes on every tab (${locale})`, async ({ page }) => {
       await presetLocale(page, locale);
       const seen: Awaited<ReturnType<typeof slots>>[] = [];
       for (const { path } of TABS) {
         await page.goto(path);
-        seen.push(await slots(page, copy.navLabel));
+        seen.push(await slots(page, locale));
       }
       for (const boxes of seen.slice(1)) expect(boxes).toEqual(seen[0]);
-      // Four equal slots side by side, each at least 48 px.
+      // Four equal slots side by side, each the bar's 64 px tall.
       const [first] = seen;
       for (const box of first!) {
         expect(Math.round(box.width)).toBe(Math.round(first![0]!.width));
-        expect(box.height).toBeGreaterThanOrEqual(48);
+        expect(box.height).toBe(64);
         expect(box.width).toBeGreaterThanOrEqual(48);
       }
     });
 
-    test(`Home's last row clears the floating nav, scrolled to the bottom (${locale})`, async ({
-      page,
-    }) => {
+    test(`Home's last row clears the bar, scrolled to the bottom (${locale})`, async ({ page }) => {
       // A 640 px phone: Home's content runs past the screen (at 800 it fits, and nothing would reach the nav).
       await page.setViewportSize({ width: SCREEN.width, height: 640 });
       await presetLocale(page, locale);
@@ -136,8 +233,31 @@ for (const locale of LOCALES) {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       const last = (await page.locator("main > *").last().boundingBox())!;
-      const nav = (await page.getByRole("navigation", { name: copy.navLabel }).boundingBox())!;
+      const nav = (await mainNav(page, locale).boundingBox())!;
       expect(last.y + last.height).toBeLessThanOrEqual(nav.y);
+    });
+
+    test(`shell-winners-end-${locale}: a long list (25 winners) scrolled to its end, its last row clear of the bar`, async ({
+      page,
+    }, testInfo) => {
+      await reachWinnersState(page, locale, "more");
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      // Show more, then the fairness card: the lowest thing the page draws ends at least 12 px over the bar.
+      await expect(
+        page.getByRole("button", { name: MESSAGES[locale].fairness.showMore }),
+      ).toBeInViewport();
+      const lowest = await page
+        // The shell's page box (Winners draws no <main>).
+        .locator("[data-shell-page]")
+        .evaluate((box) =>
+          Math.max(
+            ...[...box.querySelectorAll("*")].map((el) => el.getBoundingClientRect().bottom),
+          ),
+        );
+      const nav = (await mainNav(page, locale).boundingBox())!;
+      expect(lowest).toBeLessThanOrEqual(nav.y - 12);
+      await checkScreen(page, testInfo, { name: "shell-winners-end", locale });
     });
 
     test(`a drop's page has neither the AppHeader nor the BottomNav (${locale})`, async ({
