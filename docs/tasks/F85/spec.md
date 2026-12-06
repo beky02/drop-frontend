@@ -1,7 +1,7 @@
 ---
 id: F85
 title: "V3 Home, part 6: the guest hero as four poster slides (the owner's new design, 6 Dec 2026)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F83] # F78's hero code with F83's kit slide; no drop-backend work
 frames: ["Final · Guest home (poster hero slides)"]
