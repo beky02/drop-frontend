@@ -342,7 +342,15 @@ test("AC5: a live card's clock matches deadlineAt − serverNow within 1 s with 
 // F77 AC1: V3's guest Home (the board "Guest home (hero slides)" without its hero, F78's): the guest header, Sign up
 // free, the links and ticks rows, Live & coming up (a short card, then rows), the winners or the first-winners card,
 // the final card and the footer. F83 AC3: "Start a business" with two kits. The mock build signed out (outside telebirr).
-const GUEST_STATES = ["guest", "guest-lower", "guest-nowinners", "guest-empty", "kits"] as const;
+// F87 AC2: the final card whole, under the header, as the Final board draws it.
+const GUEST_STATES = [
+  "guest",
+  "guest-lower",
+  "guest-nowinners",
+  "guest-empty",
+  "kits",
+  "guest-final",
+] as const;
 type GuestState = (typeof GUEST_STATES)[number];
 
 /**
@@ -447,6 +455,15 @@ async function reachGuest(page: Page, locale: Locale, state: GuestState) {
   if (state === "guest-lower") {
     // Home's footer sits in <main> (no contentinfo landmark there), loaded in its own chunk.
     await page.locator("main footer").scrollIntoViewIfNeeded();
+  }
+  if (state === "guest-final") {
+    // The card in its own chunk, its top 16 px under the sticky header.
+    const final = page.getByRole("region", { name: new RegExp(`^${copy.home.finalA}`) });
+    await expect(final.getByText(copy.home.finalSub)).toBeVisible();
+    await final.evaluate((el) => {
+      const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
+      window.scrollBy(0, el.getBoundingClientRect().top - header.bottom - 16);
+    });
   }
   await settled(page, locale, true);
   // Then the page's very end, once everything above the footer has come in (review Q4).
