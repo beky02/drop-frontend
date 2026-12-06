@@ -8,7 +8,7 @@
 // number is the API's: the spent, the entry and the worth from `/winners`, a live drop's fee and a kit's max from the
 // slide's drop (rule 7), the "no one spends over" line from `/config` `defaultDrop` (the owner's call); formatted at
 // render. Launch mode hides small counts (F83 D4).
-import type { Schemas } from "@drop/api";
+import type { AppConfig, Schemas } from "@drop/api";
 import { useDateLine, useFormatEtb, useLocale, useT } from "@drop/i18n";
 import { serverNowMs } from "@drop/core-ts";
 import { noBreak, useNow } from "@drop/ui";
@@ -17,6 +17,7 @@ import { memo, type CSSProperties, type ReactNode } from "react";
 import { dropHref } from "../../../lib/links";
 import { ShellLink } from "../../../shell/shell-link";
 import { detailHref } from "../../drops/drop-card-action";
+import { isRunning } from "../../drops/drops-filter";
 import { GLOW_MINT } from "../card-parts";
 import { kitItems } from "../kinds";
 import { BriefcaseIcon, ShieldIcon, useItemLabel } from "../kit-parts";
@@ -27,6 +28,8 @@ import type { HeroSlide } from "./pick-slides";
 
 type Drop = Schemas["DropSummary"];
 type Winner = Schemas["Winner"];
+/** The terms a drop starts from (`/config` `defaultDrop`): the winner line's "no one spends over" (the owner's call). */
+export type Terms = Pick<AppConfig["defaultDrop"], "entryFeeSantim" | "maxSpendSantim">;
 
 /** The board's headline: en 48/50, am 36 at line-height 1.5 (CLAUDE.md rule 8, checkScreen(); F78 D24) over its 46. */
 const HEADLINE = { en: [48, 50, -1.6], am: [36, 54, -0.4] } as const;
@@ -66,8 +69,10 @@ const AT = {
     marginLeft: -75,
     transform: "rotate(-8deg)",
   },
-  /** A product's own picture: the board's drawings' box (184 × 125 for the kit, 150 × 120 for a phone), one for all. */
-  picture: { left: "50%", top: 4, width: 184, height: 128, marginLeft: -92 },
+  /** A product's own picture in the board's box: the live and winner slides' 150 × 120 (its tilted corner clears the
+   * headline), the kit's 184 × 125. */
+  picture: { left: "50%", top: 6, width: 150, height: 120, marginLeft: -75 },
+  widePicture: { left: "50%", top: 4, width: 184, height: 125, marginLeft: -92 },
   tilt: { transform: "rotate(6deg)" },
   pill: { left: "50%", top: 146, height: 30, maxWidth: "100%", transform: "translateX(-50%)" },
   /** The 0:03 chip and the LIVE chip: red, 48 px, 28 px type. */
@@ -177,6 +182,7 @@ function Stage({ href, children }: { href?: string; children: ReactNode }) {
 function Pill({ lead, children }: { lead?: ReactNode; children: string }) {
   return (
     <span
+      data-pill
       className="absolute inline-flex items-center gap-s-2 rounded-pill bg-white px-s-5 text-caption font-bold whitespace-nowrap text-text inset-shadow-ring-1"
       style={AT.pill}
     >
@@ -199,16 +205,24 @@ function Picture({
   src,
   motion,
   tilt = false,
+  wide = false,
 }: {
   src: string | null | undefined;
   motion: boolean;
   tilt?: boolean;
+  /** The kit's wider box. */
+  wide?: boolean;
 }) {
   const ref = useLoop<HTMLSpanElement>("float", motion);
   const photo = src ? safePhoto(src) : null;
   if (!photo) return null;
   return (
-    <span ref={ref} aria-hidden="true" className="absolute" style={AT.picture}>
+    <span
+      ref={ref}
+      aria-hidden="true"
+      className="absolute"
+      style={wide ? AT.widePicture : AT.picture}
+    >
       <span className="block size-full" style={tilt ? AT.tilt : undefined}>
         <Photo
           src={photo}
@@ -258,8 +272,6 @@ function useWhen(drop: Drop): string {
     ? t("liveNow")
     : dateLine(drop.startAt, minute ?? Date.parse(drop.startAt));
 }
-
-const isRunning = (drop: Drop) => drop.status === "LIVE" || drop.status === "PAUSED";
 
 // ——— Slide 1: poster ———
 
@@ -376,13 +388,26 @@ function receiptEntry(winner: Winner): number | null {
   return entry;
 }
 
+/**
+ * Whether the winner's drop looks like it ran on `/config`'s terms, so "no one spends over {max}" is true of the drop on
+ * the slide (review M1; a drop's own terms win where one drop is shown, F25 review M1): the same entry, and no more spent
+ * than the default max. `Winner` carries no max of its own, so any other drop gets the receipt alone.
+ */
+function onTerms(winner: Winner, terms: Terms | null): terms is Terms {
+  return (
+    terms !== null &&
+    winner.entryFeeSantim === terms.entryFeeSantim &&
+    winner.winnerSpentSantim <= terms.maxSpendSantim
+  );
+}
+
 function WinnerSlide({
   winner,
-  maxSantim,
+  terms,
   motion,
 }: {
   winner: Winner;
-  maxSantim: number | null;
+  terms: Terms | null;
   motion: boolean;
 }) {
   const t = useT("home");
@@ -394,8 +419,8 @@ function WinnerSlide({
   // anyone (`/config` `defaultDrop`), left out without an answer.
   const receipt =
     entry === null ? t("hero.wBids", { bids }) : t("hero.wMath", { entry: etb(entry), bids });
-  const line =
-    maxSantim === null ? receipt : `${receipt} ${t("hero.wMax", { max: etb(maxSantim) })}`;
+  const max = onTerms(winner, terms) ? terms.maxSpendSantim : null;
+  const line = max === null ? receipt : `${receipt} ${t("hero.wMax", { max: etb(max) })}`;
   const worth = winner.referencePriceSantim;
   return (
     <>
@@ -465,7 +490,7 @@ function KitSlide({ kit, motion }: { kit: Drop; motion: boolean }) {
     <>
       <TwoLines first={t("hero.ktH1a")} marked={t("hero.ktH1b")} />
       <Stage href={detailHref(kit) ?? "/drops/"}>
-        <Picture src={kit.product.imageMedium ?? kit.product.image} motion={motion} />
+        <Picture src={kit.product.imageMedium ?? kit.product.image} motion={motion} wide />
         {/* The kit's own max (a 0.13.40 answer has none: no chip, never another drop's). */}
         {typeof kit.maxSpendSantim === "number" ? (
           <span
@@ -497,12 +522,12 @@ function KitSlide({ kit, motion }: { kit: Drop; motion: boolean }) {
 /** One slide's content, by its kind; kept as it is while the track moves under a finger (review Q5). */
 export const SlideContent = memo(function SlideContent({
   slide,
-  maxSantim,
+  terms,
   motion,
 }: {
   slide: HeroSlide;
-  /** `/config` `defaultDrop.maxSpendSantim`, null without an answer (F78 D9). */
-  maxSantim: number | null;
+  /** `/config` `defaultDrop`, null without an answer (F78 D9). */
+  terms: Terms | null;
   /** Micro-animations on (not reduced motion). */
   motion: boolean;
 }) {
@@ -512,7 +537,7 @@ export const SlideContent = memo(function SlideContent({
     case "live":
       return <LiveSlide drop={slide.drop} motion={motion} />;
     case "winner":
-      return <WinnerSlide winner={slide.winner} maxSantim={maxSantim} motion={motion} />;
+      return <WinnerSlide winner={slide.winner} terms={terms} motion={motion} />;
     case "kit":
       return <KitSlide kit={slide.kit} motion={motion} />;
   }

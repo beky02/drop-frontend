@@ -1,7 +1,7 @@
 // F78 AC2 and F85 AC1: which hero slides a guest sees (BACKEND §4 on the client, F78 plan D1–D4, F85 plan D1), one test
 // per rule.
 import { describe, expect, it } from "vitest";
-import { MAX_SLIDES, heroWinner, nextKit, pickSlides, type HeroSlide } from "./pick-slides";
+import { heroWinner, nextKit, pickSlides, type HeroSlide } from "./pick-slides";
 import { DAY, NOW, drop, winner } from "./test-data";
 
 const kinds = (slides: HeroSlide[]) => slides.map((slide) => slide.kind);
@@ -19,7 +19,6 @@ describe("pickSlides (F85 AC1)", () => {
       nowMs: NOW,
     });
     expect(kinds(slides)).toEqual(["poster", "live", "winner", "kit"]);
-    expect(MAX_SLIDES).toBe(4);
     expect(slides[1]).toEqual({ kind: "live", drop: live });
     expect(slides[2]).toEqual({ kind: "winner", winner: hana });
     expect(slides[3]).toEqual({ kind: "kit", kit });
@@ -55,8 +54,8 @@ describe("pickSlides (F85 AC1)", () => {
       winners: [winner(), winner()],
       nowMs: NOW,
     });
-    expect(kinds(all)).not.toContain("mix");
-    expect(all).toHaveLength(4);
+    // Two of each in the reads: still one slide of each kind, in order.
+    expect(kinds(all)).toEqual(["poster", "live", "winner", "kit"]);
   });
 });
 

@@ -18,8 +18,6 @@ export type HeroSlide =
   /** "Win a business kit": the next kit (F83). */
   | { kind: "kit"; kit: Drop };
 
-/** At most this many slides: one of each kind (F85). */
-export const MAX_SLIDES = 4;
 /** V3-3 (the owner, 5 Dec 2026): a hero winner closed in the last 7 days… */
 export const WINNER_WINDOW_MS = 7 * 86_400_000;
 /** …with a prize worth at least ETB 5,000. */
@@ -73,10 +71,10 @@ export function pickSlides({
   // The poster sits beside the live slide: another drop when there is one (the next live, else the next to start).
   const posterDrop = top === null ? (next ?? null) : (running[1] ?? next ?? top);
   const kit = nextKit(kits);
-  // The owner's order (F85): poster, live, winner, kit; nothing live: poster, winner, kit.
+  // The owner's order (F85): poster, live, winner, kit; nothing live: poster, winner, kit. One of each: four at most.
   const slides: HeroSlide[] = [{ kind: "poster", drop: posterDrop }];
   if (top) slides.push({ kind: "live", drop: top });
   if (winner) slides.push({ kind: "winner", winner });
   if (kit) slides.push({ kind: "kit", kit });
-  return slides.slice(0, MAX_SLIDES);
+  return slides;
 }

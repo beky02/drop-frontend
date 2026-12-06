@@ -19,7 +19,7 @@ import { useHomeOffset } from "../server-offset";
 import { merged } from "../../drops/drops-filter";
 import { pickSlides, type HeroSlide } from "./pick-slides";
 import { HeroPlaceholder } from "./placeholder";
-import { SlideContent } from "./slides";
+import { SlideContent, type Terms } from "./slides";
 import { useCarousel } from "./use-carousel";
 import { useOutsidePauses } from "./use-pauses";
 
@@ -62,7 +62,7 @@ function HeroData({ live, upcoming, kits, deps }: HeroProps) {
     winners: winners.data?.items,
     nowMs: now,
   });
-  return <HeroSlides slides={slides} maxSantim={terms.data?.maxSpendSantim ?? null} />;
+  return <HeroSlides slides={slides} terms={terms.data ?? null} />;
 }
 
 // A little room above and below: a big headline's glyphs reach past its line box, and the clip mustn't cut them.
@@ -71,13 +71,7 @@ const VIEWPORT: CSSProperties = { overflow: "hidden", touchAction: "pan-y", padd
 const SLIDE: CSSProperties = { minHeight: 338 };
 const UNSEEN: CSSProperties = { ...SLIDE, visibility: "hidden" };
 
-export function HeroSlides({
-  slides,
-  maxSantim,
-}: {
-  slides: HeroSlide[];
-  maxSantim: number | null;
-}) {
+export function HeroSlides({ slides, terms }: { slides: HeroSlide[]; terms: Terms | null }) {
   const t = useT("home");
   const reduced = useReducedMotion();
   const [outsidePaused, watch] = useOutsidePauses();
@@ -125,7 +119,7 @@ export function HeroSlides({
                 style={unseen ? UNSEEN : SLIDE}
               >
                 {/* The small loops only on the slide being read (not the copy or the slides off screen). */}
-                <SlideContent slide={slide} maxSantim={maxSantim} motion={!reduced && !off} />
+                <SlideContent slide={slide} terms={terms} motion={!reduced && !off} />
               </div>
             );
           })}

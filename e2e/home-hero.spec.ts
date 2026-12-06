@@ -161,13 +161,14 @@ for (const locale of LOCALES) {
 
     test(`home-hero-nolive-${locale}`, async ({ page }, testInfo) => {
       const hero = await openHero(page, locale, { noLive: true, kits: 1 });
-      // Nothing live: poster, winner, kit; the poster names the next drop by its day and time.
+      // Nothing live: poster, winner, kit.
       const slides = slidesOf(hero);
       await expect(slides).toHaveCount(locale === "en" ? 4 : 3);
       for (const [index, kind] of ["poster", "winner", "kit"].entries()) {
         await expect(slides.nth(index)).toHaveAttribute("data-slide", kind);
       }
-      await show(hero, 0);
+      // Shown on the kit, third of three dots: the live slide is gone (design review D3).
+      await show(hero, 2);
       await checkScreen(page, testInfo, { name: "home-hero-nolive", locale });
     });
 

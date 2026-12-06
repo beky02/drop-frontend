@@ -76,11 +76,12 @@ function mount(
   slides: HeroSlide[],
   {
     locale = "en",
-    maxSantim = 16_800,
+    terms = { entryFeeSantim: 1000, maxSpendSantim: 16_800 },
     display = { launchMode: false, minPlayersToShow: 50 },
   }: {
     locale?: Locale;
-    maxSantim?: number | null;
+    /** `/config` `defaultDrop`; null: no answer. */
+    terms?: { entryFeeSantim: number; maxSpendSantim: number } | null;
     /** `/config`'s display in the cache (F83 D4); null: no `/config` yet. */
     display?: { launchMode: boolean; minPlayersToShow: number } | null;
   } = {},
@@ -93,7 +94,7 @@ function mount(
     <QueryClientProvider client={queries}>
       <LiveSlotsProvider>
         <I18nProvider messages={ALL_NAMESPACES} locale={locale}>
-          <HeroSlides slides={shown} maxSantim={maxSantim} />
+          <HeroSlides slides={shown} terms={terms} />
         </I18nProvider>
       </LiveSlotsProvider>
     </QueryClientProvider>
@@ -373,10 +374,13 @@ describe("the hero's motion (F78 AC1)", () => {
   });
 
   it("with motion on, the poster's chip, phone and live dot run their loops", () => {
-    const animate = vi.fn(() => ({ cancel: vi.fn() }));
+    const animate = vi.fn((..._: unknown[]) => ({ cancel: vi.fn() }));
     Element.prototype.animate = animate as unknown as Element["animate"];
     mount([{ kind: "poster", drop: drop({ status: "LIVE" }) }]);
     expect(animate).toHaveBeenCalledTimes(3);
+    // The phone's bob keeps its −8° tilt in every frame (F85 review Q1).
+    const bob = animate.mock.calls.findIndex((call) => JSON.stringify(call[0]).includes("-8deg"));
+    expect((animate.mock.contexts[bob] as HTMLElement).style.transform).toBe("rotate(-8deg)");
   });
 
   it("one slide: no autoplay and no dots", () => {
@@ -443,11 +447,13 @@ describe("the hero for a screen reader (F78 AC4)", () => {
 });
 
 describe("the poster slides (F85 AC1, plan D2–D12)", () => {
+  // A fee other than /config's ETB 10: the live line's fee is the drop's own (review M2).
   const galaxy = drop({
     status: "LIVE",
     name: "Galaxy A17",
     registeredCount: 1284,
     worth: 3_500_000,
+    entryFeeSantim: 2500,
   });
   const hana = winner({
     productName: "Tecno Spark 30",
@@ -476,6 +482,9 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
     });
   const shown = () => within(track().children[0] as HTMLElement);
   const line = () => (track().children[0] as HTMLElement).querySelector("p")!;
+  const pill = () => (track().children[0] as HTMLElement).querySelector("[data-pill]")!;
+  /** The whole text, a no-break space read as a space (amounts never split: review Q2 wants exact lines). */
+  const text = (element: Element) => element.textContent!.replaceAll("\u00a0", " ");
 
   it("poster: Last tap wins, the 0:03 chip, the pill naming the other drop by its day and time", () => {
     mount(pickSlides({ live: [galaxy], upcoming: [drop({ name: 'LG 55" TV' })], nowMs: NOW }));
@@ -504,8 +513,8 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
     // The stage is the link, named by its pill (the chip is hidden: the pill says LIVE).
     const link = shown().getByRole("link", { name: "LIVE · Galaxy A17 · 1,284 bidding" });
     expect(link).toHaveAttribute("href", expect.stringMatching(/^\/drop\/\?/));
-    expect(line()).toHaveTextContent(
-      "Every tap puts the clock back. Tap last before 0:00 and it’s yours. ETB 10 to join.",
+    expect(text(line())).toBe(
+      "Every tap puts the clock back. Tap last before 0:00 and it’s yours. ETB 25 to join.",
     );
   });
 
@@ -540,18 +549,20 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
   });
 
   it("winner: spent in the headline, the chip, the prize and its worth, entry + bids, the max from /config; to the result", () => {
-    const { unmount } = mount([{ kind: "winner", winner: hana }], { maxSantim: 25_000 });
+    const { unmount } = mount([{ kind: "winner", winner: hana }], {
+      terms: { entryFeeSantim: 1000, maxSpendSantim: 25_000 },
+    });
     expect(shown().getByRole("heading")).toHaveTextContent("Won for ETB 38.");
     const link = shown().getByRole("link");
     expect(link).toHaveAttribute("href", expect.stringContaining("/drop/result"));
     expect(link).toHaveTextContent("Winner · Hana_08");
     expect(link).toHaveTextContent("Tecno Spark 30 · worth ETB 16,500");
     // entryFeeSantim 1000 + the 5 bids' fees = winnerSpentSantim 3800; the max is /config's (25,000 santim), no literal.
-    expect(line()).toHaveTextContent(
+    expect(text(line())).toBe(
       "ETB 10 entry + 5 bids. Most players don’t win, and no one spends over ETB 250.",
     );
     unmount();
-    mount([{ kind: "winner", winner: hana }], { maxSantim: null });
+    mount([{ kind: "winner", winner: hana }], { terms: null });
     expect(line()).toHaveTextContent(/^ETB 10 entry \+ 5 bids\.$/);
   });
 
@@ -560,9 +571,7 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
     const heading = shown().getByRole("heading");
     expect(heading).toHaveTextContent("በETB 38 አሸነፉ።");
     expect(heading.lastElementChild).toHaveTextContent(/^አሸነፉ።$/);
-    expect(line()).toHaveTextContent(
-      "ETB 10 መግቢያ + 5 ቢድ። አብዛኞቹ ተጫዋቾች አያሸንፉም፤ ማንም ከETB 168 በላይ አያወጣም።",
-    );
+    expect(text(line())).toBe("ETB 10 መግቢያ + 5 ቢድ። አብዛኞቹ ተጫዋቾች አያሸንፉም፤ ማንም ከETB 168 በላይ አያወጣም።");
   });
 
   it("winner without a paid entry it can show: the bids alone (free, a 0.13.40 answer, numbers that can't add up); no worth: the name alone", () => {
@@ -571,12 +580,57 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
       { entryFeeSantim: undefined as unknown as number },
       { entryFeeSantim: 5000, winnerSpentSantim: 3800 },
     ]) {
-      const { unmount } = mount([{ kind: "winner", winner: winner(over) }], { maxSantim: null });
+      const { unmount } = mount([{ kind: "winner", winner: winner(over) }], { terms: null });
       expect(line().textContent).toBe("5 bids.");
       unmount();
     }
     mount([{ kind: "winner", winner: winner({ referencePriceSantim: null }) }]);
     expect(shown().getByRole("link")).toHaveTextContent(/Tecno Spark 30$/);
+  });
+
+  it("winner on other terms than /config's (review M1): the receipt alone, never a max that drop didn't have", () => {
+    // ETB 20 entry + 6 bids = ETB 63 on a drop capped at ETB 178: "no one spends over ETB 168" would be false.
+    const abel = winner({
+      winnerHandle: "Abel_77",
+      entryFeeSantim: 2000,
+      winnerBidsUsed: 6,
+      winnerSpentSantim: 6300,
+    });
+    const { unmount } = mount([{ kind: "winner", winner: abel }]);
+    expect(text(line())).toBe("ETB 20 entry + 6 bids.");
+    unmount();
+    // The default entry, but spent past the default max: not those terms either.
+    const over = winner({ winnerBidsUsed: 11, winnerSpentSantim: 20_000 });
+    const second = mount([{ kind: "winner", winner: over }]);
+    expect(text(line())).toBe("ETB 10 entry + 11 bids.");
+    second.unmount();
+    // A free entry or a 0.13.40 answer without one: no way to tell its terms.
+    for (const entryFeeSantim of [0, undefined as unknown as number]) {
+      const view = mount([{ kind: "winner", winner: winner({ entryFeeSantim }) }]);
+      expect(text(line())).toBe("5 bids.");
+      view.unmount();
+    }
+  });
+
+  it("each slide's own picture (plan D7): imageMedium first, else image; an unsafe one: none, the chip and pill still there", () => {
+    const live = drop({ status: "LIVE" });
+    live.product.imageMedium = "https://cdn.drop.test/live-medium.svg";
+    const first = mount([{ kind: "live", drop: live }]);
+    expect(track().querySelector("img")).toHaveAttribute(
+      "src",
+      "https://cdn.drop.test/live-medium.svg",
+    );
+    first.unmount();
+    const second = mount([{ kind: "winner", winner: hana }]);
+    expect(track().querySelector("img")).toHaveAttribute(
+      "src",
+      "https://cdn.drop.test/products/tecno.svg",
+    );
+    second.unmount();
+    mount([{ kind: "winner", winner: winner({ image: "http://cdn.drop.test/x.svg" }) }]);
+    expect(track().querySelector("img")).toBeNull();
+    expect(shown().getByRole("link")).toHaveTextContent("Winner · Hana_08");
+    expect(text(pill())).toBe("Tecno Spark 30 · worth ETB 16,500");
   });
 
   it("an old winner isn't on any slide (7 days)", () => {
@@ -592,8 +646,9 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
     expect(track().querySelector("[data-kit-max]")).toHaveTextContent(/^Max spend ETB 99$/);
     const link = shown().getByRole("link");
     expect(link).toHaveAttribute("href", expect.stringMatching(/^\/drop\/\?/));
-    expect(link).toHaveTextContent(/Game zone kit · .+/);
-    expect(line()).toHaveTextContent(
+    // Its day and time two days out: never "Live now", Today or Tomorrow.
+    expect(text(pill())).toMatch(/^Game zone kit · (?!Live now|Today|Tomorrow).+$/);
+    expect(text(line())).toBe(
       "2 × Smart TV, 2 × PS5 and 4 × Controller (ETB 230,000) to open your own game zone.",
     );
   });
@@ -634,7 +689,7 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
         });
         const { unmount } = mount([{ kind: "kit", kit: one }], { locale });
         // One item, no worth: "1 × Chair {phrase}." / "1 × Chair፤ {phrase}።"
-        expect(line()).toHaveTextContent(
+        expect(text(line())).toBe(
           locale === "en" ? `1 × Chair ${phrase}.` : `1 × Chair፤ ${phrase}።`,
         );
         unmount();
@@ -644,12 +699,12 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
 
   it("kit in Amharic: the board's line; no items: the kit's name", () => {
     const { unmount } = mount([{ kind: "kit", kit: kit() }], { locale: "am" });
-    expect(line()).toHaveTextContent(
+    expect(text(line())).toBe(
       "2 × Smart TV፣ 2 × PS5 እና 4 × Controller (ETB 230,000)፤ የራስዎን ጌም ዞን ይክፈቱ።",
     );
     unmount();
     mount([{ kind: "kit", kit: kit({ items: [] }) }]);
-    expect(line()).toHaveTextContent("Game zone kit (ETB 230,000) to open your own game zone.");
+    expect(text(line())).toBe("Game zone kit (ETB 230,000) to open your own game zone.");
   });
 
   it("with motion on, each slide's loops: the live picture floats, its chip pulses, both dots blink; the winner's and kit's pictures float", () => {
@@ -661,6 +716,11 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
     animate.mockClear();
     const other = mount([{ kind: "winner", winner: hana }]);
     expect(animate).toHaveBeenCalledTimes(1);
+    // The float runs on the picture's box, never on the picture tilted 6° inside it (review Q1).
+    const box = animate.mock.contexts[0] as HTMLElement;
+    expect(box.style.transform).toBe("");
+    expect((box.firstElementChild as HTMLElement).style.transform).toBe("rotate(6deg)");
+    expect(JSON.stringify(animate.mock.calls[0])).not.toContain("rotate");
     other.unmount();
     animate.mockClear();
     mount([{ kind: "kit", kit: kit() }]);
