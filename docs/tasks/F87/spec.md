@@ -1,7 +1,7 @@
 ---
 id: F87
 title: "V3 Home, part 8: the guest's sign-up card as the Final design draws it — the drop mark, the number-only line, Sign up free →"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F86]
 frames: ["Final · Guest home (poster hero slides)"]

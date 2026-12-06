@@ -41,6 +41,7 @@
 | `pnpm check` (lean gate, `140bb19b`) | PASS: miniapp 146 files / 2,433 tests, i18n, format, static export | `pnpm check` |
 | `pnpm build` | PASS (live build, static export OK) | `pnpm build` |
 | `pnpm size` | PASS: `/` 288.39 (F86: 288.52), `/drop` 289.56 (289.57), `/drop/live` 288.6, `/me` 287.0, `/drop/wait` 287.29; all under 290 | `pnpm size` |
+| final `pnpm verify` (`f86bb029`, main merged: up to date at 5af4a779; under `final-verify.lock`, battery 95 %) | PASS in 13 min, 1 flaky outside F87 (Gaps). Check: unit 2,434 (miniapp) + packages, golden, i18n, format; build; size `/` 288.31, `/drop` 289.56 (all under 290); live 106/106; static 1,081 passed + 1 flaky (10.7 min); dev 2/2 | `pnpm verify` |
 | Home e2e (static) | PASS 62/62: `e2e/home.spec.ts`, `e2e/home-hero.spec.ts`, incl. `home-guest-final-{en,am}` and `home-guest-lower-{en,am}` | `pnpm build:mock && playwright test --project=static e2e/home.spec.ts e2e/home-hero.spec.ts` |
 
 ## Acceptance criteria
@@ -48,7 +49,7 @@
 |---|---|---|
 | 1 | met | `final-card.test.tsx` 7/7: the line en and am (exact, a `<p>`, no telebirr/Telegram), two tiles (exact text, no One tap), Sign up free then its one arrow (first text node before the svg), the drop mark (aria-hidden, −12°, 64 × 64), the pill at the threshold and under it; the region named "Ready for your last tap?" / "ለመጨረሻው ንክኪዎ ዝግጁ ነዎት?" (review Q2). `home-screen.test.tsx` unchanged, green |
 | 2 | met | `home-guest-final-{en,am}` and `home-guest-lower-{en,am}` with `checkScreen()` green; design-match PASS on them against the board |
-| 3 | see the final `pnpm verify` below | |
+| 3 | met | final `pnpm verify` green (Automated gate), 1 flaky outside F87 |
 
 ## Screens
 | frame | state | am | en | matches the board? |
@@ -86,5 +87,33 @@ Notes: quality-reviewer — the drop path is now inline in five places (AppHeade
 Nobody re-reviewed the fixes (the owner's one-pass rule); each is proven by its test.
 
 ## Gaps
+- Flaky, outside F87 (passed on retry): `e2e/api-calls-live.spec.ts:216` "(4) a result visited twice (≤ 3 reads in all), and its bid log reads no result" — first error `4-result-again: over budget`: one `POST /live/ticket` on the result's second visit (budget 0). F75's live/result area; not seen in F86's verify; new to the flake list.
 - The pill's no-count and no-pill states are proven by unit tests, not screenshots (D2).
 - The pill's dot doesn't blink (plan D9).
+
+## What changed
+- The guest Home's sign-up card is the Final board's: the glow and the 64 px DROP drop mark at −12° (aria-hidden), the tag,
+  the 36/40 headline (am 30/45) with the board's marker, the owner's number-only line, two tiles, "Sign up free →", the
+  32 px pill (F83's threshold kept).
+- `home.finalSub` in en and am, the am scripted from the board and checked codepoint by codepoint.
+- The headline's accessible name keeps its space ("Ready for your last tap?"; it read "Ready foryour last tap?" before).
+- Sparkle, KeyOff and List leave Home's `icons.tsx` (only this card used them); `/` first load 288.39 kB (−0.1).
+- A `guest-final` screen in `e2e/home.spec.ts`: the whole card between the header and the nav, en and am.
+
+## Deviations from the design
+- Amharic headline line-height 45 instead of 40 (design-spec §2.2, rule 8; plan D3).
+- Two tiles in two columns, no One tap; the line without telebirr/Telegram (the owner, 6 Dec 2026; F82 brings them).
+- The glow uses the app's `--glow-mint` (0.28 → 68 %) instead of the board's 0.30 → 70 % (plan D7).
+- The gap above the card stays the page's 32 px, not the board's 18 px (plan D8).
+- The pill's dot doesn't blink (plan D9).
+
+## Contract requests
+None.
+
+## Follow-ups
+- For the owner: headlines at 800 (the V3 boards, F85's hero, this card) vs design-spec §2 item 3's "800 only for clock
+  digits and prize amounts" (plan D11): confirm 800 for V3 headlines, or change both together.
+- The pill's blink as the board's `v3s-blink` (plan D9), if the owner wants it: the hero's loop in the lower chunk.
+- A shared DROP mark in the kit: the drop path is drawn inline in five places (AppHeader, auth DropLogo, share-card,
+  share-preview, this card).
+- Optional: a token for the board's final-card style (radius 28, `0 6px 20px rgba(27,26,58,.08)`) if more cards use it.
