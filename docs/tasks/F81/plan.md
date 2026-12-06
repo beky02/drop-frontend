@@ -69,6 +69,9 @@ Files outside `owns:` (for the other lane's check):
   due row past 30 s.
 - `e2e/live-backend.smoke.ts`: AC5's vote step (the current poll on drop-backend, a vote through the app, the stored 201
   on a replay of its key, 409 on another key).
+- `e2e/live-build.spec.ts` (added at the final verify): the live build's boot checks answer `GET /polls/current` with
+  `{poll: null}`, as they answer `/drops`, `/winners` and `/config`; every route draws Home, so its read otherwise goes
+  to localhost:8000 and fails the console check.
 - `e2e/home.spec.ts`, `e2e/home-signed-in.spec.ts`, `e2e/home-hero.spec.ts`: the mock's default has an open poll, so
   every mock Home now draws the section; touched only if their checks trip on it (checkScreen checks, not pixel
   diffs). Lane B's queue (F82 Telegram) is in the sign-in sheet, not these files.
@@ -134,6 +137,7 @@ Asks for the owner (through the PM), not blocking: the spec gives the copy liter
 - `e2e/home-vote.spec.ts`: the four states in en and am with `checkScreen()`; the guest's Sign in to vote.
 - `e2e/api-calls.spec.ts` (outside owns): AC4's budgets.
 - `e2e/live-backend.smoke.ts` (outside owns): AC5's vote step.
+- `e2e/live-build.spec.ts` (outside owns): the poll read answered `{poll: null}` in the live build's boot checks.
 - `docs/tasks/F81/{spec,plan,report}.md`.
 
 ## Acceptance criteria → tests

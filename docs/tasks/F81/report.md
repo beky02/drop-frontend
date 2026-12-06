@@ -11,7 +11,8 @@
   of closed polls, the keyed vote); `poll-writes.ts` (the POST, the 201 into the caches, the 410's null); `end-day.ts`;
   local icons; one mount line in `guest-home.tsx` and `signed-in-home.tsx`; seven `home` keys (en + am) from the
   handoff's strings. Commits `badd28f6`, `f3ba4b30`, `f11e33c2`, `16595abe` (the size fix: plan D11).
-- **Tests outside `owns`:** `e2e/api-calls.spec.ts` (AC4 budgets), `e2e/live-backend.smoke.ts` (AC5 vote step).
+- **Tests outside `owns`:** `e2e/api-calls.spec.ts` (AC4 budgets), `e2e/live-backend.smoke.ts` (AC5 vote step),
+  `e2e/live-build.spec.ts` (the poll read stubbed in the live build's boot checks, added at the final verify).
 - **Risk:** the key rule (D8), the 410 hide (D6: a per-QueryClient set plus `{poll: null}`), the no-re-read write, the
   bundle (a lazy chunk).
 - **Decisions:** the owner's sync yes and literal copy (the PM's message); readings D1–D13 in plan.md, none needing the
@@ -45,7 +46,8 @@
 | vote screens | PASS 9/9 (`checkScreen()` en + am) | `pnpm screens --grep "home-vote|F81"` |
 | `pnpm check` after merging main (F85) | FAIL outside F81, twice, both in `@drop/live` under load (load average 21, then 16): first `client-lifetime.test.ts` "1013 (and 1012)…" timed out at 5 s (as in run 1 above), then `client-log.test.ts` "a ticket we stopped waiting for: TIMEOUT…" logged no TIMEOUT. The other 29 tasks were green. Re-ran only that step: `pnpm --filter @drop/live test` 296/296, and the two files 3 × 33/33. F81 touches `packages/live` only in `ws-types.ts`'s generated header | `pnpm check` |
 | smoke (sign-up, log-in, vote) | PASS on run 3 (Smoke section) | `pnpm smoke --grep …` |
-| final `pnpm verify` | (below) | `pnpm verify` |
+| final `pnpm verify`, run 1 (`6e469b39`) | FAIL, F81's own: 54 of the live project's 106 red. Every route draws Home, whose `GET /polls/current` went to localhost:8000 (the running drop-backend's CORS refused origin 21890) and failed `live-build.spec.ts`'s console check: the plain boot, the deploy CSP's and the Vercel config's. Check, build and size were green (sizes as below); the mock and dev projects didn't run. Fixed in `f97df07a`: the spec answers the read with `{poll: null}`, as it answers `/drops`, `/winners` and `/config`; `playwright test --project=live` 106/106 on that build | `pnpm verify` |
+| final `pnpm verify`, run 2 | (below) | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -85,7 +87,8 @@ BLOCKER or MAJOR.
 
 Notes: the Amharic weekday comes from Intl ("እሑድ"; the handoff's sample spells it "እሁድ"). Before the first tick the end
 day uses the poll's end as now, so a poll ending over a week out could show its weekday for one tick (the shared ticker
-starts at once). No fix here was re-reviewed.
+starts at once). No fix here was re-reviewed, nor the two fixes made after the review: `c6f73583` (the smoke's vote
+step reads the body only when Chromium shows it) and `f97df07a` (the live build's e2e answers the poll read).
 
 ## Tests proven
 | test | what was broken |
