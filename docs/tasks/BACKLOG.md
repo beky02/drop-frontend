@@ -485,7 +485,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Found by F83 (reproduced on main in a scratch worktree).
 
 ### From F81 (the vote, merged 73356942, 6 Dec 2026)
-- [ ] **The owner (copy, asked 6 Dec):** `voted` "You voted for {label} · results update live" has no socket behind it
+- [x] **Done 6 Dec (the owner: "Drop 'update live'", "'drops next'"):** `voted` is now "You voted for {label}" and
+  `voteSub` "Most votes drops next. One vote each." (am from the file's own text, ቀጥሎ for በሚቀጥለው ወር). Was: `voted` "You voted for {label} · results update live" had no socket behind it
   (the results move with Home's 30 s read); `voteSub` "Most votes drops next month." while a poll may run 90 days.
   Both shipped as the handoff wrote them.
 - [ ] `day-word.test.tsx` and `end-day.test.tsx` set `process.env.TZ` inside the file, which doesn't reach Intl on a Mac

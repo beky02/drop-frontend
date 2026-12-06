@@ -113,10 +113,10 @@
     "livePill": "{drops, plural, other {# ጨረታ አሁን ቀጥታ}}"
   },
   "voteT": "ቀጣዩን ሽልማት እርስዎ ይምረጡ",
-  "voteSub": "ብዙ ድምፅ ያገኘው በሚቀጥለው ወር ይቀርባል። አንድ ሰው አንድ ድምፅ።",
+  "voteSub": "ብዙ ድምፅ ያገኘው ቀጥሎ ይቀርባል። አንድ ሰው አንድ ድምፅ።",
   "voteBtn": "ለመምረጥ ይግቡ",
   "voteFoot": "እስካሁን {count, plural, other {#}} ድምፅ · ምርጫው {day} ያበቃል",
   "voteNow": "ለመምረጥ ሽልማት ይንኩ · እስካሁን {count, plural, other {#}} ድምፅ",
-  "voted": "ለ{label} ድምፅ ሰጥተዋል · ውጤቱ በቀጥታ ይዘመናል",
+  "voted": "ለ{label} ድምፅ ሰጥተዋል",
   "votePct": "{percent, number}%"
 }
