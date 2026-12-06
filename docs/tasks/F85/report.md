@@ -23,9 +23,10 @@
 |---|---|---|
 | unit (hero) | PASS 48/48 + pick-slides 11/11 | `pnpm vitest run src/features/home/` (196/196 for home) |
 | hero e2e + screens | PASS 16/16, `checkScreen()` green | `playwright test --project=static e2e/home-hero.spec.ts` |
-| check | pending | `pnpm check` |
-| build | pending | `pnpm build` |
-| size | pending | `pnpm size` |
+| check | PASS (root 431; typecheck, lint, unit, golden, i18n keys, contract types, format, static export) | `pnpm check` |
+| build (live) | PASS: static export OK, no MSW in out/ | `pnpm build` |
+| size | PASS: `/` 288.23 kB, `/drop` 289.68 — the same as main after F76 (the hero is a lazy chunk); every route under 290 | `pnpm size` |
+| Home e2e | PASS 102/102, 0 flaky: home, home-hero, home-signed-in, shell, api-calls | `playwright test --project=static …` |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -40,7 +41,7 @@
 | 1 launch mode hides the live count | PASS | hero.test "launch mode: the live pill without a small count…" |
 | 2 screens en + am, `checkScreen()` | PASS | `home-hero-{poster,live,winner,kit,nolive,one}-{en,am}.png` |
 | 2 Sign up free at one y | PASS | e2e "AC3: Sign up free never moves" (en, am) and "AC3 with a kit…" (en, am; also ≥ 338 px) |
-| 3 request count not higher | PASS | no new read: `HeroData`'s reads are unchanged in the diff (hero.tsx: comment + slide style only); `slides.tsx` calls no query |
+| 3 request count not higher | PASS | e2e api-calls "(a) cold start → Home, signed out": `{"total":4,"GET /config":1,"GET /drops":2,"GET /winners":1}`, main's budget; `HeroData`'s reads unchanged in the diff, `slides.tsx` calls no query |
 | 4 `pnpm verify` | pending | |
 | 5 owner's copy approval | waiting | "Copy for the owner" below, sent to the PM |
 
@@ -95,7 +96,6 @@ Money lines (plan D13), the design's wording, with no row in `docs/v2/money-copy
 
 ## Gaps
 - The phase-1 project-lead scope step was skipped: the PM scoped F85 the same day (spec, size M, reviewers named).
-- AC3 is shown by the diff (no new query or fetch), not by a side-by-side read log against main.
 
 ## What changed
 (at the end)
