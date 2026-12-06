@@ -18,6 +18,13 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["fake-live"],
       "port": 4175
+    },
+    {
+      "name": "miniapp-live-build",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/serve-static.mjs", "apps/miniapp/out", "4181"],
+      "port": 4181,
+      "url": "http://127.0.0.1:4181"
     }
   ]
 }
