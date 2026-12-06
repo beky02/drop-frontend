@@ -616,6 +616,10 @@ The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/sp
   redeploy, DR-FK9NK's photo loads). Until B23f's media host, every new shop host needs a redeploy. **The two lists change together:**
   drop-backend's `PRODUCT_IMAGE_HOSTS` (render.yaml, 55d7749) and our `DROP_IMAGE_ORIGINS`; tell drop-backend's PM
   on every change.
+  - `images.unsplash.com` approved by the owner for staging on 6 Dec ("Allow on staging"): the demo business kits'
+    photos. At the owner's staging redeploy (migrations 0025–0027), set Vercel's `DROP_IMAGE_ORIGINS` to
+    `https://cms.smcyberzone.com https://www.samsungplaza.com.np https://images.unsplash.com` (which also drops the
+    `cdn.drop.example` placeholder) and redeploy Vercel; drop-backend adds the host to `PRODUCT_IMAGE_HOSTS`.
 - [ ] The funding gate's POSTPONED (until drop-backend B25a): My drops says "Ended", the result "This drop was cancelled ·
   Refunded" (the refund is right). B25a removes the gate; nothing to do unless it stays.
 
