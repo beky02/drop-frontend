@@ -484,6 +484,19 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
   - Found by F83 (reproduced on main in a scratch worktree).
 
+### From F81 (the vote, merged 73356942, 6 Dec 2026)
+- [ ] **The owner (copy, asked 6 Dec):** `voted` "You voted for {label} · results update live" has no socket behind it
+  (the results move with Home's 30 s read); `voteSub` "Most votes drops next month." while a poll may run 90 days.
+  Both shipped as the handoff wrote them.
+- [ ] `day-word.test.tsx` and `end-day.test.tsx` set `process.env.TZ` inside the file, which doesn't reach Intl on a Mac
+  set to Addis time: set `TZ` when vitest starts (a runner setting) so the zone cases prove something.
+- [ ] C2: the mock's `pollId` UUID check before the consent. D5: screens of the busy row and the inline error. Q7: a
+  test of the hand-over guard (an answer after a hand-over writes nothing, opens no sheet).
+- [ ] Watch `@drop/live` `client-lifetime` "1013 (and 1012)" (5 s timeout) and `client-log` "a ticket we stopped
+  waiting for" under load (load ~16–21 in F81's gate; green alone 3×). The flake-triager if they repeat.
+- F81's review fixes (`4ec0a21c`), the smoke fix (`c6f73583`) and the live-build stub (`f97df07a`) weren't re-reviewed
+  (one pass), each proven red then green.
+
 ### From F85 (the poster hero, merged e7c2be19, 6 Dec 2026)
 - [ ] Remove `useItemsLine` and `ItemChips`' `onMint` from `apps/miniapp/src/features/home/kit-parts.tsx`: dead since F85
   (outside its `owns`). Small; the next task that touches Home's kits takes it.

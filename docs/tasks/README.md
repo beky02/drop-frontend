@@ -29,10 +29,10 @@ is finished** (the owner, 29 Nov 2026).
 
 - **Next:** (6 Dec 2026) every branch through F76 is in local main (c5bf79d7; not pushed, origin 2599d823): V3's
   [F77](F77/spec.md), [F78](F78/spec.md), [F79](F79/spec.md), [F80](F80/spec.md), [F83](F83/spec.md) and
-  [F84](F84/spec.md), then [F76](F76/spec.md) (which also fixed smoke step 23). Contract 0.13.42. The owner stopped after
-  F76 for the day. 6 Dec: lane B [F85](F85/spec.md), the poster hero (the owner's new design), merged e7c2be19;
-  lane A [F81](F81/spec.md), the vote (sync 0.13.44), on its final verify, then merges itself; lane B
-  [F86](F86/spec.md), the hero's dots as the design (the owner's "Dots only show"). Then F82, Telegram, after drop-backend's B35 and the
+  [F84](F84/spec.md), then [F76](F76/spec.md) (which also fixed smoke step 23). The owner stopped after
+  F76 for the day. 6 Dec: [F85](F85/spec.md), the poster hero (the owner's new design), merged e7c2be19, and
+  [F81](F81/spec.md), the vote, merged 73356942 (contract 0.13.44). Now: lane B [F86](F86/spec.md), the hero's dots as
+  the design (the owner's "Dots only show"). Then F82, Telegram, after drop-backend's B35 and the
   owner's bot. A push needs a green full smoke on main, then the owner's OK.
 - **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
   the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
@@ -530,7 +530,7 @@ Owner's notes:
 | [F80](F80/spec.md) | V3 Home, part 3: the signed-in top — greeting, Next up (no starter), Get started in 2 steps, Your drops (lane B) | V3 Home (Next up outbid), Home · first visit | F77, F79 | done (merged 24a6dab0, 5 Dec 2026) |
 | [F83](F83/spec.md) | V3 Home, part 4: contract sync to 0.13.42 (the owner: yes, 5 Dec 2026), then the kits row and big cards, launch mode, the hero's kit slide and receipt split, cards' own max, a guest's offset from shared answers (lane A after F78) | V3 Guest home, Home | F78; drop-backend B33 + B28b | done (merged cae3ff4e, 5 Dec 2026) |
 | [F84](F84/spec.md) | The bottom nav on the guest Home too (the owner, 5 Dec 2026; lane B after F80, before F76) | V3 Guest home | F80 | done (merged bbca7fa1, 5 Dec 2026, by the PM on the owner's word) |
-| [F81](F81/spec.md) | V3 Home, part 5: sync to 0.13.44 (the owner: "Yes, both"), then the vote on both Homes (lane A after F83; drop-backend B34b merged a8e3f1e) | V3 Guest home, Home | F83; drop-backend B34a + B34b | in_progress (lane A, 6 Dec 2026) |
+| [F81](F81/spec.md) | V3 Home, part 5: sync to 0.13.44 (the owner: "Yes, both"), then the vote on both Homes (lane A after F83; drop-backend B34b merged a8e3f1e) | V3 Guest home, Home | F83; drop-backend B34a + B34b | done (merged 73356942, 6 Dec 2026) |
 | [F85](F85/spec.md) | V3 Home, part 6: the guest hero as four poster slides — Last tap wins, Goes home tonight (a LIVE chip, no guest clock), Won for ETB {spent}, Win a business kit (one phrase per kit category) — the owner's new design, 6 Dec 2026 (lane B) | Final · Guest home (poster hero slides) | F83 | done (merged e7c2be19, 6 Dec 2026) |
 | [F86](F86/spec.md) | V3 Home, part 7: the hero's dots as the design draws them, 6 px apart and only an indicator — the owner's "Dots only show", 6 Dec 2026 (lane B) | Final · Guest home (poster hero slides) | F85 | in_progress (lane B, 6 Dec 2026) |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
