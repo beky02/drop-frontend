@@ -51,7 +51,12 @@ Nothing needs the owner. Readings and assumptions:
 - **D10. The signed-in section waits for `/me`** (the shell has read it at boot), so a player who voted never sees "Tap
   a prize" first; a failed `/me` shows the pre-vote state (a vote then answers 409 → D7).
 - **D11. Lazy chunk** (`vote/vote-lazy.tsx`): the section sits below the first screen at 360 × 800, so the route's
-  first load (the 290 kB gate) doesn't carry it; it imports only Home's own modules and `@drop/api`.
+  first load (the 290 kB gate) doesn't carry it. Measured at the gate (F77's lesson again): the chunk importing
+  `card-parts` (for `useServerMinute`) or the kit's / V1's icon modules regrouped the chunks every route loads first
+  (+0.4–0.6 kB each; `/drop` 290.16 over the gate). So the chunk restates the server minute (`end-day.ts`, the same
+  `useNow` + `useHomeOffset` + core-ts `serverNowMs`) and draws its own three icons; and the vote's write and cache
+  writers live in the chunk (`poll-writes.ts`), with `/me`'s write shared as `writeIntoMe` (`queries/me.ts`, also used
+  by `writeSavedPreferences`). `@drop/api` keeps the poll's keys and its token-less read (`asSpectator` is the package's).
 - **D12. The poll read is not a shared-moment read:** it runs on Home's mount past its 30 s lifetime and on the app's
   return rule, like the lists; no socket event, no read after a vote, a 409 (except D7) or a 410.
 
@@ -75,9 +80,11 @@ Asks for the owner (through the PM), not blocking: the spec gives the copy liter
   - `queryKeys.currentPoll` = `["poll", "current", false]` (public: `spectatorRoots: ["poll"]`, kept across a
     hand-over); `POLL_STALE_MS = 30_000` (the server's shared 30 s);
   - `currentPollQuery(api)`: `GET /polls/current` with `asSpectator` (never a token), `{poll}`;
+  - `queries/me.ts`: `writeIntoMe(queryClient, update)` (what `writeSavedPreferences` did, shared).
+- **The vote's write, in the chunk (`features/home/vote/poll-writes.ts`, D11):**
   - `postPollVote(api, {key, pollId, optionId, middleware})`: the keyed POST, `unwrap`ped;
   - `writePollVote(queryClient, answer)`: `{poll: answer.poll}` over the current poll; `answer.choice` into `/me`'s
-    `openPollChoice`, keeping `/me`'s age and marks as `writeSavedPreferences` does;
+    `openPollChoice` through `writeIntoMe` (`/me` keeps its age and marks);
   - `closePollInCache(queryClient, pollId)`: `{poll: null}` over the current poll while it shows that poll (D6);
   - `POLL_VOTE_SCOPE`: one mutation scope.
 - **MSW:** the `polls` area from the sync (sample poll; scenarios `currentPoll:INTERNAL|NETWORK`,
@@ -85,13 +92,14 @@ Asks for the owner (through the PM), not blocking: the spec gives the copy liter
 - **Feature `apps/miniapp/src/features/home/vote/`:**
   - `use-vote.ts`: `useCurrentPoll(deps)` (enabled once the session settles; `select` drops a closed poll, D6),
     `useVote(deps, poll)` (the mutation, D8 key rule, acting-as guard, 401 → `openSignIn`, 409 → D7, 410/404 → D6);
-  - `end-day.ts`: `useEndDay()` (D5);
+  - `end-day.ts`: `useEndDay()` (D5) and `useServerMinuteNow()` (D11);
+  - `poll-writes.ts`: the write and the cache writers (D11);
   - `vote-section.tsx`: the card (icon tile, `voteT`, `voteSub`, the rows, the guest's button, the foot); rows are
     buttons while a signed-in player can vote (the tapped one `aria-busy` with a spinner, all `aria-disabled` while one
     runs), else a list (`aria-current` on your choice); the percent bar's width inline; the inline error (`role=alert`
     `errorTitle` + Try again) under the rows;
   - `vote-lazy.tsx`: `LazyVote` in `LazyPart` + `lazy()`;
-  - `icons.tsx`: the ballot icon (`lineIcon`, the feature's own).
+  - `icons.tsx`: the ballot, the tick and the spinner, plain SVGs (D11).
 - **Mounts:** `guest-home.tsx` after `WinnersStrip`, before `LazyGuestLower`; `signed-in-home.tsx` after `LazyKitsRow`,
   before `WinnersStrip`.
 - **Error codes → states:** 401 → sign-in sheet; 403 CONSENT_REQUIRED → A1 (app-wide); 403 FORBIDDEN → inline error;
@@ -114,10 +122,10 @@ Asks for the owner (through the PM), not blocking: the spec gives the copy liter
   (done).
 - `packages/api/src/mocks/**`: the `polls` area, its `handlers.test.ts` and the composers (done in the sync); `POLL_IDS`
   re-exported from `mocks/fixtures.ts` and `mocks/index.ts` for the app's tests.
-- `packages/api/src/queries/polls.ts` + `polls.test.ts`: the read, the vote, the writers; `queries.test.ts`: the
-  shared tables' rows (token-less, public key, 30 s).
-- `apps/miniapp/src/features/home/vote/{use-vote.ts,end-day.ts,vote-section.tsx,vote-lazy.tsx,icons.tsx}` + tests
-  (`vote-section.test.tsx`: the section and the hooks through it; `end-day.test.tsx`).
+- `packages/api/src/queries/polls.ts` + `polls.test.ts`: the keys and the read; `queries/me.ts`: `writeIntoMe`;
+  `queries.test.ts`: the shared tables' rows (token-less, public key, 30 s).
+- `apps/miniapp/src/features/home/vote/{use-vote.ts,poll-writes.ts,end-day.ts,vote-section.tsx,vote-lazy.tsx,icons.tsx}`
+  + tests (`vote-section.test.tsx`: the section and the hooks through it; `poll-writes.test.ts`; `end-day.test.tsx`).
 - `apps/miniapp/src/features/home/guest-home.tsx`, `signed-in-home.tsx`: one mount line each (+ the import).
 - `packages/i18n/src/messages/home/{en,am}.json`: the vote keys.
 - `e2e/home-vote.spec.ts`: the four states in en and am with `checkScreen()`; the guest's Sign in to vote.

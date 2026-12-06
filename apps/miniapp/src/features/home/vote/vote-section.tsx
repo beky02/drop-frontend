@@ -10,14 +10,12 @@
 // No poll, a failed read, or a poll a vote found over: no section. `Poll.title` isn't drawn (D3).
 import { type Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
-import { CheckIcon, Spinner } from "@drop/ui";
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { ShellLink } from "../../../shell/shell-link";
-import { useServerMinute } from "../card-parts";
 import { useMe, type HomeDeps } from "../home-data";
 import { signInHref } from "../sign-in-href";
-import { useEndDay } from "./end-day";
-import { BallotIcon } from "./icons";
+import { useEndDay, useServerMinuteNow } from "./end-day";
+import { BallotIcon, TickIcon, VoteSpinner } from "./icons";
 import { useCurrentPoll, useVote } from "./use-vote";
 
 type Poll = Schemas["Poll"];
@@ -69,7 +67,7 @@ function RowInside({
         {option.label}
       </span>
       {busy ? (
-        <Spinner className="relative text-indigo" />
+        <VoteSpinner />
       ) : showPercent ? (
         <span className="relative text-v2-body font-bold text-text tabular-nums">
           {t("votePct", { percent: option.percent })}
@@ -129,7 +127,7 @@ function GuestVote({ poll }: { poll: Poll }) {
   const t = useT("home");
   const headingId = useId();
   const endDay = useEndDay();
-  const now = useServerMinute(Date.parse(poll.endsAt));
+  const now = useServerMinuteNow(Date.parse(poll.endsAt));
   return (
     <VoteCard state="guest" headingId={headingId}>
       <ul className="mt-s-7 flex flex-col gap-s-4">
@@ -180,7 +178,7 @@ function PlayerVote({ poll, deps }: { poll: Poll; deps: HomeDeps }) {
           })}
         </ul>
         <p className="mt-s-5 flex items-center gap-s-2 text-caption font-semibold text-green-text">
-          <CheckIcon className="size-4" />
+          <TickIcon />
           {t("voted", { label: chosen.label })}
         </p>
       </VoteCard>

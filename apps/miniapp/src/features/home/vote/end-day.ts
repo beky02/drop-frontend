@@ -2,9 +2,23 @@
 
 // "voting ends {day}" (FRONTEND §2 item 9; F81 plan D5): the long weekday when the poll ends within the next 6 Addis
 // days, today included ("Sunday", "እሑድ" from Intl), else the day ("Dec 13"). In Addis time, never the phone's zone;
-// `nowMs` is the server minute (`useServerMinute`), as for the cards' day words.
+// `nowMs` is the server minute (`useServerMinuteNow`), as for the cards' day words.
+import { serverNowMs } from "@drop/core-ts";
 import { TIME_ZONE, useFormatDate, useLocale } from "@drop/i18n";
+import { useNow } from "@drop/ui";
 import { useCallback, useMemo } from "react";
+import { useHomeOffset } from "../server-offset";
+
+/**
+ * The server clock's now to the minute (the pong's offset, else the shared lists'; the phone's before any), on the
+ * shared ticker: card-parts' `useServerMinute`, restated here because importing card-parts into this lazy chunk
+ * regrouped the chunks every route loads first (+0.4–0.6 kB each, over the 290 kB gate).
+ */
+export function useServerMinuteNow(fallbackMs: number): number {
+  const now = useNow(60_000);
+  const offset = useHomeOffset();
+  return now === null ? fallbackMs : serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 });
+}
 
 /** Addis Ababa's calendar date of an instant, as `YYYY-MM-DD` (en-CA's order). */
 const addisDate = new Intl.DateTimeFormat("en-CA", {

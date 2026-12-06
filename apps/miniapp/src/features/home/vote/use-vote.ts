@@ -7,15 +7,11 @@
 //   the server answers (rule 2); its 201 written into the caches (`writePollVote`: no re-read).
 import {
   ApiError,
-  POLL_VOTE_SCOPE,
-  closePollInCache,
   currentPollQuery,
   keyedWriteResendDelayMs,
   newIdempotencyKey,
-  postPollVote,
   queryKeys,
   resendAfterWait,
-  writePollVote,
   type IdempotencyKey,
   type Schemas,
 } from "@drop/api";
@@ -26,6 +22,7 @@ import { api as appApi, session as appSession } from "../../../lib/api";
 import { useSettledSession } from "../../../lib/use-settled-session";
 import { openSignIn } from "../../auth/sign-in-url";
 import type { HomeDeps } from "../home-data";
+import { POLL_VOTE_SCOPE, closePollInCache, postPollVote, writePollVote } from "./poll-writes";
 
 type Poll = Schemas["Poll"];
 
@@ -100,6 +97,7 @@ export function useVote(poll: Poll, { api = appApi, session = appSession }: Home
       if (code !== null && ENDS_THE_ACTION.has(code)) held.current = null;
       // An answer that lands after a hand-over is the previous identity's: nothing more for the next one (F04c K6).
       if (!as.current()) return;
+      // The sign-in sheet over this page (F79's opener: Back closes it), general, Home after.
       if (code === "UNAUTHENTICATED") openSignIn("general", null);
       else if (code === "ALREADY_VOTED") {
         // Your first vote stands: show it from `/me`, read once only when our copy lacks it (the contract).
