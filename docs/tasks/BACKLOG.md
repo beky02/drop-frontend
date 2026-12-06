@@ -484,6 +484,16 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
   - Found by F83 (reproduced on main in a scratch worktree).
 
+### From F86 (the hero's dots, merged b3045a61, 6 Dec 2026)
+- [ ] Q4: an e2e that checks the hero's placeholder height against the hero at 360 px (en), so "moves at most once"
+  doesn't rest on two hand-synced files.
+- [ ] Q5: a one-line comment at `guest-home.tsx`'s `mt-s-5` naming the hero's 2 px (or Home owns the 14 px).
+- [ ] In the telebirr WebView, look for a tap-highlight flash on a tap on the hero; add
+  `-webkit-tap-highlight-color: transparent` on the region if it shows.
+- [ ] `e2e/live-room.spec.ts` live-joined-toast-am failed once again in F86's final verify (also F85's): green on retry.
+  With `me-refetch` (F85, F86's first check), two repeat flakes: the flake-triager next time either shows.
+- F86's review fixes Q1–Q3 (`f5a0d8d5`) weren't re-reviewed (one pass), each proven red then green.
+
 ### From F81 (the vote, merged 73356942, 6 Dec 2026)
 - [x] **Done 6 Dec (the owner: "Drop 'update live'", "'drops next'"):** `voted` is now "You voted for {label}" and
   `voteSub` "Most votes drops next. One vote each." (am from the file's own text, ቀጥሎ for በሚቀጥለው ወር). Was: `voted` "You voted for {label} · results update live" had no socket behind it
