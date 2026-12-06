@@ -11,7 +11,7 @@
 import type { Schemas } from "@drop/api";
 import { useDateLine, useFormatEtb, useLocale, useT } from "@drop/i18n";
 import { serverNowMs } from "@drop/core-ts";
-import { useNow } from "@drop/ui";
+import { noBreak, useNow } from "@drop/ui";
 import { Photo, TrophyIcon, safePhoto } from "@drop/ui/kit";
 import { memo, type CSSProperties, type ReactNode } from "react";
 import { dropHref } from "../../../lib/links";
@@ -236,6 +236,12 @@ function LiveDot({ motion, white = false }: { motion: boolean; white?: boolean }
   );
 }
 
+/** "ETB 230,000" that never splits across two lines: the slides' lines wrap (the kit line broke inside its worth at 360 px). */
+function useAmount(): (santim: number) => string {
+  const etb = useFormatEtb();
+  return (santim) => noBreak(etb(santim));
+}
+
 /** The server's minute: Home's offset (the shared lists' X-Server-Time for a guest, F83 D7), the phone's before one. */
 function useMinute(): number | null {
   const minute = useNow(60_000);
@@ -324,7 +330,7 @@ function PosterSlide({ drop, motion }: { drop: Drop | null; motion: boolean }) {
 
 function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
   const t = useT("home");
-  const etb = useFormatEtb();
+  const etb = useAmount();
   const shows = useShowsCount();
   const chip = useLoop<HTMLSpanElement>("pulse", motion);
   const product = drop.product.name;
@@ -381,7 +387,7 @@ function WinnerSlide({
 }) {
   const t = useT("home");
   const card = useT("dropCard");
-  const etb = useFormatEtb();
+  const etb = useAmount();
   const entry = receiptEntry(winner);
   const bids = card("bids", { count: winner.winnerBidsUsed });
   // "ETB 10 entry + 5 bids." (F78's "5 bids." alone without a paid entry it can show), then the most a drop can cost
@@ -433,7 +439,7 @@ function WinnerSlide({
  */
 function useKitLine(kit: Drop): string {
   const t = useT("home");
-  const etb = useFormatEtb();
+  const etb = useAmount();
   const label = useItemLabel();
   const labels = kitItems(kit).map(label);
   const last = labels.pop();
@@ -452,7 +458,7 @@ function useKitLine(kit: Drop): string {
 
 function KitSlide({ kit, motion }: { kit: Drop; motion: boolean }) {
   const t = useT("home");
-  const etb = useFormatEtb();
+  const etb = useAmount();
   const when = useWhen(kit);
   const line = useKitLine(kit);
   return (
