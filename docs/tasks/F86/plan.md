@@ -26,6 +26,8 @@ No conflict: the spec is the owner's decision and replaces F78 plan D13 ("one bu
   today; `:focus-visible` doesn't match a pointer focus, so no ring.
 - **D4, what goes.** The dot buttons, `aria-current` on them, `goTo` (only they used it). The copy stays: `hero.of`
   labels each slide too. No new strings.
+- **D6, one slide: no tab stop.** With one slide the arrows have nothing to do, so the region is focusable only when
+  there are two or more (`tabIndex` 0, else none); the one slide's links stay reachable as before.
 - **D5, e2e's way to a slide.** `show()` rests the mouse on the hero's dot row (a hover pause, as the dot tap left it
   before), focuses the region, presses ArrowRight or ArrowLeft from the slide shown to the one asked (never across the
   loop's copy), then blurs it, so no focus ring is in the screen. The screens stay the same apart from the dots.
@@ -64,10 +66,11 @@ height becomes 338 + 12 + 12 (the row's 4 + 6 + 2) so the button below moves at 
 |---|---|---|
 | 1 | `hero.test.tsx` "the dots only show: one aria-hidden row of dots, no buttons, nothing in it focusable (F86)" | no button and no focusable element in the hero but the region and the shown slide's links; the row `aria-hidden` |
 | 1 | `hero.test.tsx` "the dots in step: the next dot grows to 18 px with the move…" | 6 → 18 px with the move's time and easing, on the indicator |
-| 1 | `hero.test.tsx` "the region takes keyboard focus; focus pauses it; the arrows on it move it (F86)" | `tabIndex` 0, `document.activeElement` is the region, paused while focused, arrows sent to the focused element switch slides, 3 s restart after blur |
+| 1 | `hero.test.tsx` "the region takes keyboard focus, with the focus ring; focus pauses it; the arrows on it move it (F86)" | `tabIndex` 0, `document.activeElement` is the region, paused while focused, arrows sent to the focused element switch slides, 3 s restart after blur |
 | 1 | `hero.test.tsx` "a tap's focus on the region … isn't keyboard focus" | a tap focuses the region without pausing it past the 3 s |
+| 1 | `hero.test.tsx` "one slide: no autoplay and no dots" | no dot row and no tab stop (D6) |
 | 2 | `e2e/home-hero.spec.ts` `home-hero-{poster,live,winner,kit,nolive,one}-{en,am}` | checkScreen green (no small target in the hero) |
-| 2 | `e2e/home-hero.spec.ts` "AC2: the dot row as the board (F86)" (en, am) | 6 × 6 dots, the shown 18, 6 px apart, 10 px below the slide, 14 px to Sign up free, `aria-hidden`, no buttons |
+| 2 | `e2e/home-hero.spec.ts` "F86 AC2: the dot row as the board" (en, am; slides 1 and 4 of 4) | 6 × 6 dots, the shown 18, 6 px apart, 10 px below the slide, 14 px to Sign up free, `aria-hidden`, no buttons |
 | 2 | `e2e/home-hero.spec.ts` "AC3: Sign up free never moves" (+ with a kit) | the same y on every slide, both languages |
 | 3 | `pnpm verify` | the gate |
 
