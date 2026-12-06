@@ -9,13 +9,13 @@
   {count} bidding" (`pLiveN` without the count in launch mode); `cSub` + the drop's own fee.
 - **Winner:** "Won for {spent}" (`hero.wnH1`, one rich message: the amount is on line 2 in en, line 1 in am); chip
   "Winner · {handle}"; pill "{product} · worth {worth}"; line "{entry} entry + {bids}. Most players don't win, and no one
-  spends over {max}." with F83's `receiptEntry` and `/config` `defaultDrop`'s max.
+  could spend over {max} on this drop." (only on `/config` `defaultDrop`'s terms, review M1), with F83's `receiptEntry`.
 - **Kit:** chip `kits.maxSpend` from the kit's own `maxSpendSantim`; pill briefcase + "{name} · {when}"; line "{items}
   ({worth}) {phrase}." with one ICU `select` phrase per category (owner, 6 Dec) and the fallback.
 - **Copy:** `packages/i18n/src/messages/home/{en,am}.json` — the hero block, plus the kits block's six hero-only keys
   removed (check-i18n fails unused keys). Amharic pasted from the design's `t` objects by script.
 - **Risk:** money lines (every amount from its API field), the layout height in Amharic, the e2e's button y.
-- **Owner's calls (given up front):** "Red LIVE chip"; "One phrase per category". Pending: AC5 copy approval (below).
+- **Owner's calls (given up front):** "Red LIVE chip"; "One phrase per category". AC5: the owner approved all the copy (below).
 - **Not done:** desktop Home, signed-in Home, the vote (F81), any new read; `guest-home.tsx` spacing under the hero.
 
 ## Automated gate
@@ -27,6 +27,8 @@
 | build (live) | PASS: static export OK, no MSW in out/ | `pnpm build` |
 | size | PASS: `/` 288.23 kB, `/drop` 289.68 — the same as main after F76 (the hero is a lazy chunk); every route under 290 | `pnpm size` |
 | Home e2e | PASS 102/102, 0 flaky: home, home-hero, home-signed-in, shell, api-calls | `playwright test --project=static …` |
+| final verify, run 1 (6 Dec 20:28, under final-verify.lock, AC power; `git merge main`: already up to date at 711f8b5c) | FAIL in `pnpm check` only: `me-refetch.test.tsx` "reads it again on a return to the app once its copy is 10 s old…" expected 1 `/me` read, got 2 (2395/2396). Outside F85 (notifications; F85's diff is `home/hero`, the home messages, `e2e/home-hero.spec.ts`); green 3/3 alone | `pnpm verify` |
+| that step re-run, then verify's remaining steps (20:31–20:44) | PASS: check (30/30 turbo tasks; root 431, miniapp 2396/2396); build; size, every route under 290 (`/` 288.24 kB, `/drop` 289.68, as main); e2e live 106 passed; build:mock; e2e static 1068 passed, 1 flaky (`live-room.spec.ts:142` live-joined-toast-am, outside F85, green on retry); e2e dev 2 passed; turbo cache pruned (2.5 GB freed, 3.0 GB kept) | verify's steps after its first clean: `pnpm run check && pnpm run build && pnpm run size && playwright test --project=live && pnpm run build:mock && playwright test --project=static && E2E_DEV=1 playwright test --project=dev && node scripts/clean-test-caches.mjs --after-verify` |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -42,7 +44,7 @@
 | 2 screens en + am, `checkScreen()` | PASS | `home-hero-{poster,live,winner,kit,nolive,one}-{en,am}.png` |
 | 2 Sign up free at one y | PASS | e2e "AC3: Sign up free never moves" (en, am) and "AC3 with a kit…" (en, am; also ≥ 338 px) |
 | 3 request count not higher | PASS | e2e api-calls "(a) cold start → Home, signed out": `{"total":4,"GET /config":1,"GET /drops":2,"GET /winners":1}`, main's budget; `HeroData`'s reads unchanged in the diff, `slides.tsx` calls no query |
-| 4 `pnpm verify` | lean gate PASS (check, build, size, Home e2e 102/102); the final verify after the fixes: see Automated gate | |
+| 4 `pnpm verify` | PASS | the final verify after the fixes: its one `pnpm check` failure is outside F85 and passed on the step's re-run (the gate rule); build, size, e2e live 106, static 1068 (1 flaky outside F85), dev 2 all green (Automated gate) |
 | 5 owner's copy approval | PASS: "Approve all" (the LIVE word, the six kit endings, the line form) and "Approve as written" (the max line with "on this drop", 11413565), the owner via the PM, 6 Dec 2026 | "Copy for the owner" below |
 
 ## Tests proven
@@ -140,9 +142,25 @@ Fix proofs (each fix's test, run with the fix taken out, then restored):
 
 ## Gaps
 - The phase-1 project-lead scope step was skipped: the PM scoped F85 the same day (spec, size M, reviewers named).
+- The final verify's first run failed one unit test outside F85, `me-refetch.test.tsx` (F57's return read: 2 `/me` reads where
+  1 is expected), green 3/3 alone and in the re-run; not investigated here (outside `owns`).
+- One flaky e2e outside F85: `live-room.spec.ts:142` live-joined-toast-am (static), green on its retry.
+- The review fixes (87b164b4) and the "on this drop" line (11413565) are not re-reviewed (one review pass); each is
+  proven by a test that fails without it.
 
 ## What changed
-(at the end)
+- `apps/miniapp/src/features/home/hero/pick-slides.ts`: poster → live → winner → kit, one of each, each only with its
+  data; no mix slide, no `MAX_SLIDES`.
+- `slides.tsx` (rewritten): one poster frame for all four — the two-line headline with the mint band, the 176 px stage
+  with the 280 px glow, one picture, one chip, the shadow line, the white pill, one centred line; the red LIVE chip;
+  the winner's receipt, with "…on this drop" only on `/config`'s terms (M1); the kit's phrase per category and its own max.
+- `hero.tsx`: passes `/config` `defaultDrop`'s fee and max to the slides; every slide ≥ 338 px, all at the tallest's height.
+- `loop.ts`: the phone's bob and the 6 px float; `placeholder.tsx`: the board's height for 338 px slides.
+- `packages/i18n/src/messages/home/{en,am}.json`: the hero's new keys; the mix, old winner and card keys and six hero-only
+  `kits.*` keys removed.
+- Tests: `hero.test.tsx` (the F85 block), `pick-slides.test.ts` (50 with it), `e2e/home-hero.spec.ts` (four kinds, nothing
+  live on its kit, AC3 with heights ≥ 338).
+- Docs: the spec's status, plan.md D1–D14, this report.
 
 ## Deviations from the design
 - Amharic headline 36/54, not 36/46 (F78 D24: CLAUDE.md rule 8, `checkScreen()`); the 14 px line is 21 px in Amharic.
@@ -159,4 +177,10 @@ Fix proofs (each fix's test, run with the fix taken out, then restored):
 None.
 
 ## Follow-ups
-(at the end)
+- Q3/Q4: remove `useItemsLine` and `ItemChips`' `onMint` from `features/home/kit-parts.tsx`, dead since F85 (outside
+  `owns`).
+- S5: the six removed `kits.*` keys sit in the message files F81 also edits: the PM's merge.
+- `me-refetch.test.tsx` failed once in a full verify (2 `/me` reads for 1 on the return within 10 s): watch it; the
+  flake-triager if it repeats.
+- The cross-slide max (the winner's ETB 168 beside a kit whose own max is higher) is answered by the owner's "on this
+  drop" (AC5): nothing open.
