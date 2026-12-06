@@ -1,7 +1,7 @@
 ---
 id: F88
 title: "V3 nav: the bottom nav as the Final design's D · Flat bar (the owner's pick, 6 Dec 2026), guest and signed in"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F84] # the guest bottom nav; F86 merged b3045a61
 frames: ["Final · D · Flat bar · guest", "Final · D · Flat bar · signed in"]
