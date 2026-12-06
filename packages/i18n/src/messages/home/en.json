@@ -90,7 +90,7 @@
     "wChip": "Winner · {handle}",
     "pWin": "{product} · worth {worth}",
     "wBids": "{bids}.",
-    "wMax": "Most players don’t win, and no one spends over {max}.",
+    "wMax": "Most players don’t win, and no one could spend over {max} on this drop.",
     "ktH1a": "Win a",
     "ktH1b": "business kit.",
     "kSub": "{items} ({worth}) {phrase}.",

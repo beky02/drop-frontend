@@ -43,7 +43,7 @@
 | 2 Sign up free at one y | PASS | e2e "AC3: Sign up free never moves" (en, am) and "AC3 with a kit…" (en, am; also ≥ 338 px) |
 | 3 request count not higher | PASS | e2e api-calls "(a) cold start → Home, signed out": `{"total":4,"GET /config":1,"GET /drops":2,"GET /winners":1}`, main's budget; `HeroData`'s reads unchanged in the diff, `slides.tsx` calls no query |
 | 4 `pnpm verify` | lean gate PASS (check, build, size, Home e2e 102/102); the final verify after the fixes: see Automated gate | |
-| 5 owner's copy approval | waiting | "Copy for the owner" below, sent to the PM |
+| 5 owner's copy approval | PASS for the LIVE word, the six kit endings and the line form ("Approve all", the owner via the PM, 6 Dec 2026); the max line with "on this drop" waits for the owner's yes | "Copy for the owner" below |
 
 ## Tests proven
 Each broken once in `slides.tsx` / `pick-slides.ts`, run, restored (script in the session's scratchpad):
@@ -71,6 +71,14 @@ All at 360 × 800, `e2e/screenshots/` (not committed):
 The mock's product pictures are its placeholder squares; real drops show their photos in the same 184 × 128 box.
 
 ## Copy for the owner (AC5)
+**The owner's answer (via the PM, 6 Dec 2026):** "Approve all" — the LIVE chip (LIVE | ቀጥታ), the six kit endings in en
+and am exactly as sent, and the line form "{items} ({worth}) {phrase}." / "{items} ({worth})፤ {phrase}።". On the max
+line: "Add 'on this drop'", keeping M1's condition (shown only for a drop on the default terms). The new pair, drafted
+from the design's line, sent to the PM for the owner's yes before the merge:
+- en `hero.wMax`: "Most players don’t win, and no one could spend over {max} on this drop."
+- am `hero.wMax`: "አብዛኞቹ ተጫዋቾች አያሸንፉም፤ በዚህ ጨረታ ማንም ከ{max} በላይ አያወጣም።" ("በዚህ ጨረታ" taken from the app's own
+  "በዚህ ጨረታ ማንም አልተጫረተም።"; the verb kept as the design's "አያወጣም")
+
 Drafted, for approval through the PM before the merge (en | am). Forms of the design's strings (plan D12):
 `hero.pLiveN` "LIVE · {product}" / "ቀጥታ · {product}" (launch mode's pill, without the count); `hero.wBids` "{bids}." /
 "{bids}።" (a receipt without a paid entry); `hero.kSubN` "{items} {phrase}." / "{items}፤ {phrase}።" (no worth);
@@ -90,8 +98,8 @@ Amharic built from the design's and the app's own words (የራስዎን … ይ
 only ካፌ was typed. "ቡና ቤት" was avoided for café: in everyday Amharic it often means a bar.
 
 Money lines (plan D13), the design's wording, with no row in `docs/v2/money-copy.md`:
-- `hero.wMax` "Most players don’t win, and no one spends over {max}." / "አብዛኞቹ ተጫዋቾች አያሸንፉም፤ ማንም ከ{max} በላይ አያወጣም።"
-  (replaces F78's `hero.wHonest` "…nobody ever spends more than {max} on a drop.");
+- `hero.wMax` — first the design's "…no one spends over {max}." / "…ማንም ከ{max} በላይ አያወጣም።", now with the owner's "on
+  this drop" (above); it replaces F78's `hero.wHonest` "…nobody ever spends more than {max} on a drop.";
 - `kits.maxSpend` "Max spend {max}" / "ቢበዛ ወጪ {max}" (F83's, unchanged, as the kit chip).
 
 ## Review findings

@@ -559,7 +559,7 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
     expect(link).toHaveTextContent("Tecno Spark 30 · worth ETB 16,500");
     // entryFeeSantim 1000 + the 5 bids' fees = winnerSpentSantim 3800; the max is /config's (25,000 santim), no literal.
     expect(text(line())).toBe(
-      "ETB 10 entry + 5 bids. Most players don’t win, and no one spends over ETB 250.",
+      "ETB 10 entry + 5 bids. Most players don’t win, and no one could spend over ETB 250 on this drop.",
     );
     unmount();
     mount([{ kind: "winner", winner: hana }], { terms: null });
@@ -571,7 +571,9 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
     const heading = shown().getByRole("heading");
     expect(heading).toHaveTextContent("በETB 38 አሸነፉ።");
     expect(heading.lastElementChild).toHaveTextContent(/^አሸነፉ።$/);
-    expect(text(line())).toBe("ETB 10 መግቢያ + 5 ቢድ። አብዛኞቹ ተጫዋቾች አያሸንፉም፤ ማንም ከETB 168 በላይ አያወጣም።");
+    expect(text(line())).toBe(
+      "ETB 10 መግቢያ + 5 ቢድ። አብዛኞቹ ተጫዋቾች አያሸንፉም፤ በዚህ ጨረታ ማንም ከETB 168 በላይ አያወጣም።",
+    );
   });
 
   it("winner without a paid entry it can show: the bids alone (free, a 0.13.40 answer, numbers that can't add up); no worth: the name alone", () => {

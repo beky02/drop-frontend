@@ -90,7 +90,7 @@
     "wChip": "አሸናፊ · {handle}",
     "pWin": "{product} · ዋጋው {worth}",
     "wBids": "{bids}።",
-    "wMax": "አብዛኞቹ ተጫዋቾች አያሸንፉም፤ ማንም ከ{max} በላይ አያወጣም።",
+    "wMax": "አብዛኞቹ ተጫዋቾች አያሸንፉም፤ በዚህ ጨረታ ማንም ከ{max} በላይ አያወጣም።",
     "ktH1a": "የንግድ ኪት",
     "ktH1b": "ያሸንፉ።",
     "kSub": "{items} ({worth})፤ {phrase}።",
