@@ -42,11 +42,11 @@ export function useShellTitle(): boolean {
 
 /**
  * The app shell (F24b, F21c's slot): on the four tab routes the AppHeader on top and the BottomNav stuck to the
- * bottom (F88's Flat bar), on the paper page, padded so nothing hides under the nav; on every other route nothing (each screen places
- * its own BackBar). The bell and the WalletChip only with a session (signed out: the wordmark or title alone). The toasts
- * on every route. One tree on every route (only the chrome and the classes change), so crossing between a tab and
- * another route doesn't remount the page or the toasts. Each chrome part sits in a `[data-shell]` box, which
- * `checkScreen()`'s best-practice axe pass reads on V1 routes too.
+ * bottom (F88's Flat bar), on the paper page, padded so nothing hides under the nav; on every other route nothing
+ * (each screen places its own BackBar). The bell and the WalletChip only with a session (signed out: the wordmark or
+ * title alone). The toasts on every route. One tree on every route (only the chrome and the classes change), so
+ * crossing between a tab and another route doesn't remount the page or the toasts. Each chrome part sits in a
+ * `[data-shell]` box, which `checkScreen()`'s best-practice axe pass reads on V1 routes too.
  */
 export function AppShell({ children, ...deps }: { children: ReactNode } & ShellDeps) {
   const tab = tabFor(usePathname());
