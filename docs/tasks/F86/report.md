@@ -22,7 +22,9 @@
 | check | result | command |
 |---|---|---|
 | unit, hero | PASS 50/50 (hero + pick-slides) | `pnpm vitest run src/features/home/hero/` |
-| `pnpm check` | PASS but one flake outside F86: `notifications/me-refetch.test.tsx` "reads it again on a return to the app once its copy is 10 s old…" (expected 1 read, got 2) under the full run's load; alone 3/3 green. 2424/2425 then; the chain's later steps run by hand: root tests 431/431, i18n OK, contract types OK, format OK (after prettier on two files), static export OK | `pnpm check`, then the steps after turbo |
+| `pnpm check`, after the review fixes | PASS: 30/30 tasks, miniapp 2427/2427, root 431/431, i18n, contract types, format, static export | `pnpm check` |
+| hero e2e, after the review fixes | PASS 18/18 (en, am) | `pnpm build:mock`, `playwright test --project=static e2e/home-hero.spec.ts --retries=0` |
+| `pnpm check`, first run | PASS but one flake outside F86: `notifications/me-refetch.test.tsx` "reads it again on a return to the app once its copy is 10 s old…" (expected 1 read, got 2) under the full run's load; alone 3/3 green. 2424/2425 then; the chain's later steps run by hand: root tests 431/431, i18n OK, contract types OK, format OK (after prettier on two files), static export OK | `pnpm check`, then the steps after turbo |
 | `pnpm build` | PASS (live build, no MSW in out/) | `pnpm build` |
 | `pnpm size` | PASS: `/` 288.52 (main 288.51), `/drop` 289.57 (289.57), `/drop/live` 288.61, `/me` 287.02, `/drop/wait` 287.28; all under 290 | `pnpm size` |
 | hero e2e | PASS 18/18 (en, am) | `pnpm screens --grep hero --retries=0` |
@@ -44,6 +46,8 @@
 - "one slide: no autoplay and no dots": the tab-stop assertion written first → red against `tabIndex={0}`, green with D6.
 - "F86 AC2: the dot row as the board": the row's `paddingBottom` set to 0, rebuilt → red in en and am ("Sign up free under
   the dots", expected 14, received 12).
+- After the review: "a right-click's focus on the region…" (Q2) red before the fix, green after; "an arrow on a slide's link…"
+  (Q3) red before the fix, green after; "F86 AC2: the dot row as the board" (Q1, hardened) red again against paddingBottom 0.
 
 ## Screens
 | frame | state | am | en | matches the frame? |
@@ -66,7 +70,32 @@
 - Docs: plan's Files and AC → tests names match the code (D6 added after the single-slide test).
 
 ## Review findings
-(pending)
+One pass: spec-verifier PASS, quality-reviewer PASS, design-match PASS (no findings). No BLOCKER or MAJOR.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| S1 | spec-verifier | MINOR | README's F86 row still says in_progress | rejected: lane mode, the PM owns `docs/tasks/README.md`; status lives in the spec |
+| Q1 | quality-reviewer | MINOR | `expectBoardDots` compares exact fractional boxes (Pixel 5, 2.75 dppx) and measures without waiting for the dots' own transition | fixed in the review-fix commit: whole px (`Math.round`) and a poll until the row has no running animation; still red against the 2 px bug (paddingBottom 0: expected 14, received 12, en and am), green restored |
+| Q2 | quality-reviewer | MINOR | a right or middle press focuses the now-focusable region and counted as keyboard focus (paused until blur) | fixed: `lastPointer` stamped before the button check; test "a right-click's focus on the region isn't keyboard focus…" red first (position 0, expected 1), then green |
+| Q3 | quality-reviewer | MINOR | an arrow on a slide's link moves the slide, the link's slide turns inert and focus falls to the page | fixed: `onKeyDown` focuses the region first when the key came from inside; test "an arrow on a slide's link moves the slide and leaves focus on the region" red first (focus stayed on the link), then green |
+| Q4 | quality-reviewer | MINOR | the placeholder's 338 + 12 + 12 is hand-synced with the hero's styles; nothing tests they agree | follow-up (an e2e that measures the held placeholder against the hero; the am slides are taller than 338, so it needs care) |
+| Q5 | quality-reviewer | MINOR | the row's 2 px only make 14 with `guest-home.tsx`'s `mt-s-5`; that file doesn't say so | follow-up: `guest-home.tsx` is outside F86's owns (a one-line comment at its `mt-s-5`, or Home owns the 14); e2e AC2 guards it meanwhile |
+| Q6 | quality-reviewer | MINOR | TAP_FOCUS_MS's comment still says "a tapped button" | fixed (comment) |
+| Q7 | quality-reviewer | MINOR | the plan's AC row claimed more than the "dots only show" test checks | fixed: the plan's row narrowed |
+
+Notes: design-match found the shown dot `--c-indigo` = the board's `#1B1A3A`, the rest `--c-line-strong` = `#C9CBDA`; everything below
+the dots moved up 36 px as expected; the one-slide screen is identical to F85's. The focused-region ring (D2) has no screenshot
+(the board draws no focus state). quality-reviewer asked whether a tap on the full-width focusable hero flashes Chromium's tap
+highlight in the WebView (no `-webkit-tap-highlight-color` rule in the app): a follow-up to look at on a device.
 
 ## Gaps
-- The `me-refetch` flake under the full check's load (outside F86).
+- The `me-refetch` flake under the first full check's load (outside F86); the check after the review fixes was green 30/30.
+- Review fixes Q1, Q2, Q3 (and the Q6/Q7 wording) were not re-reviewed: each is proven red then green.
+- The tap highlight on a real Android WebView, now that the whole hero is focusable, isn't checked (no device).
+
+## Follow-ups
+- Q4: an e2e that checks the hero's placeholder height against the hero at 360 px (en), so "moves at most once" doesn't rest
+  on two hand-synced files.
+- Q5: a one-line comment at `guest-home.tsx`'s `mt-s-5` naming the hero's 2 px (or Home owns the 14 px), by whoever owns that file.
+- Look at a tap on the hero in the telebirr WebView for a tap-highlight flash; add `-webkit-tap-highlight-color: transparent`
+  on the region if it shows.

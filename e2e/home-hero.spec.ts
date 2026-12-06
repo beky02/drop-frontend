@@ -152,12 +152,16 @@ async function expectBoardDots(page: Page, hero: Locator, locale: Locale, shown:
   const row = hero.locator("[data-hero-dots]");
   await expect(row).toHaveAttribute("aria-hidden", "true");
   await expect(hero.getByRole("button")).toHaveCount(0);
+  // The dots' own width and colour transition over, not only the track's move (review Q1).
+  await expect.poll(() => row.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  // Whole CSS px: the Pixel 5's 2.75 device px per CSS px leaves fractions in the boxes (review Q1).
+  const px = (value: number) => Math.round(value);
   const dots = await row
     .locator("span")
     .evaluateAll((all) => all.map((dot) => dot.getBoundingClientRect().toJSON() as DOMRect));
-  expect(dots.map((dot) => dot.height)).toEqual(dots.map(() => 6));
-  expect(dots.map((dot) => dot.width)).toEqual(dots.map((_, i) => (i === shown ? 18 : 6)));
-  expect(dots.slice(1).map((dot, i) => dot.left - dots[i]!.right)).toEqual(
+  expect(dots.map((dot) => px(dot.height))).toEqual(dots.map(() => 6));
+  expect(dots.map((dot) => px(dot.width))).toEqual(dots.map((_, i) => (i === shown ? 18 : 6)));
+  expect(dots.slice(1).map((dot, i) => px(dot.left - dots[i]!.right))).toEqual(
     dots.slice(1).map(() => 6),
   );
   const slide = (await slidesOf(hero).nth(shown).boundingBox())!;
@@ -165,8 +169,8 @@ async function expectBoardDots(page: Page, hero: Locator, locale: Locale, shown:
     .getByRole("link", { name: MESSAGES[locale].home.cta })
     .first()
     .boundingBox())!;
-  expect(dots[0]!.top - (slide.y + slide.height), "dots under the slide").toBe(10);
-  expect(cta.y - dots[0]!.bottom, "Sign up free under the dots").toBe(14);
+  expect(px(dots[0]!.top - (slide.y + slide.height)), "dots under the slide").toBe(10);
+  expect(px(cta.y - dots[0]!.bottom), "Sign up free under the dots").toBe(14);
 }
 
 for (const locale of LOCALES) {

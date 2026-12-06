@@ -299,6 +299,28 @@ describe("the hero's motion (F78 AC1)", () => {
     expect(position()).toBe(1);
   });
 
+  it("a right-click's focus on the region isn't keyboard focus: it doesn't pause it (review Q2)", () => {
+    mount(posters(3));
+    advance(2000);
+    fireEvent.pointerDown(region(), { pointerId: 5, pointerType: "mouse", button: 2 });
+    act(() => region().focus());
+    expect(document.activeElement).toBe(region());
+    advance(HOLD_MS - 2000);
+    expect(position()).toBe(1);
+  });
+
+  it("an arrow on a slide's link moves the slide and leaves focus on the region (review Q3)", () => {
+    mount([{ kind: "live", drop: drop({ status: "LIVE", name: "Galaxy A17" }) }, ...posters(2)]);
+    const link = within(track().children[0] as HTMLElement).getByRole("link");
+    act(() => link.focus());
+    press("ArrowRight");
+    expect(position()).toBe(1);
+    // The link's slide is now inert: focus waits on the region, not lost to the page.
+    expect(document.activeElement).toBe(region());
+    advance(30_000);
+    expect(position()).toBe(1);
+  });
+
   it("no timer left once it unmounts", () => {
     const view = mount(posters(3));
     advance(HOLD_MS);

@@ -30,8 +30,9 @@ export const FLICK_SPEED = 0.4;
 /** Movement before a press counts as a drag (and its click is swallowed). */
 const SLOP_PX = 8;
 /**
- * Focus this soon after a finger or a mouse is tap focus, not keyboard focus. Android focuses a tapped button on the
- * mouse-down it makes up after the finger lifts (review L2): counted as keyboard focus, it would never let go.
+ * Focus this soon after a finger or a mouse is tap focus, not keyboard focus. Android focuses the tapped region (or a
+ * slide's link) on the mouse-down it makes up after the finger lifts (review L2): counted as keyboard focus, it would
+ * never let go.
  */
 const TAP_FOCUS_MS = 1000;
 
@@ -186,8 +187,9 @@ export function useCarousel({
 
   const handlers: Carousel["handlers"] = {
     onPointerDown: (event) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
+      // Any button: a right or middle press focuses the region too, and that's no keyboard focus (review Q2).
       lastPointer.current = Date.now();
+      if (event.pointerType === "mouse" && event.button !== 0) return;
       dragged.current = false;
       setTouch(true);
       drag.current = {
@@ -245,10 +247,13 @@ export function useCarousel({
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocus(false);
     },
     onKeyDown: (event) => {
-      if (event.key === "ArrowRight") next();
-      else if (event.key === "ArrowLeft") prev();
-      else return;
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
       event.preventDefault();
+      // From a slide's link: focus back on the region first, or the link's slide turns inert under it and focus falls
+      // to the page (review Q3).
+      if (event.target !== event.currentTarget) event.currentTarget.focus();
+      if (event.key === "ArrowRight") next();
+      else prev();
     },
     onClickCapture: (event) => {
       // A click from a key or a screen reader (`detail` 0) is never a drag's.

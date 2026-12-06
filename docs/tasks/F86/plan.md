@@ -64,7 +64,7 @@ height becomes 338 + 12 + 12 (the row's 4 + 6 + 2) so the button below moves at 
 ## Acceptance criteria → tests
 | AC | test | proves |
 |---|---|---|
-| 1 | `hero.test.tsx` "the dots only show: one aria-hidden row of dots, no buttons, nothing in it focusable (F86)" | no button and no focusable element in the hero but the region and the shown slide's links; the row `aria-hidden` |
+| 1 | `hero.test.tsx` "the dots only show: one aria-hidden row of dots, no buttons, nothing in it focusable (F86)" | the row `aria-hidden`, four dots, no button anywhere in the hero, nothing focusable in the row (review Q7: the claim narrowed to what it checks) |
 | 1 | `hero.test.tsx` "the dots in step: the next dot grows to 18 px with the move…" | 6 → 18 px with the move's time and easing, on the indicator |
 | 1 | `hero.test.tsx` "the region takes keyboard focus, with the focus ring; focus pauses it; the arrows on it move it (F86)" | `tabIndex` 0, `document.activeElement` is the region, paused while focused, arrows sent to the focused element switch slides, 3 s restart after blur |
 | 1 | `hero.test.tsx` "a tap's focus on the region … isn't keyboard focus" | a tap focuses the region without pausing it past the 3 s |
