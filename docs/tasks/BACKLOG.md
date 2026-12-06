@@ -484,6 +484,14 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
   - Found by F83 (reproduced on main in a scratch worktree).
 
+### From F85 (the poster hero, merged e7c2be19, 6 Dec 2026)
+- [ ] Remove `useItemsLine` and `ItemChips`' `onMint` from `apps/miniapp/src/features/home/kit-parts.tsx`: dead since F85
+  (outside its `owns`). Small; the next task that touches Home's kits takes it.
+- [ ] Watch `me-refetch.test.tsx` (F57's bell return read): it failed once in F85's full verify (2 `/me` reads for 1),
+  3/3 alone. If it fails again, the flake-triager.
+- F85's review fixes (`87b164b4`) and the owner's "on this drop" line (`11413565`) weren't re-reviewed (one pass), each
+  proven red then green. Re-review: money on the winner slide's max line (only on `/config`'s terms).
+
 ### From F75 and F75b (API calls at 10,000 players, 5 Dec 2026)
 - [ ] F75's own follow-ups (its `report.md`): L3, Q3, M3 (phase 2), the phase-2 wallet read in the room, the live log
   noting page changes.
