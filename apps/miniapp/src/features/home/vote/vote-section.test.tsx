@@ -70,7 +70,7 @@ const votes = () => ops("POST /polls/{pollId}/votes");
 const keys = () => votes().map((entry) => entry.idempotencyKey);
 const option = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
 const tap = (name: string) => fireEvent.click(option(name));
-const VOTED_IPHONE = "You voted for iPhone 17 · results update live";
+const VOTED_IPHONE = "You voted for iPhone 17";
 /** Lets the query cache's batched notifications (and a queued mutation) reach the screen. */
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
 
@@ -103,7 +103,7 @@ describe("a guest (FRONTEND §2 item 9)", () => {
   it("the prizes with their percents, no choice, Sign in to vote to the sign-in sheet, the votes so far and the end day", async () => {
     await open(true);
     const card = await screen.findByRole("region", { name: "You pick the next prize" });
-    expect(card).toHaveTextContent("Most votes drops next month. One vote each.");
+    expect(card).toHaveTextContent("Most votes drops next. One vote each.");
     const rows = within(card).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     for (const [row, [label, percent]] of rows.map(
@@ -275,9 +275,7 @@ describe("signed in (FRONTEND §4 item 8)", () => {
     // Voted on another phone meanwhile: the server has it, our /me doesn't.
     mock.db.pollVotes[POLL_IDS.poll] = POLL_IDS.bajaj;
     tap("iPhone 17");
-    expect(
-      await screen.findByText("You voted for Bajaj three-wheeler · results update live"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("You voted for Bajaj three-wheeler")).toBeInTheDocument();
     expect(votes().map((entry) => entry.status)).toEqual([409]);
     expect(ops("GET /me")).toHaveLength(2);
     expect(screen.queryByRole("alert")).toBeNull();

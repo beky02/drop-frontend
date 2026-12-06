@@ -6,7 +6,7 @@
 // - signed in, before voting: each prize a button ("Tap a prize to vote · N votes so far"), no bars or percents (D1); a
 //   tap locks every row, the tapped one with a spinner, until the server answers (rule 2);
 // - signed in, after voting (`Me.openPollChoice` for this poll): your prize with a 2 px indigo border, the bars and
-//   percents, "You voted for {label} · results update live".
+//   percents, "You voted for {label}".
 // No poll, a failed read, or a poll a vote found over: no section. `Poll.title` isn't drawn (D3).
 import { type Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
