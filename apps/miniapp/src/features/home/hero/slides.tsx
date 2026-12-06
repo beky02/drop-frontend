@@ -236,7 +236,7 @@ function LiveDot({ motion, white = false }: { motion: boolean; white?: boolean }
   );
 }
 
-/** "ETB 230,000" that never splits across two lines: the slides' lines wrap (the kit line broke inside its worth at 360 px). */
+/** "ETB 230,000" that never splits across two lines: the slides' lines wrap (the kit line broke inside its worth). */
 function useAmount(): (santim: number) => string {
   const etb = useFormatEtb();
   return (santim) => noBreak(etb(santim));
@@ -370,7 +370,7 @@ function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
  * The receipt's entry (0.13.41's `Winner.entryFeeSantim`): with the bid fees it makes `winnerSpentSantim`. Null for a
  * free entry (never "ETB 0 entry"), a 0.13.40 answer without it, or numbers that can't add up (F83 plan D5).
  */
-export function receiptEntry(winner: Winner): number | null {
+function receiptEntry(winner: Winner): number | null {
   const entry = winner.entryFeeSantim;
   if (typeof entry !== "number" || entry <= 0 || entry > winner.winnerSpentSantim) return null;
   return entry;
