@@ -43,6 +43,8 @@
 | `pnpm size`, after the fix | PASS: `/` 288.50 (main 288.23, +0.27), `/drop` 289.56 (main 289.68, −0.12), `/drop/live` 288.60 (main 288.71), `/me` 287.01 (main 287.12), `/drop/wait` 287.25 (main 287.07, +0.18) | `pnpm size` |
 | Home e2e + budgets | PASS after one fix: `home.spec.ts`'s guest "Sign in" locator matched "Sign in to vote" (strict mode), made exact (and in `api-calls.spec.ts`); then 10/10; budgets: a-cold-home 10, signed out 5, e2-hidden-40 2 | `playwright test --project=static e2e/home*.spec.ts e2e/api-calls.spec.ts` |
 | vote screens | PASS 9/9 (`checkScreen()` en + am) | `pnpm screens --grep "home-vote|F81"` |
+| `pnpm check` after merging main (F85) | FAIL outside F81, twice, both in `@drop/live` under load (load average 21, then 16): first `client-lifetime.test.ts` "1013 (and 1012)…" timed out at 5 s (as in run 1 above), then `client-log.test.ts` "a ticket we stopped waiting for: TIMEOUT…" logged no TIMEOUT. The other 29 tasks were green. Re-ran only that step: `pnpm --filter @drop/live test` 296/296, and the two files 3 × 33/33. F81 touches `packages/live` only in `ws-types.ts`'s generated header | `pnpm check` |
+| smoke (sign-up, log-in, vote) | PASS on run 3 (Smoke section) | `pnpm smoke --grep …` |
 | final `pnpm verify` | (below) | `pnpm verify` |
 
 ## Acceptance criteria
@@ -52,7 +54,7 @@
 | 2 unit tests, red first | met | `vote-section.test.tsx` (19), `poll-writes.test.ts` (4), `end-day.test.tsx` (2), `queries/polls.test.ts`, mocks `polls/handlers.test.ts` (9); "Tests proven" below |
 | 3 screens en + am, `checkScreen()` | met | `e2e/screenshots/home-vote-{guest,before,after,none}-{en,am}.png`, `e2e/home-vote.spec.ts` 9/9 |
 | 4 Home's request count ≤ main + 1 | met | `API-CALLS a-cold-home` 10 (main 9), `a-cold-home-signed-out` 5 (main 4): the poll read |
-| 5 `pnpm verify` green; the smoke votes on drop-backend | (below) | |
+| 5 `pnpm verify` green; the smoke votes on drop-backend | smoke met; verify (below) | smoke run 3, 3/3: `F81 vote: Game zone kit in poll 01a24ace-… (2 votes now); the replay the stored 201, another key 409` (Smoke section) |
 
 ## Review findings
 Verdicts: spec-verifier PASS, quality-reviewer PASS, design-match PASS, contract-keeper PASS (all on `0b4ee8ef`); no
@@ -124,7 +126,23 @@ section again, so neither its inline error nor its key can be seen).
 None: everything the vote needs is in 0.13.44.
 
 ## Smoke
-Relevant (a contract sync and new API calls). (Result below.)
+Relevant (a contract sync and new API calls). Run on 6 Dec 2026 against the local drop-backend (0.13.44) on poll
+`01a24ace-a006-748b-abda-b3325a85efb1`, with `DROP_PORT_BASE=4173` (4181, handed over by the PM), after main (F85)
+was merged into the branch:
+`pnpm smoke --grep "F33/F79: a new phone account signs up|F33: the same number logs in again|F81: the vote"`.
+
+- Run 1: the grep left out the log-in-again step that sets the run's token, so the vote step stopped on its first
+  line ("the sign-up step didn't run"). No vote was sent.
+- Run 2: the app's tap sent the vote with a v4 key, and drop-backend answered 201. Playwright's `postDataJSON()` was
+  null: Chromium doesn't always show a fetch's body, which the join's steps already allow for. Fixed in `c6f73583`:
+  the body is checked when Chromium shows it, and the 201's `choice` proves the option sent. That account's vote
+  stands.
+- Run 3: 3/3 passed with a fresh account. The F81 step ran (not skipped) and logged: `F81 vote: Game zone kit in poll
+  01a24ace-a006-748b-abda-b3325a85efb1 (2 votes now); the replay the stored 201, another key 409`.
+  - The app's read went without a token, and its `Cache-Control` carried `s-maxage=30`.
+  - Home showed "Tap a prize to vote"; after the tap, "You voted for Game zone kit" with no buttons left.
+  - The replay with the key returned the stored 201; another key returned 409 `ALREADY_VOTED`.
+  - `/me`'s `openPollChoice` is the 201's choice.
 
 ## Follow-ups
 - Owner (through the PM): `voted`'s "results update live" has no socket behind it (results move with Home's 30 s read);
