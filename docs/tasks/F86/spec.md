@@ -1,7 +1,7 @@
 ---
 id: F86
 title: "V3 Home, part 7: the hero's dots as the design draws them, 6 px apart and only an indicator (the owner, 6 Dec 2026)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F85] # the poster hero, merged e7c2be19
 frames: ["Final · Guest home (poster hero slides)"]

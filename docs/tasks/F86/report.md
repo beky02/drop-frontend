@@ -1,5 +1,22 @@
 # F86 report — the hero's dots as the design draws them
 
+## What changed
+- The guest hero's dots are an `aria-hidden` indicator as the board draws them: 6 × 6 px, the shown one 18 px, 6 px apart,
+  10 px under the slide, Sign up free 14 px under the row (no buttons; `goTo` removed).
+- The hero region is the keyboard's way in: focusable when there are two or more slides, the inset indigo ring, the arrows
+  move it, focus pauses it; an arrow from a slide's link keeps focus on the region; a right or middle press isn't keyboard
+  focus.
+- Tests: the indicator, the dots in step, the focused region, tap and right-click focus, one slide with no tab stop; e2e
+  reaches every slide by the arrows and measures the row against the board in en and am.
+
+## Deviations from the design
+- The board's slides start at the carousel's top; ours keep F85's 6 px viewport padding (glyph room), so the dot row's own
+  top padding is 4 px to measure the board's 10 px from the slide.
+- The board draws no focus state; the region takes the inset ring the live room's full-width scroller uses (plan D2).
+
+## Contract requests
+None.
+
 ## Review brief
 - **What changed.** The guest hero's dots (`apps/miniapp/src/features/home/hero/hero.tsx`) are no longer 48 × 48 buttons:
   one `aria-hidden` row (`data-hero-dots`) of spans, 6 × 6 px, the shown one 18 px wide, 6 px apart, padded 4 px above
@@ -28,14 +45,14 @@
 | `pnpm build` | PASS (live build, no MSW in out/) | `pnpm build` |
 | `pnpm size` | PASS: `/` 288.52 (main 288.51), `/drop` 289.57 (289.57), `/drop/live` 288.61, `/me` 287.02, `/drop/wait` 287.28; all under 290 | `pnpm size` |
 | hero e2e | PASS 18/18 (en, am) | `pnpm screens --grep hero --retries=0` |
-| final `pnpm verify` | pending | |
+| final `pnpm verify` (`f5a0d8d5`, main merged, under `final-verify.lock`, AC power) | PASS in 11 min, 1 flaky outside F86 (below). Check 30/30 tasks; build; size: `/` 288.48, `/drop` 289.57, `/drop/live` 288.61, `/drop/wait` 287.25 (all under 290); live 106/106; static 1079 passed + 1 flaky (9.9 min); dev 2/2 | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | met | `hero.test.tsx`: "the dots only show…", "the dots in step…", "the region takes keyboard focus, with the focus ring; focus pauses it; the arrows on it move it (F86)", "a tap's focus on the region…", "one slide: no autoplay and no dots"; red first (5 failed before the change), then green |
 | 2 | met | `home-hero-{poster,live,winner,kit,nolive,one}-{en,am}` with `checkScreen()` green; "F86 AC2: the dot row as the board" (en, am) on slides 1 and 4 of 4: dots 6 tall, widths 18/6/6/6, gaps 6, 10 px under the slide, 14 px to Sign up free; "AC3: Sign up free never moves" (+ with a kit) green |
-| 3 | pending | the final `pnpm verify` |
+| 3 | met | the final `pnpm verify` green (`f5a0d8d5`), no smoke (no API, live, session or contract change) |
 
 ## Tests proven
 - "the dots only show…": the row's `aria-hidden` removed → red.
@@ -89,6 +106,9 @@ the dots moved up 36 px as expected; the one-slide screen is identical to F85's.
 highlight in the WebView (no `-webkit-tap-highlight-color` rule in the app): a follow-up to look at on a device.
 
 ## Gaps
+- Flaky in the final verify, outside F86: `e2e/live-room.spec.ts` "live-joined-toast-am" failed once and passed on retry.
+  First error at `live-room.ts:283`: expected no navigation, received `/drop/?code=DR-0M5R0&sheet=join` (under the full run's
+  load; the live room isn't touched here).
 - The `me-refetch` flake under the first full check's load (outside F86); the check after the review fixes was green 30/30.
 - Review fixes Q1, Q2, Q3 (and the Q6/Q7 wording) were not re-reviewed: each is proven red then green.
 - The tap highlight on a real Android WebView, now that the whole hero is focusable, isn't checked (no device).
