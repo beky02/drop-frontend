@@ -3,8 +3,9 @@
 // The hero's motion (docs/drop-handoff-v3/FRONTEND.md §3.3–3.4; F78 plan D11–D16): 6 s a slide (a 5.04 s hold, a 0.96 s
 // eased move), always forward through a copy of slide 1 and back to it with no rewind, paused while a finger, a mouse or
 // keyboard focus is in it or while it can't be seen, restarting 3 s after the last pause ends, from the slide shown.
-// Swipe (40 px or a flick, the track following the finger), dots and arrow keys move it. Reduced motion: no autoplay,
-// and every change is instant. Its own timers, one at a time: not a clock (nothing here is server time).
+// Swipe (40 px or a flick, the track following the finger) and the arrow keys move it; the dots only show (F86).
+// Reduced motion: no autoplay, and every change is instant. Its own timers, one at a time: not a clock (nothing here is
+// server time).
 import {
   useCallback,
   useEffect,
@@ -29,8 +30,9 @@ export const FLICK_SPEED = 0.4;
 /** Movement before a press counts as a drag (and its click is swallowed). */
 const SLOP_PX = 8;
 /**
- * Focus this soon after a finger or a mouse is tap focus, not keyboard focus. Android focuses a tapped button on the
- * mouse-down it makes up after the finger lifts (review L2): counted as keyboard focus, it would never let go.
+ * Focus this soon after a finger or a mouse is tap focus, not keyboard focus. Android focuses the tapped region (or a
+ * slide's link) on the mouse-down it makes up after the finger lifts (review L2): counted as keyboard focus, it would
+ * never let go.
  */
 const TAP_FOCUS_MS = 1000;
 
@@ -47,7 +49,6 @@ export type Carousel = {
   still: boolean;
   trackStyle: CSSProperties;
   dotStyle: (index: number) => CSSProperties;
-  goTo: (index: number) => void;
   /** Spread on the region: the pauses it owns (touch, hover, focus), the arrows, the swipe. */
   handlers: {
     onPointerDown: (event: PointerEvent<HTMLElement>) => void;
@@ -150,9 +151,6 @@ export function useCarousel({
 
   const jump = (to: number) => go(to, false);
   const move = (to: number) => go(to, !reduced);
-  const goTo = (index: number) =>
-    // From the copy, a jump (a move would rewind across every slide).
-    current === count ? jump(index) : move(index);
   const next = () => {
     if (count < 2) return;
     if (current === count) jump(1);
@@ -189,8 +187,9 @@ export function useCarousel({
 
   const handlers: Carousel["handlers"] = {
     onPointerDown: (event) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
+      // Any button: a right or middle press focuses the region too, and that's no keyboard focus (review Q2).
       lastPointer.current = Date.now();
+      if (event.pointerType === "mouse" && event.button !== 0) return;
       dragged.current = false;
       setTouch(true);
       drag.current = {
@@ -244,14 +243,17 @@ export function useCarousel({
       if (Date.now() - lastPointer.current > TAP_FOCUS_MS) setFocus(true);
     },
     onBlur: (event) => {
-      // Still inside (a dot to the next): still focused.
+      // Still inside (the region to a link in the slide): still focused.
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocus(false);
     },
     onKeyDown: (event) => {
-      if (event.key === "ArrowRight") next();
-      else if (event.key === "ArrowLeft") prev();
-      else return;
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
       event.preventDefault();
+      // From a slide's link: focus back on the region first, or the link's slide turns inert under it and focus falls
+      // to the page (review Q3).
+      if (event.target !== event.currentTarget) event.currentTarget.focus();
+      if (event.key === "ArrowRight") next();
+      else prev();
     },
     onClickCapture: (event) => {
       // A click from a key or a screen reader (`detail` 0) is never a drag's.
@@ -286,7 +288,6 @@ export function useCarousel({
     still: !dragging && !moving,
     trackStyle,
     dotStyle,
-    goTo,
     handlers,
   };
 }

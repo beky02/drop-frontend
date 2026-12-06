@@ -5,8 +5,8 @@
 // first load carries it, not the hero.
 import { Skeleton } from "@drop/ui/kit";
 
-/** The poster slide's height at 360 px (F85), the viewport's 6 px above and below, and the 48 px dot row. */
-const BOARD_HEIGHT = 338 + 12 + 48;
+/** The poster slide's height at 360 px (F85), the viewport's 6 px above and below, and the dot row's 4 + 6 + 2 (F86). */
+const BOARD_HEIGHT = 338 + 12 + 12;
 
 export function HeroPlaceholder() {
   return (
