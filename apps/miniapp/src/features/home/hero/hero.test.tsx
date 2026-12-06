@@ -407,6 +407,8 @@ describe("the hero's motion (F78 AC1)", () => {
     advance(60_000);
     expect(position()).toBe(0);
     expect(region().querySelector("[data-hero-dots]")).toBeNull();
+    // Nothing for the arrows to do: no tab stop (F86).
+    expect(region()).not.toHaveAttribute("tabindex");
   });
 
   it("no slide: no hero", () => {

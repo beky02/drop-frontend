@@ -7,9 +7,10 @@ import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
 // F85 AC2 (F78 AC3 and AC5, F83 AC3 kept): the guest Home's four poster slides at 360 × 800 in en and am — poster, live,
-// winner, and kit when the mock's db has one. Each slide is shown with its dot (a mouse over the hero keeps it paused
-// while the screen is checked); "nolive" and "one" come from the mock's db without its live drops (and its winners).
-// AC3: Sign up free sits at the same y on every slide, in both languages.
+// winner, and kit when the mock's db has one. Each slide is reached by the arrow keys on the focused hero (F86: the dots
+// only show), a mouse resting on the hero keeping it paused while the screen is checked; "nolive" and "one" come from the
+// mock's db without its live drops (and its winners). AC3: Sign up free sits at the same y on every slide, in both
+// languages. F86 AC2: the dot row measures as the board draws it.
 
 type Data = { noLive?: boolean; noWinners?: boolean; kits?: number };
 
@@ -106,10 +107,26 @@ async function openHero(
 
 const slidesOf = (hero: Locator) => hero.locator("[data-hero-track] > [data-slide]");
 
-/** Slide `index` (0-based) by its dot, the mouse left over the hero so it stays; once the move has ended. */
+/**
+ * Slide `index` (0-based) by the arrow keys on the focused hero, from the slide shown (never across the loop's copy);
+ * once the move has ended. The mouse rests on the dot row, clear of the slides' links, so the hero stays paused after
+ * focus leaves it (no focus ring in the screen).
+ */
 async function show(hero: Locator, index: number) {
-  await hero.getByRole("button").nth(index).click();
+  const box = (await hero.boundingBox())!;
+  await hero.hover({ position: { x: 4, y: box.height - 2 } });
+  await hero.focus();
   const slides = slidesOf(hero);
+  const from = await slides.evaluateAll((all) =>
+    all.findIndex(
+      (slide) =>
+        slide.getAttribute("data-slide") !== "copy" && slide.getAttribute("aria-hidden") !== "true",
+    ),
+  );
+  for (let step = from; step !== index; step += index > from ? 1 : -1) {
+    await hero.press(index > from ? "ArrowRight" : "ArrowLeft");
+  }
+  await hero.blur();
   await expect(slides.nth(index)).not.toHaveAttribute("aria-hidden", "true");
   // At rest: every other real slide undrawn (the move's 0.96 s over).
   await expect
@@ -126,6 +143,28 @@ async function show(hero: Locator, index: number) {
 }
 
 const KINDS = ["poster", "live", "winner"] as const;
+
+/**
+ * F86 AC2: the dot row as the board's `v3p-dots` (V3GuestFinal.dc.html): hidden from screen readers, no buttons, 6 × 6
+ * dots with the shown one 18 px wide, 6 px apart, 10 px under the slide and 14 px over Sign up free.
+ */
+async function expectBoardDots(page: Page, hero: Locator, locale: Locale, shown: number) {
+  const row = hero.locator("[data-hero-dots]");
+  await expect(row).toHaveAttribute("aria-hidden", "true");
+  await expect(hero.getByRole("button")).toHaveCount(0);
+  const dots = await row
+    .locator("span")
+    .evaluateAll((all) => all.map((dot) => dot.getBoundingClientRect().toJSON() as DOMRect));
+  expect(dots.map((dot) => dot.height)).toEqual(dots.map(() => 6));
+  expect(dots.map((dot) => dot.width)).toEqual(dots.map((_, i) => (i === shown ? 18 : 6)));
+  expect(dots.slice(1).map((dot, i) => dot.left - dots[i]!.right)).toEqual(
+    dots.slice(1).map(() => 6),
+  );
+  const slide = (await slidesOf(hero).nth(shown).boundingBox())!;
+  const cta = (await page.getByRole("link", { name: MESSAGES[locale].home.cta }).first().boundingBox())!;
+  expect(dots[0]!.top - (slide.y + slide.height), "dots under the slide").toBe(10);
+  expect(cta.y - dots[0]!.bottom, "Sign up free under the dots").toBe(14);
+}
 
 for (const locale of LOCALES) {
   test.describe(`V3 guest Home's hero in ${locale} (F78)`, () => {
@@ -151,6 +190,14 @@ for (const locale of LOCALES) {
       expect(new Set(heights).size).toBe(1);
     });
 
+    test(`F86 AC2: the dot row as the board (${locale})`, async ({ page }) => {
+      const hero = await openHero(page, locale, { kits: 1 });
+      for (const index of [0, 3]) {
+        await show(hero, index);
+        await expectBoardDots(page, hero, locale, index);
+      }
+    });
+
     for (const [index, kind] of KINDS.entries()) {
       test(`home-hero-${kind}-${locale}`, async ({ page }, testInfo) => {
         const hero = await openHero(page, locale);
@@ -174,9 +221,10 @@ for (const locale of LOCALES) {
 
     test(`home-hero-one-${locale}`, async ({ page }, testInfo) => {
       const hero = await openHero(page, locale, { noLive: true, noWinners: true });
-      // The poster alone: no dots, no copy.
+      // The poster alone: no dots, no copy, no tab stop (nothing for the arrows to do).
       await expect(slidesOf(hero)).toHaveCount(1);
-      await expect(hero.getByRole("button")).toHaveCount(0);
+      await expect(hero.locator("[data-hero-dots]")).toHaveCount(0);
+      await expect(hero).not.toHaveAttribute("tabindex");
       await checkScreen(page, testInfo, { name: "home-hero-one", locale });
     });
   });

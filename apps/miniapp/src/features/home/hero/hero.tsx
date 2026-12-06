@@ -94,14 +94,15 @@ export function HeroSlides({ slides, terms }: { slides: HeroSlide[]; terms: Term
   if (total === 0) return null;
   const drawn = carousel.withCopy ? [...slides, slides[0]!] : slides;
   return (
-    // The keyboard's way in (the poster slide has no link): the region itself, its ring drawn inside its edge (it spans
-    // the screen, so an outer ring's sides would fall off it), as the live room's full-width scroller draws it.
+    // The keyboard's way in (the poster slide has no link): the region itself, when there's another slide to move to; its
+    // ring drawn inside its edge (it spans the screen, so an outer ring's sides would fall off it), as the live room's
+    // full-width scroller draws it.
     <div
       ref={watch}
       role="region"
       aria-roledescription="carousel"
       aria-label={t("hero.carL")}
-      tabIndex={0}
+      tabIndex={total > 1 ? 0 : undefined}
       className="-mx-page-x focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo"
       {...carousel.handlers}
     >
