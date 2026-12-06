@@ -5,7 +5,7 @@
 import { MOCK_BASE_URL, createApiClient } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLiveClient, type LiveClient } from "./client";
+import { LIVE_TIMING, createLiveClient, type LiveClient } from "./client";
 import type { LiveLogEntry } from "./diagnostics";
 import { FAKE_LIVE_URL, createFakeLive, liveStory } from "./testing";
 import { createSchemaValidator } from "./validate";
@@ -90,7 +90,7 @@ describe("a short hide keeps a quiet socket (F66b, F57d)", () => {
     expect(tickets() - before).toBe(0);
   });
 
-  it("a socket that stops answering while hidden is closed; nothing reconnects until the return, then one ticket", async () => {
+  it("F76: a socket that stops answering while hidden isn't replaced (no app ping, no replace while hidden); the return finds it within 5 s, then one ticket", async () => {
     const { fake, client, story } = setup();
     fake.play({
       name: "room",
@@ -103,13 +103,15 @@ describe("a short hide keeps a quiet socket (F66b, F57d)", () => {
     const before = tickets();
     setVisibility("hidden");
     fake.silence();
-    // The slow cadence's replace (6 s + its 3 s slack) or `pongsMissedDead` unanswered pings: within 15 s.
-    await run(15_000);
-    expect(fake.connections[0]!.state).not.toBe("open");
-    expect(fake.connections).toHaveLength(1); // nothing retries while hidden
+    // Before F76: replaced within 15 s while hidden. Now the server's protocol ping closes a dead socket; the client
+    // waits for the return.
+    await run(60_000);
+    expect(fake.connections[0]!.state).toBe("open");
+    expect(fake.connections).toHaveLength(1);
     expect(tickets() - before).toBe(0);
     setVisibility("visible");
-    await run(2000);
+    await run(LIVE_TIMING.returnCheckMs + 1000);
+    expect(fake.connections[0]!.state).not.toBe("open");
     expect(fake.connections).toHaveLength(2);
     expect(fake.connections[1]!.state).toBe("open");
     expect(tickets() - before).toBe(1);
@@ -159,7 +161,7 @@ describe("a short hide keeps a quiet socket (F66b, F57d)", () => {
 });
 
 describe("F62: the log's hidden close, visibility and network", () => {
-  it("a hide past 30 s logs a hidden close (1000) after the hide; the page's visibility and network are logged", async () => {
+  it("a hide past its hold logs a hidden close (1000) after the hide; the page's visibility and network are logged", async () => {
     const entries: LiveLogEntry[] = [];
     const { fake, client, story } = setup((entry) => entries.push(entry));
     fake.play({
@@ -176,7 +178,7 @@ describe("F62: the log's hidden close, visibility and network", () => {
     window.dispatchEvent(new Event("offline"));
     window.dispatchEvent(new Event("online"));
     setVisibility("hidden");
-    await run(30_000);
+    await run(LIVE_TIMING.hiddenHoldMs); // F76: the drop is live, so the socket is held 5 min
     setVisibility("visible");
     await run(1000);
     const kinds = entries.map((entry) => entry.kind).filter((kind) => kind !== "pong");
@@ -193,6 +195,8 @@ describe("F62: the log's hidden close, visibility and network", () => {
     ]);
     const close = entries.find((entry) => entry.kind === "close");
     expect(close).toMatchObject({ cause: "hidden", code: 1000, reason: "hidden" });
-    expect(close?.kind === "close" && close.livedMs).toBeGreaterThanOrEqual(30_000);
+    expect(close?.kind === "close" && close.livedMs).toBeGreaterThanOrEqual(
+      LIVE_TIMING.hiddenHoldMs,
+    );
   });
 });

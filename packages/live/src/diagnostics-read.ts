@@ -21,3 +21,50 @@ export function expose(entries: LiveLogEntry[]) {
   });
   window.__dropSocketLog = read;
 }
+
+/** The lag meter's tick (F76, item 8): a timer due every 0.5 s; how late it fires is the tab's own lag. */
+const TICK_MS = 500;
+/** Ticks remembered: the last 30 s. */
+const SAMPLES = 60;
+
+/**
+ * F76: the tab's own lag beside each slow pong (drop-backend's B30a: staging's 1–2.9 s pongs were delayed outside the
+ * gateway, in the tab or on the path). A 0.5 s timer's drift, sampled only while the page is visible (a hidden page's
+ * timers are throttled on purpose); returns the worst drift (ms) in the last `windowMs`. Runs only with the log on.
+ */
+export function startLagMeter(): (windowMs: number) => number {
+  const samples: [at: number, lateMs: number][] = [];
+  let last = performance.now();
+  setInterval(() => {
+    const now = performance.now();
+    if (document.visibilityState === "visible") {
+      samples.push([now, Math.max(0, Math.round(now - last - TICK_MS))]);
+      if (samples.length > SAMPLES) samples.shift();
+    }
+    last = now;
+  }, TICK_MS);
+  return (windowMs) => {
+    const now = performance.now();
+    // The tick still due counts too: a long task can hold the pong and the tick, and the pong may be handled first.
+    const due = document.visibilityState === "visible" ? Math.round(now - last - TICK_MS) : 0;
+    const since = now - windowMs;
+    return Math.max(0, due, ...samples.filter(([at]) => at >= since).map(([, late]) => late));
+  };
+}
+
+/**
+ * F76: what the log adds to each entry as it comes: a slow pong's `lagMs` (the worst drift over its round trip and half
+ * a tick), and a stale stretch's `staleMs` on the monotonic clock.
+ */
+export function measures(): (entry: LiveLogEntry) => LiveLogEntry {
+  const lagOver = startLagMeter();
+  const staleSince = new Map<string, number>();
+  return (entry) => {
+    if (entry.kind === "pong") return { ...entry, lagMs: lagOver(entry.rttMs + TICK_MS) };
+    if (entry.kind === "stale") staleSince.set(entry.dropId, performance.now());
+    const since = entry.kind === "stale-end" ? staleSince.get(entry.dropId) : undefined;
+    if (since === undefined) return entry;
+    staleSince.delete((entry as { dropId: string }).dropId);
+    return { ...entry, staleMs: Math.round(performance.now() - since) };
+  };
+}

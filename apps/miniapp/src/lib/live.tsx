@@ -13,7 +13,6 @@
 //   F02d);
 // - the contract's validator and loopback `ws:` (the local fake live server) only in development and mock builds.
 import { queryKeys, type ApiClient, type ApiProblem } from "@drop/api";
-import type { QueryKey } from "@tanstack/react-query";
 import {
   LiveProvider,
   createLiveClient,
@@ -28,8 +27,12 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { api, exposeLive, session } from "./api";
+import { REFETCH_EVERY_MS, type RefetchWhy } from "./refetch";
 import type { UserNumbers } from "./user-numbers";
 import type { Session } from "./session";
+
+// The store's refetch vocabulary, in a leaf module the writer's chunk imports too (F76).
+export { REFETCH_EVERY_MS, type RefetchWhy } from "./refetch";
 
 /**
  * Development or a mock build (F05b D1, D2). Both are inlined at build time and compared here, in this module, so a
@@ -56,9 +59,6 @@ export const SOCKET_OWNED_READ = {
   refetchOnMount: false,
 } as const;
 
-/** Per drop, at most one refetch of the user's state this often (D8): a hot final phase can resync ~5 times a second. */
-export const REFETCH_EVERY_MS = 2500;
-
 /**
  * How long the store waits for the `you` that follows a snapshot of a joined drop or the user's bid before it reads
  * REST instead (F57: "a you that didn't arrive within ~1 s"). The contract sends it right after each snapshot and each
@@ -75,24 +75,10 @@ const CLOSED_STATUSES: ReadonlySet<string> = new Set(["CLOSED", "AWARDED", "NO_W
  */
 export const ENDED_REFETCH_SPREAD_MS = 10_000;
 
-/**
- * Why the user's state in a drop is refetched (F57):
- * - `snapshot`: the throttle's first call after a snapshot: a read already on its way or answered within the window
- *   is this moment's answer, so it is skipped (the `you` that follows the snapshot carries the server's state);
- * - `latest`: the throttle's trailing call (another snapshot came within the window): always read, the state after it,
- *   cancelling an older read as before;
- * - `ended`: a cancel, or an old POSTPONED snapshot (the money moved): always read, cancelling an older read;
- * - `closed`: a drop the user is in closed: no money moved, but My drops' tab and `Me.pendingClaim` (a win) did;
- * - `you`: the `you` after a snapshot or the user's bid came: its numbers were written into the cache (`write`, F75 R1),
- *   so nothing is read or marked;
- * - `noYou`: the `you` after the user's bid didn't come within `YOU_WAIT_MS`: read REST, cancelling an older read.
- */
-export type RefetchWhy = "snapshot" | "latest" | "ended" | "closed" | "you" | "noYou";
-
 export interface AppLiveOptions {
   api: ApiClient;
   session: Pick<Session, "subscribe" | "getSnapshot" | "pending" | "onWork">;
-  /** The user's state in a drop may be out of date: refetch it (invalidate; refetchUserState). */
+  /** The user's state in a drop may be out of date: refetch it (invalidate; `refetchUserState` in the writer's chunk). */
   refetch: (dropId: string, why: RefetchWhy) => void;
   /** A `you`'s numbers, the server's: written into the cached user state (F75 R1, `writeUserNumbers`). Default: none. */
   write?: (dropId: string, numbers: UserNumbers) => void;
@@ -125,6 +111,11 @@ export interface AppLive {
    * `seq` at least this one). It came: REST only marked stale (`you`); it didn't: read (`noYou`).
    */
   expectYou(dropId: string, seq: number): void;
+  /**
+   * The user's own numbers from a server answer (the bid's 201), through the one writer (F75 R1) in its own chunk, so the
+   * room's first load doesn't carry it (F76: the 290 kB gate).
+   */
+  write(dropId: string, numbers: UserNumbers): void;
 }
 
 export function createAppLive({
@@ -305,36 +296,9 @@ export function createAppLive({
     expectYou(dropId, seq) {
       awaitYou(dropId, seq, (came) => (came ? youCame(dropId, came) : refetch(dropId, "noYou")));
     },
+    write: (dropId, numbers) => write?.(dropId, numbers),
   };
 }
-
-/**
- * `refetch` for the app: invalidate the drop's `GET /drops/{id}/me` and `GET /wallet` (with the ledger under it) when
- * no server numbers came, what is on screen read again at once (F57, one refresh per event; `RefetchWhy`):
- * - after a snapshot, a key already being read, or answered within `REFETCH_EVERY_MS` and not marked stale since, is
- *   left alone: a return's read, a bid's or a join's that just answered is this moment's answer;
- * - the trailing call and an end read as the app's writes do, cancelling an older read; an end also marks My drops
- *   (the drop changes tab);
- * - a close of a drop the user is in reads nothing of the money: My drops (the tab) is invalidated (read only where it
- *   shows), `/me` left alone (F75 R1);
- * - a `you` that came: nothing, its numbers were written (`writeUserNumbers`, F75 R1); a bid's `you` that didn't come
- *   reads them as a write does.
- */
-export const refetchUserState =
-  (queryClient: QueryClient, now: () => number = Date.now) =>
-  (dropId: string, why: RefetchWhy) => {
-    if (why === "closed") {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
-      return;
-    }
-    if (why === "you") return;
-    const keys: QueryKey[] = [queryKeys.dropMe(dropId), queryKeys.wallet];
-    for (const queryKey of keys) {
-      if (why === "snapshot" && answersNow(queryClient, queryKey, now())) continue;
-      void queryClient.invalidateQueries({ queryKey });
-    }
-    if (why === "ended") void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
-  };
 
 /**
  * The writer's chunk (user-numbers.ts, F75 R1): the user's numbers and the lists' rows, loaded once the store starts
@@ -352,7 +316,19 @@ export const appLiveCallbacks = (queryClient: QueryClient) => {
   // A write whose chunk didn't load (offline since): the numbers are marked stale, as before F75, so no screen keeps an
   // old balance for good; the next write tries the chunk again.
   return {
-    refetch: refetchUserState(queryClient),
+    // In the writer's chunk too (F76: out of every first load); if it can't load, the user's state is marked as before.
+    refetch: (dropId: string, why: RefetchWhy) =>
+      void loadWriter().then(
+        (module) => module.refetchUserState(queryClient)(dropId, why),
+        () => {
+          for (const queryKey of [
+            queryKeys.dropMe(dropId),
+            queryKeys.wallet,
+            queryKeys.myDropsRoot,
+          ])
+            void queryClient.invalidateQueries({ queryKey });
+        },
+      ),
     write: (dropId: string, numbers: UserNumbers) =>
       void loadWriter().then(
         (module) => module.writeUserNumbers(queryClient)(dropId, numbers),
@@ -381,18 +357,6 @@ export const appLiveCallbacks = (queryClient: QueryClient) => {
       ),
   };
 };
-
-/** The key's read is on its way, or answered within the throttle's window and not marked stale since (F57). */
-function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number): boolean {
-  const state = queryClient.getQueryState(queryKey);
-  if (!state) return false;
-  if (state.fetchStatus === "fetching") return true;
-  return (
-    !state.isInvalidated &&
-    state.dataUpdatedAt > 0 &&
-    nowMs - state.dataUpdatedAt < REFETCH_EVERY_MS
-  );
-}
 
 /** The app's live store: the app's API client and session, its query client for the refetch. */
 export function createMiniappLive(queryClient: QueryClient): AppLive {

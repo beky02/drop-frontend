@@ -2,11 +2,13 @@
 // user's own numbers, and a drop's start and status into its read and the lists' rows (F71's `markDropChanged`, moved
 // here from lib/live.tsx with F75 to keep it out of every page's first load). The server's
 // numbers (a `you`, a bid's 201) go into the cached `/wallet` and `/drops/{id}/me` instead of marking them stale, so no
-// screen reads them again for an event. Its own module: the live store loads it when it starts (lib/live.tsx); the
-// room imports it for the bid's 201. F75b calls it too.
+// screen reads them again for an event. Its own module: the live store loads it when it starts (lib/live.tsx), and the
+// bid's 201 reaches it through the store (`AppLive.write`): no page imports it statically, so it stays out of every first
+// load (F76: the 290 kB gate). The refetch rule after socket events (`refetchUserState`) lives here too. F75b calls it.
 import { queryKeys } from "@drop/api";
 import type { DropFacts } from "@drop/live";
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+import { REFETCH_EVERY_MS, type RefetchWhy } from "./refetch";
 import { readLogOn } from "./read-log";
 
 /** The lists that show a drop as a row: Home's and Drops' tabs (`DropSummary.id`), My drops (`MyDropRow.dropId`). */
@@ -161,10 +163,25 @@ export function startReadLog(queryClient: QueryClient): void {
     );
 }
 
-/** How long an event's facts win over a re-read (F71): B31a's shared copy lags a change by up to 5 s, and a second. */
+/**
+ * How long an event's facts win over a re-read (F71): B31a's shared copy lags a change by up to 5 s, and a second. Over
+ * when either clock says so: the monotonic one (F12i L1: a phone's clock set back doesn't stretch it) or the wall clock
+ * (review L6: the monotonic one stops while an Android phone sleeps). Timed from when a read was sent (F71 C1: a read
+ * sent before the event, or in its window, is an older copy however late it answers).
+ */
 export const EVENT_WINS_MS = 6_000;
 
-type Kept = { facts: DropFacts; at: number };
+/** A moment on both clocks: `performance.now()`, `Date.now()`. */
+type Stamp = readonly [monotonic: number, wall: number];
+const stamp = (): Stamp => [performance.now(), Date.now()];
+/** `to` is within the window of `from` on both clocks. */
+const within = (from: Stamp, to: Stamp) =>
+  to[0] - from[0] < EVENT_WINS_MS && to[1] - from[1] < EVENT_WINS_MS;
+
+/** `at`: the event's moment. */
+type Kept = { facts: DropFacts; at: Stamp };
+/** When each read was sent (the query cache's `fetch`, F71 C1). */
+const sentAt = new WeakMap<Query, Stamp>();
 type DropRead = Record<string, unknown>;
 const keptFor = new WeakMap<QueryClient, Map<string, Kept>>();
 /** A close's AWARDED is met by what follows it (the prize delivered or forfeited, review C2). */
@@ -209,20 +226,28 @@ function keptFacts(queryClient: QueryClient): Map<string, Kept> {
   const facts = (kept = new Map<string, Kept>());
   keptFor.set(queryClient, facts);
   queryClient.getQueryCache().subscribe((event) => {
-    if (event.type !== "updated" || event.action.type !== "success") return;
+    if (event.type !== "updated") return;
+    if (event.action.type === "fetch") return void sentAt.set(event.query, stamp());
+    if (event.action.type !== "success") return;
     const [root, dropId, part] = event.query.queryKey;
+    // Sent within the event's window (or before it): an older copy than the event. A write (`manual`) is now's, and
+    // leaves a read on its way its own time.
+    let sent = stamp();
+    if (!event.action.manual) {
+      sent = sentAt.get(event.query) ?? sent;
+      sentAt.delete(event.query);
+    }
+    const older = (held: Kept) => within(held.at, sent);
     // A list read that answers within the window and still shows an old row takes the facts again (newest wins).
     if (LIST_ROOTS.has(root)) {
       for (const [id, held] of facts)
-        if (Date.now() - held.at < EVENT_WINS_MS)
-          patchRows(queryClient, id, held.facts, event.query);
+        if (older(held)) patchRows(queryClient, id, held.facts, event.query);
       return;
     }
     const held =
       typeof dropId === "string" && root === "drop" && part === false && facts.get(dropId);
     const drop = event.query.state.data as DropRead | undefined;
-    if (!held || Date.now() - held.at >= EVENT_WINS_MS || !drop || !contradicts(drop, held.facts))
-      return;
+    if (!held || !older(held) || !drop || !contradicts(drop, held.facts)) return;
     takeFacts(queryClient, dropId as string, held.facts);
   });
   return kept;
@@ -237,8 +262,11 @@ function keptFacts(queryClient: QueryClient): Map<string, Kept> {
 export const markDropChanged = (queryClient: QueryClient) => (dropId: string, facts: DropFacts) => {
   const kept = keptFacts(queryClient);
   const held = kept.get(dropId);
-  const now = Date.now();
-  const live = held && now - held.at < EVENT_WINS_MS ? held : undefined;
+  const now = stamp();
+  const live = held && within(held.at, now) ? held : undefined;
+  // Reads already on their way before the watch began: sent by now at the latest (F71 C1).
+  for (const query of queryClient.getQueryCache().getAll())
+    if (query.state.fetchStatus === "fetching" && !sentAt.has(query)) sentAt.set(query, now);
   if (Object.keys(facts).length === 0) {
     // A resync's new start, told without facts (a snapshot has no `postponedFromStartAt`): the server's newer word
     // ends any kept start, and the window isn't stamped again (review L2).
@@ -252,3 +280,43 @@ export const markDropChanged = (queryClient: QueryClient) => (dropId: string, fa
   takeFacts(queryClient, dropId, all);
   patchRows(queryClient, dropId, all);
 };
+
+/**
+ * `refetch` for the app (in this chunk since F76: out of every first load): invalidate the drop's `GET /drops/{id}/me` and `GET /wallet` (with the ledger under it) when
+ * no server numbers came, what is on screen read again at once (F57, one refresh per event; `RefetchWhy`):
+ * - after a snapshot, a key already being read, or answered within `REFETCH_EVERY_MS` and not marked stale since, is
+ *   left alone: a return's read, a bid's or a join's that just answered is this moment's answer;
+ * - the trailing call and an end read as the app's writes do, cancelling an older read; an end also marks My drops
+ *   (the drop changes tab);
+ * - a close of a drop the user is in reads nothing of the money: My drops (the tab) is invalidated (read only where it
+ *   shows), `/me` left alone (F75 R1);
+ * - a `you` that came: nothing, its numbers were written (`writeUserNumbers`, F75 R1); a bid's `you` that didn't come
+ *   reads them as a write does.
+ */
+export const refetchUserState =
+  (queryClient: QueryClient, now: () => number = Date.now) =>
+  (dropId: string, why: RefetchWhy) => {
+    if (why === "closed") {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
+      return;
+    }
+    if (why === "you") return;
+    const keys: QueryKey[] = [queryKeys.dropMe(dropId), queryKeys.wallet];
+    for (const queryKey of keys) {
+      if (why === "snapshot" && answersNow(queryClient, queryKey, now())) continue;
+      void queryClient.invalidateQueries({ queryKey });
+    }
+    if (why === "ended") void queryClient.invalidateQueries({ queryKey: queryKeys.myDropsRoot });
+  };
+
+/** The key's read is on its way, or answered within the throttle's window and not marked stale since (F57). */
+function answersNow(queryClient: QueryClient, queryKey: QueryKey, nowMs: number): boolean {
+  const state = queryClient.getQueryState(queryKey);
+  if (!state) return false;
+  if (state.fetchStatus === "fetching") return true;
+  return (
+    !state.isInvalidated &&
+    state.dataUpdatedAt > 0 &&
+    nowMs - state.dataUpdatedAt < REFETCH_EVERY_MS
+  );
+}

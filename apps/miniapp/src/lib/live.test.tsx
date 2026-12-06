@@ -15,16 +15,24 @@ import {
   YOU_WAIT_MS,
   createAppLive,
   createMiniappLive,
-  refetchUserState,
   type RefetchWhy,
 } from "./live";
-import { markDropChanged, writeUserNumbers, type UserNumbers } from "./user-numbers";
+import {
+  markDropChanged,
+  refetchUserState,
+  writeUserNumbers,
+  type UserNumbers,
+} from "./user-numbers";
 import type { SessionSnapshot, SessionStatus } from "./session";
 
 // F62 (review S1/Q2): whether the app makes the live log, watched; it still makes the real one.
 vi.mock("@drop/live", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@drop/live")>();
-  return { ...actual, createLiveLog: vi.fn(actual.createLiveLog) };
+  return {
+    ...actual,
+    createLiveLog: vi.fn(actual.createLiveLog),
+    createLiveClient: vi.fn(actual.createLiveClient),
+  };
 });
 
 const DROP = "d0000000-0000-4000-8000-0000000a1700";
@@ -461,6 +469,52 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
       expect(queryClient.getQueryState(queryKeys.drop(DROP))?.isInvalidated).toBe(false);
     });
 
+    it("a read sent before the event that answers 10 s after it doesn't put the old start back: its window runs from when it was sent (F71 C1)", async () => {
+      const queryClient = new QueryClient();
+      cached(queryClient);
+      let answer!: (value: unknown) => void;
+      const inFlight = queryClient.fetchQuery({
+        queryKey: queryKeys.drop(DROP),
+        queryFn: () => new Promise((resolve) => (answer = resolve)),
+        staleTime: 0,
+      });
+      markDropChanged(queryClient)(DROP, { startAt: NEW, postponedFromStartAt: OLD });
+      await run(10_000); // a stalled 3G read
+      answer({
+        id: DROP,
+        status: "SCHEDULED",
+        startAt: OLD,
+        postponedFromStartAt: null,
+        product: { name: "LG" },
+      });
+      await inFlight;
+      expect(drop(queryClient)).toMatchObject({ startAt: NEW, postponedFromStartAt: OLD });
+      // A read sent past the window is the server's newer word, and a write (by-code's seed) stands at once.
+      await oldRead(queryClient);
+      expect(drop(queryClient)?.startAt).toBe(OLD);
+    });
+
+    it("the window is on the monotonic clock: a phone's clock set back doesn't stretch it (F12i L1)", async () => {
+      const queryClient = new QueryClient();
+      cached(queryClient);
+      markDropChanged(queryClient)(DROP, { status: "CANCELLED" });
+      vi.setSystemTime(Date.now() - 3_600_000);
+      await run(6_000);
+      // (TanStack dates its own staleness on Date.now: marked, so the read goes out.)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.drop(DROP), refetchType: "none" });
+      await oldRead(queryClient);
+      expect(drop(queryClient)?.status).toBe("SCHEDULED");
+    });
+
+    it("a phone asleep past the window (the monotonic clock stops, the wall clock doesn't): a fresh read stands (review L6)", async () => {
+      const queryClient = new QueryClient();
+      cached(queryClient);
+      markDropChanged(queryClient)(DROP, { status: "CANCELLED" });
+      vi.setSystemTime(Date.now() + 600_000); // ten minutes asleep: performance.now() didn't move
+      await oldRead(queryClient);
+      expect(drop(queryClient)?.status).toBe("SCHEDULED");
+    });
+
     describe("F75: the lists' rows (F75b R5: an ended drop's card leaves Live without a re-read)", () => {
       const row = (id: string, status: string) => ({ id, status, startAt: OLD, title: "LG" });
       const mine = (dropId: string, status: string) => ({ dropId, status, startAt: OLD });
@@ -579,6 +633,15 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
         queryFn: () => Promise.resolve({ id: DROP, status: "FULFILLED", startAt: OLD }),
       });
       expect(drop(queryClient)?.status).toBe("FULFILLED");
+      // ... and by FORFEITED (F12i contract N2).
+      const forfeited = new QueryClient();
+      forfeited.setQueryData(queryKeys.drop(DROP), { id: DROP, status: "LIVE", startAt: OLD });
+      markDropChanged(forfeited)(DROP, { status: "AWARDED" });
+      await forfeited.fetchQuery({
+        queryKey: queryKeys.drop(DROP),
+        queryFn: () => Promise.resolve({ id: DROP, status: "FORFEITED", startAt: OLD }),
+      });
+      expect(drop(forfeited)?.status).toBe("FORFEITED");
       const other = new QueryClient();
       cached(other);
       expect(() => markDropChanged(other)(DROP, { startAt: "not a time" })).not.toThrow();
@@ -1180,6 +1243,9 @@ describe("tickets, loopback ws: and the validator", () => {
       window.history.replaceState(null, "", "/drop/live/?code=AB12&livelog=1");
       createMiniappLive(new QueryClient());
       expect(createLiveLog).toHaveBeenCalledTimes(1);
+      // The client it made writes into that log (F12i L3/Q1): its `log` is the log's own push.
+      const made = vi.mocked(createLiveClient).mock.calls.at(-1)![0];
+      expect(made.log).toBe(vi.mocked(createLiveLog).mock.results.at(-1)!.value.push);
     } finally {
       window.sessionStorage.removeItem("drop.livelog");
       window.history.replaceState(null, "", "/");

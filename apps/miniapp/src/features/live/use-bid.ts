@@ -30,7 +30,6 @@ import { useActingAs, type Acting } from "../../lib/acting-as";
 import { useConfig } from "../../config/use-config";
 import { answerBy, deadlineIn, earliest, passed, type Deadline } from "../../lib/answer-by";
 import { useAppLive } from "../../lib/live";
-import { writeUserNumbers } from "../../lib/user-numbers";
 import { knownOwner } from "../../lib/owner";
 import type { Session } from "../../lib/session";
 import { bidAnswerOf, type BidAnswer } from "./bid-answer";
@@ -327,7 +326,8 @@ export function useBid(dropId: string, deps: BidDeps) {
         // The 201's balance is the server's: written into the cached wallet (F75 R1, the one writer), never marked
         // stale. The new receipt and its ledger row aren't in it: drop/me and the ledger are marked for the next screen
         // that shows them (review M1). The room shows its `you`; nothing is read unless no `you` comes.
-        writeUserNumbers(queryClient)(dropId, {
+        // Through the live store, which loads the writer as its own chunk (F76: out of the room's first load).
+        live.write(dropId, {
           seq: result.accepted.seq,
           balanceSantim: result.accepted.balanceAfterSantim,
         });

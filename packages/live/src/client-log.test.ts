@@ -284,6 +284,10 @@ describe("F62: nothing secret in the log (scope 2)", () => {
       "livedMs",
       "status",
       "rttMs",
+      // F76: a stale stretch names its drop (an id, never the user's or a bidder's); the log's chunk adds the times.
+      "dropId",
+      "staleMs",
+      "lagMs",
     ]);
     const text = JSON.stringify(entries);
     for (const entry of entries) {
