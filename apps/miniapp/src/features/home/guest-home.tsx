@@ -2,7 +2,7 @@
 
 // The guest Home's body (docs/drop-handoff-v3/FRONTEND.md §2; F77), under the shell's guest header: the hero's slot
 // (F78), Sign up free (the page's one strong button), the links and ticks rows, "Live & coming up", "Start a business"
-// (F83's kits), "They tapped last", the final card and the footer. The "Max ETB 168" tick reads `/config` `defaultDrop` (plan D15): no answer, no
+// (F83's kits), "They tapped last", the vote (F81), the final card and the footer. The "Max ETB 168" tick reads `/config` `defaultDrop` (plan D15): no answer, no
 // tick, never a literal.
 import { useFormatEtb, useT } from "@drop/i18n";
 import { lazy, Suspense } from "react";
@@ -20,6 +20,7 @@ import { LazyGuestLower } from "./guest-lower-lazy";
 import { LazyKitsRow } from "./kits-row-lazy";
 import { WinnersStrip } from "./winners-strip";
 import { signInHref } from "./sign-in-href";
+import { LazyVote } from "./vote/vote-lazy";
 
 const HeroChunk = lazy(() => import("./hero/hero").then((module) => ({ default: module.Hero })));
 
@@ -124,6 +125,7 @@ export function GuestHome({
       />
       <LazyKitsRow live={kits.live} upcoming={kits.upcoming} guest api={deps.api ?? appApi} />
       <WinnersStrip {...deps} />
+      <LazyVote guest deps={deps} />
       <LazyGuestLower live={live.data?.items} />
     </>
   );

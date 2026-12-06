@@ -21,6 +21,7 @@ import * as winners from "./areas/winners/fixtures";
 export { FIXTURE_IDS, OWN_PHONE } from "./areas/sample";
 export { CONSENT_VERSION, consentRequiredOf } from "./areas/me/fixtures";
 export { PLACEHOLDER_IMAGE_BASE, placeholderImageSvg } from "./areas/drops/fixtures";
+export { POLL_IDS } from "./areas/polls/fixtures";
 export type { MyDrop } from "./areas/join/fixtures";
 export type { LedgerRow } from "./areas/wallet/fixtures";
 
