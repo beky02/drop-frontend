@@ -1,7 +1,7 @@
 // F78 AC1 and AC4: the hero's motion on fake timers (6 s a slide, the eased move, the forward loop through the copy,
 // the dots in step, the pauses and the 3 s restart, reduced motion, one slide, none) and its screen-reader attributes;
-// plus what the slides show from today's data (no clock for a guest, no made-up receipt split, the drop's own fee).
-import { queryKeys } from "@drop/api";
+// F85 AC1: what the four poster slides show from today's data (no clock for a guest, every amount from its source).
+import { queryKeys, type Schemas } from "@drop/api";
 import { I18nProvider, type Locale } from "@drop/i18n";
 import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -442,7 +442,7 @@ describe("the hero for a screen reader (F78 AC4)", () => {
   });
 });
 
-describe("what the slides show (F78 scope 1–2, plan D4–D9)", () => {
+describe("the poster slides (F85 AC1, plan D2–D12)", () => {
   const galaxy = drop({
     status: "LIVE",
     name: "Galaxy A17",
@@ -451,102 +451,132 @@ describe("what the slides show (F78 scope 1–2, plan D4–D9)", () => {
   });
   const hana = winner({
     productName: "Tecno Spark 30",
+    referencePriceSantim: 1_650_000,
+    entryFeeSantim: 1000,
     winnerBidsUsed: 5,
     winnerSpentSantim: 3800,
   });
-  const all = () =>
-    pickSlides({
-      live: [galaxy],
-      upcoming: [drop({ name: 'LG 55" TV' })],
-      winners: [hana],
-      nowMs: NOW,
+  const kit = (over: Partial<Schemas["DropSummary"]["product"]> = {}, maxSpendSantim = 9_900) =>
+    drop({
+      startAt: new Date(NOW + 2 * DAY).toISOString(),
+      maxSpendSantim,
+      product: {
+        name: "Game zone kit",
+        image: "https://cdn.drop.test/kit.svg",
+        category: "GAMING",
+        referencePriceSantim: 23_000_000,
+        kind: "KIT",
+        items: [
+          { qty: 2, name: "Smart TV" },
+          { qty: 2, name: "PS5" },
+          { qty: 4, name: "Controller" },
+        ],
+        ...over,
+      },
     });
+  const shown = () => within(track().children[0] as HTMLElement);
+  const line = () => (track().children[0] as HTMLElement).querySelector("p")!;
 
-  it("mix: LIVE and the count, no clock; the drop's fee; the winner's strip to the result", () => {
-    mount(all());
-    const mix = within(track().children[0] as HTMLElement);
-    expect(mix.getByRole("heading")).toHaveTextContent("Tonight,someone wins.");
-    expect(mix.getByText("ETB 10 to join. Every tap puts the clock back.")).toBeInTheDocument();
-    const card = mix.getByRole("link", { name: /LIVE.*1,284 bidding.*Galaxy A17/ });
-    expect(card).toHaveAttribute("href", expect.stringContaining("/drop"));
-    expect(within(card).getByText("LIVE")).toBeInTheDocument();
-    expect(within(card).getByText("1,284 bidding")).toBeInTheDocument();
-    expect(card.textContent).not.toMatch(/\d:\d\d/);
-    const strip = mix.getByRole("link", { name: /Hana_08 took a Tecno Spark 30 home/ });
-    expect(strip).toHaveAttribute("href", expect.stringContaining("/drop/result"));
-    expect(strip).toHaveTextContent("Yesterday · ETB 38 in total · see how");
-  });
-
-  it("winner: the receipt adds up, entry + bids … total, and the players (F83 AC 2, plan D5); the max from /config, none without it", () => {
-    const { unmount } = mount(all());
-    const slide = within(track().children[1] as HTMLElement);
-    expect(slide.getByRole("heading", { hidden: true })).toHaveTextContent(
-      "A new phonefor ETB 38.",
+  it("poster: Last tap wins, the 0:03 chip, the pill naming the other drop by its day and time", () => {
+    mount(pickSlides({ live: [galaxy], upcoming: [drop({ name: 'LG 55" TV' })], nowMs: NOW }));
+    expect(track().children[0]).toHaveAttribute("data-slide", "poster");
+    expect(shown().getByRole("heading")).toHaveTextContent("Last tap wins.");
+    expect(track().children[0]).toHaveTextContent(/LG 55" TV · Today, \d{1,2}:\d{2}/);
+    expect(line()).toHaveTextContent(
+      "Live drops for real phones, TVs and more. Every tap resets the clock. Be the last one.",
     );
-    // entryFeeSantim 1000 + the 5 bids' fees = winnerSpentSantim 3800: "ETB 10 entry + 5 bids … ETB 38".
-    expect(slide.getByText("ETB 10 entry + 5 bids")).toBeInTheDocument();
-    expect(slide.getByText("ETB 38")).toBeInTheDocument();
-    expect(slide.getByText(/^Won on .+ · 980 players$/)).toBeInTheDocument();
-    expect(
-      slide.getByText(
-        "A real result. Most players don’t win, and nobody ever spends more than ETB 168 on a drop.",
-      ),
-    ).toBeInTheDocument();
-    unmount();
-    mount(all(), { maxSantim: null });
-    expect((track().children[1] as HTMLElement).textContent).not.toContain("nobody ever spends");
   });
 
-  it("a prize that isn't a phone is named, never called a phone", () => {
-    const tv = winner({ productName: 'LG 55" TV', category: "TV", winnerSpentSantim: 5200 });
-    const lgLive = drop({ status: "LIVE", name: 'LG 55" TV', category: "TV" });
-    mount(pickSlides({ live: [lgLive], winners: [tv], nowMs: NOW }));
-    expect(
-      within(track().children[1] as HTMLElement).getByRole("heading", { hidden: true }),
-    ).toHaveTextContent('LG 55" TVfor ETB 52.');
-    const live = within(track().children[3] as HTMLElement);
-    expect(live.queryByRole("heading", { hidden: true })).toBeNull();
-    expect(track().textContent).not.toMatch(/A new phone|This phone/);
-  });
-
-  it("poster: the pill names the other drop beside the live slide, by its day and time", () => {
-    mount(all());
-    const poster = track().children[2] as HTMLElement;
-    expect(poster).toHaveTextContent(/LG 55" TV · Today, \d{1,2}:\d{2}/);
-  });
-
-  it('poster: a live drop is named with Live now, never "final seconds" (a guest has no clock, review S1)', () => {
+  it('poster: a live drop is named with Live now, never "final seconds" (a guest has no clock, F78 review S1)', () => {
     mount([{ kind: "poster", drop: drop({ status: "LIVE", name: "Galaxy A17" }) }]);
     expect(track()).toHaveTextContent("Galaxy A17 · Live now");
     expect(track().textContent).not.toContain("final seconds");
   });
 
-  it("live: the eyebrow's count, LIVE where the clock goes, the drop's fee; a free drop says no fee", () => {
-    const { unmount } = mount(all());
-    const live = within(track().children[3] as HTMLElement);
-    expect(live.getByText("Live now · 1,284 people bidding")).toBeInTheDocument();
-    expect(live.getByRole("heading", { hidden: true })).toHaveTextContent(
-      "This phone goes home with someone tonight.",
+  it("live: the LIVE chip, never a time; the pill's LIVE, name and count; the drop's fee; to its detail", () => {
+    mount([{ kind: "live", drop: galaxy }]);
+    expect(shown().getByRole("heading")).toHaveTextContent("Goes home tonight.");
+    const chip = track().querySelector("[data-live-chip]")!;
+    expect(chip).toHaveTextContent(/^LIVE$/);
+    expect(chip).toHaveAttribute("aria-hidden", "true");
+    // No clock on the stage (the line's "before 0:00" is the rule, not a time).
+    expect(shown().getByRole("link").textContent).not.toMatch(/\d:\d\d/);
+    // The stage is the link, named by its pill (the chip is hidden: the pill says LIVE).
+    const link = shown().getByRole("link", { name: "LIVE · Galaxy A17 · 1,284 bidding" });
+    expect(link).toHaveAttribute("href", expect.stringMatching(/^\/drop\/\?/));
+    expect(line()).toHaveTextContent(
+      "Every tap puts the clock back. Tap last before 0:00 and it’s yours. ETB 10 to join.",
     );
-    // Off screen, so out of the accessibility tree: found by its text.
-    expect(live.getByText("Galaxy A17").closest("a")!).not.toHaveTextContent(/\d:\d\d/);
-    expect(
-      live.getByText(
-        "Every tap puts the clock back. Tap last before 0:00 and it’s yours. ETB 10 to join.",
-      ),
-    ).toBeInTheDocument();
-    unmount();
-    const free = drop({ status: "LIVE", entryFeeSantim: 0, registeredCount: 1 });
-    mount(pickSlides({ live: [free], nowMs: NOW }));
-    expect(track().textContent).not.toContain("to join");
-    expect(track().textContent).toContain("Live now · 1 person bidding");
   });
 
-  it("Amharic: the strip's day and the hero's label in Amharic", () => {
-    mount(pickSlides({ live: [galaxy], winners: [hana], nowMs: NOW }), { locale: "am" });
-    expect(screen.getByRole("region", { name: "አሸናፊዎችና ዋና ዋና" })).toBeInTheDocument();
-    // The app's own word for yesterday (common.dateYesterday), as every date line.
-    expect(track().children[0]).toHaveTextContent("ትላንት · በአጠቃላይ ETB 38 · እንዴት?");
+  it("live in Amharic: the chip reads ቀጥታ, never a time", () => {
+    mount([{ kind: "live", drop: galaxy }], { locale: "am" });
+    expect(track().querySelector("[data-live-chip]")).toHaveTextContent(/^ቀጥታ$/);
+    expect(shown().getByRole("link")).toHaveTextContent("ቀጥታ · Galaxy A17 · 1,284 እየተጫረቱ");
+    expect(shown().getByRole("link").textContent).not.toMatch(/\d:\d\d/);
+  });
+
+  it("live: a free drop says no fee", () => {
+    mount([{ kind: "live", drop: drop({ status: "LIVE", entryFeeSantim: 0 }) }]);
+    expect(line()).toHaveTextContent(
+      /^Every tap puts the clock back\. Tap last before 0:00 and it’s yours\.$/,
+    );
+  });
+
+  it("launch mode: the live pill without a small count (LIVE and the name); off, the count shows", () => {
+    const small = drop({ status: "LIVE", name: "Galaxy A17", registeredCount: 30 });
+    const { unmount } = mount([{ kind: "live", drop: small }], {
+      display: { launchMode: true, minPlayersToShow: 50 },
+    });
+    expect(shown().getByRole("link", { name: "LIVE · Galaxy A17" })).toBeInTheDocument();
+    expect(track().textContent).not.toMatch(/30/);
+    unmount();
+    const off = mount([{ kind: "live", drop: small }]);
+    expect(shown().getByRole("link", { name: "LIVE · Galaxy A17 · 30 bidding" })).toBeVisible();
+    off.unmount();
+    // Before /config answers: counts under 50 hidden (F83 D4).
+    mount([{ kind: "live", drop: small }], { display: null });
+    expect(track().textContent).not.toContain("30 bidding");
+  });
+
+  it("winner: spent in the headline, the chip, the prize and its worth, entry + bids, the max from /config; to the result", () => {
+    const { unmount } = mount([{ kind: "winner", winner: hana }], { maxSantim: 25_000 });
+    expect(shown().getByRole("heading")).toHaveTextContent("Won for ETB 38.");
+    const link = shown().getByRole("link");
+    expect(link).toHaveAttribute("href", expect.stringContaining("/drop/result"));
+    expect(link).toHaveTextContent("Winner · Hana_08");
+    expect(link).toHaveTextContent("Tecno Spark 30 · worth ETB 16,500");
+    // entryFeeSantim 1000 + the 5 bids' fees = winnerSpentSantim 3800; the max is /config's (25,000 santim), no literal.
+    expect(line()).toHaveTextContent(
+      "ETB 10 entry + 5 bids. Most players don’t win, and no one spends over ETB 250.",
+    );
+    unmount();
+    mount([{ kind: "winner", winner: hana }], { maxSantim: null });
+    expect(line()).toHaveTextContent(/^ETB 10 entry \+ 5 bids\.$/);
+  });
+
+  it("winner in Amharic: the amount on line 1, the band on line 2 (the board)", () => {
+    mount([{ kind: "winner", winner: hana }], { locale: "am" });
+    const heading = shown().getByRole("heading");
+    expect(heading).toHaveTextContent("በETB 38 አሸነፉ።");
+    expect(heading.lastElementChild).toHaveTextContent(/^አሸነፉ።$/);
+    expect(line()).toHaveTextContent(
+      "ETB 10 መግቢያ + 5 ቢድ። አብዛኞቹ ተጫዋቾች አያሸንፉም፤ ማንም ከETB 168 በላይ አያወጣም።",
+    );
+  });
+
+  it("winner without a paid entry it can show: the bids alone (free, a 0.13.40 answer, numbers that can't add up); no worth: the name alone", () => {
+    for (const over of [
+      { entryFeeSantim: 0 },
+      { entryFeeSantim: undefined as unknown as number },
+      { entryFeeSantim: 5000, winnerSpentSantim: 3800 },
+    ]) {
+      const { unmount } = mount([{ kind: "winner", winner: winner(over) }], { maxSantim: null });
+      expect(line().textContent).toBe("5 bids.");
+      unmount();
+    }
+    mount([{ kind: "winner", winner: winner({ referencePriceSantim: null }) }]);
+    expect(shown().getByRole("link")).toHaveTextContent(/Tecno Spark 30$/);
   });
 
   it("an old winner isn't on any slide (7 days)", () => {
@@ -555,111 +585,103 @@ describe("what the slides show (F78 scope 1–2, plan D4–D9)", () => {
     expect(track().textContent).not.toContain("Old_1");
   });
 
-  it("winner's receipt without a paid entry it can show: F78's bids alone (free, a 0.13.40 answer, numbers that can't add up)", () => {
-    for (const over of [
-      { entryFeeSantim: 0 },
-      { entryFeeSantim: undefined as unknown as number },
-      { entryFeeSantim: 5000, winnerSpentSantim: 3800 },
-    ]) {
-      const { unmount } = mount(pickSlides({ winners: [winner(over)], nowMs: NOW }));
-      const receipt = track().children[0]!.querySelector("[data-receipt]")!;
-      expect(receipt.textContent).toBe("5 bids");
-      unmount();
+  it("kit: the headline, the chip from the kit's own maxSpendSantim, the pill, the items, worth and phrase; to its detail", () => {
+    mount([{ kind: "kit", kit: kit() }]);
+    expect(shown().getByRole("heading")).toHaveTextContent("Win a business kit.");
+    // The kit's own max (9,900 santim), not /config's 16,800.
+    expect(track().querySelector("[data-kit-max]")).toHaveTextContent(/^Max spend ETB 99$/);
+    const link = shown().getByRole("link");
+    expect(link).toHaveAttribute("href", expect.stringMatching(/^\/drop\/\?/));
+    expect(link).toHaveTextContent(/Game zone kit · .+/);
+    expect(line()).toHaveTextContent(
+      "2 × Smart TV, 2 × PS5 and 4 × Controller (ETB 230,000) to open your own game zone.",
+    );
+  });
+
+  it("kit without maxSpendSantim (a 0.13.40 answer): no chip, never another drop's max", () => {
+    mount([{ kind: "kit", kit: { ...kit(), maxSpendSantim: undefined as unknown as number } }]);
+    expect(track().querySelector("[data-kit-max]")).toBeNull();
+    expect(track().textContent).not.toMatch(/Max spend/);
+  });
+
+  it("kit: one phrase per category, the fallback for any other (the owner, 6 Dec 2026), en and am", () => {
+    const phrases = {
+      en: {
+        GAMING: "to open your own game zone",
+        BARBER: "to open your own barber shop",
+        CAFE: "to open your own café",
+        JUICE: "to open your own juice bar",
+        TAILORING: "to open your own tailor shop",
+        OTHER: "to start your own business",
+        TV: "to start your own business",
+      },
+      am: {
+        GAMING: "የራስዎን ጌም ዞን ይክፈቱ",
+        BARBER: "የራስዎን ፀጉር ቤት ይክፈቱ",
+        CAFE: "የራስዎን ካፌ ይክፈቱ",
+        JUICE: "የራስዎን ጭማቂ ቤት ይክፈቱ",
+        TAILORING: "የራስዎን የልብስ ስፌት ቤት ይክፈቱ",
+        OTHER: "የራስዎን ንግድ ይጀምሩ",
+        TV: "የራስዎን ንግድ ይጀምሩ",
+      },
+    } as const;
+    for (const locale of ["en", "am"] as const) {
+      for (const [category, phrase] of Object.entries(phrases[locale])) {
+        const one = kit({
+          category: category as Schemas["ProductCategory"],
+          items: [{ qty: 1, name: "Chair" }],
+          referencePriceSantim: null,
+        });
+        const { unmount } = mount([{ kind: "kit", kit: one }], { locale });
+        // One item, no worth: "1 × Chair {phrase}." / "1 × Chair፤ {phrase}።"
+        expect(line()).toHaveTextContent(
+          locale === "en" ? `1 × Chair ${phrase}.` : `1 × Chair፤ ${phrase}።`,
+        );
+        unmount();
+      }
     }
   });
 
-  it("launch mode (F83 AC 2, plan D4): no small count on the mix card, the live slide or the winner; Live now instead", () => {
-    const small = drop({ status: "LIVE", name: "Galaxy A17", registeredCount: 30 });
-    const few = winner({ registeredCount: 12 });
-    mount(pickSlides({ live: [small], winners: [few], nowMs: NOW }), {
-      display: { launchMode: true, minPlayersToShow: 50 },
-    });
-    const text = track().textContent!;
-    expect(text).not.toMatch(/30 bidding|30 people|12 players/);
-    expect(within(track().children[3] as HTMLElement).getByText("Live now")).toBeInTheDocument();
-    // The receipt keeps its money: only the count goes.
-    expect(
-      within(track().children[1] as HTMLElement).getByText("ETB 10 entry + 5 bids"),
-    ).toBeInTheDocument();
-  });
-
-  it("launch mode off: a live drop's small count shows (only a drop not started hides one)", () => {
-    const small = drop({ status: "LIVE", name: "Galaxy A17", registeredCount: 30 });
-    mount(pickSlides({ live: [small], nowMs: NOW }));
-    expect(track().textContent).toContain("30 bidding");
-  });
-
-  it("before /config answers: counts under 50 hidden (plan D4)", () => {
-    const small = drop({ status: "LIVE", name: "Galaxy A17", registeredCount: 30 });
-    mount(pickSlides({ live: [small], nowMs: NOW }), { display: null });
-    expect(track().textContent).not.toContain("30 bidding");
-  });
-});
-
-describe("the hero's kits (F83 plan D6)", () => {
-  const kit = drop({
-    name: "Game zone kit",
-    startAt: new Date(NOW + 2 * DAY).toISOString(),
-    registeredCount: 3410,
-    maxSpendSantim: 16_800,
-    product: {
-      name: "Game zone kit",
-      image: "https://cdn.drop.test/kit.svg",
-      category: "GAMING",
-      referencePriceSantim: 23_000_000,
-      kind: "KIT",
-      items: [
-        { qty: 2, name: "Smart TV" },
-        { qty: 2, name: "PS5" },
-        { qty: 4, name: "Controller" },
-      ],
-    },
-  });
-  const galaxy = drop({ status: "LIVE", name: "Galaxy A17", registeredCount: 1284 });
-
-  it("the kit slide: tag, headline, name · worth, the item chips, players and day, the kit's own max per player, to its detail", () => {
-    mount(pickSlides({ kits: [kit], nowMs: NOW }));
-    const slide = track().children[1] as HTMLElement;
-    expect(slide).toHaveAttribute("data-slide", "kit");
-    const view = within(slide);
-    expect(view.getByText("Business kit")).toBeInTheDocument();
-    expect(view.getByRole("heading", { hidden: true })).toHaveTextContent(
-      "Start a business.Win the whole kit.",
+  it("kit in Amharic: the board's line; no items: the kit's name", () => {
+    const { unmount } = mount([{ kind: "kit", kit: kit() }], { locale: "am" });
+    expect(line()).toHaveTextContent(
+      "2 × Smart TV፣ 2 × PS5 እና 4 × Controller (ETB 230,000)፤ የራስዎን ጌም ዞን ይክፈቱ።",
     );
-    expect(view.getByText("Game zone kit")).toBeInTheDocument();
-    expect(view.getByText("worth ETB 230,000")).toBeInTheDocument();
-    expect(
-      view
-        .getAllByRole("listitem", { hidden: true })
-        .map((li) => li.textContent!.replaceAll(" ", " ")),
-    ).toEqual(["2 × Smart TV", "2 × PS5", "4 × Controller"]);
-    expect(view.getByText("3,410 players")).toBeInTheDocument();
-    expect(view.getByText("Max spend per player")).toBeInTheDocument();
-    expect(view.getByText("ETB 168")).toBeInTheDocument();
-    expect(view.getByText("Game zone kit").closest("a")).toHaveAttribute(
-      "href",
-      expect.stringMatching(/^\/drop\/\?/),
-    );
+    unmount();
+    mount([{ kind: "kit", kit: kit({ items: [] }) }]);
+    expect(line()).toHaveTextContent("Game zone kit (ETB 230,000) to open your own game zone.");
   });
 
-  it("the mix slide's kit strip: Win a whole …, its day, two items and its own max", () => {
-    mount(pickSlides({ live: [galaxy], kits: [{ ...kit, maxSpendSantim: 9_900 }], nowMs: NOW }));
-    const mix = within(track().children[0] as HTMLElement);
-    expect(mix.getByText("Win a whole Game zone kit")).toBeInTheDocument();
-    expect(
-      mix.getByText(
-        / · 2[ \u00a0]×[ \u00a0]Smart[ \u00a0]TV \+ 2[ \u00a0]×[ \u00a0]PS5 · max ETB 99$/,
-      ),
-    ).toBeInTheDocument();
-    expect(mix.getByText("Win a whole Game zone kit").closest("a")).toHaveAttribute(
-      "href",
-      expect.stringMatching(/^\/drop\/\?/),
-    );
+  it("with motion on, each slide's loops: the live picture floats, its chip pulses, both dots blink; the winner's and kit's pictures float", () => {
+    const animate = vi.fn(() => ({ cancel: vi.fn() }));
+    Element.prototype.animate = animate as unknown as Element["animate"];
+    const { unmount } = mount([{ kind: "live", drop: galaxy }]);
+    expect(animate).toHaveBeenCalledTimes(4);
+    unmount();
+    animate.mockClear();
+    const other = mount([{ kind: "winner", winner: hana }]);
+    expect(animate).toHaveBeenCalledTimes(1);
+    other.unmount();
+    animate.mockClear();
+    mount([{ kind: "kit", kit: kit() }]);
+    expect(animate).toHaveBeenCalledTimes(1);
   });
 
-  it("a kit without maxSpendSantim (a 0.13.40 answer): no max, never another drop's", () => {
-    const old = { ...kit, maxSpendSantim: undefined as unknown as number };
-    mount(pickSlides({ live: [galaxy], kits: [old], nowMs: NOW }));
-    expect(track().textContent).not.toMatch(/Max spend|max ETB/);
+  it("reduced motion: no loop on any slide", () => {
+    reducedMotion = true;
+    const animate = vi.fn();
+    Element.prototype.animate = animate as unknown as Element["animate"];
+    mount([
+      { kind: "poster", drop: galaxy },
+      { kind: "live", drop: galaxy },
+      { kind: "winner", winner: hana },
+      { kind: "kit", kit: kit() },
+    ]);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("Amharic: the hero's label in Amharic", () => {
+    mount(pickSlides({ live: [galaxy], winners: [hana], nowMs: NOW }), { locale: "am" });
+    expect(screen.getByRole("region", { name: "አሸናፊዎችና ዋና ዋና" })).toBeInTheDocument();
   });
 });

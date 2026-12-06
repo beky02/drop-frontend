@@ -1,6 +1,6 @@
-// Which hero slides a guest sees, and in what order (docs/drop-handoff-v3/BACKEND.md §4 on the client; F78 plan D1–D4),
-// from what Home already reads: the two public lists (products and kits, split on the client: F83) and `/winners`. A
-// slide whose data isn't there is skipped, never faked.
+// Which hero slides a guest sees, and in what order (docs/drop-handoff-v3/BACKEND.md §4 on the client; F78 plan D1–D4;
+// F85 plan D1, the owner's poster slides of 6 Dec 2026), from what Home already reads: the two public lists (products and
+// kits, split on the client: F83) and `/winners`. A slide whose data isn't there is skipped, never faked.
 import type { Schemas } from "@drop/api";
 import { isRunning, merged } from "../../drops/drops-filter";
 import { stillToPlay } from "../../drops/ended-statuses";
@@ -9,17 +9,17 @@ type Drop = Schemas["DropSummary"];
 type Winner = Schemas["Winner"];
 
 export type HeroSlide =
-  /** The live drop's card, with the latest eligible winner's strip and the next kit's strip when there are ones. */
-  | { kind: "mix"; drop: Drop; winner: Winner | null; kit: Drop | null }
-  | { kind: "winner"; winner: Winner }
-  /** The brand slide; its pill names a drop when one is live or next. */
+  /** "Last tap wins", always there; its pill names a drop when one is live or next. */
   | { kind: "poster"; drop: Drop | null }
-  /** The next business kit (F83). */
-  | { kind: "kit"; kit: Drop }
-  | { kind: "live"; drop: Drop };
+  /** "Goes home tonight": the live drop with the most players. */
+  | { kind: "live"; drop: Drop }
+  /** "Won for ETB {spent}": the latest V3-3 winner. */
+  | { kind: "winner"; winner: Winner }
+  /** "Win a business kit": the next kit (F83). */
+  | { kind: "kit"; kit: Drop };
 
-/** At most this many slides (BACKEND §4). */
-export const MAX_SLIDES = 5;
+/** At most this many slides: one of each kind (F85). */
+export const MAX_SLIDES = 4;
 /** V3-3 (the owner, 5 Dec 2026): a hero winner closed in the last 7 days… */
 export const WINNER_WINDOW_MS = 7 * 86_400_000;
 /** …with a prize worth at least ETB 5,000. */
@@ -73,12 +73,10 @@ export function pickSlides({
   // The poster sits beside the live slide: another drop when there is one (the next live, else the next to start).
   const posterDrop = top === null ? (next ?? null) : (running[1] ?? next ?? top);
   const kit = nextKit(kits);
-  // FRONTEND §3.1's order: mix, winner, poster, kit, live; nothing live: winner, poster, kit (BACKEND §4).
-  const slides: HeroSlide[] = [];
-  if (top) slides.push({ kind: "mix", drop: top, winner, kit });
-  if (winner) slides.push({ kind: "winner", winner });
-  slides.push({ kind: "poster", drop: posterDrop });
-  if (kit) slides.push({ kind: "kit", kit });
+  // The owner's order (F85): poster, live, winner, kit; nothing live: poster, winner, kit.
+  const slides: HeroSlide[] = [{ kind: "poster", drop: posterDrop }];
   if (top) slides.push({ kind: "live", drop: top });
+  if (winner) slides.push({ kind: "winner", winner });
+  if (kit) slides.push({ kind: "kit", kit });
   return slides.slice(0, MAX_SLIDES);
 }
