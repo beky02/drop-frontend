@@ -8,6 +8,7 @@ import {
   readOnMountWhenMarked,
   walletQuery,
   type ApiClient,
+  type Schemas,
 } from "@drop/api";
 import {
   focusManager,
@@ -70,14 +71,14 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
   };
 }
 
-/** What the live dot reads of a cached list: its rows' status. */
-type LiveList = { items?: readonly { status: string }[] };
+/** What the live dot reads of a cached list: its rows' status, as the contract types it. */
+type LiveList = { items?: readonly { status: Schemas["DropStatus"] }[] };
 
 /**
  * Whether a live list (`GET /drops?status=live`, as cached) has a drop live now: LIVE or PAUSED, the live tab's two
  * statuses. A row the live store marked ended (F75 writes an event's status into the cached rows) doesn't count.
  */
-export function hasLiveDrop(list: LiveList | undefined): boolean {
+function hasLiveDrop(list: LiveList | undefined): boolean {
   return list?.items?.some(({ status }) => status === "LIVE" || status === "PAUSED") ?? false;
 }
 

@@ -2,6 +2,7 @@ import { queryKeys } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { BOTTOM_NAV_SPACE } from "@drop/ui/kit";
 import { createTelebirrBridge } from "@drop/telebirr";
+import { defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -442,9 +443,14 @@ describe("AppShell (F24b)", () => {
       await waitFor(() => expect(dot()).not.toBeNull());
       act(() => client.removeQueries({ queryKey: queryKeys.drops("live") }));
       await waitFor(() => expect(dot()).toBeNull());
-      // Only the upcoming list says nothing about live.
-      act(() => client.setQueryData(queryKeys.drops("upcoming"), liveList("LIVE")));
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      // Only the upcoming list says nothing about live: the cache's notices run at once here (review Q2), so the
+      // check below comes after the shell has seen the change, not after a guessed wait.
+      notifyManager.setScheduler((run) => run());
+      try {
+        act(() => client.setQueryData(queryKeys.drops("upcoming"), liveList("LIVE")));
+      } finally {
+        notifyManager.setScheduler(defaultScheduler);
+      }
       expect(dot()).toBeNull();
       expect(sent.some((request) => request.path === "/drops")).toBe(false);
     });

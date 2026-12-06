@@ -49,6 +49,9 @@ function backdropAt(page: Page, x: number, y: number) {
   );
 }
 
+/** What `getComputedStyle` gives for no background. */
+const TRANSPARENT = "rgba(0, 0, 0, 0)";
+
 /** A token's colour as the browser paints it (a probe with the utility), so the checks don't copy the hex. */
 function paint(page: Page, className: string, property: "color" | "backgroundColor") {
   return page.evaluate(
@@ -102,19 +105,22 @@ async function expectFlatBar(page: Page, locale: Locale, current: Locator) {
   const line = (await indicator.boundingBox())!;
   expect([line.width, line.height, line.y]).toEqual([34, 3, tab.y]);
   expect(Math.abs(line.x + line.width / 2 - (tab.x + tab.width / 2))).toBeLessThan(1);
-  await expect(indicator).toHaveCSS(
-    "background-color",
-    await paint(page, "bg-mint", "backgroundColor"),
-  );
+  // The probes are real colours, and indigo isn't muted-strong (review Q3: a utility that isn't generated would paint
+  // the element and its probe alike).
+  const mint = await paint(page, "bg-mint", "backgroundColor");
+  const indigo = await paint(page, "text-indigo", "color");
+  const muted = await paint(page, "text-muted-strong", "color");
+  expect(mint).not.toBe(TRANSPARENT);
+  expect(indigo).not.toBe(muted);
+  await expect(indicator).toHaveCSS("background-color", mint);
   // Current: indigo at 800; the others muted-strong at 600 (plan D1: the board's grey is under 4.5:1). Labels: English
   // 12 px, Amharic 13 px (plan D2; checkScreen() checks Amharic's line-height).
-  await expect(current).toHaveCSS("color", await paint(page, "text-indigo", "color"));
+  await expect(current).toHaveCSS("color", indigo);
   await expect(current).toHaveCSS("font-weight", "800");
   const size = locale === "am" ? "13px" : "12px";
   await expect(current).toHaveCSS("font-size", size);
   const others = nav.locator("a:not([aria-current])");
   await expect(others).toHaveCount(3);
-  const muted = await paint(page, "text-muted-strong", "color");
   for (const other of await others.all()) {
     await expect(other).toHaveCSS("color", muted);
     await expect(other).toHaveCSS("font-weight", "600");
@@ -193,10 +199,9 @@ for (const locale of LOCALES) {
       expect([box.width, box.height]).toEqual([8, 8]);
       expect(box.x + box.width).toBeCloseTo(glyph.x + glyph.width + 3, 0);
       expect(box.y).toBeCloseTo(glyph.y - 2, 0);
-      await expect(dot).toHaveCSS(
-        "background-color",
-        await paint(page, "bg-red", "backgroundColor"),
-      );
+      const red = await paint(page, "bg-red", "backgroundColor");
+      expect(red).not.toBe(TRANSPARENT);
+      await expect(dot).toHaveCSS("background-color", red);
       await expect(dot).toHaveCSS("box-shadow", /rgb\(255, 255, 255\) 0px 0px 0px 2px/);
       await expect(dot).toHaveCSS("animation-name", locale === "am" ? "none" : "live-blink");
       await expect(dot).toHaveCSS("animation-duration", locale === "am" ? "0s" : "1.2s");

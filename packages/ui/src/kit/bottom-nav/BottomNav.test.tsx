@@ -49,7 +49,7 @@ describe("BottomNav (F88: board D, the Flat bar)", () => {
     },
   );
 
-  it("each tab is the bar's full 64 px, an icon (22 px) over its label 4 px apart, the line placed on the tab", () => {
+  it("each tab's classes: a column filling its slot (icon 22 px over the label, 4 px apart), the line placed on it; e2e measures the 64 px", () => {
     renderIntl(<BottomNav active="winners" />);
     for (const link of screen.getAllByRole("link")) {
       expect(link).toHaveClass("relative", "flex-col", "gap-s-1", "min-w-tap-min", "focus-ring");
@@ -105,7 +105,8 @@ describe("BottomNav (F88: board D, the Flat bar)", () => {
       "mx-auto",
       "px-s-3",
     );
-    // The bar (--bottomnav-h + --s-5 + the safe area) and a --s-5 gap over it.
+    // The page's space is the bar's own parts (--bottomnav-h + --s-5 + the safe area, as above) and a --s-5 gap over
+    // it; e2e (shell.spec) measures that the last row clears the bar.
     expect(BOTTOM_NAV_SPACE).toBe(
       "pb-[calc(var(--bottomnav-h)+var(--s-5)*2+env(safe-area-inset-bottom))]",
     );
