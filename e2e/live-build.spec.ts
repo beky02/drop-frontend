@@ -59,6 +59,10 @@ test.describe("live build", () => {
       await page.route(/\/v1\/config$/, (api) =>
         api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
       );
+      // Home's vote reads the public `GET /polls/current` (0.13.43, F81): answered as a backend with no poll open.
+      await page.route(/\/v1\/polls\/current$/, (api) =>
+        api.fulfill({ json: { poll: null }, headers: { "Access-Control-Allow-Origin": "*" } }),
+      );
       await page.goto(urlFor(route));
       // A live build starts signed out (phase 1, F33): a protected route and an old sign-in page open the sign-in sheet
       // over Home (F79; a protected route's way back in its next); every public route draws itself.
@@ -196,6 +200,9 @@ async function bootsWithNoViolation(page: Page, route: (typeof ROUTES)[number]) 
   await page.route(/\/v1\/winners(\?|$)/, (api) => api.fulfill(empty));
   await page.route(/\/v1\/config$/, (api) =>
     api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
+  );
+  await page.route(/\/v1\/polls\/current$/, (api) =>
+    api.fulfill({ json: { poll: null }, headers: { "Access-Control-Allow-Origin": "*" } }),
   );
   const response = await page.goto(urlFor(route));
   expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
