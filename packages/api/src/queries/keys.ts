@@ -1,4 +1,4 @@
-// `queryKeys` and what a hand-over removes from the cache (F02d), composed from the 13 areas' parts (F22b). Keys hold
+// `queryKeys` and what a hand-over removes from the cache (F02d), composed from the 14 areas' parts (F22b). Keys hold
 // every input; after a write, invalidate the key (F57b: a preferences PATCH's answer and the socket's `you` are the
 // server's numbers and stand in for a re-read). A key is added in its area's file
 // (`queries/<area>.ts`), never here.
@@ -11,6 +11,7 @@ import { joinPart } from "./join";
 import { livePart } from "./live";
 import { mePart } from "./me";
 import { notificationsPart } from "./notifications";
+import { pollsPart } from "./polls";
 import { publicPart } from "./public";
 import { supportPart } from "./support";
 import { walletPart } from "./wallet";
@@ -43,6 +44,7 @@ const PARTS = [
   configPart,
   winnersPart,
   notificationsPart,
+  pollsPart,
 ] as const satisfies readonly QueryPart[];
 
 export const queryKeys = {
@@ -59,6 +61,7 @@ export const queryKeys = {
   ...configPart.keys,
   ...winnersPart.keys,
   ...notificationsPart.keys,
+  ...pollsPart.keys,
 };
 
 /** The roots of keys a spectator can hold: with `signedIn: false` they are answered without a token. */

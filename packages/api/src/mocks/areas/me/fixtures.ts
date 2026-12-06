@@ -17,8 +17,11 @@ export const CONSENT_VERSION = "2026-11-19";
 export const consentRequiredOf = (me: Pick<S["Me"], "consentVersion" | "currentConsentVersion">) =>
   me.consentVersion !== me.currentConsentVersion;
 
-/** The user as the mock stores them: `Me` without what GET /me derives as it answers. */
-export type StoredMe = Omit<S["Me"], "pendingClaim">;
+/**
+ * The user as the mock stores them: `Me` without what GET /me derives as it answers (the claim not ended; 0.13.44 the
+ * vote in the poll shown now, from the polls area).
+ */
+export type StoredMe = Omit<S["Me"], "pendingClaim" | "openPollChoice">;
 
 /** The calendar month in Addis Ababa (UTC+3, no daylight saving) of an instant: `2026-11`. */
 const addisMonth = (iso: string) => new Date(Date.parse(iso) + 3 * HOUR).toISOString().slice(0, 7);

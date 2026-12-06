@@ -51,6 +51,7 @@ const me = {
   // Required since 0.13.29 (B22e).
   stats: { dropsJoined: 0, wins: 0, monthWins: 0 },
   onboarding: { dropJoined: false, checklistHidden: false },
+  openPollChoice: null, // required since 0.13.44 (B34b)
 } satisfies Schemas["Me"];
 const wallet = {
   balanceSantim: 8500,

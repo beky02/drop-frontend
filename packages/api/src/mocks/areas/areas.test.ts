@@ -76,8 +76,8 @@ describe("the areas (F22a)", async () => {
   const fixtures = createFixtures(NOW);
   const kit = createHandlerKit(context());
 
-  it("the 13 areas are listed, each with its five files, and no other folder", () => {
-    expect(AREAS).toHaveLength(13);
+  it("the 14 areas are listed, each with its five files, and no other folder", () => {
+    expect(AREAS).toHaveLength(14);
     expect([...folders].sort()).toEqual([...AREAS].sort());
     for (const area of AREAS) {
       // An area's own tests sit next to its files (`handlers.test.ts`); anything else is a sixth module.
@@ -88,7 +88,7 @@ describe("the areas (F22a)", async () => {
     }
   });
 
-  it("every composer lists all 13 areas, so filling an empty area never edits one", () => {
+  it("every composer lists all 14 areas, so filling an empty area never edits one", () => {
     // [composer, the area file it imports, what it must do with each]
     const composers: [string, string, ((name: string) => string)[]][] = [
       ["../operations.ts", "operations", [(name) => `...${name}.OPERATIONS,`]],
@@ -296,6 +296,9 @@ describe("the areas (F22a)", async () => {
       "/drops/by-code/{code}": "drops",
       "/awards/{dropId}/photo-consent": "awards",
       "/winners": "winners",
+      // 0.13.43–0.13.44 (B34a, B34b)
+      "/polls/current": "polls",
+      "/polls/{pollId}/votes": "polls",
     };
     expect(Object.fromEntries(Object.keys(paths).map((path) => [path, areaOf(path)]))).toEqual(
       paths,

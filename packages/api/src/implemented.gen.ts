@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.42) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.44) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -62,6 +62,7 @@ export const PENDING = [
 export const REQUEST_BODY_SCHEMAS = {
   "PATCH /me/preferences": "PreferencesPatch",
   "POST /admin/drops": "AdminDropCreate",
+  "POST /admin/polls": "AdminPollCreate",
   "POST /admin/products": "AdminProductCreate",
   "POST /drops/{dropId}/bids": "BidRequest",
 } as const;

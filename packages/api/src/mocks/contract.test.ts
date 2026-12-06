@@ -26,6 +26,7 @@ import { WRITES } from "./respond";
 import { SCENARIOS, SCENARIO_NAMES, type ScenarioName } from "./scenarios";
 import { ledgerEntry, myDropState } from "./store";
 import { pendingClaimOf } from "./areas/me/store";
+import { POLL_IDS } from "./areas/polls/fixtures";
 
 // ---------------------------------------------------------------- the contract, as ajv schemas
 
@@ -239,8 +240,9 @@ describe("coverage", () => {
   it("every user-facing operation in openapi.yaml has a handler, and no other", () => {
     // 0.13.14's share page (`GET /share/{code}`) is the share host's, not the app's: no mock (its 404 is HTML).
     const userFacing = contractOperations().filter((op) => !/ \/(admin|webhooks|share)\//.test(op));
-    // 28 until 0.8.0 removed POST /wallet/returns (its GET status route was never built here); 0.13.0 added 14.
-    expect(userFacing).toHaveLength(41);
+    // 28 until 0.8.0 removed POST /wallet/returns (its GET status route was never built here); 0.13.0 added 14;
+    // 0.13.43 GET /polls/current and 0.13.44 POST /polls/{pollId}/votes.
+    expect(userFacing).toHaveLength(43);
     expect([...USER_OPERATIONS].sort()).toEqual([...userFacing].sort());
     const handled = mock.handlers.map((handler) => {
       const { method, path } = handler.info as { method: string; path: string };
@@ -328,12 +330,14 @@ describe("coverage", () => {
     // 0.13.8, plus 1: PATCH /me/handle's 503 (handle:INTERNAL). 0.13.10, plus 1: GET /winners' 503 (winners:INTERNAL).
     // 0.13.22 (B21e), plus 6: KeyBusy's 503 INTERNAL on consent, preferences, limits, break, notificationsRead and
     // photoConsent.
-    expect(coded).toHaveLength(230);
+    // 0.13.43 (B34a), plus 1: currentPoll 503. 0.13.44 (B34b), plus 9: pollVote 401, 403 ×2, 404, 409, 410, 422,
+    // 429, 503.
+    expect(coded).toHaveLength(240);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
     const lost = [...WRITES].map((op) => `${OPERATIONS[op].alias}:LOST`);
-    expect(lost).toHaveLength(16); // 0.13.0: otpVerify, signup, handle, notificationsRead, photoConsent
+    expect(lost).toHaveLength(17); // 0.13.0: otpVerify, signup, handle, notificationsRead, photoConsent; 0.13.44: pollVote
     expect([...SCENARIO_NAMES].sort()).toEqual([...coded, ...network, ...lost].sort());
   });
 });
@@ -344,7 +348,11 @@ describe("fixtures", () => {
   const { db } = createMockApi(); // its own state: the shared mock's db is replaced by every reset()
   const rows: [string, string, unknown][] = [
     // As GET /me serves it: the stored user and the claim it derives (0.13.26).
-    ["Me", "Me", { ...db.me, pendingClaim: pendingClaimOf(db) }],
+    ["Me", "Me", { ...db.me, pendingClaim: pendingClaimOf(db), openPollChoice: null }],
+    // 0.13.43 (B34a): the sample poll, as GET /polls/current serves it.
+    ...Object.values(db.polls).map(
+      (poll) => [`poll ${poll.id}`, "Poll", poll] as [string, string, unknown],
+    ),
     ["Me.preferences", "Preferences", db.me.preferences],
     ["Me.limits", "Limits", db.me.limits],
     ...Object.values(db.drops).map(
@@ -855,7 +863,8 @@ describe("state-driven answers", () => {
           body: init.body === undefined ? undefined : JSON.stringify(init.body),
         });
     };
-    const ids = { dropId: lgTv, orderId: UNKNOWN, date: "2026-11-17" };
+    // 0.13.44: the vote goes to the sample poll (an empty pollId would hit `/polls//votes`, which no handler matches).
+    const ids = { dropId: lgTv, orderId: UNKNOWN, date: "2026-11-17", pollId: POLL_IDS.poll };
     const bodyFor = (op: UserOperation): unknown =>
       ({
         "POST /me/consent": { version: "2026-11-19", isAdult: true },
@@ -870,6 +879,7 @@ describe("state-driven answers", () => {
           recipientName: "Selam Tesfaye",
         },
         "POST /support/cases": { category: "OTHER", message: "Hello" },
+        "POST /polls/{pollId}/votes": { optionId: POLL_IDS.iphone },
       })[op as string];
     // The award routes answer an unknown id 403 FORBIDDEN, like any drop that isn't yours (0.11.0, below).
     const withUnknownId = USER_OPERATIONS.filter(

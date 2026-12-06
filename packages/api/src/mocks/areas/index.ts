@@ -7,13 +7,14 @@
 //   handlers.ts    createHandlers(kit): one typed MSW handler per operation of the area
 //   requests.ts    REQUESTS: the happy-path request contract.test.ts checks each operation's default answer with
 //
-// The composers (../operations.ts, ../fixtures.ts, ../store.ts, ../handlers.ts, ./requests.ts) list all 13 areas,
+// The composers (../operations.ts, ../fixtures.ts, ../store.ts, ../handlers.ts, ./requests.ts) list all 14 areas,
 // empty ones included, so a task adds an answer in its own area's files only. Areas import each other's helpers
 // (`book` from wallet) and the composers' types, never a composer's values (no import cycles); an area's own tests sit
 // next to its files. areas.test.ts checks all of it, and
 // that every row sits in the area its path belongs to.
 
-/** The areas, in the order the composers list them. `config`, `winners` and `notifications` arrive with 0.13.x. */
+/** The areas, in the order the composers list them. `config`, `winners` and `notifications` arrive with 0.13.x, `polls` with
+ * 0.13.43–0.13.44. */
 export const AREAS = [
   "auth",
   "me",
@@ -28,6 +29,7 @@ export const AREAS = [
   "config",
   "winners",
   "notifications",
+  "polls",
 ] as const;
 
 export type Area = (typeof AREAS)[number];
@@ -52,6 +54,7 @@ const RULES: readonly [RegExp, Area][] = [
   [/^\/live\//, "live"],
   [/^\/public\//, "public"],
   [/^\/config$/, "config"],
+  [/^\/polls\//, "polls"],
 ];
 
 /**

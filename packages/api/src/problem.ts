@@ -48,6 +48,9 @@ const CODES = {
   ENTRY_FEE_ACK_REQUIRED: true,
   NAME_REQUIRED: true,
   NAME_LOCKED: true,
+  // 0.13.44 (B34b): the vote's 409 and its 410.
+  ALREADY_VOTED: true,
+  POLL_CLOSED: true,
 } as const satisfies Record<ErrorCode, true>;
 
 /** Every contract error code, at runtime (the contract's order). */

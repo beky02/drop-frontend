@@ -1,5 +1,5 @@
 // The mock server's starting state: every area's part of the design's sample data (mocks/areas/<area>/fixtures.ts),
-// all 13 listed, built from one shared story (areas/sample.ts) at an injected `now`, so every countdown is relative
+// all 14 listed, built from one shared story (areas/sample.ts) at an injected `now`, so every countdown is relative
 // to the test's clock. A task adds its sample data in its own area's fixtures.ts.
 import * as auth from "./areas/auth/fixtures";
 import * as awards from "./areas/awards/fixtures";
@@ -11,6 +11,7 @@ import * as join from "./areas/join/fixtures";
 import * as live from "./areas/live/fixtures";
 import * as me from "./areas/me/fixtures";
 import * as notifications from "./areas/notifications/fixtures";
+import * as polls from "./areas/polls/fixtures";
 import * as publicReads from "./areas/public/fixtures";
 import { createSample } from "./areas/sample";
 import * as support from "./areas/support/fixtures";
@@ -39,6 +40,7 @@ export function createFixtures(nowDate: Date) {
     ...build(config.createFixtures, sample),
     ...build(winners.createFixtures, sample),
     ...build(notifications.createFixtures, sample),
+    ...build(polls.createFixtures, sample),
   };
 }
 
