@@ -283,7 +283,12 @@ describe("the hero's motion (F78 AC1)", () => {
   it("a tap's focus on the region (Android focuses it after the finger lifts) isn't keyboard focus: 3 s later it moves (review L2)", () => {
     mount(posters(4));
     advance(2000);
-    fireEvent.pointerDown(region(), { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 10 });
+    fireEvent.pointerDown(region(), {
+      pointerId: 4,
+      pointerType: "touch",
+      clientX: 10,
+      clientY: 10,
+    });
     fireEvent.pointerUp(region(), { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 10 });
     act(() => region().focus());
     expect(document.activeElement).toBe(region());

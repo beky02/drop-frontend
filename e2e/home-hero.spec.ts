@@ -161,7 +161,10 @@ async function expectBoardDots(page: Page, hero: Locator, locale: Locale, shown:
     dots.slice(1).map(() => 6),
   );
   const slide = (await slidesOf(hero).nth(shown).boundingBox())!;
-  const cta = (await page.getByRole("link", { name: MESSAGES[locale].home.cta }).first().boundingBox())!;
+  const cta = (await page
+    .getByRole("link", { name: MESSAGES[locale].home.cta })
+    .first()
+    .boundingBox())!;
   expect(dots[0]!.top - (slide.y + slide.height), "dots under the slide").toBe(10);
   expect(cta.y - dots[0]!.bottom, "Sign up free under the dots").toBe(14);
 }
