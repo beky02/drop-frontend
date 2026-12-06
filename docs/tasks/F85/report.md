@@ -21,7 +21,7 @@
 ## Automated gate
 | Check | Result | Command |
 |---|---|---|
-| unit (hero) | PASS 48/48 + pick-slides 11/11 | `pnpm vitest run src/features/home/` (196/196 for home) |
+| unit (hero) | PASS 48/48 in two files (hero.test 37 + pick-slides 11); after the review fixes 50/50 | `pnpm vitest run src/features/home/hero/` (196/196 for home before the fixes) |
 | hero e2e + screens | PASS 16/16, `checkScreen()` green | `playwright test --project=static e2e/home-hero.spec.ts` |
 | check | PASS (root 431; typecheck, lint, unit, golden, i18n keys, contract types, format, static export) | `pnpm check` |
 | build (live) | PASS: static export OK, no MSW in out/ | `pnpm build` |
@@ -36,13 +36,13 @@
 | 1 each slide skipped without its data, never a mix | PASS | pick-slides.test "each slide only with its data, never faked, and never a mix slide" |
 | 1 LIVE chip never a time | PASS | hero.test "live: the LIVE chip, never a time…", "live in Amharic: the chip reads ቀጥታ…" |
 | 1 kit phrase per category + fallback | PASS | hero.test "kit: one phrase per category, the fallback for any other…, en and am" |
-| 1 winner line adds up, max from `/config` | PASS | hero.test "winner: spent in the headline, … the max from /config", "winner without a paid entry…" |
+| 1 winner line adds up, max from `/config` | PASS | hero.test "winner: spent in the headline, … the max from /config", "winner without a paid entry…", "winner on other terms than /config's (review M1)…" |
 | 1 kit chip from `maxSpendSantim` | PASS | hero.test "kit: … the chip from the kit's own maxSpendSantim…", "kit without maxSpendSantim…" |
 | 1 launch mode hides the live count | PASS | hero.test "launch mode: the live pill without a small count…" |
 | 2 screens en + am, `checkScreen()` | PASS | `home-hero-{poster,live,winner,kit,nolive,one}-{en,am}.png` |
 | 2 Sign up free at one y | PASS | e2e "AC3: Sign up free never moves" (en, am) and "AC3 with a kit…" (en, am; also ≥ 338 px) |
 | 3 request count not higher | PASS | e2e api-calls "(a) cold start → Home, signed out": `{"total":4,"GET /config":1,"GET /drops":2,"GET /winners":1}`, main's budget; `HeroData`'s reads unchanged in the diff, `slides.tsx` calls no query |
-| 4 `pnpm verify` | pending | |
+| 4 `pnpm verify` | lean gate PASS (check, build, size, Home e2e 102/102); the final verify after the fixes: see Automated gate | |
 | 5 owner's copy approval | waiting | "Copy for the owner" below, sent to the PM |
 
 ## Tests proven
@@ -71,7 +71,10 @@ All at 360 × 800, `e2e/screenshots/` (not committed):
 The mock's product pictures are its placeholder squares; real drops show their photos in the same 184 × 128 box.
 
 ## Copy for the owner (AC5)
-Drafted, for approval through the PM before the merge (en | am):
+Drafted, for approval through the PM before the merge (en | am). Forms of the design's strings (plan D12):
+`hero.pLiveN` "LIVE · {product}" / "ቀጥታ · {product}" (launch mode's pill, without the count); `hero.wBids` "{bids}." /
+"{bids}።" (a receipt without a paid entry); `hero.kSubN` "{items} {phrase}." / "{items}፤ {phrase}።" (no worth);
+`hero.kList` "{rest} and {last}" / "{rest} እና {last}"; `hero.kSep` "{a}, {b}" / "{a}፣ {b}".
 | Key | en | am |
 |---|---|---|
 | LIVE chip (`hero.lvChip`) | LIVE | ቀጥታ |
@@ -92,7 +95,40 @@ Money lines (plan D13), the design's wording, with no row in `docs/v2/money-copy
 - `kits.maxSpend` "Max spend {max}" / "ቢበዛ ወጪ {max}" (F83's, unchanged, as the kit chip).
 
 ## Review findings
-(after the panel)
+Panel on 77ae1065: spec-verifier PASS, quality-reviewer PASS, design-match PASS, money-reviewer FAIL (M1). Fixes in
+87b164b4, not re-reviewed (one review pass: each fix proven by a test, below).
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| M1 | money | MAJOR | "no one spends over {max}" used `/config`'s max for any winner, false for a drop on other terms (the mock's ETB 20 entry winner, capped at ETB 178) | fixed in 87b164b4: the sentence only when the winner's entry is `defaultDrop`'s and its spent ≤ the default max, else the receipt alone (plan D9) |
+| M2 | money | MINOR | the live fee test used the helper's ETB 10, the same as `/config`'s | fixed in 87b164b4: the live drop's fee is ETB 25 |
+| Q1 | quality | MINOR | motion tests counted calls, not which element runs which loop | fixed in 87b164b4: the phone's bob keeps −8°; the winner's float is on the box, the 6° tilt inside |
+| Q2 | quality | MINOR | lines checked by substring; the kit pill's day not pinned | fixed in 87b164b4: exact lines (`toBe`), the kit pill never Live now/Today/Tomorrow two days out |
+| Q3 | quality | MINOR | `useItemsLine` in kit-parts.tsx is now dead | follow-up: kit-parts.tsx is outside F85's `owns` |
+| Q4 | quality | MINOR | `ItemChips`' `onMint` is now always false | follow-up: kit-parts.tsx, outside `owns` |
+| Q5 | quality | MINOR | `MAX_SLIDES` and its slice can't cut anything | fixed in 87b164b4: removed; the test checks two of each still give one slide each |
+| Q6 | quality | MINOR | a second `isRunning` in slides.tsx | fixed in 87b164b4: drops-filter's |
+| Q7 | quality | MINOR | no test of the pictures' sources | fixed in 87b164b4: imageMedium first, image else, none for an unsafe one (chip and pill stay) |
+| D1 | design | MINOR | the winner's tilted picture in the 184 × 128 box touched the headline's band | fixed in 87b164b4: the board's 150 × 120 box at 6 px for the live and winner pictures, 184 × 125 for the kit |
+| D2 | design | MINOR | chip and shadow rgba values inline | rejected: the board's own one-offs, kept inline so the shared stylesheet gets no utility (the 290 kB gate, as F77/F78); listed under Deviations |
+| D3 | design | MINOR | the nothing-live screen showed slide 1, the same as the poster screen | fixed in 87b164b4: shown on its kit, third of three dots |
+| S1 | spec | MINOR | README's F85 row says in_progress | rejected: lane mode, the PM owns docs/tasks/README.md |
+| S2 | spec | MINOR | the unit count and the AC4 row | fixed in this report |
+| S3 | spec | MINOR | plan.md kept `worth`, which was removed | fixed in plan.md (D12) |
+| S4 | spec | MINOR | plan D12 promised `pLiveN`/`wBids` etc. to the owner | fixed: added to "Copy for the owner" |
+
+Notes, no decision needed:
+- S5: the six removed `kits.*` keys are a second block in the files F81 also edits (plan D12); the PM merges.
+- money: the cross-slide case — "no one spends over ETB 168" beside a kit whose own max is higher — goes to the owner with AC5.
+- quality: `receiptEntry` checks entry ≤ spent, not the ladder (F83 D5, unchanged).
+- design/a11y: the headline is an `h2` (F78's; the page's heading order).
+
+Fix proofs (each fix's test, run with the fix taken out, then restored):
+| Fix | Test | Without the fix |
+|---|---|---|
+| M1 | "winner on other terms than /config's (review M1)…" | red: "…6 bids. Most players don’t win, and no one spends over ETB 168." ≠ "ETB 20 entry + 6 bids." (also red before the fix, in its own run) |
+| M2 | "live: the LIVE chip, never a time…" | red with the fee a literal 1000 |
+| Q1 | "with motion on, each slide's loops…" | red with the tilt moved onto the floating box |
+| Q7 | "each slide's own picture (plan D7)…" | red with the live picture ignoring imageMedium |
 
 ## Gaps
 - The phase-1 project-lead scope step was skipped: the PM scoped F85 the same day (spec, size M, reviewers named).
@@ -104,6 +140,10 @@ Money lines (plan D13), the design's wording, with no row in `docs/v2/money-copy
 - Amharic headline 36/54, not 36/46 (F78 D24: CLAUDE.md rule 8, `checkScreen()`); the 14 px line is 21 px in Amharic.
 - The live chip reads LIVE / ቀጥታ with no time (the owner, 6 Dec 2026, Q1); its clock label (`lvClockL`) is gone.
 - The glow uses the app's `--glow-mint` token (0.28 alpha) for the design's 0.30.
+- The chips' and the shadow line's shadows are the board's rgba values inline (no token for them; design review D2):
+  Home's one-offs stay out of the shared stylesheet, as F77/F78's glows.
+- The live and winner slides show the drop's own photo in the board's 150 × 120 box, the kit's in its 184 × 125 box,
+  where the board draws a phone or a game zone.
 - The dots row and its gap to Sign up free stay as F78 built them (48 px tap targets; `guest-home.tsx` out of scope).
 - The design's winner headline keys (`wnH1a`/`wnH1b`) are one message, `hero.wnH1` (placeholders must match per key).
 
