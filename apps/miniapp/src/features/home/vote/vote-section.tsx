@@ -75,6 +75,15 @@ function RowInside({
           {t("votePct", { percent: option.percent })}
         </span>
       ) : null}
+      {/* Your prize's border over its bar, all the way round (the board). */}
+      {chosen ? (
+        <span
+          aria-hidden="true"
+          data-chosen-ring=""
+          className="pointer-events-none absolute inset-0 rounded-box"
+          style={CHOSEN_RING}
+        />
+      ) : null}
     </>
   );
 }
@@ -164,18 +173,13 @@ function PlayerVote({ poll, deps }: { poll: Poll; deps: HomeDeps }) {
           {poll.options.map((option) => {
             const mine = option.id === chosen.id;
             return (
-              <li
-                key={option.id}
-                className={ROW}
-                aria-current={mine ? "true" : undefined}
-                style={mine ? CHOSEN_RING : undefined}
-              >
+              <li key={option.id} className={ROW} aria-current={mine ? "true" : undefined}>
                 <RowInside option={option} chosen={mine} showPercent busy={false} />
               </li>
             );
           })}
         </ul>
-        <p className="mt-s-5 flex items-center gap-s-2 text-body-s font-semibold text-green-text">
+        <p className="mt-s-5 flex items-center gap-s-2 text-caption font-semibold text-green-text">
           <CheckIcon className="size-4" />
           {t("voted", { label: chosen.label })}
         </p>

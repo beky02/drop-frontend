@@ -32,30 +32,37 @@ type Counts = Record<string, number>;
 type Due = { afterMs: number; ops: Counts };
 
 const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
-  // A cold start reads what Home shows, once each (main: the same 9; the session's sign-in and the cards' socket).
+  // A cold start reads what Home shows, once each (main: the same 9; the session's sign-in and the cards' socket). F81:
+  // 10, the current poll (token-less, with the lists).
   "a-cold-home": {
-    total: 9,
+    total: 10,
     ops: {
       "GET /config": 1,
       "GET /drops": 2,
       "GET /me": 1,
       "GET /me/drops": 1,
+      "GET /polls/current": 1,
       "GET /wallet": 1,
       "GET /winners": 1,
       "POST /auth/telebirr": 1,
       "POST /live/ticket": 1,
     },
   },
+  // F81: 5, the current poll.
   "a-cold-home-signed-out": {
-    total: 4,
-    ops: { "GET /config": 1, "GET /drops": 2, "GET /winners": 1 },
+    total: 5,
+    ops: { "GET /config": 1, "GET /drops": 2, "GET /polls/current": 1, "GET /winners": 1 },
   },
   // Before F57: 9. The tabs reuse Home's reads within their lifetimes; Winners' pages are their own key (F57 plan D10);
   // Home's cards' socket comes back with a ticket (the live client's own rule).
+  // F81: back on Home past the poll's 30 s, its read.
   "b-tabs": {
     total: 2,
     ops: { "GET /winners": 1, "POST /live/ticket": 1 },
-    due: [{ afterMs: 60_000, ops: { "GET /drops": 2 } }],
+    due: [
+      { afterMs: 30_000, ops: { "GET /polls/current": 1 } },
+      { afterMs: 60_000, ops: { "GET /drops": 2 } },
+    ],
   },
   // Before F57: 20; F57: 15; F57b: 14 (by-code seeds the drop); F64: 16 ("joined" from the user's own /me/drops:
   // Detail's cold open reads it, and the join read it again); F57c: 9 (the join's answer and the socket's you stand in:
@@ -83,11 +90,16 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
   "d-room-3-bids": { total: 3, ops: { "POST /drops/{dropId}/bids": 3 } },
   // Before F57: 5; F57: 3; F57b: 1 (a ticket: the test left the cards' `sub` unanswered, so the client replaced the
   // socket in the hidden 20 s; F66b D1). Under 30 s away nothing is read and the socket stays: 0 (F66b, F57d).
-  "e-hidden-home": { total: 0, ops: {} },
-  // Past 30 s away: only what is past its lifetime (the bell's /me), and a new socket's ticket.
+  // F81: a slow run past the poll's 30 s reads it on the return.
+  "e-hidden-home": {
+    total: 0,
+    ops: {},
+    due: [{ afterMs: 30_000, ops: { "GET /polls/current": 1 } }],
+  },
+  // Past 30 s away: only what is past its lifetime (the bell's /me; F81: the poll's 30 s), and a new socket's ticket.
   "e2-hidden-40-home": {
-    total: 2,
-    ops: { "GET /me": 1, "POST /live/ticket": 1 },
+    total: 3,
+    ops: { "GET /me": 1, "GET /polls/current": 1, "POST /live/ticket": 1 },
     due: [{ afterMs: 60_000, ops: { "GET /drops": 2 } }],
   },
   // Before F57: 5. The socket stayed open (closed only after 30 s hidden) and owns the room's state.
@@ -231,7 +243,7 @@ test.describe("the call budget per journey (F57)", () => {
     await fakeLive(request, scopeFor(testInfo)).reset();
     await page.goto("/");
     // V3's guest Home: its own header with Sign in (F77 D6), and the bottom nav as every tab (F84).
-    await expect(page.getByRole("link", { name: copy.home.signIn })).toBeVisible();
+    await expect(page.getByRole("link", { name: copy.home.signIn, exact: true })).toBeVisible();
     await settle(page);
     withinBudget("a-cold-home-signed-out", await countsSince(page, 0));
   });

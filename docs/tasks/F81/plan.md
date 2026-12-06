@@ -112,10 +112,12 @@ Asks for the owner (through the PM), not blocking: the spec gives the copy liter
 ## Files
 - `contracts/**`, `packages/api/src/schema.d.ts`, `implemented.gen.ts`, `packages/live/src/ws-types.ts`: the sync
   (done).
-- `packages/api/src/mocks/**`: the `polls` area and the composers (done in the sync); tests as needed.
-- `packages/api/src/queries/polls.ts` + `polls.test.ts`: the read, the vote, the writers.
-- `apps/miniapp/src/features/home/vote/{use-vote.ts,vote-section.tsx,vote-lazy.tsx,icons.tsx}` + tests
-  (`vote-section.test.tsx`, `use-vote.test.tsx`, `end-day.test.ts` as fits).
+- `packages/api/src/mocks/**`: the `polls` area, its `handlers.test.ts` and the composers (done in the sync); `POLL_IDS`
+  re-exported from `mocks/fixtures.ts` and `mocks/index.ts` for the app's tests.
+- `packages/api/src/queries/polls.ts` + `polls.test.ts`: the read, the vote, the writers; `queries.test.ts`: the
+  shared tables' rows (token-less, public key, 30 s).
+- `apps/miniapp/src/features/home/vote/{use-vote.ts,end-day.ts,vote-section.tsx,vote-lazy.tsx,icons.tsx}` + tests
+  (`vote-section.test.tsx`: the section and the hooks through it; `end-day.test.tsx`).
 - `apps/miniapp/src/features/home/guest-home.tsx`, `signed-in-home.tsx`: one mount line each (+ the import).
 - `packages/i18n/src/messages/home/{en,am}.json`: the vote keys.
 - `e2e/home-vote.spec.ts`: the four states in en and am with `checkScreen()`; the guest's Sign in to vote.
@@ -127,12 +129,13 @@ Asks for the owner (through the PM), not blocking: the spec gives the copy liter
 | AC | test | proves |
 |---|---|---|
 | 1 | commit `128b8be0` alone; `pnpm check` green on it | the sync stands alone |
-| 2 null | `vote-section.test.tsx` "null hides the section" | `{poll: null}` draws nothing |
-| 2 guest | "a guest sees the percents and Sign in to vote, to the sign-in sheet" | §2.9 |
-| 2 lock + write | "a vote locks the row until the 201, then writes poll and choice, no re-read" | spinner/aria-busy until the answer; caches written; MSW log has no second GET /polls/current or GET /me |
-| 2 key | "one key per tap, reused by Try again; another option a new key" | MSW log keys |
-| 2 errors | "401 opens sign-in", "403 consent → A1", "409 shows the choice (reads /me only without it)", "410 hides at once", "422/429/503/network: inline error, key kept" | each code |
-| 2 other poll | "a choice for another poll isn't shown" | `openPollChoice.pollId` ≠ poll id → pre-vote state |
+| 2 null | `vote-section.test.tsx` "{poll: null} draws no section" (+ "a failed read draws no section") | `{poll: null}` draws nothing |
+| 2 guest | "the prizes with their percents, no choice, Sign in to vote to the sign-in sheet, the votes so far and the end day" | §2.9 |
+| 2 lock + write | "a vote locks every row until the 201 (the tapped one busy), then writes poll and choice with no re-read" | aria-busy/aria-disabled until the answer; caches written; MSW log has one GET /polls/current and one GET /me |
+| 2 key | "one key per tap: Try again sends the same key; another prize after an error is a new key", "a new tap on the same prize after no answer reuses its key; another prize makes a new one" | MSW log keys |
+| 2 errors | "401: the sign-in sheet over this page…", "403 CONSENT_REQUIRED…", "409 ALREADY_VOTED…", "410 POLL_CLOSED…", "404 NOT_FOUND…", "422/429/503/no answer: the usual inline error, the key kept for Try again" | each code |
+| 2 other poll | "a choice for another poll isn't shown: Tap a prize, the buttons" | `openPollChoice.pollId` ≠ poll id → pre-vote state |
+| 2 day | `end-day.test.tsx` | D5 |
 | 2 api | `queries/polls.test.ts` token-less read, lifetime, writers | the read never sends a token; writers keep `/me`'s age |
 | 3 | `e2e/home-vote.spec.ts` × en/am | screenshots + `checkScreen()` |
 | 4 | `e2e/api-calls.spec.ts` a-cold-home (10), a-cold-home-signed-out (5) | +1 each: the poll read |
