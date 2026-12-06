@@ -1,6 +1,7 @@
 // F78 AC1 and AC4: the hero's motion on fake timers (6 s a slide, the eased move, the forward loop through the copy,
 // the dots in step, the pauses and the 3 s restart, reduced motion, one slide, none) and its screen-reader attributes;
-// F85 AC1: what the four poster slides show from today's data (no clock for a guest, every amount from its source).
+// F85 AC1: what the four poster slides show from today's data (no clock for a guest, every amount from its source);
+// F86 AC1: the dots only show (an aria-hidden row, no buttons), and the keyboard moves the focused region by its arrows.
 import { queryKeys, type Schemas } from "@drop/api";
 import { I18nProvider, type Locale } from "@drop/i18n";
 import { ALL_NAMESPACES } from "@drop/i18n/testing";
@@ -110,8 +111,11 @@ const position = () => {
   const match = /translateX\(calc\((-?\d+)%/.exec(track().style.transform);
   return -Number(match![1]) / 100 + 0;
 };
-const dots = () => within(region()).getAllByRole("button");
-const dotWidth = (index: number) => (dots()[index]!.firstElementChild as HTMLElement).style.width;
+/** The indicator's dots (F86: an aria-hidden row of spans, not buttons). */
+const dots = () => [...region().querySelectorAll<HTMLElement>("[data-hero-dots] > span")];
+const dotWidth = (index: number) => dots()[index]!.style.width;
+/** A key on whatever has focus (the region, once it can take it). */
+const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
 /** Time passing in short steps, React's effects (the next timer) running between them as they do in the app. */
 const advance = (ms: number) => {
   for (let left = ms; left > 0; left -= 40) act(() => vi.advanceTimersByTime(Math.min(40, left)));
@@ -157,14 +161,27 @@ describe("the hero's motion (F78 AC1)", () => {
     advance(HOLD_MS);
     expect(dotWidth(0)).toBe("6px");
     expect(dotWidth(1)).toBe("18px");
-    expect((dots()[1]!.firstElementChild as HTMLElement).style.transition).toBe(
+    expect(dots()[1]!.style.transition).toBe(
       `width ${MOVE_MS}ms ${EASE}, background-color ${MOVE_MS}ms ${EASE}`,
     );
+    expect(dots().map((dot) => [dot.style.height, dot.style.backgroundColor])).toEqual([
+      ["6px", "var(--c-line-strong)"],
+      ["6px", "var(--c-indigo)"],
+      ["6px", "var(--c-line-strong)"],
+    ]);
     // On the copy, dot 1 is the one shown.
     advance(2 * (MOVE_MS + HOLD_MS));
     expect(position()).toBe(3);
-    expect(dotWidth(0)).toBe("18px");
-    expect(dots()[0]).toHaveAttribute("aria-current", "true");
+    expect(dots().map((dot) => dot.style.width)).toEqual(["18px", "6px", "6px"]);
+  });
+
+  it("the dots only show: one aria-hidden row of dots, no buttons, nothing in it focusable (F86)", () => {
+    mount(posters(4));
+    const row = region().querySelector("[data-hero-dots]")!;
+    expect(row).toHaveAttribute("aria-hidden", "true");
+    expect(dots()).toHaveLength(4);
+    expect(within(region()).queryAllByRole("button", { hidden: true })).toHaveLength(0);
+    expect(row.querySelector("button, a, [tabindex]")).toBeNull();
   });
 
   it("a touch pauses it; it moves on 3 s after the finger lifts, from the slide shown", () => {
@@ -200,18 +217,21 @@ describe("the hero's motion (F78 AC1)", () => {
     expect(position()).toBe(1);
   });
 
-  it("keyboard focus inside pauses it; the arrows move it", () => {
+  it("the region takes keyboard focus, with the focus ring; focus pauses it; the arrows on it move it (F86)", () => {
     mount(posters(3));
-    act(() => dots()[0]!.focus());
+    expect(region().tabIndex).toBe(0);
+    expect(region().className).toContain("focus-visible:outline-indigo");
+    act(() => region().focus());
+    expect(document.activeElement).toBe(region());
     advance(30_000);
     expect(position()).toBe(0);
-    fireEvent.keyDown(dots()[0]!, { key: "ArrowRight" });
+    press("ArrowRight");
     expect(position()).toBe(1);
-    fireEvent.keyDown(dots()[0]!, { key: "ArrowLeft" });
-    fireEvent.keyDown(dots()[0]!, { key: "ArrowLeft" });
+    press("ArrowLeft");
+    press("ArrowLeft");
     // Back from slide 1: the last slide.
     expect(position()).toBe(2);
-    act(() => dots()[0]!.blur());
+    act(() => region().blur());
     advance(RESTART_MS);
     // From the last slide, forward onto the copy.
     expect(position()).toBe(3);
@@ -260,16 +280,18 @@ describe("the hero's motion (F78 AC1)", () => {
     expect(position()).toBe(0);
   });
 
-  it("a tap's focus on a dot (Android focuses it after the finger lifts) isn't keyboard focus: 3 s later it moves (review L2)", () => {
+  it("a tap's focus on the region (Android focuses it after the finger lifts) isn't keyboard focus: 3 s later it moves (review L2)", () => {
     mount(posters(4));
-    const dot = dots()[2]!;
-    fireEvent.pointerDown(dot, { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 10 });
-    fireEvent.pointerUp(dot, { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 10 });
-    act(() => dot.focus());
-    fireEvent.click(dot);
-    expect(position()).toBe(2);
-    advance(RESTART_MS);
-    expect(position()).toBe(3);
+    advance(2000);
+    fireEvent.pointerDown(region(), { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(region(), { pointerId: 4, pointerType: "touch", clientX: 10, clientY: 10 });
+    act(() => region().focus());
+    expect(document.activeElement).toBe(region());
+    fireEvent.click(region());
+    advance(RESTART_MS - 1);
+    expect(position()).toBe(0);
+    advance(1);
+    expect(position()).toBe(1);
   });
 
   it("no timer left once it unmounts", () => {
@@ -277,13 +299,6 @@ describe("the hero's motion (F78 AC1)", () => {
     advance(HOLD_MS);
     view.unmount();
     expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("a dot tap goes to its slide", () => {
-    mount(posters(4));
-    fireEvent.click(dots()[2]!);
-    expect(position()).toBe(2);
-    expect(dots()[2]).toHaveAttribute("aria-current", "true");
   });
 
   it("a swipe of 40 px follows the finger and moves one slide; a short slow one springs back", () => {
@@ -355,7 +370,7 @@ describe("the hero's motion (F78 AC1)", () => {
     expect(track().style.transition).toContain(`${MOVE_MS}ms`);
   });
 
-  it("reduced motion: no autoplay, slide 1 with dot 1, instant dots, no loops", () => {
+  it("reduced motion: no autoplay, slide 1 with dot 1, instant arrows and dots, no loops", () => {
     reducedMotion = true;
     const animate = vi.fn();
     Element.prototype.animate = animate as unknown as Element["animate"];
@@ -367,9 +382,13 @@ describe("the hero's motion (F78 AC1)", () => {
     expect(dotWidth(0)).toBe("18px");
     // No copy drawn: no loop to go through.
     expect(document.querySelector('[data-slide="copy"]')).toBeNull();
-    fireEvent.click(dots()[2]!);
+    act(() => region().focus());
+    press("ArrowRight");
+    press("ArrowRight");
     expect(position()).toBe(2);
+    expect(dotWidth(2)).toBe("18px");
     expect(track().style.transition).toBe("none");
+    expect(dots()[2]!.style.transition).toBe("none");
     expect(animate).not.toHaveBeenCalled();
   });
 
@@ -387,7 +406,7 @@ describe("the hero's motion (F78 AC1)", () => {
     mount(posters(1));
     advance(60_000);
     expect(position()).toBe(0);
-    expect(within(region()).queryAllByRole("button")).toHaveLength(0);
+    expect(region().querySelector("[data-hero-dots]")).toBeNull();
   });
 
   it("no slide: no hero", () => {

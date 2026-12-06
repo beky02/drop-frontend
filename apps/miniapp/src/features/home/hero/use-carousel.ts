@@ -3,8 +3,9 @@
 // The hero's motion (docs/drop-handoff-v3/FRONTEND.md §3.3–3.4; F78 plan D11–D16): 6 s a slide (a 5.04 s hold, a 0.96 s
 // eased move), always forward through a copy of slide 1 and back to it with no rewind, paused while a finger, a mouse or
 // keyboard focus is in it or while it can't be seen, restarting 3 s after the last pause ends, from the slide shown.
-// Swipe (40 px or a flick, the track following the finger), dots and arrow keys move it. Reduced motion: no autoplay,
-// and every change is instant. Its own timers, one at a time: not a clock (nothing here is server time).
+// Swipe (40 px or a flick, the track following the finger) and the arrow keys move it; the dots only show (F86).
+// Reduced motion: no autoplay, and every change is instant. Its own timers, one at a time: not a clock (nothing here is
+// server time).
 import {
   useCallback,
   useEffect,
@@ -47,7 +48,6 @@ export type Carousel = {
   still: boolean;
   trackStyle: CSSProperties;
   dotStyle: (index: number) => CSSProperties;
-  goTo: (index: number) => void;
   /** Spread on the region: the pauses it owns (touch, hover, focus), the arrows, the swipe. */
   handlers: {
     onPointerDown: (event: PointerEvent<HTMLElement>) => void;
@@ -150,9 +150,6 @@ export function useCarousel({
 
   const jump = (to: number) => go(to, false);
   const move = (to: number) => go(to, !reduced);
-  const goTo = (index: number) =>
-    // From the copy, a jump (a move would rewind across every slide).
-    current === count ? jump(index) : move(index);
   const next = () => {
     if (count < 2) return;
     if (current === count) jump(1);
@@ -244,7 +241,7 @@ export function useCarousel({
       if (Date.now() - lastPointer.current > TAP_FOCUS_MS) setFocus(true);
     },
     onBlur: (event) => {
-      // Still inside (a dot to the next): still focused.
+      // Still inside (the region to a link in the slide): still focused.
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocus(false);
     },
     onKeyDown: (event) => {
@@ -286,7 +283,6 @@ export function useCarousel({
     still: !dragging && !moving,
     trackStyle,
     dotStyle,
-    goTo,
     handlers,
   };
 }
