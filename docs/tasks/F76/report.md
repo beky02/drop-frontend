@@ -28,6 +28,7 @@
 | AC2 e2e | PASS (both) | `playwright test --project=static e2e/socket-lifetime.spec.ts` |
 | area e2e | PASS: 183 passed, 1 flaky (`live-room` `live-joined-toast-en`: passed on retry; alone 12/12 with `--repeat-each 6 --retries 0`) | `playwright test --project=static` connection-room, live-socket, live-room, api-calls-live, wait-room, drops, home |
 
+| **final `pnpm verify`** (on AC, under `final-verify.lock`, 10:11–10:43 6 Dec) | **PASS on attempt 2** (exit 0): unit 2,393 miniapp, 296 live, 1,760 api, 507 ui, all 30 tasks; root 431; static e2e 1,073 passed, 0 flaky; live build 106 passed; dev 2 passed; size-limit all under 290 kB (`/drop` 289.68, `/drop/live` 288.71, `/` 288.23, `/me` 287.12, `/drop/wait` 287.07). Attempt 1 stopped at `miniapp#test`: 11 failed, all outside F76's code (join A4b ×4, practice-room ×5, handle-sheet 429, room-bid ON_BREAK), 5 s timeouts and their knock-ons with the load average at 24 (the Docker VM and a `du` running); the four files alone: 140/140 passed | `pnpm verify` |
 | smoke vs local drop-backend | **PASS: 40 passed, 3 skipped** (the admin-token steps, no `SMOKE_ADMIN_TOKENS`) on `39e3b5f1`. Step 23 (F49's live cards offline): "3 live clock(s) frozen and dimmed under the offline banner, running again online" on `/` and `/drops/`. Earlier runs: run 1 (before merging main) stopped at step 4 (F26a looked for V2's "Starting soon"; fixed on main by F83's 5c7dde95); run 2 (after the merge) 22 passed, step 23 red: Next up's start countdown in the selector, then V3's big card had no `data-stale` (both fixed in `39e3b5f1`) | `make seed-drop` (drop-backend), `DROP_PORT_BASE=4173 SMOKE_DEV_CA=… pnpm smoke` |
 
 ## Tests proven
@@ -89,7 +90,7 @@ Notes: the park moved to 12 s (both spec and quality noted that 10 s left no mar
 | 1 (rules 1–5 on the fake clock, red on today's timings) | MET | `client-lifetime.test.ts` (22 tests), `client-hidden.test.ts`, `live-cards.test.tsx` F76 test; each proven red (Tests proven) |
 | 2 (e2e: 2 min hide → same socket, no ticket; room → result → Home in 60 s → no ticket) | MET | `e2e/socket-lifetime.spec.ts` both pass; room 6a too |
 | 3 (no more sockets than today; 1008 not approached) | MET | AC3 tests (≤ 25 in any 10 s with 10 rooms, one connection, 4409 on an old socket) |
-| 4 (`pnpm verify` green; the smoke) | smoke MET (40/43, 3 skipped for admin tokens); verify: see Automated gate (final) | |
+| 4 (`pnpm verify` green; the smoke) | MET | the final `pnpm verify` green on attempt 2 (Automated gate); the smoke 40 passed, 3 skipped for admin tokens |
 | 7, 8 (F12i minors, the log) | MET | see Tests proven |
 
 ## Smoke step 23 (the PM's addition, BACKLOG 016bd3f5)
@@ -114,6 +115,7 @@ Notes: the park moved to 12 s (both spec and quality noted that 10 s left no mar
 
 ## Gaps
 - `live-room` `live-joined-toast-en` flaked once under 7 parallel workers (passed on retry; 12/12 alone).
+- The final verify's attempt 1 failed 11 unit tests in files F76 doesn't touch (join, practice-room, handle-sheet, room-bid ON_BREAK): 5 s timeouts under a load average of 24, and the practice room's later tests failing after its first timed out. Alone they pass 140/140, and attempt 2 passed whole. Machine load, not a race in F76.
 - The smoke's 3 admin-token steps skipped (no `SMOKE_ADMIN_TOKENS`); none of them is a live-socket step.
 - Real device behaviour (an Android WebView frozen and thawed, a locked phone) isn't reproducible here: the fake clock
   and Playwright's emulated visibility stand in; staging's `?livelog=1` run will show the effect (fewer hidden closes,

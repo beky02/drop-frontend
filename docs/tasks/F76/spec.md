@@ -1,7 +1,7 @@
 ---
 id: F76
 title: "The socket's lifetime for 10,000 players: hold a hidden socket 5 min while a followed drop is live or about to start, keep it 60 s after the last screen leaves, check fast on return, back off fully when the server is the cause"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # the PM made it lane B (docs/v3/plan.md: F84 → F76 → F82)
 depends_on: [F75, F75b]
 frames: []
