@@ -6,10 +6,10 @@ import { expect, screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// F78 AC3 and AC5, F83 AC3: the guest Home's hero slides at 360 × 800 in en and am (with a kit: its slide and the mix's
-// strip). Each slide is shown with its dot (a mouse
-// over the hero keeps it paused while the screen is checked); "nolive" and "one" come from the mock's db without its
-// live drops (and its winners). AC3: Sign up free sits at the same y on every slide, in both languages.
+// F85 AC2 (F78 AC3 and AC5, F83 AC3 kept): the guest Home's four poster slides at 360 × 800 in en and am — poster, live,
+// winner, and kit when the mock's db has one. Each slide is shown with its dot (a mouse over the hero keeps it paused
+// while the screen is checked); "nolive" and "one" come from the mock's db without its live drops (and its winners).
+// AC3: Sign up free sits at the same y on every slide, in both languages.
 
 type Data = { noLive?: boolean; noWinners?: boolean; kits?: number };
 
@@ -125,7 +125,7 @@ async function show(hero: Locator, index: number) {
     .toBe(true);
 }
 
-const KINDS = ["mix", "winner", "poster", "live"] as const;
+const KINDS = ["poster", "live", "winner"] as const;
 
 for (const locale of LOCALES) {
   test.describe(`V3 guest Home's hero in ${locale} (F78)`, () => {
@@ -160,11 +160,15 @@ for (const locale of LOCALES) {
     }
 
     test(`home-hero-nolive-${locale}`, async ({ page }, testInfo) => {
-      const hero = await openHero(page, locale, { noLive: true });
-      // Nothing live: the winner, then the poster naming the next drop.
-      await expect(slidesOf(hero)).toHaveCount(locale === "en" ? 3 : 2);
-      await expect(slidesOf(hero).first()).toHaveAttribute("data-slide", "winner");
-      await show(hero, 1);
+      const hero = await openHero(page, locale, { noLive: true, kits: 1 });
+      // Nothing live: poster, winner, kit.
+      const slides = slidesOf(hero);
+      await expect(slides).toHaveCount(locale === "en" ? 4 : 3);
+      for (const [index, kind] of ["poster", "winner", "kit"].entries()) {
+        await expect(slides.nth(index)).toHaveAttribute("data-slide", kind);
+      }
+      // Shown on the kit, third of three dots: the live slide is gone (design review D3).
+      await show(hero, 2);
       await checkScreen(page, testInfo, { name: "home-hero-nolive", locale });
     });
 
@@ -178,12 +182,11 @@ for (const locale of LOCALES) {
   });
 }
 
-const KIT_KINDS = ["mix", "winner", "poster", "kit", "live"] as const;
+const KIT_KINDS = ["poster", "live", "winner", "kit"] as const;
 
-// F83 AC3 (plan D6): with a business kit, its slide after the poster and its strip on the mix slide; the button still
-// never moves.
+// F85 AC2 with a business kit (F83 plan D6): its slide last; the button still never moves.
 for (const locale of LOCALES) {
-  test.describe(`V3 guest Home's hero with a kit in ${locale} (F83)`, () => {
+  test.describe(`V3 guest Home's hero with a kit in ${locale} (F85)`, () => {
     test.use(screenUse(locale));
 
     test(`AC3 with a kit: Sign up free never moves (${locale})`, async ({ page }) => {
@@ -198,6 +201,12 @@ for (const locale of LOCALES) {
         ys.push((await cta.boundingBox())!.y);
       }
       expect(new Set(ys).size, `y on each slide: ${ys.join(", ")}`).toBe(1);
+      // Every slide the same height, at least the board's 338 px.
+      const heights = await slides.evaluateAll((all) =>
+        all.map((slide) => slide.getBoundingClientRect().height),
+      );
+      expect(new Set(heights).size).toBe(1);
+      expect(heights[0]).toBeGreaterThanOrEqual(338);
     });
 
     test(`home-hero-kit-${locale}`, async ({ page }, testInfo) => {
@@ -205,13 +214,6 @@ for (const locale of LOCALES) {
       await show(hero, 3);
       await expect(slidesOf(hero).nth(3)).toHaveAttribute("data-slide", "kit");
       await checkScreen(page, testInfo, { name: "home-hero-kit", locale });
-    });
-
-    test(`home-hero-mix-kit-${locale}`, async ({ page }, testInfo) => {
-      const hero = await openHero(page, locale, { kits: 1 });
-      await show(hero, 0);
-      await expect(slidesOf(hero).first().getByRole("link")).toHaveCount(3); // the live card, the winner, the kit
-      await checkScreen(page, testInfo, { name: "home-hero-mix-kit", locale });
     });
   });
 }

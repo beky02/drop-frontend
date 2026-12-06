@@ -1,10 +1,10 @@
 "use client";
 
-// The guest Home's hero (docs/drop-handoff-v3/FRONTEND.md §3; F78): the slides today's reads allow (pick-slides.ts),
-// all one height (the tallest at this width, language and font: one CSS grid row, plan D10), so Sign up free below
-// never moves; moving on their own (use-carousel.ts) unless something pauses them (use-pauses.ts). Screen readers get a
-// carousel region, one slide at a time ("2 of 4"), the loop's copy and the slides off screen hidden and inert, no live
-// region. No new reads: the lists Home passes down (products and kits, F83), the winners strip's `/winners` and the ticks
+// The guest Home's hero (docs/drop-handoff-v3/FRONTEND.md §3; F78; the owner's poster slides, F85): the slides today's
+// reads allow (pick-slides.ts), each at least the board's 338 px and all one height (the tallest at this width, language
+// and font: one CSS grid row, F78 plan D10), so Sign up free below never moves; moving on their own (use-carousel.ts)
+// unless something pauses them (use-pauses.ts). Screen readers get a carousel region, one slide at a time ("2 of 4"), the
+// loop's copy and the slides off screen hidden and inert, no live region. No new reads: the lists Home passes down (products and kits, F83), the winners strip's `/winners` and the ticks
 // row's `/config`.
 import { useT } from "@drop/i18n";
 import { serverNowMs } from "@drop/core-ts";
@@ -19,7 +19,7 @@ import { useHomeOffset } from "../server-offset";
 import { merged } from "../../drops/drops-filter";
 import { pickSlides, type HeroSlide } from "./pick-slides";
 import { HeroPlaceholder } from "./placeholder";
-import { SlideContent } from "./slides";
+import { SlideContent, type Terms } from "./slides";
 import { useCarousel } from "./use-carousel";
 import { useOutsidePauses } from "./use-pauses";
 
@@ -62,19 +62,16 @@ function HeroData({ live, upcoming, kits, deps }: HeroProps) {
     winners: winners.data?.items,
     nowMs: now,
   });
-  return <HeroSlides slides={slides} maxSantim={terms.data?.maxSpendSantim ?? null} />;
+  return <HeroSlides slides={slides} terms={terms.data ?? null} />;
 }
 
 // A little room above and below: a big headline's glyphs reach past its line box, and the clip mustn't cut them.
 const VIEWPORT: CSSProperties = { overflow: "hidden", touchAction: "pan-y", paddingBlock: 6 };
+/** The board's slide: 338 px tall at 360 px, its content centred (F85). */
+const SLIDE: CSSProperties = { minHeight: 338 };
+const UNSEEN: CSSProperties = { ...SLIDE, visibility: "hidden" };
 
-export function HeroSlides({
-  slides,
-  maxSantim,
-}: {
-  slides: HeroSlide[];
-  maxSantim: number | null;
-}) {
+export function HeroSlides({ slides, terms }: { slides: HeroSlide[]; terms: Terms | null }) {
   const t = useT("home");
   const reduced = useReducedMotion();
   const [outsidePaused, watch] = useOutsidePauses();
@@ -119,10 +116,10 @@ export function HeroSlides({
                 aria-hidden={off || undefined}
                 inert={off}
                 className="flex flex-col justify-center px-page-x"
-                style={unseen ? { visibility: "hidden" } : undefined}
+                style={unseen ? UNSEEN : SLIDE}
               >
                 {/* The small loops only on the slide being read (not the copy or the slides off screen). */}
-                <SlideContent slide={slide} maxSantim={maxSantim} motion={!reduced && !off} />
+                <SlideContent slide={slide} terms={terms} motion={!reduced && !off} />
               </div>
             );
           })}

@@ -1,9 +1,9 @@
 "use client";
 
-// The hero's small loops (docs/drop-handoff-v3/FRONTEND.md §3.3; F78 plan D17): the live dots' blink, the 0:03 chip's
-// pulse, the poster phone's float and the kit picture's bob (F83), on transform and opacity only, with the Web Animations API: an inline <style> is
-// blocked by the CSP (`style-src 'self'`), and keyframes in the shared stylesheet would load on every route. None with
-// reduced motion.
+// The hero's small loops (docs/drop-handoff-v3/FRONTEND.md §3.3; F78 plan D17; F85 plan D8, named as the design's
+// classes): the live dots' blink, the 0:03 and LIVE chips' pulse, the poster phone's bob and the other pictures' float, on
+// transform and opacity only, with the Web Animations API: an inline <style> is blocked by the CSP (`style-src 'self'`),
+// and keyframes in the shared stylesheet would load on every route. None with reduced motion.
 import { useEffect, useRef } from "react";
 
 const FOREVER = { iterations: Infinity, easing: "ease-in-out" } as const;
@@ -19,8 +19,8 @@ const LOOPS = {
     frames: [{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }],
     options: { ...FOREVER, duration: 1000 },
   },
-  /** Up 6 px and −8° → −6°, 3.2 s. */
-  float: {
+  /** The poster phone: up 6 px and −8° → −6°, 3.2 s. */
+  bob: {
     frames: [
       { transform: "translateY(0) rotate(-8deg)" },
       { transform: "translateY(-6px) rotate(-6deg)" },
@@ -28,8 +28,8 @@ const LOOPS = {
     ],
     options: { ...FOREVER, duration: 3200 },
   },
-  /** The kit picture: up 6 px, 3.6 s (F83). */
-  bob: {
+  /** Every other picture: up 6 px, 3.6 s (its own tilt sits on an element inside). */
+  float: {
     frames: [
       { transform: "translateY(0)" },
       { transform: "translateY(-6px)" },
