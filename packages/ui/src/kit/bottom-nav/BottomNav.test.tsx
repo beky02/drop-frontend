@@ -11,21 +11,36 @@ const NAMES: Record<NavTab, string> = {
   me: "Me",
 };
 
-describe("BottomNav", () => {
+const dotOf = (link: HTMLElement) => link.querySelector("[data-live-dot]");
+
+describe("BottomNav (F88: board D, the Flat bar)", () => {
   it.each(Object.keys(NAMES) as NavTab[])(
-    'active="%s": aria-current="page" on that link only, an indigo tile (white icon and label) with the mint dot',
+    'active="%s": aria-current="page" on that link only, indigo at 800 with the mint line at its top; the others muted-strong at 600',
     (active) => {
       renderIntl(<BottomNav active={active} />);
       const current = screen.getByRole("link", { name: NAMES[active] });
       expect(current).toHaveAttribute("aria-current", "page");
-      expect(current).toHaveClass("bg-indigo", "text-white", "font-bold", "rounded-v2-card");
-      expect(current.querySelector("[data-indicator]")).toHaveClass("bg-mint");
+      expect(current).toHaveClass("text-indigo", "font-extrabold");
+      expect(current).not.toHaveClass("bg-indigo", "text-white", "text-muted-strong");
+      // The 34 × 3 px mint line, at the tab's top and centred on it, rounded at its bottom corners.
+      const line = current.querySelector("[data-indicator]");
+      expect(line).toHaveAttribute("aria-hidden", "true");
+      expect(line).toHaveClass(
+        "absolute",
+        "inset-x-0",
+        "top-0",
+        "mx-auto",
+        "w-8.5",
+        "h-0.75",
+        "rounded-b-xs",
+        "bg-mint",
+      );
       for (const [tab, name] of Object.entries(NAMES)) {
         if (tab === active) continue;
         const link = screen.getByRole("link", { name });
         expect(link).not.toHaveAttribute("aria-current");
-        expect(link).toHaveClass("text-text-3");
-        expect(link).not.toHaveClass("bg-indigo");
+        expect(link).toHaveClass("text-muted-strong", "font-semibold");
+        expect(link).not.toHaveClass("text-indigo", "font-extrabold");
         expect(link.querySelector("[data-indicator]")).toBeNull();
       }
       expect(
@@ -34,14 +49,13 @@ describe("BottomNav", () => {
     },
   );
 
-  it("the mint dot sits in the column above the icon, never over it; the other tabs keep its space empty", () => {
+  it("each tab is the bar's full 64 px, an icon (22 px) over its label 4 px apart, the line placed on the tab", () => {
     renderIntl(<BottomNav active="winners" />);
     for (const link of screen.getAllByRole("link")) {
-      const [space, glyph] = [...link.children];
-      expect(glyph!.tagName.toLowerCase()).toBe("svg");
-      expect(space).toHaveClass("size-1.5", "shrink-0");
-      expect(space).not.toHaveClass("absolute");
-      expect(link).not.toHaveClass("relative");
+      expect(link).toHaveClass("relative", "flex-col", "gap-s-1", "min-w-tap-min", "focus-ring");
+      expect(link.parentElement).toHaveClass("flex");
+      expect(link.querySelector("svg")).toHaveClass("size-5.5");
+      expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     }
   });
 
@@ -68,30 +82,72 @@ describe("BottomNav", () => {
       ["Winners", "/winners/"],
       ["Me", "/me/"],
     ]);
-    for (const link of links) {
-      expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-      // 50 px tiles (the boards'), over the 48 px minimum.
-      expect(link).toHaveClass("h-12.5", "min-w-tap-min", "focus-ring");
-    }
   });
 
-  it("a white pill floating 12 px off the sides and the bottom (over the safe area), 4 equal 64 px slots; the page's padding clears it", () => {
+  it("a white bar flush with the bottom, full width: 64 px of tabs, 12 px and the safe area under them, the line and soft shadow on top; the page's space is the bar plus a 12 px gap", () => {
     renderIntl(<BottomNav active="drops" />);
     const nav = screen.getByRole("navigation");
     expect(nav).toHaveClass(
       "fixed",
-      "inset-x-s-5",
-      "bottom-[calc(var(--s-5)+env(safe-area-inset-bottom))]",
+      "inset-x-0",
+      "bottom-0",
+      "bg-white",
+      "pb-[calc(var(--s-5)+env(safe-area-inset-bottom))]",
+      "shadow-[0_-1px_0_var(--c-line),0_-8px_24px_rgba(27,26,58,0.05)]",
     );
+    expect(nav).not.toHaveClass("rounded-lg", "shadow-sheet", "inset-x-s-5");
+    // Four equal slots in a row 420 px at most (05 §3's widest frame), 8 px in from the sides.
     expect(within(nav).getByRole("list")).toHaveClass(
       "grid",
       "grid-cols-4",
       "h-bottomnav-h",
-      "rounded-lg",
-      "bg-white",
-      "shadow-sheet",
+      "max-w-[420px]",
+      "mx-auto",
+      "px-s-3",
     );
-    expect(BOTTOM_NAV_SPACE).toMatch(/^pb-\[calc\(.+env\(safe-area-inset-bottom\)\)\]$/);
+    // The bar (--bottomnav-h + --s-5 + the safe area) and a --s-5 gap over it.
+    expect(BOTTOM_NAV_SPACE).toBe(
+      "pb-[calc(var(--bottomnav-h)+var(--s-5)*2+env(safe-area-inset-bottom))]",
+    );
+  });
+
+  it("the live dot: on Drops only, and only when `live`; 8 px red with a 2 px white ring at the icon's top right, hidden from screen readers", () => {
+    const { rerender } = renderIntl(<BottomNav active="home" />);
+    for (const link of screen.getAllByRole("link")) expect(dotOf(link)).toBeNull();
+    rerender(<BottomNav active="home" live />);
+    for (const link of screen.getAllByRole("link")) {
+      if (link.textContent === "Drops") continue;
+      expect(dotOf(link)).toBeNull();
+    }
+    const dot = dotOf(screen.getByRole("link", { name: "Drops" }));
+    expect(dot).toHaveAttribute("aria-hidden", "true");
+    expect(dot).toHaveClass(
+      "absolute",
+      "-right-0.75",
+      "-top-0.5",
+      "size-2",
+      "rounded-pill",
+      "bg-red",
+      "ring-2",
+      "ring-white",
+    );
+    // On the icon's box, beside the glyph.
+    expect(dot!.parentElement).toHaveClass("relative");
+    expect(dot!.parentElement!.querySelector("svg")).not.toBeNull();
+    // The link's name stays "Drops" (the dot says nothing to a screen reader).
+    expect(screen.getByRole("link", { name: "Drops" })).toBeInTheDocument();
+  });
+
+  it("the dot stays on Drops when Drops is the current tab", () => {
+    renderIntl(<BottomNav active="drops" live />);
+    expect(dotOf(screen.getByRole("link", { name: "Drops" }))).not.toBeNull();
+  });
+
+  it("the dot blinks only under motion-safe: no other animation class, so reduced motion keeps it still", () => {
+    renderIntl(<BottomNav active="home" live />);
+    const dot = dotOf(screen.getByRole("link", { name: "Drops" }))!;
+    const animations = [...dot.classList].filter((name) => name.includes("animate"));
+    expect(animations).toEqual(["motion-safe:animate-live-blink"]);
   });
 
   it("links come from the app (packages/ui never imports Next), and its hrefs override the defaults", () => {
@@ -115,11 +171,11 @@ describe("BottomNav", () => {
     expect(screen.getByRole("link", { name: "Me" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("speaks Amharic, labels at 13 px (Caption, never Micro)", () => {
+  it("speaks Amharic; labels are Micro, which Amharic sets at 13/20 (English 12/16, the floor nearest the board's 11)", () => {
     renderIntl(<BottomNav active="home" />, "am");
     expect(screen.getByRole("navigation", { name: "ዋና" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "መነሻ" })).toHaveAttribute("aria-current", "page");
-    for (const name of ["ጨረታዎች", "አሸናፊዎች", "እኔ"])
-      expect(screen.getByRole("link", { name })).toHaveClass("text-caption");
+    for (const name of ["መነሻ", "ጨረታዎች", "አሸናፊዎች", "እኔ"])
+      expect(screen.getByRole("link", { name })).toHaveClass("text-micro");
   });
 });
