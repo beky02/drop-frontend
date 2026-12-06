@@ -27,11 +27,11 @@ Updated 30 Nov 2026, main `e9f33a0` (30 Nov–1 Dec: F41, F39, F42, F12e, F12f, 
 Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
 is finished** (the owner, 29 Nov 2026).
 
-- **Next:** (5 Dec 2026) every branch through F74 is in local main (not pushed; origin 2599d823). The owner's V3 handoff
-  (`docs/drop-handoff-v3/`: the new Home and sign-in) is planned in [docs/v3/plan.md](../v3/plan.md): lane A
-  [F77](F77/spec.md) → [F78](F78/spec.md) → F80 (the signed-in top, after the owner's starter call); lane B [F79](F79/spec.md) →
-  [F76](F76/spec.md). Kits, polls, the card bell, launch mode, a guest's live clock and Telegram wait for drop-backend
-  ([F77/v3-map.md](F77/v3-map.md), Q0–Q8 sent to its PM).
+- **Next:** (6 Dec 2026) every branch through F76 is in local main (c5bf79d7; not pushed, origin 2599d823): V3's
+  [F77](F77/spec.md), [F78](F78/spec.md), [F79](F79/spec.md), [F80](F80/spec.md), [F83](F83/spec.md) and
+  [F84](F84/spec.md), then [F76](F76/spec.md) (which also fixed smoke step 23). Contract 0.13.42. The owner stopped after
+  F76 for the day. Next: lane A [F81](F81/spec.md), the vote (sync 0.13.43 + 0.13.44 first, the owner's yes); F82,
+  Telegram, after drop-backend's B35 and the owner's bot. A push needs a green full smoke on main, then the owner's OK.
 - **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
   the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
 - **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
@@ -520,7 +520,7 @@ Owner's notes:
 | [F12i](F12i/spec.md) | The fifth combined re-review: F72 (its first review), F71, F73, F62 (lane B; merged 9b385b38, 4 Dec 2026: no BLOCKER or MAJOR; one regression from F72 fixed, the English legal line back on one line; 18 MINORs to BACKLOG §4; final verify green) | — | F72, F71, F73, F62 | done |
 | [F75](F75/spec.md) | API calls at 10,000 players, part 1 (the live drop): no REST read per live event, none at the start, ≤ 1 jittered read at the close, an ended drop read once (the owner, 4 Dec: "what if we have 10k user"; tonight's client would send ~50,000 reads in the second a drop goes live; lane A; merged ba240ee0, 5 Dec 2026: final verify green on the second attempt (the first lost connection-room.spec under load, 38/38 alone), smoke 43 passed; `/drop` 289.55 kB, `/drop/live` 289.77 kB; review fixes, the list-row patch and the lazy move not re-reviewed) | — | F62 | done |
 | [F75b](F75b/spec.md) | API calls at 10,000 players, part 2 (around the drop): Home, the lists and navigation read each thing once; private reads only on an action, a return or a missing number; no ticket for an ended drop (lane B; merged 818127ab, 5 Dec 2026: final verify green, smoke 40 + 3 skipped; `/drop` 289.94 kB; review fixes not re-reviewed) | — | F62 | done |
-| [F76](F76/spec.md) | The socket's lifetime for 10,000 players: hold a hidden socket 5 min while a followed drop is live or about to start, keep it 60 s after the last screen leaves, check fast on return, full backoff when the server is the cause (from the 4 Dec architecture review; lane A after F75) | — | F75, F75b | todo |
+| [F76](F76/spec.md) | The socket's lifetime for 10,000 players: hold a hidden socket 5 min while a followed drop is live or about to start, keep it 60 s after the last screen leaves, check fast on return, full backoff when the server is the cause (from the 4 Dec architecture review; lane A after F75) | — | F75, F75b | done (merged c5bf79d7, 6 Dec 2026) |
 | [F74](F74/spec.md) | F12i's minors outside the live client: the session's restore and C2 bound, the release check's loopback spellings, the money tests, the wallet comment, test hygiene (lane B; merged a70074a5, 5 Dec 2026: final verify green on the retry, smoke 40 + 3 skipped; review fixes f29b491b not re-reviewed) | — | F12i | done |
 | [F77](F77/spec.md) | V3 Home, part 1: foundations, the Home's drop cards (short, row, live, small) with counters and states, the guest Home's body, Starting soon, the new winner cards (the owner's V3 handoff, 5 Dec 2026; lane A; `docs/v3/plan.md`) | V3 Guest home, Home (Next up outbid), Home · first visit | — | done (merged 518bc1f4, 5 Dec 2026) |
 | [F78](F78/spec.md) | V3 Home, part 2: the hero slides on the guest Home, picked on the client from today's reads (lane A after F77) | V3 Guest home (hero slides) | F77 | done (merged b4e40c77, 5 Dec 2026) |

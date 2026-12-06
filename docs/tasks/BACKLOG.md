@@ -474,7 +474,7 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
 ### From V3 (F77–F84, 5 Dec 2026)
-- [ ] **F76 (it owns the live smoke run): smoke step 23 is red on main 576c31ce.** The step is F49's live cards going
+- [x] **Fixed by F76 (39e3b5f1, merged c5bf79d7): smoke step 23 was red on main 576c31ce.** The step is F49's live cards going
   offline, `e2e/live-backend.smoke.ts:1692`.
   - What fails: on the signed-in Home, one `[data-digits]` keeps running with the socket cut. On main it went
     "0:27" → "0:25" in 2 s.
