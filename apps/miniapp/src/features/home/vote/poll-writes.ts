@@ -6,13 +6,12 @@ import {
   unwrap,
   writeIntoMe,
   type ApiClient,
+  type CurrentPollAnswer,
   type IdempotencyKey,
   type Schemas,
 } from "@drop/api";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Acting } from "../../../lib/acting-as";
-
-type CurrentPoll = { poll: Schemas["Poll"] | null };
 
 /** One mutation scope for the vote: one at a time, so a second tap never races the first. */
 export const POLL_VOTE_SCOPE = { id: "poll-vote" } as const;
@@ -42,14 +41,20 @@ export function postPollVote(
 /**
  * A vote's 201 written into the caches (the contract: no re-read of the poll or of `GET /me`): its `poll` over the
  * current poll (your own answer, the totals with your vote counted), and its `choice` into `Me.openPollChoice`
- * (`writeIntoMe`: `/me` keeps its age and marks). Only the voting identity's answer: the caller checks it.
+ * (`writeIntoMe`: `/me` keeps its age and marks). A read of the poll in flight is cancelled first, so a copy without
+ * your vote can't land over it; and the poll goes in only over that same poll (a read that brought another, or none,
+ * since stays: review Q3). Only the voting identity's answer: the caller checks it.
  */
-export function writePollVote(
+export async function writePollVote(
   queryClient: QueryClient,
   answer: { poll: Schemas["Poll"]; choice: Schemas["PollChoice"] },
 ) {
-  queryClient.setQueryData<CurrentPoll>(queryKeys.currentPoll, { poll: answer.poll });
-  return writeIntoMe(queryClient, (me) => ({ ...me, openPollChoice: answer.choice }));
+  await queryClient.cancelQueries({ queryKey: queryKeys.currentPoll, exact: true });
+  const shown = queryClient.getQueryData<CurrentPollAnswer>(queryKeys.currentPoll);
+  if (shown === undefined || shown.poll?.id === answer.poll.id) {
+    queryClient.setQueryData<CurrentPollAnswer>(queryKeys.currentPoll, { poll: answer.poll });
+  }
+  await writeIntoMe(queryClient, (me) => ({ ...me, openPollChoice: answer.choice }));
 }
 
 /**
@@ -58,7 +63,7 @@ export function writePollVote(
  * lifetime keeps the next read 30 s away; the next poll comes with it.
  */
 export function closePollInCache(queryClient: QueryClient, pollId: string) {
-  if (queryClient.getQueryData<CurrentPoll>(queryKeys.currentPoll)?.poll?.id === pollId) {
-    queryClient.setQueryData<CurrentPoll>(queryKeys.currentPoll, { poll: null });
+  if (queryClient.getQueryData<CurrentPollAnswer>(queryKeys.currentPoll)?.poll?.id === pollId) {
+    queryClient.setQueryData<CurrentPollAnswer>(queryKeys.currentPoll, { poll: null });
   }
 }

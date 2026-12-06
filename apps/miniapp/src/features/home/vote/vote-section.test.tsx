@@ -5,6 +5,7 @@ import { queryKeys, type Schemas } from "@drop/api";
 import { POLL_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { createMockTelebirr } from "@drop/telebirr/mock";
+import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -43,7 +44,12 @@ const asGuest = {
 };
 
 type Options = Parameters<typeof openScreen>[1];
-const open = (guest = false, options: Options = {}) =>
+/** The read without the app's query retries (two after a 5xx), so a test reaches its error state. */
+const noRetry = (client: QueryClient) =>
+  client.setQueryDefaults(queryKeys.currentPoll, { retry: false });
+const open = (guest: boolean | Options = false, options: Options = {}) =>
+  typeof guest === "object" ? openAs(false, guest) : openAs(guest, options);
+const openAs = (guest: boolean, options: Options) =>
   openScreen(
     (deps) => (
       // Home's provider: the guest's end day reads the server minute through it.
@@ -77,11 +83,12 @@ describe("the read (F81 scope 2)", () => {
     expect(section()).toBeNull();
   });
 
-  it("a failed read draws no section, and nothing else breaks", async () => {
+  it("a failed read draws no section", async () => {
     mock.use("currentPoll:INTERNAL", { retryAfterS: 1 });
-    await open();
-    await waitFor(() => expect(ops("GET /polls/current").length).toBeGreaterThan(0));
-    await waitFor(() => expect(ops("GET /polls/current").at(-1)?.status).toBe(503));
+    const { client } = await open({ prepare: noRetry });
+    // The read's own error state (no retry here), not a read still pending (review Q1).
+    await waitFor(() => expect(client.getQueryState(queryKeys.currentPoll)?.status).toBe("error"));
+    expect(ops("GET /polls/current").map((entry) => entry.status)).toEqual([503]);
     expect(section()).toBeNull();
   });
 
@@ -150,7 +157,7 @@ describe("signed in (FRONTEND §4 item 8)", () => {
 
   it("a vote locks every row until the 201 (the tapped one busy), then writes poll and choice with no re-read", async () => {
     const gate = holdRequests();
-    await open(false, { delay: gate.delay });
+    const { client } = await open(false, { delay: gate.delay });
     await screen.findByRole("region", { name: "You pick the next prize" });
     gate.hold(`/polls/${POLL_IDS.poll}/votes`);
     tap("iPhone 17");
@@ -161,6 +168,8 @@ describe("signed in (FRONTEND §4 item 8)", () => {
     // Nothing shows the vote before the server says so; a second tap sends nothing.
     expect(screen.queryByText(VOTED_IPHONE)).toBeNull();
     tap("Bajaj three-wheeler");
+    // Not even queued behind the first (a scoped second mutate would be in the cache at once: review Q5).
+    expect(client.getMutationCache().getAll()).toHaveLength(1);
     // Later requests to the path go at once: a second tap that got through would be sent after the first's answer.
     gate.unhold(`/polls/${POLL_IDS.poll}/votes`);
     gate.release();
@@ -170,7 +179,10 @@ describe("signed in (FRONTEND §4 item 8)", () => {
     const mine = card.querySelector('[aria-current="true"]')!;
     expect(mine).toHaveTextContent("iPhone 17");
     expect(within(card).queryAllByRole("button")).toEqual([]);
-    // The 201's totals (975 of 2,319): percents now, and the bars.
+    // The 201's totals (975 of 2,319) written over the poll: percents now, and the bars (review Q6).
+    expect(
+      client.getQueryData<{ poll: Schemas["Poll"] }>(queryKeys.currentPoll)?.poll.totalVotes,
+    ).toBe(2319);
     expect(card).toHaveTextContent("42%");
     expect(card.querySelectorAll("[data-bar]")).toHaveLength(3);
     expect(votes()).toHaveLength(1);
@@ -268,6 +280,29 @@ describe("signed in (FRONTEND §4 item 8)", () => {
     ).toBeInTheDocument();
     expect(votes().map((entry) => entry.status)).toEqual([409]);
     expect(ops("GET /me")).toHaveLength(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("403 FORBIDDEN (a suspended account): the usual inline error; it ended the action, so Try again is a new key (review Q7)", async () => {
+    mock.use("pollVote:FORBIDDEN", { once: true });
+    await open();
+    await screen.findByRole("region", { name: "You pick the next prize" });
+    tap("iPhone 17");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(VOTED_IPHONE)).toBeInTheDocument();
+    const [refused, accepted] = keys();
+    expect(accepted).not.toBe(refused);
+  });
+
+  it("a short 429 goes again once by itself after its Retry-After, with the same key; no error shown (review Q7)", async () => {
+    mock.use("pollVote:RATE_LIMITED", { once: true, retryAfterS: 1 });
+    await open();
+    await screen.findByRole("region", { name: "You pick the next prize" });
+    tap("iPhone 17");
+    expect(await screen.findByText(VOTED_IPHONE, undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(votes().map((entry) => entry.status)).toEqual([429, 201]);
+    expect(new Set(keys()).size).toBe(1);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

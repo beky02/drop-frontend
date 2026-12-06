@@ -60,6 +60,9 @@ Nothing needs the owner. Readings and assumptions:
 - **D12. The poll read is not a shared-moment read:** it runs on Home's mount past its 30 s lifetime and on the app's
   return rule, like the lists; no socket event, no read after a vote, a 409 (except D7) or a 410.
 
+- **D13. "Sign in to vote" is filled indigo, as the guest board draws it** (FRONTEND §1 says indigo isn't a big background
+  any more; the board wins for this one button: review D6).
+
 Files outside `owns:` (for the other lane's check):
 - `e2e/api-calls.spec.ts`: AC4's budgets: the cold Home (signed in 9 → 10, signed out 4 → 5) with `GET /polls/current:
   1`; the 40 s hidden return (+1: the poll's 30 s lifetime passed, as the app's return rule reads); the tabs' journey's

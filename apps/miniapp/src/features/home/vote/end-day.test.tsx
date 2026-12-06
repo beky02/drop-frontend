@@ -1,4 +1,6 @@
-// The phone's zone here is neither Addis nor UTC: a regression to the device's own calendar day fails on every machine.
+// The phone's zone here is neither Addis nor UTC — but set inside the file it reaches Intl only where vitest started with
+// another zone: on a machine set to Addis time the zone cases prove something only with `TZ=America/Los_Angeles` set when
+// vitest starts (review Q2; a runner setting, a follow-up).
 process.env.TZ = "America/Los_Angeles";
 
 import { I18nProvider, type Locale } from "@drop/i18n";

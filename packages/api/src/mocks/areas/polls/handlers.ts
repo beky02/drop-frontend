@@ -58,11 +58,15 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
           });
         }
         const poll = db().polls[pollId];
-        // A poll players never saw (unknown, or not opened yet) → 404; over (closed, or past its end) → 410, final.
-        if (!poll) return problemResponse(404, "NOT_FOUND");
-        if (db().closedPolls.includes(pollId) || Date.parse(poll.endsAt) <= now().getTime()) {
-          return problemResponse(410, "POLL_CLOSED");
+        // Over (closed, or past its end) → 410, final. A poll players never saw → 404: unknown, or neither over nor the
+        // current one (at most one poll is open at a time, so any other is one not opened yet; review C1).
+        const over =
+          poll !== undefined &&
+          (db().closedPolls.includes(pollId) || Date.parse(poll.endsAt) <= now().getTime());
+        if (!poll || (!over && db().currentPollId !== pollId)) {
+          return problemResponse(404, "NOT_FOUND");
         }
+        if (over) return problemResponse(410, "POLL_CLOSED");
         if (!poll.options.some((option) => option.id === optionId)) {
           return problemResponse(422, "VALIDATION", {
             detail: "That option isn't one of this poll's.",

@@ -53,6 +53,34 @@ describe("writePollVote: the 201 written into the caches, nothing read again", (
     expect(client.getQueryState(queryKeys.me)?.dataUpdatedAt).toBe(1_000);
   });
 
+  it("a 201 for one poll never goes over another the cache shows now, or over none (review Q3)", async () => {
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.currentPoll, { poll: poll("p2", 3) });
+    await writePollVote(client, { poll: poll("p1", 11), choice } as never);
+    expect(client.getQueryData(queryKeys.currentPoll)).toEqual({ poll: poll("p2", 3) });
+    client.setQueryData(queryKeys.currentPoll, { poll: null });
+    await writePollVote(client, { poll: poll("p1", 11), choice } as never);
+    expect(client.getQueryData(queryKeys.currentPoll)).toEqual({ poll: null });
+  });
+
+  it("a read of the poll in flight is cancelled: its copy without the vote never lands over the 201 (review Q3)", async () => {
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.currentPoll, { poll: poll("p1", 10) });
+    let release!: () => void;
+    const stale = client.fetchQuery({
+      queryKey: queryKeys.currentPoll,
+      staleTime: 0,
+      queryFn: () =>
+        new Promise<unknown>((resolve) => {
+          release = () => resolve({ poll: poll("p1", 10) });
+        }),
+    });
+    await writePollVote(client, { poll: poll("p1", 11), choice } as never);
+    release();
+    await stale.catch(() => undefined);
+    expect(client.getQueryData(queryKeys.currentPoll)).toEqual({ poll: poll("p1", 11) });
+  });
+
   it("keeps another write's stale mark on Me for its next reader; no Me yet stays none", async () => {
     const client = new QueryClient();
     await writePollVote(client, { poll: poll("p1", 11), choice } as never);

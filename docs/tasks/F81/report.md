@@ -14,8 +14,8 @@
 - **Tests outside `owns`:** `e2e/api-calls.spec.ts` (AC4 budgets), `e2e/live-backend.smoke.ts` (AC5 vote step).
 - **Risk:** the key rule (D8), the 410 hide (D6: a per-QueryClient set plus `{poll: null}`), the no-re-read write, the
   bundle (a lazy chunk).
-- **Decisions:** the owner's sync yes and literal copy (the PM's message); readings D1–D12 in plan.md, none needing the
-  owner; asks listed below.
+- **Decisions:** the owner's sync yes and literal copy (the PM's message); readings D1–D13 in plan.md, none needing the
+  owner; the owner asks are under Follow-ups.
 - **Not done:** admin polls, a socket for results, analytics, a poll title line.
 
 ## Self-review
@@ -54,6 +54,37 @@
 | 4 Home's request count ≤ main + 1 | met | `API-CALLS a-cold-home` 10 (main 9), `a-cold-home-signed-out` 5 (main 4): the poll read |
 | 5 `pnpm verify` green; the smoke votes on drop-backend | (below) | |
 
+## Review findings
+Verdicts: spec-verifier PASS, quality-reviewer PASS, design-match PASS, contract-keeper PASS (all on `0b4ee8ef`); no
+BLOCKER or MAJOR.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| C1 | contract-keeper | MINOR | the mock voted 201 on a known poll that wasn't current (not closed, before its end): 404 by the contract | fixed (handlers.ts; test "404 for a known poll that isn't the current one…", red without the fix) |
+| C2 | contract-keeper | MINOR | the mock checks a non-UUID `pollId` after the consent (the server: with the body and key, before it) | follow-up: the `before` hook has no path; no app path sends a non-UUID id |
+| S1 | spec-verifier | MINOR | README's F81 row still "todo" | rejected: lane mode, the PM owns README; the spec's frontmatter carries the status |
+| S2 | spec-verifier | MINOR | the brief's "asks listed below" had no list | fixed: Follow-ups list the owner asks |
+| S3 | spec-verifier | MINOR | the smoke step skips with no poll: a green run could hide AC5 | fixed by the record: the Smoke section names the step's own line (it ran, not skipped) |
+| D1 | design-match | MINOR | heading 20 px and sub-line 14 px; the boards 18 / 13 | fixed (`text-v2-title`, `text-caption`; screens) |
+| D2 | design-match | MINOR | "Sign in to vote" 14 px; the board 15 | fixed (`text-v2-body`; screens) |
+| D3 | design-match | MINOR | the chosen radio a ring; the board a solid indigo disc with a white dot | fixed (screens) |
+| D4 | design-match | MINOR | the tick centred on a two-line Amharic "You voted for" | fixed (`items-start`, a one-line box; screens) |
+| D5 | design-match | MINOR | no screenshots of the busy row or the inline error | follow-up (both states are covered by unit tests) |
+| D6 | design-match | MINOR | "Sign in to vote" filled indigo vs FRONTEND §1 | fixed in the plan: D13 (the board wins) |
+| Q1 | quality-reviewer | MINOR | "a failed read draws no section" asserted while the read was still retrying | fixed (no retry in the test, waits for the error state; red with an error card) |
+| Q2 | quality-reviewer | MINOR | end-day.test's in-file `TZ` doesn't reach Intl on this Mac | comment corrected; the runner setting is a follow-up |
+| Q3 | quality-reviewer | MINOR | the 201's poll write didn't cancel a read in flight, nor check it was the same poll | fixed (poll-writes.ts; two tests, each red without its half) |
+| Q4 | quality-reviewer | MINOR | `onSuccess` didn't wait for the cache writes (rows unlocked a microtask early) | fixed (returned, so TanStack awaits it); no test can see one awaited cancel (a microtask) |
+| Q5 | quality-reviewer | MINOR | a 100 ms sleep proved the second tap sent nothing | fixed (the mutation cache holds one mutation right after the second tap; red without the guard) |
+| Q6 | quality-reviewer | MINOR | the section test didn't prove the poll write | fixed (asserts `totalVotes` 2,319 in the cache; red without the write) |
+| Q7 | quality-reviewer | MINOR | no test for 403 FORBIDDEN, the short 429's resend, or the hand-over guard | fixed for FORBIDDEN and the 429 (each red when broken); the hand-over guard is a follow-up |
+| Q8 | quality-reviewer | MINOR | the poll answer typed by hand twice; the code sets untyped | fixed (`CurrentPollAnswer` from the contract, type only; sets built as `Set<ErrorCode>`) |
+| Q9 | quality-reviewer | MINOR | Try again's `aria-disabled` was dead code | fixed (removed) |
+
+Notes: the Amharic weekday comes from Intl ("እሑድ"; the handoff's sample spells it "እሁድ"). Before the first tick the end
+day uses the poll's end as now, so a poll ending over a week out could show its weekday for one tick (the shared ticker
+starts at once). No fix here was re-reviewed.
+
 ## Tests proven
 | test | what was broken |
 |---|---|
@@ -74,3 +105,35 @@
 Not provable: `vote-section.test.tsx` "403 CONSENT_REQUIRED…" guards the app-wide A1 path and the count; our
 `CONSENT_REQUIRED` entry in `ANSWERED_ELSEWHERE` is defensive (SessionGate replaces the page with A1 and mounts the
 section again, so neither its inline error nor its key can be seen).
+
+## What changed
+- Contract 0.13.44 synced in its own commit, with a `polls` mock area that plays the server's vote rules.
+- Both Homes show "You pick the next prize" from a token-less, 30 s read: a guest sees the percents and "Sign in to vote";
+  a signed-in player votes with one key per tap, locked until the server answers, and the 201 is written into the
+  caches; 401, 403, 409, 410/404 and the rest each have their place.
+- The vote is a lazy chunk that leaves every route's first load as it was (`/drop` 289.56 vs main's 289.68).
+- AC4's budgets: one more read on a cold Home (signed in and out); the smoke votes on drop-backend.
+
+## Deviations from the design
+- A guest's rows show no chosen row (the guest board copies the signed-in choice look; plan D2: a guest hasn't voted).
+- Signed in, before the vote: no bars or percents (FRONTEND §4 item 8 reads "after voting … bars show %"; D1).
+- `Poll.title` isn't drawn (no place on either board; D3).
+- "voting ends {day}": the long weekday within 6 Addis days, else the date (D5; the board's "Sunday" is one example).
+
+## Contract requests
+None: everything the vote needs is in 0.13.44.
+
+## Smoke
+Relevant (a contract sync and new API calls). (Result below.)
+
+## Follow-ups
+- Owner (through the PM): `voted`'s "results update live" has no socket behind it (results move with Home's 30 s read);
+  `voteSub`'s "Most votes drops next month" promises the next drop while a poll may run 90 days. Both ship as the
+  handoff wrote them.
+- `day-word.test.tsx` and `end-day.test.tsx` set `process.env.TZ` inside the file, which doesn't reach Intl on a Mac set
+  to Addis time: the zone cases prove nothing there unless `TZ` is set when vitest starts (a test-runner setting).
+- C2: the mock's `pollId` UUID check before the consent (needs the path in the `before` hook).
+- D5: screenshots of the busy row and the inline error.
+- Q7: a test of the hand-over guard (an answer after a hand-over writes nothing, opens no sheet).
+- Turbopack regroups every route's first-load chunks when a Home lazy chunk imports `card-parts` or the kit's / V1's
+  icon modules (+0.4–0.6 kB each, measured in F81): worth a note in the route-gate lessons for the next Home part.

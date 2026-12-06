@@ -12,6 +12,8 @@ import {
   newIdempotencyKey,
   queryKeys,
   resendAfterWait,
+  type CurrentPollAnswer,
+  type ErrorCode,
   type IdempotencyKey,
   type Schemas,
 } from "@drop/api";
@@ -46,7 +48,7 @@ export function useCurrentPoll({ api = appApi, session = appSession }: HomeDeps)
   const { settled } = useSettledSession(session);
   const client = useQueryClient();
   const select = useCallback(
-    (answer: { poll: Poll | null }) =>
+    (answer: CurrentPollAnswer) =>
       answer.poll && !closedIn(client).has(answer.poll.id) ? answer.poll : null,
     [client],
   );
@@ -54,7 +56,7 @@ export function useCurrentPoll({ api = appApi, session = appSession }: HomeDeps)
 }
 
 /** The answers that end the action without an inline error: each has its own place (plan D9, D6, D7). */
-const ANSWERED_ELSEWHERE: ReadonlySet<string> = new Set([
+const ANSWERED_ELSEWHERE: ReadonlySet<string> = new Set<ErrorCode>([
   "UNAUTHENTICATED",
   "CONSENT_REQUIRED",
   "ALREADY_VOTED",
@@ -66,7 +68,10 @@ const ANSWERED_ELSEWHERE: ReadonlySet<string> = new Set([
  * Answers that end the action (the next tap is a new one, with a new key). A 422, 429, 503 or no answer keeps the key
  * for Try again (the spec; the server stores no error, so a retry is decided again).
  */
-const ENDS_THE_ACTION: ReadonlySet<string> = new Set([...ANSWERED_ELSEWHERE, "FORBIDDEN"]);
+const ENDS_THE_ACTION: ReadonlySet<string> = new Set<string>([
+  ...ANSWERED_ELSEWHERE,
+  "FORBIDDEN" satisfies ErrorCode,
+]);
 
 type Variables = { key: IdempotencyKey; pollId: string; optionId: string; as: Acting };
 
@@ -90,7 +95,8 @@ export function useVote(poll: Poll, { api = appApi, session = appSession }: Home
     scope: POLL_VOTE_SCOPE,
     onSuccess: (answer, { as }) => {
       held.current = null;
-      if (as.current()) void writePollVote(client, answer);
+      // Awaited: the rows stay locked until both caches hold the answer (review Q4).
+      if (as.current()) return writePollVote(client, answer);
     },
     onError: (error, { pollId, as }) => {
       const code = error instanceof ApiError ? error.problem.code : null;

@@ -104,6 +104,13 @@ describe("POST /polls/{pollId}/votes (mock)", () => {
     expect((await vote(POLL_IDS.iphone, key, unknown)).response.status).toBe(422);
   });
 
+  it("404 for a known poll that isn't the current one, not closed and before its end: one players never saw (review C1)", async () => {
+    mock.db.currentPollId = null; // GET shows no poll, yet the sample poll is neither closed nor over
+    const { error, response } = await vote(POLL_IDS.iphone);
+    expect([response.status, error?.code]).toEqual([404, "NOT_FOUND"]);
+    expect(mock.db.pollVotes).toEqual({});
+  });
+
   it("403 CONSENT_REQUIRED without the current rules, before the key's replay; nothing counted", async () => {
     mock.db.me.consentVersion = null;
     const { error, response } = await vote(POLL_IDS.iphone);

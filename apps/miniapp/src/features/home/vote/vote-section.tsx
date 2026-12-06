@@ -31,10 +31,10 @@ function Dot({ chosen }: { chosen: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`relative flex size-5 shrink-0 items-center justify-center rounded-pill ${chosen ? "text-indigo" : "text-muted"}`}
+      className={`relative flex size-5 shrink-0 items-center justify-center rounded-pill ${chosen ? "bg-indigo text-indigo" : "text-muted"}`}
       style={{ boxShadow: "inset 0 0 0 2px currentColor" }}
     >
-      {chosen ? <span className="size-2 rounded-pill bg-indigo" /> : null}
+      {chosen ? <span className="size-2 rounded-pill bg-white" /> : null}
     </span>
   );
 }
@@ -111,10 +111,10 @@ function VoteCard({
           <BallotIcon />
         </span>
         <div className="min-w-0">
-          <h2 id={headingId} className="text-h3 text-text">
+          <h2 id={headingId} className="text-v2-title text-text">
             {t("voteT")}
           </h2>
-          <p className="mt-s-1 text-body-s text-text-3">{t("voteSub")}</p>
+          <p className="mt-s-1 text-caption text-text-3">{t("voteSub")}</p>
         </div>
       </div>
       {children}
@@ -139,7 +139,7 @@ function GuestVote({ poll }: { poll: Poll }) {
       </ul>
       <ShellLink
         href={signInHref()}
-        className="mt-s-5 inline-flex min-h-btn-h-2 w-full items-center justify-center rounded-box bg-indigo px-s-7 text-body-s font-bold text-white focus-ring active:bg-indigo-2"
+        className="mt-s-5 inline-flex min-h-btn-h-2 w-full items-center justify-center rounded-box bg-indigo px-s-7 text-v2-body font-bold text-white focus-ring active:bg-indigo-2"
       >
         {t("voteBtn")}
       </ShellLink>
@@ -177,8 +177,11 @@ function PlayerVote({ poll, deps }: { poll: Poll; deps: HomeDeps }) {
             );
           })}
         </ul>
-        <p className="mt-s-5 flex items-center gap-s-2 text-caption font-semibold text-green-text">
-          <TickIcon />
+        <p className="mt-s-5 flex items-start gap-s-2 text-caption font-semibold text-green-text">
+          {/* One text line tall, so the tick sits on the first line when the Amharic line wraps. */}
+          <span className="flex h-5 items-center">
+            <TickIcon />
+          </span>
           {t("voted", { label: chosen.label })}
         </p>
       </VoteCard>
@@ -215,7 +218,6 @@ function PlayerVote({ poll, deps }: { poll: Poll; deps: HomeDeps }) {
           <button
             type="button"
             onClick={retry}
-            aria-disabled={locked || undefined}
             className="min-h-tap-min min-w-tap-min shrink-0 rounded-sm px-s-3 text-body-s font-semibold text-link focus-ring active:bg-line-soft"
           >
             {common("tryAgain")}

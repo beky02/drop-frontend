@@ -4,6 +4,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "../client";
 import { unwrap } from "../problem";
+import type { paths } from "../schema";
 import type { QueryPart } from "./keys";
 
 const keys = {
@@ -16,6 +17,10 @@ const keys = {
  * event); a vote's answer is written over it, never read again.
  */
 export const POLL_STALE_MS = 30_000;
+
+/** `GET /polls/current`'s answer, `{poll}` (null when none is current): the type a cache write under its key takes. */
+export type CurrentPollAnswer =
+  paths["/polls/current"]["get"]["responses"][200]["content"]["application/json"];
 
 /** `polls`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). The poll is public: totals only. */
 export const pollsPart = {
