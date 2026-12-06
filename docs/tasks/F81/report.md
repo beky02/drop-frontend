@@ -47,7 +47,7 @@
 | `pnpm check` after merging main (F85) | FAIL outside F81, twice, both in `@drop/live` under load (load average 21, then 16): first `client-lifetime.test.ts` "1013 (and 1012)…" timed out at 5 s (as in run 1 above), then `client-log.test.ts` "a ticket we stopped waiting for: TIMEOUT…" logged no TIMEOUT. The other 29 tasks were green. Re-ran only that step: `pnpm --filter @drop/live test` 296/296, and the two files 3 × 33/33. F81 touches `packages/live` only in `ws-types.ts`'s generated header | `pnpm check` |
 | smoke (sign-up, log-in, vote) | PASS on run 3 (Smoke section) | `pnpm smoke --grep …` |
 | final `pnpm verify`, run 1 (`6e469b39`) | FAIL, F81's own: 54 of the live project's 106 red. Every route draws Home, whose `GET /polls/current` went to localhost:8000 (the running drop-backend's CORS refused origin 21890) and failed `live-build.spec.ts`'s console check: the plain boot, the deploy CSP's and the Vercel config's. Check, build and size were green (sizes as below); the mock and dev projects didn't run. Fixed in `f97df07a`: the spec answers the read with `{poll: null}`, as it answers `/drops`, `/winners` and `/config`; `playwright test --project=live` 106/106 on that build | `pnpm verify` |
-| final `pnpm verify`, run 2 | (below) | `pnpm verify` |
+| final `pnpm verify`, run 2 (`f97df07a`, under `final-verify.lock`, AC power) | PASS in 11 min 40 s, no retries or flakes. Check 30/30 tasks; build; size: `/` 288.51, `/drop` 289.57, `/drop/live` 288.61, `/me` 287.02, `/drop/wait` 287.28 (all under 290); live 106/106; static 1078/1078 (10.3 min); dev 2/2; the turbo cache pruned to 2.9 GB | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -56,7 +56,7 @@
 | 2 unit tests, red first | met | `vote-section.test.tsx` (19), `poll-writes.test.ts` (4), `end-day.test.tsx` (2), `queries/polls.test.ts`, mocks `polls/handlers.test.ts` (9); "Tests proven" below |
 | 3 screens en + am, `checkScreen()` | met | `e2e/screenshots/home-vote-{guest,before,after,none}-{en,am}.png`, `e2e/home-vote.spec.ts` 9/9 |
 | 4 Home's request count ≤ main + 1 | met | `API-CALLS a-cold-home` 10 (main 9), `a-cold-home-signed-out` 5 (main 4): the poll read |
-| 5 `pnpm verify` green; the smoke votes on drop-backend | smoke met; verify (below) | smoke run 3, 3/3: `F81 vote: Game zone kit in poll 01a24ace-… (2 votes now); the replay the stored 201, another key 409` (Smoke section) |
+| 5 `pnpm verify` green; the smoke votes on drop-backend | met | final `pnpm verify` run 2 green (gate table); the smoke run 3, 3/3: `F81 vote: Game zone kit in poll 01a24ace-… (2 votes now); the replay the stored 201, another key 409` (Smoke section) |
 
 ## Review findings
 Verdicts: spec-verifier PASS, quality-reviewer PASS, design-match PASS, contract-keeper PASS (all on `0b4ee8ef`); no
