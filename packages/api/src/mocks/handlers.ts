@@ -2,7 +2,7 @@
 // params, query and body, and every `response(status).json(body)` are checked against the contract at compile
 // time; contract.test.ts checks the answers again at runtime. The mock plays the server, but is not the engine:
 // it decides only what a contract field or description implies (plan.md, decision 6); limits, breaks, late
-// bids and flags come from scenarios. Each area's handlers are in mocks/areas/<area>/handlers.ts, all 13 listed.
+// bids and flags come from scenarios. Each area's handlers are in mocks/areas/<area>/handlers.ts, all 14 listed.
 import type { HttpHandler } from "msw";
 import * as auth from "./areas/auth/handlers";
 import * as awards from "./areas/awards/handlers";
@@ -15,6 +15,7 @@ import { createHandlerKit } from "./areas/kit";
 import * as live from "./areas/live/handlers";
 import * as me from "./areas/me/handlers";
 import * as notifications from "./areas/notifications/handlers";
+import * as polls from "./areas/polls/handlers";
 import * as publicReads from "./areas/public/handlers";
 import * as support from "./areas/support/handlers";
 import * as wallet from "./areas/wallet/handlers";
@@ -38,5 +39,6 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
     ...build(config.createHandlers, kit),
     ...build(winners.createHandlers, kit),
     ...build(notifications.createHandlers, kit),
+    ...build(polls.createHandlers, kit),
   };
 }

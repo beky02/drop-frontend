@@ -43,7 +43,8 @@ const SCENARIOS: Partial<Record<State, string>> = {
 async function settled(page: Page, locale: Locale, guest = false) {
   await expect(
     guest
-      ? page.getByRole("link", { name: MESSAGES[locale].home.signIn })
+      ? // Exact: F81's "Sign in to vote" is a link too.
+        page.getByRole("link", { name: MESSAGES[locale].home.signIn, exact: true })
       : page.getByRole("link", { name: new RegExp(`^${MESSAGES[locale].common.nav.wallet} ETB`) }),
   ).toBeVisible();
   await page.waitForFunction(() =>

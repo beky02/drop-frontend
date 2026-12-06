@@ -13,6 +13,7 @@ import * as join from "./areas/join/operations";
 import * as live from "./areas/live/operations";
 import * as me from "./areas/me/operations";
 import * as notifications from "./areas/notifications/operations";
+import * as polls from "./areas/polls/operations";
 import * as publicReads from "./areas/public/operations";
 import * as support from "./areas/support/operations";
 import * as wallet from "./areas/wallet/operations";
@@ -76,7 +77,7 @@ type OperationTable = {
 /** An area's rows (mocks/areas/<area>/operations.ts): each one's error statuses still checked exactly. */
 export type AreaOperations = Partial<OperationTable>;
 
-// Every area's rows, all 13 listed (mocks/areas/index.ts), so a task edits its own area's operations.ts only. Where
+// Every area's rows, all 14 listed (mocks/areas/index.ts), so a task edits its own area's operations.ts only. Where
 // the contract lists the codes (join and bid 409s), they are copied from its description. Where it declares a bare
 // Problem, the code is the one its name implies (contract request 002) — any other code on those answers is
 // undocumented.
@@ -94,6 +95,7 @@ export const OPERATIONS = {
   ...config.OPERATIONS,
   ...winners.OPERATIONS,
   ...notifications.OPERATIONS,
+  ...polls.OPERATIONS,
 } as const satisfies OperationTable;
 
 export const USER_OPERATIONS = Object.keys(OPERATIONS) as UserOperation[];

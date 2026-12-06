@@ -1,7 +1,7 @@
 // The mock server's state: one per createMockApi(), never module-level, so parallel tests (and the browser)
 // each get their own. Plain objects, so a test — or Playwright through `window.__dropMocks` — can read and
 // change any of it directly. Every area adds its sample data (fixtures.ts), its state and its counters
-// (mocks/areas/<area>/store.ts), all 13 listed; each area's helpers are re-exported here.
+// (mocks/areas/<area>/store.ts), all 14 listed; each area's helpers are re-exported here.
 import * as auth from "./areas/auth/store";
 import * as awards from "./areas/awards/store";
 import * as bids from "./areas/bids/store";
@@ -12,6 +12,7 @@ import * as join from "./areas/join/store";
 import * as live from "./areas/live/store";
 import * as me from "./areas/me/store";
 import * as notifications from "./areas/notifications/store";
+import * as polls from "./areas/polls/store";
 import * as publicReads from "./areas/public/store";
 import * as support from "./areas/support/store";
 import * as wallet from "./areas/wallet/store";
@@ -74,6 +75,7 @@ export function createMockDb(now: Date) {
     ...build(config.createStore, fixtures),
     ...build(winners.createStore, fixtures),
     ...build(notifications.createStore, fixtures),
+    ...build(polls.createStore, fixtures),
     /** Sequence numbers for the ids the mock hands out: each area's createCounters() (mocks/areas/<area>/store.ts). */
     counters: {
       ...build(auth.createCounters, fixtures),
@@ -89,6 +91,7 @@ export function createMockDb(now: Date) {
       ...build(config.createCounters, fixtures),
       ...build(winners.createCounters, fixtures),
       ...build(notifications.createCounters, fixtures),
+      ...build(polls.createCounters, fixtures),
     },
     idempotency: {} as Record<string, StoredAnswer>,
   };

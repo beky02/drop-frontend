@@ -6,6 +6,7 @@ import { DAY } from "../sample";
 import { consentRequiredOf } from "./fixtures";
 import { handleReason, heldByAnother } from "../auth/store";
 import { unreadCount } from "../notifications/store";
+import { openPollChoiceOf } from "../polls/store";
 import { hideChecklist, myDropsPage, otherHandles, pendingClaimOf, renameLocked } from "./store";
 import type { OPERATIONS } from "./operations";
 
@@ -86,6 +87,8 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
           unreadNotifications: unreadCount(db()),
           // 0.13.26 (B22d): the claim not ended, from the claims; the next rename, never in the past (now = allowed).
           pendingClaim: pendingClaimOf(db()),
+          // 0.13.44 (B34b): your vote in the poll shown now, else null (not voted, none current, or it ended).
+          openPollChoice: openPollChoiceOf(db(), now()),
           handleChangeableAt:
             Date.parse(db().me.handleChangeableAt) > now().getTime()
               ? db().me.handleChangeableAt

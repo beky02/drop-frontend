@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.42) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.44) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -738,7 +738,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Profile, limits, today's spend, preferences, break status, your stats, Home's Get started */
+        /** Profile, limits, today's spend, preferences, break status, your stats, Home's Get started, your poll vote */
         get: {
             parameters: {
                 query?: never;
@@ -2643,6 +2643,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/polls/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The current poll, "You pick the next prize" (B34a)
+         * @description Public (an Authorization header is ignored, even one that doesn't verify; send this read without it). The poll that is open now, or `poll: null` (always a 200): a poll is current while staff have opened it and the server's clock is from its `opensAt` until before its `endsAt`, so it isn't shown before it opens and no longer shown from its end (no job: the server's clock decides). At most one poll is open at a time. Its options come in the poll's order with their votes and `percent`; the shares add to exactly 100 when there are votes (the largest remainder: ties to the larger count, then the earlier option), all 0 with none. Only totals: no answer says who voted for what. Without an Authorization header the answer is shared and may be up to 30 s old (see the `Cache-Control` rule: the totals, a poll's opening, its end and an admin's close; a copy may still show a poll for up to 30 s after its `endsAt` or a close: the vote decides by the server's clock). With an Authorization header the answer is the same, never shared. Per-process caps of reads in flight (the read the server can share, with no Authorization header and no query, has its own) and a time limit on the read: over either, 503 at once, nothing changed. No rate limit at the ingress (as `GET /drops`: the Home reads it on every open). No socket event: read it with the Home's lists. Vote with `POST /polls/{pollId}/votes` (B34b); your own choice is `Me.openPollChoice`, never here.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The current poll, or null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            poll: components["schemas"]["Poll"] | null;
+                        };
+                    };
+                };
+                503: components["responses"]["Busy"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/polls/{pollId}/votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pollId: components["parameters"]["PollId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vote in the current poll, once (B34b)
+         * @description One vote per player per poll, never changed: pick one option of the poll `GET /polls/current` shows (its `Poll.id` in the path, a `PollOption.id` in the body). The order of the checks: the session (401, or 403 for a suspended or closed account), then the body and the Idempotency-Key header (422), then the consent (403), then the rate limit (429, the `/me/*` writes' bucket, one per user). Then, with the key held: a retry with the key of a 201 gets that stored 201 first (even after the poll's end); then, in this order, a poll that is unknown or that players never saw (not opened yet, set aside without being opened, or still open and before its `opensAt`) is 404; a poll staff closed, or one past its `endsAt` by the server's clock, is 410, whatever a shared copy of `GET /polls/current` still shows (the vote decides; it is final: a poll never reopens); an option that isn't one of this poll's is 422; a second vote in the poll with another key is 409 and your first choice stands. After the end a repeated vote is 410, not 409. **201** `{poll, choice}`: the poll as `GET /polls/current` shows it with your vote counted (write it over your copy: no need to read again; it is your own answer, never shared; a shared copy you read next may be up to 30 s older, its totals a vote or more behind), and your choice (write it into your `Me.openPollChoice`). **Private:** only you ever see your choice (this answer and your own `GET /me`); everyone sees the totals. A retry with the same Idempotency-Key returns the stored 201 (its totals as they were then); the same key with another option or on another poll is 422; an error is never stored, so a retry decides again. 503 + `Retry-After` when a request with this key is still in progress or the server is briefly busy (also a slow read of the totals after the vote): nothing changed, retry with the same key.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    pollId: components["parameters"]["PollId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description A `PollOption.id` of this poll
+                         */
+                        optionId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Your vote is in */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            poll: components["schemas"]["Poll"];
+                            choice: components["schemas"]["PollChoice"];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description NOT_FOUND: no such poll, or one players never saw (not opened yet, set aside without being opened, or still open and before its `opensAt`). Nothing was stored. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description ALREADY_VOTED: you already voted in this poll (with another Idempotency-Key). Your first choice stands and nothing was stored: show it (`Me.openPollChoice`; read `GET /me` if your copy is null or for another poll). */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description POLL_CLOSED: the poll is over, closed by staff or past its `endsAt` by the server's clock, and final for this poll (it never reopens). Nothing was stored. Hide its section now, even while a shared copy of `GET /polls/current` still shows it (up to 30 s); the next poll comes with the Home's lists. */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (an option that isn't one of this poll's, a body that isn't exact, a `pollId` that isn't a UUID, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["KeyBusy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/share/{code}": {
         parameters: {
             query?: never;
@@ -3552,6 +3692,266 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/polls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The polls and their results (B34a)
+         * @description Roles ADMIN, OPS. The 20 newest polls, newest first, each with its totals per option (`votes`, `percent`) and its status by the server's clock (an open poll past its `endsAt` reads CLOSED). Totals only: never who voted for what.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Polls */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPoll"][];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not read polls) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make a poll (B34a), a DRAFT until it is opened
+         * @description Roles ADMIN, OPS; one admin; audited (`poll.created`: the number of options, `opensAt` and `endsAt`; no text, not even the title or a label). 2–6 options with distinct labels (ignoring case, spacing and look-alike forms: compared after Unicode NFKC, case folding and runs of blanks as one), in the order users see them. The title and the labels follow a product name's rules (`POST /admin/products`: one line, no blanks at either end, a letter or a digit, no phone numbers, long digit runs, emails, links, contact handles or control characters) and are one language, like product names. `opensAt` comes before `endsAt`, at most 90 days before it, and `endsAt` is after the server's clock (→ 422, `errors[].loc` `[body, endsAt]`); times are kept to the millisecond. A poll is never changed: its title, options and times stay as made (a mistake: make a new poll, and close the DRAFT). A retry with the same Idempotency-Key returns the stored response.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminPollCreate"];
+                };
+            };
+            responses: {
+                /** @description Created (DRAFT). A retry with the same Idempotency-Key returns this stored response. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPoll"];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not make polls) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (a body that isn't exact or breaks `AdminPollCreate`, a text with personal data, repeated labels, the times, or the Idempotency-Key rules; `errors[].loc` names the field) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["KeyBusy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/polls/{pollId}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a DRAFT poll (B34a)
+         * @description Roles ADMIN, OPS; one admin; audited (`poll.opened`). No body. A DRAFT whose `endsAt` is still ahead by the server's clock becomes OPEN (`openedAt` is the server's clock). It is shown and votable from its `opensAt` (open it ahead of time if you like) until its `endsAt`. Refused (409 `INVALID_STATE`, nothing changed) if it isn't a DRAFT, if its `endsAt` has passed, or while another poll is open: at most one at a time. An open poll past its `endsAt` doesn't count: this request closes it first (audited `poll.closed`, `ended` true). A retry with the same Idempotency-Key returns the stored response.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    pollId: components["parameters"]["PollId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Opened. A retry with the same Idempotency-Key returns this stored response. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPoll"];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not open polls) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such poll) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (not a DRAFT, past its `endsAt`, or another poll is open) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (the Idempotency-Key rules, or a `pollId` that isn't a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["KeyBusy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/polls/{pollId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a poll (B34a)
+         * @description Roles ADMIN, OPS; one admin; audited (`poll.closed`: when, the total votes, the status it had). No body. An open poll closes now (early), or at its `endsAt` if that has passed (`closedAt` is the earlier of the server's clock and `endsAt`); a DRAFT is set aside (never shown). Votes are kept: the results stay readable in `GET /admin/polls`. A CLOSED poll → 409 `INVALID_STATE`. A shared copy of `GET /polls/current` may show the poll for up to 30 s more (the vote decides by the server's clock). A retry with the same Idempotency-Key returns the stored response.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    pollId: components["parameters"]["PollId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Closed. A retry with the same Idempotency-Key returns this stored response. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPoll"];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not close polls) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such poll) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (already closed; an open poll past its `endsAt`, which `GET /admin/polls` shows as CLOSED, still closes: 200) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (the Idempotency-Key rules, or a `pollId` that isn't a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["KeyBusy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/claims": {
         parameters: {
             query?: never;
@@ -4347,7 +4747,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "FLAG_OFF" | "NOT_LIVE" | "TOO_LATE" | "NOT_REGISTERED" | "ALREADY_LEADING" | "NO_BIDS_LEFT" | "INSUFFICIENT_FUNDS" | "LIMIT_REACHED_DAILY" | "LIMIT_REACHED_MONTHLY" | "ON_BREAK" | "EXCLUDED" | "FEE_CHANGED" | "JOIN_CLOSED" | "ALREADY_JOINED" | "CANNOT_LEAVE_PAID" | "BALANCE_CAP" | "TOPUP_CLOSED_FINAL_PHASE" | "LADDER_INVALID" | "NEEDS_APPROVAL" | "CONSENT_REQUIRED" | "AGE_RESTRICTED" | "INVALID_STATE" | "INTERNAL" | "CHANNEL_UNAVAILABLE" | "OTP_LOCKED" | "INVALID_CODE" | "CODE_EXPIRED" | "SIGNUP_TOKEN_INVALID" | "HANDLE_TAKEN" | "HANDLE_INVALID" | "HANDLE_CHANGE_TOO_SOON" | "HANDLE_LOCKED_LIVE" | "ENTRY_FEE_ACK_REQUIRED" | "NAME_REQUIRED" | "NAME_LOCKED";
+        ErrorCode: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "FLAG_OFF" | "NOT_LIVE" | "TOO_LATE" | "NOT_REGISTERED" | "ALREADY_LEADING" | "NO_BIDS_LEFT" | "INSUFFICIENT_FUNDS" | "LIMIT_REACHED_DAILY" | "LIMIT_REACHED_MONTHLY" | "ON_BREAK" | "EXCLUDED" | "FEE_CHANGED" | "JOIN_CLOSED" | "ALREADY_JOINED" | "CANNOT_LEAVE_PAID" | "BALANCE_CAP" | "TOPUP_CLOSED_FINAL_PHASE" | "LADDER_INVALID" | "NEEDS_APPROVAL" | "CONSENT_REQUIRED" | "AGE_RESTRICTED" | "INVALID_STATE" | "INTERNAL" | "CHANNEL_UNAVAILABLE" | "OTP_LOCKED" | "INVALID_CODE" | "CODE_EXPIRED" | "SIGNUP_TOKEN_INVALID" | "HANDLE_TAKEN" | "HANDLE_INVALID" | "HANDLE_CHANGE_TOO_SOON" | "HANDLE_LOCKED_LIVE" | "ENTRY_FEE_ACK_REQUIRED" | "NAME_REQUIRED" | "NAME_LOCKED" | "ALREADY_VOTED" | "POLL_CLOSED";
         Problem: {
             /** @example https://drop.et/problems/too-late */
             type: string;
@@ -4491,6 +4891,8 @@ export interface components {
                 /** @description = preferences.homeChecklistHidden */
                 checklistHidden: boolean;
             };
+            /** @description Your vote in the poll `GET /polls/current` shows now (B34b, 0.13.44): opened by staff, from its `opensAt` until before its `endsAt` by the server's clock. Null when you haven't voted in it, or when no poll is current (none open, or it ended or was closed). Only ever in your own `GET /me`. Draw the vote section from `GET /polls/current` and your choice from here: a shared copy of that read may show a poll up to 30 s after it ended while this is already null (a vote then answers 410). After a vote, write the vote answer's `choice` here: no need to read `GET /me` again. Show it only when its `pollId` is the shown `Poll.id`; otherwise (a copy from an earlier poll in the same session) treat it as not voted. */
+            openPollChoice: components["schemas"]["PollChoice"] | null;
             /** @description One prize whose claim hasn't ended, or null when every one is DELIVERED or FORFEITED (or you have none). The oldest (by when you won it) of those waiting on you (UNCLAIMED: confirm your details; UNREACHABLE: we couldn't reach you, ask for a call back; both are forfeited at `claimDeadline`) comes first; with none waiting on you, the oldest of those waiting on DROP (DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED, the delivery). One claim only: with several prizes, My drops' `claimStatus` shows each. Show it by `status`, as `GET /awards/{dropId}` does. An UNCLAIMED or UNREACHABLE one past its `claimDeadline` stays here, with that status, until the server forfeits it (a job that runs every minute). The claim's status only: the claim's own fields (name, contact phone, slot) are on `GET /awards/{dropId}`. */
             pendingClaim: {
                 /** Format: uuid */
@@ -5497,6 +5899,87 @@ export interface components {
              */
             deliveryStatus: "DELIVERED" | null;
         };
+        /** @description The current poll as everyone sees it (B34a, 0.13.43; `GET /polls/current`). Totals only: never who voted for what. `title` and the labels are one language (English by default), like product names. */
+        Poll: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * Format: date-time
+             * @description Voting ends at this time by the server's clock (show the day it ends)
+             */
+            endsAt: string;
+            totalVotes: number;
+            /** @description In the poll's order (show them in this order) */
+            options: components["schemas"]["PollOption"][];
+        };
+        /** @description Your own vote (B34b, 0.13.44): the option you picked in a poll. Only ever sent to you (the vote's 201 and your own `GET /me`, `Me.openPollChoice`); no other answer says who voted for what. */
+        PollChoice: {
+            /** Format: uuid */
+            pollId: string;
+            /**
+             * Format: uuid
+             * @description A `PollOption.id` of that poll
+             */
+            optionId: string;
+        };
+        PollOption: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            votes: number;
+            /** @description This option's share of `totalVotes` in whole percent: the options add to exactly 100 when there are votes (the largest remainder; ties to the larger count, then the earlier option), all 0 with none */
+            percent: number;
+        };
+        /** @description A poll (B34a). The text rules are `POST /admin/polls`' (a product name's): they are in its description, not this schema. */
+        AdminPollCreate: {
+            /** @example December's prize */
+            title: string;
+            /**
+             * Format: date-time
+             * @description Shown and votable from this time, once opened (it may be in the past)
+             */
+            opensAt: string;
+            /**
+             * Format: date-time
+             * @description Voting ends at this time; after the server's clock, after `opensAt` and at most 90 days after it
+             */
+            endsAt: string;
+            /** @description In the order users see them; distinct labels (ignoring case, spacing and look-alike forms: compared after Unicode NFKC, case folding and runs of blanks as one) */
+            options: {
+                /** @example Galaxy A17 128 GB */
+                label: string;
+            }[];
+        };
+        /** @description A poll as admins see it (B34a): the public `Poll`'s members, its status by the server's clock and its times. Totals only. */
+        AdminPoll: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * @description DRAFT until opened; OPEN once opened (shown from `opensAt`); CLOSED once closed, or from `endsAt` on by the server's clock
+             * @enum {string}
+             */
+            status: "DRAFT" | "OPEN" | "CLOSED";
+            /** Format: date-time */
+            opensAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /**
+             * Format: date-time
+             * @description When it was opened (null for a DRAFT, and for a DRAFT that was closed)
+             */
+            openedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When it closed (the earlier of the close and `endsAt`); `endsAt` for an open poll past its end; null before
+             */
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            totalVotes: number;
+            options: components["schemas"]["PollOption"][];
+        };
     };
     responses: {
         /** @description Error */
@@ -5610,6 +6093,7 @@ export interface components {
     parameters: {
         UserId: string;
         DropId: string;
+        PollId: string;
         /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
         ReportMonth: string;
         IdempotencyKey: string;

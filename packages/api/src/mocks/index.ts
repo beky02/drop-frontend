@@ -122,7 +122,13 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
   };
 }
 
-export { FIXTURE_IDS, OWN_PHONE, PLACEHOLDER_IMAGE_BASE, placeholderImageSvg } from "./fixtures";
+export {
+  FIXTURE_IDS,
+  OWN_PHONE,
+  PLACEHOLDER_IMAGE_BASE,
+  POLL_IDS,
+  placeholderImageSvg,
+} from "./fixtures";
 /** The mock's one right login code (F33). */
 export { MOCK_OTP_CODE } from "./areas/auth/store";
 /** A fixture drop's public code, as the mock store gives it (F41: tests link by code). */

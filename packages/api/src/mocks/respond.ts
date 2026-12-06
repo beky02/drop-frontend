@@ -94,6 +94,8 @@ export const WRITES: ReadonlySet<UserOperation> = new Set<WriteOperation>([
   "PATCH /me/handle",
   "POST /me/notifications/read",
   "PUT /awards/{dropId}/photo-consent",
+  // 0.13.44 (B34b)
+  "POST /polls/{pollId}/votes",
 ]);
 
 /** A request with a session: any bearer token will do (the mock doesn't enforce auth; contract request 001). */

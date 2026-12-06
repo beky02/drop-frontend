@@ -134,16 +134,15 @@ export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
 export const PREFERENCES_SCOPE = { id: "me-preferences" } as const;
 
 /**
- * A preferences `PATCH`'s answer is the saved preferences (the contract): written into `/me`'s cache in place of reading
- * `/me` again (F57b, the owner's "use those numbers"), with `onboarding.checklistHidden`, which the contract defines as
- * `preferences.homeChecklistHidden` (review C1). Only those change: the rest of `/me` keeps its age, and a mark another
- * write left on it stays (a join's or a close's for its next reader), as does a read another write started, which is
- * started again after the cancel that keeps an older answer from landing over this one (review M2/Q1). Only the tapping
- * identity's answer: the caller checks that it is still the one on screen (a hand-over removed its cache).
+ * A write's answer put into `/me`'s cache in place of reading `/me` again (F57b, the owner's "use those numbers"): only
+ * what `update` changes; the rest of `/me` keeps its age, and a mark another write left on it stays (a join's or a
+ * close's for its next reader), as does a read another write started, which is started again after the cancel that
+ * keeps an older answer from landing over this one (review M2/Q1). Only the acting identity's answer: the caller checks
+ * that it is still the one on screen (a hand-over removed its cache). No `/me` yet: nothing is written.
  */
-export async function writeSavedPreferences(
+export async function writeIntoMe(
   queryClient: QueryClient,
-  preferences: components["schemas"]["Preferences"],
+  update: (me: components["schemas"]["Me"]) => components["schemas"]["Me"],
 ) {
   const before = queryClient.getQueryState(keys.me);
   const marked = before?.isInvalidated ?? false;
@@ -152,12 +151,7 @@ export async function writeSavedPreferences(
   const held = queryClient.getQueryState(keys.me);
   queryClient.setQueryData<components["schemas"]["Me"]>(
     keys.me,
-    (me) =>
-      me && {
-        ...me,
-        preferences,
-        onboarding: { ...me.onboarding, checklistHidden: preferences.homeChecklistHidden },
-      },
+    (me) => me && update(me),
     held?.dataUpdatedAt ? { updatedAt: held.dataUpdatedAt } : undefined,
   );
   if (marked || reading) {
@@ -167,6 +161,22 @@ export async function writeSavedPreferences(
       refetchType: reading ? "active" : "none",
     });
   }
+}
+
+/**
+ * A preferences `PATCH`'s answer is the saved preferences (the contract): written into `/me` (`writeIntoMe`), with
+ * `onboarding.checklistHidden`, which the contract defines as `preferences.homeChecklistHidden` (review C1). Only those
+ * change.
+ */
+export function writeSavedPreferences(
+  queryClient: QueryClient,
+  preferences: components["schemas"]["Preferences"],
+) {
+  return writeIntoMe(queryClient, (me) => ({
+    ...me,
+    preferences,
+    onboarding: { ...me.onboarding, checklistHidden: preferences.homeChecklistHidden },
+  }));
 }
 
 /**

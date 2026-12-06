@@ -111,5 +111,12 @@
   },
   "launch": {
     "livePill": "{drops, plural, one {# drop live now} other {# drops live now}}"
-  }
+  },
+  "voteT": "You pick the next prize",
+  "voteSub": "Most votes drops next month. One vote each.",
+  "voteBtn": "Sign in to vote",
+  "voteFoot": "{count, plural, one {# vote} other {# votes}} so far · voting ends {day}",
+  "voteNow": "Tap a prize to vote · {count, plural, one {# vote} other {# votes}} so far",
+  "voted": "You voted for {label} · results update live",
+  "votePct": "{percent, number}%"
 }

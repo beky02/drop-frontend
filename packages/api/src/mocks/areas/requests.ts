@@ -1,4 +1,4 @@
-// The request each operation's default answer is checked with in contract.test.ts: every area's REQUESTS, all 13
+// The request each operation's default answer is checked with in contract.test.ts: every area's REQUESTS, all 14
 // listed, so a task adds its rows in its own area's requests.ts.
 import type { UserOperation } from "../operations";
 import * as auth from "./auth/requests";
@@ -10,6 +10,7 @@ import * as join from "./join/requests";
 import * as live from "./live/requests";
 import * as me from "./me/requests";
 import * as notifications from "./notifications/requests";
+import * as polls from "./polls/requests";
 import * as publicReads from "./public/requests";
 import type { Send } from "./request-kit";
 import * as support from "./support/requests";
@@ -30,4 +31,5 @@ export const REQUESTS: Record<UserOperation, Send> = {
   ...config.REQUESTS,
   ...winners.REQUESTS,
   ...notifications.REQUESTS,
+  ...polls.REQUESTS,
 };

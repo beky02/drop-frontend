@@ -1241,6 +1241,70 @@ test("F47b: a fresh account on drop-backend (0.13.29) — GET /me's stats 0/0/0 
   await expect(meTile(page, 0, icuOther(MESSAGES.en.me.sWins))).toBeVisible();
   console.log("A fresh account: stats 0/0/0, Get started on Home, Me's tiles 0 and 0");
 });
+
+// F81 (0.13.43–0.13.44, B34): the current poll, shared and token-less; the fresh account votes on Home through the app
+// (the row's tap sends its key), the 201's choice on screen; a replay of the tap's key is the stored 201, another key
+// 409 ALREADY_VOTED; GET /me's openPollChoice says the same. It needs a poll opened through the admin API (POST
+// /admin/polls, then /open): without one the step says so and is skipped.
+test("F81: the vote on drop-backend — the current poll token-less (s-maxage 30); a tap on Home sends the vote with its key, the 201's choice on screen; a replay is the stored 201, another key 409, /me's openPollChoice", async ({
+  page,
+  request,
+}) => {
+  expect(run.accessToken, "the sign-up step didn't run").toBeTruthy();
+  const current = await request.get(`${API}/polls/current`);
+  expect(current.status(), "drop-backend must serve 0.13.43's GET /polls/current (B34a)").toBe(200);
+  expect(current.headers()["cache-control"]).toContain("s-maxage=30");
+  const { poll } = (await current.json()) as { poll: Schemas["Poll"] | null };
+  test.skip(
+    poll === null,
+    "no poll open on drop-backend: open one through the admin API (POST /admin/polls, then POST /admin/polls/{id}/open)",
+  );
+  const target = poll!.options[0]!;
+  await signedIn(page);
+  const read = page.waitForRequest(
+    (r) => r.method() === "GET" && r.url() === `${API}/polls/current`,
+  );
+  await page.goto("/");
+  // The app's own read goes without the token (the contract: the shared copy).
+  expect((await read).headers().authorization).toBeUndefined();
+  const vote = page.getByRole("region", { name: MESSAGES.en.home.voteT });
+  await expect(vote).toBeVisible({ timeout: 15_000 });
+  // Before the vote: "Tap a prize to vote · N votes so far", no percents.
+  await expect(vote).toContainText(MESSAGES.en.home.voteNow.split(" · ")[0]!);
+  const url = `${API}/polls/${poll!.id}/votes`;
+  const sent = page.waitForRequest((r) => r.method() === "POST" && r.url() === url);
+  await vote.getByRole("button").nth(0).click();
+  const voted = await (await sent).response();
+  expect(voted?.status(), await voted?.text()).toBe(201);
+  const key = (await sent).headers()["idempotency-key"]!;
+  expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  // Chromium doesn't always show Playwright a fetch's body (as the join's steps found): checked when it does; the 201's
+  // choice is the server's word for the option sent either way.
+  const body = { optionId: target.id };
+  if ((await sent).postData() !== null) expect((await sent).postDataJSON()).toEqual(body);
+  const answer = (await voted!.json()) as { poll: Schemas["Poll"]; choice: Schemas["PollChoice"] };
+  expect(answer.choice).toEqual({ pollId: poll!.id, optionId: target.id });
+  await expect(vote).toContainText(MESSAGES.en.home.voted.replace("{label}", target.label));
+  await expect(vote.getByRole("button")).toHaveCount(0);
+  // The same key and body: the stored 201 (its totals as they were then). Another key: 409, the first choice stands.
+  const replay = await request.post(url, {
+    headers: { ...auth(), "Idempotency-Key": key },
+    data: body,
+  });
+  expect(replay.status(), await replay.text()).toBe(201);
+  expect(await replay.json()).toEqual(answer);
+  const again = await request.post(url, {
+    headers: { ...auth(), "Idempotency-Key": randomUUID() },
+    data: { optionId: poll!.options[1]!.id },
+  });
+  expect(again.status(), await again.text()).toBe(409);
+  expect((await again.json()).code).toBe("ALREADY_VOTED");
+  const me = (await (await request.get(`${API}/me`, { headers: auth() })).json()) as Schemas["Me"];
+  expect(me.openPollChoice).toEqual(answer.choice);
+  console.log(
+    `F81 vote: ${target.label} in poll ${poll!.id} (${answer.poll.totalVotes} votes now); the replay the stored 201, another key 409`,
+  );
+});
 // F63 (the owner's "Stay signed in"): the account's refresh token is kept on the phone, so a new page in the same
 // browser is signed in after one silent refresh, with no SMS code. Its rotated tokens are the run's from here on (the
 // one it sent is spent: drop-backend allows no reuse).

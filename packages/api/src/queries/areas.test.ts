@@ -1,4 +1,4 @@
-// The queries by area (F22b): 13 files, one per area of F22a's path rule, each holding only its own reads and keys,
+// The queries by area (F22b): 14 files, one per area of F22a's path rule, each holding only its own reads and keys,
 // all of them composed and re-exported, so a task adding a query edits its area's files only. Each area's own test
 // (`<area>.test.ts`, through test-kit.ts) checks that its reads go to paths of the area.
 import { existsSync, readdirSync } from "node:fs";
@@ -18,6 +18,7 @@ import { isUserScopedKey, queryKeys, type QueryPart } from "./keys";
 import * as live from "./live";
 import * as me from "./me";
 import * as notifications from "./notifications";
+import * as polls from "./polls";
 import * as publicReads from "./public";
 import * as support from "./support";
 import * as wallet from "./wallet";
@@ -41,6 +42,7 @@ const MODULES: Record<Area, Record<string, unknown>> = {
   config,
   winners,
   notifications,
+  polls,
 };
 
 /** The files in queries/ that are not an area's. */
@@ -49,7 +51,7 @@ const SHARED = ["index", "keys", "test-kit"];
 const partOf = (area: string) => MODULES[area as Area][`${area}Part`] as QueryPart;
 
 describe("queries by area (F22b)", () => {
-  it("the 13 areas each have a file, and there is no other", () => {
+  it("the 14 areas each have a file, and there is no other", () => {
     const files = readdirSync(DIR)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
       .map((file) => file.slice(0, -".ts".length))
