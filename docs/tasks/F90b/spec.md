@@ -1,7 +1,7 @@
 ---
 id: F90b
 title: "V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides"
-status: blocked # B36 merged into drop-backend's local main 7 Dec (90177a2, 0.13.45); waits for F90's merge and the owner's OK to sync
+status: blocked # B36 merged into drop-backend's local main 7 Dec (90177a2, 0.13.45); the owner's OK to sync given 7 Dec ("Yes, sync it"); waits for F90's merge
 lane: A
 depends_on: [F90]
 frames: ["Mix · drop, upcoming (signed in)", "Mix · business kit, upcoming (signed in)"]
@@ -35,7 +35,8 @@ F90 hides the blocks 0.13.44 has no data for. B36 adds them to the contract in 0
 - DropDetail `joinedLastHour`.
 
 ## Scope
-1. **Sync 0.13.45.** Its own commit, `contracts: sync 0.13.45`, with the owner's OK. Mark request 027 `synced`.
+1. **Sync 0.13.45.** Its own commit, `contracts: sync 0.13.45`. The owner's OK was given on 7 Dec 2026: "Yes, sync it".
+   Mark request 027 `synced`.
 2. **The blocks, as the board:**
    - "About the prize": the description, with its line breaks kept, as text.
    - The 4 key-fact tiles.
