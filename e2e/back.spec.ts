@@ -75,7 +75,16 @@ test.describe("Back goes where you came from (F40)", () => {
   }
 
   test("Detail → Live room → Back → Detail; Detail → Help → Back → Detail", async ({ page }) => {
+    // Without a Telegram chat link Detail keeps its support row, whose Help link this follows (F90 plan D5): the mock's
+    // placeholder link would show the Telegram card instead, held until it's cleared.
+    const held = await holdRequests(page, "/config");
     await page.goto(`/drop/?code=${codeOf(LIVE)}`);
+    await held.held();
+    await page.waitForFunction(() => window.__dropMocks?.ready === true);
+    await page.evaluate(() => {
+      window.__dropMocks!.db.config.support.chatUrl = null;
+    });
+    await held.release();
     await at(page, "/drop/");
     await go(page, "/drop/live/", "/drop/live/");
     await back(page);

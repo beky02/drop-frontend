@@ -1,5 +1,18 @@
 # F90 report — the owner's MIX drop and business-kit pages
 
+## What changed
+- /drop is drawn as the owner's two MIX boards (drop and business kit, upcoming, signed in) on contract 0.13.44's data:
+  photo stage with thumbnails, start chip, name block with the code chip, the when card's four boxes, the floating bar
+  with the price on Join and "then bids from" under it; every block 0.13.44 lacks is hidden (F90b fills it after B36).
+- Below the fold, in a lazy chunk: the cost card with the balance line, the kit's items and worth, About, How to win on
+  the drop's own numbers, Fair play, the share row (+ Facebook), Coming up next, and the Telegram help card.
+- Today's states and join logic are unchanged (the join sheet, low, joined, live join, closed, paused, ended, moved,
+  sign-in); the countdowns run on core-ts and the shared ticker with the pong's offset.
+- /drop stays under the gate (289.62 kB, no limit raised) by moving the lower blocks, the cost card and two sheets into
+  lazy chunks with their own copy (`dropMore`).
+- After the review: six board colours as `packages/ui` tokens; Share and See prices wait for their chunk; the owner's
+  placeholder support link in the mock `/config`.
+
 ## Review brief
 - **First screen** (`features/drop/detail-stage.tsx`, `detail-facts.tsx`, `detail-bar.tsx`, `detail-icons.tsx`,
   `drop-detail.tsx`): the 300 px photo stage (https photos only, thumbnails from 2, n/N), the start chip, the name block
@@ -14,7 +27,7 @@
   first load.
 - **Copy**: `dropDetail` (first screen) and a new `dropMore` namespace carried by the lazy chunk; Amharic copied from the
   board by script; money lines in `docs/v2/money-copy.md` §14 as the owner's board.
-- **Risk**: the 290 kB gate (/drop **289.44**, main 289.95), the clock (boxes and chip through core-ts with the pong
+- **Risk**: the 290 kB gate (/drop **289.44** at review, 289.62 after the fixes; main 289.95), the clock (boxes and chip through core-ts with the pong
   offset), money copy (all from the board), the new `GET /drops` on a cold Detail (Home's cache, no shared-moment read).
 - **Not done (F90b, request 027 / B36):** description, key facts, highlights, kit row note/value/picture, Start your
   business, joined in the last hour. USED/REFURBISHED labels wait for the owner's words. The bell stays hidden.

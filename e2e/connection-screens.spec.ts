@@ -187,7 +187,7 @@ async function openLiveDetail(
     { id: galaxy, setup: "live", socket: "lobby" },
   );
   const live = fakeLive(request, scopeFor(testInfo));
-  const clock = page.getByTestId("stage").getByRole("timer");
+  const clock = page.getByTestId("when").getByRole("timer"); // the lobby's clock is in the when card (F90)
   await expect(clock.locator("[data-digits]")).toBeVisible();
   return { live, clock };
 }
