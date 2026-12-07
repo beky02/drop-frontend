@@ -139,5 +139,8 @@ syncs it (`pnpm contract:sync`, with the owner's OK) and fills the blocks in.
 - **Language: "One language".** The admin writes each field once, like `name` and `items`. An additive `am` object
   can come later.
 - **B36's place: "B36 prize content first",** before Telegram sign-in (B35).
-- **The help card:** the owner will give the support Telegram link, which goes in drop-backend's `SUPPORT_CHAT_URL`
+- **The help card, later the same day:** "use dummy support telegram link for now". The placeholder is
+  `https://t.me/drop_support_placeholder`, in our mock `/config` (F90) and in drop-backend's `SUPPORT_CHAT_URL` (local
+  and staging). **Swap it for DROP's real support link before real users.**
+- **The help card, first answer:** the owner will give the support Telegram link, which goes in drop-backend's `SUPPORT_CHAT_URL`
   (a Render setting). The card stays hidden while `config.support.chatUrl` is null.
