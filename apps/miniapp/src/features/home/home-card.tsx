@@ -87,7 +87,7 @@ const startRemaining = (startAt: string, now: number, offsetMs: number | null) =
   remainingTo({ deadlineMs: Date.parse(startAt), clientNowMs: now, serverOffsetMs: offsetMs ?? 0 });
 
 /** Whether the counter has reached `startAt` (only asked for a signed-in, upcoming card: `watch`). */
-function useStartReached(startAt: string, watch: boolean): boolean {
+export function useStartReached(startAt: string, watch: boolean): boolean {
   const offset = useHomeOffset();
   return useNowSelect(
     TICK_MS,
@@ -96,7 +96,7 @@ function useStartReached(startAt: string, watch: boolean): boolean {
 }
 
 /** The counter on the one ticker, its own leaf: only it re-renders each tick, not the card (review Q3). */
-function StartCounter({ startAt }: { startAt: string }) {
+export function StartCounter({ startAt }: { startAt: string }) {
   const offset = useHomeOffset();
   const now = useNow();
   return <CounterBoxes remainingMs={now === null ? null : startRemaining(startAt, now, offset)} />;
@@ -211,23 +211,26 @@ function DayTag({ startAt }: { startAt: string }) {
   );
 }
 
-function LiveCard({
-  drop,
-  shape,
-  guest,
-  priority,
-  listSettled,
-}: CardProps & { priority: boolean; listSettled: boolean }) {
-  const home = useT("home");
-  const card = useT("dropCard");
-  const when = useWhen(drop);
-  const shows = useShowsCount();
+/**
+ * A followed card's live state (Home's live card and the Drops tab's big cards, F92): its slot, the socket's view and
+ * clock, whether it ended (an end seen once is kept: a drop never un-ends, F75b), whether it runs by the server's word
+ * (the row's status, or the socket's: never the clock), whether its result is coming (LIVE past its deadline before
+ * `closed`), the drop as its button reads it (the socket's status and `joinOpen`, newer than the row's), and its count.
+ */
+export function useLiveCard(
+  drop: Drop,
+  listSettled: boolean,
+  { follow = true, lifecycleOnly = false }: { follow?: boolean; lifecycleOnly?: boolean } = {},
+) {
   const endedInCache = useEndedInCache(drop.id);
-  // An end seen once (the socket's event or ended status, or the drop's own cache) is kept: a drop never un-ends, and
-  // the card stays gone (F75b, as V2's card).
   const [endSeen, setEndSeen] = useState(false);
   const ended = endedInCache || endSeen;
-  const { ref, live, followed } = useFollowedDrop(drop.id, { listSettled, ended });
+  const { ref, live, followed } = useFollowedDrop(drop.id, {
+    listSettled,
+    ended,
+    follow,
+    lifecycleOnly,
+  });
   const endNow =
     endedInCache || live.end !== null || (live.status !== null && isEndedStatus(live.status));
   if (endNow && !endSeen) setEndSeen(true);
@@ -239,13 +242,11 @@ function LiveCard({
   }, [endSeen, queryClient]);
   const clock = useCardClock(drop.id, live, followed);
   // The button follows the socket's status once it speaks (a card that turned live at 0 included); the list's before.
-  const action = useAction(
+  const actionDrop =
     live.status === null
       ? drop
       : // The socket's status and whether joining is open (a pause closes it), newer than the row's (review L3).
-        { ...drop, status: live.status, joinOpen: live.lobby?.joinOpen ?? drop.joinOpen },
-    guest,
-  );
+        { ...drop, status: live.status, joinOpen: live.lobby?.joinOpen ?? drop.joinOpen };
   // Running by the server's word: the row's status, or the socket's for a card that reached its start (never the clock).
   const running = isRunning(drop) || (live.status !== null && isRunning({ status: live.status }));
   // LIVE past its deadline, before `closed`: the result is coming (the contract's DropStatus), no button. A deadline the
@@ -256,6 +257,26 @@ function LiveCard({
   const [seenPassed, setSeenPassed] = useState<string | null>(null);
   if (passedLive !== null && passedLive !== seenPassed) setSeenPassed(passedLive);
   const resultComing = running && (passedLive !== null || seenPassed === deadline);
+  const count = live.lobby?.registeredCount ?? drop.registeredCount;
+  return { ref, live, followed, clock, ended, running, resultComing, actionDrop, count };
+}
+
+function LiveCard({
+  drop,
+  shape,
+  guest,
+  priority,
+  listSettled,
+}: CardProps & { priority: boolean; listSettled: boolean }) {
+  const home = useT("home");
+  const card = useT("dropCard");
+  const when = useWhen(drop);
+  const shows = useShowsCount();
+  const { ref, clock, ended, running, resultComing, actionDrop, count } = useLiveCard(
+    drop,
+    listSettled,
+  );
+  const action = useAction(actionDrop, guest);
   if (ended) return null;
   const state = !running
     ? "starting"
@@ -265,7 +286,6 @@ function LiveCard({
         ? "live-joined"
         : "live";
   const pill = <StatusPill kind={running ? "live" : "upcoming"} />;
-  const count = live.lobby?.registeredCount ?? drop.registeredCount;
   // "1,284 bidding · Live now" once it runs; before the server says so, the upcoming line ("2,140 players · Today, …").
   // Launch mode (F83 D4) hides a small count, judged as the drop runs or hasn't started yet.
   const players = shows(count, running ? "LIVE" : "SCHEDULED") ? (
@@ -330,7 +350,7 @@ function LiveCard({
 }
 
 /** The short upcoming card's white bar: "Starts in" right next to the 3 boxes (FRONTEND §5.1). */
-function StartsBar({ counter }: { counter: ReactNode }) {
+export function StartsBar({ counter }: { counter: ReactNode }) {
   const card = useT("dropCard");
   return (
     <div className="flex items-center gap-s-4 rounded-v2-card bg-white px-s-5 py-s-3 shadow-float">
@@ -341,7 +361,7 @@ function StartsBar({ counter }: { counter: ReactNode }) {
 }
 
 /** The short live card's white bar: "Live clock", the time, the phase chip (FRONTEND §5.1). */
-function LiveBar({
+export function LiveBar({
   time,
   phase,
   stale,
@@ -367,7 +387,7 @@ function LiveBar({
 }
 
 /** "Drop ended · result coming" (V2's `home.mEnded`), in place of the button. */
-function EndedLine() {
+export function EndedLine() {
   const home = useT("home");
   return (
     <p className="mt-s-5 rounded-box bg-paper px-s-5 py-s-4 text-center text-body-s font-bold text-text-2">

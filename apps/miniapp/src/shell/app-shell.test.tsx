@@ -92,7 +92,6 @@ describe("tabFor", () => {
 describe("AppShell (F24b)", () => {
   it.each([
     ["/", "Home"],
-    ["/drops/", "Drops"],
     ["/winners/", "Winners"],
     ["/me/", "Me"],
   ])("%s: one AppHeader and the BottomNav, its own tab current", async (path, tab) => {
@@ -102,6 +101,19 @@ describe("AppShell (F24b)", () => {
     const current = within(nav()[0]!).getByRole("link", { current: "page" });
     expect(current).toHaveAccessibleName(tab);
     expect(screen.getByText("the page")).toBeInTheDocument();
+  });
+
+  it("/drops/: no AppHeader (the page draws its own, F92 plan D1), the BottomNav with Drops current", async () => {
+    for (const bridge of [undefined, createTelebirrBridge(undefined)]) {
+      const { view } = await open("/drops/", bridge ? { bridge } : {});
+      expect(header()).toHaveLength(0);
+      expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+      expect(within(nav()[0]!).getByRole("link", { current: "page" })).toHaveAccessibleName(
+        "Drops",
+      );
+      expect(screen.getByText("the page")).toBeInTheDocument();
+      view.unmount();
+    }
   });
 
   it("Home shows the DROP wordmark; Drops, Winners and Me their title as the page's h1", async () => {
@@ -124,7 +136,7 @@ describe("AppShell (F24b)", () => {
   });
 
   it("signed in: the bell to the notifications and the chip with the balance, both from the server", async () => {
-    await open("/drops/");
+    await open("/winners/");
     const chip = await screen.findByRole("link", { name: "Wallet ETB 85" });
     expect(chip).toHaveAttribute("href", "/me/wallet/");
     // The mock's `/me` counts its inbox's unread notices (F32a: the sample's outbid and prize).
@@ -143,8 +155,8 @@ describe("AppShell (F24b)", () => {
   });
 
   it("signed out (a browser outside telebirr): the wordmark or title alone, no bell, no chip", async () => {
-    await open("/drops/", { bridge: createTelebirrBridge(undefined) });
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Drops");
+    await open("/winners/", { bridge: createTelebirrBridge(undefined) });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Winners");
     expect(screen.queryByRole("link", { name: /^Notifications/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /^Wallet/ })).toBeNull();
   });
@@ -320,7 +332,7 @@ describe("AppShell (F24b)", () => {
 
   it("a failed wallet read: the masked chip, still leading to the wallet (its screen shows the error)", async () => {
     mock.use("wallet:NETWORK");
-    const { sent } = await open("/drops/", {
+    const { sent } = await open("/winners/", {
       prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
     });
     await waitFor(() => expect(sent.some((request) => request.path === "/wallet")).toBe(true));
@@ -394,10 +406,11 @@ describe("AppShell (F24b)", () => {
   });
 
   it("signed out on another tab keeps today's header and the nav; signed in on Home, the nav and no guest chip", async () => {
-    const drops = await open("/drops/", { bridge: createTelebirrBridge(undefined) });
+    const winners = await open("/winners/", { bridge: createTelebirrBridge(undefined) });
     expect(nav()).toHaveLength(1);
+    expect(header()).toHaveLength(1);
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
-    drops.view.unmount();
+    winners.view.unmount();
     await open("/");
     expect(nav()).toHaveLength(1);
     expect(header()).toHaveLength(1);
@@ -499,14 +512,14 @@ describe("AppShell (F24b)", () => {
   });
 
   it("a placeholder under a titled tab leaves its own h1 out: one h1 a page", async () => {
-    where.path = "/drops/";
+    where.path = "/winners/";
     await openScreen((deps) => (
       <AppShell {...deps}>
-        <RoutePlaceholder path="/drops" />
+        <RoutePlaceholder path="/winners" />
       </AppShell>
     ));
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Drops");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Winners");
   });
 
   it("speaks Amharic", async () => {

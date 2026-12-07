@@ -79,7 +79,9 @@ scope brief (8 Dec). design-spec §2 corrections that apply: §2.2 (48 px target
 - **D15 Postponed.** A moved drop's card says `dropCard.moved` / `movedOpen` (the owner, 27 Nov) in place of its time on
   a big card, and under the tile's prize; the smoke's postpone step reads it.
 - **Assumptions:** live kits use the same live card (with the kit tag and items line); a LIVE drop past its deadline
-  shows "Drop ended · result coming" with no button (Home's rule); the per-day heading is the long weekday + date.
+  shows "Drop ended · result coming" with no button (Home's rule); the per-day heading is the day word (Tomorrow, Sat…:
+  Home's `useDayWord`) with that day's count; the Today caption in am is the Ethiopian date alone (the board), in en both
+  (`dateSub` + `dateBoth`, as `useAddisDate`'s days).
 
 ## Design
 - **Reads → hooks:** `dropsQuery` live/upcoming with `useSelectJoined` (F64's "joined" from `/me/drops`, `useJoined`,
@@ -127,6 +129,13 @@ scope brief (8 Dec). design-spec §2 corrections that apply: §2.2 (48 px target
 - `apps/miniapp/src/lib/page-messages.ts` — **outside owns**: `/drops`' namespaces (only the `home` keys read).
 - `apps/miniapp/src/shell/app-shell.tsx` + `app-shell.test.tsx` — **outside owns**: no shell header on `/drops` (D1).
 - `docs/v2/money-copy.md` — **outside owns**: §15, the board's trust line (D8).
+- `apps/miniapp/src/features/home/home-card.tsx` — **outside owns**: Home's live-card state moved into an exported
+  `useLiveCard` hook (no behaviour change), and `StartsBar`, `LiveBar`, `EndedLine`, `StartCounter`, `useStartReached`
+  exported, so the Drops big card shares them instead of a copy.
+- `apps/miniapp/src/features/drops/live-clock.tsx` — `useFollowedDrop` takes `follow` (guests: no slot) and
+  `lifecycleOnly` (a Today card's SCHEDULED drop, `FollowOptions.lifecycleOnly`: no snapshot wait).
+- `packages/i18n/src/messages/wallet/{en,am}.json` — **outside owns**: the dead V1 key `wallet.today` ("Spent today")
+  removed; it passed the key check only through V2's Drops filter's `"today"` literal, which F92 deletes.
 - `e2e/drops.spec.ts` — rewritten: every state, en/am, guest, AC5, AC6 (fake live `started`).
 - `e2e/api-calls.spec.ts` — the Drops tab's journeys (AC7).
 - `e2e/live-backend.smoke.ts` — the Drops tab's steps (F52 and the postpone step's card lookup).

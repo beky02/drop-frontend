@@ -1,19 +1,22 @@
 "use client";
 
-// The Drops tab's end card (the board's V2Drops §9): "New drops every Monday", to Me (where drop alerts are turned
-// on). Dashed, a round bell, a chevron: built here (the kit's RowLink can't draw it).
+// The Drops tab's end card (the owner kept it, 7 Dec 2026; the Version B board): "New drops every Monday", dashed, a
+// mint round bell, a chevron. To Me (where drop alerts are turned on) with a session; a guest has no Me, so it opens the
+// sign-in sheet over this page (F92 plan D9).
 import { useT } from "@drop/i18n";
 import { BellIcon, ChevronRightIcon } from "@drop/ui";
+import type { ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
+import { openSignIn } from "../auth/sign-in-url";
 
-export function EndCard() {
+const BOX =
+  "mt-s-8 flex w-full items-center gap-s-5 rounded-v2-btn border-[1.5px] border-dashed border-line-strong p-s-6 text-left text-text focus-ring";
+
+export function EndCard({ guest }: { guest: boolean }) {
   const t = useT("drops");
-  return (
-    <ShellLink
-      href="/me/"
-      className="mt-s-8 flex items-center gap-s-5 rounded-v2-btn border-[1.5px] border-dashed border-line-strong p-s-6 text-text focus-ring"
-    >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-indigo-tint text-indigo">
+  const body: ReactNode = (
+    <>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-mint-soft text-link">
         <BellIcon />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
@@ -23,6 +26,15 @@ export function EndCard() {
       <span aria-hidden="true" className="text-muted">
         <ChevronRightIcon />
       </span>
+    </>
+  );
+  return guest ? (
+    <button type="button" onClick={() => openSignIn("general", null)} className={BOX}>
+      {body}
+    </button>
+  ) : (
+    <ShellLink href="/me/" className={BOX}>
+      {body}
     </ShellLink>
   );
 }

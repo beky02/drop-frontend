@@ -41,13 +41,25 @@ export function cardPhase(live: LiveDrop): CardPhase | null {
  */
 export function useFollowedDrop(
   dropId: string,
-  { listSettled = true, ended = false }: { listSettled?: boolean; ended?: boolean } = {},
+  {
+    listSettled = true,
+    ended = false,
+    follow = true,
+    lifecycleOnly = false,
+  }: {
+    listSettled?: boolean;
+    ended?: boolean;
+    /** False: no slot at all (a guest's Drops card: no session, no ticket, F92 plan D4). */
+    follow?: boolean;
+    /** A SCHEDULED drop's lifecycle alone (`FollowOptions.lifecycleOnly`): the Drops tab's Today cards (F92 plan D4). */
+    lifecycleOnly?: boolean;
+  } = {},
 ) {
   const [cleared, setCleared] = useState(listSettled);
   // State adjusted while rendering (React's pattern for state that follows a value): once settled, it stays.
   if (listSettled && !cleared) setCleared(true);
-  const { ref, granted } = useLiveSlot(cleared && !ended ? dropId : null);
-  const live = useLiveDrop(granted ? dropId : null);
+  const { ref, granted } = useLiveSlot(cleared && !ended && follow ? dropId : null);
+  const live = useLiveDrop(granted ? dropId : null, { lifecycleOnly });
   return { ref, live, followed: granted };
 }
 
