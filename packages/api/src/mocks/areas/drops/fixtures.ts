@@ -79,6 +79,12 @@ function product(
     // 0.13.41 (B33): a product unless the fixture says it's a kit (2–12 items, the whole kit's worth).
     kind: "PRODUCT" as S["ProductKind"],
     items: [] as S["KitItem"][],
+    // 0.13.45 (B36): always sent, empty until a fixture gives the prize content.
+    imagesSmall: [] as string[],
+    description: null as string | null,
+    keyFacts: [] as S["KeyFact"][],
+    highlights: [] as S["Highlight"][],
+    businessIdeas: [] as string[],
     ...extra,
   } satisfies S["Product"] & S["DropSummary"]["product"];
 }
@@ -103,6 +109,8 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     phases: phases.map((phase) => ({ ...phase })),
     maxDurationS: null, // 0.13.36 (B26c): always null (F68 review C3)
     maxSpendSantim: entryFeeSantim + sum(LADDER),
+    // 0.13.45 (B36): always sent.
+    joinedLastHour: 0,
   });
   /** 0.13.0's summary fields (B19, B20, B25): the drop's code, whether joining is open now, the first start. */
   const extra = (id: string, joinOpen: boolean) => ({
