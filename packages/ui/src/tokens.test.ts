@@ -95,6 +95,12 @@ const ADDITIONS: Record<string, string> = {
   // V3 Home (docs/drop-handoff-v3/FRONTEND.md §1; F77): the soft guest button, the one card style, the mint glow.
   "--c-mint-soft": "#e8fbf5",
   "--c-mint-soft-line": "#a7ead8",
+  "--c-mint-ink": "#0b5c47", // V3 drop page (F90): the MIX boards' colours
+  "--c-telegram": "#2aabee",
+  "--c-whatsapp": "#25d366",
+  "--c-facebook": "#1877f2",
+  "--c-telegram-soft": "#eef7fd",
+  "--c-telegram-ink": "#3d5566",
   "--ring-soft": "inset 0 0 0 1.5px var(--c-mint-soft-line)",
   "--e-card-v3": "0 10px 30px rgba(27, 26, 58, 0.07)",
   "--e-nav-v3": "0 -1px 0 var(--c-line), 0 -8px 24px rgba(27, 26, 58, 0.05)", // V3 nav (F88): the flat bar's line and shadow

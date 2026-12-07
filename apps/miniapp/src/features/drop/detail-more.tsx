@@ -13,9 +13,10 @@ import { useNow } from "@drop/ui";
 import { Photo, SupportRow, lineIcon } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { memo, type CSSProperties, type ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { dropHref, helpHref } from "../../lib/links";
 import { useToasts } from "../../state/toasts";
+import { isFreeEntry } from "../join/entry-label";
 import { copyDropLink, shareTargets } from "../share/share-link";
 import { CostCard } from "./detail-cost";
 import { CARD, digitsOf, useSmall } from "./detail-facts";
@@ -106,8 +107,8 @@ function Blocks({
   api: ApiClient;
   /** The wallet's balance when the bar offers Join, else null (the cost card's balance line, plan D1). */
   balanceSantim: number | null;
-  /** Opens C1b, the bid prices sheet. */
-  onPrices: () => void;
+  /** Opens C1b, the bid prices sheet; null until its chunk is in. */
+  onPrices: (() => void) | null;
   /** The drop's share page when today's Share shows (a scheduled, paid drop), else null: no share row. */
   shareLink: string | null;
   /** `config.support.chatUrl`, already only `https:` (`chatHref`), else null: today's support row instead. */
@@ -125,7 +126,7 @@ function Blocks({
       <FairPlay />
       {shareLink ? <ShareRow drop={drop} link={shareLink} /> : null}
       <ComingUpNext drop={drop} api={api} />
-      {chatUrl ? (
+      {chatUrl && telegram(chatUrl) ? (
         <HelpCard code={drop.code ?? drop.id} chatUrl={chatUrl} />
       ) : (
         <div className="mt-s-6">
@@ -206,6 +207,8 @@ export function About({ drop, kit }: { drop: Drop; kit: boolean }) {
   const condition = drop.product.condition === "NEW" ? t("condNew") : null;
   const warranty = drop.product.warranty?.trim() || null;
   const delivery = drop.product.deliveryTerms?.trim() || null;
+  // The heading only when something under it shows (spec §6, review S2).
+  if (specs.length === 0 && !condition && !warranty && !delivery) return null;
   return (
     <section aria-labelledby="about-title" className="mt-s-9 flex flex-col" data-testid="about">
       <h2 id="about-title" className="text-v2-title font-extrabold text-text">
@@ -282,7 +285,7 @@ export function HowToWin({ drop }: { drop: Drop }) {
   const [first, ...rest] = [...new Set(drop.ladderSantim)].slice(0, 3);
   const fees = [etb(first ?? 0), ...rest.map((fee) => digitsOf(etb(fee)))].join(t("listSep"));
   const steps = [
-    drop.entryFeeSantim === 0 ? t("noteFree") : t("step1", { entry: etb(drop.entryFeeSantim) }),
+    isFreeEntry(drop.entryFeeSantim) ? t("noteFree") : t("step1", { entry: etb(drop.entryFeeSantim) }),
     t("step2", { fees }),
     t("step3"),
   ];
@@ -364,19 +367,19 @@ const TARGETS: {
   {
     key: "telegram",
     name: "Telegram",
-    bg: "#2AABEE",
+    bg: "bg-telegram",
     glyph: <path d="M21 4L3 11l6 2 2 6 3-4 4 3z" fill="#fff" />,
   },
   {
     key: "whatsapp",
     name: "WhatsApp",
-    bg: "#25D366",
+    bg: "bg-whatsapp",
     glyph: <path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" fill="#fff" />,
   },
   {
     key: "facebook",
     name: "Facebook",
-    bg: "#1877F2",
+    bg: "bg-facebook",
     glyph: (
       <path
         d="M13.5 21v-7.5H16l.4-3h-2.9V8.7c0-.9.3-1.4 1.5-1.4h1.5V4.6c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.2H8.1v3h2.5V21z"
@@ -412,8 +415,8 @@ function ShareRow({ drop, link }: { drop: Drop; link: string }) {
         : { title: detail("shareFailed"), tone: "error" },
     );
   };
-  const circle = (style: CSSProperties, glyph: ReactNode) => (
-    <span className="flex size-12 items-center justify-center rounded-pill" style={style}>
+  const circle = (fill: string, glyph: ReactNode) => (
+    <span className={`flex size-12 items-center justify-center rounded-pill ${fill}`}>
       {glyph}
     </span>
   );
@@ -438,7 +441,7 @@ function ShareRow({ drop, link }: { drop: Drop; link: string }) {
             className={TARGET}
           >
             {circle(
-              { background: bg },
+              bg,
               <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5.5">
                 {glyph}
               </svg>,
@@ -448,7 +451,7 @@ function ShareRow({ drop, link }: { drop: Drop; link: string }) {
         ))}
         <button type="button" data-target="copy" onClick={() => void copy()} className={TARGET}>
           {circle(
-            { background: "var(--c-paper)", boxShadow: "inset 0 0 0 1px var(--c-line)" },
+            "bg-paper inset-shadow-ring-1",
             <LinkIcon />,
           )}
           {t("copyLink")}
@@ -527,6 +530,9 @@ export function ComingUpNext({ drop, api }: { drop: Drop; api: ApiClient }) {
   );
 }
 
+/** The board's card says Telegram, and the contract only says a URL: the card only for a Telegram link. */
+const telegram = (url: string) => ["t.me", "telegram.me"].includes(new URL(url).hostname);
+
 /** Need help? The support chat (Telegram), with the drop's code to send. */
 export function HelpCard({ code, chatUrl }: { code: string; chatUrl: string }) {
   const t = useT("dropMore");
@@ -537,20 +543,16 @@ export function HelpCard({ code, chatUrl }: { code: string; chatUrl: string }) {
       target="_blank"
       rel="noopener noreferrer"
       data-testid="help-card"
-      className="mt-s-6 flex min-h-12 items-center gap-s-5 rounded-lg px-s-6 py-s-5 text-text focus-ring"
-      style={{ background: "#EEF7FD" }}
+      className="mt-s-6 flex min-h-12 items-center gap-s-5 rounded-lg bg-telegram-soft px-s-6 py-s-5 text-text focus-ring"
     >
-      <span
-        className="flex size-9 shrink-0 items-center justify-center rounded-pill"
-        style={{ background: "#2AABEE" }}
-      >
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-pill bg-telegram">
         <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4.5">
           <path d="M21 4L3 11l6 2 2 6 3-4 4 3z" fill="#fff" />
         </svg>
       </span>
       <span className="min-w-0 flex-1">
         <b className="block text-body-s">{t("helpTitle")}</b>
-        <span className={`block ${small}`} style={{ color: "#3D5566" }}>
+        <span className={`block text-telegram-ink ${small}`}>
           {t("helpSub")} {code}
         </span>
       </span>

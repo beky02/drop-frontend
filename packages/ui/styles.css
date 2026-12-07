@@ -112,6 +112,12 @@
   --color-avatar-4-fg: var(--c-avatar-4-fg);
   --color-mint-soft: var(--c-mint-soft);
   --color-mint-soft-line: var(--c-mint-soft-line);
+  --color-mint-ink: var(--c-mint-ink);
+  --color-telegram: var(--c-telegram);
+  --color-whatsapp: var(--c-whatsapp);
+  --color-facebook: var(--c-facebook);
+  --color-telegram-soft: var(--c-telegram-soft);
+  --color-telegram-ink: var(--c-telegram-ink);
 
   /* Type: the handoff's scale. Amharic line-heights follow tokens.css's [lang] blocks. */
   --text-clock-live: var(--t-clock-live);

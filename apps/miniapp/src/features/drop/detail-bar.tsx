@@ -20,11 +20,9 @@ import type { DetailBar as Bar } from "./cta";
 import { isFreeEntry } from "../join/entry-label";
 import { barWords } from "./countdown-words";
 import { useSmall } from "./detail-facts";
-import { useCountdownText } from "./detail-stage";
+import { statusKind, useCountdownText } from "./detail-stage";
 
 const CARD: CSSProperties = { borderRadius: 22, boxShadow: "0 8px 28px rgba(27,26,58,0.18)" };
-
-const SUB: CSSProperties = { color: "#0B5C47" };
 
 export function DetailBar({
   bar,
@@ -69,7 +67,7 @@ export function DetailBar({
   const small = useSmall();
   const subId = useId();
   const when = dateLine(drop.startAt, nowMs);
-  const upcoming = drop.status === "SCHEDULED";
+  const upcoming = statusKind(drop.status) === "upcoming"; // as the stage and the when card read it (review Q10)
   const balance =
     balanceSantim === null ? null : (
       <Left label={t("balLabel")} value={etb(balanceSantim)} low={bar.kind === "low"} />
@@ -97,8 +95,8 @@ export function DetailBar({
     balance
   );
   const bidsFrom = (
-    // The board's dark green on mint (#0B5C47: 4.56:1, AA for its 11–13 px).
-    <span id={subId} aria-hidden="true" className={`block font-semibold ${small}`} style={SUB}>
+    // The board's dark green on mint (4.56:1, AA for its 11–13 px).
+    <span id={subId} aria-hidden="true" className={`block font-semibold text-mint-ink ${small}`}>
       {t("bidsFrom", { fee: etb(Math.min(...drop.ladderSantim)) })}
     </span>
   );
