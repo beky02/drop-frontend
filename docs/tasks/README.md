@@ -23,22 +23,23 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 7 Dec 2026, main `3e907a85` (origin `d2de35a3`). Contract **0.13.45** in local main (F90b, merged d1b53117);
+Updated 7 Dec 2026, main `365e359b` (origin `d2de35a3`). Contract **0.13.45** in local main (F90b, merged d1b53117);
 staging stays 0.13.44 until the owner's redeploy (drop-backend migration 0028). No admin ([F11](F11/spec.md)) work until
 the mini-app is finished (the owner, 29 Nov 2026).
 
-- **In flight:** [F91](F91/spec.md) — verifying (lane A): the smoke's Home step, `live-joined-toast`'s flake, C2's kit
-  fixtures (S, ~45–60 min, e2e only).
-- **Next:** once F91 merges, the PM's full smoke on main, then your push ask (F90, F90b and F91 are unpushed). Every push
-  needs a green full smoke ([BACKLOG "From F90b"](BACKLOG.md)).
+- **In flight:** [F91](F91/spec.md) — done, closing: self-merges into local main (a merge commit: main moved to
+  `365e359b`, the owner's drop-page card removal). Both red e2e tests green; final verify green, no flaky.
+- **Next:** the PM's full smoke on main once F91 merges (not a task; drop-backend local, a drop 30+ min out), then your
+  push ask. F90's detail and join steps run in it for the first time.
 - **Then:** [F12b](F12b/spec.md) — devices and telebirr UAT, when the owner names a time; F82 — Telegram ([V3
   plan](../v3/plan.md), no spec yet), after the owner's go for drop-backend's B35 (not started) and the bot.
 - **Alongside, own session:** none. The only other ready task, [F12b](F12b/spec.md), needs the owner's phone and telebirr.
-- **Your asks:** player count under launch mode (F90b); USED and REFURBISHED words; How to win on a flat or short
-  ladder (M2); a balance line at 0 bids (F90 D1); the go for B35; staging's 0.13.45 redeploy; a time for F12b.
+- **Your asks:** the push after a green full smoke (F90, F90b, `365e359b`, F91 unpushed); player count under launch mode
+  (F90b); How to win on a flat or short ladder (M2); a balance line at 0 bids (F90 D1); the go for B35; staging's 0.13.45
+  redeploy; a time for F12b.
 - **Waiting on others:** drop-backend B35 (waits for the owner's go) and the owner's Telegram bot → F82; request 014 →
   F04g; 015 → F06i; the owner's winner design → F53.
-- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90's MAJOR fixes and F90b's
+- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90's MAJOR fixes, F90b's and F91's
   MINORs included), the native Amharic review, the real support link, the gap hunt's asks; a green full smoke before a push.
 - **Deferred:** [F04g](F04g/spec.md) phase 2 top-ups (the unrouted V1 Detail goes with it); [F06i](F06i/spec.md) with
   safer play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) until the mini-app is finished (the owner, 29 Nov 2026).
