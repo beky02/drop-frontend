@@ -27,10 +27,9 @@ Updated 7 Dec 2026, main `365e359b` (origin `d2de35a3`). Contract **0.13.45** in
 staging stays 0.13.44 until the owner's redeploy (drop-backend migration 0028). No admin ([F11](F11/spec.md)) work until
 the mini-app is finished (the owner, 29 Nov 2026).
 
-- **In flight:** [F91](F91/spec.md) — done, closing: self-merges into local main (a merge commit: main moved to
-  `365e359b`, the owner's drop-page card removal). Both red e2e tests green; final verify green, no flaky.
-- **Next:** the PM's full smoke on main once F91 merges (not a task; drop-backend local, a drop 30+ min out), then your
-  push ask. F90's detail and join steps run in it for the first time.
+- **In flight:** none. [F91](F91/spec.md) merged into local main 6aeb1172. The full smoke on main `08c7d4a9` passed 46
+  of 46, with no skips (7 Dec), after one smoke fix: F52's live Detail reads the lobby clock in the when card.
+- **Next:** your push ask (main is 59 commits ahead of origin: F90, F90b, F91, the card removal, the 300 KB gate).
 - **Then:** [F12b](F12b/spec.md) — devices and telebirr UAT, when the owner names a time; F82 — Telegram ([V3
   plan](../v3/plan.md), no spec yet), after the owner's go for drop-backend's B35 (not started) and the bot.
 - **Alongside, own session:** none. The only other ready task, [F12b](F12b/spec.md), needs the owner's phone and telebirr.
