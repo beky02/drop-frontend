@@ -1,7 +1,7 @@
 ---
 id: F90b
 title: "V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides"
-status: blocked # on drop-backend B36 (contract 0.13.45) in its main, then the owner's OK to sync
+status: blocked # B36 merged into drop-backend's local main 7 Dec (90177a2, 0.13.45); waits for F90's merge and the owner's OK to sync
 lane: A
 depends_on: [F90]
 frames: ["Mix · drop, upcoming (signed in)", "Mix · business kit, upcoming (signed in)"]
@@ -64,6 +64,18 @@ question).
 2. Unit tests, red first, for each block present and absent, launch mode for the joined line, and the kit's row total.
 3. `pnpm verify` green.
 4. The smoke's detail step, against local drop-backend with a B36 product.
+
+## From drop-backend's changelog (0.13.45)
+- **Staging runs 0.13.44 until the owner's redeploy** (migration 0028). The hosted app reads staging, and TypeScript
+  won't catch a missing member. So read every new member as possibly absent (`?? null`, `?? []`, `?? 0`) until staging
+  answers 0.13.45. Then a push before the redeploy shows the page as F90 does, never a crash.
+- **Every mock needs the new members.** `KitItem` and `AdminProduct` are `additionalProperties: false`, and
+  `DropDetail.joinedLastHour` and `Product`'s five new members are required. That covers the `GET /drops` cards'
+  `product.items`, the drop page and admin.
+- **Spec order:** a JavaScript object puts integer-like keys ("2", "2024") first, whatever the JSON's order. Spec keys
+  are words today. Render `Object.entries(specs)` as received, and add a test with word keys in a non-alphabetical
+  order.
+- `valueSantim` is the row's total (2 × PS5 = 13600000), not a unit price. Never multiply it by `qty`.
 
 ## Notes
 - **Size:** M, about 2 h.

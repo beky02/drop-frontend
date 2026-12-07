@@ -1,5 +1,5 @@
 ---
-status: accepted # proposed → accepted → in-contract → synced; drop-backend's PM agreed the shapes on 7 Dec 2026 (B36, 0.13.45)
+status: in-contract # proposed → accepted → in-contract → synced; agreed 7 Dec 2026, in drop-backend's local main as 0.13.45 (B36, 90177a2, not pushed)
 requested_by: F90b
 contract_version: 0.13.44
 ---
