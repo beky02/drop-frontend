@@ -24,7 +24,10 @@
 | area e2e (mock build) | PASS: 185/185, no retry (shell 20, home, api-calls, drops, winners, me, socket-lifetime) | `playwright test --project=static e2e/{shell,home,api-calls,drops,winners,me,socket-lifetime}.spec.ts` |
 | `pnpm check` | PASS | `pnpm check` |
 | `pnpm build` (live) | PASS | `pnpm build` |
-| `pnpm size` | PASS, all under 290: `/` 288.9 (main 288.48), `/drop` **289.95** (289.57), `/drop/live` 288.98 (288.61), `/drop/wait` 287.62 (287.25), `/me` 287.44 (287.02) | `pnpm size` |
+| `pnpm size` (before main's merge) | PASS, all under 290: `/` 288.9 (main 288.48), `/drop` **289.95** (289.57), `/drop/live` 288.98 (288.61), `/drop/wait` 287.62 (287.25), `/me` 287.44 (287.02) | `pnpm size` |
+| **final `pnpm verify`** (`dd63ef9c`: main `7a059e8c` merged, S1 fixed; under `final-verify.lock`, AC power) | **PASS** in about 15 min, run 1, no retry, no flake: check 30/30 tasks; build; size all under 290 (`/` 288.72, `/drop` **289.93**, `/drop/live` 288.96, `/drop/wait` 287.66, `/me` 287.42); live 106/106; static 1088/1088 (11.2 min); dev 2/2 | `pnpm verify` |
+
+(A first final verify, on `15bffeb3`, was stopped in its build when S1 came in: its check had passed.)
 
 Size: every route +388 B gzip (the shared shell chunk +258 B: the dot, the cache read, the bar's classes; the stylesheet
 +130 B: the shadow, the padding, the blink, the line's and dot's sizes), `/` +605 B; no chunk split (the same chunk set
@@ -45,7 +48,7 @@ dot's ring as an outline (−25 B).
 | 2 one with the dot, one without | met | `shell-home` (dot) / `shell-winners` (none, asserted after checkScreen) |
 | 2 last row of a long list clear of the bar | met | `shell-winners-end-{en,am}` (25 winners, ≥ 12 px over the bar; red with `pb-s-5`); "Home's last row clears the bar" |
 | 3 request count ≤ main | met | api-calls.spec (a) cold Home signed in/out and (b) the tab journey, unchanged budgets, green |
-| 4 `pnpm verify` green | pending | the final verify |
+| 4 `pnpm verify` green | met | the final verify on `dd63ef9c`: green, no flake (above) |
 
 ## Tests proven
 Each new test, green, then the behaviour it guards broken once (red), then restored (green).
@@ -91,7 +94,7 @@ Each new test, green, then the behaviour it guards broken once (red), then resto
 ## Review findings
 | id | reviewer | severity | summary | decision |
 |---|---|---|---|---|
-| S1 | spec-verifier | MAJOR | the current tab at weight 800 (board, spec) breaks design-spec §2 item 3 (800 only for clock digits, prizes, V3 headlines; §2 wins), a conflict the plan didn't name | fixed in `a68c5ed5`: `font-bold` (700), plan D3 rewritten (red: BottomNav.test expecting `font-bold`, 4 failed against `font-extrabold`; green 14/14); e2e asserts 700 |
+| S1 | spec-verifier | MAJOR | the current tab at weight 800 (board, spec) breaks design-spec §2 item 3 (800 only for clock digits, prizes, V3 headlines; §2 wins), a conflict the plan didn't name | fixed in `a68c5ed5`: `font-bold` (700), plan D3 rewritten (red: BottomNav.test expecting `font-bold`, 4 failed against `font-extrabold`; green 14/14); e2e asserts 700. The owner, 7 Dec 2026: "Keep 700" |
 | S2 | spec-verifier | MINOR | the size figures predate main's merge (F87 on `/`) | fixed: the final verify's figures are in the gate table |
 | S3 | spec-verifier | MINOR | plan says toasts/sheets were "checked in the screens"; none shows one | fixed: plan says checked in code (ToastHost top-anchored, z-30; sheets top layer) |
 | S4 | spec-verifier | MINOR | README's F88 row says in_progress | left to the PM (lane mode: the PM owns README) |
@@ -107,7 +110,7 @@ Notes:
 - design-match: no screenshot shows the blink (screenshots disable animations); the e2e's `animation-name` check covers it.
 
 ## Gaps
-- **The 290 kB gate:** `/drop` is 289.95, 0.05 kB under (every route +388 B). The next change to the shell, the kit or a
+- **The 290 kB gate:** `/drop` is 289.93 at the final verify, 0.07 kB under (every route about +0.38 kB). The next change to the shell, the kit or a
   shared chunk will likely cross it; see the follow-ups.
 - **A stale dot:** the dot follows the cached live list's rows. A drop whose own read says it ended while its list row
   still says LIVE keeps the dot until the list is read again (Home or Drops, on their next mount after the list goes
@@ -134,7 +137,8 @@ Notes:
   12–13 px label needs; `checkScreen()`'s axe pass fails it). The owner's F24a token for meaning-carrying grey (plan D1).
 - **Label size:** English 12/16 (`--t-micro`, the design system's floor) for the board's 11/13; Amharic 13/20 (CLAUDE.md
   rule 8) (plan D2).
-- **The current tab's weight:** 700 (design-spec §2 item 3) for the board's 800 (plan D3).
+- **The current tab's weight:** 700 (design-spec §2 item 3) for the board's 800 (plan D3); the owner, 7 Dec 2026:
+  "Keep 700".
 - **Icons:** the kit's (the V2 boards' glyphs) at the board's 22 px; the board's Home and Trophy differ by a stroke
   (plan D12).
 
