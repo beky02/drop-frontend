@@ -20,10 +20,10 @@ No conflict between sources: the owner's 7 Dec words replace F87's D2 (two tiles
 - **D3, the icon:** the board's hand (line 320's three paths) as a local constant beside KEY_OFF and LIST, through the
   card's own `Glyph` at 19 px; nothing added to the kit's icons.
 - **D4, the line's tests narrow to the line:** F87's two line tests also said the whole card has no "telebirr" or
-  "Telegram". The tile now names both by the owner's call, so that check moves onto the line itself; the line's exact
-  string assertions stay as they are. Same for `home-screen.test.tsx`'s guest body test (F87 D7's "no Telegram"):
-  it now checks the card's line is still number-only and the One tap tile is there. That file is outside `owns`; it is
-  the only test that reads the card in the page, and it goes red without the change (see Files).
+  "Telegram". The tile now names both by the owner's call, so that check goes (review Q1: on the line it couldn't
+  fail; the line's exact string assertions, which stay, are the guard). `home-screen.test.tsx`'s guest body test (F87
+  D7's "no Telegram") now checks the card has three tiles (review Q2; the copy stays in the card's test). That file is
+  outside `owns`; it is the only test that reads the card in the page, and it goes red without the change (see Files).
 - **D5, Amharic fit at 360 px (rule 8):** the card is 328 px wide (16 px page gutters), 292 px inside its 18 px padding,
   so each column is (292 − 2 × 10) / 3 ≈ 90 px. Titles stay `text-caption` bold (13 px; am line-height 20 px from the
   `[lang|="am"]` tokens) and subs `text-micro` (en 12/16 as the board; am 13/20 by the token). No size or line-height
