@@ -54,15 +54,17 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
   // once the session has settled as anonymous (no flash while it starts).
   const { settled, signedIn } = useSettledSession(deps.session);
   const guestHome = tab === "home" && settled && !signedIn;
+  // The Drops tab draws its own header (F92 plan D1: the owner's Version B, 64 px with the LIVE pill, scrolling away).
+  const ownHeader = guestHome || tab === "drops";
   // The BottomNav on every tab route, signed in or not, from the first paint (F84, the owner, 5 Dec 2026: overrides the
   // V3 board and D6's nav half).
   const nav = tab !== null;
   // The device's saved preferences, read once after mount: the exported HTML and the first render have the defaults.
   useEffect(() => useDevicePrefs.getState().hydrate(), []);
   return (
-    <ShellTitle.Provider value={tab !== null && tab !== "home"}>
+    <ShellTitle.Provider value={tab !== null && tab !== "home" && tab !== "drops"}>
       <div className={tab ? "min-h-dvh bg-paper" : undefined}>
-        {tab && !guestHome ? <ShellHeader tab={tab} deps={deps} /> : null}
+        {tab && !ownHeader ? <ShellHeader tab={tab} deps={deps} /> : null}
         <div data-shell-page="" className={nav ? BOTTOM_NAV_SPACE : undefined}>
           {children}
         </div>

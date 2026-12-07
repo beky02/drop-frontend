@@ -358,3 +358,14 @@ the board's Amharic, as to every new line.
 | `dropMore.noteFree` | Joining is free | መቀላቀል ነፃ ነው | existing (`dropDetail.noteFree`'s words, moved by F90; not on the board) | How to win step 1 on a free entry |
 | `dropMore.kitTotal` | Total value | ጠቅላላ ዋጋ | approved (the owner's board, 7 Dec 2026; copied by script) | the kit's worth line, `referencePriceSantim` |
 | `dropMore.fairCancel · fairCancelSub` | Cancelled drop? · Everyone gets every birr back. | ጨረታው ከተሰረዘ? · ለሁሉም ሰው ገንዘቡ በሙሉ ይመለሳል። | approved (the owner's board, 7 Dec 2026; copied by script) | Fair play; true under the contract (a cancelled drop refunds every entry and bid fee) and the approved `howItWorks.refund` |
+
+## 15. The Drops tab, Version B (F92)
+
+The owner's own board ("Final · Version B · signed in", 7 Dec 2026): its one money line as drawn, en and am copied from the
+design file by script (never retyped). `TODO(am-review)` still applies to the board's Amharic, as to every new line.
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `drops.trust` | Every drop: {entry} to join, max {max} in total. | በሁሉም ጨረታ፦ መግቢያ {entry}፣ ጠቅላላ ቢበዛ {max}። | approved (the owner's board, 7 Dec 2026; copied by script) | the trust line under the chips; `{entry}` and `{max}` from `/config` `defaultDrop` (`entryFeeSantim`, `maxSpendSantim`); shown only when every drop in view is on those terms, the fee above 0 (the owner, 7 Dec: "Hide it then"); each card keeps its own price |
+| `dropCard.join · joinLive · inSoon`, `home.joinFree · backLive` | (existing) | (existing) | existing | the big cards' buttons, each drop's own `entryFeeSantim` |
+| `home.wonFor` | Won for | (existing) | existing | read out before Just ended's amount (`winnerSpentSantim`, the server's, entry included), shown bare as the board draws it |

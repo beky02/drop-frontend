@@ -1,7 +1,7 @@
 ---
 id: F92
 title: "The All drops page, Version B (the owner, 7 Dec 2026): big cards for live and today, photo tiles for later, on 0.13.45's data"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [] # main d92a3d0e (pushed 4da26d2b); both lanes idle
 frames: ["Final · Version B · signed in", "Final · Version B · guest", "Final · Version B · Kits filter", "Final · Version B · scrolled"]

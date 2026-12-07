@@ -1,21 +1,40 @@
 {
   "endTitle": "New drops every Monday",
   "endSub": "Turn on drop alerts in Me to hear first.",
-  "sub": "Pay {entry} to join a drop, before it starts or while it is live. The last bid before 0:00 wins.",
-  "howLink": "How it works",
   "filterLabel": "Filter drops",
-  "count": "{count, plural, one {# drop this week} other {# drops this week}}",
-  "sort": "Sort: Starting soon",
-  "liveNow": "Live now",
-  "soon": "Starting soon",
-  "filter": {
+  "liveCount": "{count, number} LIVE",
+  "signIn": "Sign in",
+  "freeLookT": "Looking is free.",
+  "freeLookB": "Sign up when you want to join a drop.",
+  "signUp": "Sign up free",
+  "chip": {
     "all": "All",
-    "live": "Live now",
-    "joined": "Joined",
-    "today": "Today"
+    "kit": "Kits",
+    "phone": "Phones",
+    "tv": "TVs",
+    "appliance": "Appliances",
+    "joined": "Joined"
   },
-  "category": {
-    "PHONE": "Phones",
-    "TV": "TVs"
-  }
+  "trust": "Every drop: {entry} to join, max {max} in total.",
+  "liveNow": "Live now",
+  "tonight": "Tonight",
+  "today": "Today",
+  "dateSub": "{weekday}, {date}",
+  "ethDay": "{month} {day}",
+  "dateBoth": "{date} · {ethiopian}",
+  "later": "Later this week",
+  "laterCount": "{count, plural, one {# drop} other {# drops}}",
+  "laterKits": "{count, plural, one {# business kit} other {# business kits}}",
+  "dayChip": "{day} · {time}",
+  "starting": "Starting…",
+  "startedAt": "started {time}",
+  "ended": "Just ended",
+  "allWinners": "All winners",
+  "wonBy": "Won by {handle}",
+  "errorBody": "Couldn't load drops.",
+  "emptyKit": "No kits this week",
+  "emptyJoined": "You haven't joined a drop this week",
+  "emptyType": "No drops of this kind this week",
+  "seeAll": "See all drops",
+  "nothing": "No drops scheduled yet"
 }

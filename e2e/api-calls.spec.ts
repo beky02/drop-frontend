@@ -130,6 +130,39 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
   "i-claim-open": { total: 0, ops: {} },
   // Before F64: the bell's /me every 60 s. B31: the bell is read on a return and after the user's own actions only.
   "j-idle-tab": { total: 0, ops: {} },
+  // F92 AC7: a cold start on the Drops tab reads Home's two shared lists once each (no paged or per-type read), "joined"
+  // from the user's own /me/drops, the winners for Just ended, the shell's account and the cards' socket.
+  "o-drops-cold": {
+    total: 9,
+    ops: {
+      "GET /config": 1,
+      "GET /drops": 2,
+      "GET /me": 1,
+      "GET /me/drops": 1,
+      "GET /wallet": 1,
+      "GET /winners": 1,
+      "POST /auth/telebirr": 1,
+      "POST /live/ticket": 1,
+    },
+  },
+  // Signed out: the public reads alone (no /me/drops, no socket: a guest's cards follow nothing).
+  "o-drops-cold-signed-out": {
+    total: 4,
+    ops: { "GET /config": 1, "GET /drops": 2, "GET /winners": 1 },
+  },
+  // The Kits chip from the URL: no Just ended, so no /winners.
+  "o-drops-kits": {
+    total: 8,
+    ops: {
+      "GET /config": 1,
+      "GET /drops": 2,
+      "GET /me": 1,
+      "GET /me/drops": 1,
+      "GET /wallet": 1,
+      "POST /auth/telebirr": 1,
+      "POST /live/ticket": 1,
+    },
+  },
 };
 
 /** Where the log is now: a journey counts from here. */
@@ -573,6 +606,39 @@ async function joinedRoomOnSocket(fake: ReturnType<typeof fakeLive>) {
 
 /** Your drops' card for the live drop: its link to the room. */
 const yourLiveRow = (page: Page) => page.locator('a[href^="/drop/live/"]').first();
+
+test.describe("the Drops tab's call budget (F92 AC7)", () => {
+  test("(o) cold start on Drops, signed in", async ({ page, request }, testInfo) => {
+    await asUser(page, testInfo);
+    await fakeLive(request, scopeFor(testInfo)).reset();
+    await page.goto("/drops/");
+    await expect(page.getByRole("region", { name: copy.drops.liveNow })).toBeVisible();
+    await settle(page);
+    withinBudget("o-drops-cold", await countsSince(page, 0));
+  });
+
+  test("(o) cold start on Drops, signed out", async ({ page, request }, testInfo) => {
+    await asUser(page, testInfo);
+    await bridgeIs(page, "outside");
+    await fakeLive(request, scopeFor(testInfo)).reset();
+    await page.goto("/drops/");
+    await expect(page.getByText(copy.drops.freeLookT)).toBeVisible();
+    await settle(page);
+    withinBudget("o-drops-cold-signed-out", await countsSince(page, 0));
+  });
+
+  test("(o) cold start on Drops with the Kits chip in the URL: no /winners", async ({
+    page,
+    request,
+  }, testInfo) => {
+    await asUser(page, testInfo);
+    await fakeLive(request, scopeFor(testInfo)).reset();
+    await page.goto("/drops/?type=kit");
+    await expect(page.getByText(copy.drops.emptyKit)).toBeVisible();
+    await settle(page);
+    withinBudget("o-drops-kits", await countsSince(page, 0));
+  });
+});
 
 test.describe("the call budget around the drop (F75b)", () => {
   test("(k) leave a room for the lists and come back: each read at most once", async ({

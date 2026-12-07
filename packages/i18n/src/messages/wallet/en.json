@@ -7,7 +7,6 @@
   "balance": "Balance",
   "credit": "+{amount}",
   "topup": "Top up with telebirr",
-  "today": "Spent today",
   "demo": "Demo money",
   "demoNote": "Demo money is for trying DROP. It isn't real money.",
   "demoLow": "Your demo balance is used up. Ask the DROP team for more.",

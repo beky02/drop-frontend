@@ -630,27 +630,49 @@ test("the live app's Home lists drop-backend's drops", async ({ page }) => {
   ).toBeVisible();
 });
 
-// F52 (the integration audit): the Drops tab's Starting soon is GET /drops?status=upcoming's drops, in the server's
-// order. V2's Drops tab has no results list (it draws Live now and Starting soon); ended drops are Winners' (F31a).
-test("F52: the Drops tab on drop-backend — Starting soon lists GET /drops?status=upcoming's drops in the server's order", async ({
+// F92 (the owner's Version B, 7 Dec 2026; was F52's Starting soon): the Drops tab's Today and Later this week are GET
+// /drops?status=upcoming's drops of the next seven Addis days (today to day 6), in start order; a later one waits. Ended
+// drops are Winners' (Just ended reads /winners); Live now's clocks are F49's. By each card's own link, not the name every
+// seed drop shares.
+test("F92: the Drops tab on drop-backend — Today and Later this week list GET /drops?status=upcoming's drops of the next seven Addis days, by start", async ({
   page,
   request,
 }) => {
-  const copy = MESSAGES.en;
   const upcoming = (
     (await (await request.get(`${API}/drops?status=upcoming`)).json()) as {
-      items: { product: { name: string } }[];
+      items: { code: string; status: string; startAt: string }[];
     }
   ).items;
-  test.skip(upcoming.length === 0, "no upcoming drop on drop-backend: `make seed-drop` adds one");
+  const addisDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa" });
+  const day = (ms: number) => Date.parse(`${addisDate.format(ms)}T00:00:00Z`) / 86_400_000;
+  const week = upcoming
+    .filter(
+      ({ status, startAt }) =>
+        status === "SCHEDULED" && day(Date.parse(startAt)) - day(Date.now()) <= 6,
+    )
+    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
+    .map(({ code }) => code);
+  test.skip(
+    week.length === 0,
+    "no upcoming drop this week on drop-backend: `make seed-drop` adds one",
+  );
   await page.goto("/drops/");
-  const soon = page.getByRole("region", { name: new RegExp(`^${copy.drops.soon}`) });
-  await expect(soon.getByRole("article")).toHaveCount(upcoming.length, { timeout: 15_000 });
-  for (const [at, drop] of upcoming.entries()) {
-    await expect(soon.getByRole("article").nth(at)).toContainText(drop.product.name);
-  }
+  const cards = page.getByRole("article").filter({ has: page.locator('a[href*="code="]') });
+  await expect(cards.first()).toBeVisible({ timeout: 15_000 });
+  const shown = () =>
+    cards.evaluateAll((nodes) =>
+      nodes.map((node) =>
+        new URL(
+          node.querySelector('a[href*="code="]')!.getAttribute("href")!,
+          location.href,
+        ).searchParams.get("code"),
+      ),
+    );
+  await expect
+    .poll(async () => (await shown()).filter((code) => week.includes(code!)), { timeout: 15_000 })
+    .toEqual(week);
   console.log(
-    `F52 drops: Starting soon lists the server's ${upcoming.length} upcoming drop(s) in its order`,
+    `F92 drops: Today and Later this week show the server's ${week.length} upcoming drop(s) of the next seven days, by start`,
   );
 });
 
@@ -2068,13 +2090,12 @@ test("F54: a postponed drop on drop-backend — two admins move a joined drop's 
   // 025 asked drop-backend to drop the shared copy the moment an admin changes the drop: 0.13.38 (B31a) does, within
   // about a second. The wait stays until staging's API and worker run B31a (the owner's pending redeploy; F71).
   await page.waitForTimeout(Math.max(0, movedAt + 6_000 - Date.now()));
-  // Its card where every upcoming drop is listed (the Drops tab's Starting soon, F52): Home shows only the soonest few,
-  // and other runs' drops on a shared drop-backend can fill them (F57's full run, 3 Dec). By its own link, not the name
-  // every seed drop shares.
+  // Its card on the Drops tab, where every upcoming drop of the week is listed (Today's big card or a Later tile, F92):
+  // Home shows only the soonest few, and other runs' drops on a shared drop-backend can fill them (F57's full run, 3
+  // Dec). By its own link, not the name every seed drop shares.
   await page.goto("/drops/");
-  const soon = page.getByRole("region", { name: new RegExp(`^${copy.drops.soon}`) });
   await expect(
-    soon
+    page
       .getByRole("article")
       .filter({ has: page.locator(`a[href*="code=${drop.code}"]`) })
       .filter({ hasText: carries }),

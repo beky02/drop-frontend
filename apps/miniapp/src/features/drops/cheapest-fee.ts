@@ -1,9 +1,9 @@
 "use client";
 
 // The cheapest way in (the owner, 27 Nov 2026): the lowest entry fee among the open drops the app has loaded. It
-// drives the WalletChip's amber `low` (the balance can't cover it) and F26b's `drops.sub` "Pay ETB {entry}…". It never
-// reads `/config`'s `defaultDrop` (a drop's own terms win; only I1 How it works explains with it, F34b). No open drop
-// loaded: no fee, so no `low` and no `{entry}` line (never a guess).
+// drives the WalletChip's amber `low` (the balance can't cover it). It never reads `/config`'s `defaultDrop` (a drop's
+// own terms win; see use-default-drop.ts for where the usual terms are shown). No open drop loaded: no fee, so no `low`
+// (never a guess).
 import { dropsQuery, type ApiClient, type Schemas } from "@drop/api";
 import { useQuery } from "@tanstack/react-query";
 import { api as appApi, session as appSession } from "../../lib/api";

@@ -1,21 +1,40 @@
 {
   "endTitle": "በየሰኞ አዳዲስ ጨረታዎች",
   "endSub": "ቀድመው ለመስማት በ“እኔ” ገጽ ማሳወቂያዎችን ያብሩ።",
-  "sub": "ጨረታው ከመጀመሩ በፊት ወይም በቀጥታ ላይ እያለ {entry} ከፍለው ይቀላቀሉ። ከ0:00 በፊት የመጨረሻው ቢድ ያሸንፋል።",
-  "howLink": "እንዴት ይሰራል",
   "filterLabel": "ጨረታዎችን ያጣሩ",
-  "count": "{count, plural, one {በዚህ ሳምንት # ጨረታዎች} other {በዚህ ሳምንት # ጨረታዎች}}",
-  "sort": "በቅርቡ የሚጀምር",
-  "liveNow": "አሁን ቀጥታ",
-  "soon": "በቅርቡ የሚጀምሩ",
-  "filter": {
+  "liveCount": "{count, number} ቀጥታ",
+  "signIn": "ይግቡ",
+  "freeLookT": "ማየት ነፃ ነው።",
+  "freeLookB": "ጨረታ ሲቀላቀሉ ይመዝገቡ።",
+  "signUp": "በነፃ ይመዝገቡ",
+  "chip": {
     "all": "ሁሉም",
-    "live": "አሁን ቀጥታ",
-    "joined": "የገባሁባቸው",
-    "today": "ዛሬ"
+    "kit": "ኪቶች",
+    "phone": "ስልኮች",
+    "tv": "ቲቪ",
+    "appliance": "የቤት ዕቃዎች",
+    "joined": "የገባሁባቸው"
   },
-  "category": {
-    "PHONE": "ስልኮች",
-    "TV": "ቴሌቪዥን"
-  }
+  "trust": "በሁሉም ጨረታ፦ መግቢያ {entry}፣ ጠቅላላ ቢበዛ {max}።",
+  "liveNow": "አሁን ቀጥታ",
+  "tonight": "ዛሬ ማታ",
+  "today": "ዛሬ",
+  "dateSub": "{weekday}፣ {date}",
+  "ethDay": "{month} {day}",
+  "dateBoth": "{date} · {ethiopian}",
+  "later": "በዚህ ሳምንት በኋላ",
+  "laterCount": "{count, plural, other {# ጨረታዎች}}",
+  "laterKits": "{count, plural, other {# የንግድ ኪቶች}}",
+  "dayChip": "{day} · {time}",
+  "starting": "በመጀመር ላይ…",
+  "startedAt": "{time} ጀመረ",
+  "ended": "አሁን የተጠናቀቁ",
+  "allWinners": "ሁሉም አሸናፊዎች",
+  "wonBy": "አሸናፊ {handle}",
+  "errorBody": "ጨረታዎችን መጫን አልተቻለም።",
+  "emptyKit": "በዚህ ሳምንት ኪቶች የሉም",
+  "emptyJoined": "በዚህ ሳምንት የገቡበት ጨረታ የለም",
+  "emptyType": "በዚህ ሳምንት የዚህ አይነት ጨረታ የለም",
+  "seeAll": "ሁሉንም ጨረታዎች ይመልከቱ",
+  "nothing": "እስካሁን የታቀደ ጨረታ የለም"
 }
