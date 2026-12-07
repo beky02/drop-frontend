@@ -23,22 +23,24 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 7 Dec 2026, main `4815213f` (origin `d2de35a3`, pushed on the owner's "Push it"). Contract **0.13.44**.
-No admin ([F11](F11/spec.md)) work until the mini-app is finished (the owner, 29 Nov 2026).
+Updated 7 Dec 2026, main `d190bce5` (origin `d2de35a3`, pushed on the owner's "Push it"). Contract **0.13.44**; 0.13.45
+(B36) is in drop-backend's local main (90177a2, not pushed); staging stays 0.13.44 until the owner's redeploy (migration
+0028). No admin ([F11](F11/spec.md)) work until the mini-app is finished (the owner, 29 Nov 2026).
 
-- **In flight:** [F90](F90/spec.md) — verifying (lane A, `task/F90-drop-kit-mix`); lane B idle.
-- **Next:** [F90](F90/spec.md) — the owner's MIX drop page and business-kit page, upcoming and signed in, on 0.13.44's
-  data (L, ~4 h; a screen task, not split). `/drop` has 0.06 kB of headroom: the plan trims before it adds.
-- **Then:** [F90b](F90b/spec.md) — sync 0.13.45 and fill in the rich prize content, once drop-backend's B36 lands;
-  F82 — Telegram ([V3 plan](../v3/plan.md), no spec yet), after drop-backend's B35 and the owner's bot.
-- **Alongside, own session:** none. F90 owns `features/drop/**` and `/drop`'s budget; the only ready task,
-  [F12b](F12b/spec.md), needs the owner's phone and telebirr.
-- **Your asks:** at F90's gate, the board's money lines (the balance line, how-to-win's fees, "every birr back") into
-  `docs/v2/money-copy.md`; the native Amharic review (38 `TODO(am-review)` lines); a time for F12b.
-- **Waiting on others:** drop-backend B36 (0.13.45, [request 027](../contract-requests/027-rich-prize-content.md)) →
-  F90b; B35 and the owner's Telegram bot → F82; request 014 → F04g; 015 → F06i; the owner's winner design → F53.
-- **Before real users:** the next combined re-review of BACKLOG §1 (after F12i, 4 Dec), with the gap hunt's asks
-  (Amharic review, real SMS, error monitoring, telebirr framing). A push needs a green full smoke on main first.
+- **In flight:** none. [F90](F90/spec.md) is done (gate green at `8d01c54e`); the PM merges it into local main next (not
+  pushed). Lane B idle.
+- **Next:** [F90b](F90b/spec.md) — sync 0.13.45 and fill in the six blocks F90 hides (M, ~2 h: 4 ACs, the sync plus six
+  blocks and their mocks). The owner's order: B36 landed and the sync is approved ("Yes, sync it", 7 Dec).
+- **Then:** F82 — Telegram ([V3 plan](../v3/plan.md), no spec yet), after drop-backend's B35 and the owner's bot;
+  [F12b](F12b/spec.md) — devices and telebirr UAT, when the owner names a time.
+- **Alongside, own session:** none. F90b owns `features/drop/**`, `contracts/` and `packages/api` (a sync touches every
+  lane); the only other ready task, [F12b](F12b/spec.md), needs the owner's phone and telebirr.
+- **Your asks:** USED and REFURBISHED words; How to win on a flat or short ladder (M2); a balance line at 0 bids (F90 D1);
+  the native Amharic review (money lines, `codeCopied`, ተጫዋቾች or ተሳታፊ); the real Telegram support link; a time for F12b.
+- **Waiting on others:** drop-backend B35 and the owner's Telegram bot → F82; request 014 → F04g; 015 → F06i; the
+  owner's winner design → F53.
+- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90's four MAJOR fixes included),
+  the placeholder support link swapped, the gap hunt's asks. A push needs a green full smoke on main first.
 - **Deferred:** [F04g](F04g/spec.md) phase 2 top-ups (the unrouted V1 Detail goes with it); [F06i](F06i/spec.md) with
   safer play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) until the mini-app is finished (the owner, 29 Nov 2026).
 
@@ -47,6 +49,8 @@ Owner's notes:
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
+- **Owner's notes (7 Dec 2026, mid-F90):** "do not worry about the under 290 KB for now": the route gate is no longer a
+  design constraint. The PM raised `.size-limit.js` to CLAUDE.md rule 10's 300 KB per route (main d190bce5).
 - **PM, 30 Nov 2026 (F42):** merged into local main 0d0a993 (not pushed), `pnpm check` green; its final verify passed
   at 08ce1b2 with main 90267e0 in (live 67, static 915 + 4 flaky: `ENOSPC`, the disk at 99%, each green on retry; dev 2).
   Six reviewers, MINORs only, fixed. Largest route 284.51 kB. Lane A's F12e is in its smoke and budgets.
