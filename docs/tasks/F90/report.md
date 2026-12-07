@@ -22,14 +22,19 @@
 ## Automated gate
 | check | result | command |
 |---|---|---|
+| `pnpm check` on main before any change | PASS (Phase 0) | `pnpm check` |
 | unit, whole mini-app (before the trims) | PASS 2470/2470 | `npx vitest run` (apps/miniapp) |
-| unit, drop + share (after the trims) | PASS 234/234, three runs | `npx vitest run src/features/drop src/features/share` |
+| unit, drop + share (after the trims and fixes) | PASS 237/237 (three clean runs after the lazy chunks' preload) | `npx vitest run src/features/drop src/features/share` |
+| `pnpm check` (`0a51c3d2`) | PASS, 30/30 tasks (a first run failed only on the am/en placeholder check: `dropMore.covers`, `kitCount`; fixed by the same text in plural form) | `pnpm check` |
 | `pnpm build` (live) | PASS | `pnpm build` |
-| `pnpm size` | PASS, all under 290: `/drop` **289.44** (main 289.95), `/drop/live` 288.99 (288.98), `/drop/joined` 284.13 (283.88), `/drop/bids` 281.07 (282.13), `/` 288.73 | `pnpm size` |
+| `pnpm size` (`951a169f`) | PASS, all under 290: `/drop` **289.49** (main 289.95), `/drop/live` 288.99 (288.98), `/drop/joined` 284.13 (283.88), `/drop/bids` 281.07 (282.13), `/drop/wait` 287.66, `/me` 287.40, `/` 288.73 | `pnpm size` |
+| area e2e (mock build, `951a169f`) | PASS 126/126, no retry: detail-mix (4), detail, back, share, api-calls | `pnpm screens e2e/{detail-mix,detail,back,share,api-calls}.spec.ts` |
+| final `pnpm verify` | (after the review) | `pnpm verify` |
 
 Size path (D11): the page with only the lower blocks lazy was **293.53** kB. Then: the lower blocks' copy into `dropMore`
 (lazy) and the prices and share sheets lazy → 291.65; `join` trimmed to C2's keys → 290.58; the cost card into the lazy
-chunk → 289.44. No limit raised.
+chunk → 289.44; the bar's countdown on the shared ticker and the memo → 289.49. No limit raised. `/drop/joined` +0.25 kB
+(the share sheet's module now also sits in a lazy chunk of /drop, so Turbopack regrouped it); `/drop/bids` −1.06 kB.
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -53,8 +58,23 @@ Each broken once, seen red, restored:
 - "the price on the button, the next fee under it …": the least fee → the most.
 - "the stage's chip counts to the start in hours and minutes": the chip's words → the bar's.
 - "the code chip is named by what it shows …": the sr-only "Copy drop code" removed; the toast removed (both red).
+- "the bar's seconds turn with the when card's boxes …": the bar's ticker 250 → 1000 ms (green at first with a start on a
+  whole second; rewritten with a start half a second off, then red).
+- "Join live has no left side …": `joinLive` dropped from the no-left kinds.
 
 ## Screens
+360 × 800, `e2e/screenshots/` (not committed). Each MIX state has the first screen and the page's end (both through
+`checkScreen()`: axe, text sizes, touch targets, overflow, privacy) and a full-page picture.
+
+| frame | state | am | en | matches the frame? |
+|---|---|---|---|---|
+| Mix · drop, upcoming (signed in) | first screen | `detail-mix-drop-am.png` | `detail-mix-drop-en.png` | yes; hidden blocks out (D-gaps below) |
+| Mix · drop, upcoming (signed in) | page end | `detail-mix-drop-end-am.png` | `detail-mix-drop-end-en.png` | yes |
+| Mix · drop, upcoming (signed in) | whole page | `detail-mix-drop-full-am.png` | `detail-mix-drop-full-en.png` | yes; the bar floats over the cost card (fixed, as on the board) |
+| Mix · business kit, upcoming (signed in) | first screen | `detail-mix-kit-am.png` | `detail-mix-kit-en.png` | yes; kit rows without note, value, picture (F90b) |
+| Mix · business kit, upcoming (signed in) | page end | `detail-mix-kit-end-am.png` | `detail-mix-kit-end-en.png` | yes |
+| Mix · business kit, upcoming (signed in) | whole page | `detail-mix-kit-full-am.png` | `detail-mix-kit-full-en.png` | yes; no Start your business (F90b) |
+| today's states in the MIX layout | enough, low, joined, live, live-joined, live-final, paused, ended, moved, moved-joined, loading, notfound, error, offline, prices, prices-error, free; join tick/pay/live/closed/ack/failed/free; joined sms-off/sms-on | `detail-*-am.png`, `join-*-am.png` | `detail-*-en.png`, `join-*-en.png` | layout per plan D2/D3 |
 
 ## Review findings
 
@@ -63,6 +83,14 @@ Each broken once, seen red, restored:
   adds one cached, token-less read (`GET /drops?tab=upcoming`); the join path is unchanged.
 
 ## Deviations
+- **Plan D2, Join live:** the bar has no left side on Join live (the plan had today's balance). In Amharic "Join live ·
+  ETB 10" with the next fee under it takes 3 lines beside the balance (checkScreen); the when card holds the lobby's
+  clock and the join sheet shows the balance before any payment.
+- **The cost card is lazy** (with the lower blocks): it sits below the first screen at 360 × 800, behind the floating bar.
+  It pops in with the chunk; if the chunk fails, the join sheet still shows the entry, the fees and the most it can cost.
+- **The sub line's colour** is the board's `#0B5C47` (4.56:1 on mint), set inline: no token has it.
+- **The code chip** is named "Code DR-… Copy drop code" (visible text first, axe label-content-name-mismatch), not
+  "Copy drop code DR-…".
 
 ## Contract requests
 - [027, rich prize content](../../contract-requests/027-rich-prize-content.md): accepted by drop-backend (B36, 0.13.45).
