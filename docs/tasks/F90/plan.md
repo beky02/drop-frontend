@@ -155,6 +155,13 @@ Added while fitting the 290 kB gate (D11; /drop was 293.53 kB with only the lowe
 - `apps/miniapp/src/features/share/share.test.tsx` (outside `owns`) — preloads the lazy chunks like the other Detail
   tests (a first import is real time, which the fake clock can't wait for).
 - `e2e/back.spec.ts` (outside `owns`) — `seePrices` moved to `dropMore`.
+- After the review (all outside `owns`, the other lane idle):
+  - `packages/ui/tokens.css`, `styles.css`, `src/tokens.test.ts`, `src/contrast.test.ts` — the board's six colours as
+    tokens (`mint-ink`, `telegram`, `telegram-soft`, `telegram-ink`, `whatsapp`, `facebook`), not raw hex (review D1).
+  - `packages/api/src/mocks/areas/config/fixtures.ts` and `apps/miniapp/src/features/help/help.test.tsx` — the owner's
+    placeholder support link `https://t.me/drop_support_placeholder` in the mock `/config` (request 027, review S1).
+  - `apps/miniapp/src/features/drop/detail-sheets-lazy.test.tsx` — Share and See prices only once the sheets' chunk is
+    in (review Q1).
 
 ## Acceptance criteria → tests
 Test names as written (updated after implementation; `detail-mix.test.tsx` unless named).
