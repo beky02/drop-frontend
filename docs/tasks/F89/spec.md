@@ -1,7 +1,7 @@
 ---
 id: F89
 title: "V3 Home, part 9: the sign-up card's third tile, One tap · telebirr or Telegram (the owner, 7 Dec 2026)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F87] # the sign-up card, merged 14945d5e
 frames: ["Final · Guest home (poster hero slides)"]

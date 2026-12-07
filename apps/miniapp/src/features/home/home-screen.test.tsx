@@ -322,8 +322,8 @@ describe("Home, guest (V3, F77)", () => {
     const live = within(list).getAllByRole("article")[0]!;
     const bidding = within(live).getByText(/^[\d,]+ bidding$/).textContent!;
     expect(final).toHaveTextContent(`1 drop live now · ${bidding}`);
-    // D7: no sign-in method phase 1 doesn't offer.
-    expect(final).not.toHaveTextContent(/Telegram|telebirr or/);
+    // The board's three tiles (F89, the owner, 7 Dec 2026); their copy: final-card.test.tsx.
+    expect(within(final).getAllByRole("listitem")).toHaveLength(3);
     expect(document.querySelector("main footer")).toHaveTextContent(
       "18+ only. DROP never asks for your telebirr PIN.",
     );
