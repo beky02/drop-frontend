@@ -30,5 +30,6 @@
   "code": "ኮድ",
   "copyCode": "የጨረታ ኮዱን ቅዳ",
   "codeCopied": "ኮዱ ተቀድቷል",
-  "bidsFrom": "ከዚያ ቢዶች ከ{fee}"
+  "bidsFrom": "ከዚያ ቢዶች ከ{fee}",
+  "joinedHour": "{count, plural, other {ባለፈው ሰዓት # ተቀላቀሉ}}"
 }

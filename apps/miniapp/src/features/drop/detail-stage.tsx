@@ -12,6 +12,7 @@ import { useNow } from "@drop/ui";
 import { Photo, StatusPill, type StatusKind } from "@drop/ui/kit";
 import { useState, type CSSProperties } from "react";
 import { BackLink } from "../../lib/back";
+import { prizeContent } from "./content";
 import { chipWords, type CountdownWords } from "./countdown-words";
 import { ArrowLeftIcon, ShareNodesIcon, StopwatchIcon } from "./detail-icons";
 
@@ -24,19 +25,29 @@ export const statusKind = (status: Schemas["DropStatus"]): StatusKind =>
 const https = (url: string | null | undefined) => (url?.startsWith("https://") ? url : null);
 
 /**
- * The drop's photos, big and as thumbnails: `images[]` (only https), the first big one at 720 px (`imageMedium`) and its
- * thumbnail at 160 px (`imageSmall`) when given. A product with no https photo has none: the glow alone.
+ * The drop's photos, big and as thumbnails: `images[]` (only https), the first big one at 720 px (`imageMedium`). Each
+ * thumbnail is its photo at 160 px from `imagesSmall[i]` when that lists one per photo (B36 scope 11, 0.13.45), else the
+ * first from `imageSmall` and the rest the photos themselves; a small URL that isn't https gives way to its photo. A
+ * product with no https photo has none: the glow alone.
  */
-export function photosOf(
-  product: Pick<Schemas["Product"], "image" | "images" | "imageMedium" | "imageSmall">,
-): { big: string[]; thumbs: string[] } {
-  const listed = (product.images.length > 0 ? product.images : [product.image]).filter(
-    (url): url is string => https(url) !== null,
+export function photosOf(product: Schemas["Product"]): { big: string[]; thumbs: string[] } {
+  const listed = product.images.length > 0 ? product.images : [product.image];
+  const small = prizeContent(product).imagesSmall;
+  const paired = product.images.length > 0 && small.length === listed.length;
+  const photos = listed.flatMap((url, i) =>
+    https(url) === null
+      ? []
+      : [
+          {
+            big: i === 0 ? (https(product.imageMedium) ?? url) : url,
+            thumb:
+              (paired ? https(small[i]) : null) ??
+              (i === 0 ? https(product.imageSmall) : null) ??
+              url,
+          },
+        ],
   );
-  return {
-    big: listed.map((url, i) => (i === 0 ? (https(product.imageMedium) ?? url) : url)),
-    thumbs: listed.map((url, i) => (i === 0 ? (https(product.imageSmall) ?? url) : url)),
-  };
+  return { big: photos.map(({ big }) => big), thumbs: photos.map(({ thumb }) => thumb) };
 }
 
 /** The chip's and the bar's words in the page's language (the board's "6d 5h", "5h 14m", "6d 5h 14m"). */

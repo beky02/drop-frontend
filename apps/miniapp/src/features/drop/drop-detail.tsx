@@ -51,6 +51,7 @@ import {
 } from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
+import { DISPLAY_UNTIL_CONFIG } from "./content";
 import { DetailHead, WhenCard } from "./detail-facts";
 import { LazyDetailMore } from "./detail-more-lazy";
 import { chatHref } from "../help/support-links";
@@ -449,7 +450,12 @@ function Detail({
       />
       <main className="flex flex-col px-s-7">
         <DetailHead drop={drop} />
-        <WhenCard drop={drop} live={live} />
+        <WhenCard
+          drop={drop}
+          live={live}
+          // A 0.13.40 server's `/config` has no `display` (until then, launch mode's rule).
+          display={(config.fromServer ? config.display : null) ?? DISPLAY_UNTIL_CONFIG}
+        />
         <LazyDetailMore
           drop={drop}
           api={api}

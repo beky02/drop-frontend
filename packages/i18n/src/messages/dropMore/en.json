@@ -35,5 +35,9 @@
   "nextTitle": "Coming up next",
   "seeAll": "See all",
   "helpTitle": "Need help? We're on Telegram",
-  "helpSub": "Send us the code"
+  "helpSub": "Send us the code",
+  "keyFactsTitle": "Key facts",
+  "highlightsTitle": "Highlights",
+  "highlightLine": "— {line}",
+  "bizTitle": "Start your business"
 }

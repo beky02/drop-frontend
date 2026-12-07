@@ -30,5 +30,6 @@
   "code": "Code",
   "copyCode": "Copy drop code",
   "codeCopied": "Code copied",
-  "bidsFrom": "then bids from {fee}"
+  "bidsFrom": "then bids from {fee}",
+  "joinedHour": "{count, plural, other {# joined in the last hour}}"
 }

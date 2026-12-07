@@ -3,8 +3,8 @@
 // The MIX page's first screen under the photos (F90; the board's lines 41–89): the name block (the kit tag, the name,
 // what the prize is worth, the drop's code to copy), the "when" card, and what the drop can cost. Every number is the
 // server's: the drop's terms, the wallet's balance, the lobby's count. Every time is on the server's clock: the shared
-// ticker plus the socket's offset, through core-ts (rule 4). The blocks contract 0.13.44 has no data for (who joined in
-// the last hour) are left out until F90b (request 027).
+// ticker plus the socket's offset, through core-ts (rule 4). F90b: an upcoming drop's card says how many joined in the
+// last hour (0.13.45, B36), the count only (no joiners' names or avatars in the contract).
 import type { Schemas } from "@drop/api";
 import { remainingMs, serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useLocale, useT } from "@drop/i18n";
@@ -14,6 +14,7 @@ import { ClockPanel } from "@drop/ui/kit";
 import { memo, useState } from "react";
 import { useToasts } from "../../state/toasts";
 import { cardPhase, type CardPhase } from "../drops/live-clock";
+import { joinedLastHour, type Display } from "./content";
 import { split } from "./countdown-words";
 import { BriefcaseIcon, CalendarIcon, CopyIcon, PeopleIcon } from "./detail-icons";
 
@@ -177,7 +178,16 @@ function LobbyClock({ live }: { live: LiveDrop }) {
   );
 }
 
-export function WhenCard({ drop, live }: { drop: Schemas["DropDetail"]; live: LiveDrop }) {
+export function WhenCard({
+  drop,
+  live,
+  display,
+}: {
+  drop: Schemas["DropDetail"];
+  live: LiveDrop;
+  /** `/config`'s display (launch mode), or `DISPLAY_UNTIL_CONFIG` until it answers: the joined line's rule. */
+  display: Display;
+}) {
   const t = useT("dropDetail");
   const dateLine = useDateLine();
   const small = useSmall();
@@ -189,11 +199,13 @@ export function WhenCard({ drop, live }: { drop: Schemas["DropDetail"]; live: Li
       : serverNowMs({ clientNowMs, serverOffsetMs: offset });
   const running = drop.status === "LIVE" || drop.status === "PAUSED";
   const upcoming = drop.status === "SCHEDULED" || drop.status === "DRAFT";
+  const registeredCount = live.lobby?.registeredCount ?? drop.registeredCount;
+  const joined = joinedLastHour(drop, registeredCount, display);
   const players = (
     <span className="inline-flex items-center gap-s-1 text-caption font-extrabold">
       <PeopleIcon className="size-4" />
       {/* The raw count: the message's plural picks "1 player" and formats it with `#`. */}
-      {t("players", { count: live.lobby?.registeredCount ?? drop.registeredCount })}
+      {t("players", { count: registeredCount })}
     </span>
   );
   return (
@@ -226,6 +238,14 @@ export function WhenCard({ drop, live }: { drop: Schemas["DropDetail"]; live: Li
       {drop.postponedFromStartAt && !drop.isRegistered ? (
         <p className="mt-s-2 text-caption font-semibold text-amber-text" data-testid="moved">
           {t("movedOpen", { when: dateLine(drop.startAt, nowForDates) })}
+        </p>
+      ) : null}
+      {joined !== null ? (
+        <p
+          data-testid="joined"
+          className={`mt-s-4 border-t border-line-soft pt-s-4 text-text-3 ${small}`}
+        >
+          {t("joinedHour", { count: joined })}
         </p>
       ) : null}
     </section>
