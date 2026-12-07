@@ -46,7 +46,7 @@ Final `pnpm verify`: (after the review fixes)
 | 6 `started` moves a Tonight card to Live now, no reload, no `/drops` read | PASS | e2e "a started event moves the Tonight card to Live now with no /drops read (AC6)" (fake live server); unit "started…", "a Tonight card whose socket first answers LIVE…", "closed: the live card leaves at once" |
 | 7 call budgets | PASS | `e2e/api-calls.spec.ts` "the Drops tab's call budget (F92 AC7)": cold signed in (9: drops 2, me/drops 1, winners 1…), cold signed out (4: no me/drops), Kits in the URL (8: no winners); existing "(j) Drops left open 2 min while visible: no request" (0) |
 | 8 `/drops` under 300 KB | PASS | `pnpm size`: `/drops` 289.36 kB gzipped |
-| 9 smoke steps on local drop-backend | (step 5) | `pnpm smoke --grep "F92|F49|F54"` |
+| 9 smoke steps on local drop-backend | PASS | Against local drop-backend (contract 0.13.45) after `make seed-drop` and `make seed-drop MINUTES=45`, with `DROP_PORT_BASE=4173`, the live build, and two dev admin tokens: 6 passed (23.5 s). The steps were F92's week step (the server's 7 upcoming drops of the next seven days, by start), F49 (on `/drops`, 2 live clocks frozen and dimmed offline, then running again), and F54 (DR-HNSF1 postponed by two admins; the Drops tab's card says it moved). F49 and F54 need the sign-up (F33/F79), the log-in (F33) and the gateway gate (F44), which were included; the first, narrower run skipped them. |
 | 10 `pnpm verify` green | (final) | |
 
 ## Tests proven
@@ -57,13 +57,23 @@ Each one: broken once, seen red, then restored.
 - `week.test.ts` "splits 9 drops by Addis day": the split threshold 8 → 9.
 - `week.test.ts` "leaves out Joined without a session": the Joined chip added without a session.
   - First break stayed green: the test's week had no joined drop. The test was rewritten to use a week with joined rows, and now goes red.
-- `week.test.ts` "takes a followed card's heard status over the row's, but never goes back": the rank guard removed.
+- `week.test.ts` "takes a followed card's heard word only when it moves the row on, and never goes back": the rank guard removed; after review, also an ENDED word kept as a status rather than removing the row.
+- `week.test.ts` "movesOn: only a word strictly further on than the row's": `>` → `>=` (review Q5/L4).
 - `week.test.ts` "puts live drops first by bidders": live sorted by start.
 - `drops-screen.test.tsx` "All, then Kits: Just ended goes…": Just ended rendered on every chip.
   - This is a new test. The old "?type=kit" test stayed green under this break, because `/winners` had no answer there; with the cache filled from All, the new one goes red.
 - `drops-screen.test.tsx` "per chip…" and the other trust tests: the trust line shown whenever `/config` answered.
 - `drops-screen.test.tsx` "a Tonight card whose socket first answers LIVE moves to Live now": the heard map ignored.
   - This is a new test. "started" and "closed" stay green under this break, because the store's row patch moves those cards, so neither proves the heard map.
+- After review (each new or changed, broken once, seen red):
+  - `drops-screen.test.tsx` "All: Just ended, the first 3 winners…" (M1): the slice to 4 rows; the amount from `entryFeeSantim`; the sr-only "Won for" removed. The fixture has 2 wins, so the test turns all 4 results into wins at ETB 28.
+  - `drops-screen.test.tsx` "a start passed with no word from the server: Starting…" (Q1): `StartingBar` never drawn; `useStartReached`'s watch off.
+  - `drops-screen.test.tsx` "a Tonight card's sub is lifecycle-only…" (L2): `lifecycleOnly: false`.
+  - `drops-screen.test.tsx` "the big cards' buttons carry their own price…" (M2): the fee replaced by 0; the Free rule off.
+  - `drops-screen.test.tsx` "an empty chip: in its own place (Kits after All)…" (D8): the chosen chip appended at the row's end.
+  - `drops-screen.test.tsx` "cancelled: the Tonight card leaves at once…" (S6): a CANCELLED row kept in Today.
+  - `drops-screen.test.tsx` "postponed: the Tonight card moves to Later this week…" (S6): the store's row patch skips `startAt`.
+  - `drops-screen.test.tsx` "per chip: hidden on All…, shown on Phones…" (S6): the trust rule compared only the max.
 - e2e "guest: no clock…" (AC5): the guest big card drew the live clock.
 - e2e "a started event moves the Tonight card…" (AC6): Today cards not followed.
 - e2e "(o) cold start on Drops with the Kits chip in the URL: no /winners" (AC7): `/winners` enabled on every chip.
@@ -90,6 +100,11 @@ Every state at 360×800 in `e2e/screenshots/drops-<state>-<en|am>.png`, all thro
 - **The am day chips on the longer weekdays** ("ሐሙስ · 7:00 ከሰዓት") wrap to two lines rather than being cut. The app's Amharic clock words are longer than the board's "PM", which the app doesn't use in am.
 - **Kit lines and tile meta wrap** instead of `line-clamp`: nothing is cut (`checkScreen()`).
 - **The tile's kit tag** reuses Home's `KitTag` (mint-soft) rather than the board's green tint: one tag style across the app.
+- **The error state** is the app's G-state (title, "Couldn't load drops.", Try again), as on every other tab, not the spec's one line (plan D12; review S4).
+- **The day chip on a tile** keeps the 12 px micro floor (the board's chip is 11 px). Its padding is the board's 8 px (`px-s-3`), and the day and the time never break inside. So in en "Tomorrow · 6:00 PM" can wrap between the two, and in am every weekday but ነገ and ሰኞ does (review D1, D2). Nothing is cut.
+- **The live clock bar** on a big card is Home's `LiveBar` (label and clock, the phase pill under them), not the board's one row (review D3): one bar across the app.
+- **The phase pill** says "Hot · resets to 1:00" in en (the shared, approved `common.resetsTo`), where the board has "back to" (review D4). The am matches.
+- **Just ended's player count in am** reuses the tile's word (ተሳታፊ) rather than the board's ተጫዋቾች (review D5): one player word on the page.
 
 ## Self-review
 - **Server is right:** no optimistic state. Cards move only on the server's socket words or rows, and the "You're in" chip and the ✓ come from `isRegistered`.
@@ -109,7 +124,43 @@ Every state at 360×800 in `e2e/screenshots/drops-<state>-<en|am>.png`, all thro
 - **Docs:** plan.md's Files list and AC→tests names updated to the code.
 
 ## Review findings
-(after the panel)
+Panel: spec-verifier PASS, quality-reviewer FAIL (Q1), money-reviewer FAIL (M1), live-clock-reviewer PASS, design-match PASS, contract-keeper PASS.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| M1 | money | MAJOR | Just ended's green amount had no test | fixed: every row asserts "ETB 28" with "Won for" for screen readers, on 3 of 4 wins (review fixes commit) |
+| Q1 | quality | MAJOR | Nothing checked "Starting…" or the Today heading; the e2e setup depended on the hour | fixed: unit "a start passed with no word from the server…"; the e2e `today` state asserts Starting… inside the Today region; `startingWeek` starts at max(today 00:00, min(now − 5 min, today 16:59)) |
+| C1 | contract | MINOR | The reserved `CLOSED` status used as a private "ended" marker | fixed: a local `ENDED` word (`HeardWord`) |
+| Q2 | quality | MINOR | `tonightAt` fell on tomorrow from 23:30 Addis | fixed: clamped to today 23:58, at least 60 s ahead |
+| Q3 | quality | MINOR | The whole page re-rendered on every minute tick | fixed: `useNowSelect` on the Addis day start, so it changes once a day |
+| Q4 | quality | MINOR | Cards reported a word equal to their row, re-rendering the page | fixed: reported only when it moves the row on (`movesOn`) |
+| Q5 | quality, live-clock (L4) | MINOR | At equal rank an old heard word beat a newer row (PAUSED over LIVE) | fixed: the heard word wins only at a strictly higher rank |
+| Q6 | quality | MINOR | The Drops header repeats the shell's account area (bell, badge, low balance) | follow-up: one shared `ShellAccount` (the shell is outside F92's owns) |
+| Q7 | quality | MINOR | Tidy-ups: an exact Just ended count, one running rule, a dangling budget comment | fixed |
+| L1 | live-clock | MINOR | `lifecycleOnly` ignored `isRegistered` | fixed: a joined drop's sub is the room, as on Home |
+| L2 | live-clock | MINOR | Nothing proved a Today card's sub is lifecycle-only | fixed: 12 s, one socket, one ticket |
+| L3 | live-clock | MINOR | No test of a list read racing a `started` | follow-up |
+| L5 | live-clock | MINOR | Sections can be up to 60 s late at Addis midnight | rejected: the reviewer calls it acceptable; a tile becomes a card within a minute |
+| L6 | live-clock | MINOR (pre-existing) | A joined drop's `closed` reads GET /me/drops at once on the Drops tab | for the PM: on main before F92 (`lib/live.tsx` `markClosed`) |
+| S1 | spec | MINOR | README said planned | fixed |
+| S2 | spec | MINOR | README "Your asks" still lists F92's money lines; money-copy §15 says approved (the board's text, verbatim) | for the PM: closing an owner's ask is the PM's call (F90's §14 precedent) |
+| S3 | spec | MINOR | plan.md listed page-messages.ts; AC→tests names drifted | fixed |
+| S4 | spec | MINOR | The G-state error not in Deviations | fixed: listed |
+| S5 | spec | MINOR | "No bell" checked only as a link named Remind | fixed: no element of any role labelled or titled remind, in both views |
+| S6 | spec | MINOR | No unit test for cancelled and postponed; "per chip" didn't check All | fixed: two tests; per chip checks All hidden |
+| M2 | money | MINOR | "Join live · ETB 10" and "Join · Free" untested on the card | fixed |
+| D1 | design | MINOR | en tile chip "Tomorrow · 6:00 PM" wraps | rejected in part: the padding is already the board's 8 px (`s-3` is 8 px); the wrap comes from the 12 px floor, now in Deviations |
+| D2 | design | MINOR | am chips wrap on most weekdays, "·" left at a line end | Deviations widened; dropping the separator on a wrap is a follow-up |
+| D3 | design | MINOR | The big card's live bar is two rows | Deviations: Home's shared bar |
+| D4 | design | MINOR | "resets to" against the board's "back to" | Deviations: shared approved key, not forked |
+| D5 | design | MINOR | am Just ended player word | Deviations: one player word |
+| D6 | design | MINOR | The photo placeholder's label shows under the bar | follow-up: only for a drop with no photo |
+| D7 | design | MINOR | No screenshot of a Tonight card's lower half | follow-up: a `drops-tonight` state |
+| D8 | design | MINOR | An empty chip showed no chip pressed | fixed: the URL's chip shows at 0, pressed, in its own place (Kits after All, a category before Joined) |
+
+Notes:
+- The trust line is the owner's board text, verbatim in en and am (money-reviewer checked by script).
+- A guest's Today card stays on "Starting…" until the next read on return (plan D4, the PM's call).
 
 ## Gaps
-- The fake live server's pong uses the real clock, so the e2e computes drop times from now in Addis days. Within ~10 min of 20:00 or of Addis midnight, the "Tonight" and day sections can shift; this is commented in `e2e/drops.spec.ts`.
+- The fake live server's pong uses the real clock, so the e2e computes drop times from now in Addis days. After review, the Tonight drop stays on today up to 23:58 Addis and the passed start stays before 17:00 (Q1, Q2). In the last ~2 minutes before Addis midnight the sections can still shift; this is commented in `e2e/drops.spec.ts`.

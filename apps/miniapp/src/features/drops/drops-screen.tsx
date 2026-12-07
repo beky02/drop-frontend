@@ -14,7 +14,7 @@
 import { dropsQuery, toProblem, winnersQuery, type ApiClient, type Schemas } from "@drop/api";
 import { serverNowMs, toEthiopian } from "@drop/core-ts";
 import { useFormatDate, useFormatEtb, useLocale, useT } from "@drop/i18n";
-import { States, noBreak, useNow } from "@drop/ui";
+import { States, noBreak, useNowSelect } from "@drop/ui";
 import { Banner, FilterChips, Skeleton } from "@drop/ui/kit";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -40,6 +40,7 @@ import { LiveSlotsProvider } from "./live-slots";
 import { SectionHeading } from "./section-heading";
 import { useJoined, useSelectJoined } from "./use-joined";
 import {
+  addisDayStart,
   chipsOf,
   filterWeek,
   inView,
@@ -180,7 +181,14 @@ function Page({
   const t = useT("drops");
   const etb = useFormatEtb();
   const offset = useHomeOffset();
-  const now = useNow(60_000);
+  // The server's today (core-ts: the pong's offset, else the shared lists' X-Server-Time, else the phone's: plan D5),
+  // checked on the shared minute ticker: the sections, the caption and the day words change only at Addis midnight, so
+  // the page re-renders then, not every minute (review Q3).
+  const nowMs = useNowSelect(60_000, (now) =>
+    now === null
+      ? null
+      : addisDayStart(serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 })),
+  );
   const heardMap = useHeardMap(heard);
   const [type, setType] = useType(signedIn);
   const terms = useDefaultDrop(api).data;
@@ -189,12 +197,9 @@ function Page({
   const scrollPending = useRef(false);
   const guest = settled && !signedIn;
 
-  const pending = live.isPending || upcoming.isPending || joinedPending || now === null;
+  const pending = live.isPending || upcoming.isPending || joinedPending || nowMs === null;
   const slow = useSlow(pending && !live.isError && !upcoming.isError);
   const failed = firstLoadFailed(live) ? live : firstLoadFailed(upcoming) ? upcoming : null;
-  // The server's now (core-ts): the pong's offset, else the shared lists' X-Server-Time, else the phone's (plan D5).
-  const nowMs =
-    now === null ? null : serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 });
   const week: Week | null =
     pending || failed || nowMs === null
       ? null
@@ -262,8 +267,13 @@ function Page({
   const shown = filterWeek(week, type);
   const drops = inView(shown);
   const chips = chipsOf(week, { signedIn });
-  // A chip in the URL with nothing under it this week still shows, chosen (the empty-chip state).
-  if (!chips.some((chip) => chip.type === type)) chips.push({ type, count: 0 });
+  // A chip in the URL with nothing under it this week still shows, chosen (the empty-chip state), in its own place:
+  // Kits after All, a category before Joined, Joined last (review D8: never off screen at the row's end).
+  if (!chips.some((chip) => chip.type === type)) {
+    const joinedAt = chips.findIndex((chip) => chip.type === "joined");
+    const at = type === "kit" ? 1 : type === "joined" || joinedAt < 0 ? chips.length : joinedAt;
+    chips.splice(at, 0, { type, count: 0 });
+  }
   const settledLists = listSettled(live) && listSettled(upcoming);
   const nothing = inView(week).length === 0;
   const emptyChip = !nothing && drops.length === 0;

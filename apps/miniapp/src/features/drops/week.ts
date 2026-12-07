@@ -5,11 +5,11 @@
 // - Today: SCHEDULED on today's Addis calendar day (or a start already passed, not live yet: "Starting…"), by start.
 // - Later this week: days 1 to 6, by start; past 8, one section per day. Day 6 ends at Addis midnight; later drops wait.
 // - A drop's status is its row's (the live store writes a socket event's status into the cached rows, F71/F75), or the
-//   socket's word a followed card heard (plan D4), whichever is further on: a drop never goes back to upcoming or live.
+//   word a followed card heard (plan D4) when strictly further on: a drop never goes back to upcoming or live.
 // - Chips: All · Kits · each product category present · Joined (with a session), counted over the week; 0 left out.
 import type { Schemas } from "@drop/api";
 import { TIME_ZONE } from "@drop/i18n";
-import { merged } from "./drops-filter";
+import { isRunning, merged } from "./drops-filter";
 import { isEndedStatus } from "./ended-statuses";
 
 type Drop = Schemas["DropSummary"];
@@ -37,21 +37,40 @@ const addisHour = new Intl.DateTimeFormat("en-GB", {
 /** Whole days since the epoch of an instant's Addis calendar date. */
 const dayNumber = (ms: number) => Date.parse(`${addisDate.format(ms)}T00:00:00Z`) / DAY_MS;
 
+/** The start (00:00, UTC+3 all year) of the Addis calendar day an instant falls on: all the page needs of now. */
+export const addisDayStart = (ms: number) => Date.parse(`${addisDate.format(ms)}T00:00:00+03:00`);
+
 /** Addis calendar days from the server's now to `iso` (0 today, 1 tomorrow, -1 yesterday). */
 export function addisDayIndex(iso: string, nowMs: number): number {
   return dayNumber(Date.parse(iso)) - dayNumber(nowMs);
 }
 
-export const isRunningStatus = (status: Status) => status === "LIVE" || status === "PAUSED";
+export const isRunningStatus = (status: Status) => isRunning({ status });
 
-/** How far on a status is: upcoming, running, ended. */
-const rank = (status: Status) => (isEndedStatus(status) ? 2 : isRunningStatus(status) ? 1 : 0);
+/**
+ * A followed card's word that its drop ended, however it heard it (an ended status, `closed`, `cancelled`, the cache's
+ * end): this page's own marker, never a `DropStatus` (the contract's CLOSED is reserved, not produced: review C1).
+ */
+export const ENDED = "ended";
+/** What a followed card heard: the socket's status, or that the drop ended. */
+export type HeardWord = Status | typeof ENDED;
 
-/** The status a drop shows: the heard one when it is as far on as the row's or further (the socket is fresher). */
-function effective(drop: Drop, heard: ReadonlyMap<string, Status>): Drop {
+/** How far on a word is: upcoming, running, ended. */
+const rank = (word: HeardWord) =>
+  word === ENDED || isEndedStatus(word) ? 2 : isRunningStatus(word) ? 1 : 0;
+
+/**
+ * Whether a heard word moves a drop on from its row's status: only strictly further on (upcoming → running → ended).
+ * Within a step the row stands (LIVE vs PAUSED): the card shows the socket's phase itself, and an old word never
+ * outlives a newer row (review Q5).
+ */
+export const movesOn = (word: HeardWord, status: Status) => rank(word) > rank(status);
+
+/** The drop as the page sections it: the heard word when it moves the row on; null when it heard the drop end. */
+function effective(drop: Drop, heard: ReadonlyMap<string, HeardWord>): Drop | null {
   const word = heard.get(drop.id);
-  if (word === undefined || word === drop.status || rank(word) < rank(drop.status)) return drop;
-  return { ...drop, status: word };
+  if (word === undefined || !movesOn(word, drop.status)) return drop;
+  return word === ENDED ? null : { ...drop, status: word };
 }
 
 export interface Week {
@@ -64,11 +83,12 @@ export interface Week {
 export function weekOf(
   live: readonly Drop[],
   upcoming: readonly Drop[],
-  { nowMs, heard }: { nowMs: number; heard: ReadonlyMap<string, Status> },
+  { nowMs, heard }: { nowMs: number; heard: ReadonlyMap<string, HeardWord> },
 ): Week {
   const week: Week = { live: [], today: [], later: [] };
   for (const row of merged(live, upcoming)) {
     const drop = effective(row, heard);
+    if (drop === null) continue;
     if (isRunningStatus(drop.status)) week.live.push(drop);
     else if (drop.status === "SCHEDULED") {
       const day = addisDayIndex(drop.startAt, nowMs);

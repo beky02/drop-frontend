@@ -160,12 +160,27 @@ describe("the Drops tab, Version B (F92)", () => {
     expect(room.mock.log.some((entry) => entry.op === "GET /winners")).toBe(false);
   });
 
-  it("All: Just ended, the first 3 winners, each to its result; All winners to the tab", async () => {
-    await openDrops();
+  it("All: Just ended, the first 3 winners, each to its result with what the win cost; All winners to the tab", async () => {
+    await openDrops((mock) => {
+      // Four wins, so exactly 3 rows proves the slice (the fixture has 2), each with a known cost (review M1): the entry
+      // ETB 10 and the first 4 fees (2 + 3 + 5 + 8), ETB 28.
+      Object.values(mock.db.results).forEach((result, i) =>
+        Object.assign(result, {
+          status: "AWARDED",
+          winnerHandle: result.winnerHandle || `Winner_${i}`,
+          closedAt: new Date(Date.parse("2026-12-01T12:00:00Z") + i * 3_600_000).toISOString(),
+          winnerBidsUsed: 4,
+          winnerSpentSantim: 2800,
+        }),
+      );
+    });
     const ended = await vi.waitFor(() => section("Just ended")!);
     const rows = within(ended).getAllByRole("listitem");
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.length).toBeLessThanOrEqual(3);
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      // The green amount shows ETB 28, and says "Won for" to a screen reader.
+      expect(text(within(row).getByText("ETB 28"))).toBe("Won for ETB 28");
+    }
     expect(text(rows[0]!)).toMatch(/Won by \S+/);
     expect(within(rows[0]!).getByRole("link")).toHaveAttribute(
       "href",
@@ -189,10 +204,44 @@ describe("the Drops tab, Version B (F92)", () => {
     expect(section("Just ended")).toBeNull();
   });
 
-  it("an empty chip: its line and See all drops (back to All)", async () => {
+  it("the big cards' buttons carry their own price: Join live · ETB 10 on a live drop not joined, Join · Free on a free one", async () => {
+    await openDrops((mock) => {
+      delete mock.db.myDrops[FIXTURE_IDS.galaxy];
+      const id = addDrop(mock, 1, { days: 0 });
+      mock.db.drops[id]!.entryFeeSantim = 0;
+    });
+    const actions = (region: HTMLElement | null) =>
+      region ? within(region).queryAllByRole("link").map(text) : [];
+    expect(actions(section("Live now"))).toContain("Join live · ETB 10");
+    expect(actions(section("Tonight"))).toContain("Join · Free");
+  });
+
+  it("a start passed with no word from the server: Starting… in place of the countdown, and the heading says Today", async () => {
+    await openDrops((mock) => {
+      const id = addDrop(mock, 1, { days: 0 });
+      const soon = new Date(fake.serverNow() + 30_000).toISOString(); // 12:00:30 Addis: before 17:00
+      Object.assign(mock.db.drops[id]!, { startAt: soon, registrationClosesAt: soon });
+    });
+    const today = section("Today")!;
+    expect(today).not.toBeNull();
+    expect(within(today).queryByText("Starting…")).toBeNull();
+    await run(35_000);
+    expect(within(section("Today")!).getByText("Starting…")).toBeInTheDocument();
+  });
+
+  it("an empty chip: in its own place (Kits after All), its line and See all drops (back to All)", async () => {
     nav.params = new URLSearchParams("type=kit");
     await openDrops();
     expect(chip(/^Kits/)).toHaveAccessibleName("Kits · 0");
+    // Review D8: never tacked on at the row's end, off screen at 360 px.
+    const row = screen
+      .getAllByRole("button")
+      .filter((button) => button.hasAttribute("aria-pressed"));
+    expect(row.map(text).slice(0, 2)).toEqual([
+      expect.stringMatching(/^All/),
+      expect.stringMatching(/^Kits/),
+    ]);
+    expect(row.length).toBeGreaterThan(2);
     expect(screen.getByText("No kits this week")).toBeInTheDocument();
     act(() => screen.getByRole("button", { name: /See all drops/ }).click());
     expect(nav.replace).toHaveBeenCalledWith("/drops/", { scroll: false });
@@ -239,10 +288,15 @@ describe("the trust line (the owner, 7 Dec: only when true of every drop in view
 
   it("per chip: hidden on All with the TV dearer, shown on Phones where every drop matches", async () => {
     nav.params = new URLSearchParams("type=phone");
-    await openDrops((mock) => {
+    const room = await openDrops((mock) => {
       mock.db.drops[FIXTURE_IDS.lgTv]!.entryFeeSantim = 2000;
     });
     expect(text(trust())).toMatch(/^Every drop: ETB 10 to join/);
+    nav.params = new URLSearchParams();
+    room.remount();
+    await run(300);
+    expect(chip(/^All/)).toHaveAttribute("aria-pressed", "true");
+    expect(trust()).toBeNull();
   });
 });
 
@@ -288,6 +342,37 @@ describe("socket lifecycle events move cards without a list read (AC6)", () => {
     expect(section("Live now")).toBeNull();
     expect(screen.queryByRole("button", { name: /LIVE$/ })).toBeNull();
     expect(lists(room)).toBe(before);
+  });
+
+  it("cancelled: the Tonight card leaves at once, with no list read", async () => {
+    const room = await openDrops();
+    const before = lists(room);
+    const tvStart = Date.parse(room.mock.db.drops[FIXTURE_IDS.lgTv]!.startAt);
+    const story = liveStory({ dropId: FIXTURE_IDS.lgTv, startedAtMs: tvStart });
+    act(() => fake.push(story.cancelled(1, -3600)));
+    await run(500);
+    expect(section("Tonight")).toBeNull();
+    expect(lists(room)).toBe(before);
+  });
+
+  it("postponed: the Tonight card moves to Later this week at its new start, with no list read", async () => {
+    const room = await openDrops();
+    const before = lists(room);
+    const tvStart = Date.parse(room.mock.db.drops[FIXTURE_IDS.lgTv]!.startAt);
+    const story = liveStory({ dropId: FIXTURE_IDS.lgTv, startedAtMs: tvStart });
+    act(() => fake.push(story.postponed(1, -3600, 2 * 86_400)));
+    await run(500);
+    expect(section("Tonight")).toBeNull();
+    expect(cards(section("Later this week"))).toHaveLength(1);
+    expect(lists(room)).toBe(before);
+  });
+
+  it("a Tonight card's sub is lifecycle-only: no snapshot to wait for, so one socket and one ticket after 12 s", async () => {
+    const room = await openDrops();
+    await run(12_000);
+    expect(fake.subs(FIXTURE_IDS.lgTv)).toBeGreaterThan(0);
+    expect(fake.connections).toHaveLength(1);
+    expect(room.mock.log.filter((entry) => entry.op === "POST /live/ticket")).toHaveLength(1);
   });
 
   it("a cached row whose status says the drop ended is no card", async () => {

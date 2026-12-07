@@ -1,16 +1,19 @@
 import type { Schemas } from "@drop/api";
 import { describe, expect, it } from "vitest";
 import {
+  ENDED,
   addisDayIndex,
   chipsOf,
   filterWeek,
   inView,
   laterDays,
+  movesOn,
   tonight,
   trustShown,
   typeFrom,
   typeParam,
   weekOf,
+  type HeardWord,
 } from "./week";
 
 type Drop = Schemas["DropSummary"];
@@ -107,20 +110,31 @@ describe("weekOf: the sections (AC3)", () => {
     expect(week.live.map((d) => d.id)).toEqual([started.id]);
   });
 
-  it("takes a followed card's heard status over the row's, but never goes back", () => {
+  it("takes a followed card's heard word only when it moves the row on, and never goes back", () => {
     const tv = drop({ startAt: at(0, 14, 45) });
     const closed = drop({ status: "AWARDED" });
     const paused = drop({ status: "LIVE", startAt: at(0, 13) });
-    const heard = new Map<string, Schemas["DropStatus"]>([
+    const gone = drop({ status: "LIVE", startAt: at(0, 12) });
+    const heard = new Map<string, HeardWord>([
       [tv.id, "LIVE"],
       [closed.id, "LIVE"], // an older word: the row's end wins
-      [paused.id, "PAUSED"], // same rank: the socket's, fresher
+      [paused.id, "PAUSED"], // the same step: the row stands (an old word never outlives a newer row)
+      [gone.id, ENDED], // the card heard it end
     ]);
-    const week = weekOf([paused], [tv, closed], { nowMs: NOW, heard });
+    const week = weekOf([paused, gone], [tv, closed], { nowMs: NOW, heard });
     expect(week.live.map((d) => [d.id, d.status])).toEqual([
-      [paused.id, "PAUSED"],
+      [paused.id, "LIVE"],
       [tv.id, "LIVE"],
     ]);
+  });
+
+  it("movesOn: only a word strictly further on than the row's", () => {
+    expect(movesOn("LIVE", "SCHEDULED")).toBe(true);
+    expect(movesOn(ENDED, "PAUSED")).toBe(true);
+    expect(movesOn("AWARDED", "LIVE")).toBe(true);
+    expect(movesOn("PAUSED", "LIVE")).toBe(false);
+    expect(movesOn("SCHEDULED", "SCHEDULED")).toBe(false);
+    expect(movesOn("LIVE", "NO_WINNER")).toBe(false);
   });
 });
 

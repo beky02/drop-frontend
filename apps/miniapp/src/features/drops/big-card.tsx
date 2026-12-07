@@ -34,7 +34,7 @@ import { useShowsCount } from "../home/launch-mode";
 import { cardAction, detailHref } from "./drop-card-action";
 import { isEndedStatus } from "./ended-statuses";
 import { useReportHeard } from "./heard-status";
-import { isRunningStatus } from "./week";
+import { ENDED, isRunningStatus, movesOn, type HeardWord } from "./week";
 
 type Drop = Schemas["DropSummary"];
 type Look = "strong" | "soft" | "joined";
@@ -155,17 +155,19 @@ export function BigCard({
   const { ref, live, clock, ended, running, resultComing, actionDrop, count } = useLiveCard(
     drop,
     listSettled,
-    { follow: !guest, lifecycleOnly: !isRunningStatus(drop.status) },
+    // Lifecycle-only for a drop not running that the user isn't in: a joined one's sub is the room (review L1, as Home).
+    { follow: !guest, lifecycleOnly: !isRunningStatus(drop.status) && drop.isRegistered !== true },
   );
-  // What the socket said, for the page's sections (plan D4): its status, or an end it saw ("CLOSED" stands for one).
-  const heard = ended
+  // What the socket said, for the page's sections (plan D4): its status, or that the drop ended. Reported only when it
+  // moves the drop on from its row (review Q4: a word the row already says re-renders nothing).
+  const heard: HeardWord | null = ended
     ? live.status !== null && isEndedStatus(live.status)
       ? live.status
-      : "CLOSED"
+      : ENDED
     : live.status;
   useEffect(() => {
-    if (heard !== null) report(drop.id, heard);
-  }, [report, drop.id, heard]);
+    if (heard !== null && movesOn(heard, drop.status)) report(drop.id, heard);
+  }, [report, drop.id, drop.status, heard]);
   const reached = useStartReached(drop.startAt, !running);
   const action = useBigAction(actionDrop, { guest, strong });
   const when = useWhen(drop);

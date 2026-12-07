@@ -43,12 +43,15 @@ function addisAt(nowMs: number, day: number, hh: number, mm = 0): string {
   return new Date(midnight + day * DAY + (hh * 60 + mm) * 60_000).toISOString();
 }
 
-/** Today's TV: 20:00 Addis while that is 10 minutes ahead or more, else 30 minutes from now (still tonight until 23:30). */
+/**
+ * Today's TV: 20:00 Addis while that is 10 minutes ahead or more, else up to 30 minutes from now, held to today's 23:58
+ * and at least a minute ahead: still today (and Tonight) until 23:59 Addis (review Q2).
+ */
 function tonightAt(nowMs: number): string {
   const eight = addisAt(nowMs, 0, 20);
-  return Date.parse(eight) - nowMs >= 10 * 60_000
-    ? eight
-    : new Date(nowMs + 30 * 60_000).toISOString();
+  if (Date.parse(eight) - nowMs >= 10 * 60_000) return eight;
+  const lastToday = Date.parse(addisAt(nowMs, 0, 23, 58));
+  return new Date(Math.max(nowMs + 60_000, Math.min(nowMs + 30 * 60_000, lastToday))).toISOString();
 }
 
 type Extra = {
@@ -139,16 +142,19 @@ function moreWeek(nowMs: number): Extra[] {
   }));
 }
 
-/** A drop whose start passed but the server hasn't said LIVE: Today, "Starting…" (heading Today, not Tonight). */
+/**
+ * A drop whose start passed but the server hasn't said LIVE: Today, "Starting…", and the heading Today, not Tonight. Its
+ * start is today, already passed and before 17:00 Addis at any hour: five minutes ago, held to today's 00:00 and 16:59
+ * (review Q1).
+ */
 function startingWeek(nowMs: number): Extra[] {
+  const passed = Math.min(nowMs - 5 * 60_000, Date.parse(addisAt(nowMs, 0, 16, 59)));
   return [
     {
       id: "00000000-0000-4000-8000-0000000f9401",
       code: "DR-F94S1",
       name: "Hisense fridge, 300 L",
-      startAt: new Date(
-        Math.max(Date.parse(addisAt(nowMs, 0, 0, 30)), nowMs - 5 * 60_000),
-      ).toISOString(),
+      startAt: new Date(Math.max(Date.parse(addisAt(nowMs, 0, 0)), passed)).toISOString(),
       category: "APPLIANCE",
       price: 3_500_000,
       players: 410,
@@ -226,15 +232,30 @@ function setWeek([{ extras, tvAt, tvJoined, galaxyJoined, noDrops }, ids]: reado
   }
 }
 
-/** The test's own fake live scope: the live Galaxy's sub answered with its lobby (the card's clock), the TV's with none. */
-async function liveLobby(page: Page, request: APIRequestContext, testInfo: TestInfo) {
+/**
+ * The test's own fake live scope, answering as drop-backend does: the live Galaxy's sub with its lobby (the card's
+ * clock); the TV's, when the user is in it, with the room (its SCHEDULED snapshot and `you`), else nothing (a
+ * lifecycle-only sub until it starts).
+ */
+async function liveLobby(
+  page: Page,
+  request: APIRequestContext,
+  testInfo: TestInfo,
+  tv?: { atMs: number; joined: boolean },
+) {
   const scope = scopeFor(testInfo);
   await useLiveScope(page, scope);
   const fake = fakeLive(request, scope);
   await fake.reset();
   const story = liveStory({ dropId: galaxy, startedAtMs: Date.now() - 2_200_000 });
   await fake.reply(galaxy, [story.lobby(100, 2200)]);
-  await fake.reply(lgTv, []);
+  if (tv?.joined) {
+    const room = liveStory({ dropId: lgTv, startedAtMs: tv.atMs });
+    const atS = Math.round((Date.now() - tv.atMs) / 1000);
+    await fake.reply(lgTv, [room.scheduled(atS), room.you(0, atS, { bidsUsed: 0 })]);
+  } else {
+    await fake.reply(lgTv, []);
+  }
   return fake;
 }
 
@@ -283,7 +304,11 @@ async function reach(
   state: State,
 ) {
   const copy = MESSAGES[locale].drops;
-  await liveLobby(page, request, testInfo);
+  const setup = setupFor(state, Date.now());
+  await liveLobby(page, request, testInfo, {
+    atMs: Date.parse(setup.tvAt),
+    joined: setup.tvJoined && state !== "guest",
+  });
   await presetLocale(page, locale);
   if (state === "guest") await bridgeIs(page, "outside");
   if (state === "offline" || state === "error") {
@@ -296,7 +321,7 @@ async function reach(
   await page.goto(state === "empty-chip" ? "/drops/?type=kit" : "/drops/");
   await held.held();
   if (state === "loading") return;
-  await page.evaluate(setWeek, [setupFor(state, Date.now()), FIXTURE_IDS] as const);
+  await page.evaluate(setWeek, [setup, FIXTURE_IDS] as const);
   await held.release();
   if (state === "offline") {
     await expect(
@@ -325,6 +350,11 @@ async function reach(
     await expect(page).toHaveURL(/\/drops\/\?type=kit$/);
     await expect(page.getByRole("region", { name: copy.liveNow })).toHaveCount(0);
     await settled(page, locale);
+  }
+  if (state === "today") {
+    // A start already passed, before 17:00: the heading says Today, and the card Starting… (review Q1).
+    const today = page.getByRole("region", { name: copy.today, exact: true });
+    await expect(today.getByText(copy.starting)).toBeVisible();
   }
   if (state === "days") {
     // Past 8 later drops, one section per day (plan D3): Tomorrow's heading at the top, pinned.
@@ -414,6 +444,12 @@ for (const locale of LOCALES) {
   });
 }
 
+/** No reminder bell, in any role or text (the owner, 7 Dec: "Build without it"; review S5). */
+async function noReminderBell(page: Page) {
+  await expect(page.getByText(/remind/i)).toHaveCount(0);
+  await expect(page.locator('[aria-label*="emind" i], [title*="emind" i]')).toHaveCount(0);
+}
+
 test.describe("who sees what (AC5)", () => {
   test("signed in: Live now's Join strong and alone; every other Join soft; ✓ and You're in; no bell", async ({
     page,
@@ -431,7 +467,7 @@ test.describe("who sees what (AC5)", () => {
     await expect(
       page.getByRole("button", { name: new RegExp(`^${copy.drops.chip.joined}`) }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: /Remind/ })).toHaveCount(0);
+    await noReminderBell(page);
     // The trust line: every drop in view on /config's defaultDrop.
     await expect(
       page.getByText(/^Every drop: ETB.10 to join, max ETB.168 in total\.$/),
@@ -453,6 +489,7 @@ test.describe("who sees what (AC5)", () => {
       page.getByRole("button", { name: new RegExp(`^${copy.drops.chip.joined}`) }),
     ).toHaveCount(0);
     await expect(page.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
+    await noReminderBell(page);
     await expect(page.locator("article .bg-mint")).toHaveCount(0);
     const tonight = page.getByRole("region", { name: /^(Tonight|Today)$/ });
     await tonight.getByRole("button", { name: /^Join · ETB 10$/ }).click();

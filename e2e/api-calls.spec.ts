@@ -163,7 +163,6 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
       "POST /live/ticket": 1,
     },
   },
-  // Left open, no interval read (the PM's call, 7 Dec): (j)'s Drops journey, 2 min with no request.
 };
 
 /** Where the log is now: a journey counts from here. */

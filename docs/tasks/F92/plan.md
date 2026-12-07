@@ -126,7 +126,6 @@ scope brief (8 Dec). design-spec §2 corrections that apply: §2.2 (48 px target
 - `apps/miniapp/src/features/drops/drop-card.tsx`, `drops-ui.ts`, `live-cards.test.tsx` — deleted;
   `drops-filter.ts` + test — trimmed to `isRunning`, `merged`.
 - `packages/i18n/src/messages/drops/{en,am}.json` — Version B keys.
-- `apps/miniapp/src/lib/page-messages.ts` — **outside owns**: `/drops`' namespaces (only the `home` keys read).
 - `apps/miniapp/src/shell/app-shell.tsx` + `app-shell.test.tsx` — **outside owns**: no shell header on `/drops` (D1).
 - `docs/v2/money-copy.md` — **outside owns**: §15, the board's trust line (D8).
 - `apps/miniapp/src/features/home/home-card.tsx` — **outside owns**: Home's live-card state moved into an exported
@@ -142,17 +141,19 @@ scope brief (8 Dec). design-spec §2 corrections that apply: §2.2 (48 px target
   this week list the next seven Addis days' upcoming drops by start), and F54's postpone step finds the card page-wide.
 - `e2e/shell.spec.ts` — **outside owns**: `shell-drops-*` finds the Drops tab's own header (in the page, so not a banner
   landmark: plan D1) instead of the shell's banner.
+- `apps/miniapp/src/config/use-default-drop.ts` — **outside owns**, comment only (review): it names the Drops tab's
+  trust line and Home among the places that read `defaultDrop`.
 - `e2e/live-build.spec.ts` — only if a new read needs a stub (none expected: same reads as V2 + `/winners`, stubbed).
 
 ## Acceptance criteria → tests
 | AC | test | proves |
 |---|---|---|
-| 1 | e2e/drops.spec.ts "F92 … <state> (<locale>)" ×11 states × en/am, each `checkScreen()` | boards matched, every scope-9 state |
-| 2 | week.test.ts "trust line: shown when every drop in view has the default figures / hidden on a mixed view / hidden with none / per chip" | the hide rule, mixed case |
-| 3 | week.test.ts "sections: live by bidders; today/later by start; Tonight vs Today at 17:00; day 6 ends at Addis midnight; per-day past 8" | pure rules with server time injected |
-| 4 | week.test.ts "chips …"; drops-screen.test.tsx "the URL follows the chip", "Joined only signed in", "Kits and Joined hide Just ended" | counts, zero chips, URL, session |
-| 5 | e2e/drops.spec.ts "guest: no clock, no ✓, no Joined chip, no bell; Join opens sign-in" + "signed in: no bell on any card" | both views |
-| 6 | e2e/drops.spec.ts "a started event moves the Tonight card to Live now without a /drops read" (fake live server) | no reload, no refetch |
+| 1 | e2e/drops.spec.ts "drops-<state>-<locale>" ×11 states × en/am, each `checkScreen()`; "the chips stay on one line…", "the big cards' buttons stay on one line…" | boards matched, every scope-9 state |
+| 2 | week.test.ts "shows when every drop in view has the default figures", "hides on a mixed view: one drop's entry or max differs", "hides with no drop in view, no answer, or a free default", "judges only the drops the chip shows"; drops-screen.test.tsx "every drop on /config's defaultDrop…", "one drop on other terms…", "per chip…" | the hide rule, mixed case |
+| 3 | week.test.ts "puts live drops first by bidders, then today and later by start", "ends day 6 at Addis midnight…", "keeps a start already passed but not live yet in today (Starting…)", "says Tonight…" / "says Today…", "keeps one section up to 8 drops", "splits 9 drops by Addis day, in day order" | pure rules with server time injected |
+| 4 | week.test.ts "counts the loaded week…", "leaves out Joined without a session, and every chip at 0", "filters every section by the chip", "reads the URL's type…"; drops-screen.test.tsx "the chips: counts over the week, 0s left out; a tap replaces the URL's ?type=…", "?type=kit: the kits alone…", "All, then Kits: Just ended goes…", "an empty chip: in its own place…" | counts, zero chips, URL, session |
+| 5 | e2e/drops.spec.ts "guest: no clock, no ✓, no Joined chip, no bell; Join opens the sign-in sheet over this page" + "signed in: Live now's Join strong and alone; every other Join soft; ✓ and You're in; no bell" | both views |
+| 6 | e2e/drops.spec.ts "a started event moves the Tonight card to Live now with no /drops read (AC6)" (fake live server); drops-screen.test.tsx "started: …", "a Tonight card whose socket first answers LIVE…", "closed: …", "cancelled: …", "postponed: …" | no reload, no refetch |
 | 7 | e2e/api-calls.spec.ts "(o) cold start on Drops, signed in / signed out / with the Kits chip in the URL" + the existing "(j) Drops left open 2 min while visible: no request" | one live + one upcoming read, /me/drops only signed in, /winners only on All, no interval |
 | 8 | `pnpm size` | /drops < 300 KB |
 | 9 | `pnpm smoke` Drops steps against local drop-backend | real backend |
