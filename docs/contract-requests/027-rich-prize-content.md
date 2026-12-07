@@ -68,6 +68,14 @@ Product:
       items: { type: string, minLength: 1, maxLength: 100, example: Charge per hour or per match. }
       description: KIT only, "Start your business" (a PRODUCT with them is a 422 at admin create)
 
+    imagesSmall:
+      type: array
+      items: { type: string, format: uri, pattern: "^https://" }
+      description: >-
+        Every photo 160 px wide (WebP), for the drop page's thumbnails (B36 scope 11). Empty, or exactly as long as
+        `images` (else a 422 at admin create), under the image rules and PRODUCT_IMAGE_HOSTS; its first entry equals
+        `imageSmall`. Empty → the thumbnails use `images`.
+
 KitItem:
   properties:
     note: { type: [string, "null"], maxLength: 80, example: "Disc edition, 1 TB" }
