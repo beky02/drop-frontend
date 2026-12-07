@@ -484,6 +484,12 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
   - Found by F83 (reproduced on main in a scratch worktree).
 
+### From F89 (the One tap tile, merged ceb28384, 7 Dec 2026)
+- [ ] D1 (optional): an en-only 17 px line for the card's tile titles, as the board (F87's measure).
+- F89's fixes Q1 and Q2 (MINOR test cleanups) weren't re-reviewed (one pass), each proven red then green.
+- The owner (7 Dec): "F89 should not take this much time and effort. we should not run any testing for it". From now on
+  a change this small skips the task flow (memory: tiny UI tasks stay light). F89's verify had already passed.
+
 ### From F88 (the flat bottom nav, merged 437d876c, 7 Dec 2026)
 - [ ] **Size headroom on `/drop` is 0.07 kB** (289.93 of 290): before the next shell or kit change, find room on the
   shared chunks (Q5 below, or a `shadow-nav` token for the arbitrary shadow class).
