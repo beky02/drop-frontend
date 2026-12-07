@@ -27,8 +27,7 @@ Updated 7 Dec 2026, main `d190bce5` (origin `d2de35a3`, pushed on the owner's "P
 (B36) is in drop-backend's local main (90177a2, not pushed); staging stays 0.13.44 until the owner's redeploy (migration
 0028). No admin ([F11](F11/spec.md)) work until the mini-app is finished (the owner, 29 Nov 2026).
 
-- **In flight:** none. [F90](F90/spec.md) is done (gate green at `8d01c54e`); the PM merges it into local main next (not
-  pushed). Lane B idle.
+- **In flight:** none. [F90](F90/spec.md) is done (gate green at `8d01c54e`), merged into local main (not pushed). Lane B idle.
 - **Next:** [F90b](F90b/spec.md) — sync 0.13.45 and fill in the six blocks F90 hides (M, ~2 h: 4 ACs, the sync plus six
   blocks and their mocks). The owner's order: B36 landed and the sync is approved ("Yes, sync it", 7 Dec).
 - **Then:** F82 — Telegram ([V3 plan](../v3/plan.md), no spec yet), after drop-backend's B35 and the owner's bot;
@@ -519,7 +518,7 @@ Owner's notes:
 | [F88](F88/spec.md) | V3 nav: the bottom nav as the Final design's D · Flat bar — full width, the mint line on the active tab, the live dot on Drops from what the app holds (the owner's pick, 6 Dec 2026) (lane A) | Final · D · Flat bar · guest / signed in | F84 | done (merged 437d876c, 7 Dec 2026) |
 | [F89](F89/spec.md) | V3 Home, part 9: the sign-up card's third tile, One tap · telebirr or Telegram, as the Final design (the owner, 7 Dec 2026; the line stays number-only) (lane B) | Final · Guest home (poster hero slides) | F87 | done (merged ceb28384, 7 Dec 2026) |
 | [F90](F90/spec.md) | V3 drop page and business-kit page, the MIX design: upcoming, signed in, on 0.13.44's data; blocks the contract lacks stay hidden until F90b (the owner, 7 Dec 2026) (lane A) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | — | done |
-| [F90b](F90b/spec.md) | V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides (request 027) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | F90 | blocked (B36, 0.13.45) |
+| [F90b](F90b/spec.md) | V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides (request 027) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | F90 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |

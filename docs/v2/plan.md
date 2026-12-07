@@ -162,7 +162,8 @@ use it.
   tests that run `checkScreen()`.
 - **V1 screens and their tests are deleted, not migrated.** Their logic modules are kept and reused (`cta`,
   `join-key`, `room-state`, `bid-answer`, `readiness`, `result-view`, `claim-view`).
-- **A route over 290 KB first load blocks its merge** (the budget is 300 KB).
+- **A route over 300 KB first load blocks its merge** (CLAUDE.md rule 10). It was 290 KB until the owner's "do not
+  worry about the under 290 KB for now" (7 Dec 2026).
 
 ## 5. Storybook's checks, moved (F20f, F38)
 | What Storybook checked | Where it is checked now |

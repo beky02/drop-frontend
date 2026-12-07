@@ -8,8 +8,9 @@ import { assetsOf } from "./scripts/first-load.mjs";
 
 const APP = "apps/miniapp";
 const OUT = join(APP, "out");
-// The gate is 290 KB per route (docs/v2/plan.md §4; F36 AC 4), under CLAUDE.md rule 10's 300 KB budget.
-const LIMIT = "290 KB";
+// The gate is CLAUDE.md rule 10's 300 KB budget per route. It was 290 KB (docs/v2/plan.md §4; F36 AC 4) until the
+// owner's "do not worry about the under 290 KB for now" (7 Dec 2026).
+const LIMIT = "300 KB";
 
 if (!existsSync(OUT)) throw new Error(`${OUT} is missing: run \`pnpm build\` first.`);
 // The budget is the live build's: a mock out/ (after `pnpm build:mock`, `pnpm screens` or e2e) would be measured
