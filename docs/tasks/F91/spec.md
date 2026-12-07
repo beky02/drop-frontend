@@ -1,7 +1,7 @@
 ---
 id: F91
 title: "The two red e2e tests: the smoke's Home step on a hidden match, and live-joined-toast's flake"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F90b] # merged d1b53117
 frames: []
@@ -14,6 +14,7 @@ owns:
   - docs/tasks/F91/**
   - e2e/live-backend.smoke.ts
   - e2e/live-room.spec.ts
+  - e2e/live-room.ts # the joined-toast case (the lead's scope, plan.md)
   - e2e/home.spec.ts # C2's kit fixtures only
   - e2e/home-hero.spec.ts # C2's kit fixtures only
 ---
