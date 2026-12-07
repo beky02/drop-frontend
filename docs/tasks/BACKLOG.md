@@ -491,8 +491,9 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   a change this small skips the task flow (memory: tiny UI tasks stay light). F89's verify had already passed.
 
 ### From F88 (the flat bottom nav, merged 437d876c, 7 Dec 2026)
-- [ ] **Size headroom on `/drop` is 0.07 kB** (289.93 of 290): before the next shell or kit change, find room on the
-  shared chunks (Q5 below, or a `shadow-nav` token for the arbitrary shadow class).
+- [ ] **Size headroom on `/drop` is 0.06 kB** (289.94 of 290 after 48ed0e9f, 7 Dec: the card clock's "Live now" took
+  ~70 B; the nav's shadow became the `shadow-nav-v3` token, which gave ~65 B back). Before the next shell or kit change,
+  find room on the shared chunks (Q5 below helps `/` only).
 - [ ] Q5 (lane B's Home): the hero's `LiveDot` onto `motion-safe:animate-live-blink`, dropping loop.ts's `blink` loop
   (its reason, "keyframes would load on every route", no longer holds), unless the dots need `useLoop`'s pauses. Likely
   saves bytes on `/`.
