@@ -48,6 +48,8 @@ F90 hides the blocks 0.13.44 has no data for. B36 adds them to the contract in 0
      - the count only, with **no avatars**, since the contract has no joiners' initials;
      - hidden under launch mode below `minPlayersToShow`, like the player count;
      - hidden at 0.
+   - The photo thumbnails use `imagesSmall[i]` when the list is given, else `images[i]` (B36 scope 11).
+   - `specs` render in the order received (B36 scope 10: the server keeps the admin's order).
    - Each block hides when its field is null or `[]`, as in F90.
 3. **Mocks and tests:**
    - the MSW sample drops gain the fields, from the board's samples;

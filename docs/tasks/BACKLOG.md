@@ -1186,3 +1186,6 @@ each at the next plan gate that touches its code, then tick it or move it above.
 - [ ] `phase.soon` / `paused` / `closed` arriving during a resync reconciled with its snapshot (`F05 L5`).
 - [ ] Home: one chip height and a steady header across languages (`F04 D6`); `BalanceChip` and G2's practice button
   as links (`F04 A5`); a polite announcement when a tab's first load fails (`F04 A8`).
+
+## From F90 (7 Dec 2026)
+- [ ] **Before real users:** swap the placeholder support link `https://t.me/drop_support_placeholder` (the owner's "use dummy support telegram link for now") for DROP's real Telegram support link. Change it in the mock `/config` (`packages/api/src/mocks/areas/config/fixtures.ts`) and in drop-backend's `SUPPORT_CHAT_URL` on Render.

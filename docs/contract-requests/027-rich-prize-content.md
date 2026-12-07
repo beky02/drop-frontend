@@ -68,6 +68,14 @@ Product:
       items: { type: string, minLength: 1, maxLength: 100, example: Charge per hour or per match. }
       description: KIT only, "Start your business" (a PRODUCT with them is a 422 at admin create)
 
+    imagesSmall:
+      type: array
+      items: { type: string, format: uri, pattern: "^https://" }
+      description: >-
+        Every photo 160 px wide (WebP), for the drop page's thumbnails (B36 scope 11). Empty, or exactly as long as
+        `images` (else a 422 at admin create), under the image rules and PRODUCT_IMAGE_HOSTS; its first entry equals
+        `imageSmall`. Empty → the thumbnails use `images`.
+
 KitItem:
   properties:
     note: { type: [string, "null"], maxLength: 80, example: "Disc edition, 1 TB" }
@@ -94,6 +102,14 @@ DropDetail:
         stale). While `display.launchMode` is on, hide it below `minPlayersToShow`, like `registeredCount`.
 ```
 
+**Two more agreed points (drop-backend's PM, B36 spec, 7 Dec):**
+- **Spec order.** `specs` stays a key→value object, but the server keeps the admin's order and sends the keys in it. The
+  contract gains one sentence saying so. Today Postgres jsonb reorders the keys. The app renders `specs` in the order it
+  receives.
+- **No item icon enum.** A kit row's picture is the item's `imageSmall` photo, else the kit's category picture.
+- **Condition stays the enum.** The app's existing label is shown ("New"). The board's "sealed box" is sample prize
+  text, and belongs in the description if the admin wants to say it.
+
 There are no recent joiners' initials. They would come from other players' handles on a shared cached answer, and no
 opt-in covers them (B31's reasoning for the phone mask). The board's avatars are dropped.
 
@@ -119,8 +135,12 @@ None. No clock, fee or limit maths changes.
 F90 hides each block above. Never a placeholder or a made-up value. After 0.13.45 is in drop-backend's main, F90b
 syncs it (`pnpm contract:sync`, with the owner's OK) and fills the blocks in.
 
-## Open with the owner
-- **Language.** drop-backend's view is one language, as the admin writes it, like `name` and `items` today. That is
-  part of B36, size S. en/am pairs would make B36 M, and need a rule for a missing side. An additive `am` object beside
-  each field could come later.
-- **B36's place.** It's queued after Telegram sign-in (B35) unless the owner puts it first.
+## The owner's answers (7 Dec 2026)
+- **Language: "One language".** The admin writes each field once, like `name` and `items`. An additive `am` object
+  can come later.
+- **B36's place: "B36 prize content first",** before Telegram sign-in (B35).
+- **The help card, later the same day:** "use dummy support telegram link for now". The placeholder is
+  `https://t.me/drop_support_placeholder`, in our mock `/config` (F90) and in drop-backend's `SUPPORT_CHAT_URL` (local
+  and staging). **Swap it for DROP's real support link before real users.**
+- **The help card, first answer:** the owner will give the support Telegram link, which goes in drop-backend's `SUPPORT_CHAT_URL`
+  (a Render setting). The card stays hidden while `config.support.chatUrl` is null.

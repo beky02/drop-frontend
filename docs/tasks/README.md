@@ -26,7 +26,7 @@ line under "Owner's notes" and the agent follows it.
 Updated 7 Dec 2026, main `4815213f` (origin `d2de35a3`, pushed on the owner's "Push it"). Contract **0.13.44**.
 No admin ([F11](F11/spec.md)) work until the mini-app is finished (the owner, 29 Nov 2026).
 
-- **In flight:** [F90](F90/spec.md) — planning (lane A, `task/F90-drop-kit-mix`); lane B idle.
+- **In flight:** [F90](F90/spec.md) — verifying (lane A, `task/F90-drop-kit-mix`); lane B idle.
 - **Next:** [F90](F90/spec.md) — the owner's MIX drop page and business-kit page, upcoming and signed in, on 0.13.44's
   data (L, ~4 h; a screen task, not split). `/drop` has 0.06 kB of headroom: the plan trims before it adds.
 - **Then:** [F90b](F90b/spec.md) — sync 0.13.45 and fill in the rich prize content, once drop-backend's B36 lands;
