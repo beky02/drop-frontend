@@ -42,7 +42,7 @@
 | `pnpm build` (live) | PASS | `pnpm build` |
 | `pnpm size` (`951a169f`) | PASS, all under 290: `/drop` **289.49** (main 289.95), `/drop/live` 288.99 (288.98), `/drop/joined` 284.13 (283.88), `/drop/bids` 281.07 (282.13), `/drop/wait` 287.66, `/me` 287.40, `/` 288.73 | `pnpm size` |
 | area e2e (mock build, `951a169f`) | PASS 126/126, no retry: detail-mix (4), detail, back, share, api-calls | `pnpm screens e2e/{detail-mix,detail,back,share,api-calls}.spec.ts` |
-| final `pnpm verify` | (after the review) | `pnpm verify` |
+| final `pnpm verify` (`8d01c54e`, main 8ad462be merged) | **PASS** (exit 0): check 30/30 tasks; unit 5,517 (miniapp 2,480, api 1,794, ui 512, live 296, core-ts 187, practice 137, config 59, i18n 37, telebirr 15) + golden 431; build; size (all under 290, `/drop` **289.62**, `/` 288.84, `/drop/live` 289.10); e2e live 106 passed, static 1,093 passed + 1 flaky (`live-joined-toast-am`, Gaps), dev 2 passed | `pnpm verify` |
 
 Size path (D11): the page with only the lower blocks lazy was **293.53** kB. Then: the lower blocks' copy into `dropMore`
 (lazy) and the prices and share sheets lazy → 291.65; `join` trimmed to C2's keys → 290.58; the cost card into the lazy
@@ -52,7 +52,7 @@ chunk → 289.44; the bar's countdown on the shared ticker and the memo → 289.
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
-| 1 both boards, en + am, 360 px | PASS | `e2e/detail-mix.spec.ts` 4/4 (checkScreen on the first screen and the page's end); product with 4 photos, specs, warranty, delivery; kit 2 × / 2 × / 4 ×; Screens table |
+| 1 both boards, en + am, 360 px | PASS | `e2e/detail-mix.spec.ts` 6/6 (drop, kit, guest × en, am; photo 3 on the drop) (checkScreen on the first screen and the page's end); product with 4 photos, specs, warranty, delivery; kit 2 × / 2 × / 4 ×; Screens table |
 | 2 balance line | PASS | `covers.test.ts` 7/7; `detail-mix.test.tsx` "the balance line (plan D1)" 3/3 and "in Amharic" |
 | 2 hidden blocks | PASS | "every item as qty × name …" (rows hold the item only, no Start your business), "a condition without words yet …" |
 | 2 photos | PASS | "thumbnails with two photos or more …", "only https photos …" |
@@ -61,8 +61,8 @@ chunk → 289.44; the bar's countdown on the shared ticker and the memo → 289.
 | 2 coming up next | PASS | "the list's other scheduled drops, two at most …", "never this drop, and no block when nothing else is coming" |
 | 2 help card | PASS | "the support chat's card with an https link …", "today's support row when the chat link is null / http / javascript:" |
 | 3 today's states | PASS | `drop-detail.test.tsx` 65/65 (selectors moved: the lobby clock in the when card, the start chip for UPCOMING), `detail-sheet-back.test.tsx`, `share.test.tsx`, `e2e/detail.spec.ts`, `back.spec.ts`, `share.spec.ts` green |
-| 4 /drop under 290 kB | PASS | `pnpm size`: 289.49 (main 289.95); no limit raised |
-| 5 `pnpm verify` | pending | after the review fixes; the smoke's detail and join steps not run (local drop-backend down, Gaps) |
+| 4 /drop under 290 kB | PASS | `pnpm size`: 289.62 after the review fixes (289.49 at review; main 289.95); no limit raised. The owner, 7 Dec mid-task: "do not worry about the under 290 KB for now" |
+| 5 `pnpm verify` | PASS | the final run at `8d01c54e` (Automated gate); the smoke's detail and join steps not run (local drop-backend down, Gaps) |
 
 ## Tests proven
 Each broken once, seen red, restored:
@@ -156,6 +156,13 @@ Notes: the bar's "Starts in" replaces the amber balance on an upcoming low bar (
 style prop renders after hydration, none in the exported HTML (security's check: 0 `style=` in out/).
 
 ## Gaps
+- **Flaky `live-joined-toast` (am, en):** failed once each in a final verify at load average 16, passed on retry, and
+  passed 10/10 alone (`--repeat-each=5`). The test records URLs from just after the join sheet opens; under load the
+  sheet's own `?sheet=join` navigation event can land after the listener is attached (F90 doesn't touch the join
+  sheet's history). A weak test, not triaged further.
+- **Earlier final-verify runs:** one stopped on `packages/live` client-lifetime's 1013 backoff test (a 5 s timeout at
+  load 16; 3/3 alone in ~2 s; no live code changed), one on Prettier (fixed), one on two e2e specs the area run hadn't
+  covered (connection scenario 10, Back via Help: fixed in the last commit).
 - **Smoke not run:** local drop-backend is not running (port 8000 refuses), and this task must not start it. The page
   adds one cached, token-less read (`GET /drops?tab=upcoming`); the join path is unchanged.
 

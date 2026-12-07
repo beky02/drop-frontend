@@ -162,6 +162,9 @@ Added while fitting the 290 kB gate (D11; /drop was 293.53 kB with only the lowe
     placeholder support link `https://t.me/drop_support_placeholder` in the mock `/config` (request 027, review S1).
   - `apps/miniapp/src/features/drop/detail-sheets-lazy.test.tsx` — Share and See prices only once the sheets' chunk is
     in (review Q1).
+  - `e2e/connection-screens.spec.ts` — scenario 10 reads the lobby's clock in the when card (it moved from the stage).
+  - `e2e/back.spec.ts` — Detail → Help clears the mock's Telegram link first (with one, the help card replaces the
+    support row's Help link, plan D5).
 
 ## Acceptance criteria → tests
 Test names as written (updated after implementation; `detail-mix.test.tsx` unless named).
