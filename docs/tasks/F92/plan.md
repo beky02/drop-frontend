@@ -105,7 +105,7 @@ scope brief (8 Dec). design-spec §2 corrections that apply: §2.2 (48 px target
 ## Screens and states
 | frame | route | state | how | screenshot |
 |---|---|---|---|---|
-| Final · B · signed in | /drops | all (live, tonight joined, later 4 with kits, just ended) | mock db + fake live lobby, clock pinned Wed 9 Dec 14:45 Addis | drops-all-{en,am} |
+| Final · B · signed in | /drops | all (live, tonight joined, later 4 with kits, just ended) | mock db + fake live lobby; drop times from the real clock in Addis days (the fake live server's pong sets the app's server time, so the page clock can't be pinned) | drops-all-{en,am} |
 | Final · B · guest | /drops | guest | signed out (outside telebirr) | drops-guest-{en,am} |
 | Final · B · Kits | /drops?type=kit | kits | chip tap | drops-kits-{en,am} |
 | Final · B · scrolled | /drops | scrolled (Later heading pinned) | scroll | drops-scrolled-{en,am} |
@@ -138,7 +138,10 @@ scope brief (8 Dec). design-spec §2 corrections that apply: §2.2 (48 px target
   removed; it passed the key check only through V2's Drops filter's `"today"` literal, which F92 deletes.
 - `e2e/drops.spec.ts` — rewritten: every state, en/am, guest, AC5, AC6 (fake live `started`).
 - `e2e/api-calls.spec.ts` — the Drops tab's journeys (AC7).
-- `e2e/live-backend.smoke.ts` — the Drops tab's steps (F52 and the postpone step's card lookup).
+- `e2e/live-backend.smoke.ts` — the Drops tab's steps: F52's Starting soon step becomes F92's week step (Today and Later
+  this week list the next seven Addis days' upcoming drops by start), and F54's postpone step finds the card page-wide.
+- `e2e/shell.spec.ts` — **outside owns**: `shell-drops-*` finds the Drops tab's own header (in the page, so not a banner
+  landmark: plan D1) instead of the shell's banner.
 - `e2e/live-build.spec.ts` — only if a new read needs a stub (none expected: same reads as V2 + `/winners`, stubbed).
 
 ## Acceptance criteria → tests
@@ -150,7 +153,7 @@ scope brief (8 Dec). design-spec §2 corrections that apply: §2.2 (48 px target
 | 4 | week.test.ts "chips …"; drops-screen.test.tsx "the URL follows the chip", "Joined only signed in", "Kits and Joined hide Just ended" | counts, zero chips, URL, session |
 | 5 | e2e/drops.spec.ts "guest: no clock, no ✓, no Joined chip, no bell; Join opens sign-in" + "signed in: no bell on any card" | both views |
 | 6 | e2e/drops.spec.ts "a started event moves the Tonight card to Live now without a /drops read" (fake live server) | no reload, no refetch |
-| 7 | e2e/api-calls.spec.ts "drops-cold", "drops-cold-signed-out", "drops-kits", "drops-idle" | one live + one upcoming read, /me/drops only signed in, /winners only on All, no interval |
+| 7 | e2e/api-calls.spec.ts "(o) cold start on Drops, signed in / signed out / with the Kits chip in the URL" + the existing "(j) Drops left open 2 min while visible: no request" | one live + one upcoming read, /me/drops only signed in, /winners only on All, no interval |
 | 8 | `pnpm size` | /drops < 300 KB |
 | 9 | `pnpm smoke` Drops steps against local drop-backend | real backend |
 | 10 | `pnpm verify` | the gate |

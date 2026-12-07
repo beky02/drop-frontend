@@ -6,8 +6,8 @@
 // kit holds; "Moved to …" for a postponed drop (D15). The green ✓ on a drop the user is in; no bell (the owner, 7 Dec).
 // Tiles never follow their drop: a day ahead has nothing live to show.
 import type { Schemas } from "@drop/api";
-import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
-import { CheckIcon } from "@drop/ui";
+import { useFormatDate, useT } from "@drop/i18n";
+import { CheckIcon, noBreak } from "@drop/ui";
 import type { CSSProperties } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { Prize, Stage, useServerMinute } from "../home/card-parts";
@@ -30,7 +30,6 @@ export function WeekTile({ drop, lazy }: { drop: Drop; lazy: boolean }) {
   const t = useT("drops");
   const card = useT("dropCard");
   const home = useT("home");
-  const etb = useFormatEtb();
   const formatDate = useFormatDate();
   const dayWord = useDayWord();
   const shows = useShowsCount();
@@ -38,8 +37,8 @@ export function WeekTile({ drop, lazy }: { drop: Drop; lazy: boolean }) {
   const when = useWhen(drop);
   const now = useServerMinute(Date.parse(drop.startAt));
   const chip = t("dayChip", {
-    day: dayWord(drop.startAt, now),
-    time: formatDate(drop.startAt, "clock"),
+    day: noBreak(dayWord(drop.startAt, now)),
+    time: noBreak(formatDate(drop.startAt, "clock")),
   });
   const isKit = drop.product.kind === "KIT";
   const prize = drop.product.referencePriceSantim ?? null;
@@ -57,11 +56,6 @@ export function WeekTile({ drop, lazy }: { drop: Drop; lazy: boolean }) {
     >
       <ShellLink
         href={detailHref(drop) ?? "/drops/"}
-        aria-label={t("tileL", {
-          name: drop.product.name,
-          prize: prize === null ? "" : etb(prize),
-          when: drop.postponedFromStartAt ? when : chip,
-        })}
         className="flex h-full flex-col rounded-lg px-s-3 pt-s-3 pb-s-5 text-text focus-ring"
       >
         <Stage
@@ -69,7 +63,8 @@ export function WeekTile({ drop, lazy }: { drop: Drop; lazy: boolean }) {
           priority={false}
           className="h-29 rounded-box"
         >
-          <span className="absolute bottom-1.75 left-1.75 inline-flex h-5.5 max-w-[calc(100%-14px)] items-center overflow-hidden rounded-pill bg-indigo px-s-3 text-micro font-bold whitespace-nowrap text-white">
+          {/* One line (the board's 22 px chip); a long Amharic day and time wraps between the two, never cut. */}
+          <span className="absolute bottom-1.75 left-1.75 inline-flex min-h-5.5 max-w-[calc(100%-14px)] items-center rounded-md bg-indigo px-s-3 py-0.5 text-micro font-bold text-white">
             {chip}
           </span>
         </Stage>
@@ -82,7 +77,7 @@ export function WeekTile({ drop, lazy }: { drop: Drop; lazy: boolean }) {
           {drop.product.name}
         </span>
         {prize !== null ? <Prize santim={prize} className="mt-0.5 text-body-l" /> : null}
-        {meta ? <span className="mt-0.5 line-clamp-2 text-micro text-text-3">{meta}</span> : null}
+        {meta ? <span className="mt-0.5 text-micro text-text-3">{meta}</span> : null}
         {drop.postponedFromStartAt ? (
           <span className="mt-0.5 text-micro font-semibold text-text-2">{when}</span>
         ) : null}

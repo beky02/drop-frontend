@@ -31,10 +31,10 @@ export function JustEnded({ winners }: { winners: readonly Schemas["Winner"][] }
         <h2 id={headingId} className="text-v2-title font-extrabold text-text">
           {t("ended")}
         </h2>
-        {/* 14 px of padding above and below: a 48 px target without moving the line. */}
+        {/* A 48 px target around the 18 px line. */}
         <ShellLink
           href="/winners/"
-          className="rounded-xs py-3.5 text-caption font-bold text-link focus-ring"
+          className="inline-flex min-h-tap-min items-center rounded-xs text-caption font-bold text-link focus-ring"
         >
           {t("allWinners")}
           <span aria-hidden="true">&nbsp;›</span>

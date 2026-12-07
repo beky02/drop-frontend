@@ -38,18 +38,20 @@ export function DropsHeader({
   const t = useT("drops");
   const common = useT("common");
   return (
-    <header className="flex h-16 items-center justify-between gap-s-3 px-page-x">
-      <div className="flex min-w-0 items-center gap-s-4">
-        <h1 className="truncate text-h1 font-extrabold tracking-tight text-text">
+    // One row when it fits (the board). Where it doesn't (Amharic at its 13 px floor, a wide balance), the pill drops
+    // under the title rather than sliding under the bell: its 48 px target overlaps the title's line, so the two lines
+    // stay inside the 64 px.
+    <header className="flex min-h-16 items-center justify-between gap-s-2 px-page-x">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-s-3">
+        <h1 className="text-h1 font-extrabold tracking-tight whitespace-nowrap text-text">
           {common("navDrops")}
         </h1>
         {liveCount !== null && liveCount > 0 ? (
-          // Drawn 24 px inside a 48 px target (design-spec §2.2).
+          // Drawn 24 px inside a 48 px target (design-spec §2.2) that takes 24 px of the row.
           <button
             type="button"
             onClick={onLive}
-            aria-label={t("liveCountL", { count: liveCount })}
-            className="flex min-h-tap-min shrink-0 items-center rounded-pill focus-ring"
+            className="-my-3 flex min-h-tap-min shrink-0 items-center rounded-pill focus-ring"
           >
             <span className="inline-flex h-6 items-center gap-1.25 rounded-pill bg-red-tint px-2.25 text-micro font-extrabold whitespace-nowrap text-red-text">
               <LiveDot />
@@ -85,13 +87,14 @@ function Account({ deps }: { deps: { api?: ApiClient; session?: Session } }) {
   const hideBalance = useDevicePrefs((state) => state.hideBalance);
   const count = unread !== undefined && unread > 0 ? unread : 0;
   return (
-    <div className="flex shrink-0 items-center gap-s-3">
+    <div className="flex shrink-0 items-center gap-s-2">
       <ShellLink
         href="/me/notifications/"
         aria-label={common("bell", { count })}
-        className="relative flex min-h-tap-min min-w-tap-min items-center justify-center rounded-pill text-indigo focus-ring"
+        className="relative -mx-1 flex min-h-tap-min min-w-tap-min items-center justify-center rounded-pill text-indigo focus-ring"
       >
-        {/* Drawn 40 px (the board's), inside the link's 48 px hit area (design-spec §2.2). */}
+        {/* Drawn 40 px (the board's), inside the link's 48 px hit area (design-spec §2.2), which overlaps its
+            neighbours' 4 px each side so the row keeps the board's spacing. */}
         <span className="flex size-10 items-center justify-center rounded-pill bg-white inset-shadow-ring-1">
           <BellIcon />
         </span>

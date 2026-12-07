@@ -149,7 +149,8 @@ for (const locale of LOCALES) {
       }, testInfo) => {
         await presetLocale(page, locale);
         await page.goto(path);
-        const banner = page.getByRole("banner");
+        // Drops draws its own header in the page (F92 plan D1: the shell draws none there), so not a banner landmark.
+        const banner = tab === "drops" ? page.locator("header") : page.getByRole("banner");
         await expect(banner).toHaveCount(1);
         const nav = mainNav(page, locale);
         await expect(nav).toHaveCount(1);

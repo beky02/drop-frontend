@@ -7,6 +7,8 @@
 // style in the exported HTML (CSP), and no new utility in every route's stylesheet.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
+const BELOW = "0px 0px 100000px 0px";
+
 const PINNED: CSSProperties = {
   boxShadow: "0 1px 0 var(--c-line), 0 6px 16px rgba(27, 26, 58, 0.06)",
 };
@@ -28,10 +30,15 @@ export function SectionHeading({
   useEffect(() => {
     const node = sentinel.current;
     if (node === null || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver((entries) => {
-      const entry = entries.at(-1);
-      if (entry) setPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0);
-    });
+    // The watched area runs far below the screen, so "not intersecting" means only "above the top": a fling or a
+    // jump that carries the sentinel from below the screen straight past its top still changes it, and pins.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1);
+        if (entry) setPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { rootMargin: BELOW },
+    );
     observer.observe(node);
     return () => observer.disconnect();
   }, []);

@@ -252,9 +252,7 @@ export function BigCard({
         {prize !== null ? <Prize santim={prize} className="text-v2-title" /> : null}
       </div>
       <Meta parts={parts.filter((part) => part !== null)} />
-      {isKit && kitLine ? (
-        <p className="mt-0.5 line-clamp-2 px-0.5 text-micro text-text-3">{kitLine}</p>
-      ) : null}
+      {isKit && kitLine ? <p className="mt-0.5 px-0.5 text-micro text-text-3">{kitLine}</p> : null}
       {resultComing ? (
         <EndedLine />
       ) : action ? (

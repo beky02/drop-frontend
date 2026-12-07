@@ -103,7 +103,7 @@ describe("the Drops tab, Version B (F92)", () => {
     const tonight = section("Tonight")!;
     expect(cards(tonight)).toHaveLength(1);
     expect(text(tonight)).toMatch(/Fri, Nov 27 · Hidar 18/);
-    expect(screen.getByRole("button", { name: "1 drop live now" })).toHaveTextContent("1 LIVE");
+    expect(screen.getByRole("button", { name: "1 LIVE" })).toBeInTheDocument();
     // The joined live Galaxy: Back to the live drop, strong; the TV's Join soft, priced.
     const back = screen.getByRole("link", { name: "Back to the live drop" });
     expect(back).toHaveClass("bg-mint");
@@ -123,9 +123,9 @@ describe("the Drops tab, Version B (F92)", () => {
     const later = section("Later this week")!;
     expect(cards(later)).toHaveLength(2);
     expect(text(later)).toMatch(/2 drops/);
-    const tomorrow = within(later).getByRole("link", { name: /^Drop 1, / });
-    expect(tomorrow).toHaveAccessibleName(/Tomorrow · 5:14 PM/);
-    expect(within(later).getByRole("link", { name: /^Kit 2, / })).toHaveTextContent("Business kit");
+    const tomorrow = within(later).getByRole("link", { name: /Drop 1/ });
+    expect(text(tomorrow)).toMatch(/^Tomorrow · 5:14 PM/);
+    expect(within(later).getByRole("link", { name: /Kit 2/ })).toHaveTextContent("Business kit");
     expect(within(later).queryByRole("link", { name: /Join/ })).toBeNull();
     expect(screen.queryByText("Drop 3")).toBeNull();
   });
@@ -175,6 +175,18 @@ describe("the Drops tab, Version B (F92)", () => {
       "href",
       "/winners/",
     );
+  });
+
+  it("All, then Kits: Just ended goes, though /winners' answer is still in the cache", async () => {
+    const room = await openDrops((mock) => {
+      addDrop(mock, 1, { days: 2, kit: true, category: "BARBER" });
+    });
+    await vi.waitFor(() => expect(section("Just ended")).not.toBeNull());
+    nav.params = new URLSearchParams("type=kit");
+    room.remount();
+    await run(300);
+    expect(chip(/^Kits/)).toHaveAttribute("aria-pressed", "true");
+    expect(section("Just ended")).toBeNull();
   });
 
   it("an empty chip: its line and See all drops (back to All)", async () => {
@@ -247,7 +259,20 @@ describe("socket lifecycle events move cards without a list read (AC6)", () => {
     await run(500);
     expect(section("Tonight")).toBeNull();
     expect(cards(section("Live now"))).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "2 drops live now" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2 LIVE" })).toBeInTheDocument();
+    expect(lists(room)).toBe(before);
+  });
+
+  it("a Tonight card whose socket first answers LIVE moves to Live now: the cached row is older (no event to patch it)", async () => {
+    // The drop started before the page's sub opened: no `started` reaches it, and a channel's first lobby isn't a change
+    // to the live store, so only what the card heard moves it (plan D4).
+    const story = liveStory({ dropId: FIXTURE_IDS.lgTv, startedAtMs: fake.serverNow() - 10_000 });
+    serve(fake, FIXTURE_IDS.lgTv, [story.lobby(1, 10)]);
+    const room = await openDrops();
+    const before = lists(room);
+    await run(500);
+    expect(section("Tonight")).toBeNull();
+    expect(cards(section("Live now"))).toHaveLength(2);
     expect(lists(room)).toBe(before);
   });
 
@@ -261,7 +286,7 @@ describe("socket lifecycle events move cards without a list read (AC6)", () => {
     act(() => fake.push(story.closed(101, 2201, "Meron_19")));
     await run(500);
     expect(section("Live now")).toBeNull();
-    expect(screen.queryByRole("button", { name: /live now$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /LIVE$/ })).toBeNull();
     expect(lists(room)).toBe(before);
   });
 

@@ -179,6 +179,8 @@ describe("chips (AC4)", () => {
     expect(chipsOf(products, { signedIn: true }).some((chip) => chip.type === "joined")).toBe(
       false,
     );
+    // Rows that say joined, without a session (the session decides, not the rows).
+    expect(chipsOf(week, { signedIn: false }).some((chip) => chip.type === "joined")).toBe(false);
   });
 
   it("filters every section by the chip", () => {
