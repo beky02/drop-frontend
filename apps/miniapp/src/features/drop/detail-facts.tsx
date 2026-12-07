@@ -75,17 +75,19 @@ export function DetailHead({ drop }: { drop: Schemas["DropDetail"] }) {
           <button
             type="button"
             onClick={copy}
-            aria-label={`${t("copyCode")} ${drop.code}`}
             className="flex min-h-12 shrink-0 items-center focus-ring"
           >
             <span
               className={`flex h-8 items-center gap-s-2 rounded-md bg-white px-s-4 font-bold text-text-2 inset-shadow-ring-1 ${small}`}
             >
-              {t("code")}
+              {/* Named by what it shows, then what it does (axe: the visible text is part of the name); the spaces
+                  keep the words apart in the name and take no room in the flex row. */}
+              {t("code")}{" "}
               <b className="text-text" style={{ letterSpacing: 0.4 }}>
                 {drop.code}
-              </b>
+              </b>{" "}
               <CopyIcon className="size-3.5" />
+              <span className="sr-only">{t("copyCode")}</span>
             </span>
           </button>
         ) : null}

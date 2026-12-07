@@ -300,6 +300,20 @@ describe("share and help", () => {
   );
 });
 
+describe("the name block", () => {
+  it("the code chip is named by what it shows, then what it does; a tap copies the code and says so", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await open(lgTv);
+    const code = dropCode(lgTv);
+    const chip = screen.getByRole("button", { name: `Code ${code} Copy drop code` });
+    fireEvent.click(chip);
+    await run(0);
+    expect(writeText).toHaveBeenCalledWith(code);
+    expect(useToasts.getState().toasts.map((toast) => toast.title)).toContain("Code copied");
+  });
+});
+
 describe("the bar (plan D2)", () => {
   it("the price on the button, the next fee under it, the start counting down beside it", async () => {
     await open(lgTv);
@@ -308,6 +322,31 @@ describe("the bar (plan D2)", () => {
     const bar = document.querySelector("[data-sticky-action-bar]")!;
     expect(within(bar as HTMLElement).getByText("Starts in")).toBeInTheDocument();
     expect(bar.querySelector("[data-left]")).toHaveTextContent(/5:14:\d\d/);
+  });
+
+  it("the bar's seconds turn with the when card's boxes: one ticker, one clock (core-ts, the pong's offset)", async () => {
+    // Half a second off a whole one: the clocks turn at …500 ms, where a 1 s ticker would still show the last second.
+    const startMs = Date.now() + 5 * 3_600_000 + 14 * 60_000 + 30_500;
+    await open(lgTv, (mock) => {
+      mock.db.drops[lgTv]!.startAt = new Date(startMs).toISOString();
+    });
+    const bar = () => document.querySelector("[data-left]")!.textContent!;
+    const boxes = () => screen.getByRole("timer").getAttribute("aria-label")!;
+    for (const step of [250, 250, 250, 250, 600]) {
+      await run(step);
+      const seconds = /:(\d\d)$/.exec(bar().replace(/^\D+/, ""))![1];
+      expect(boxes()).toMatch(new RegExp(` ${Number(seconds)} sec$`));
+    }
+  });
+
+  it("Join live has no left side: the when card has the clock, the sheet the balance", async () => {
+    await open(galaxy, (mock) => {
+      delete mock.db.myDrops[galaxy];
+    });
+    expect(screen.getByRole("button", { name: "Join live · ETB 10" })).toHaveTextContent(
+      "then bids from ETB 2",
+    );
+    expect(document.querySelector("[data-left]")).toBeNull();
   });
 
   it("the stage's chip counts to the start in hours and minutes", async () => {

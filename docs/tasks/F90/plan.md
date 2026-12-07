@@ -143,18 +143,33 @@ PM decisions (design and technical details, mine to make; recorded for the owner
   needed).
 - `docs/tasks/F90/{spec,plan,report}.md`, `docs/tasks/README.md` (status).
 
+Added while fitting the 290 kB gate (D11; /drop was 293.53 kB with only the lower blocks lazy):
+- `apps/miniapp/src/features/drop/detail-cost.tsx` — the cost card and the balance line, moved out of `detail-facts.tsx`
+  into the lower blocks' chunk (below the first screen at 360 × 800, behind the floating bar).
+- `apps/miniapp/src/features/drop/detail-sheets.tsx`, `detail-sheets-lazy.tsx` — C1b and the share sheet with their
+  copy in a chunk mounted with the page (the join sheet stays in the first load).
+- `packages/i18n/src/messages/dropMore/{en,am}.json`, `index.ts` (new namespace) and `packages/i18n/src/app-config.ts`,
+  `all-messages.ts` (its registration; outside `owns`) — the lower blocks' and cost card's copy, carried by their chunk.
+- `apps/miniapp/src/lib/page-messages.ts` — `/drop` also drops `bidPricesSheet` and `share` (their chunks bring them)
+  and trims `join` to C2's `sheet`, `errorBody`, `failed`, `limitFallback` (C4's `joined` and V1's A4 lines unused here).
+- `apps/miniapp/src/features/share/share.test.tsx` (outside `owns`) — preloads the lazy chunks like the other Detail
+  tests (a first import is real time, which the fake clock can't wait for).
+- `e2e/back.spec.ts` (outside `owns`) — `seePrices` moved to `dropMore`.
+
 ## Acceptance criteria → tests
+Test names as written (updated after implementation; `detail-mix.test.tsx` unless named).
 | AC | Test | Proves |
 |---|---|---|
-| 1 | `e2e/detail-mix.spec.ts` `mix-product-*`, `mix-kit-*`, `mix-lower-*`, `mix-guest-*` (checkScreen, en + am) | both boards at 360 px, hidden blocks out |
-| 2 balance | `covers.test.ts` "covers N bids on the drop's ladder", "none at 0", "capped at the ladder"; `detail-mix.test.tsx` "the balance line: signed in and not joined only", "none under the entry", "none for a guest", "none when joined" | D1 |
-| 2 hidden | `detail-mix.test.tsx` "no description, key facts, highlights, joined-last-hour or business ideas without data" | hidden blocks |
-| 2 photos | `detail-mix.test.tsx` "thumbnails only with 2+ photos", "a tap shows that photo and rings its thumbnail", "only https photos" | stage |
-| 2 kit | `detail-mix.test.tsx` "the item count is the sum of qty", "the total is referencePriceSantim", "no spec table on a kit" | kit block |
-| 2 numbers | `detail-mix.test.tsx` "how to win's entry and fees come from the drop" | D10 |
-| 2 next | `detail-mix.test.tsx` "coming up next leaves this drop out, two at most", "hidden with none" | D7 |
-| 2 help | `detail-mix.test.tsx` "the help card only with an https chat link; else the support row" | D5 |
-| 3 | `drop-detail.test.tsx` (all, moved where needed), `detail-sheet-back.test.tsx`, `cta.test.ts`, `e2e/detail.spec.ts` | today's states |
+| 1 | `e2e/detail-mix.spec.ts` `detail-mix-drop-{en,am}`, `detail-mix-kit-{en,am}` (checkScreen on the first screen and on the page's end, plus a full-page picture) | both boards at 360 px, hidden blocks out |
+| 2 balance | `covers.test.ts` "the board's ETB 85: the entry and 7 bids …", "in order, on this drop's ladder, not a default one", "an exact fit …", "capped at the ladder's bids …", "the entry alone: 0 bids", "under the entry: none (no line)", "a free entry …"; "someone who can join sees what their balance covers …", "one bid reads singular, from the server's balance", "none under the entry, none when the entry alone fits, none once joined, none for a guest" | D1 |
+| 2 hidden | "every item as qty × name, their count, the kit's worth; no specifications" (rows hold the item only, no Start your business); "a condition without words yet, no warranty and no delivery terms: their cards stay out" | hidden blocks |
+| 2 photos | "thumbnails with two photos or more; a tap shows that one, its count and its pressed state", "only https photos: an http one is left out, and one photo has no thumbnails" | stage |
+| 2 kit | "every item as qty × name, their count, the kit's worth; no specifications", "a product has no kit block" | kit block |
+| 2 numbers | "on the drop's own numbers: its entry and the first three different fees of its ladder"; "the drop's entry, its fee range and the most it can cost"; "the price on the button, the next fee under it, the start counting down beside it"; `countdown-words.test.ts` (all) and "the stage's chip counts to the start in hours and minutes" | D9, D10 |
+| 2 next | "the list's other scheduled drops, two at most, each linked by its code", "never this drop, and no block when nothing else is coming" | D7 |
+| 2 help | "the support chat's card with an https link from /config, naming the drop's code", "today's support row when the chat link is null / http / javascript:" | D5 |
+| 2 share | `share-link.test.ts` (the Facebook target); "the share row's Facebook link carries the drop's share page only" | D6 |
+| 3 | `drop-detail.test.tsx` (all, moved where needed), `detail-sheet-back.test.tsx`, `share.test.tsx`, `cta.test.ts`, `e2e/detail.spec.ts`, `e2e/back.spec.ts`, `e2e/share.spec.ts`; "the code chip is named by what it shows …" | today's states |
 | 4 | `pnpm size` `/drop` < 290 KB | gate |
 | 5 | `pnpm verify` | gate |
 

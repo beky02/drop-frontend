@@ -13,7 +13,7 @@ import { useNow } from "@drop/ui";
 import { Photo, SupportRow, lineIcon } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { memo, type CSSProperties, type ReactNode } from "react";
 import { dropHref, helpHref } from "../../lib/links";
 import { useToasts } from "../../state/toasts";
 import { copyDropLink, shareTargets } from "../share/share-link";
@@ -84,13 +84,14 @@ const GiftIcon = /*#__PURE__*/ lineIcon(
 /** The blocks' own lines come with this chunk (the room's top-up sheet's way, F73), not in the route's first load. */
 const COPY = { dropMore, share };
 
-export function DetailMore(props: Parameters<typeof Blocks>[0]) {
+/** Memo: Detail re-renders on its 1 s tick, and nothing here is on the clock (Coming up next keeps its own minute). */
+export const DetailMore = memo(function DetailMore(props: Parameters<typeof Blocks>[0]) {
   return (
     <WithMessages add={COPY}>
       <Blocks {...props} />
     </WithMessages>
   );
-}
+});
 
 function Blocks({
   drop,

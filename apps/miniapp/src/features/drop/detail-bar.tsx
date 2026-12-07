@@ -7,7 +7,9 @@
 // ladder's cheapest fee); a state with no button says why there instead (today's lines). Today's notes stay under the
 // row. The board drops "The entry fee is non-refundable" from under Join: the join sheet says it before Pay.
 import type { Schemas } from "@drop/api";
+import { remainingMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
+import { NO_TIME, useNowSelect } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
 import Link from "next/link";
 import { useId, type CSSProperties, type ReactNode } from "react";
@@ -22,13 +24,15 @@ import { useCountdownText } from "./detail-stage";
 
 const CARD: CSSProperties = { borderRadius: 22, boxShadow: "0 8px 28px rgba(27,26,58,0.18)" };
 
+const SUB: CSSProperties = { color: "#0B5C47" };
+
 export function DetailBar({
   bar,
   drop,
   balanceSantim,
   smsReminders,
   nowMs,
-  countdownNowMs,
+  serverOffsetMs,
   reminderNowMs,
   busy,
   leaving = false,
@@ -42,8 +46,8 @@ export function DetailBar({
   /** `Preferences.smsReminders`: "drop alerts are on" (the owner, 27 Nov 2026). */
   smsReminders: boolean;
   nowMs: number;
-  /** The server's now for the countdown (the shared ticker and the pong's offset), null before the first tick. */
-  countdownNowMs: number | null;
+  /** The pong's offset, null before it (or signed out): then the phone's clock, as the stage's chip. */
+  serverOffsetMs: number | null;
   /** The server's now for the reminder's promise, null until the pong's offset is known (review L2). */
   reminderNowMs: number | null;
   /** The join is busy or held for its Retry-After: Join waits (F27a). */
@@ -70,20 +74,31 @@ export function DetailBar({
     balanceSantim === null ? null : (
       <Left label={t("balLabel")} value={etb(balanceSantim)} low={bar.kind === "low"} />
     );
+  // On the shared 250 ms ticker through core-ts, like the when card's boxes (their seconds turn together); the bar
+  // re-renders only when the words change.
+  const startsIn = useNowSelect(250, (clientNowMs) =>
+    clientNowMs === null
+      ? NO_TIME
+      : text.bar(
+          barWords(
+            remainingMs({
+              deadlineMs: Date.parse(drop.startAt),
+              clientNowMs,
+              serverOffsetMs: serverOffsetMs ?? 0,
+            }),
+          ),
+        ),
+  );
+  // Join live has no left side: the when card holds the lobby's clock, the join sheet shows the balance before any
+  // payment, and the button needs the width for its two lines (Amharic's "Join live" with the next fee under it).
   const left = upcoming ? (
-    <Left
-      label={t("startsIn")}
-      value={
-        countdownNowMs === null
-          ? "–:––"
-          : text.bar(barWords(Date.parse(drop.startAt) - countdownNowMs))
-      }
-    />
-  ) : bar.kind === "enterLive" || bar.kind === "ended" ? null : (
+    <Left label={t("startsIn")} value={startsIn} />
+  ) : bar.kind === "enterLive" || bar.kind === "ended" || bar.kind === "joinLive" ? null : (
     balance
   );
   const bidsFrom = (
-    <span id={subId} aria-hidden="true" className={`block font-semibold text-link ${small}`}>
+    // The board's dark green on mint (#0B5C47: 4.56:1, AA for its 11–13 px).
+    <span id={subId} aria-hidden="true" className={`block font-semibold ${small}`} style={SUB}>
       {t("bidsFrom", { fee: etb(Math.min(...drop.ladderSantim)) })}
     </span>
   );

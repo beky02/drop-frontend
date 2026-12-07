@@ -24,7 +24,7 @@ import { Button, EmptyState, STICKY_ACTION_BAR_SPACE, Skeleton } from "@drop/ui/
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
@@ -434,6 +434,11 @@ function Detail({
     );
   };
 
+  // Stable for the lazy lower blocks (memo): the page re-renders on its 1 s tick, they have nothing on the clock.
+  // An open only pushes the sheet's entry (setSheet's open path).
+  const openPrices = useCallback(() => pushSheet("prices"), []);
+  const navigate = useCallback((href: `/${string}`) => router.push(href), [router]);
+
   return (
     <div className={`flex min-h-dvh flex-col bg-paper ${STICKY_ACTION_BAR_SPACE}`}>
       <DetailStage
@@ -449,10 +454,10 @@ function Detail({
           api={api}
           // The balance line (plan D1): signed in, not joined and the join open (the bar offers Join).
           balanceSantim={bar.kind === "join" ? balance : null}
-          onPrices={() => setSheet("prices")}
+          onPrices={openPrices}
           shareLink={shareLink}
           chatUrl={config.fromServer ? chatHref(config.support.chatUrl) : null}
-          navigate={(href) => router.push(href)}
+          navigate={navigate}
         />
       </main>
       <DetailBar
@@ -461,7 +466,7 @@ function Detail({
         balanceSantim={balance}
         smsReminders={me.data?.preferences.smsReminders === true}
         nowMs={serverNow ?? Date.parse(drop.startAt)}
-        countdownNowMs={serverNow}
+        serverOffsetMs={live.serverOffsetMs}
         reminderNowMs={live.serverOffsetMs === null ? null : serverNow}
         busy={join.isPending || join.retryHeld || goingOn}
         leaving={goingOn}
