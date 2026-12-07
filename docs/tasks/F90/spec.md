@@ -1,7 +1,7 @@
 ---
 id: F90
 title: "V3 drop page and business-kit page, the MIX design (the owner, 7 Dec 2026): upcoming, signed in, on 0.13.44's data"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [] # F89 merged ceb28384; both lanes idle
 frames: ["Mix · drop, upcoming (signed in)", "Mix · business kit, upcoming (signed in)"]
@@ -9,13 +9,18 @@ touches_money: true # the cost card, the balance line, the Join button's price
 touches_live: true # the starts-in boxes and the bar's countdown tick on the server's clock
 touches_ui: true
 touches_api: true # "Coming up next" reads the drops list
-touches_security: false
+touches_security: true # the share row's Facebook target (plan D6)
 owns:
   - docs/tasks/F90/**
   - apps/miniapp/src/features/drop/** # the page's presentation; the join, top-up and key logic stays as it is
   - "packages/i18n/src/messages/dropDetail/**: new keys for the V3 page; V2 keys it no longer uses are removed"
   - e2e/*detail*.spec.ts # the drop page's screens
   - e2e/live-build.spec.ts # only if the page's new read needs its stub (memory: new read needs a live-build stub)
+  # added at the plan (the lead's scope brief, plan Files):
+  - apps/miniapp/src/lib/page-messages.ts # /drop loads only the `detail` keys it reads
+  - apps/miniapp/src/features/share/share-link.ts # the Facebook target (+ its test)
+  - docs/v2/money-copy.md # the board's money rows
+  - e2e/api-calls.spec.ts # Detail's budgets gain the cold drops-list read
 ---
 # F90 — V3 drop page and business-kit page (MIX), upcoming and signed in
 
@@ -165,8 +170,8 @@ The design needs fields 0.13.44 lacks:
 - `businessIdeas`;
 - `joinedLastHour`.
 
-The PM sent them to drop-backend's PM on 7 Dec. Questions are open on language, the bell, and the help link. The
-contract request follows their answer. **F90 doesn't wait for it:** each of those blocks is hidden until it lands. F90b
+The PM sent them to drop-backend's PM on 7 Dec. **Request 027** (`docs/contract-requests/027-rich-prize-content.md`)
+is accepted for B36 (0.13.45): no joiners' avatars (the count only), the language question is still the owner's. **F90 doesn't wait for it:** each of those blocks is hidden until it lands. F90b
 syncs the contract (with the owner's OK) and fills them in.
 
 ## Acceptance criteria
