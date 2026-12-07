@@ -16,7 +16,7 @@ C2's two e2e kit fixtures follow 0.13.45's kit rules. e2e only, no app code.
 - **The toast flake is the test, proven before planning** (the lead asked for a red under forced ordering):
   - Temporary in-page logging of every `history.pushState`/`replaceState` with its caller, plus the tap, ran under CDP
     `Emulation.setCPUThrottlingRate` 8 at 6 workers. The old test failed 12/20 and then 15/20, every time at the same
-    assertion (`urls.filter(sheet=join)` at `live-room.ts:310`).
+    assertion (`urls.filter(sheet=join)`, `e2e/live-room.ts:283` on main; 310 in the instrumented copy).
   - In all 27 failures the order was the same:
     1. Detail's `stackSheet` (`lib/back.tsx:256`, run in a `setTimeout(0)` after the sheet is drawn, `drop-detail.tsx:302`)
        replaces the entry without the sheet, then pushes `?sheet=join`.

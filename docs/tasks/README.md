@@ -27,7 +27,7 @@ Updated 7 Dec 2026, main `3e907a85` (origin `d2de35a3`). Contract **0.13.45** in
 staging stays 0.13.44 until the owner's redeploy (drop-backend migration 0028). No admin ([F11](F11/spec.md)) work until
 the mini-app is finished (the owner, 29 Nov 2026).
 
-- **In flight:** [F91](F91/spec.md) — planning (lane A): the smoke's Home step, `live-joined-toast`'s flake, C2's kit
+- **In flight:** [F91](F91/spec.md) — verifying (lane A): the smoke's Home step, `live-joined-toast`'s flake, C2's kit
   fixtures (S, ~45–60 min, e2e only).
 - **Next:** once F91 merges, the PM's full smoke on main, then your push ask (F90, F90b and F91 are unpushed). Every push
   needs a green full smoke ([BACKLOG "From F90b"](BACKLOG.md)).

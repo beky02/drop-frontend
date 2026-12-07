@@ -35,7 +35,7 @@
 
 ## Tests proven
 - `live-joined-toast-{en,am}`, the old test, under `Emulation.setCPUThrottlingRate` 8 at 6 workers: failed 12/20, then
-  15/20, all at `live-room.ts:310` (`urls.filter(sheet=join)`).
+  15/20, all at `e2e/live-room.ts:283` on main (`urls.filter(sheet=join)`; 310 in the instrumented copy).
   - In-page logging of every `history.pushState`/`replaceState`, with its caller and the tap, showed the same order in
     all 27 failures:
     1. Detail's `stackSheet` replaces the entry without the sheet, then pushes `?sheet=join`.
@@ -63,7 +63,27 @@
 None changed (no app code). Home's kit states still pass `checkScreen()` in am and en.
 
 ## Review findings
-(below)
+Panel: spec-verifier PASS, quality-reviewer PASS (both on `979b943f`). No BLOCKER or MAJOR.
+
+| Id | Reviewer | Severity | Summary | Decision |
+|---|---|---|---|---|
+| S1 | spec-verifier | MINOR | AC 3 (the verify, no flaky retry on the toast) had no evidence yet | filled in from the final verify (Automated gate, AC 3) |
+| S2 | spec-verifier, quality (note) | MINOR | README's In flight line said "planning" while the spec and table said verifying | fixed (the review-fix commit) |
+| S3 | spec-verifier | MINOR | the old assertion's line was the instrumented copy's 310, not main's 283 | fixed: "`e2e/live-room.ts:283` on main" (plan, report) |
+| Q1 | quality | MINOR | `addKits` is the same ~40 lines in `home.spec.ts` and `home-hero.spec.ts`; the comment "one small photo per photo" was unclear | comment reworded in both (the review-fix commit); the shared module (a new file outside `owns`) is a follow-up |
+
+Notes:
+- quality: the new check is at least as strong as before. A bounce can only come from the room, so it lands after the first
+  room URL. Events can't be delivered late past the `tone()` poll (same channel). A bounce after the last assertion was
+  possible before this change too, and `room.test.tsx:480` covers it as a unit test.
+- quality: `.filter({ visible: true })` makes the smoke step stronger: the server's first name must be on screen, not
+  merely first in the DOM.
+- quality: "no prize text" for the kits is the spec's own wording (C2), not a contract rule; detail-mix's kit page fixture
+  has key facts and business ideas on purpose.
+- Fixes S2, S3 and Q1 are docs and a comment: nothing to prove red, and not re-reviewed.
 
 ## Gaps
-(below)
+- The 30× run was at load average ~6.6, not the ~16 of the past final verifies. The throttled run (8×) stands in for that
+  load: the old test failed there, the new one didn't.
+- The bounce check after the last assertion (a Next replace committed after the room shows "joined") is the unit test's,
+  not the e2e's (as before F91).
