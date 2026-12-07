@@ -9,7 +9,7 @@ import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/l
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { useToasts } from "../../state/toasts";
 import { renderLiveRoom, serve } from "../../test/live-room";
@@ -35,6 +35,11 @@ vi.mock("next/link", () => ({
   },
 }));
 
+// Detail's lazy chunks (F90: the lower blocks and the sheets) are loaded once here: their first import is real time, which
+// a test's fake clock can't wait for, so a loaded machine would race it. In the app they load as the page renders.
+beforeAll(async () => {
+  await Promise.all([import("../drop/detail-more"), import("../drop/detail-sheets")]);
+});
 let fake: FakeLive;
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const { galaxy, lgTv } = FIXTURE_IDS;

@@ -6,7 +6,9 @@
 // out until F90b (request 027): the description, the key facts, the highlights, each kit row's note, value and picture,
 // and Start your business. Text from the API is shown as text.
 import { dropsQuery, type ApiClient, type Schemas } from "@drop/api";
-import { useDateLine, useFormatDate, useFormatEtb, useT } from "@drop/i18n";
+import { WithMessages, useDateLine, useFormatDate, useFormatEtb, useT } from "@drop/i18n";
+import { messages as dropMore } from "@drop/i18n/messages/dropMore";
+import { messages as share } from "@drop/i18n/messages/share";
 import { useNow } from "@drop/ui";
 import { Photo, SupportRow, lineIcon } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +17,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { dropHref, helpHref } from "../../lib/links";
 import { useToasts } from "../../state/toasts";
 import { copyDropLink, shareTargets } from "../share/share-link";
+import { CostCard } from "./detail-cost";
 import { CARD, digitsOf, useSmall } from "./detail-facts";
 
 type Drop = Schemas["DropDetail"];
@@ -47,44 +50,74 @@ const LinkIcon = /*#__PURE__*/ lineIcon(
 /** A kit row's picture: the kit's category (no item pictures in 0.13.44; F90b brings `imageSmall`). */
 const CATEGORY_ICON: Partial<Record<Schemas["ProductCategory"], ReturnType<typeof lineIcon>>> = {
   TV: lineIcon("TvIcon", <path d="M3 5h18v11H3zM9 20h6M12 16v4" />),
-  PHONE: lineIcon("PhoneIcon", <path d="M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2" />),
+  PHONE: lineIcon(
+    "PhoneIcon",
+    <path d="M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2" />,
+  ),
   GAMING: lineIcon(
     "PadIcon",
     <path d="M7 8h10a4 4 0 0 1 4 4.5l-.5 3a2.5 2.5 0 0 1-4.3 1.2L14.5 15h-5l-1.7 1.7a2.5 2.5 0 0 1-4.3-1.2l-.5-3A4 4 0 0 1 7 8zM8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01" />,
   ),
-  APPLIANCE: lineIcon("ApplianceIcon", <path d="M6 3h12v18H6zM6 8h12M9 5.5h.01M12 14.5a2.5 2.5 0 1 0 0 .01" />),
+  APPLIANCE: lineIcon(
+    "ApplianceIcon",
+    <path d="M6 3h12v18H6zM6 8h12M9 5.5h.01M12 14.5a2.5 2.5 0 1 0 0 .01" />,
+  ),
   BARBER: lineIcon(
     "ScissorsIcon",
     <path d="M6 9a3 3 0 1 0 0-.01M6 21a3 3 0 1 0 0-.01M8.1 7.9L20 20M8.1 16.1L20 4" />,
   ),
-  CAFE: lineIcon("CupIcon", <path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 2v3M12 2v3" />),
+  CAFE: lineIcon(
+    "CupIcon",
+    <path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 2v3M12 2v3" />,
+  ),
   JUICE: lineIcon("GlassIcon", <path d="M6 4h12l-1.5 16h-9zM6.5 9h11M14 4l2-2" />),
-  TAILORING: lineIcon("NeedleIcon", <path d="M19 3L5 17l-1 4 4-1L22 6zM16 6l2 2M3 12c3-1 5 1 6 3" />),
+  TAILORING: lineIcon(
+    "NeedleIcon",
+    <path d="M19 3L5 17l-1 4 4-1L22 6zM16 6l2 2M3 12c3-1 5 1 6 3" />,
+  ),
 };
 const GiftIcon = /*#__PURE__*/ lineIcon(
   "GiftIcon",
   <path d="M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9S9 3 7 5s5 4 5 4 3-6 5-4-5 4-5 4" />,
 );
 
-export function DetailMore({
+/** The blocks' own lines come with this chunk (the room's top-up sheet's way, F73), not in the route's first load. */
+const COPY = { dropMore, share };
+
+export function DetailMore(props: Parameters<typeof Blocks>[0]) {
+  return (
+    <WithMessages add={COPY}>
+      <Blocks {...props} />
+    </WithMessages>
+  );
+}
+
+function Blocks({
   drop,
   api,
+  balanceSantim,
+  onPrices,
   shareLink,
   chatUrl,
   navigate,
 }: {
   drop: Drop;
   api: ApiClient;
+  /** The wallet's balance when the bar offers Join, else null (the cost card's balance line, plan D1). */
+  balanceSantim: number | null;
+  /** Opens C1b, the bid prices sheet. */
+  onPrices: () => void;
   /** The drop's share page when today's Share shows (a scheduled, paid drop), else null: no share row. */
   shareLink: string | null;
   /** `config.support.chatUrl`, already only `https:` (`chatHref`), else null: today's support row instead. */
   chatUrl: string | null;
   navigate: (href: `/${string}`) => void;
 }) {
-  const t = useT("dropDetail");
+  const t = useT("dropMore");
   const kit = drop.product.kind === "KIT";
   return (
     <>
+      <CostCard drop={drop} balanceSantim={balanceSantim} onPrices={onPrices} />
       {kit ? <KitBlock drop={drop} /> : null}
       <About drop={drop} kit={kit} />
       <HowToWin drop={drop} />
@@ -114,7 +147,7 @@ function H3({ children }: { children: ReactNode }) {
 
 /** "In the kit": every item as `qty × name` (the contract's own form), their count, and the kit's whole value. */
 export function KitBlock({ drop }: { drop: Drop }) {
-  const t = useT("dropDetail");
+  const t = useT("dropMore");
   const etb = useFormatEtb();
   const items = drop.product.items;
   if (items.length === 0) return null;
@@ -166,7 +199,7 @@ const SMALL_CARD = "rounded-v3-card bg-white p-s-5 inset-shadow-ring-1";
 
 /** About the prize: a product's specifications as given (none on a kit), its condition, warranty and delivery. */
 export function About({ drop, kit }: { drop: Drop; kit: boolean }) {
-  const t = useT("dropDetail");
+  const t = useT("dropMore");
   const specs = kit ? [] : Object.entries(drop.product.specs ?? {});
   // USED and REFURBISHED have no words yet (plan D4): their card waits for the owner's copy.
   const condition = drop.product.condition === "NEW" ? t("condNew") : null;
@@ -211,7 +244,10 @@ export function About({ drop, kit }: { drop: Drop; kit: boolean }) {
         </div>
       ) : null}
       {delivery ? (
-        <div className={`mt-s-3 flex items-start gap-s-5 px-s-6 ${SMALL_CARD}`} data-testid="delivery">
+        <div
+          className={`mt-s-3 flex items-start gap-s-5 px-s-6 ${SMALL_CARD}`}
+          data-testid="delivery"
+        >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-paper">
             <TruckIcon className="size-4.5" />
           </span>
@@ -239,7 +275,7 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 
 /** How to win, on this drop's numbers: its entry and the first fees of its ladder ("ETB 2, 3, 5…"). */
 export function HowToWin({ drop }: { drop: Drop }) {
-  const t = useT("dropDetail");
+  const t = useT("dropMore");
   const etb = useFormatEtb();
   // The first three different fees ("ETB 2, 3, 5"), the currency once, as the board writes them.
   const [first, ...rest] = [...new Set(drop.ladderSantim)].slice(0, 3);
@@ -292,7 +328,7 @@ const FAIR = [
 
 /** Fair play: three rows, each to the fairness page. */
 function FairPlay() {
-  const t = useT("dropDetail");
+  const t = useT("dropMore");
   const small = useSmall();
   return (
     <ul className={`mt-s-5 overflow-hidden ${CARD}`} data-testid="fair-play">
@@ -318,7 +354,12 @@ function FairPlay() {
 }
 
 /** The board's circles: the apps' own colours with their glyphs, white. Names, not copy (the share sheet's rule). */
-const TARGETS: { key: "telegram" | "whatsapp" | "facebook"; name: string; bg: string; glyph: ReactNode }[] = [
+const TARGETS: {
+  key: "telegram" | "whatsapp" | "facebook";
+  name: string;
+  bg: string;
+  glyph: ReactNode;
+}[] = [
   {
     key: "telegram",
     name: "Telegram",
@@ -343,11 +384,12 @@ const TARGETS: { key: "telegram" | "whatsapp" | "facebook"; name: string; bg: st
     ),
   },
 ];
-const TARGET = "flex min-h-12 flex-col items-center gap-s-2 text-micro font-bold text-text focus-ring";
+const TARGET =
+  "flex min-h-12 flex-col items-center gap-s-2 text-micro font-bold text-text focus-ring";
 
 /** Share this drop: Telegram and WhatsApp with the approved message and the link, Facebook the link, Copy link. */
 function ShareRow({ drop, link }: { drop: Drop; link: string }) {
-  const t = useT("dropDetail");
+  const t = useT("dropMore");
   const share = useT("share");
   const detail = useT("detail");
   const etb = useFormatEtb();
@@ -417,7 +459,7 @@ function ShareRow({ drop, link }: { drop: Drop; link: string }) {
 
 /** Coming up next: the list's next two scheduled drops other than this one, from the drops list the app keeps. */
 export function ComingUpNext({ drop, api }: { drop: Drop; api: ApiClient }) {
-  const t = useT("dropDetail");
+  const t = useT("dropMore");
   const etb = useFormatEtb();
   const dateLine = useDateLine();
   const now = useNow(60_000);
@@ -486,7 +528,7 @@ export function ComingUpNext({ drop, api }: { drop: Drop; api: ApiClient }) {
 
 /** Need help? The support chat (Telegram), with the drop's code to send. */
 export function HelpCard({ code, chatUrl }: { code: string; chatUrl: string }) {
-  const t = useT("dropDetail");
+  const t = useT("dropMore");
   const small = useSmall();
   return (
     <a

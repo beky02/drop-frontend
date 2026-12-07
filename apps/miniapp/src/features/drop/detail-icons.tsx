@@ -45,7 +45,6 @@ export const CopyIcon = /*#__PURE__*/ lineIcon(
     <path d="M5 15V5a2 2 0 0 1 2-2h10" />
   </>,
 );
-export const TickIcon = /*#__PURE__*/ lineIcon("TickIcon", <path d="M5 12l5 5 9-10" />);
 export const BriefcaseIcon = /*#__PURE__*/ lineIcon(
   "BriefcaseIcon",
   <>

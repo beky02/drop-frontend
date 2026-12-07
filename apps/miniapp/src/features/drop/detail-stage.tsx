@@ -46,7 +46,11 @@ export function useCountdownText(): {
 } {
   const t = useT("dropDetail");
   const hoursOrClock = (words: CountdownWords) =>
-    words.kind === "hours" ? t("chipHours", { h: words.h, m: words.m }) : words.kind === "clock" ? words.clock : "";
+    words.kind === "hours"
+      ? t("chipHours", { h: words.h, m: words.m })
+      : words.kind === "clock"
+        ? words.clock
+        : "";
   return {
     chip: (words) =>
       words.kind === "days" ? t("chipDays", { d: words.d, h: words.h }) : hoursOrClock(words),
@@ -198,7 +202,8 @@ export function DetailStage({
               onClick={() => setShown(i)}
               className="relative size-14 shrink-0 overflow-hidden rounded-box bg-stage focus-ring"
               style={{
-                boxShadow: i === shown ? "0 0 0 2px var(--c-indigo)" : "inset 0 0 0 1px var(--c-line)",
+                boxShadow:
+                  i === shown ? "0 0 0 2px var(--c-indigo)" : "inset 0 0 0 1px var(--c-line)",
               }}
             >
               <Photo

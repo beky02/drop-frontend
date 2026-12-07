@@ -13,7 +13,6 @@ import { messages as claim } from "@drop/i18n/messages/claim";
 import { messages as claimCallBack } from "@drop/i18n/messages/claimCallBack";
 import { messages as claimConfirm } from "@drop/i18n/messages/claimConfirm";
 import { messages as claimStatus } from "@drop/i18n/messages/claimStatus";
-import { messages as bidPricesSheet } from "@drop/i18n/messages/bidPricesSheet";
 import { messages as detail } from "@drop/i18n/messages/detail";
 import { messages as dropDetail } from "@drop/i18n/messages/dropDetail";
 import { messages as fairness } from "@drop/i18n/messages/fairness";
@@ -70,8 +69,16 @@ export const PAGE_MESSAGES = {
   welcome: { auth, welcome },
   /** `/login`, `/login/code`, `/signup`: A2–A4 (F33). */
   auth: { auth },
-  /** `/drop`: V2 Detail (F27b), C1b (`bidPricesSheet`), C2 (`join`), the sr-only title and not-found (`detail`). */
-  drop: { dropDetail, bidPricesSheet, join, detail, share },
+  /**
+   * `/drop`: the MIX page's first screen (F90), C2 (`join`), the sr-only title, not-found and the copy toasts (`detail`).
+   * The lower blocks (`dropMore`), C1b (`bidPricesSheet`) and the share sheet (`share`) bring theirs with their chunks.
+   */
+  drop: {
+    dropDetail,
+    // C2 and the join toast read only these (F90): C4's `joined` and V1's A4 lines stay with their pages.
+    join: only(join, ["sheet", "errorBody", "failed", "limitFallback"]),
+    detail: only(detail, ["title", "notFound", "copied", "shareFailed"]),
+  },
   /** `/drop/joined`: C4 You're in (F27c, `join.joined`), the sr-only title, not-found and the share toasts (`detail`). */
   joined: { join, detail, share },
   /** `/drop/wait`: the waiting room (V2, F29b), V1's lines it keeps (`wait`), the top-up sheet (`join`, `live`, `topup`). */

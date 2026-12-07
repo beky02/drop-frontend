@@ -13,6 +13,7 @@ import type common from "./messages/common/en.json";
 import type detail from "./messages/detail/en.json";
 import type dropCard from "./messages/dropCard/en.json";
 import type dropDetail from "./messages/dropDetail/en.json";
+import type dropMore from "./messages/dropMore/en.json";
 import type drops from "./messages/drops/en.json";
 import type fairness from "./messages/fairness/en.json";
 import type help from "./messages/help/en.json";
@@ -63,6 +64,7 @@ export type Messages = {
   detail: typeof detail;
   dropCard: typeof dropCard;
   dropDetail: typeof dropDetail;
+  dropMore: typeof dropMore;
   drops: typeof drops;
   fairness: typeof fairness;
   help: typeof help;

@@ -8,7 +8,7 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { useToasts } from "../../state/toasts";
 import { renderLiveRoom, serve } from "../../test/live-room";
@@ -32,6 +32,11 @@ vi.mock("next/link", () => ({
   },
 }));
 
+// Detail's lazy chunks (F90: the lower blocks and the sheets) are loaded once here: their first import is real time, which
+// a test's fake clock can't wait for, so a loaded machine would race it. In the app they load as the page renders.
+beforeAll(async () => {
+  await Promise.all([import("./detail-more"), import("./detail-sheets")]);
+});
 let fake: FakeLive;
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const { galaxy, lgTv } = FIXTURE_IDS;
@@ -206,7 +211,9 @@ describe("About the prize", () => {
     const about = within(screen.getByTestId("about"));
     expect(about.getByText("New")).toBeInTheDocument();
     expect(about.getByText("2 years")).toBeInTheDocument();
-    expect(within(screen.getByTestId("delivery")).getByText("[DELIVERY TERMS]")).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("delivery")).getByText("[DELIVERY TERMS]"),
+    ).toBeInTheDocument();
   });
 
   it("a condition without words yet, no warranty and no delivery terms: their cards stay out", async () => {
@@ -231,7 +238,9 @@ describe("How to win", () => {
       tv.ladderSantim = [400, 400, 600, 900, 1200];
     });
     const how = within(screen.getByTestId("how-to-win"));
-    expect(how.getByText("Pay ETB 25 to join, before it starts or while it's live.")).toBeInTheDocument();
+    expect(
+      how.getByText("Pay ETB 25 to join, before it starts or while it's live."),
+    ).toBeInTheDocument();
     expect(how.getByText(/Bids cost a little more each time: ETB 4, 6, 9…$/)).toBeInTheDocument();
     expect(how.getByRole("link", { name: /practice round/ })).toHaveAttribute("href", "/practice/");
   });
@@ -244,7 +253,9 @@ describe("Coming up next (plan D7)", () => {
       another(mock, "b0000000-0000-4000-8000-0000000c0002", "Cafe kit", 50);
     });
     const next = within(screen.getByTestId("next"));
-    const links = next.getAllByRole("link").filter((link) => link.getAttribute("href") !== "/drops/");
+    const links = next
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("href") !== "/drops/");
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute("href", `/drop/?code=${dropCode(lgTv)}`);
     expect(next.getByRole("link", { name: /See all/ })).toHaveAttribute("href", "/drops/");

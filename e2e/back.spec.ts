@@ -299,7 +299,7 @@ test.describe("phone Back closes Detail's sheets (F58)", () => {
     ],
     [
       "bid prices",
-      (page: Page) => page.getByRole("button", { name: new RegExp(copy.dropDetail.seePrices) }),
+      (page: Page) => page.getByRole("button", { name: new RegExp(copy.dropMore.seePrices) }),
     ],
     [
       "share",
@@ -334,7 +334,7 @@ test.describe("phone Back closes Detail's sheets (F58)", () => {
       .first()
       .click();
     await at(page, "/drop/");
-    await page.getByRole("button", { name: new RegExp(copy.dropDetail.seePrices) }).click();
+    await page.getByRole("button", { name: new RegExp(copy.dropMore.seePrices) }).click();
     const sheet = page.getByRole("dialog");
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: copy.common.close }).click();

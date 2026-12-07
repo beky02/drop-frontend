@@ -39,9 +39,8 @@ import { useJoin } from "../join/use-join";
 import { markPayTap } from "../join/pay-tap";
 import { useJoined, withJoinedDrop } from "../drops/use-joined";
 import { isEndedStatus } from "../drops/ended-statuses";
-import { ShareSheet } from "../share/share-sheet";
 import { shareLinkFor } from "../share/share-link";
-import { BidPricesSheet } from "./components/bid-prices-sheet";
+import { LazyPricesSheet, LazyShareSheet } from "./detail-sheets-lazy";
 import { detailBar } from "./cta";
 import {
   closedAnswer,
@@ -52,9 +51,8 @@ import {
 } from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
-import { CostCard, DetailHead, WhenCard } from "./detail-facts";
+import { DetailHead, WhenCard } from "./detail-facts";
 import { LazyDetailMore } from "./detail-more-lazy";
-import { bidsCovered } from "./covers";
 import { chatHref } from "../help/support-links";
 import {
   BackLink,
@@ -436,12 +434,6 @@ function Detail({
     );
   };
 
-  // The balance line (plan D1): signed in, not joined, the join open and paid from the wallet's balance, which covers the
-  // entry and at least one bid on this drop's ladder.
-  const covered = bar.kind === "join" && balance !== null ? bidsCovered(drop, balance) : null;
-  const balanceLine =
-    covered !== null && covered >= 1 && balance !== null ? { santim: balance, bids: covered } : null;
-
   return (
     <div className={`flex min-h-dvh flex-col bg-paper ${STICKY_ACTION_BAR_SPACE}`}>
       <DetailStage
@@ -452,10 +444,12 @@ function Detail({
       <main className="flex flex-col px-s-7">
         <DetailHead drop={drop} />
         <WhenCard drop={drop} live={live} />
-        <CostCard drop={drop} balance={balanceLine} onPrices={() => setSheet("prices")} />
         <LazyDetailMore
           drop={drop}
           api={api}
+          // The balance line (plan D1): signed in, not joined and the join open (the bar offers Join).
+          balanceSantim={bar.kind === "join" ? balance : null}
+          onPrices={() => setSheet("prices")}
           shareLink={shareLink}
           chatUrl={config.fromServer ? chatHref(config.support.chatUrl) : null}
           navigate={(href) => router.push(href)}
@@ -475,9 +469,9 @@ function Detail({
         onJoin={() => setSheet("join")}
         links={links}
       />
-      <BidPricesSheet open={showing === "prices"} drop={drop} onClose={() => setSheet(null)} />
+      <LazyPricesSheet open={showing === "prices"} drop={drop} onClose={() => setSheet(null)} />
       {shareLink ? (
-        <ShareSheet
+        <LazyShareSheet
           open={showing === "share"}
           onClose={() => setSheet(null)}
           drop={drop}

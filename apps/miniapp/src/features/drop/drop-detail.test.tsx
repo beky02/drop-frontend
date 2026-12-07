@@ -5,12 +5,13 @@
 import { dropsQuery, queryKeys, type Schemas } from "@drop/api";
 import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import { messages as dropDetailCopy } from "@drop/i18n/messages/dropDetail";
+import { messages as dropMoreCopy } from "@drop/i18n/messages/dropMore";
 import { messages as joinCopy } from "@drop/i18n/messages/join";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropHref } from "../../lib/links";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { useToasts } from "../../state/toasts";
@@ -37,6 +38,11 @@ vi.mock("next/link", () => ({
   },
 }));
 
+// Detail's lazy chunks (F90: the lower blocks and the sheets) are loaded once here: their first import is real time, which
+// a test's fake clock can't wait for, so a loaded machine would race it. In the app they load as the page renders.
+beforeAll(async () => {
+  await Promise.all([import("./detail-more"), import("./detail-sheets")]);
+});
 let fake: FakeLive;
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const { galaxy, lgTv } = FIXTURE_IDS;
@@ -715,8 +721,9 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
       expect(
         screen.getByRole("button", { name: dd.join.replace("{entry}", dd.free) }),
       ).toBeInTheDocument();
-      const entry = within(screen.getByTestId("cost")).getByText(dd.entry).parentElement!;
-      expect(entry).toHaveTextContent(new RegExp(`^${dd.entry}${dd.free}$`));
+      const label = dropMoreCopy[locale].entry;
+      const entry = within(screen.getByTestId("cost")).getByText(label).parentElement!;
+      expect(entry).toHaveTextContent(new RegExp(`^${label}${dd.free}$`));
       expect(document.body.textContent).toMatch(/ETB[\s\u00a0]158/); // the server's worst case, without an entry
       expect(document.body.textContent).not.toMatch(ETB_ZERO);
     },
