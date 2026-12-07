@@ -119,8 +119,9 @@ None. No clock, fee or limit maths changes.
 F90 hides each block above. Never a placeholder or a made-up value. After 0.13.45 is in drop-backend's main, F90b
 syncs it (`pnpm contract:sync`, with the owner's OK) and fills the blocks in.
 
-## Open with the owner
-- **Language.** drop-backend's view is one language, as the admin writes it, like `name` and `items` today. That is
-  part of B36, size S. en/am pairs would make B36 M, and need a rule for a missing side. An additive `am` object beside
-  each field could come later.
-- **B36's place.** It's queued after Telegram sign-in (B35) unless the owner puts it first.
+## The owner's answers (7 Dec 2026)
+- **Language: "One language".** The admin writes each field once, like `name` and `items`. An additive `am` object
+  can come later.
+- **B36's place: "B36 prize content first",** before Telegram sign-in (B35).
+- **The help card:** the owner will give the support Telegram link, which goes in drop-backend's `SUPPORT_CHAT_URL`
+  (a Render setting). The card stays hidden while `config.support.chatUrl` is null.
