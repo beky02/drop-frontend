@@ -1,7 +1,7 @@
 ---
 id: F90
 title: "V3 drop page and business-kit page, the MIX design (the owner, 7 Dec 2026): upcoming, signed in, on 0.13.44's data"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [] # F89 merged ceb28384; both lanes idle
 frames: ["Mix · drop, upcoming (signed in)", "Mix · business kit, upcoming (signed in)"]
