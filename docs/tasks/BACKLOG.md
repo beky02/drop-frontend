@@ -484,6 +484,18 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
   - Found by F83 (reproduced on main in a scratch worktree).
 
+### From F87 (the sign-up card, merged 14945d5e, 6 Dec 2026)
+- [x] **The owner:** V3 headlines at weight 800 (the V3 boards, F85's hero, this card) vs design-spec §2 item 3's "800 only
+  for clock digits and prize amounts" (F87 plan D11). **Decided (the owner, 7 Dec 2026): "Keep 800".** V3 headlines stay
+  at 800 as the boards draw them; design-spec §2 item 3 now says so. Nothing to change in code.
+- [ ] The live pill's blink as the board's `v3s-blink` (F87 plan D9), if the owner wants it.
+- [ ] One shared DROP mark in the kit: the drop path is drawn inline in five places (AppHeader, auth DropLogo,
+  share-card, share-preview, the final card).
+- [ ] Optional: a token for the board's final-card style (radius 28, `0 6px 20px rgba(27,26,58,.08)`) if more cards use it.
+- [ ] Flaky in F87's final verify, outside F87: `e2e/api-calls-live.spec.ts:216` "(4) a result visited twice" over budget
+  once (green on retry). A call-budget test: the flake-triager if it repeats.
+- F87's four review fixes weren't re-reviewed (one pass), each proven red then green.
+
 ### From F86 (the hero's dots, merged b3045a61, 6 Dec 2026)
 - [ ] Q4: an e2e that checks the hero's placeholder height against the hero at 360 px (en), so "moves at most once"
   doesn't rest on two hand-synced files.

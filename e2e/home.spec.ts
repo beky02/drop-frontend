@@ -342,7 +342,15 @@ test("AC5: a live card's clock matches deadlineAt − serverNow within 1 s with 
 // F77 AC1: V3's guest Home (the board "Guest home (hero slides)" without its hero, F78's): the guest header, Sign up
 // free, the links and ticks rows, Live & coming up (a short card, then rows), the winners or the first-winners card,
 // the final card and the footer. F83 AC3: "Start a business" with two kits. The mock build signed out (outside telebirr).
-const GUEST_STATES = ["guest", "guest-lower", "guest-nowinners", "guest-empty", "kits"] as const;
+// F87 AC2: the final card whole, under the header, as the Final board draws it.
+const GUEST_STATES = [
+  "guest",
+  "guest-lower",
+  "guest-nowinners",
+  "guest-empty",
+  "kits",
+  "guest-final",
+] as const;
 type GuestState = (typeof GUEST_STATES)[number];
 
 /**
@@ -448,10 +456,32 @@ async function reachGuest(page: Page, locale: Locale, state: GuestState) {
     // Home's footer sits in <main> (no contentinfo landmark there), loaded in its own chunk.
     await page.locator("main footer").scrollIntoViewIfNeeded();
   }
+  const final = page.getByRole("region", { name: new RegExp(`^${copy.home.finalA}`) });
+  if (state === "guest-final") await expect(final.getByText(copy.home.finalSub)).toBeVisible();
   await settled(page, locale, true);
   // Then the page's very end, once everything above the footer has come in (review Q4).
   if (state === "guest-lower")
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  if (state === "guest-final") {
+    // The card 16 px under the sticky header (or as far as the page's end lets it), once the parts above it, each in
+    // its own chunk, have come in (F87 review Q1); then the whole card between the header and the nav.
+    await final.evaluate((el) => {
+      const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
+      window.scrollBy(0, el.getBoundingClientRect().top - header.bottom - 16);
+    });
+    await expect
+      .poll(() =>
+        final.evaluate((el, navLabel) => {
+          const card = el.getBoundingClientRect();
+          const header = document.querySelector('[data-shell="header"]')!.getBoundingClientRect();
+          const nav = document
+            .querySelector(`nav[aria-label="${navLabel}"]`)!
+            .getBoundingClientRect();
+          return card.top >= header.bottom && card.bottom <= nav.top;
+        }, copy.common.navLabel),
+      )
+      .toBe(true);
+  }
   // The floating BottomNav for a guest on Home too, Home current (F84, the owner, 5 Dec 2026; was F77 D6's none).
   const nav = page.getByRole("navigation", { name: copy.common.navLabel });
   await expect(nav).toBeVisible();
