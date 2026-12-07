@@ -127,10 +127,12 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F12i | security, money, live-clock, contract, design-match, quality | design-match D1 (a regression from F72: "Terms · Privacy" wrapped onto two lines in English on Welcome and log in); quality Q3, Q4 | `e439ae83` on `task/F12i-rereview` (merged 9b385b38): each box reaches 6 px toward the "·", 1 px around it; e2e asserts one line and both 48 × 48 boxes (red on F72's: 8 en states); the log-out test reads the app's session key; **not re-reviewed** | design-match and quality on `features/auth/components/legal-line.tsx` |
 | F90 | `b59b75a5` (the `verifying` commit; assumed to be the one the panel read) | spec-verifier FAIL (MAJOR S1: the owner's placeholder support link missing from the mock `/config`, so no help card in mock mode), quality-reviewer FAIL (MAJOR Q1: a failed lazy chunk left Share opening nothing), design-match FAIL (MAJORs D1: six raw hex colours in components, D2: no screen of the signed-out bar); money, live-clock, security, contract-keeper PASS (MINORs) | `0df03a16` (D1's six `packages/ui` tokens, C1 the help card for `t.me`/`telegram.me` only, S2, Q10), `79c6c2a3` (Q1 Share and See prices only once the sheets' chunk is in, one retry; D4; L4), `f3794ebb` (S1 the mock `chatUrl`; D2, D3 screens; Q3, Q6, M4, M5, SEC1, L1, C2–C4), `ae942cac` (D1's tokens in the contrast test), `d2ea6825` (M3 money-copy rows, `kitTotal`), `43e0a60d` (Prettier), `8d01c54e` (two e2e specs: the when card's lobby clock, Back via Help) on `task/F90-drop-kit-mix` (merged 2e6befbc, 7 Dec 2026), each proven red then green; **not re-reviewed**. Re-review: quality on `features/drop/detail-sheets-lazy.tsx` (Q1); security on the help card's `chatHref` and the mock `chatUrl` (S1, C1); design-match on the six tokens and the guest screens (D1, D2); money on `covers.ts` and the cost card |
 | F90b | `b4a5cdf6` (the `verifying` commit; the smoke's kit step `f5d954eb` was still uncommitted then, assumed read with it) | all six PASS: spec-verifier, quality-reviewer, design-match, contract-keeper, security-reviewer, money-reviewer (narrow: the kit rows' santim); MINORs only | `78f3dfb3` on `task/F90b-rich-prize-content` (merging into local main 7 Dec 2026): 9 MINOR fixes (Q1 the `display` wiring's two tests, S3 a kit row's own picture on screen, C1 the e2e "Coming up next" kits, Q3 one https helper, Q4/M1 the fixture's sum labelled, M2 an Amharic row value, Q5 the smoke's status checks; S1 fixed before `f5d954eb`, S2 in the report), each proven red then green; **not re-reviewed**. Re-review: security on `features/drop/content.ts` (text as text, https-only pictures); money on the kit rows' `valueSantim` (as sent, never × qty) |
+| F91 | `979b943f` (the `verifying` commit) | spec-verifier PASS, quality-reviewer PASS; 4 MINORs (S1 the verify's evidence, S2/S3 docs, Q1 a comment), no BLOCKER or MAJOR | `fb668703` on `task/F91-two-red-tests` (merging into local main 7 Dec 2026): S2 README's In flight line, S3 the old assertion's line (`e2e/live-room.ts:283` on main) in plan and report, Q1 the kit fixtures' comment reworded in `e2e/home.spec.ts` and `e2e/home-hero.spec.ts`; S1 filled from the final verify (`30117061`). Docs and a comment only: nothing to prove red, **not re-reviewed**. Re-review: none needed in code; quality may glance at the toast test's `urls.slice(inRoom)` check (`e2e/live-room.ts`, reviewed once on `979b943f`) |
 ## 2. Waiting on someone outside this repo
 - [ ] **The owner, the drop page's copy and one product rule (F90 and F90b, 7 Dec 2026).** F90b passed its plan gate
   without them; each folds into the next task on `features/drop/**`:
-  - the words for the USED and REFURBISHED condition cards (hidden until then; F90 plan D4; F90b's report asks again);
+  - ~~the words for the USED and REFURBISHED condition cards~~ moot since main `365e359b` (the owner, 7 Dec 2026: "lets
+    remove this"): the drop page draws no Condition, Warranty or Delivery cards; the fields stay in the contract;
   - How to win's "a little more each time: {fees}…" on a flat ladder (untrue) or a short one (the "…"); money copy (review M2);
   - whether a balance line is wanted when the balance covers the entry but no bid (F90 plan D1; today no line);
   - (F90b, product rule) should the drop page's "N players" line also hide under launch mode below `minPlayersToShow`?
@@ -500,18 +502,24 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
   - Found by F83 (reproduced on main in a scratch worktree).
 
+### From F91 (the two red e2e tests, 7 Dec 2026, `docs/tasks/F91/report.md`)
+- [ ] Q1 (quality): one shared `addKits` (a new `e2e/home-kits.ts`) for `e2e/home.spec.ts` and `e2e/home-hero.spec.ts`,
+  so the next kit rule is one edit (`e2e/detail-mix.spec.ts`'s page-level kits could share its base). → the next task
+  that touches Home's kits (with F85's `kit-parts.tsx` dead-code row), else a tooling chore.
+- Watch: if `live-joined-toast` flakes again in a final verify, the flake-triager. F91 proved the old flake was the test
+  (every `?sheet=join` came before the tap, under 8× CPU throttling) and checks only from the room on; its 30× run was at
+  load ~6.6, not ~16. A bounce after the toast's last assertion stays the unit test's (`room.test.tsx:480`).
+- F91's review fixes (`fb668703`: docs and a comment) weren't re-reviewed: §1's F91 row.
+
 ### From F90b (the rich prize content on 0.13.45, 7 Dec 2026, `docs/tasks/F90b/report.md`)
-- [ ] **The smoke's Home step is red on local drop-backend** (`e2e/live-backend.smoke.ts:627`, "the live app's Home lists
-  drop-backend's drops"): `getByText(listed[0].product.name).first()` lands on a hidden `<span class="truncate">` now
-  that a kit is listed first. Match a visible element (`.filter({ visible: true })` or Home's region). Until then the full
-  smoke before a push can't go green. → the proposed F91 (no spec yet: the two red tests).
-- [ ] **Flake, repeated again:** `e2e/live-room.spec.ts` `live-joined-toast-{en,am}` flaked in F90b's final verify too
-  (both, green on retry), after F62, F75, F85, F86 and F90 (rows under those tasks): the test's URL listener attaches
-  after the join sheet's own `?sheet=join` navigation (F90's reading); confirm it's the test, not the join-while-live
-  room (F28a L3), and fix it. → the proposed F91.
-- [ ] C2 (contract-keeper): the kits in `e2e/home.spec.ts:394-405` and `e2e/home-hero.spec.ts:55-66` clone the TV (two
-  `imagesSmall`, highlights; a KIT's are always empty): one small photo, no prize text. No flow serves those answers
-  today (`GET /drops` projects the product). → F91 if its plan gate takes it (e2e fixtures only), else the next task on Home.
+- [x] **F91** (`d97b68ae`): **The smoke's Home step is red on local drop-backend** (`e2e/live-backend.smoke.ts:627`, "the
+  live app's Home lists drop-backend's drops"): `getByText(listed[0].product.name).first()` lands on a hidden `<span
+  class="truncate">` now that a kit is listed first. Fixed with `.filter({ visible: true })`, 3/3 green on drop-backend.
+- [x] **F91** (`5774f6d2`): **Flake, repeated again:** `e2e/live-room.spec.ts` `live-joined-toast-{en,am}` flaked in
+  F90b's final verify too. The test, not the join-while-live room (F28a L3): the listener now records from the first load
+  and checks for `?sheet=join` only from the room on; 60/60 at 30×, green first run in F91's final verify.
+- [x] **F91** (`a8e544b4`): C2 (contract-keeper): the kits in `e2e/home.spec.ts` and `e2e/home-hero.spec.ts` cloned the
+  TV: now one small photo, no highlights, no prize text (as `e2e/detail-mix.spec.ts`).
 - [ ] Q2 (quality): one launch-mode `Display` and its until-config value in `apps/miniapp/src/config/`, used by Home and
   Detail (`features/drop/content.ts` copies `features/home/launch-mode.ts`). Touches Home's first load (chunk
   regrouping, the route-gate lessons) → the next task on Home's launch mode.
@@ -540,12 +548,12 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   `useNowSelect`, so only the clocks re-render on the 250 ms tick (StartBoxes' memo never skips).
 - [ ] Q8: `LazyPart` from `features/home/lazy-part` to `src/components` (`features/drop` imports it) → the next task on
   Home's lazy blocks.
-- [ ] Flaky in F90's final verifies (load average 16): `live-joined-toast` (am, en), once each, 10/10 alone (its URL
-  listener attaches after the join sheet's own `?sheet=join` navigation); `packages/live`'s client-lifetime 1013
-  backoff test, a 5 s timeout (3/3 alone). The flake-triager if either repeats. (`live-joined-toast` repeated in
-  F90b's final verify: "From F90b", → F91.)
+- [x] **F91**: flaky in F90's final verifies (load average 16): `live-joined-toast` (am, en), once each. The test's
+  listener, not the room: fixed by F91 ("From F91").
+- [ ] Flaky in F90's final verifies (load average 16): `packages/live`'s client-lifetime 1013 backoff test, a 5 s
+  timeout (3/3 alone). The flake-triager if it repeats (with F81's watch on the same test).
 - F90's smoke steps (detail, join) still haven't run: F90b ran only its own two steps (`--grep F90b`, green on DR-2BB19
-  and DR-CJQVX). The full smoke runs on main before any push (after F91's Home step fix).
+  and DR-CJQVX). The full smoke runs on main before any push (F91 fixed its Home step).
 - F90's review fixes (four MAJORs: S1, Q1, D1, D2, and the MINORs) weren't re-reviewed: §1's F90 row.
 
 ### From F89 (the One tap tile, merged ceb28384, 7 Dec 2026)
@@ -589,8 +597,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] Q5: a one-line comment at `guest-home.tsx`'s `mt-s-5` naming the hero's 2 px (or Home owns the 14 px).
 - [ ] In the telebirr WebView, look for a tap-highlight flash on a tap on the hero; add
   `-webkit-tap-highlight-color: transparent` on the region if it shows.
-- [ ] `e2e/live-room.spec.ts` live-joined-toast-am failed once again in F86's final verify (also F85's): green on retry.
-  With `me-refetch` (F85, F86's first check), two repeat flakes: the flake-triager next time either shows.
+- [x] **F91**: `e2e/live-room.spec.ts` live-joined-toast-am failed once again in F86's final verify (also F85's): the
+  test, fixed by F91. (`me-refetch` stays F85's own watch row.)
 - F86's review fixes Q1–Q3 (`f5a0d8d5`) weren't re-reviewed (one pass), each proven red then green.
 
 ### From F81 (the vote, merged 73356942, 6 Dec 2026)
@@ -618,8 +626,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 ### From F75 and F75b (API calls at 10,000 players, 5 Dec 2026)
 - [ ] F75's own follow-ups (its `report.md`): L3, Q3, M3 (phase 2), the phase-2 wallet read in the room, the live log
   noting page changes.
-- [ ] **Flake, repeated:** `e2e/live-room.spec.ts` live-joined-toast (am on 4 Dec, en on 5 Dec): after a join while live
-  the URL briefly shows `sheet=join` (the F28a L3 join-while-live race). Triage, and fix if it's the app.
+- [x] **F91**: **Flake, repeated:** `e2e/live-room.spec.ts` live-joined-toast (am on 4 Dec, en on 5 Dec): triaged by
+  F91, the test and not the app (every `?sheet=join` came from Detail before the tap); the test fixed.
 - [ ] Slow unit tests under load: `topup-sheet.test.tsx` "one key per tap…" hit vitest's 5 s timeout at load ~7.5 (5,115 ms; 3/3 alone), like `handle-sheet.test.tsx` and the 4 Dec timeouts. Speed them (fake timers) or give them their own timeout; one small task.
 - [ ] Watch: `connection-room.spec` lost all its reconnect scenarios once in F75's full run (the fake live server stopped
   taking reconnects under load); 38/38 alone. If it repeats, triage the fake server under load.
@@ -672,7 +680,7 @@ The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/sp
   once that read settles (the same race as F71's "the event's own fields win").
 - [ ] → F71: L5: a resync's snapshot or lobby showing a new status calls no `onLifecycle`: compare before and after.
 - [ ] Whether a frozen WebView replaces sockets on return: F62 merged 8e50b591 (the log is in); run it on staging once pushed (`?livelog=1`, then `window.__dropSocketLog.text()`). If it does, a late-timer guard (with F12h m1 above).
-- [ ] Flake watch: `e2e/live-room.spec.ts:142` live-joined-toast-am flaked once in F62's final verify (passed on retry): after a join while live the URL briefly showed `sheet=join` (the 29 Nov / F28a L3 join-while-live race, not F62). Flake triage if it repeats.
+- [x] **F91**: flake watch: `e2e/live-room.spec.ts:142` live-joined-toast-am flaked once in F62's final verify: triaged by F91, the test's URL check and not the join-while-live race; the test fixed.
 - [ ] The 4409 e2e reloads from the browser's error page when Playwright's offline switch reaches the mock's service worker
   (`sw-offline-gap`): a test workaround; an app task only if a WebView ever shows an error page after the `online` reload.
 - [ ] The smoke's F44 (the live room on drop-backend) failed once with F70 merged, then passed: its 15 s poll takes a ticket each

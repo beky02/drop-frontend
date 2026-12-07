@@ -402,6 +402,13 @@ function addKits(count: number) {
         imageMedium: `https://cdn.drop.test/products/${slug}-medium.svg`,
         kind: "KIT",
         items: kit.items.map(([qty, name]) => ({ qty, name })),
+        // The contract's rules for a kit (0.13.45): `imagesSmall` one per entry in `images` (the first is `imageSmall`), a
+        // KIT's highlights always empty; and no prize text (description, key facts, business ideas), as detail-mix.spec.ts.
+        imagesSmall: [`https://cdn.drop.test/products/${slug}-small.svg`],
+        description: null,
+        keyFacts: [],
+        highlights: [],
+        businessIdeas: [],
       },
     };
   });
