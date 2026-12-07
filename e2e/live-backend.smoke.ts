@@ -2128,16 +2128,17 @@ test("F52: Detail of a live drop not joined, on drop-backend — the gateway's l
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(open!.product.name, {
       timeout: 15_000,
     });
-    // The lobby is on the page: the stage's clock runs, not stale (it needs the socket's lobby, never REST alone).
-    const stage = page.locator("[data-testid='stage']");
-    const digits = stage.locator("[data-digits]").first();
+    // The lobby is on the page: the when card's clock runs, not stale (it needs the socket's lobby, never REST alone).
+    // F90 moved the lobby's clock from the photo stage into the when card.
+    const when = page.getByTestId("when");
+    const digits = when.locator("[data-digits]").first();
     await expect(digits).toHaveText(/^\d+:\d\d$/, { timeout: 15_000 });
     const first = await digits.textContent();
     await expect.poll(() => digits.textContent(), { timeout: 5_000 }).not.toBe(first);
-    await expect(stage.locator("[data-stale]")).toHaveCount(0);
+    await expect(when.locator("[data-stale]")).toHaveCount(0);
     // The lobby's numbers from the gateway: re-read when a phase boundary falls between the two reads (each read is a
     // ticket: 30 a minute per user, so at most three).
-    const phase = stage.locator("[data-phase]");
+    const phase = when.locator("[data-phase]");
     let lobby!: Lobby;
     await expect
       .poll(
