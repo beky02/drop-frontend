@@ -3,6 +3,7 @@
 // kit's items and worth, About the prize, How to win on the drop's own numbers, Coming up next from the drops list,
 // the share row and the help card. What contract 0.13.44 has no data for stays out (F90b).
 import type { Schemas } from "@drop/api";
+import { messages as dropMoreCopy } from "@drop/i18n/messages/dropMore";
 import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
@@ -137,6 +138,21 @@ describe("the balance line (plan D1)", () => {
     await open(lgTv, () => {}, { guest: true });
     expect(screen.getByRole("button", { name: "Log in or sign up" })).toBeInTheDocument();
     expect(screen.queryByTestId("covers")).toBeNull();
+  });
+});
+
+describe("in Amharic", () => {
+  it("the balance line and the kit's count read as the board's lines, with the server's numbers", async () => {
+    const am = dropMoreCopy.am;
+    await open(lgTv, asKit, { locale: "am" });
+    expect(screen.getByTestId("covers")).toHaveTextContent(
+      am.covers.replace("{balance}", "ETB 85").replace("{bids, plural, other {#}}", "7"),
+    );
+    expect(
+      within(screen.getByTestId("kit")).getByText(
+        am.kitCount.replace("{count, plural, other {#}}", "8"),
+      ),
+    ).toBeInTheDocument();
   });
 });
 
