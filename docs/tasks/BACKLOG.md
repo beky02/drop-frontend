@@ -485,8 +485,9 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Found by F83 (reproduced on main in a scratch worktree).
 
 ### From F87 (the sign-up card, merged 14945d5e, 6 Dec 2026)
-- [ ] **The owner:** V3 headlines at weight 800 (the V3 boards, F85's hero, this card) vs design-spec §2 item 3's "800 only
-  for clock digits and prize amounts" (F87 plan D11): confirm 800 for V3 headlines, or change both together.
+- [x] **The owner:** V3 headlines at weight 800 (the V3 boards, F85's hero, this card) vs design-spec §2 item 3's "800 only
+  for clock digits and prize amounts" (F87 plan D11). **Decided (the owner, 7 Dec 2026): "Keep 800".** V3 headlines stay
+  at 800 as the boards draw them; design-spec §2 item 3 now says so. Nothing to change in code.
 - [ ] The live pill's blink as the board's `v3s-blink` (F87 plan D9), if the owner wants it.
 - [ ] One shared DROP mark in the kit: the drop path is drawn inline in five places (AppHeader, auth DropLogo,
   share-card, share-preview, the final card).

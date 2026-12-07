@@ -34,7 +34,8 @@ mock.
 3. **Fonts:**
    - Inter is self-hosted.
    - Amharic uses the phone's Ethiopic font (ADR-F07, O39). Never load Noto Sans Ethiopic from Google Fonts.
-   - Weight 800 only for clock digits and the prize amounts the boards show at 800.
+   - Weight 800 only for clock digits and the prize amounts the boards show at 800, and for V3's headlines where the
+     V3 boards draw them at 800 (the owner, 7 Dec 2026; F87 plan D11).
 4. **The default language is English** (ADR-F08, O8). A saved language always wins.
 5. **Phases are words, keyed on `Phase.kind`** (WARMUP, HEATING, HOT, FINAL, LAST), never on the index.
    - The clock panel is white or paper with indigo digits, and turns red with white digits in **FINAL and LAST**
