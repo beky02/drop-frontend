@@ -3,10 +3,10 @@
 // The guest Home's final card as the Final board draws it (docs/tasks/F85/design/V3GuestFinal.dc.html, "Final call", the
 // default white theme; F87): the mint glow and the DROP drop mark top right, the FREE TO SIGN UP tag, "Ready for / your
 // last tap?" with the mint marker, the owner's number-only line (6 Dec 2026: the design's line less the sign-ins phase 1
-// doesn't offer), "No password" and "Nothing hidden" ("One tap" waits for Telegram, F82), Sign up free then its arrow,
-// and while drops are live "1 drop live now · N bidding" from the live list (F77 plan D8), the count left out under
-// launch mode's threshold (F83 plan D4). The board's one-off measures are inline (F87 plan D6): Home's own, so the
-// stylesheet every route loads gains no utility for them (the 290 kB gate).
+// doesn't offer), the board's three tiles ("One tap" first, the owner, 7 Dec 2026, F89; "No password", "Nothing hidden"),
+// Sign up free then its arrow, and while drops are live "1 drop live now · N bidding" from the live list (F77 plan D8),
+// the count left out under launch mode's threshold (F83 plan D4). The board's one-off measures are inline (F87 plan D6):
+// Home's own, so the stylesheet every route loads gains no utility for them (the 290 kB gate).
 import type { Schemas } from "@drop/api";
 import { useLocale, useT } from "@drop/i18n";
 import { Button } from "@drop/ui/kit";
@@ -39,8 +39,15 @@ function Glyph({ size, children }: { size: number; children: ReactNode }) {
   );
 }
 
-// The board's paths: the tag's sparkle, the two tiles' icons and the button's arrow (only this card's).
+// The board's paths: the tag's sparkle, the three tiles' icons and the button's arrow (only this card's).
 const SPARKLE = <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />;
+const HAND = (
+  <>
+    <path d="M9 11V5a2 2 0 0 1 4 0v6" />
+    <path d="M13 9a2 2 0 0 1 4 0v3" />
+    <path d="M17 11a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3l-3-5a2 2 0 0 1 3-2l2 2" />
+  </>
+);
 const KEY_OFF = (
   <>
     <circle cx="8" cy="15" r="4" />
@@ -147,7 +154,8 @@ export function FinalCard({ live }: FinalCardProps) {
         </span>
       </h2>
       <p className="relative mt-s-4 text-v2-para text-text-3">{t("finalSub")}</p>
-      <ul className="relative grid grid-cols-2 gap-s-4" style={FC.tiles}>
+      <ul className="relative grid grid-cols-3 gap-s-4" style={FC.tiles}>
+        <Feature icon={<Glyph size={19}>{HAND}</Glyph>} title={t("f1")} sub={t("f1s")} />
         <Feature icon={<Glyph size={19}>{KEY_OFF}</Glyph>} title={t("f2")} sub={t("f2s")} />
         <Feature icon={<Glyph size={19}>{LIST}</Glyph>} title={t("f3")} sub={t("f3s")} />
       </ul>

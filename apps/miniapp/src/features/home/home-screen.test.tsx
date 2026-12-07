@@ -322,8 +322,14 @@ describe("Home, guest (V3, F77)", () => {
     const live = within(list).getAllByRole("article")[0]!;
     const bidding = within(live).getByText(/^[\d,]+ bidding$/).textContent!;
     expect(final).toHaveTextContent(`1 drop live now · ${bidding}`);
-    // D7: no sign-in method phase 1 doesn't offer.
-    expect(final).not.toHaveTextContent(/Telegram|telebirr or/);
+    // The line stays number-only (the owner, 6 Dec 2026); the first tile, One tap, names both sign-ins (the owner,
+    // 7 Dec 2026; F89).
+    expect(
+      within(final).getByText("Sign up in a minute with your number. No password, ever."),
+    ).toBeInTheDocument();
+    expect(within(final).getAllByRole("listitem")[0]).toHaveTextContent(
+      "One taptelebirr or Telegram",
+    );
     expect(document.querySelector("main footer")).toHaveTextContent(
       "18+ only. DROP never asks for your telebirr PIN.",
     );

@@ -1,7 +1,7 @@
 // F87: the guest's sign-up card as the Final board draws it (V3GuestFinal.dc.html, "Final call"): the owner's
-// number-only line, two tiles (One tap waits for Telegram, F82), "Sign up free" then its arrow, the drop mark hidden from
-// screen readers, and the pill's count only at or above `/config`'s threshold (F83). The card in the page:
-// home-screen.test.tsx.
+// number-only line, the board's three tiles (F89: One tap first, the owner, 7 Dec 2026), "Sign up free" then its arrow,
+// the drop mark hidden from screen readers, and the pill's count only at or above `/config`'s threshold (F83). The card
+// in the page: home-screen.test.tsx.
 import { queryKeys, type Schemas } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import type { Locale } from "@drop/i18n";
@@ -63,24 +63,51 @@ describe("the guest's sign-up card (F87)", () => {
     const card = await open();
     const line = within(card).getByText("Sign up in a minute with your number. No password, ever.");
     expect(line.tagName).toBe("P");
-    expect(card).not.toHaveTextContent(/telebirr|Telegram/);
+    // The tile names both (the owner, 7 Dec 2026); the line doesn't (F89 D4).
+    expect(line).not.toHaveTextContent(/telebirr|Telegram/);
   });
 
   it("the number-only line under the headline, am (the owner's decision)", async () => {
     const card = await open({ locale: "am" });
-    expect(within(card).getByText("በቁጥርዎ በአንድ ደቂቃ ይመዝገቡ። የይለፍ ቃል በጭራሽ የለም።").tagName).toBe("P");
-    expect(card).not.toHaveTextContent(/telebirr|Telegram/);
+    const line = within(card).getByText("በቁጥርዎ በአንድ ደቂቃ ይመዝገቡ። የይለፍ ቃል በጭራሽ የለም።");
+    expect(line.tagName).toBe("P");
+    expect(line).not.toHaveTextContent(/telebirr|Telegram/);
   });
 
-  it("two tiles: No password and Nothing hidden, no One tap", async () => {
-    const card = await open();
-    const tiles = within(card).getAllByRole("listitem");
-    expect(tiles.map((tile) => tile.textContent)).toEqual([
-      "No passwordJust a 6-digit code",
-      "Nothing hiddenEvery bid is public",
-    ]);
-    expect(card).not.toHaveTextContent("One tap");
-  });
+  // F89: the board's three tiles in its order, each its title then its line (the board's en and am `t`, lines 491 and
+  // 527; the am copied from the board by script, F89 D1).
+  const TILES = {
+    en: [
+      ["One tap", "telebirr or Telegram"],
+      ["No password", "Just a 6-digit code"],
+      ["Nothing hidden", "Every bid is public"],
+    ],
+    am: [
+      ["በአንድ ንክኪ", "telebirr ወይም Telegram"],
+      ["የይለፍ ቃል የለም", "ባለ 6 አሃዝ ኮድ ብቻ"],
+      ["የተደበቀ የለም", "ሁሉም ቢድ ግልጽ ነው"],
+    ],
+  } as const;
+
+  for (const locale of ["en", "am"] as const) {
+    it(`three tiles in the board's order: One tap, No password, Nothing hidden, ${locale}`, async () => {
+      const card = await open({ locale });
+      const tiles = within(card).getAllByRole("listitem");
+      expect(
+        tiles.map((tile) =>
+          Array.from(tile.children)
+            .slice(1)
+            .map((part) => part.textContent),
+        ),
+      ).toEqual(TILES[locale]);
+      // Each tile's icon first: 19 px, hidden from screen readers.
+      for (const tile of tiles) {
+        const svg = tile.firstElementChild!.querySelector("svg")!;
+        expect(svg).toHaveAttribute("width", "19");
+        expect(svg).toHaveAttribute("aria-hidden", "true");
+      }
+    });
+  }
 
   it("Sign up free, then its arrow (no icon before the words)", async () => {
     const card = await open();
