@@ -33,7 +33,11 @@ Lean gate at `4938ee59` (before review):
 Sizes: `/drops` **289.36 kB**, `/` 289.32, `/drop` 290.67, `/drop/live` 289.72, `/winners` 277.49. `/drop` is +0.6 on F91's
 290.06, which is the usual turbopack chunk shift: F92 changes nothing it imports except `home-card.tsx`'s exports.
 
-Final `pnpm verify`: (after the review fixes)
+Final `pnpm verify` at `18f5af84` (after the review fixes): **PASS**, exit 0.
+- check: turbo tasks green; miniapp 151 test files; golden 431 passed.
+- build: the static export written.
+- size: every route under 300 kB. `/drops` **289.45 kB**, `/` 289.32, `/drop` 290.67, `/drop/live` 289.72, `/winners` 277.49.
+- e2e: static **1102 passed** (10.3 min) with none flaky; live build 106 passed; 2 passed in the last project.
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -45,9 +49,9 @@ Final `pnpm verify`: (after the review fixes)
 | 5 guests: no clock, ✓, Joined chip or bell; Join opens sign-in; nobody sees a bell | PASS | e2e "who sees what (AC5)": "signed in: Live now's Join strong and alone; every other Join soft; ✓ and You're in; no bell", "guest: no clock, no ✓, no Joined chip, no bell; Join opens the sign-in sheet over this page" |
 | 6 `started` moves a Tonight card to Live now, no reload, no `/drops` read | PASS | e2e "a started event moves the Tonight card to Live now with no /drops read (AC6)" (fake live server); unit "started…", "a Tonight card whose socket first answers LIVE…", "closed: the live card leaves at once" |
 | 7 call budgets | PASS | `e2e/api-calls.spec.ts` "the Drops tab's call budget (F92 AC7)": cold signed in (9: drops 2, me/drops 1, winners 1…), cold signed out (4: no me/drops), Kits in the URL (8: no winners); existing "(j) Drops left open 2 min while visible: no request" (0) |
-| 8 `/drops` under 300 KB | PASS | `pnpm size`: `/drops` 289.36 kB gzipped |
+| 8 `/drops` under 300 KB | PASS | `pnpm size` in the final verify: `/drops` 289.45 kB gzipped |
 | 9 smoke steps on local drop-backend | PASS | Against local drop-backend (contract 0.13.45) after `make seed-drop` and `make seed-drop MINUTES=45`, with `DROP_PORT_BASE=4173`, the live build, and two dev admin tokens: 6 passed (23.5 s). The steps were F92's week step (the server's 7 upcoming drops of the next seven days, by start), F49 (on `/drops`, 2 live clocks frozen and dimmed offline, then running again), and F54 (DR-HNSF1 postponed by two admins; the Drops tab's card says it moved). F49 and F54 need the sign-up (F33/F79), the log-in (F33) and the gateway gate (F44), which were included; the first, narrower run skipped them. |
-| 10 `pnpm verify` green | (final) | |
+| 10 `pnpm verify` green | PASS | final `pnpm verify` at `18f5af84`, exit 0: e2e 1102 + 106 + 2 passed, none flaky |
 
 ## Tests proven
 Each one: broken once, seen red, then restored.
