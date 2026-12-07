@@ -81,12 +81,25 @@ named test):
   changed to `config.display ?? DISPLAY_UNTIL_CONFIG` (the first red: the fallback's launch mode off leaks the line) and
   to `config.display` (both red).
 
+## Final verify
+`pnpm verify` (after the review fixes; main already in the branch at `04337b6a`):
+- Attempt 1: everything up to `prettier --check .` green, then `detail-stage.tsx` unformatted (the import line edited by
+  sed). Formatted, committed.
+- Attempt 2 (`3ace78d6`): **exit 0**.
+  - `pnpm check`: 30/30 tasks; unit api 1,795, ui 512, live 296, practice 137, telebirr 15, i18n 37, mini-app 2,510;
+    golden 431; i18n, contract types, prettier and static-export checks OK.
+  - Build and size-limit, all under 300 kB: `/` 288.85, `/drop` **290.06** (F90 289.62), `/drop/live` 289.11,
+    `/drop/wait` 287.77, `/drop/result` 285.11, `/drop/joined` 284.25.
+  - Playwright: **1,092 passed, 2 flaky** (`live-room › live-joined-toast-en` and `-am`: the known weak test, recorded since
+    F28a and in F90's verify, its URL listener attached after the sheet opens; both passed on retry), dev 2/2.
+  - `clean:test-caches` pruned the turbo cache to 3 GB.
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 Both boards at 360 × 800, en and am, every block, `checkScreen()` green | MET | `e2e/detail-mix.spec.ts` drop, kit, guest, photo 3 in en and am: each asserts the description, 4 key facts, the highlights (none on the kit), the kit rows' note and value, the first row's own picture loaded, 3 ideas and the joined line (318) before `checkScreen()`; the final `pnpm verify` below; design-match PASS against the board |
 | 2 Unit tests, red first: each block present and absent, launch mode, the row total | MET | `content.test.ts` + `detail-mix.test.tsx`; `features/drop` 208/208 (10 files) after the review fixes; every break under "Tests proven" seen red |
-| 3 `pnpm verify` green | see "Final verify" | |
+| 3 `pnpm verify` green | MET | "Final verify" above: exit 0 at `3ace78d6` (attempt 2) |
 | 4 The smoke's detail step against local drop-backend with a B36 product | MET | `DROP_PORT_BASE=4173`, live build, `playwright test -c playwright.smoke.config.ts --grep F90b`: 2 passed (1.2 s) on the PM's drops: "F90b detail: DR-2BB19 (SCHEDULED) shows its description, 4 key facts, 4 highlights, 5 specs in order; joined line hidden (joinedLastHour 0)" and "F90b kit: DR-CJQVX (SCHEDULED) shows 3 rows with notes and values (ETB 76,000 / ETB 136,000 / ETB 18,000), Total value ETB 230,000, 3 business ideas, no highlights" |
 
 ## Screens
