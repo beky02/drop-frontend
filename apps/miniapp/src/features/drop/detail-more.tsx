@@ -15,7 +15,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { dropHref, helpHref } from "../../lib/links";
 import { useToasts } from "../../state/toasts";
 import { copyDropLink, shareTargets } from "../share/share-link";
-import { CARD, useSmall } from "./detail-facts";
+import { CARD, digitsOf, useSmall } from "./detail-facts";
 
 type Drop = Schemas["DropDetail"];
 
@@ -241,10 +241,9 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 export function HowToWin({ drop }: { drop: Drop }) {
   const t = useT("dropDetail");
   const etb = useFormatEtb();
-  const [first, ...rest] = drop.ladderSantim.slice(0, 3);
-  const fees = [etb(first ?? 0), ...rest.map((fee) => etb(fee).replace(/^ETB\s/, ""))].join(
-    t("listSep"),
-  );
+  // The first three different fees ("ETB 2, 3, 5"), the currency once, as the board writes them.
+  const [first, ...rest] = [...new Set(drop.ladderSantim)].slice(0, 3);
+  const fees = [etb(first ?? 0), ...rest.map((fee) => digitsOf(etb(fee)))].join(t("listSep"));
   const steps = [
     drop.entryFeeSantim === 0 ? t("noteFree") : t("step1", { entry: etb(drop.entryFeeSantim) }),
     t("step2", { fees }),

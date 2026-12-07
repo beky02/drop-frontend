@@ -1,0 +1,306 @@
+// F90: the MIX drop page (the owner's boards "Mix · drop, upcoming (signed in)" and "Mix · business kit, upcoming
+// (signed in)") on the app's wiring: the balance line only for someone who can join and pay the entry, the photos, the
+// kit's items and worth, About the prize, How to win on the drop's own numbers, Coming up next from the drops list,
+// the share row and the help card. What contract 0.13.44 has no data for stays out (F90b).
+import type { Schemas } from "@drop/api";
+import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
+import { createTelebirrBridge } from "@drop/telebirr";
+import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
+import { useToasts } from "../../state/toasts";
+import { renderLiveRoom, serve } from "../../test/live-room";
+import { DropDetailRoute } from "./drop-detail";
+
+let search = new URLSearchParams();
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/drop/",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => search,
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
+    const attributes: Record<string, unknown> = { ...rest };
+    delete attributes.prefetch;
+    return (
+      <a href={href} {...attributes}>
+        {children}
+      </a>
+    );
+  },
+}));
+
+let fake: FakeLive;
+const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const { galaxy, lgTv } = FIXTURE_IDS;
+type Mock = ReturnType<typeof createMockApi>;
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2026, 10, 27, 9, 0, 0));
+  fake = createFakeLive();
+  const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2200_000 });
+  serve(fake, galaxy, [story.lobby(100, 2200)]);
+  useToasts.setState(useToasts.getInitialState(), true);
+});
+afterEach(() => vi.useRealTimers());
+
+async function open(
+  id: string,
+  prepare: (mock: Mock) => void = () => {},
+  { guest = false, locale = "en" }: { guest?: boolean; locale?: "en" | "am" } = {},
+) {
+  search = new URLSearchParams(`code=${dropCode(id)}`);
+  const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+  prepare(mock);
+  const room = await renderLiveRoom(fake, {
+    mock,
+    mocked: true,
+    locale,
+    copy: PAGE_MESSAGES.drop,
+    ...(guest ? { bridge: () => createTelebirrBridge(undefined) as never } : {}),
+    route: (deps) => <DropDetailRoute api={deps.api} session={deps.session} />,
+  });
+  await run(300);
+  await run(300); // the lower blocks' chunk, then the drops list they read
+  return { ...room, mock };
+}
+
+const joined = (mock: Mock) => {
+  mock.db.myDrops[lgTv] = {
+    registeredAt: new Date().toISOString(),
+    entryPaidSantim: 1000,
+    bidsUsed: 0,
+    spentSantim: 1000,
+  };
+};
+/** A kit drop (B33's shape): the TV drop's product turned into a kit of 2 + 2 + 4 items. */
+const asKit = (mock: Mock) => {
+  const product = mock.db.drops[lgTv]!.product;
+  product.kind = "KIT";
+  product.name = "Barber starter kit";
+  product.category = "BARBER";
+  product.items = [
+    { name: '43" Smart TV', qty: 2 },
+    { name: "Barber chair", qty: 2 },
+    { name: "Clipper set", qty: 4 },
+  ];
+};
+/** Another scheduled drop in the list, a copy of the TV drop under its own id and name. */
+const another = (mock: Mock, id: string, name: string, hoursAway: number) => {
+  const tv = mock.db.drops[lgTv]!;
+  mock.db.drops[id] = {
+    ...structuredClone(tv),
+    id,
+    code: `DR-${id.slice(-5).toUpperCase()}`,
+    startAt: new Date(Date.now() + hoursAway * 3_600_000).toISOString(),
+    product: { ...structuredClone(tv.product), id: `${id}-p`, name },
+  } satisfies Schemas["DropDetail"];
+};
+
+describe("the balance line (plan D1)", () => {
+  it("someone who can join sees what their balance covers: the entry, then the ladder's bids", async () => {
+    await open(lgTv); // the sample wallet: ETB 85; entry ETB 10, then 2+3+5+8+10+15+20 = 63 of the 75 left
+    expect(screen.getByTestId("covers")).toHaveTextContent("Your ETB 85 covers the entry + 7 bids");
+  });
+
+  it("one bid reads singular, from the server's balance", async () => {
+    await open(lgTv, (mock) => {
+      mock.db.wallet.balanceSantim = 1400; // entry 10, then the first fee (2) fits, the second (3) doesn't
+    });
+    expect(screen.getByTestId("covers")).toHaveTextContent("Your ETB 14 covers the entry + 1 bid");
+  });
+
+  it("none under the entry, none when the entry alone fits, none once joined, none for a guest", async () => {
+    const under = await open(lgTv, (mock) => {
+      mock.db.wallet.balanceSantim = 500;
+    });
+    expect(screen.queryByTestId("covers")).toBeNull();
+    under.view.unmount();
+    const exact = await open(lgTv, (mock) => {
+      mock.db.wallet.balanceSantim = 1100; // the entry, and ETB 1 short of the first bid
+    });
+    expect(screen.queryByTestId("covers")).toBeNull();
+    exact.view.unmount();
+    const inIt = await open(lgTv, joined);
+    expect(screen.queryByTestId("covers")).toBeNull();
+    inIt.view.unmount();
+    await open(lgTv, () => {}, { guest: true });
+    expect(screen.getByRole("button", { name: "Log in or sign up" })).toBeInTheDocument();
+    expect(screen.queryByTestId("covers")).toBeNull();
+  });
+});
+
+describe("the cost card", () => {
+  it("the drop's entry, its fee range and the most it can cost", async () => {
+    await open(lgTv);
+    const cost = within(screen.getByTestId("cost"));
+    expect(cost.getByText("ETB 10")).toBeInTheDocument(); // entry
+    expect(cost.getByText("ETB 2–40")).toBeInTheDocument(); // the ladder's least and most
+    expect(cost.getByText("ETB 168")).toBeInTheDocument(); // maxSpendSantim
+  });
+});
+
+describe("the photos", () => {
+  const big = () => screen.getByTestId("stage").querySelector("img")!;
+
+  it("thumbnails with two photos or more; a tap shows that one, its count and its pressed state", async () => {
+    const { mock } = await open(lgTv);
+    const product = mock.db.drops[lgTv]!.product;
+    expect(big()).toHaveAttribute("src", product.imageMedium);
+    expect(within(screen.getByTestId("stage")).getByText("1/2")).toBeInTheDocument();
+    const second = screen.getByRole("button", { name: "Photo 2" });
+    expect(second).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(second);
+    expect(second).toHaveAttribute("aria-pressed", "true");
+    expect(big()).toHaveAttribute("src", product.images[1]);
+    expect(within(screen.getByTestId("stage")).getByText("2/2")).toBeInTheDocument();
+  });
+
+  it("only https photos: an http one is left out, and one photo has no thumbnails", async () => {
+    await open(lgTv, (mock) => {
+      const product = mock.db.drops[lgTv]!.product;
+      product.images = [product.images[0]!, "http://cdn.drop.test/products/plain.png"];
+    });
+    expect(screen.queryByRole("button", { name: /^Photo \d$/ })).toBeNull();
+    expect(screen.queryByText("1/2")).toBeNull();
+  });
+});
+
+describe("a kit (the business-kit board)", () => {
+  it("every item as qty × name, their count, the kit's worth; no specifications", async () => {
+    await open(lgTv, asKit);
+    const kit = within(screen.getByTestId("kit"));
+    expect(kit.getByRole("heading", { name: "In the kit" })).toBeInTheDocument();
+    expect(kit.getByText("8 items")).toBeInTheDocument();
+    expect(kit.getByText('2 × 43" Smart TV')).toBeInTheDocument();
+    expect(kit.getByText("2 × Barber chair")).toBeInTheDocument();
+    expect(kit.getByText("4 × Clipper set")).toBeInTheDocument();
+    expect(within(screen.getByTestId("kit-total")).getByText("ETB 150,000")).toBeInTheDocument();
+    expect(screen.queryByTestId("specs")).toBeNull();
+    // 0.13.44 has no row note, row value or business ideas (F90b, request 027): nothing but the item.
+    expect(kit.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      '2 × 43" Smart TV',
+      "2 × Barber chair",
+      "4 × Clipper set",
+    ]);
+    expect(screen.queryByText("Start your business")).toBeNull();
+  });
+
+  it("a product has no kit block", async () => {
+    await open(lgTv);
+    expect(screen.queryByTestId("kit")).toBeNull();
+  });
+});
+
+describe("About the prize", () => {
+  it("a product's specifications as given, its condition, warranty and delivery", async () => {
+    await open(lgTv);
+    const specs = within(screen.getByTestId("specs"));
+    expect(specs.getByText("Screen")).toBeInTheDocument();
+    expect(specs.getByText('55" 4K UHD')).toBeInTheDocument();
+    const about = within(screen.getByTestId("about"));
+    expect(about.getByText("New")).toBeInTheDocument();
+    expect(about.getByText("2 years")).toBeInTheDocument();
+    expect(within(screen.getByTestId("delivery")).getByText("[DELIVERY TERMS]")).toBeInTheDocument();
+  });
+
+  it("a condition without words yet, no warranty and no delivery terms: their cards stay out", async () => {
+    await open(lgTv, (mock) => {
+      const product = mock.db.drops[lgTv]!.product;
+      product.condition = "USED";
+      product.warranty = null;
+      product.deliveryTerms = "  ";
+    });
+    const about = within(screen.getByTestId("about"));
+    expect(about.queryByText("Condition")).toBeNull();
+    expect(about.queryByText("Warranty")).toBeNull();
+    expect(screen.queryByTestId("delivery")).toBeNull();
+  });
+});
+
+describe("How to win", () => {
+  it("on the drop's own numbers: its entry and the first three different fees of its ladder", async () => {
+    await open(lgTv, (mock) => {
+      const tv = mock.db.drops[lgTv]!;
+      tv.entryFeeSantim = 2500;
+      tv.ladderSantim = [400, 400, 600, 900, 1200];
+    });
+    const how = within(screen.getByTestId("how-to-win"));
+    expect(how.getByText("Pay ETB 25 to join, before it starts or while it's live.")).toBeInTheDocument();
+    expect(how.getByText(/Bids cost a little more each time: ETB 4, 6, 9…$/)).toBeInTheDocument();
+    expect(how.getByRole("link", { name: /practice round/ })).toHaveAttribute("href", "/practice/");
+  });
+});
+
+describe("Coming up next (plan D7)", () => {
+  it("the list's other scheduled drops, two at most, each linked by its code", async () => {
+    await open(galaxy, (mock) => {
+      another(mock, "b0000000-0000-4000-8000-0000000c0001", "Juice bar kit", 30);
+      another(mock, "b0000000-0000-4000-8000-0000000c0002", "Cafe kit", 50);
+    });
+    const next = within(screen.getByTestId("next"));
+    const links = next.getAllByRole("link").filter((link) => link.getAttribute("href") !== "/drops/");
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", `/drop/?code=${dropCode(lgTv)}`);
+    expect(next.getByRole("link", { name: /See all/ })).toHaveAttribute("href", "/drops/");
+  });
+
+  it("never this drop, and no block when nothing else is coming", async () => {
+    await open(lgTv); // the only scheduled drop is this one
+    expect(screen.queryByTestId("next")).toBeNull();
+  });
+});
+
+describe("share and help", () => {
+  it("the share row's Facebook link carries the drop's share page only", async () => {
+    await open(lgTv);
+    const row = within(screen.getByTestId("share-row"));
+    const facebook = row.getByRole("link", { name: "Facebook" });
+    expect(facebook).toHaveAttribute(
+      "href",
+      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`https://drop.test/d/${dropCode(lgTv)}`)}`,
+    );
+    expect(facebook).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("the support chat's card with an https link from /config, naming the drop's code", async () => {
+    await open(lgTv, (mock) => {
+      mock.db.config.support = { ...mock.db.config.support, chatUrl: "https://t.me/drop_support" };
+    });
+    const card = screen.getByTestId("help-card");
+    expect(card).toHaveAttribute("href", "https://t.me/drop_support");
+    expect(card).toHaveTextContent(`Send us the code ${dropCode(lgTv)}`);
+  });
+
+  it.each([null, "http://t.me/drop_support", "javascript:alert(1)"])(
+    "today's support row when the chat link is %s",
+    async (chatUrl) => {
+      await open(lgTv, (mock) => {
+        mock.db.config.support = { ...mock.db.config.support, chatUrl };
+      });
+      expect(screen.queryByTestId("help-card")).toBeNull();
+      expect(screen.getByText("Problem with this drop?")).toBeInTheDocument();
+    },
+  );
+});
+
+describe("the bar (plan D2)", () => {
+  it("the price on the button, the next fee under it, the start counting down beside it", async () => {
+    await open(lgTv);
+    const join = screen.getByRole("button", { name: "Join · ETB 10" });
+    expect(join).toHaveTextContent("then bids from ETB 2");
+    const bar = document.querySelector("[data-sticky-action-bar]")!;
+    expect(within(bar as HTMLElement).getByText("Starts in")).toBeInTheDocument();
+    expect(bar.querySelector("[data-left]")).toHaveTextContent(/5:14:\d\d/);
+  });
+
+  it("the stage's chip counts to the start in hours and minutes", async () => {
+    await open(lgTv);
+    expect(screen.getByTestId("chip")).toHaveTextContent("5h 14m");
+  });
+});

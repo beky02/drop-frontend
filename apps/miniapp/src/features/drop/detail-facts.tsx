@@ -265,7 +265,6 @@ export function CostCard({
   return (
     <section
       className={`mt-s-5 p-s-6 ${CARD}`}
-     
       aria-labelledby="cost-title"
       data-testid="cost"
     >
@@ -300,14 +299,5 @@ export function CostCard({
         {t("seePrices")} ›
       </button>
     </section>
-  );
-}
-
-/** A heading for the page's lower blocks (18 px, 800). */
-export function BlockTitle({ id, children }: { id?: string; children: ReactNode }) {
-  return (
-    <h2 id={id} className="text-v2-title font-extrabold text-text">
-      {children}
-    </h2>
   );
 }

@@ -116,7 +116,7 @@ export function DetailStage({
           clientNowMs,
           serverOffsetMs: serverOffsetMs ?? 0,
         });
-  const photo = big[shown] ?? null;
+  const photo = big[shown] ?? big[0] ?? null; // a re-read with fewer photos falls back to the first
 
   return (
     <>
