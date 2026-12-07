@@ -2,7 +2,7 @@
 
 // The MIX page below the first screen (F90; the board's lines 92–177), in its own chunk (detail-more-lazy.tsx) so the
 // route's first load carries only what shows first: the kit's items and Start your business, About the prize (its
-// description, key facts, highlights, specifications, condition, warranty and delivery), How to win, Fair play, Share,
+// description, key facts, highlights and specifications), How to win, Fair play, Share,
 // Coming up next and help. Every number and every prize word is the API's (F90b: 0.13.45's prize content, B36, read as
 // possibly absent through content.ts). Text from the API is shown as text, never HTML.
 import { dropsQuery, type ApiClient, type Schemas } from "@drop/api";
@@ -27,21 +27,6 @@ type Drop = Schemas["DropDetail"];
 const ShieldIcon = /*#__PURE__*/ lineIcon(
   "ShieldIcon",
   <path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5" />,
-);
-const TicketIcon = /*#__PURE__*/ lineIcon(
-  "TicketIcon",
-  <>
-    <path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" />
-    <path d="M14 7v10" strokeDasharray="2 2.5" />
-  </>,
-);
-const TruckIcon = /*#__PURE__*/ lineIcon(
-  "TruckIcon",
-  <>
-    <path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" />
-    <circle cx="7" cy="17.5" r="1.6" />
-    <circle cx="17" cy="17.5" r="1.6" />
-  </>,
 );
 const ChevronIcon = /*#__PURE__*/ lineIcon("ChevronIcon", <path d="M9 6l6 6-6 6" />);
 const LinkIcon = /*#__PURE__*/ lineIcon(
@@ -267,12 +252,10 @@ export function BusinessIdeas({ drop }: { drop: Drop }) {
   );
 }
 
-const SMALL_CARD = "rounded-v3-card bg-white p-s-5 inset-shadow-ring-1";
-
 /**
  * About the prize, as the board orders it: the description (its line breaks kept), the key facts, a product's
- * highlights (none on a kit), its specifications as given and in the order received (none on a kit), its condition,
- * warranty and delivery.
+ * highlights (none on a kit) and its specifications as given and in the order received (none on a kit). The
+ * condition, warranty and delivery cards were removed by the owner (7 Dec 2026: "lets remove this").
  */
 export function About({ drop, kit }: { drop: Drop; kit: boolean }) {
   const t = useT("dropMore");
@@ -280,13 +263,9 @@ export function About({ drop, kit }: { drop: Drop; kit: boolean }) {
   const { description, keyFacts, ...content } = prizeContent(drop.product);
   const highlights = kit ? [] : content.highlights;
   const specs = kit ? [] : Object.entries(drop.product.specs ?? {});
-  // USED and REFURBISHED have no words yet (plan D4): their card waits for the owner's copy.
-  const condition = drop.product.condition === "NEW" ? t("condNew") : null;
-  const warranty = drop.product.warranty?.trim() || null;
-  const delivery = drop.product.deliveryTerms?.trim() || null;
   // The heading only when something under it shows (spec §6, review S2).
   const told = description !== null || keyFacts.length > 0 || highlights.length > 0;
-  if (!told && specs.length === 0 && !condition && !warranty && !delivery) return null;
+  if (!told && specs.length === 0) return null;
   return (
     <section aria-labelledby="about-title" className="mt-s-9 flex flex-col" data-testid="about">
       <h2 id="about-title" className="text-v2-title font-extrabold text-text">
@@ -360,47 +339,7 @@ export function About({ drop, kit }: { drop: Drop; kit: boolean }) {
           </dl>
         </>
       ) : null}
-      {condition || warranty ? (
-        <div className="mt-s-5 grid grid-cols-2 gap-s-3">
-          {condition ? (
-            <Fact icon={<ShieldIcon className="size-4.5 text-green-text" />} label={t("condition")}>
-              {condition}
-            </Fact>
-          ) : null}
-          {warranty ? (
-            <Fact icon={<TicketIcon className="size-4.5 text-link" />} label={t("warranty")}>
-              {warranty}
-            </Fact>
-          ) : null}
-        </div>
-      ) : null}
-      {delivery ? (
-        <div
-          className={`mt-s-3 flex items-start gap-s-5 px-s-6 ${SMALL_CARD}`}
-          data-testid="delivery"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-paper">
-            <TruckIcon className="size-4.5" />
-          </span>
-          <span>
-            <b className="block text-body-s text-text">{t("delivery")}</b>
-            <span className="block text-caption text-text-2">{delivery}</span>
-          </span>
-        </div>
-      ) : null}
     </section>
-  );
-}
-
-/** Condition or warranty: a small card with its icon, label and value. */
-function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: string }) {
-  const small = useSmall();
-  return (
-    <div className={SMALL_CARD}>
-      {icon}
-      <p className={`mt-s-2 font-semibold text-text-3 ${small}`}>{label}</p>
-      <b className="block text-caption text-text">{children}</b>
-    </div>
   );
 }
 

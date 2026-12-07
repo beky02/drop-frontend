@@ -264,30 +264,16 @@ describe("a kit (the business-kit board)", () => {
 });
 
 describe("About the prize", () => {
-  it("a product's specifications as given, its condition, warranty and delivery", async () => {
+  it("a product's specifications as given, and no condition, warranty or delivery cards (the owner, 7 Dec)", async () => {
     await open(lgTv);
     const specs = within(screen.getByTestId("specs"));
     expect(specs.getByText("Screen")).toBeInTheDocument();
     expect(specs.getByText('55" 4K UHD')).toBeInTheDocument();
     const about = within(screen.getByTestId("about"));
-    expect(about.getByText("New")).toBeInTheDocument();
-    expect(about.getByText("2 years")).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId("delivery")).getByText("[DELIVERY TERMS]"),
-    ).toBeInTheDocument();
-  });
-
-  it("a condition without words yet, no warranty and no delivery terms: their cards stay out", async () => {
-    await open(lgTv, (mock) => {
-      const product = mock.db.drops[lgTv]!.product;
-      product.condition = "USED";
-      delete product.warranty;
-      product.deliveryTerms = "  ";
-    });
-    const about = within(screen.getByTestId("about"));
+    // The sample has condition NEW, a warranty and delivery terms: none of them shows.
     expect(about.queryByText("Condition")).toBeNull();
-    expect(about.queryByText("Warranty")).toBeNull();
-    expect(screen.queryByTestId("delivery")).toBeNull();
+    expect(about.queryByText("2 years")).toBeNull();
+    expect(screen.queryByText("[DELIVERY TERMS]")).toBeNull();
   });
 });
 
@@ -320,15 +306,12 @@ describe("How to win, free and About, empty", () => {
     expect(how.queryByText(/^Pay ETB/)).toBeNull();
   });
 
-  it("no About heading when nothing under it shows (a kit, no description or key facts, used, no warranty, no delivery words)", async () => {
+  it("no About heading when nothing under it shows (a kit, no description or key facts; its condition, warranty and delivery don't count)", async () => {
     await open(lgTv, (mock) => {
       asKit(mock);
       const product = mock.db.drops[lgTv]!.product;
       product.description = null;
       product.keyFacts = [];
-      product.condition = "USED";
-      delete product.warranty;
-      delete product.deliveryTerms;
     });
     expect(screen.getByTestId("how-to-win")).toBeInTheDocument(); // the lower blocks are in
     expect(screen.queryByTestId("about")).toBeNull();
