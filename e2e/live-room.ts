@@ -245,6 +245,13 @@ export async function reachLiveState(
       await live.reset();
       const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - AT * 1000 });
       await live.reply(LIVE_DROP, [story.lobby(3411, AT)]);
+      // Every URL of the page from its first load, in order. Detail's own `?sheet=join` entries (it stacks the sheet over
+      // itself a tick after drawing it, F58, and Next follows with its own write) can land late under load, after the
+      // sheet is visible: a listener attached at the tap caught them in six final verifies (F91).
+      const urls: string[] = [];
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame()) urls.push(frame.url());
+      });
       const held = await holdRequests(page, `/drops/by-code/${codeOf(LIVE_DROP)}`);
       await page.goto(`/drop/?code=${codeOf(LIVE_DROP)}&sheet=join`);
       await held.held();
@@ -266,12 +273,6 @@ export async function reachLiveState(
           nextFeeSantim: 200,
         }),
       ]);
-      // Every URL from the tap on: the room once, never bounced back to the sheet by the lobby it followed before
-      // (review L3; the client asks for the room when the room follows the drop, F23a).
-      const urls: string[] = [];
-      page.on("framenavigated", (frame) => {
-        if (frame === page.mainFrame()) urls.push(frame.url());
-      });
       await sheet
         .getByRole("button", { name: copy.join.sheet.payLive.replace("{entry}", "ETB 10") })
         .click();
@@ -279,8 +280,11 @@ export async function reachLiveState(
       await toast(page, new RegExp(copy.join.sheet.toastTitle.replace(".", "\\.")));
       await button(page, "ready");
       await tone(page, "joined");
-      expect(urls.some((url) => url.includes("/drop/live/"))).toBe(true);
-      expect(urls.filter((url) => url.includes("sheet=join"))).toEqual([]);
+      // From the room on, never bounced back to the sheet by the lobby it followed before (review L3; the client asks for
+      // the room when the room follows the drop, F23a).
+      const inRoom = urls.findIndex((url) => url.includes("/drop/live/"));
+      expect(inRoom).toBeGreaterThan(-1);
+      expect(urls.slice(inRoom).filter((url) => url.includes("sheet=join"))).toEqual([]);
       return { story, live };
     }
     case "outbid":
