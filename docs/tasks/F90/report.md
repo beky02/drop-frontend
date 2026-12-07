@@ -39,6 +39,17 @@ chunk → 289.44; the bar's countdown on the shared ticker and the memo → 289.
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
+| 1 both boards, en + am, 360 px | PASS | `e2e/detail-mix.spec.ts` 4/4 (checkScreen on the first screen and the page's end); product with 4 photos, specs, warranty, delivery; kit 2 × / 2 × / 4 ×; Screens table |
+| 2 balance line | PASS | `covers.test.ts` 7/7; `detail-mix.test.tsx` "the balance line (plan D1)" 3/3 and "in Amharic" |
+| 2 hidden blocks | PASS | "every item as qty × name …" (rows hold the item only, no Start your business), "a condition without words yet …" |
+| 2 photos | PASS | "thumbnails with two photos or more …", "only https photos …" |
+| 2 kit | PASS | "every item as qty × name, their count, the kit's worth; no specifications", "a product has no kit block" |
+| 2 numbers | PASS | "on the drop's own numbers …", "the drop's entry, its fee range and the most it can cost", "the price on the button …", `countdown-words.test.ts` 6/6 |
+| 2 coming up next | PASS | "the list's other scheduled drops, two at most …", "never this drop, and no block when nothing else is coming" |
+| 2 help card | PASS | "the support chat's card with an https link …", "today's support row when the chat link is null / http / javascript:" |
+| 3 today's states | PASS | `drop-detail.test.tsx` 65/65 (selectors moved: the lobby clock in the when card, the start chip for UPCOMING), `detail-sheet-back.test.tsx`, `share.test.tsx`, `e2e/detail.spec.ts`, `back.spec.ts`, `share.spec.ts` green |
+| 4 /drop under 290 kB | PASS | `pnpm size`: 289.49 (main 289.95); no limit raised |
+| 5 `pnpm verify` | pending | after the review fixes; the smoke's detail and join steps not run (local drop-backend down, Gaps) |
 
 ## Tests proven
 Each broken once, seen red, restored:
