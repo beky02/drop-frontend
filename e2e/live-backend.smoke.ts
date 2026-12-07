@@ -651,6 +651,64 @@ test("F52: the Drops tab on drop-backend — Starting soon lists GET /drops?stat
   );
 });
 
+// F90b (0.13.45, B36, request 027): Detail draws a product's prize content as drop-backend serves it: the description
+// with its line breaks, the key facts and the highlights in the admin's order, the specifications in the order received,
+// and an upcoming drop's "N joined in the last hour" by the contract's launch-mode rule. On the first listed drop whose
+// product has the content (`make seed` gives its seed phone and TV the board's content; a product made before 0.13.45
+// has none). Public reads only, before any account step.
+test("F90b: Detail on drop-backend — a product's prize content (0.13.45): the description, key facts, highlights, specs in the server's order, the joined line", async ({
+  page,
+  request,
+}) => {
+  const ids: string[] = [];
+  for (const status of ["upcoming", "live", "results"]) {
+    const listed = await request.get(`${API}/drops?status=${status}`);
+    expect(listed.status()).toBe(200);
+    ids.push(...((await listed.json()) as { items: { id: string }[] }).items.map(({ id }) => id));
+  }
+  // The list's cards carry no prize content: read each drop (at most 30) until one has it.
+  let found: Schemas["DropDetail"] | null = null;
+  for (const id of ids.slice(0, 30)) {
+    const drop = (await (await request.get(`${API}/drops/${id}`)).json()) as Schemas["DropDetail"];
+    const { kind, description, keyFacts, highlights } = drop.product;
+    if (kind === "PRODUCT" && description && keyFacts.length > 0 && highlights.length > 0) {
+      found = drop;
+      break;
+    }
+  }
+  test.skip(
+    found === null,
+    "no drop on drop-backend whose product has B36 content: `make seed` on a fresh database seeds it",
+  );
+  const drop = found!;
+  const display = ((await (await request.get(`${API}/config`)).json()) as Schemas["Config"])
+    .display;
+  await page.goto(`/drop/?code=${drop.code}`);
+  const description = page.getByTestId("description");
+  await expect(description).toBeAttached({ timeout: 15_000 });
+  expect(await description.textContent()).toBe(drop.product.description); // its \n kept, as text
+  const facts = page.getByTestId("key-facts").getByRole("listitem");
+  await expect(facts).toHaveCount(drop.product.keyFacts.length);
+  for (const [at, fact] of drop.product.keyFacts.entries()) {
+    await expect(facts.nth(at)).toHaveText(`${fact.value}${fact.label}`);
+  }
+  const highlights = page.getByTestId("highlights").getByRole("listitem");
+  await expect(highlights).toHaveCount(drop.product.highlights.length);
+  await expect(highlights.first()).toContainText(drop.product.highlights[0]!.title);
+  const specs = Object.keys(drop.product.specs ?? {});
+  if (specs.length > 0) {
+    await expect(page.getByTestId("specs").locator("dt")).toHaveText(specs);
+  }
+  const joinedShows =
+    drop.status === "SCHEDULED" &&
+    drop.joinedLastHour > 0 &&
+    (!display.launchMode || drop.registeredCount >= display.minPlayersToShow);
+  await expect(page.getByTestId("joined")).toHaveCount(joinedShows ? 1 : 0);
+  console.log(
+    `F90b detail: ${drop.code} (${drop.status}) shows its description, ${drop.product.keyFacts.length} key facts, ${drop.product.highlights.length} highlights, ${specs.length} specs in order; joined line ${joinedShows ? "shown" : "hidden"} (joinedLastHour ${drop.joinedLastHour})`,
+  );
+});
+
 test("F26a: V2 Home on drop-backend — each card priced from the server's fee; no Your drops before a join; Recent winners from GET /winners (0.13.10)", async ({
   page,
   request,
