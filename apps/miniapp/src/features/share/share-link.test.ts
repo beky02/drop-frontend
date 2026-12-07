@@ -55,6 +55,10 @@ describe("shareTargets", () => {
       `https://wa.me/?text=${encodeURIComponent(`${message} ${LINK}`)}`,
     );
     expect(targets.sms).toBe(`sms:?body=${encodeURIComponent(`${message} ${LINK}`)}`);
+    // Facebook's sharer takes the link alone, never the message (F90 plan D6).
+    expect(targets.facebook).toBe(
+      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(LINK)}`,
+    );
     for (const href of Object.values(targets)) {
       expect(decodeURIComponent(href)).toContain(LINK);
       expect(href).not.toMatch(/[ "]/); // encoded: no raw space or quote in a URL

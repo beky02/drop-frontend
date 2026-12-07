@@ -38,6 +38,8 @@ export interface ShareTargets {
   telegram: string;
   whatsapp: string;
   sms: string;
+  /** Facebook's sharer: the link alone (it takes no text), for the drop page's share row (F90). */
+  facebook: string;
 }
 
 /**
@@ -54,6 +56,7 @@ export function shareTargets(link: string, message: string): ShareTargets {
     }`,
     whatsapp: `https://wa.me/?text=${encodeURIComponent(withLink)}`,
     sms: `sms:?body=${encodeURIComponent(withLink)}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`,
   };
 }
 
