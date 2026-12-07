@@ -21,14 +21,16 @@
 | unit (card + Home) | PASS 52/52 | `pnpm vitest run src/features/home/final-card.test.tsx src/features/home/home-screen.test.tsx` |
 | lint + typecheck (changed) | PASS (0 errors; 10 old warnings elsewhere) | `pnpm check-changed` |
 | guest Home screens | PASS 10/10, `checkScreen()` green | `pnpm screens --grep "home-guest"` |
-| final `pnpm verify` | pending (F88 holds the lock) | `pnpm verify` |
+| final `pnpm verify` | PASS on 5d69b76c (main eaf33572 in) under final-verify.lock, 10:06–10:19, run 1, no retry, no flake: check (all tasks green), build, size all under 290 (`/` 288.34, F87 288.31; `/drop` 289.56; `/drop/live` 288.59), live 106/106, static 1,082/1,082, dev 2/2 | `pnpm verify` |
+| after F88 landed on main (c62d3be8) | merged into the branch (26afff92), no conflict: `pnpm check` PASS; guest Home + kits + F88's shell guest screens 14/14, `checkScreen()` green, the am card whole above F88's flat bar | `pnpm check`; `pnpm screens --grep "home-guest\|home-kits"` |
+| size on the merged tree | not re-measured: F89 adds one svg and two keys to Home only and moved no other route on its own (`/drop` 289.56 vs main's 289.57); F88's final verify measured `/` 288.72, `/drop` 289.93 | — |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 | PASS | red first: "three tiles …, en/am" and the guest body test failed on main's two tiles; green after 97abbf0f |
 | 2 | PASS | `home-guest-final-{en,am}.png`, `home-guest-lower-{en,am}.png`, `checkScreen()` green |
-| 3 | pending | the final `pnpm verify` |
+| 3 | PASS | the final `pnpm verify` green on 5d69b76c; after F88's merge, `pnpm check` and the guest screens green on 26afff92; no smoke (no API, live, session or contract change) |
 
 ## Tests proven
 - "three tiles in the board's order …, en" and "…, am": One tap moved last → both red; restored → green.
@@ -59,6 +61,22 @@ One pass: spec-verifier PASS, quality-reviewer PASS, design-match PASS. No BLOCK
 
 Notes: spec-verifier and quality-reviewer both flagged `home-screen.test.tsx` outside `owns` (plan D4); F88 doesn't
 touch it. Fixes Q1 and Q2 weren't re-reviewed (MINOR, the one-pass rule).
+
+## What changed
+- The guest Home's sign-up card has the board's three tiles: One tap (telebirr or Telegram), No password, Nothing hidden,
+  in three equal columns 10 px apart, the hand icon local to the card.
+- `home.f1`/`f1s` in en and am, from the board by script (codepoints equal).
+- The card's tests check the three tiles in order in en and am; the page test counts them.
+
+## Deviations from the design
+None. The line above the tiles stays number-only by the owner's call (6 Dec), as the spec says.
+
+## Contract requests
+None.
+
+## Gaps
+- Size wasn't re-measured on the tree with F88 merged (see the gate); `/drop` sits 0.07 kB under the gate after F88,
+  untouched by F89.
 
 ## Follow-ups
 - D1: an en-only 17 px line for the card's tile titles, as the board (optional; F87's measure).
