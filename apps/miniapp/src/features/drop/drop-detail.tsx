@@ -19,8 +19,8 @@ import {
 import { serverNowMs } from "@drop/core-ts";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { useLiveDrop } from "@drop/live";
-import { ChevronLeftIcon, ShareIcon, States, noBreak, useNow } from "@drop/ui";
-import { Button, EmptyState, STICKY_ACTION_BAR_SPACE, Skeleton, SupportRow } from "@drop/ui/kit";
+import { ChevronLeftIcon, States, useNow } from "@drop/ui";
+import { Button, EmptyState, STICKY_ACTION_BAR_SPACE, Skeleton } from "@drop/ui/kit";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -28,7 +28,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
-import { dropHref, helpHref } from "../../lib/links";
+import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
@@ -52,6 +52,10 @@ import {
 } from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
+import { CostCard, DetailHead, WhenCard } from "./detail-facts";
+import { LazyDetailMore } from "./detail-more-lazy";
+import { bidsCovered } from "./covers";
+import { chatHref } from "../help/support-links";
 import {
   BackLink,
   closeSheet,
@@ -433,80 +437,30 @@ function Detail({
     );
   };
 
-  const ladder = drop.ladderSantim;
-  const about = [
-    ...Object.entries(drop.product.specs ?? {}).map(([name, value]) => `${name} · ${value}`),
-    ...(drop.product.warranty ? [drop.product.warranty] : []),
-    ...(drop.product.deliveryTerms ? [drop.product.deliveryTerms] : []),
-  ];
+  // The balance line (plan D1): signed in, not joined, the join open and paid from the wallet's balance, which covers the
+  // entry and at least one bid on this drop's ladder.
+  const covered = bar.kind === "join" && balance !== null ? bidsCovered(drop, balance) : null;
+  const balanceLine =
+    covered !== null && covered >= 1 && balance !== null ? { santim: balance, bids: covered } : null;
 
   return (
-    <div className={`flex min-h-dvh flex-col bg-white ${STICKY_ACTION_BAR_SPACE}`}>
-      <div className="flex h-13 items-center justify-between px-s-2">
-        <DetailBack />
-        {shareLink ? (
-          <button
-            type="button"
-            onClick={() => setSheet("share")}
-            aria-label={t("share")}
-            className="flex size-12 items-center justify-center rounded-full text-text focus-ring"
-          >
-            <ShareIcon className="size-5" />
-          </button>
-        ) : null}
-      </div>
-      <main className="flex flex-col px-s-6">
-        <DetailStage drop={drop} live={live} />
-        <section
-          className="mt-s-6 rounded-v2-card bg-paper px-s-6 py-s-5"
-          aria-labelledby="cost-title"
-        >
-          <h2 id="cost-title" className="text-caption font-normal text-text-3">
-            {t("costTitle")}
-          </h2>
-          <p className="mt-s-2 text-v2-body font-bold text-text tabular-nums">
-            {t("costLine", {
-              entry: isFreeEntry(drop.entryFeeSantim)
-                ? t("free")
-                : noBreak(etb(drop.entryFeeSantim)),
-              minBid: noBreak(etb(Math.min(...ladder))),
-              maxBid: etb(Math.max(...ladder)).replace(/^ETB\s/, ""),
-              maxSpend: noBreak(etb(drop.maxSpendSantim)),
-            })}
-          </p>
-          <button
-            type="button"
-            onClick={() => setSheet("prices")}
-            className="mt-s-2 min-h-12 text-v2-body font-bold text-link focus-ring"
-          >
-            {t("seePrices")} ›
-          </button>
-        </section>
-        {about.length > 0 ? (
-          <>
-            <h2 className="mt-s-6 text-v2-body font-bold text-text">{t("aboutTitle")}</h2>
-            <ul className="mt-s-3 flex flex-col gap-s-2">
-              {about.map((line) => (
-                <li key={line} className="flex gap-s-4 text-v2-body text-text-2">
-                  <span
-                    aria-hidden="true"
-                    className="mt-2 size-1.5 shrink-0 rounded-full bg-text"
-                  />
-                  {line}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-        <div className="mt-s-6">
-          <SupportRow
-            code={drop.code ?? drop.id}
-            sub={t("problemSub")}
-            // Help names the drop the report is about (I5, F34c).
-            helpHref={helpHref(drop.code)}
-            navigate={(href) => router.push(href)}
-          />
-        </div>
+    <div className={`flex min-h-dvh flex-col bg-paper ${STICKY_ACTION_BAR_SPACE}`}>
+      <DetailStage
+        drop={drop}
+        serverOffsetMs={live.serverOffsetMs}
+        onShare={shareLink ? () => setSheet("share") : null}
+      />
+      <main className="flex flex-col px-s-7">
+        <DetailHead drop={drop} />
+        <WhenCard drop={drop} live={live} />
+        <CostCard drop={drop} balance={balanceLine} onPrices={() => setSheet("prices")} />
+        <LazyDetailMore
+          drop={drop}
+          api={api}
+          shareLink={shareLink}
+          chatUrl={config.fromServer ? chatHref(config.support.chatUrl) : null}
+          navigate={(href) => router.push(href)}
+        />
       </main>
       <DetailBar
         bar={bar}
@@ -514,6 +468,7 @@ function Detail({
         balanceSantim={balance}
         smsReminders={me.data?.preferences.smsReminders === true}
         nowMs={serverNow ?? Date.parse(drop.startAt)}
+        countdownNowMs={serverNow}
         reminderNowMs={live.serverOffsetMs === null ? null : serverNow}
         busy={join.isPending || join.retryHeld || goingOn}
         leaving={goingOn}
