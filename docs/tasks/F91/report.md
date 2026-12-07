@@ -1,0 +1,69 @@
+# F91 report — the two red e2e tests
+
+## Review brief
+- **What changed (e2e only, no app code):**
+  - `e2e/live-room.ts`, `joined-toast` case: the `framenavigated` listener moves before `page.goto`, so it records every
+    URL in order. The bounce check (F28a L3) reads only from the first `/drop/live/` URL on.
+  - `e2e/live-backend.smoke.ts` Home step: the first listed name is matched on a visible element
+    (`.filter({ visible: true })`).
+  - `e2e/home.spec.ts`, `e2e/home-hero.spec.ts` `addKits` (C2): one small photo, `description: null`, empty `keyFacts`,
+    `highlights` and `businessIdeas`, as `e2e/detail-mix.spec.ts` already does.
+- **Where the risk is:** the toast test is the only e2e guard for the join-while-live bounce, so the check must still
+  catch a `?sheet=join` after the room. A synthetic one there fails it (Tests proven).
+- **The flake's cause was proven before the fix** (plan.md, "Doc conflicts and decisions"): the old test failed 12/20 and
+  15/20 under 8× CPU throttling. Every `?sheet=join` write came before the tap: Detail's `stackSheet`, then Next's sync.
+  None came after the room.
+- **Decisions:** none of the owner's (auto mode, no conflicts). `e2e/live-room.ts` was added to `owns` (the lead's scope).
+- **Not done:** any app code; the full smoke on main (the PM's step).
+
+## Automated gate
+| Check | Result | Command |
+|---|---|---|
+| `pnpm check` on main before the task | PASS | `pnpm check` |
+| area e2e on the mock build (after the toast fix and C2) | PASS, 122/122 | `playwright test --project=static e2e/home.spec.ts e2e/home-hero.spec.ts e2e/live-room.spec.ts` |
+| `pnpm check` (lean gate) | PASS | `pnpm check` |
+| live build, then size | PASS: `/` 288.85 kB, `/drop` 290.06 kB (both as F90b), every route under 300 | `DROP_PORT_BASE=4173 pnpm run build && pnpm size` |
+| the smoke's Home step on local drop-backend | PASS 3/3 (red before) | `DROP_PORT_BASE=4173 playwright test -c playwright.smoke.config.ts --grep "Home lists" --repeat-each=3` |
+| final `pnpm verify` | (below) | `pnpm verify` |
+
+## Acceptance criteria
+| AC | Status | Evidence |
+|---|---|---|
+| 1 | met | drop-backend lists the Game zone kit (DR-3CC6M) first. Before: `getByText('Game zone kit').first()` resolved 14 times to the hidden hero pill `<span class="truncate">Game zone kit · Tomorrow, 6:00 PM</span>`, red. After: 1/1, then 3/3 green, `DROP_PORT_BASE=4173`, live build. The visible matches: the kit cards (two links and a span), and the hero pill while its slide is on. |
+| 2 | met | `--repeat-each=30 --workers=6 --retries=0`: **60/60** (30 en, 30 am), load average 6.6. Under 8× CPU throttling (temporary hook), 30/30, where the old test failed 12/20 and 15/20. |
+| 3 | (final verify) | |
+
+## Tests proven
+- `live-joined-toast-{en,am}`, the old test, under `Emulation.setCPUThrottlingRate` 8 at 6 workers: failed 12/20, then
+  15/20, all at `live-room.ts:310` (`urls.filter(sheet=join)`).
+  - In-page logging of every `history.pushState`/`replaceState`, with its caller and the tap, showed the same order in
+    all 27 failures:
+    1. Detail's `stackSheet` replaces the entry without the sheet, then pushes `?sheet=join`.
+    2. About 300 ms later, Next's own sync replaces it with the same URL.
+    3. The tap, then exactly one write, the room's.
+  - The fixed test under the same throttle: 30/30.
+- `live-joined-toast-en`, the new check: a temporary synthetic `?sheet=join` URL after the room (`history.replaceState`
+  once the room shows "joined") fails it with `Received ["…/drop/?code=DR-0M5R0&sheet=join"]`. The L3 guard holds.
+- The smoke's Home step: red with the old `.first()` against drop-backend (the hidden hero pill), green with the
+  visible filter.
+- C2: no behaviour to break. Home draws none of the changed fields, and the kit screens still end in `checkScreen()`
+  (122/122).
+
+## Self-review
+- Server is right, money, clock, idempotency, static export, boundaries, privacy, copy: untouched (no app code).
+- New values: the toast's `urls` now hold Detail's own entries before the room; only `urls.slice(inRoom)` is checked
+  for `sheet=join`, and `inRoom > -1` is asserted first.
+- Async tests: the toast check runs after the room's toast, its Bid button `ready` and the `joined` tone, as before. The
+  smoke's filter waits for a visible match (expect's timeout).
+- C2's fixtures follow the contract (`imagesSmall` one per photo with the first equal to `imageSmall`; a KIT's
+  `highlights` empty).
+- Screens: none changed. Docs: plan's Files and AC→tests match the commits.
+
+## Screens
+None changed (no app code). Home's kit states still pass `checkScreen()` in am and en.
+
+## Review findings
+(below)
+
+## Gaps
+(below)

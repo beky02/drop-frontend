@@ -1,7 +1,7 @@
 ---
 id: F91
 title: "The two red e2e tests: the smoke's Home step on a hidden match, and live-joined-toast's flake"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F90b] # merged d1b53117
 frames: []
