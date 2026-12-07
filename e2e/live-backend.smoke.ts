@@ -623,8 +623,11 @@ test("the live app's Home lists drop-backend's drops", async ({ page }) => {
   expect(listed.length, "no drops: seed drop-backend first (`make seed`, README)").toBeGreaterThan(
     0,
   );
-  // The app shows what the server listed.
-  await expect(page.getByText(listed[0]!.product.name).first()).toBeVisible();
+  // The app shows what the server listed, on a visible element: the hero's slides off screen carry the name hidden (a
+  // kit listed first is in the hero's kit slide; F91).
+  await expect(
+    page.getByText(listed[0]!.product.name).filter({ visible: true }).first(),
+  ).toBeVisible();
 });
 
 // F52 (the integration audit): the Drops tab's Starting soon is GET /drops?status=upcoming's drops, in the server's
