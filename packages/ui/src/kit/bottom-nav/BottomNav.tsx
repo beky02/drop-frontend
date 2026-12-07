@@ -43,10 +43,11 @@ export type BottomNavProps = {
  * The bottom nav of the 4 tab screens, as the Final design's board "D · Flat bar" (the owner, 6 Dec 2026, F88): a white
  * bar the full width of the screen, stuck to its bottom (64 px of tabs, 12 px and the safe area under them), with a
  * 1 px line and a soft shadow on top. Home · Drops · Winners · Me, each an icon over its label, the whole 64 px tall.
- * The current tab is indigo at weight 800 with a 34 × 3 px mint line at its top, and `aria-current="page"`; the others
- * are muted-strong at 600 (the board's #8C8BA8 is 3.3:1 on white, under the 4.5:1 a label needs: F24a's token). With
- * `live`, Drops' icon carries a blinking red dot (still under reduced motion; decoration, so hidden from screen
- * readers). Four equal slots, so a long Amharic label never moves its neighbours. Give the page {@link BOTTOM_NAV_SPACE}.
+ * The current tab is indigo at weight 700 (design-spec §2.3 keeps 800 for clock digits, prizes and V3 headlines; the
+ * board draws 800) with a 34 × 3 px mint line at its top, and `aria-current="page"`; the others are muted-strong at 600
+ * (the board's #8C8BA8 is 3.3:1 on white, under the 4.5:1 a label needs: F24a's token). With `live`, Drops' icon
+ * carries a blinking red dot (still under reduced motion; decoration, so hidden from screen readers). Four equal slots,
+ * so a long Amharic label never moves its neighbours. Give the page {@link BOTTOM_NAV_SPACE}.
  */
 export function BottomNav({ active, hrefs, live = false, Link = PlainLink }: BottomNavProps) {
   const t = useT("common");
@@ -65,7 +66,7 @@ export function BottomNav({ active, hrefs, live = false, Link = PlainLink }: Bot
                 aria-current={current ? "page" : undefined}
                 className={cx(
                   "relative flex min-w-tap-min flex-1 flex-col items-center justify-center gap-s-1 text-center text-micro focus-ring",
-                  current ? "font-extrabold text-indigo" : "font-semibold text-muted-strong",
+                  current ? "font-bold text-indigo" : "font-semibold text-muted-strong",
                 )}
               >
                 {current ? (

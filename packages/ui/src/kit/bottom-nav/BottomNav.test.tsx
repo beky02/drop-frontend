@@ -15,12 +15,13 @@ const dotOf = (link: HTMLElement) => link.querySelector("[data-live-dot]");
 
 describe("BottomNav (F88: board D, the Flat bar)", () => {
   it.each(Object.keys(NAMES) as NavTab[])(
-    'active="%s": aria-current="page" on that link only, indigo at 800 with the mint line at its top; the others muted-strong at 600',
+    'active="%s": aria-current="page" on that link only, indigo at 700 (design-spec §2.3; the board draws 800) with the mint line at its top; the others muted-strong at 600',
     (active) => {
       renderIntl(<BottomNav active={active} />);
       const current = screen.getByRole("link", { name: NAMES[active] });
       expect(current).toHaveAttribute("aria-current", "page");
-      expect(current).toHaveClass("text-indigo", "font-extrabold");
+      expect(current).toHaveClass("text-indigo", "font-bold");
+      expect(current).not.toHaveClass("font-extrabold");
       expect(current).not.toHaveClass("bg-indigo", "text-white", "text-muted-strong");
       // The 34 × 3 px mint line, at the tab's top and centred on it, rounded at its bottom corners.
       const line = current.querySelector("[data-indicator]");
@@ -40,7 +41,7 @@ describe("BottomNav (F88: board D, the Flat bar)", () => {
         const link = screen.getByRole("link", { name });
         expect(link).not.toHaveAttribute("aria-current");
         expect(link).toHaveClass("text-muted-strong", "font-semibold");
-        expect(link).not.toHaveClass("text-indigo", "font-extrabold");
+        expect(link).not.toHaveClass("text-indigo", "font-bold");
         expect(link.querySelector("[data-indicator]")).toBeNull();
       }
       expect(

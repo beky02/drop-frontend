@@ -8,7 +8,7 @@ import { reachWinnersState } from "./winners";
 // F24b: the V2 shell on the four tab routes, in a real browser (the BottomNav checks F20f would have moved; the
 // owner, 26 Nov 2026). One AppHeader and one BottomNav, the tab's own link `aria-current`, the nav's four slots fixed
 // (the same boxes on every tab); no chrome on any other route. F88: the nav is board D, the Flat bar (the owner, 6 Dec
-// 2026): full width and flush with the bottom, the current tab indigo at 800 under a 34 × 3 px mint line, the others
+// 2026): full width and flush with the bottom, the current tab indigo at 700 under a 34 × 3 px mint line, the others
 // muted-strong at 600, and a red dot on Drops while the live list the app holds has a live drop (blinking in en, still
 // in am: am runs with reduced motion). Each tab ends in checkScreen() with its screenshot, en and am.
 
@@ -113,10 +113,10 @@ async function expectFlatBar(page: Page, locale: Locale, current: Locator) {
   expect(mint).not.toBe(TRANSPARENT);
   expect(indigo).not.toBe(muted);
   await expect(indicator).toHaveCSS("background-color", mint);
-  // Current: indigo at 800; the others muted-strong at 600 (plan D1: the board's grey is under 4.5:1). Labels: English
+  // Current: indigo at 700 (plan D3: design-spec §2.3); the others muted-strong at 600 (plan D1: the board's grey is under 4.5:1). Labels: English
   // 12 px, Amharic 13 px (plan D2; checkScreen() checks Amharic's line-height).
   await expect(current).toHaveCSS("color", indigo);
-  await expect(current).toHaveCSS("font-weight", "800");
+  await expect(current).toHaveCSS("font-weight", "700");
   const size = locale === "am" ? "13px" : "12px";
   await expect(current).toHaveCSS("font-size", size);
   const others = nav.locator("a:not([aria-current])");
