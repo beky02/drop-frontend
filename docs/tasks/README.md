@@ -29,7 +29,9 @@ the mini-app is finished (the owner, 29 Nov 2026).
 
 - **In flight:** none. [F91](F91/spec.md) merged into local main 6aeb1172. The full smoke on main `08c7d4a9` passed 46
   of 46, with no skips (7 Dec), after one smoke fix: F52's live Detail reads the lobby clock in the when card.
-- **Next:** your push ask (main is 59 commits ahead of origin: F90, F90b, F91, the card removal, the 300 KB gate).
+- **Pushed (7 Dec):** origin main is `4da26d2b` on the owner's "Push it": F90, F90b, F91, the card removal and the 300 KB
+  gate. Staging shows the new prize sections and the Telegram card only after the owner's drop-backend redeploy (0.13.45).
+- **Next:** nothing ready on our side; the owner's staging redeploy and open asks.
 - **Then:** [F12b](F12b/spec.md) — devices and telebirr UAT, when the owner names a time; F82 — Telegram ([V3
   plan](../v3/plan.md), no spec yet), after the owner's go for drop-backend's B35 (not started) and the bot.
 - **Alongside, own session:** none. The only other ready task, [F12b](F12b/spec.md), needs the owner's phone and telebirr.
