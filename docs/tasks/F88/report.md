@@ -3,7 +3,7 @@
 ## Review brief
 - **The nav** (`packages/ui/src/kit/bottom-nav/BottomNav.tsx`): board D, the Flat bar — full width, flush with the
   bottom (64 px of tabs + 12 px + the safe area), the line and soft shadow as one arbitrary shadow; current tab indigo at
-  800 under a 34 × 3 px mint line; others muted-strong at 600 (plan D1: the board's #8C8BA8 fails 4.5:1); labels
+  700 under a 34 × 3 px mint line (design-spec §2.3); others muted-strong at 600 (plan D1: the board's #8C8BA8 fails 4.5:1); labels
   `text-micro` (en 12/16, am 13/20, plan D2); a new `live` prop draws the 8 px red dot on Drops' icon.
 - **The blink** (`packages/ui/styles.css`, outside `owns`): `--animate-live-blink`, used only behind `motion-safe:`.
 - **The dot's data** (`apps/miniapp/src/shell/use-shell-data.ts`, `app-shell.tsx`): `useLiveDropKnown()` reads
@@ -36,7 +36,7 @@ dot's ring as an outline (−25 B).
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
-| 1 active line + weight; others' colour | met | BottomNav.test "active=…" ×4 (green; red with the line on every tab); e2e `expectFlatBar` (computed 800/indigo, 600/muted-strong, 34×3 line at the tab's top) |
+| 1 active line + weight; others' colour | met | BottomNav.test "active=…" ×4 (green; red with the line on every tab); e2e `expectFlatBar` (computed 700/indigo, 600/muted-strong, 34×3 line at the tab's top) |
 | 1 dot only with a cached live drop, never with no list | met | app-shell.test "no list cached: no dot; it follows the cached list…" and "a guest on Home sees it too…" (green; red when PAUSED is dropped or any row counts) |
 | 1 no new request | met | same tests assert no `/drops` sent (red with a real read); e2e cold Winners: no dot |
 | 1 reduced motion: no blink | met | BottomNav.test "the dot blinks only under motion-safe…"; e2e "the live dot (am)": `animation-name: none`, en `live-blink` 1.2 s |
@@ -60,6 +60,7 @@ Each new test, green, then the behaviour it guards broken once (red), then resto
 | BottomNav "active=…: … the mint line at its top…" (×4) | the line on every tab | red (4) |
 | BottomNav "a white bar flush with the bottom…" | the old floating offset (`inset-x-s-5 bottom-[calc(…)]`) | red |
 | e2e `shell-winners-end-{en,am}`, "Home's last row clears the bar" (en, am) | `BOTTOM_NAV_SPACE` = `pb-s-5` (mock build) | red (4): 788 > 712, 612 > 564 |
+| BottomNav "active=…" ×4 (S1, `a68c5ed5`) | still `font-extrabold` while the test expects `font-bold` (700) | red (4), then green 14/14 |
 | e2e "the live dot (am)…" and the am tab screens | the blink without `motion-safe:` (same build) | red: `animation-name` not `none`; `checkScreen()`'s reduced-motion rule too |
 
 ## Self-review
@@ -90,6 +91,10 @@ Each new test, green, then the behaviour it guards broken once (red), then resto
 ## Review findings
 | id | reviewer | severity | summary | decision |
 |---|---|---|---|---|
+| S1 | spec-verifier | MAJOR | the current tab at weight 800 (board, spec) breaks design-spec §2 item 3 (800 only for clock digits, prizes, V3 headlines; §2 wins), a conflict the plan didn't name | fixed in `a68c5ed5`: `font-bold` (700), plan D3 rewritten (red: BottomNav.test expecting `font-bold`, 4 failed against `font-extrabold`; green 14/14); e2e asserts 700 |
+| S2 | spec-verifier | MINOR | the size figures predate main's merge (F87 on `/`) | fixed: the final verify's figures are in the gate table |
+| S3 | spec-verifier | MINOR | plan says toasts/sheets were "checked in the screens"; none shows one | fixed: plan says checked in code (ToastHost top-anchored, z-30; sheets top layer) |
+| S4 | spec-verifier | MINOR | README's F88 row says in_progress | left to the PM (lane mode: the PM owns README) |
 | Q1 | quality | MINOR | `LiveList.status` typed `string`: a contract rename of PAUSED wouldn't fail typecheck | fixed in `f580e17b`: `Schemas["DropStatus"]`, `hasLiveDrop` private (red: `"PAUSD"` → TS2367; green) |
 | Q2 | quality | MINOR | the negative "upcoming list" step waited a real 20 ms (relies on notifyManager's 0 ms timer) | fixed in `f580e17b`: notices run at once for that step (red: the dot reading the upcoming list fails it; green) |
 | Q3 | quality | MINOR | e2e colour probes pass vacuously if a utility isn't generated | fixed in `f580e17b`: probes must be non-transparent, indigo ≠ muted-strong (red: a `bg-mintx` probe; green, shell.spec 20/20) |
@@ -110,12 +115,13 @@ Notes:
 - **The blink isn't in any screenshot** (screenshots disable animations); the e2e checks `animation-name` (en
   `live-blink` 1.2 s, am `none`).
 - **The spec-verifier's verdict:** stopped before reporting in the first pass (waiting on a permission prompt); resumed
-  read-only beside the final verify (below).
+  read-only: FAIL on S1 (MAJOR), fixed and proven red then green; not re-reviewed (the owner's rule: no re-review for a
+  MAJOR).
 - No real device: the safe-area padding is checked only as a class (the test browser has no safe area).
 
 ## What changed
 - The bottom nav is board D, the Flat bar (the owner's pick, 6 Dec 2026), for guests and signed in: full width, flush
-  with the bottom, the line and soft shadow on top, the current tab indigo at 800 under a 34 × 3 px mint line, the
+  with the bottom, the line and soft shadow on top, the current tab indigo at 700 under a 34 × 3 px mint line, the
   others muted-strong at 600, labels 12 px (en) / 13 px (am).
 - A blinking red dot on Drops while the live list the app already holds has a live (or paused) drop: read from the
   query cache only (no read, poll or socket), still under reduced motion, hidden from screen readers.
@@ -128,6 +134,7 @@ Notes:
   12–13 px label needs; `checkScreen()`'s axe pass fails it). The owner's F24a token for meaning-carrying grey (plan D1).
 - **Label size:** English 12/16 (`--t-micro`, the design system's floor) for the board's 11/13; Amharic 13/20 (CLAUDE.md
   rule 8) (plan D2).
+- **The current tab's weight:** 700 (design-spec §2 item 3) for the board's 800 (plan D3).
 - **Icons:** the kit's (the V2 boards' glyphs) at the board's 22 px; the board's Home and Trophy differ by a stroke
   (plan D12).
 

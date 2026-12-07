@@ -7,7 +7,7 @@ the spec today with its size (M), its review panel and its lane, and in lane mod
 The owner picked board D, the Flat bar, for the bottom nav (6 Dec 2026: "I choose flat one"). Today's floating white
 pill with the indigo active tile becomes a full-width white bar stuck to the bottom: 64 px of tabs plus 12 px plus the
 safe area, a 1 px line and a soft shadow on top, four equal tabs (icon over label), the active one in indigo at weight
-800 with a 34 × 3 px mint line at its top. A blinking red dot on Drops says a drop is live, taken only from the live list
+700 (design-spec §2.3; the board draws 800) with a 34 × 3 px mint line at its top. A blinking red dot on Drops says a drop is live, taken only from the live list
 the app already holds in its query cache (no read, poll or socket for it). Guests and signed-in users get the same bar,
 on the four tab routes, as F84 left it.
 
@@ -21,8 +21,10 @@ on the four tab routes, as F84 left it.
   system's floor (`--t-micro`, "minimum size anywhere"), so English takes it, the nearest to the board. `text-micro`
   already gives Amharic 13 px at line-height 20 (tokens.css `[lang|="am"]`, CLAUDE.md rule 8, which `checkScreen()`
   enforces). Height: 22 (icon) + 4 + 20 = 46 px in the 64 px tab.
-- **D3 — weight 800 for the active label** (`font-extrabold`): tokens.css calls 700 the max for text, but the spec and
-  the board say 800, and V3 already uses `font-extrabold` (29 places). The spec wins.
+- **D3 — weight 700 for the active label** (`font-bold`), not the board's and the spec's 800. design-spec §2 item 3
+  allows 800 only for clock digits, the boards' prize amounts and V3's headlines (the owner, 7 Dec 2026), and §2 wins
+  over everything (design-spec §1). The first version took the spec's 800 without naming §2 item 3 (spec-verifier S1,
+  MAJOR); fixed. If the owner wants the board's 800, it's a §2 item 3 addition and one class.
 - **D4 — the dot when Drops is the active tab too**: the board only draws Home active; the dot means "a drop is live",
   which doesn't change with the tab. Its white ring sits on the white bar either way.
 - **D5 — a screen reader hears no "live"**: the dot is `aria-hidden` decoration. Drops' label already leads to the live
@@ -48,8 +50,8 @@ on the four tab routes, as F84 left it.
   bar itself is full width. At 360 the tabs fill it (8 px side padding, as the board).
 - **D12 — the kit's icons stay** (the V2 boards' glyphs, used on many screens): the board's Home and Trophy paths differ
   by a stroke or two; changing them would change other screens. Sized 22 px (`size-5.5`) as the board.
-- Toasts are top-anchored (`ToastHost`) and sheets are `<dialog>`s in the top layer: neither moves for the bar. Checked
-  in the screens, nothing to change.
+- Toasts are top-anchored (`ToastHost`, `fixed top-0 z-30`) and sheets are `<dialog>`s in the top layer: neither moves
+  for the bar. Checked in the code (no screen shows a toast or a sheet over the bar), nothing to change.
 
 ## Design
 - No contract operation, no new query, no MSW change. The dot reads `queryKeys.drops("live")` from the app's
@@ -89,7 +91,7 @@ en runs with motion, am with reduced motion (`screenUse`), so the blink and the 
 ## Acceptance criteria → tests
 | AC | test | proves |
 |---|---|---|
-| 1 active line + weight | `BottomNav.test.tsx` "active=…: the mint line at its top, indigo at 800" | the line only on the current tab, `font-extrabold text-indigo` |
+| 1 active line + weight | `BottomNav.test.tsx` "active=…: the mint line at its top, indigo at 700" | the line only on the current tab, `font-bold text-indigo` |
 | 1 others' colour | same test | `font-semibold text-muted-strong`, no line |
 | 1 dot only with a live drop | `app-shell.test.tsx` "the live dot on Drops only while the cached live list has a live drop" | dot with a LIVE/PAUSED row; none with no list, an empty list, or an ended row; follows the cache |
 | 1 no new request | same test | `sent` has no `/drops` |
