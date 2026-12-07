@@ -94,7 +94,7 @@ describe("BottomNav (F88: board D, the Flat bar)", () => {
       "bottom-0",
       "bg-white",
       "pb-[calc(var(--s-5)+env(safe-area-inset-bottom))]",
-      "shadow-[0_-1px_0_var(--c-line),0_-8px_24px_rgba(27,26,58,0.05)]",
+      "shadow-nav-v3",
     );
     expect(nav).not.toHaveClass("rounded-lg", "shadow-sheet", "inset-x-s-5");
     // Four equal slots in a row 420 px at most (05 §3's widest frame), 8 px in from the sides.

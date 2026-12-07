@@ -26,6 +26,7 @@
   "unitMin": "min",
   "unitSec": "sec",
   "statusLive": "LIVE",
+  "liveNow": "Live now",
   "statusUpcoming": "UPCOMING",
   "statusEnded": "ENDED",
   "phaseWarmup": "Warm-up",

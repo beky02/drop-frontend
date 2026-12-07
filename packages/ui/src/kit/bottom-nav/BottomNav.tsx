@@ -54,7 +54,7 @@ export function BottomNav({ active, hrefs, live = false, Link = PlainLink }: Bot
   return (
     <nav
       aria-label={t("navLabel")}
-      className="fixed inset-x-0 bottom-0 z-10 bg-white pb-[calc(var(--s-5)+env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--c-line),0_-8px_24px_rgba(27,26,58,0.05)]"
+      className="fixed inset-x-0 bottom-0 z-10 bg-white pb-[calc(var(--s-5)+env(safe-area-inset-bottom))] shadow-nav-v3"
     >
       <ul className="mx-auto grid h-bottomnav-h max-w-[420px] grid-cols-4 px-s-3">
         {ITEMS.map(({ id, Icon, label }) => {

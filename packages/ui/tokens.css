@@ -140,6 +140,8 @@
   --ring-field: inset 0 0 0 1px var(--c-field-line); /* F24a: a field's resting border, 3:1 */
   --ring-soft: inset 0 0 0 1.5px var(--c-mint-soft-line); /* V3: the soft guest button */
   --e-card-v3: 0 10px 30px rgba(27, 26, 58, 0.07); /* V3: the one card style's soft shadow */
+  --e-nav-v3:
+    0 -1px 0 var(--c-line), 0 -8px 24px rgba(27, 26, 58, 0.05); /* V3: the flat bottom nav (F88, board D) */
   --glow-mint: radial-gradient(
     circle,
     rgba(34, 221, 176, 0.28) 0%,

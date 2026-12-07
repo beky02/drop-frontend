@@ -92,11 +92,20 @@ describe("ClockPanel", () => {
     expect(container).not.toHaveTextContent(/resets/i);
   });
 
-  it("null: the clock's shape, no digits", () => {
-    renderIntl(<ClockPanel size="card" remainingMs={null} phaseKind="HOT" resetS={60} />);
+  it("null in the live room: the clock's shape, no digits", () => {
+    renderIntl(<ClockPanel size="live" remainingMs={null} phaseKind="HOT" resetS={60} />);
     expect(timer().textContent).toBe(NO_TIME);
     expect(timer().querySelector("[data-digits]")).toBeNull();
     expect(timer().firstElementChild).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("null on a card: 'Live now' with the blinking dot, never a blank clock (the owner, 7 Dec 2026)", () => {
+    renderIntl(<ClockPanel size="card" remainingMs={null} phaseKind="HOT" resetS={60} />);
+    expect(timer().textContent).toBe("Live now");
+    expect(timer().querySelector("[data-digits]")).toBeNull();
+    expect(timer().querySelector("[aria-hidden='true']")).toHaveClass(
+      "motion-safe:animate-live-blink",
+    );
   });
 
   it("a timer named Time left that never announces its ticks; the shown label isn't read twice", () => {

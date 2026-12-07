@@ -68,7 +68,21 @@ const Face = memo(function Face({
         stale ? "opacity-60" : undefined,
       )}
     >
-      {text === null ? <span aria-hidden="true">{NO_TIME}</span> : <span data-digits>{text}</span>}
+      {text !== null ? (
+        <span data-digits>{text}</span>
+      ) : size === "card" ? (
+        // A live card with no time to show (a guest has no ticket, or before the first message): it says it's live,
+        // never a blank clock (the owner, 7 Dec 2026). The clock's line height keeps the panel's size.
+        <span className="inline-flex items-center gap-s-2 align-middle text-h3">
+          <span
+            aria-hidden="true"
+            className="size-2 rounded-pill bg-red motion-safe:animate-live-blink"
+          />
+          {t("liveNow")}
+        </span>
+      ) : (
+        <span aria-hidden="true">{NO_TIME}</span>
+      )}
     </p>
   );
 

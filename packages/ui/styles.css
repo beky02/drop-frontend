@@ -165,6 +165,7 @@
   --shadow-float: var(--e-float);
   --shadow-sheet: var(--e-sheet);
   --shadow-card-v3: var(--e-card-v3);
+  --shadow-nav-v3: var(--e-nav-v3);
   --inset-shadow-ring-1: var(--ring-1);
   --inset-shadow-ring-focus: var(--ring-focus);
   --inset-shadow-ring-error: var(--ring-error);

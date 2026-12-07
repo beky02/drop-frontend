@@ -26,6 +26,7 @@
   "unitMin": "ደቂቃ",
   "unitSec": "ሰከንድ",
   "statusLive": "ቀጥታ",
+  "liveNow": "አሁን ቀጥታ",
   "statusUpcoming": "የሚመጣ",
   "statusEnded": "አልቋል",
   "phaseWarmup": "ማሟሟቂያ",
