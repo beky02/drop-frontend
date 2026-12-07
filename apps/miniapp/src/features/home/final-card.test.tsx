@@ -63,15 +63,11 @@ describe("the guest's sign-up card (F87)", () => {
     const card = await open();
     const line = within(card).getByText("Sign up in a minute with your number. No password, ever.");
     expect(line.tagName).toBe("P");
-    // The tile names both (the owner, 7 Dec 2026); the line doesn't (F89 D4).
-    expect(line).not.toHaveTextContent(/telebirr|Telegram/);
   });
 
   it("the number-only line under the headline, am (the owner's decision)", async () => {
     const card = await open({ locale: "am" });
-    const line = within(card).getByText("በቁጥርዎ በአንድ ደቂቃ ይመዝገቡ። የይለፍ ቃል በጭራሽ የለም።");
-    expect(line.tagName).toBe("P");
-    expect(line).not.toHaveTextContent(/telebirr|Telegram/);
+    expect(within(card).getByText("በቁጥርዎ በአንድ ደቂቃ ይመዝገቡ። የይለፍ ቃል በጭራሽ የለም።").tagName).toBe("P");
   });
 
   // F89: the board's three tiles in its order, each its title then its line (the board's en and am `t`, lines 491 and

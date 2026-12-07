@@ -322,14 +322,8 @@ describe("Home, guest (V3, F77)", () => {
     const live = within(list).getAllByRole("article")[0]!;
     const bidding = within(live).getByText(/^[\d,]+ bidding$/).textContent!;
     expect(final).toHaveTextContent(`1 drop live now · ${bidding}`);
-    // The line stays number-only (the owner, 6 Dec 2026); the first tile, One tap, names both sign-ins (the owner,
-    // 7 Dec 2026; F89).
-    expect(
-      within(final).getByText("Sign up in a minute with your number. No password, ever."),
-    ).toBeInTheDocument();
-    expect(within(final).getAllByRole("listitem")[0]).toHaveTextContent(
-      "One taptelebirr or Telegram",
-    );
+    // The board's three tiles (F89, the owner, 7 Dec 2026); their copy: final-card.test.tsx.
+    expect(within(final).getAllByRole("listitem")).toHaveLength(3);
     expect(document.querySelector("main footer")).toHaveTextContent(
       "18+ only. DROP never asks for your telebirr PIN.",
     );

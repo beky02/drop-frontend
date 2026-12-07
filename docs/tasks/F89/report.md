@@ -9,8 +9,8 @@
   codepoint by codepoint (all six tile strings SAME in both languages). No Amharic typed by hand.
 - **Tests:** `final-card.test.tsx` "three tiles in the board's order …, en / am" (exact title and line per tile, icons
   19 px and hidden) replaces F87's "two tiles … no One tap". The line tests keep their exact strings; their card-wide
-  "no telebirr/Telegram" check moved onto the line (plan D4). `home-screen.test.tsx` (outside `owns`, plan D4): the
-  guest body test's "no Telegram" on the card → the line is still number-only and the first tile is One tap.
+  "no telebirr/Telegram" check is dropped (the exact match already proves the line, review Q1). `home-screen.test.tsx`
+  (outside `owns`, plan D4): the guest body test's "no Telegram" on the card → the card has three tiles (review Q2).
 - **Risk:** low. No API, live, money, session or route change. Amharic fit at 360 px: plan D5.
 - **The owner's decisions:** the tile with the board's copy (7 Dec 2026); the line above stays number-only (6 Dec).
 - **Not done:** the line, any sign-in change (telebirr login flag, Telegram F82), anything else on Home.
@@ -32,7 +32,8 @@
 
 ## Tests proven
 - "three tiles in the board's order …, en" and "…, am": One tap moved last → both red; restored → green.
-- The guest body test (`home-screen.test.tsx`): red on main's two tiles (no One tap in the first list item).
+- The guest body test (`home-screen.test.tsx`), after Q2 "three tiles": One tap removed → red ("expected … to have a
+  length of 3 but got 2"); restored → green (52/52 with the card's tests).
 
 ## Screens
 | frame | state | am | en | matches |
@@ -46,3 +47,18 @@
 - Static export, boundaries, privacy: unchanged; the icon is local to the card (not the kit).
 - Copy: via `packages/i18n`, en and am, from the board by script; no banned words.
 - Screens: guest-final and guest-lower, am and en, looked at.
+
+## Review findings
+One pass: spec-verifier PASS, quality-reviewer PASS, design-match PASS. No BLOCKER or MAJOR.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality-reviewer | MINOR | the line tests' `not.toHaveTextContent(/telebirr\|Telegram/)` on the line can't fail after an exact `getByText` | fixed in the review-fix commit: dropped; the exact match is the guard |
+| Q2 | quality-reviewer | MINOR | `home-screen.test.tsx` repeated the card's copy (outside owns) | fixed in the same commit: the page test counts three tiles; copy stays in `final-card.test.tsx`; proven red (2 tiles) / green |
+| D1 | design-match | MINOR | en tile titles at 13/18 (`text-caption`) vs the board's 13/17; F87's, not changed here | follow-up (am needs its 20 px line for rule 8; an en-only 17 px line is optional) |
+
+Notes: spec-verifier and quality-reviewer both flagged `home-screen.test.tsx` outside `owns` (plan D4); F88 doesn't
+touch it. Fixes Q1 and Q2 weren't re-reviewed (MINOR, the one-pass rule).
+
+## Follow-ups
+- D1: an en-only 17 px line for the card's tile titles, as the board (optional; F87's measure).
