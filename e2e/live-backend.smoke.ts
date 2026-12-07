@@ -651,6 +651,25 @@ test("F52: the Drops tab on drop-backend — Starting soon lists GET /drops?stat
   );
 });
 
+// The first listed drop (upcoming, live, then results; at most 30 read) whose product passes `has`: the list's cards
+// carry no prize content, so each drop is read.
+async function firstDropWith(
+  request: APIRequestContext,
+  has: (product: Schemas["Product"]) => boolean,
+): Promise<Schemas["DropDetail"] | null> {
+  const ids: string[] = [];
+  for (const status of ["upcoming", "live", "results"]) {
+    const listed = await request.get(`${API}/drops?status=${status}`);
+    expect(listed.status()).toBe(200);
+    ids.push(...((await listed.json()) as { items: { id: string }[] }).items.map(({ id }) => id));
+  }
+  for (const id of ids.slice(0, 30)) {
+    const drop = (await (await request.get(`${API}/drops/${id}`)).json()) as Schemas["DropDetail"];
+    if (has(drop.product)) return drop;
+  }
+  return null;
+}
+
 // F90b (0.13.45, B36, request 027): Detail draws a product's prize content as drop-backend serves it: the description
 // with its line breaks, the key facts and the highlights in the admin's order, the specifications in the order received,
 // and an upcoming drop's "N joined in the last hour" by the contract's launch-mode rule. On the first listed drop whose
@@ -660,22 +679,11 @@ test("F90b: Detail on drop-backend — a product's prize content (0.13.45): the 
   page,
   request,
 }) => {
-  const ids: string[] = [];
-  for (const status of ["upcoming", "live", "results"]) {
-    const listed = await request.get(`${API}/drops?status=${status}`);
-    expect(listed.status()).toBe(200);
-    ids.push(...((await listed.json()) as { items: { id: string }[] }).items.map(({ id }) => id));
-  }
-  // The list's cards carry no prize content: read each drop (at most 30) until one has it.
-  let found: Schemas["DropDetail"] | null = null;
-  for (const id of ids.slice(0, 30)) {
-    const drop = (await (await request.get(`${API}/drops/${id}`)).json()) as Schemas["DropDetail"];
-    const { kind, description, keyFacts, highlights } = drop.product;
-    if (kind === "PRODUCT" && description && keyFacts.length > 0 && highlights.length > 0) {
-      found = drop;
-      break;
-    }
-  }
+  const found = await firstDropWith(
+    request,
+    ({ kind, description, keyFacts, highlights }) =>
+      kind === "PRODUCT" && !!description && keyFacts.length > 0 && highlights.length > 0,
+  );
   test.skip(
     found === null,
     "no drop on drop-backend whose product has B36 content: `make seed` on a fresh database seeds it",
@@ -706,6 +714,50 @@ test("F90b: Detail on drop-backend — a product's prize content (0.13.45): the 
   await expect(page.getByTestId("joined")).toHaveCount(joinedShows ? 1 : 0);
   console.log(
     `F90b detail: ${drop.code} (${drop.status}) shows its description, ${drop.product.keyFacts.length} key facts, ${drop.product.highlights.length} highlights, ${specs.length} specs in order; joined line ${joinedShows ? "shown" : "hidden"} (joinedLastHour ${drop.joinedLastHour})`,
+  );
+});
+
+// F90b, a business kit (0.13.45): each row's note and value (the row's total, never times its qty) as served, the
+// server's Total value, the Start your business ideas in order, and no highlights. Public reads only.
+test("F90b: Detail on drop-backend — a business kit's rows with their notes and values, Total value, Start your business (0.13.45)", async ({
+  page,
+  request,
+}) => {
+  const found = await firstDropWith(
+    request,
+    ({ kind, items, businessIdeas }) =>
+      kind === "KIT" &&
+      businessIdeas.length > 0 &&
+      items.length > 0 &&
+      items.every((item) => typeof item.valueSantim === "number"),
+  );
+  test.skip(found === null, "no business kit on drop-backend with B36 rows and ideas");
+  const drop = found!;
+  const { items, businessIdeas, referencePriceSantim, description } = drop.product;
+  await page.goto(`/drop/?code=${drop.code}`);
+  const rows = page.getByTestId("kit").getByRole("listitem");
+  await expect(rows).toHaveCount(items.length, { timeout: 15_000 });
+  for (const [at, item] of items.entries()) {
+    const value = formatEtb(item.valueSantim!, "en");
+    await expect(rows.nth(at)).toContainText(item.name);
+    if (item.note) await expect(rows.nth(at)).toContainText(item.note);
+    await expect(rows.nth(at)).toContainText(value);
+    if (item.qty > 1) {
+      await expect(rows.nth(at)).not.toContainText(formatEtb(item.valueSantim! * item.qty, "en"));
+    }
+  }
+  if (referencePriceSantim !== null) {
+    await expect(page.getByTestId("kit-total")).toContainText(
+      formatEtb(referencePriceSantim, "en"),
+    );
+  }
+  await expect(page.getByTestId("business").getByRole("listitem")).toHaveText(businessIdeas);
+  await expect(page.getByTestId("highlights")).toHaveCount(0);
+  if (description) {
+    expect(await page.getByTestId("description").textContent()).toBe(description);
+  }
+  console.log(
+    `F90b kit: ${drop.code} (${drop.status}) shows ${items.length} rows with notes and values (${items.map((item) => formatEtb(item.valueSantim!, "en")).join(" / ")}), Total value ${referencePriceSantim === null ? "none" : formatEtb(referencePriceSantim, "en")}, ${businessIdeas.length} business ideas, no highlights`,
   );
 });
 
