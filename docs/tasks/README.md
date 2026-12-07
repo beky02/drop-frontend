@@ -31,11 +31,12 @@ the mini-app is finished (the owner, 29 Nov 2026).
   of 46, with no skips (7 Dec), after one smoke fix: F52's live Detail reads the lobby clock in the when card.
 - **Pushed (7 Dec):** origin main is `4da26d2b` on the owner's "Push it": F90, F90b, F91, the card removal and the 300 KB
   gate. Staging shows the new prize sections and the Telegram card only after the owner's drop-backend redeploy (0.13.45).
-- **Next:** nothing ready on our side; the owner's staging redeploy and open asks.
+- **Next:** [F92](F92/spec.md), the All drops page Version B (the owner, 7 Dec), lane A, size L. drop-backend's PM agreed it
+  needs no backend work; the owner decided the bell, guest clock, trust line and end card (7 Dec).
 - **Then:** [F12b](F12b/spec.md) — devices and telebirr UAT, when the owner names a time; F82 — Telegram ([V3
   plan](../v3/plan.md), no spec yet), after the owner's go for drop-backend's B35 (not started) and the bot.
 - **Alongside, own session:** none. The only other ready task, [F12b](F12b/spec.md), needs the owner's phone and telebirr.
-- **Your asks:** the push after a green full smoke (F90, F90b, `365e359b`, F91 unpushed); player count under launch mode
+- **Your asks:** player count under launch mode
   (F90b); How to win on a flat or short ladder (M2); a balance line at 0 bids (F90 D1); the go for B35; staging's 0.13.45
   redeploy; a time for F12b.
 - **Waiting on others:** drop-backend B35 (waits for the owner's go) and the owner's Telegram bot → F82; request 014 →
@@ -522,6 +523,7 @@ Owner's notes:
 | [F90](F90/spec.md) | V3 drop page and business-kit page, the MIX design: upcoming, signed in, on 0.13.44's data; blocks the contract lacks stay hidden until F90b (the owner, 7 Dec 2026) (lane A) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | — | done |
 | [F90b](F90b/spec.md) | V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides (request 027) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | F90 | done |
 | [F91](F91/spec.md) | The two red e2e tests: the smoke's Home step on a hidden match, and live-joined-toast's flake (from F90b; unblocks the full smoke before a push) (lane A) | — | F90b | done |
+| [F92](F92/spec.md) | The All drops page, Version B (the owner, 7 Dec): big cards for live and today, photo tiles for later, on 0.13.45 (no bell on unjoined drops, no guest clock, trust line only when true) (lane A) | Final · Version B | — | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
