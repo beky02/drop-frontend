@@ -2,6 +2,7 @@ import { queryKeys } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { BOTTOM_NAV_SPACE } from "@drop/ui/kit";
 import { createTelebirrBridge } from "@drop/telebirr";
+import { defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -404,7 +405,68 @@ describe("AppShell (F24b)", () => {
     expect(screen.queryByRole("button", { name: /^Language/ })).toBeNull();
   });
 
-  it("the tab routes' page is padded clear of the floating nav; other routes are not", async () => {
+  describe("the live dot on Drops (F88): from the live list the app already holds, never read for it", () => {
+    const liveList = (...statuses: string[]) => ({
+      items: statuses.map((status, i) => ({
+        id: `d${i}`,
+        status,
+        startAt: "2026-11-28T17:00:00.000Z",
+        registrationOpensAt: "2026-11-27T00:00:00.000Z",
+        product: { name: "TV", image: "https://img.test/tv.png" },
+        entryFeeSantim: 1000,
+        registeredCount: 60,
+        isRegistered: false,
+        joinOpen: true,
+      })),
+      nextCursor: null,
+    });
+    const dot = () =>
+      within(nav()[0]!).getByRole("link", { name: "Drops" }).querySelector("[data-live-dot]");
+
+    it("no list cached: no dot; it follows the cached list (LIVE or PAUSED rows), with no request sent for it", async () => {
+      const { client, sent } = await open("/winners/");
+      await screen.findByText("the page");
+      expect(dot()).toBeNull();
+      // Home or Drops read the live list: a live drop in it.
+      act(() => client.setQueryData(queryKeys.drops("live"), liveList("LIVE")));
+      await waitFor(() => expect(dot()).not.toBeNull());
+      // The live store wrote the drop's end into its row (F75): it no longer counts.
+      act(() => client.setQueryData(queryKeys.drops("live"), liveList("AWARDED")));
+      await waitFor(() => expect(dot()).toBeNull());
+      // A paused drop is still in the live tab.
+      act(() => client.setQueryData(queryKeys.drops("live"), liveList("CLOSED", "PAUSED")));
+      await waitFor(() => expect(dot()).not.toBeNull());
+      act(() => client.setQueryData(queryKeys.drops("live"), liveList()));
+      await waitFor(() => expect(dot()).toBeNull());
+      // The list gone from the cache (its lifetime over): unknown, so no dot.
+      act(() => client.setQueryData(queryKeys.drops("live"), liveList("LIVE")));
+      await waitFor(() => expect(dot()).not.toBeNull());
+      act(() => client.removeQueries({ queryKey: queryKeys.drops("live") }));
+      await waitFor(() => expect(dot()).toBeNull());
+      // Only the upcoming list says nothing about live: the cache's notices run at once here (review Q2), so the
+      // check below comes after the shell has seen the change, not after a guessed wait.
+      notifyManager.setScheduler((run) => run());
+      try {
+        act(() => client.setQueryData(queryKeys.drops("upcoming"), liveList("LIVE")));
+      } finally {
+        notifyManager.setScheduler(defaultScheduler);
+      }
+      expect(dot()).toBeNull();
+      expect(sent.some((request) => request.path === "/drops")).toBe(false);
+    });
+
+    it("a guest on Home sees it too, from a list already cached at the first paint", async () => {
+      const { sent } = await open("/", {
+        bridge: createTelebirrBridge(undefined),
+        prepare: (client) => client.setQueryData(queryKeys.drops("live"), liveList("LIVE")),
+      });
+      await screen.findByText("the page");
+      expect(dot()).not.toBeNull();
+      expect(sent.some((request) => request.path === "/drops")).toBe(false);
+    });
+  });
+
+  it("the tab routes' page is padded clear of the bottom nav; other routes are not", async () => {
     const tabbed = await open("/winners/");
     expect(screen.getByText("the page").parentElement!.className).toContain(BOTTOM_NAV_SPACE);
     tabbed.view.unmount();

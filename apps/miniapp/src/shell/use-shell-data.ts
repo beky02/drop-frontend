@@ -8,9 +8,16 @@ import {
   readOnMountWhenMarked,
   walletQuery,
   type ApiClient,
+  type Schemas,
 } from "@drop/api";
-import { focusManager, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import {
+  focusManager,
+  notifyManager,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { api as appApi, session as appSession } from "../lib/api";
 import type { Session } from "../lib/session";
 import { useSettledSession } from "../lib/use-settled-session";
@@ -62,6 +69,37 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
     balanceSantim: wallet.data?.balanceSantim,
     unread: typeof unread === "number" ? unread : undefined,
   };
+}
+
+/** What the live dot reads of a cached list: its rows' status, as the contract types it. */
+type LiveList = { items?: readonly { status: Schemas["DropStatus"] }[] };
+
+/**
+ * Whether a live list (`GET /drops?status=live`, as cached) has a drop live now: LIVE or PAUSED, the live tab's two
+ * statuses. A row the live store marked ended (F75 writes an event's status into the cached rows) doesn't count.
+ */
+function hasLiveDrop(list: LiveList | undefined): boolean {
+  return list?.items?.some(({ status }) => status === "LIVE" || status === "PAUSED") ?? false;
+}
+
+/**
+ * The BottomNav's live dot (F88): whether the live list the app already holds says a drop is live. Read from the
+ * query cache, never fetched (no read, poll or socket for a dot: the owner's rules on API calls), and with no observer
+ * of its own, so it never gives the list another client's read (F83). No list cached (not read yet on this visit, or
+ * past its lifetime): `false`. Subscribed in batches, so a cache event during another component's render updates it
+ * after that render.
+ */
+export function useLiveDropKnown(): boolean {
+  const client = useQueryClient();
+  const subscribe = useCallback(
+    (onChange: () => void) => client.getQueryCache().subscribe(notifyManager.batchCalls(onChange)),
+    [client],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => hasLiveDrop(client.getQueryData<LiveList>(queryKeys.drops("live"))),
+    () => false,
+  );
 }
 
 /**

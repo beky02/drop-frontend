@@ -41,6 +41,8 @@
   --animate-banner-in: banner-in 220ms ease-out;
   /* The clock in the last 10 s (design-spec §3): 1 → 1.06 and back, each second. */
   --animate-clock-pulse: clock-pulse 1s ease-in-out infinite;
+  /* The BottomNav's live dot (F88, board D): opacity 1 → 0.25 and back, 1.2 s, as the hero's live dots. */
+  --animate-live-blink: live-blink 1.2s ease-in-out infinite;
 
   @keyframes sheet-in {
     from {
@@ -56,6 +58,11 @@
   @keyframes clock-pulse {
     50% {
       transform: scale(1.06);
+    }
+  }
+  @keyframes live-blink {
+    50% {
+      opacity: 0.25;
     }
   }
 }
