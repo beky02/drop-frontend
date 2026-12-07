@@ -22,7 +22,6 @@ const SOON = new Set<Schemas["DropStatus"]>(["SCHEDULED", "DRAFT"]);
 export const statusKind = (status: Schemas["DropStatus"]): StatusKind =>
   RUNNING.has(status) ? "live" : SOON.has(status) ? "upcoming" : "ended";
 
-
 /**
  * The drop's photos, big and as thumbnails: `images[]` (only https), the first big one at 720 px (`imageMedium`). Each
  * thumbnail is its photo at 160 px from `imagesSmall[i]` when that lists one per photo (B36 scope 11, 0.13.45), else the
