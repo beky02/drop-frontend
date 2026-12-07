@@ -94,6 +94,14 @@ DropDetail:
         stale). While `display.launchMode` is on, hide it below `minPlayersToShow`, like `registeredCount`.
 ```
 
+**Two more agreed points (drop-backend's PM, B36 spec, 7 Dec):**
+- **Spec order.** `specs` stays a key→value object, but the server keeps the admin's order and sends the keys in it. The
+  contract gains one sentence saying so. Today Postgres jsonb reorders the keys. The app renders `specs` in the order it
+  receives.
+- **No item icon enum.** A kit row's picture is the item's `imageSmall` photo, else the kit's category picture.
+- **Condition stays the enum.** The app's existing label is shown ("New"). The board's "sealed box" is sample prize
+  text, and belongs in the description if the admin wants to say it.
+
 There are no recent joiners' initials. They would come from other players' handles on a shared cached answer, and no
 opt-in covers them (B31's reasoning for the phone mask). The board's avatars are dropped.
 
