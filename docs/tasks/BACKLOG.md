@@ -484,6 +484,20 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
   - Found by F83 (reproduced on main in a scratch worktree).
 
+### From F88 (the flat bottom nav, merged 437d876c, 7 Dec 2026)
+- [ ] **Size headroom on `/drop` is 0.07 kB** (289.93 of 290): before the next shell or kit change, find room on the
+  shared chunks (Q5 below, or a `shadow-nav` token for the arbitrary shadow class).
+- [ ] Q5 (lane B's Home): the hero's `LiveDot` onto `motion-safe:animate-live-blink`, dropping loop.ts's `blink` loop
+  (its reason, "keyframes would load on every route", no longer holds), unless the dots need `useLoop`'s pauses. Likely
+  saves bytes on `/`.
+- [ ] The stale-dot edge (quality's note for live-clock): a card can hide as ended from its own drop read while its list
+  row still says LIVE, so the Drops dot stays until the list's next read. Count a row only when the drop's cached read
+  doesn't say it ended, if the bytes allow.
+- [ ] Winners has no `<main>` landmark (found while measuring its end; outside F88).
+- The current tab's label is 700, not the board's 800: spec-verifier S1 (design-spec §2 item 3), the owner's "Keep 700"
+  (7 Dec). Not a gap.
+- F88's review fixes (Q1–Q4 in f580e17b, S1) weren't re-reviewed (one pass), each proven red then green.
+
 ### From F87 (the sign-up card, merged 14945d5e, 6 Dec 2026)
 - [x] **The owner:** V3 headlines at weight 800 (the V3 boards, F85's hero, this card) vs design-spec §2 item 3's "800 only
   for clock digits and prize amounts" (F87 plan D11). **Decided (the owner, 7 Dec 2026): "Keep 800".** V3 headlines stay

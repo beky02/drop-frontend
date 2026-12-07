@@ -10,7 +10,7 @@ import { useSettledSession } from "../lib/use-settled-session";
 import { useDevicePrefs } from "../state/device-prefs";
 import { useToasts } from "../state/toasts";
 import { ShellLink } from "./shell-link";
-import { useShellAccount, type ShellDeps } from "./use-shell-data";
+import { useLiveDropKnown, useShellAccount, type ShellDeps } from "./use-shell-data";
 
 /** The four tab screens (05-design-system §3): the only routes with the AppHeader and the BottomNav. */
 const TABS: Readonly<Record<string, NavTab>> = {
@@ -41,12 +41,12 @@ export function useShellTitle(): boolean {
 }
 
 /**
- * The app shell (F24b, F21c's slot): on the four tab routes the AppHeader on top and the floating BottomNav at the
- * bottom, on the paper page, padded so nothing hides under the nav; on every other route nothing (each screen places
- * its own BackBar). The bell and the WalletChip only with a session (signed out: the wordmark or title alone). The toasts
- * on every route. One tree on every route (only the chrome and the classes change), so crossing between a tab and
- * another route doesn't remount the page or the toasts. Each chrome part sits in a `[data-shell]` box, which
- * `checkScreen()`'s best-practice axe pass reads on V1 routes too.
+ * The app shell (F24b, F21c's slot): on the four tab routes the AppHeader on top and the BottomNav stuck to the
+ * bottom (F88's Flat bar), on the paper page, padded so nothing hides under the nav; on every other route nothing
+ * (each screen places its own BackBar). The bell and the WalletChip only with a session (signed out: the wordmark or
+ * title alone). The toasts on every route. One tree on every route (only the chrome and the classes change), so
+ * crossing between a tab and another route doesn't remount the page or the toasts. Each chrome part sits in a
+ * `[data-shell]` box, which `checkScreen()`'s best-practice axe pass reads on V1 routes too.
  */
 export function AppShell({ children, ...deps }: { children: ReactNode } & ShellDeps) {
   const tab = tabFor(usePathname());
@@ -66,15 +66,24 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
         <div data-shell-page="" className={nav ? BOTTOM_NAV_SPACE : undefined}>
           {children}
         </div>
-        {nav ? (
-          <div data-shell="nav">
-            <BottomNav active={tab} Link={ShellLink} />
-          </div>
-        ) : null}
+        {nav ? <ShellNav tab={tab} /> : null}
       </div>
       <ShellToasts />
       <SignInHost />
     </ShellTitle.Provider>
+  );
+}
+
+/**
+ * The BottomNav (F88: board D, the Flat bar), with the live dot on Drops when the live list the app already holds has
+ * a drop live. Its own component, so the dot coming or going re-renders the nav alone, not the page.
+ */
+function ShellNav({ tab }: { tab: NavTab }) {
+  const live = useLiveDropKnown();
+  return (
+    <div data-shell="nav">
+      <BottomNav active={tab} live={live} Link={ShellLink} />
+    </div>
   );
 }
 
