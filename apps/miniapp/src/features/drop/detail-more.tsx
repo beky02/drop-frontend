@@ -285,7 +285,9 @@ export function HowToWin({ drop }: { drop: Drop }) {
   const [first, ...rest] = [...new Set(drop.ladderSantim)].slice(0, 3);
   const fees = [etb(first ?? 0), ...rest.map((fee) => digitsOf(etb(fee)))].join(t("listSep"));
   const steps = [
-    isFreeEntry(drop.entryFeeSantim) ? t("noteFree") : t("step1", { entry: etb(drop.entryFeeSantim) }),
+    isFreeEntry(drop.entryFeeSantim)
+      ? t("noteFree")
+      : t("step1", { entry: etb(drop.entryFeeSantim) }),
     t("step2", { fees }),
     t("step3"),
   ];
@@ -416,9 +418,7 @@ function ShareRow({ drop, link }: { drop: Drop; link: string }) {
     );
   };
   const circle = (fill: string, glyph: ReactNode) => (
-    <span className={`flex size-12 items-center justify-center rounded-pill ${fill}`}>
-      {glyph}
-    </span>
+    <span className={`flex size-12 items-center justify-center rounded-pill ${fill}`}>{glyph}</span>
   );
   return (
     <section
@@ -450,10 +450,7 @@ function ShareRow({ drop, link }: { drop: Drop; link: string }) {
           </a>
         ))}
         <button type="button" data-target="copy" onClick={() => void copy()} className={TARGET}>
-          {circle(
-            "bg-paper inset-shadow-ring-1",
-            <LinkIcon />,
-          )}
+          {circle("bg-paper inset-shadow-ring-1", <LinkIcon />)}
           {t("copyLink")}
         </button>
       </div>

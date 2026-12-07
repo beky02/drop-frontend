@@ -72,6 +72,15 @@ Each broken once, seen red, restored:
 - "the bar's seconds turn with the when card's boxes …": the bar's ticker 250 → 1000 ms (green at first with a start on a
   whole second; rewritten with a start half a second off, then red).
 - "Join live has no left side …": `joinLive` dropped from the no-left kinds.
+- After the review:
+  - "the bar's seconds turn with the when card's boxes …" (now with a 90 s pong offset and exact text on the chip, the
+    boxes and the bar): the values checked by hand (2:05:30.5 − 90 s − 2.2 s = 2:03:58.3, rounded up to 2:03:59).
+  - `detail-sheets-lazy.test.tsx` "ready once the chunk is in": `ready = true` → `false` (red); "never ready when the
+    chunk doesn't come": `ready` starting true (red).
+  - "only https photos: a drop whose small photo is http shows none": the Coming up next filter → `photo ?` (red).
+  - "today's support row when the chat link is https://chat.drop.test/help": the Telegram host check removed (red).
+  - "a free entry: joining is free, no Pay step": `isFreeEntry(…)` → `false` (red).
+  - "no About heading when nothing under it shows …": the early return removed (red).
 
 ## Screens
 360 × 800, `e2e/screenshots/` (not committed). Each MIX state has the first screen and the page's end (both through
@@ -85,9 +94,53 @@ Each broken once, seen red, restored:
 | Mix · business kit, upcoming (signed in) | first screen | `detail-mix-kit-am.png` | `detail-mix-kit-en.png` | yes; kit rows without note, value, picture (F90b) |
 | Mix · business kit, upcoming (signed in) | page end | `detail-mix-kit-end-am.png` | `detail-mix-kit-end-en.png` | yes |
 | Mix · business kit, upcoming (signed in) | whole page | `detail-mix-kit-full-am.png` | `detail-mix-kit-full-en.png` | yes; no Start your business (F90b) |
+| Mix · drop, signed out (review D2) | first screen, page end, whole page | `detail-mix-guest{,-end,-full}-am.png` | `detail-mix-guest{,-end,-full}-en.png` | yes; Log in or sign up on the bar, no balance line |
+| Mix · drop, upcoming (signed in) | photo 3 tapped (review D3) | `detail-mix-drop-photo3-am.png` | `detail-mix-drop-photo3-en.png` | yes; the third thumbnail ringed, "3/4" |
 | today's states in the MIX layout | enough, low, joined, live, live-joined, live-final, paused, ended, moved, moved-joined, loading, notfound, error, offline, prices, prices-error, free; join tick/pay/live/closed/ack/failed/free; joined sms-off/sms-on | `detail-*-am.png`, `join-*-am.png` | `detail-*-en.png`, `join-*-en.png` | layout per plan D2/D3 |
 
 ## Review findings
+Seven reviewers: spec-verifier (FAIL: S1), quality-reviewer (FAIL: Q1), design-match (FAIL: D1, D2), money-reviewer,
+live-clock-reviewer, security-reviewer, contract-keeper (PASS). Every MAJOR fixed; fixes not re-reviewed (house rule).
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| S1 | spec-verifier | MAJOR | The owner's placeholder support link (main 8ad462be, request 027) missing from the mock `/config`: no help card in mock mode | fixed in f3794ebb (`https://t.me/drop_support_placeholder`; help.test's default page now expects Chat with us) |
+| Q1 | quality-reviewer | MAJOR | A failed lazy chunk leaves the stage's Share (first load) opening nothing, for the rest of the visit | fixed in 79c6c2a3: Share and See prices show only once the sheets' chunk is in (`useSheetsReady`), one retry of the load; `detail-sheets-lazy.test.tsx` |
+| D1 | design-match (quality, sec notes) | MAJOR | Raw hex in components (#0B5C47, the help card's #EEF7FD / #3D5566, the brands' #2AABEE / #25D366 / #1877F2) | fixed in 0df03a16 + ae942cac: six tokens in `packages/ui` (tokens.css, `@theme inline`, tokens and contrast tests: text pairs at AA) |
+| D2 | design-match | MAJOR | No screen of the signed-out bar in the new layout | fixed in f3794ebb: `detail-mix-guest` (first screen, end, whole page) with checkScreen |
+| D3 | design-match | MINOR | No screen of a tapped thumbnail | fixed in f3794ebb: `detail-mix-drop-photo3` |
+| D4 | design-match | MINOR | Cost tiles' amounts not level when an Amharic label wraps | fixed in 79c6c2a3 (column, amount at the foot) |
+| D5 | design-match | MINOR | Coming up next writes Gregorian date/time where the board has a relative day and time on one line | follow-up |
+| D6 | design-match | MINOR | Today's live/paused/ended when card: no "Live clock" label; the ClockPanel draws a card in the card | follow-up |
+| D7 | design-match | MINOR | am players word: the board's "ተጫዋቾች" vs today's "ተሳታፊ" | follow-up: the native review picks one |
+| S2 | spec-verifier | MINOR | "About the prize" heading with nothing under it (kit, used, no warranty, no delivery) | fixed in 0df03a16 (+ test f3794ebb) |
+| S3 | spec-verifier | MINOR | How to win lists the first three *different* fees, not the first three | kept: the board writes "ETB 2, 3, 5" under "a little more each time", which repeats would contradict; recorded under Deviations; a flat or short ladder's wording is M2 |
+| S4 | spec-verifier | MINOR | Plan decisions that narrow the spec not under Deviations | fixed in this report (Deviations) |
+| S5, Q9 | spec-verifier, quality-reviewer | MINOR | `dropDetail.status` (and the already-unused `live`, `upcoming`) without a reader | fixed in f3794ebb (removed in en and am) |
+| S6 | spec-verifier | MINOR | README "planning"; `dropMore.noteFree` marked as the board's; am `codeCopied` not on the board | fixed: README in 39b27d0c, money-copy in d2ea6825; `codeCopied` am stays in the follow-ups for the native review |
+| Q2 | quality-reviewer | MINOR | The stage and the when card re-render 4×/s on `useNow()`; StartBoxes' memo never skips | follow-up (perf; integration first) |
+| Q3 | quality-reviewer | MINOR | The shown photo isn't reset when a re-read brings fewer photos ("3/2") | fixed in f3794ebb |
+| Q4 | quality-reviewer | MINOR | The code chip's copy fails silently; the share row's says so | follow-up (one copy helper for the page) |
+| Q5 | quality-reviewer | MINOR | Absence checks inside the lazy part pass if the chunk never mounts | partly: the new tests assert a lower block first; splitting the older ones is a follow-up |
+| Q6 | quality-reviewer | MINOR | The bar's clock matched by a regex on a fixed clock | fixed in f3794ebb (exact "5:14:30") |
+| Q7 | quality-reviewer | MINOR | The chunk preload copied into four test files | follow-up (`preloadDetailChunks()` in `src/test`) |
+| Q8 | quality-reviewer | MINOR | `features/drop` imports `features/home/lazy-part` | follow-up (move LazyPart to `src/components`) |
+| Q10 | quality-reviewer | MINOR | `entryFeeSantim === 0` beside `isFreeEntry`; the bar's upcoming SCHEDULED-only | fixed in 0df03a16 |
+| M1 | money-reviewer | MINOR | The share row's message says "ETB 0" on a free drop | rejected: the share row (and the stage's Share) shows only for a paid scheduled drop (`shareLinkFor`), so a free drop never sends it; the sheet's same line is unchanged from main |
+| M2 | money-reviewer | MINOR | "a little more each time: {fees}…" is untrue on a flat ladder, "…" on a short one | follow-up: the owner's wording for a flat or short ladder (money copy) |
+| M3 | money-reviewer | MINOR | money-copy rows for the removed/moved keys still "existing"; `kitTotal` missing | fixed in d2ea6825 |
+| M4 | money-reviewer | MINOR | covers.test's header sums wrong (138/148 → 128/138) | fixed in f3794ebb |
+| M5 | money-reviewer | MINOR | No test of How to win's free step | fixed in f3794ebb |
+| C1 | contract-keeper | MINOR | Any https `chatUrl` gets a Telegram card; the contract only says a URL | fixed in 0df03a16: the card only for `t.me` / `telegram.me`, otherwise today's support row (tested) |
+| C2, C3, C4 | contract-keeper | MINOR | Fixtures: product ids not UUIDs, a one-item KIT, a stale `maxSpendSantim` | fixed in f3794ebb |
+| SEC1 | security-reviewer | MINOR | No test of Coming up next's https filter (the server doesn't check `imageSmall`) | fixed in f3794ebb |
+| L1 | live-clock-reviewer | MINOR | The one-ticker test ran with offset 0: the chip and bar's use of the pong's offset untested | fixed in f3794ebb (90 s offset, exact text on all three) |
+| L2 | live-clock-reviewer | MINOR | Coming up next's date lines on the phone's clock, the when card's on the server's | follow-up |
+| L3 | live-clock-reviewer | MINOR | Before the pong, and for guests, the countdowns use the phone's clock (on main already) | follow-up: the PM's call (placeholder vs the phone's clock, recorded in CountdownBoxes' doc) |
+| L4 | live-clock-reviewer | MINOR | drop-detail's comment on the clocks out of date | fixed in 79c6c2a3 |
+
+Notes: the bar's "Starts in" replaces the amber balance on an upcoming low bar (plan D2, live-clock's note); every
+style prop renders after hydration, none in the exported HTML (security's check: 0 `style=` in out/).
 
 ## Gaps
 - **Smoke not run:** local drop-backend is not running (port 8000 refuses), and this task must not start it. The page
@@ -97,11 +150,25 @@ Each broken once, seen red, restored:
 - **Plan D2, Join live:** the bar has no left side on Join live (the plan had today's balance). In Amharic "Join live ·
   ETB 10" with the next fee under it takes 3 lines beside the balance (checkScreen); the when card holds the lobby's
   clock and the join sheet shows the balance before any payment.
+- **Plan D2, upcoming low:** the left side shows "Starts in" (the board's), not the amber balance; the join sheet shows the
+  balance and the top-up.
 - **The cost card is lazy** (with the lower blocks): it sits below the first screen at 360 × 800, behind the floating bar.
   It pops in with the chunk; if the chunk fails, the join sheet still shows the entry, the fees and the most it can cost.
-- **The sub line's colour** is the board's `#0B5C47` (4.56:1 on mint), set inline: no token has it.
+- **Share and See prices wait for their chunk** (review Q1): they show once the sheets' chunk is in, a moment after the
+  first screen; never a button that opens nothing.
+- **The board's colours as tokens:** six new tokens in `packages/ui` (`mint-ink`, `telegram`, `telegram-soft`,
+  `telegram-ink`, `whatsapp`, `facebook`); the brand circles behind a white glyph are under 3:1 (Telegram 2.57,
+  WhatsApp 1.98) as the brands draw them: the glyph is decorative, the name is written under each.
 - **The code chip** is named "Code DR-… Copy drop code" (visible text first, axe label-content-name-mismatch), not
   "Copy drop code DR-…".
+- **Plan D1:** no balance line when the balance covers the entry but no bid (N = 0): "covers the entry + 0 bids" is not
+  a line the board draws. The owner may want one (asks).
+- **Plan D4:** USED and REFURBISHED condition cards hidden until the owner gives their words.
+- **Plan D5:** without a Telegram `chatUrl`, today's support row (Problem with this drop?) stays in place of the help card.
+- **Plan D8:** no category picture on the glow when a drop has no photo (the stage keeps today's empty stage).
+- **Plan D10 / review S3:** How to win lists the ladder's first three *different* fees ("ETB 2, 3, 5" on the board),
+  so a repeated fee isn't listed twice under "a little more each time".
+- **Help card for Telegram only** (review C1): an https `chatUrl` on another host gets today's support row.
 
 ## Contract requests
 - [027, rich prize content](../../contract-requests/027-rich-prize-content.md): accepted by drop-backend (B36, 0.13.45).
@@ -112,5 +179,14 @@ Each broken once, seen red, restored:
 - F90b after B36 and the 0.13.45 sync: the hidden blocks.
 - Copy for USED and REFURBISHED (the owner).
 - `dropDetail.codeCopied` am ("ኮዱ ተቀድቷል") derived from `detail.copied`, for the native review.
-- The code chip's copy says nothing where the clipboard API is missing (old WebView); the share row's copy has the same
-  shape.
+- The code chip's copy fails silently (missing clipboard API or a refusal) where the share row's says so: one copy helper
+  for the page (review Q4).
+- Coming up next's date line as the board writes it (relative day and time, one line) and on the server's clock (D5, L2).
+- Today's live/paused/ended when card: the "Live clock" label and a flat ClockPanel inside the card (D6).
+- The am players word, "ተጫዋቾች" (board) or "ተሳታፊ" (today), for the native review (D7).
+- The owner's wording for How to win on a flat or short ladder (M2).
+- The countdowns before the first pong and for guests: placeholder or the phone's clock, the PM's call (L3, on main too).
+- The stage and the when card on `useNowSelect` so only the clocks re-render on the 250 ms tick (Q2).
+- Tests: `preloadDetailChunks()` in `src/test` (Q7); a lower block asserted before each absence check (Q5); LazyPart to
+  `src/components` (Q8).
+- The placeholder support link (`https://t.me/drop_support_placeholder`) to swap before real users (BACKLOG, main).
