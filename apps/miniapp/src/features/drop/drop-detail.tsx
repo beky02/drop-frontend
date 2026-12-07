@@ -40,7 +40,7 @@ import { markPayTap } from "../join/pay-tap";
 import { useJoined, withJoinedDrop } from "../drops/use-joined";
 import { isEndedStatus } from "../drops/ended-statuses";
 import { shareLinkFor } from "../share/share-link";
-import { LazyPricesSheet, LazyShareSheet } from "./detail-sheets-lazy";
+import { LazyPricesSheet, LazyShareSheet, useSheetsReady } from "./detail-sheets-lazy";
 import { detailBar } from "./cta";
 import {
   closedAnswer,
@@ -176,8 +176,8 @@ function Detail({
   // A drop in a final status has nothing left to follow: no socket, no ticket (F57, the audit's finding 4).
   const follows = signedIn && (running || drop.status === "SCHEDULED");
   const live = useLiveDrop(follows ? drop.id : null, { lifecycleOnly: !running });
-  // The bar and the dates switch on the second (the clocks in the stage read their own 250 ms tick, review L3); the
-  // server's now via core-ts (rule 4). Before the first pong (or signed out: no socket) the phone's clock.
+  // The bar's state and the dates switch on the 1 s tick; the countdowns (the chip, the boxes, the bar's) read the
+  // shared 250 ms ticker (review L3, L4). The server's now via core-ts (rule 4). Before the first pong (or signed out: no socket) the phone's clock.
   const clientNow = useNow(1000);
   const serverNow =
     clientNow === null
@@ -437,6 +437,7 @@ function Detail({
   // Stable for the lazy lower blocks (memo): the page re-renders on its 1 s tick, they have nothing on the clock.
   // An open only pushes the sheet's entry (setSheet's open path).
   const openPrices = useCallback(() => pushSheet("prices"), []);
+  const sheetsReady = useSheetsReady();
   const navigate = useCallback((href: `/${string}`) => router.push(href), [router]);
 
   return (
@@ -444,7 +445,7 @@ function Detail({
       <DetailStage
         drop={drop}
         serverOffsetMs={live.serverOffsetMs}
-        onShare={shareLink ? () => setSheet("share") : null}
+        onShare={shareLink && sheetsReady ? () => setSheet("share") : null}
       />
       <main className="flex flex-col px-s-7">
         <DetailHead drop={drop} />
@@ -454,7 +455,7 @@ function Detail({
           api={api}
           // The balance line (plan D1): signed in, not joined and the join open (the bar offers Join).
           balanceSantim={bar.kind === "join" ? balance : null}
-          onPrices={openPrices}
+          onPrices={sheetsReady ? openPrices : null}
           shareLink={shareLink}
           chatUrl={config.fromServer ? chatHref(config.support.chatUrl) : null}
           navigate={navigate}

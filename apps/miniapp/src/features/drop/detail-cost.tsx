@@ -16,7 +16,10 @@ const TickIcon = /*#__PURE__*/ lineIcon("TickIcon", <path d="M5 12l5 5 9-10" />)
 function Tile({ label, value, max = false }: { label: string; value: string; max?: boolean }) {
   const small = useSmall();
   return (
-    <div className={`rounded-box px-s-3 py-s-4 ${max ? "bg-green-tint" : "bg-paper"}`}>
+    // A column with the amount at the foot: an Amharic label on two lines keeps the three amounts level (review D4).
+    <div
+      className={`flex flex-col justify-between rounded-box px-s-3 py-s-4 ${max ? "bg-green-tint" : "bg-paper"}`}
+    >
       <p className={`font-semibold ${max ? "text-green-text" : "text-text-3"} ${small}`}>{label}</p>
       <b
         className={`mt-0.5 block font-extrabold whitespace-nowrap tabular-nums ${max ? "text-green-text" : ""}`}
@@ -36,7 +39,8 @@ export function CostCard({
   drop: Schemas["DropDetail"];
   /** The wallet's balance when the bar offers Join (plan D1), else null: no balance line. */
   balanceSantim: number | null;
-  onPrices: () => void;
+  /** Opens C1b; null until the sheets' chunk is in (no button that does nothing). */
+  onPrices: (() => void) | null;
 }) {
   const t = useT("dropMore");
   const dd = useT("dropDetail");
@@ -76,13 +80,15 @@ export function CostCard({
           {t("covers", { balance: etb(balance.santim), bids: balance.bids })}
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={onPrices}
-        className="mt-s-2 min-h-12 text-caption font-bold text-link focus-ring"
-      >
-        {t("seePrices")} ›
-      </button>
+      {onPrices ? (
+        <button
+          type="button"
+          onClick={onPrices}
+          className="mt-s-2 min-h-12 text-caption font-bold text-link focus-ring"
+        >
+          {t("seePrices")} ›
+        </button>
+      ) : null}
     </section>
   );
 }
