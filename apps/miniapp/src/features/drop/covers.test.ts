@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bidsCovered } from "./covers";
 
-// The default drop: ETB 10 entry, ladder 2, 3, 5, 8, 12, 15, 18, 25, 40 (ETB 138 of bids, max spend 148)… in santim.
+// A drop of ETB 10 entry, ladder 2, 3, 5, 8, 12, 15, 18, 25, 40 (ETB 128 of bids, max spend 138), in santim.
 const ladderSantim = [200, 300, 500, 800, 1200, 1500, 1800, 2500, 4000];
 const drop = { entryFeeSantim: 1000, ladderSantim };
 

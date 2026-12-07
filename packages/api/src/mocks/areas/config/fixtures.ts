@@ -47,7 +47,12 @@ export const defaultConfig = (): S["Config"] => ({
   claimName: { minLength: 3, maxLength: 60, pattern: CLAIM_NAME_PATTERN },
   bid: { decisionCeilingMs: 3000 },
   live: { minPingIntervalMs: 2000 },
-  support: { phone: "+251 11 000 0000", callsFrom: "+251 11 000 0001", chatUrl: null },
+  // The owner, 7 Dec 2026 (request 027, F90): "use dummy support telegram link for now", to swap before real users.
+  support: {
+    phone: "+251 11 000 0000",
+    callsFrom: "+251 11 000 0001",
+    chatUrl: "https://t.me/drop_support_placeholder",
+  },
   links: { webHost: "drop.test", shareHost: "drop.test" },
   defaultDrop: {
     entryFeeSantim: ETB(10),

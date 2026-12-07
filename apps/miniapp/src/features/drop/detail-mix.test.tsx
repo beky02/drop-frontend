@@ -104,7 +104,7 @@ const another = (mock: Mock, id: string, name: string, hoursAway: number) => {
     id,
     code: `DR-${id.slice(-5).toUpperCase()}`,
     startAt: new Date(Date.now() + hoursAway * 3_600_000).toISOString(),
-    product: { ...structuredClone(tv.product), id: `${id}-p`, name },
+    product: { ...structuredClone(tv.product), id: id.replace(/^b/, "c"), name },
   } satisfies Schemas["DropDetail"];
 };
 
@@ -236,7 +236,7 @@ describe("About the prize", () => {
     await open(lgTv, (mock) => {
       const product = mock.db.drops[lgTv]!.product;
       product.condition = "USED";
-      product.warranty = null;
+      delete product.warranty;
       product.deliveryTerms = "  ";
     });
     const about = within(screen.getByTestId("about"));
@@ -252,6 +252,7 @@ describe("How to win", () => {
       const tv = mock.db.drops[lgTv]!;
       tv.entryFeeSantim = 2500;
       tv.ladderSantim = [400, 400, 600, 900, 1200];
+      tv.maxSpendSantim = 2500 + 3500; // the contract's entry + sum(ladder)
     });
     const how = within(screen.getByTestId("how-to-win"));
     expect(
@@ -259,6 +260,31 @@ describe("How to win", () => {
     ).toBeInTheDocument();
     expect(how.getByText(/Bids cost a little more each time: ETB 4, 6, 9…$/)).toBeInTheDocument();
     expect(how.getByRole("link", { name: /practice round/ })).toHaveAttribute("href", "/practice/");
+  });
+});
+
+describe("How to win, free and About, empty", () => {
+  it("a free entry: joining is free, no Pay step", async () => {
+    await open(lgTv, (mock) => {
+      const tv = mock.db.drops[lgTv]!;
+      tv.entryFeeSantim = 0;
+      tv.maxSpendSantim = tv.ladderSantim.reduce((sum, fee) => sum + fee, 0);
+    });
+    const how = within(screen.getByTestId("how-to-win"));
+    expect(how.getByText(dropMoreCopy.en.noteFree)).toBeInTheDocument();
+    expect(how.queryByText(/^Pay ETB/)).toBeNull();
+  });
+
+  it("no About heading when nothing under it shows (a kit, used, no warranty, no delivery words)", async () => {
+    await open(lgTv, (mock) => {
+      asKit(mock);
+      const product = mock.db.drops[lgTv]!.product;
+      product.condition = "USED";
+      delete product.warranty;
+      delete product.deliveryTerms;
+    });
+    expect(screen.getByTestId("how-to-win")).toBeInTheDocument(); // the lower blocks are in
+    expect(screen.queryByTestId("about")).toBeNull();
   });
 });
 
@@ -275,6 +301,17 @@ describe("Coming up next (plan D7)", () => {
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute("href", `/drop/?code=${dropCode(lgTv)}`);
     expect(next.getByRole("link", { name: /See all/ })).toHaveAttribute("href", "/drops/");
+  });
+
+  it("only https photos: a drop whose small photo is http shows none", async () => {
+    await open(galaxy, (mock) => {
+      another(mock, "b0000000-0000-4000-8000-0000000c0001", "Juice bar kit", 30);
+      mock.db.drops["b0000000-0000-4000-8000-0000000c0001"]!.product.imageSmall =
+        "http://cdn.drop.test/products/juice-small.png";
+    });
+    const next = screen.getByTestId("next");
+    expect(within(next).getByText("Juice bar kit")).toBeInTheDocument();
+    expect(next.querySelectorAll("img")).toHaveLength(1); // the TV's, not the juice bar's
   });
 
   it("never this drop, and no block when nothing else is coming", async () => {
@@ -304,7 +341,7 @@ describe("share and help", () => {
     expect(card).toHaveTextContent(`Send us the code ${dropCode(lgTv)}`);
   });
 
-  it.each([null, "http://t.me/drop_support", "javascript:alert(1)"])(
+  it.each([null, "http://t.me/drop_support", "javascript:alert(1)", "https://chat.drop.test/help"])(
     "today's support row when the chat link is %s",
     async (chatUrl) => {
       await open(lgTv, (mock) => {
@@ -337,22 +374,29 @@ describe("the bar (plan D2)", () => {
     expect(join).toHaveTextContent("then bids from ETB 2");
     const bar = document.querySelector("[data-sticky-action-bar]")!;
     expect(within(bar as HTMLElement).getByText("Starts in")).toBeInTheDocument();
-    expect(bar.querySelector("[data-left]")).toHaveTextContent(/5:14:\d\d/);
+    expect(bar.querySelector("[data-left]")!.textContent).toBe("Starts in5:14:30"); // the fixture's 5:14:30, 0.6 s on, rounded up
   });
 
   it("the bar's seconds turn with the when card's boxes: one ticker, one clock (core-ts, the pong's offset)", async () => {
+    fake = createFakeLive({ serverOffsetMs: 90_000 }); // the server is 90 s ahead of the phone
     // Half a second off a whole one: the clocks turn at …500 ms, where a 1 s ticker would still show the last second.
-    const startMs = Date.now() + 5 * 3_600_000 + 14 * 60_000 + 30_500;
+    const startMs = Date.now() + 2 * 3_600_000 + 5 * 60_000 + 30_500;
     await open(lgTv, (mock) => {
       mock.db.drops[lgTv]!.startAt = new Date(startMs).toISOString();
     });
     const bar = () => document.querySelector("[data-left]")!.textContent!;
     const boxes = () => screen.getByRole("timer").getAttribute("aria-label")!;
+    const chip = () => screen.getByTestId("chip").textContent!;
     for (const step of [250, 250, 250, 250, 600]) {
       await run(step);
       const seconds = /:(\d\d)$/.exec(bar().replace(/^\D+/, ""))![1];
       expect(boxes()).toMatch(new RegExp(` ${Number(seconds)} sec$`));
     }
+    // 2:05:30.5 on the phone's clock, less the 90 s offset, less the 2.2 s run = 2:03:58.3, rounded up: all three on
+    // the server's clock (the phone's would read 2:05:29).
+    expect(bar()).toBe("Starts in2:03:59");
+    expect(boxes()).toBe("2 hrs 3 min 59 sec");
+    expect(chip()).toBe("2h 3m");
   });
 
   it("Join live has no left side: the when card has the clock, the sheet the balance", async () => {

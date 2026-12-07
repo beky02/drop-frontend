@@ -6,19 +6,22 @@ import { checkScreen, screenshotsDir } from "./check-screen";
 import { codeOf } from "./codes";
 import { screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
+import { bridgeIs } from "./auth";
 import { holdRequests } from "./welcome";
 
 // F90: the owner's MIX boards, "Mix · drop, upcoming (signed in)" and "Mix · business kit, upcoming (signed in)", at
 // 360×800 in en and am: the first screen (checkScreen), the page's end scrolled into view (checkScreen), and the whole page
 // (a full-page picture for the report). Selam_42 with the sample wallet (ETB 85), four photos on the TV, the support
 // chat's link from /config, and two more drops coming up. The kit is the TV drop made a kit of 2 + 2 + 4 items worth
-// ETB 230,000 (the board's), its rows only as 0.13.44 has them (F90b brings the rest).
-const STATES = ["drop", "kit"] as const;
+// ETB 230,000 (the board's), its rows only as 0.13.44 has them (F90b brings the rest). The guest is the TV drop signed
+// out: Log in or sign up on the bar, no balance line (review D2). On the drop, photo 3 tapped (review D3).
+const STATES = ["drop", "kit", "guest"] as const;
 type MixState = (typeof STATES)[number];
 const { lgTv } = FIXTURE_IDS;
 
 async function reachMix(page: Page, locale: Locale, state: MixState) {
   await presetLocale(page, locale);
+  if (state === "guest") await bridgeIs(page, "outside"); // signed out, as a phase-1 build starts outside telebirr
   // Everything held until the mock's db is set up, /config included (its chat link).
   const held = await holdRequests(page, "");
   await page.goto(`/drop/?code=${codeOf(lgTv)}`);
@@ -46,7 +49,7 @@ async function reachMix(page: Page, locale: Locale, state: MixState) {
           registrationClosesAt: startAt,
           product: {
             ...structuredClone(tv.product),
-            id: `${other}-p`,
+            id: other.replace(/^.{8}/, "c0000000"),
             name: name!,
             category: category as "GAMING",
             referencePriceSantim: i === 0 ? 23_000_000 : 12_000_000,
@@ -55,11 +58,14 @@ async function reachMix(page: Page, locale: Locale, state: MixState) {
             imageSmall: photo(`${slug}-small`),
             imageMedium: photo(`${slug}-medium`),
             kind: "KIT",
-            items: [{ qty: 2, name: "Smart TV" }],
+            items: [
+              { qty: 2, name: "Smart TV" },
+              { qty: 1, name: "Sound bar" },
+            ],
           },
         };
       });
-      if (state === "drop") {
+      if (state !== "kit") {
         tv.product.images = [
           photo("lg-55-tv"),
           photo("lg-55-tv-side"),
@@ -96,6 +102,11 @@ async function reachMix(page: Page, locale: Locale, state: MixState) {
   await expect(page.getByTestId("next")).toBeAttached();
   await expect(page.getByTestId("help-card")).toBeAttached();
   if (state === "kit") await expect(page.getByTestId("kit")).toBeAttached();
+  if (state === "guest") {
+    await expect(page.getByRole("button", { name: copy.dropDetail.signIn })).toBeVisible();
+    await expect(page.getByTestId("covers")).toHaveCount(0);
+    return;
+  }
   await expect(page.getByTestId("covers")).toContainText("ETB 85");
   await expect(
     page.getByRole("button", { name: copy.dropDetail.join.replace("{entry}", "ETB 10") }),
@@ -125,6 +136,15 @@ for (const locale of LOCALES) {
           fullPage: true,
           animations: "disabled",
         });
+        if (state !== "drop") return;
+        const copy = MESSAGES[locale].dropDetail;
+        const third = page
+          .getByRole("group", { name: copy.photos })
+          .getByRole("button", { name: copy.photoN.replace("{n}", "3") });
+        await third.click();
+        await expect(third).toHaveAttribute("aria-pressed", "true");
+        await photosLoaded(page);
+        await checkScreen(page, testInfo, { name: "detail-mix-drop-photo3", locale });
       });
     }
   });

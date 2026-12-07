@@ -120,7 +120,8 @@ export function DetailStage({
           clientNowMs,
           serverOffsetMs: serverOffsetMs ?? 0,
         });
-  const photo = big[shown] ?? big[0] ?? null; // a re-read with fewer photos falls back to the first
+  const index = shown < big.length ? shown : 0; // a re-read with fewer photos falls back to the first (review Q3)
+  const photo = big[index] ?? null;
 
   return (
     <>
@@ -131,7 +132,7 @@ export function DetailStage({
           <Photo
             src={photo}
             alt=""
-            fetchPriority={shown === 0 ? "high" : undefined}
+            fetchPriority={index === 0 ? "high" : undefined}
             decoding="async"
             referrerPolicy="no-referrer"
             className="absolute size-full object-contain"
@@ -187,7 +188,7 @@ export function DetailStage({
             className="absolute inline-flex h-6 items-center rounded-pill px-s-3 text-micro font-bold text-white"
             style={COUNT}
           >
-            {shown + 1}/{big.length}
+            {index + 1}/{big.length}
           </span>
         ) : null}
       </div>
@@ -198,12 +199,12 @@ export function DetailStage({
               key={`${i}-${url}`}
               type="button"
               aria-label={t("photoN", { n: i + 1 })}
-              aria-pressed={i === shown}
+              aria-pressed={i === index}
               onClick={() => setShown(i)}
               className="relative size-14 shrink-0 overflow-hidden rounded-box bg-stage focus-ring"
               style={{
                 boxShadow:
-                  i === shown ? "0 0 0 2px var(--c-indigo)" : "inset 0 0 0 1px var(--c-line)",
+                  i === index ? "0 0 0 2px var(--c-indigo)" : "inset 0 0 0 1px var(--c-line)",
               }}
             >
               <Photo
