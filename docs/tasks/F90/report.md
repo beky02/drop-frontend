@@ -61,7 +61,7 @@ chunk → 289.44; the bar's countdown on the shared ticker and the memo → 289.
 | 2 coming up next | PASS | "the list's other scheduled drops, two at most …", "never this drop, and no block when nothing else is coming" |
 | 2 help card | PASS | "the support chat's card with an https link …", "today's support row when the chat link is null / http / javascript:" |
 | 3 today's states | PASS | `drop-detail.test.tsx` 65/65 (selectors moved: the lobby clock in the when card, the start chip for UPCOMING), `detail-sheet-back.test.tsx`, `share.test.tsx`, `e2e/detail.spec.ts`, `back.spec.ts`, `share.spec.ts` green |
-| 4 /drop under 290 kB | PASS | `pnpm size`: 289.62 after the review fixes (289.49 at review; main 289.95); no limit raised. The owner, 7 Dec mid-task: "do not worry about the under 290 KB for now" |
+| 4 /drop under 290 kB | PASS | `pnpm size`: 289.62 after the review fixes (289.49 at review; main 289.95); no limit raised. The owner, 7 Dec mid-task: "do not worry about the under 290 KB for now"; the gate is 300 KB per route since main d190bce5 (the PM), so the spec's 290 is superseded |
 | 5 `pnpm verify` | PASS | the final run at `8d01c54e` (Automated gate); the smoke's detail and join steps not run (local drop-backend down, Gaps) |
 
 ## Tests proven
