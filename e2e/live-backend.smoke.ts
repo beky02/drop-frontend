@@ -664,7 +664,9 @@ async function firstDropWith(
     ids.push(...((await listed.json()) as { items: { id: string }[] }).items.map(({ id }) => id));
   }
   for (const id of ids.slice(0, 30)) {
-    const drop = (await (await request.get(`${API}/drops/${id}`)).json()) as Schemas["DropDetail"];
+    const read = await request.get(`${API}/drops/${id}`);
+    expect(read.status(), `GET /drops/${id}`).toBe(200); // a 429 or 404 says so (review Q5)
+    const drop = (await read.json()) as Schemas["DropDetail"];
     if (has(drop.product)) return drop;
   }
   return null;

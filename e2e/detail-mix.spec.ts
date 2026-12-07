@@ -65,6 +65,12 @@ async function reachMix(page: Page, locale: Locale, state: MixState) {
               { qty: 2, name: "Smart TV" },
               { qty: 1, name: "Sound bar" },
             ],
+            // The contract's rules for a kit (review C1): one small photo per photo, no highlights; no prize text.
+            imagesSmall: [photo(`${slug}-small`)],
+            description: null,
+            keyFacts: [],
+            highlights: [],
+            businessIdeas: [],
           },
         };
       });
@@ -92,7 +98,7 @@ async function reachMix(page: Page, locale: Locale, state: MixState) {
               name: '43" Smart TV',
               note: "Full HD, HDMI, wall mount included",
               valueSantim: 7600000,
-              imageSmall: null,
+              imageSmall: photo("smart-tv-43-small"), // a row's own picture (review S3); the others the category's
             },
             {
               qty: 2,
@@ -142,6 +148,16 @@ async function reachMix(page: Page, locale: Locale, state: MixState) {
     await expect(page.getByTestId("kit")).toBeAttached();
     await expect(page.getByTestId("kit")).toContainText("Disc edition, 1 TB");
     await expect(page.getByTestId("kit")).toContainText("ETB 136,000");
+    // The first row's own picture, loaded (the mock worker serves it); the others the category's.
+    await expect(page.getByTestId("kit").locator("li img")).toHaveCount(1);
+    await expect
+      .poll(() =>
+        page
+          .getByTestId("kit")
+          .locator("li img")
+          .evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBeGreaterThan(0);
     await expect(page.getByTestId("business").getByRole("listitem")).toHaveCount(3);
     await expect(page.getByTestId("highlights")).toHaveCount(0);
   } else {

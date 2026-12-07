@@ -12,7 +12,7 @@ import { useNow } from "@drop/ui";
 import { Photo, StatusPill, type StatusKind } from "@drop/ui/kit";
 import { useState, type CSSProperties } from "react";
 import { BackLink } from "../../lib/back";
-import { prizeContent } from "./content";
+import { https, prizeContent } from "./content";
 import { chipWords, type CountdownWords } from "./countdown-words";
 import { ArrowLeftIcon, ShareNodesIcon, StopwatchIcon } from "./detail-icons";
 
@@ -22,7 +22,6 @@ const SOON = new Set<Schemas["DropStatus"]>(["SCHEDULED", "DRAFT"]);
 export const statusKind = (status: Schemas["DropStatus"]): StatusKind =>
   RUNNING.has(status) ? "live" : SOON.has(status) ? "upcoming" : "ended";
 
-const https = (url: string | null | undefined) => (url?.startsWith("https://") ? url : null);
 
 /**
  * The drop's photos, big and as thumbnails: `images[]` (only https), the first big one at 720 px (`imageMedium`). Each

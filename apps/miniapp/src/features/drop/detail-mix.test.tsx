@@ -565,6 +565,8 @@ describe("the prize content: the business kit (B36, 0.13.45)", () => {
       "4 × DualSense controllerWireless, rechargeableETB 18,000",
     ]);
     expect(screen.queryByText("ETB 272,000")).toBeNull(); // never value × qty
+    // The fixture keeps the contract's rule (the rows add up to the worth; the server enforces it), so the server's
+    // Total value below is the rows' sum without the page adding anything.
     const product = mock.db.drops[lgTv]!.product;
     const sum = product.items.reduce((total, item) => total + (item.valueSantim ?? 0), 0);
     expect(sum).toBe(product.referencePriceSantim);
@@ -590,6 +592,13 @@ describe("the prize content: the business kit (B36, 0.13.45)", () => {
       "Charge per hour or per match.",
       "Everything arrives together, in one delivery.",
     ]);
+  });
+
+  it("in Amharic: the board's title, a row's value written as in English", async () => {
+    await open(lgTv, asGameZone, { locale: "am" });
+    expect(within(screen.getByTestId("business")).getByText("ሥራዎን ይጀምሩ")).toBeInTheDocument();
+    const rows = within(screen.getByTestId("kit")).getAllByRole("listitem");
+    expect(rows[1]).toHaveTextContent(/ETB 136,000$/); // the row total, as in English
   });
 
   it("no ideas, no card; a product never shows one", async () => {
@@ -639,6 +648,34 @@ describe("the prize content: the when card and the photos (B36, 0.13.45)", () =>
       mock.db.config.display = { launchMode: true, minPlayersToShow: 2140 };
     });
     expect(screen.getByTestId("joined")).toHaveTextContent("318 joined in the last hour");
+  });
+
+  // Review Q1: the page's wiring is the guard: a /config that fails, or an older server's answer without `display`, is
+  // launch mode on with 50 (the contract's rule), never the fallback's launch mode off.
+  const small = (mock: Mock) => {
+    mock.db.drops[lgTv]!.registeredCount = 3;
+  };
+
+  it("a small drop while /config fails: launch mode on with 50, no line", async () => {
+    await open(lgTv, (mock) => {
+      small(mock);
+      Object.defineProperty(mock.db, "config", {
+        get: () => {
+          throw new Error("config down");
+        },
+      });
+    });
+    expect(screen.getByTestId("when")).toHaveTextContent("3");
+    expect(screen.queryByText(joinedText)).toBeNull();
+  });
+
+  it("a small drop on a server whose /config has no display yet: no line", async () => {
+    await open(lgTv, (mock) => {
+      small(mock);
+      delete (mock.db.config as Partial<typeof mock.db.config>).display;
+    });
+    expect(screen.getByTestId("when")).toHaveTextContent("3");
+    expect(screen.queryByText(joinedText)).toBeNull();
   });
 
   it("never on a live drop (its card has the lobby's clock)", async () => {

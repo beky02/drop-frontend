@@ -9,7 +9,8 @@ type Product = Schemas["Product"];
 /** A 0.13.44 answer lacks these: each may be absent (or null) until staging answers 0.13.45. */
 type Maybe<T> = { [K in keyof T]?: T[K] | null };
 
-const https = (url: string | null | undefined) => (url?.startsWith("https://") ? url : null);
+/** An https picture, else none (contract: an https host; the page never shows another scheme). */
+export const https = (url: string | null | undefined) => (url?.startsWith("https://") ? url : null);
 const text = (value: string | null | undefined) => (value?.trim() ? value : null);
 
 export interface PrizeContent {
