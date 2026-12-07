@@ -85,10 +85,16 @@ export function isApiRequest(url: string, baseUrl: string): boolean {
 export function placeholderImageResponse(url: string, db: MockDb): Response | null {
   const product = Object.values(db.drops)
     .map((drop) => drop.product)
-    // Every photo the API sends for a product: `image`, `images`, and the card and row sizes (B19, F25's fixtures).
+    // Every photo the API sends for a product: `image`, `images`, and the card and row sizes (B19, F25's fixtures);
+    // B36 (0.13.45, F90b): every photo's thumbnail (`imagesSmall`) and a kit row's own picture.
     .find(
       (p) =>
-        p.image === url || p.images.includes(url) || p.imageSmall === url || p.imageMedium === url,
+        p.image === url ||
+        p.images.includes(url) ||
+        p.imageSmall === url ||
+        p.imageMedium === url ||
+        (p.imagesSmall ?? []).includes(url) ||
+        p.items.some((item) => item.imageSmall === url),
     );
   if (!product) return null;
   return new HttpResponse(placeholderImageSvg(product.name), {

@@ -1,10 +1,10 @@
 "use client";
 
 // The MIX page below the first screen (F90; the board's lines 92–177), in its own chunk (detail-more-lazy.tsx) so the
-// route's first load carries only what shows first: the kit's items, About the prize, How to win, Fair play, Share,
-// Coming up next and help. Every number and every prize word is the API's. What contract 0.13.44 has no data for is left
-// out until F90b (request 027): the description, the key facts, the highlights, each kit row's note, value and picture,
-// and Start your business. Text from the API is shown as text.
+// route's first load carries only what shows first: the kit's items and Start your business, About the prize (its
+// description, key facts, highlights, specifications, condition, warranty and delivery), How to win, Fair play, Share,
+// Coming up next and help. Every number and every prize word is the API's (F90b: 0.13.45's prize content, B36, read as
+// possibly absent through content.ts). Text from the API is shown as text, never HTML.
 import { dropsQuery, type ApiClient, type Schemas } from "@drop/api";
 import { WithMessages, useDateLine, useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { messages as dropMore } from "@drop/i18n/messages/dropMore";
@@ -18,6 +18,7 @@ import { dropHref, helpHref } from "../../lib/links";
 import { useToasts } from "../../state/toasts";
 import { isFreeEntry } from "../join/entry-label";
 import { copyDropLink, shareTargets } from "../share/share-link";
+import { kitRow, prizeContent } from "./content";
 import { CostCard } from "./detail-cost";
 import { CARD, digitsOf, useSmall } from "./detail-facts";
 
@@ -48,7 +49,7 @@ const LinkIcon = /*#__PURE__*/ lineIcon(
   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
 );
 
-/** A kit row's picture: the kit's category (no item pictures in 0.13.44; F90b brings `imageSmall`). */
+/** A kit row's picture when the item has no photo of its own (`imageSmall`, 0.13.45): the kit's category. */
 const CATEGORY_ICON: Partial<Record<Schemas["ProductCategory"], ReturnType<typeof lineIcon>>> = {
   TV: lineIcon("TvIcon", <path d="M3 5h18v11H3zM9 20h6M12 16v4" />),
   PHONE: lineIcon(
@@ -77,6 +78,15 @@ const CATEGORY_ICON: Partial<Record<Schemas["ProductCategory"], ReturnType<typeo
     <path d="M19 3L5 17l-1 4 4-1L22 6zM16 6l2 2M3 12c3-1 5 1 6 3" />,
   ),
 };
+const RocketIcon = /*#__PURE__*/ lineIcon(
+  "RocketIcon",
+  <>
+    <path d="M5 15c-1.5 1-2 4-2 4s3-.5 4-2" />
+    <path d="M9 15l-3-3 6-7c2-2 5-2.5 7-2.5 0 2-.5 5-2.5 7l-7 6z" />
+    <circle cx="15" cy="9" r="1.5" />
+  </>,
+);
+const TickIcon = /*#__PURE__*/ lineIcon("TickIcon", <path d="M5 12l5 5 9-10" />);
 const GiftIcon = /*#__PURE__*/ lineIcon(
   "GiftIcon",
   <path d="M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9S9 3 7 5s5 4 5 4 3-6 5-4-5 4-5 4" />,
@@ -121,6 +131,7 @@ function Blocks({
     <>
       <CostCard drop={drop} balanceSantim={balanceSantim} onPrices={onPrices} />
       {kit ? <KitBlock drop={drop} /> : null}
+      {kit ? <BusinessIdeas drop={drop} /> : null}
       <About drop={drop} kit={kit} />
       <HowToWin drop={drop} />
       <FairPlay />
@@ -147,10 +158,15 @@ function H3({ children }: { children: ReactNode }) {
   return <h3 className="mt-s-7 text-body-s font-extrabold text-text">{children}</h3>;
 }
 
-/** "In the kit": every item as `qty × name` (the contract's own form), their count, and the kit's whole value. */
+/**
+ * "In the kit": every item as `qty × name` (the contract's own form) with its picture (its own photo, else the kit's
+ * category), its note and its value (the row's total, as sent: 0.13.45), their count, and the kit's whole value. When
+ * every row has a value the contract makes them add up to `referencePriceSantim`, the line shown.
+ */
 export function KitBlock({ drop }: { drop: Drop }) {
   const t = useT("dropMore");
   const etb = useFormatEtb();
+  const small = useSmall();
   const items = drop.product.items;
   if (items.length === 0) return null;
   const Icon = CATEGORY_ICON[drop.product.category] ?? GiftIcon;
@@ -166,22 +182,46 @@ export function KitBlock({ drop }: { drop: Drop }) {
       </div>
       <div className={`mt-s-4 overflow-hidden ${CARD}`}>
         <ul>
-          {items.map((item, index) => (
-            <li
-              key={`${index}-${item.name}`}
-              className="flex items-center gap-s-5 border-b border-line-soft px-s-6 py-s-5"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-13 shrink-0 items-center justify-center rounded-box bg-paper text-indigo"
+          {items.map((item, index) => {
+            const row = kitRow(item);
+            return (
+              <li
+                key={`${index}-${item.name}`}
+                className="flex items-center gap-s-5 border-b border-line-soft px-s-6 py-s-5"
               >
-                <Icon className="size-7" />
-              </span>
-              <b className="min-w-0 flex-1 text-v2-body text-text">
-                {t("kitItem", { qty: item.qty, name: item.name })}
-              </b>
-            </li>
-          ))}
+                <span
+                  aria-hidden="true"
+                  className="flex size-13 shrink-0 items-center justify-center overflow-hidden rounded-box bg-paper text-indigo"
+                >
+                  {row.imageSmall ? (
+                    <Photo
+                      src={row.imageSmall}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="size-full object-contain p-s-1"
+                    />
+                  ) : (
+                    <Icon className="size-7" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <b className="block text-v2-body text-text">
+                    {t("kitItem", { qty: item.qty, name: item.name })}
+                  </b>
+                  {row.note ? (
+                    <span className={`block text-text-3 ${small}`}>{row.note}</span>
+                  ) : null}
+                </span>
+                {row.valueSantim !== null ? (
+                  <span className="shrink-0 text-right text-caption font-bold text-text-2 tabular-nums">
+                    {etb(row.valueSantim)}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
         {total !== null ? (
           <p
@@ -197,23 +237,110 @@ export function KitBlock({ drop }: { drop: Drop }) {
   );
 }
 
+/** Start your business (a kit's ideas, 0.13.45): the board's mint card, a tick before each idea; none, no card. */
+export function BusinessIdeas({ drop }: { drop: Drop }) {
+  const t = useT("dropMore");
+  const ideas = prizeContent(drop.product).businessIdeas;
+  if (ideas.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="business-title"
+      className="mt-s-5 rounded-v3-card bg-mint-soft p-s-6 inset-shadow-ring-soft"
+      data-testid="business"
+    >
+      <h2
+        id="business-title"
+        className="flex items-center gap-s-3 text-v2-body font-bold text-text"
+      >
+        <RocketIcon className="size-4.5 text-link" />
+        {t("bizTitle")}
+      </h2>
+      <ul className="mt-s-3 flex flex-col gap-s-2">
+        {ideas.map((idea, index) => (
+          <li key={index} className="flex items-start gap-s-3 text-caption text-text">
+            <TickIcon className="mt-0.5 size-3.5 shrink-0 text-link" />
+            {idea}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 const SMALL_CARD = "rounded-v3-card bg-white p-s-5 inset-shadow-ring-1";
 
-/** About the prize: a product's specifications as given (none on a kit), its condition, warranty and delivery. */
+/**
+ * About the prize, as the board orders it: the description (its line breaks kept), the key facts, a product's
+ * highlights (none on a kit), its specifications as given and in the order received (none on a kit), its condition,
+ * warranty and delivery.
+ */
 export function About({ drop, kit }: { drop: Drop; kit: boolean }) {
   const t = useT("dropMore");
+  const small = useSmall();
+  const { description, keyFacts, ...content } = prizeContent(drop.product);
+  const highlights = kit ? [] : content.highlights;
   const specs = kit ? [] : Object.entries(drop.product.specs ?? {});
   // USED and REFURBISHED have no words yet (plan D4): their card waits for the owner's copy.
   const condition = drop.product.condition === "NEW" ? t("condNew") : null;
   const warranty = drop.product.warranty?.trim() || null;
   const delivery = drop.product.deliveryTerms?.trim() || null;
   // The heading only when something under it shows (spec §6, review S2).
-  if (specs.length === 0 && !condition && !warranty && !delivery) return null;
+  const told = description !== null || keyFacts.length > 0 || highlights.length > 0;
+  if (!told && specs.length === 0 && !condition && !warranty && !delivery) return null;
   return (
     <section aria-labelledby="about-title" className="mt-s-9 flex flex-col" data-testid="about">
       <h2 id="about-title" className="text-v2-title font-extrabold text-text">
         {t("aboutTitle")}
       </h2>
+      {description !== null ? (
+        <p
+          data-testid="description"
+          className="mt-s-3 text-body-s whitespace-pre-line text-text-2"
+          style={{ lineHeight: "22px" }}
+        >
+          {description}
+        </p>
+      ) : null}
+      {keyFacts.length > 0 ? (
+        <>
+          <H3>{t("keyFactsTitle")}</H3>
+          <ul className="mt-s-3 grid grid-cols-2 gap-s-3" data-testid="key-facts">
+            {keyFacts.map((fact, index) => (
+              <li key={index} className="rounded-lg bg-white px-s-6 py-s-5 inset-shadow-ring-1">
+                <b
+                  className="block font-extrabold text-text"
+                  style={{ fontSize: 22, lineHeight: "26px", letterSpacing: -0.4 }}
+                >
+                  {fact.value}
+                </b>
+                <span className={`mt-0.5 block text-text-3 ${small}`}>{fact.label}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {highlights.length > 0 ? (
+        <>
+          <H3>{t("highlightsTitle")}</H3>
+          <ul className="mt-s-3 flex flex-col gap-s-3" data-testid="highlights">
+            {highlights.map((highlight, index) => (
+              <li key={index} className="flex gap-s-4 text-body-s text-text">
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 rounded-pill bg-mint"
+                  style={{ marginTop: 7, width: 7, height: 7 }}
+                />
+                <span>
+                  <b>{highlight.title}</b>{" "}
+                  <span className="text-text-2">
+                    {t("highlightLine", { line: highlight.line })}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       {specs.length > 0 ? (
         <>
           <H3>{t("specsTitle")}</H3>

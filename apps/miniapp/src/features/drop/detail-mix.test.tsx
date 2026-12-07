@@ -1,7 +1,9 @@
 // F90: the MIX drop page (the owner's boards "Mix · drop, upcoming (signed in)" and "Mix · business kit, upcoming
 // (signed in)") on the app's wiring: the balance line only for someone who can join and pay the entry, the photos, the
 // kit's items and worth, About the prize, How to win on the drop's own numbers, Coming up next from the drops list,
-// the share row and the help card. What contract 0.13.44 has no data for stays out (F90b).
+// the share row and the help card. F90b: contract 0.13.45's prize content (B36): the description, the key facts, the
+// highlights, each kit row's note, value and picture, Start your business, the joined line and the small thumbnails, each
+// present and absent, and a 0.13.44 answer (staging until the owner's redeploy) drawn as F90 drew it.
 import type { Schemas } from "@drop/api";
 import { messages as dropMoreCopy } from "@drop/i18n/messages/dropMore";
 import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
@@ -84,16 +86,59 @@ const joined = (mock: Mock) => {
     spentSantim: 1000,
   };
 };
-/** A kit drop (B33's shape): the TV drop's product turned into a kit of 2 + 2 + 4 items. */
+/** A kit drop (B33's shape): the TV drop's product turned into a kit of 2 + 2 + 4 items, its rows the items alone. */
 const asKit = (mock: Mock) => {
   const product = mock.db.drops[lgTv]!.product;
   product.kind = "KIT";
   product.name = "Barber starter kit";
   product.category = "BARBER";
+  product.highlights = []; // a KIT's are always empty (0.13.45)
   product.items = [
     { name: '43" Smart TV', qty: 2 },
     { name: "Barber chair", qty: 2 },
     { name: "Clipper set", qty: 4 },
+  ];
+};
+const SMALL_TV = "https://cdn.drop.test/products/smart-tv-160.webp";
+/**
+ * The owner's Game zone kit (request 027's sample): each row's note and its total value (2 × PS5 = ETB 136,000, not a
+ * unit price), adding up to the kit's ETB 230,000; the first row's own picture, the second's an http one (not shown),
+ * and three business ideas.
+ */
+const asGameZone = (mock: Mock) => {
+  const product = mock.db.drops[lgTv]!.product;
+  product.kind = "KIT";
+  product.name = "Game zone kit";
+  product.category = "GAMING";
+  product.referencePriceSantim = 23_000_000;
+  product.highlights = [];
+  product.items = [
+    {
+      qty: 2,
+      name: '43" Smart TV',
+      note: "Full HD, HDMI, wall mount included",
+      valueSantim: 7_600_000,
+      imageSmall: SMALL_TV,
+    },
+    {
+      qty: 2,
+      name: "PlayStation 5",
+      note: "Disc edition, 1 TB",
+      valueSantim: 13_600_000,
+      imageSmall: "http://cdn.drop.test/products/ps5-160.webp",
+    },
+    {
+      qty: 4,
+      name: "DualSense controller",
+      note: "Wireless, rechargeable",
+      valueSantim: 1_800_000,
+      imageSmall: null,
+    },
+  ];
+  product.businessIdeas = [
+    "Open a game zone with 2 playing stations.",
+    "Charge per hour or per match.",
+    "Everything arrives together, in one delivery.",
   ];
 };
 /** Another scheduled drop in the list, a copy of the TV drop under its own id and name. */
@@ -203,7 +248,7 @@ describe("a kit (the business-kit board)", () => {
     expect(kit.getByText("4 × Clipper set")).toBeInTheDocument();
     expect(within(screen.getByTestId("kit-total")).getByText("ETB 150,000")).toBeInTheDocument();
     expect(screen.queryByTestId("specs")).toBeNull();
-    // 0.13.44 has no row note, row value or business ideas (F90b, request 027): nothing but the item.
+    // Rows with no note, value or picture (each optional in 0.13.45), and no business ideas: the item alone.
     expect(kit.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
       '2 × 43" Smart TV',
       "2 × Barber chair",
@@ -275,10 +320,12 @@ describe("How to win, free and About, empty", () => {
     expect(how.queryByText(/^Pay ETB/)).toBeNull();
   });
 
-  it("no About heading when nothing under it shows (a kit, used, no warranty, no delivery words)", async () => {
+  it("no About heading when nothing under it shows (a kit, no description or key facts, used, no warranty, no delivery words)", async () => {
     await open(lgTv, (mock) => {
       asKit(mock);
       const product = mock.db.drops[lgTv]!.product;
+      product.description = null;
+      product.keyFacts = [];
       product.condition = "USED";
       delete product.warranty;
       delete product.deliveryTerms;
@@ -412,5 +459,275 @@ describe("the bar (plan D2)", () => {
   it("the stage's chip counts to the start in hours and minutes", async () => {
     await open(lgTv);
     expect(screen.getByTestId("chip")).toHaveTextContent("5h 14m");
+  });
+});
+
+describe("the prize content: About the prize (B36, 0.13.45)", () => {
+  it("the description with its line breaks kept, as text", async () => {
+    await open(lgTv, (mock) => {
+      mock.db.drops[lgTv]!.product.description = "A 55 inch TV.\nSealed box, <b>new</b>.";
+    });
+    const description = screen.getByTestId("description");
+    expect(description.textContent).toBe("A 55 inch TV.\nSealed box, <b>new</b>.");
+    expect(description.querySelector("b")).toBeNull(); // text, never HTML
+    expect(description).toHaveClass("whitespace-pre-line"); // the breaks show
+    expect(
+      within(screen.getByTestId("about")).getByRole("heading", { name: "About the prize" }),
+    ).toBeInTheDocument();
+  });
+
+  it("the key facts: a tile each, the value over its label, in the server's order", async () => {
+    await open(lgTv, (mock) => {
+      mock.db.drops[lgTv]!.product.keyFacts.reverse();
+    });
+    const facts = within(screen.getByTestId("key-facts"));
+    expect(screen.getByRole("heading", { name: "Key facts" })).toBeInTheDocument();
+    expect(facts.getAllByRole("listitem").map((tile) => tile.textContent)).toEqual([
+      "3 HDMI+ 2 USB",
+      "SmartwebOS · Wi-Fi",
+      "4KHDR picture",
+      '55"Screen',
+    ]);
+  });
+
+  it("a product's highlights: the title, then its line", async () => {
+    await open(lgTv);
+    const highlights = within(screen.getByTestId("highlights"));
+    expect(screen.getByRole("heading", { name: "Highlights" })).toBeInTheDocument();
+    const rows = highlights.getAllByRole("listitem").map((row) => row.textContent);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toBe(
+      "4K picture — four times the detail of Full HD, with HDR for brighter colours.",
+    );
+  });
+
+  it("no description, key facts or highlights: none of them, and no heading of theirs", async () => {
+    await open(lgTv, (mock) => {
+      const product = mock.db.drops[lgTv]!.product;
+      product.description = null;
+      product.keyFacts = [];
+      product.highlights = [];
+    });
+    expect(screen.getByTestId("specs")).toBeInTheDocument(); // the lower blocks are in
+    expect(screen.queryByTestId("description")).toBeNull();
+    expect(screen.queryByTestId("key-facts")).toBeNull();
+    expect(screen.queryByTestId("highlights")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Key facts" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Highlights" })).toBeNull();
+  });
+
+  it("About for a kit that has only its description and key facts (no specs, used, no warranty or delivery)", async () => {
+    await open(lgTv, (mock) => {
+      asKit(mock);
+      const product = mock.db.drops[lgTv]!.product;
+      product.condition = "USED";
+      delete product.warranty;
+      delete product.deliveryTerms;
+    });
+    const about = within(screen.getByTestId("about"));
+    expect(about.getByRole("heading", { name: "About the prize" })).toBeInTheDocument();
+    expect(about.getByTestId("description")).toHaveTextContent(/^A 55-inch 4K smart TV/);
+    expect(about.getByTestId("key-facts")).toBeInTheDocument();
+  });
+
+  it("a kit never shows highlights, even if an answer brings some", async () => {
+    await open(lgTv, (mock) => {
+      asKit(mock);
+      mock.db.drops[lgTv]!.product.highlights = [{ title: "Fast", line: "Very fast." }];
+    });
+    expect(screen.getByTestId("kit")).toBeInTheDocument();
+    expect(screen.queryByTestId("highlights")).toBeNull();
+  });
+
+  it("the specifications in the order received (word keys, not alphabetical)", async () => {
+    await open(lgTv, (mock) => {
+      mock.db.drops[lgTv]!.product.specs = {
+        Zoom: "4×",
+        Brand: "LG",
+        Model: "55UR",
+        Audio: "20 W",
+      };
+    });
+    const names = [...screen.getByTestId("specs").querySelectorAll("dt")].map(
+      (dt) => dt.textContent,
+    );
+    expect(names).toEqual(["Zoom", "Brand", "Model", "Audio"]);
+  });
+});
+
+describe("the prize content: the business kit (B36, 0.13.45)", () => {
+  it("each row's note and value, the value the row's total; the rows add up to Total value", async () => {
+    const { mock } = await open(lgTv, asGameZone);
+    const rows = within(screen.getByTestId("kit")).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '2 × 43" Smart TVFull HD, HDMI, wall mount includedETB 76,000',
+      "2 × PlayStation 5Disc edition, 1 TBETB 136,000",
+      "4 × DualSense controllerWireless, rechargeableETB 18,000",
+    ]);
+    expect(screen.queryByText("ETB 272,000")).toBeNull(); // never value × qty
+    // The fixture keeps the contract's rule (the rows add up to the worth; the server enforces it), so the server's
+    // Total value below is the rows' sum without the page adding anything.
+    const product = mock.db.drops[lgTv]!.product;
+    const sum = product.items.reduce((total, item) => total + (item.valueSantim ?? 0), 0);
+    expect(sum).toBe(product.referencePriceSantim);
+    expect(within(screen.getByTestId("kit-total")).getByText("ETB 230,000")).toBeInTheDocument();
+  });
+
+  it("a row's own https picture, else the kit's category picture", async () => {
+    await open(lgTv, asGameZone);
+    const rows = within(screen.getByTestId("kit")).getAllByRole("listitem");
+    expect(rows[0]!.querySelector("img")).toHaveAttribute("src", SMALL_TV);
+    expect(rows[1]!.querySelector("img")).toBeNull(); // http: the category picture
+    expect(rows[1]!.querySelector("svg")).not.toBeNull();
+    expect(rows[2]!.querySelector("img")).toBeNull(); // none: the category picture
+    expect(rows[2]!.querySelector("svg")).not.toBeNull();
+  });
+
+  it("Start your business: the kit's ideas", async () => {
+    await open(lgTv, asGameZone);
+    const business = within(screen.getByTestId("business"));
+    expect(business.getByText("Start your business")).toBeInTheDocument();
+    expect(business.getAllByRole("listitem").map((idea) => idea.textContent)).toEqual([
+      "Open a game zone with 2 playing stations.",
+      "Charge per hour or per match.",
+      "Everything arrives together, in one delivery.",
+    ]);
+  });
+
+  it("in Amharic: the board's title, a row's value written as in English", async () => {
+    await open(lgTv, asGameZone, { locale: "am" });
+    expect(within(screen.getByTestId("business")).getByText("ሥራዎን ይጀምሩ")).toBeInTheDocument();
+    const rows = within(screen.getByTestId("kit")).getAllByRole("listitem");
+    expect(rows[1]).toHaveTextContent(/ETB 136,000$/); // the row total, as in English
+  });
+
+  it("no ideas, no card; a product never shows one", async () => {
+    const kit = await open(lgTv, asKit);
+    expect(screen.getByTestId("kit")).toBeInTheDocument();
+    expect(screen.queryByTestId("business")).toBeNull();
+    kit.view.unmount();
+    await open(lgTv, (mock) => {
+      mock.db.drops[lgTv]!.product.businessIdeas = ["Rent it out."];
+    });
+    expect(screen.getByTestId("about")).toBeInTheDocument();
+    expect(screen.queryByTestId("business")).toBeNull();
+  });
+});
+
+describe("the prize content: the when card and the photos (B36, 0.13.45)", () => {
+  const joinedText = /joined in the last hour/;
+
+  it("N joined in the last hour: the count only, no avatars", async () => {
+    await open(lgTv);
+    const line = within(screen.getByTestId("when")).getByTestId("joined");
+    expect(line).toHaveTextContent(/^318 joined in the last hour$/);
+    expect(line.querySelectorAll("span[aria-hidden]")).toHaveLength(0);
+  });
+
+  it("in Amharic, the board's line with the server's count", async () => {
+    await open(lgTv, () => {}, { locale: "am" });
+    expect(screen.getByTestId("joined")).toHaveTextContent("ባለፈው ሰዓት 318 ተቀላቀሉ");
+  });
+
+  it("none at 0", async () => {
+    await open(lgTv, (mock) => {
+      mock.db.drops[lgTv]!.joinedLastHour = 0;
+    });
+    expect(screen.getByTestId("when")).toBeInTheDocument();
+    expect(screen.queryByText(joinedText)).toBeNull();
+  });
+
+  it("launch mode: hidden while the drop has fewer players than the threshold, shown at it", async () => {
+    const under = await open(lgTv, (mock) => {
+      mock.db.config.display = { launchMode: true, minPlayersToShow: 2141 }; // 2,140 players
+    });
+    expect(screen.getByTestId("when")).toBeInTheDocument();
+    expect(screen.queryByText(joinedText)).toBeNull();
+    under.view.unmount();
+    await open(lgTv, (mock) => {
+      mock.db.config.display = { launchMode: true, minPlayersToShow: 2140 };
+    });
+    expect(screen.getByTestId("joined")).toHaveTextContent("318 joined in the last hour");
+  });
+
+  // Review Q1: the page's wiring is the guard: a /config that fails, or an older server's answer without `display`, is
+  // launch mode on with 50 (the contract's rule), never the fallback's launch mode off.
+  const small = (mock: Mock) => {
+    mock.db.drops[lgTv]!.registeredCount = 3;
+  };
+
+  it("a small drop while /config fails: launch mode on with 50, no line", async () => {
+    await open(lgTv, (mock) => {
+      small(mock);
+      Object.defineProperty(mock.db, "config", {
+        get: () => {
+          throw new Error("config down");
+        },
+      });
+    });
+    expect(screen.getByTestId("when")).toHaveTextContent("3");
+    expect(screen.queryByText(joinedText)).toBeNull();
+  });
+
+  it("a small drop on a server whose /config has no display yet: no line", async () => {
+    await open(lgTv, (mock) => {
+      small(mock);
+      delete (mock.db.config as Partial<typeof mock.db.config>).display;
+    });
+    expect(screen.getByTestId("when")).toHaveTextContent("3");
+    expect(screen.queryByText(joinedText)).toBeNull();
+  });
+
+  it("never on a live drop (its card has the lobby's clock)", async () => {
+    await open(galaxy, (mock) => {
+      mock.db.drops[galaxy]!.joinedLastHour = 57;
+    });
+    expect(screen.getByTestId("when")).toBeInTheDocument();
+    expect(screen.queryByText(joinedText)).toBeNull();
+  });
+
+  it("thumbnails from imagesSmall when it lists every photo; else the big photos", async () => {
+    const thumbs = () =>
+      within(screen.getByRole("group", { name: "Photos" }))
+        .getAllByRole("button")
+        .map((button) => button.querySelector("img")!.getAttribute("src"));
+    const small = await open(lgTv);
+    const product = small.mock.db.drops[lgTv]!.product;
+    expect(product.imagesSmall).toHaveLength(2);
+    expect(thumbs()).toEqual(product.imagesSmall);
+    small.view.unmount();
+    const short = await open(lgTv, (mock) => {
+      const tv = mock.db.drops[lgTv]!.product;
+      // Not one per photo (three for two): today's rule, the first from imageSmall, the rest the photos.
+      tv.imagesSmall = [...tv.imagesSmall, "https://cdn.drop.test/products/extra-160.webp"];
+    });
+    const tv = short.mock.db.drops[lgTv]!.product;
+    expect(thumbs()).toEqual([tv.imageSmall, tv.images[1]]);
+    short.view.unmount();
+    const plain = await open(lgTv, (mock) => {
+      const tv = mock.db.drops[lgTv]!.product;
+      tv.imagesSmall = [tv.imagesSmall[0]!, "http://cdn.drop.test/products/tv-2-160.webp"];
+    });
+    const again = plain.mock.db.drops[lgTv]!.product;
+    expect(thumbs()).toEqual([again.imagesSmall[0], again.images[1]]); // an http one: its big photo
+  });
+
+  it("a 0.13.44 answer (none of B36's members) draws the page as F90 did", async () => {
+    await open(lgTv, (mock) => {
+      const tv = mock.db.drops[lgTv]! as Partial<Schemas["DropDetail"]>;
+      delete tv.joinedLastHour;
+      const product = tv.product! as Partial<Schemas["Product"]>;
+      delete product.description;
+      delete product.keyFacts;
+      delete product.highlights;
+      delete product.businessIdeas;
+      delete product.imagesSmall;
+    });
+    expect(screen.getByTestId("specs")).toBeInTheDocument();
+    expect(screen.queryByTestId("description")).toBeNull();
+    expect(screen.queryByTestId("key-facts")).toBeNull();
+    expect(screen.queryByTestId("highlights")).toBeNull();
+    expect(screen.queryByText(joinedText)).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Photo \d$/ })).toHaveLength(2);
   });
 });

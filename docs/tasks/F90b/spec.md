@@ -1,22 +1,24 @@
 ---
 id: F90b
 title: "V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides"
-status: todo # B36 merged into drop-backend's local main 7 Dec (90177a2, 0.13.45); the owner's OK to sync given 7 Dec ("Yes, sync it"); F90 merged into local main 7 Dec
-lane: A
+status: done # verified 7 Dec 2026 (pnpm verify green); B36 merged into drop-backend's local main 7 Dec (90177a2, 0.13.45); the owner's OK to sync given 7 Dec ("Yes, sync it"); F90 merged into local main 7 Dec
+lane: B # the PM ran it in lane B (7 Dec); it runs alone (the sync owns contracts/ and packages/api)
 depends_on: [F90]
 frames: ["Mix · drop, upcoming (signed in)", "Mix · business kit, upcoming (signed in)"]
 touches_money: false
 touches_live: false
 touches_ui: true
 touches_api: true
-touches_security: false
+touches_security: true # the new text shown as text, https-only item and thumbnail pictures
 owns:
   - docs/tasks/F90b/**
   - contracts/** # through `pnpm contract:sync` only
   - packages/api/** # regenerated
   - apps/miniapp/src/features/drop/**
-  - "packages/i18n/src/messages/dropDetail/**: the new blocks' keys"
-  - apps/miniapp/src/mocks/** # the sample drops gain the new fields
+  - "packages/i18n/src/messages/dropDetail/**: the joined line's key"
+  - "packages/i18n/src/messages/dropMore/**: the lower blocks' keys"
+  - docs/contract-requests/027-rich-prize-content.md # marked synced
+  - e2e/live-backend.smoke.ts # AC 4: one appended step (shared file)
   - e2e/*detail*.spec.ts
 ---
 # F90b — fill in the rich prize content (0.13.45)

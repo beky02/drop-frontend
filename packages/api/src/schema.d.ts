@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.44) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.45) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -3638,7 +3638,7 @@ export interface paths {
         put?: never;
         /**
          * Add a product to DROP's catalogue (B29)
-         * @description Roles ADMIN, OPS; one admin; audited (`product.created`: the category, kind, condition, cost, reference price, stock, the number of images and the number of kit items; no text, not even the name). The product can then be used by `POST /admin/drops` (`productId`). Products are added, never changed or removed through the API (no rename: a drop's history names its product as it was made). Image URLs are https, plain ASCII with a host; where the deployment lists image hosts (`PRODUCT_IMAGE_HOSTS`, required in production) every image's host must be one of them, exactly (a URL with a port matches none; → 422, `errors[].type` `product.image_host`). Names, kit item names, spec keys and values and the two references fill one line (no line breaks). The texts users see (name, kit item names, specs, warranty, delivery terms, the reference source and the retailer reference) take no phone numbers, long digit runs, emails, links or control characters (→ 422); since 0.13.41 a link includes a bare domain (`shop.com`, `drop.et/x`), a `t.me` / `wa.me` / `telegram.me` handle and a `javascript:` text, and a text takes at most 2 combining marks in a row; a product's and a kit item's name needs a letter or a digit (never only blank-looking characters). A business kit (B33, 0.13.41) is `kind` KIT with 2–12 `items`; a PRODUCT takes none (→ 422, `errors[].loc` `[body, items]`). A kit drop is made and run as any drop (`POST /admin/drops` with the kit's `productId`): one winner gets the whole kit. A retry with the same Idempotency-Key returns the stored response.
+         * @description Roles ADMIN, OPS; one admin; audited (`product.created`: the category, kind, condition, cost, reference price, stock, the number of images and the number of kit items; B36: the numbers of key facts, highlights, business ideas, valued kit items and small images; no text, not even the name). The product can then be used by `POST /admin/drops` (`productId`). Products are added, never changed or removed through the API (no rename: a drop's history names its product as it was made). Image URLs are https, plain ASCII with a host; where the deployment lists image hosts (`PRODUCT_IMAGE_HOSTS`, required in production) every image's host must be one of them, exactly (a URL with a port matches none; → 422, `errors[].type` `product.image_host`). Names, kit item names, spec keys and values and the two references fill one line (no line breaks). The texts users see (name, kit item names, specs, warranty, delivery terms, the reference source and the retailer reference) take no phone numbers, long digit runs, emails, links or control characters (→ 422); since 0.13.41 a link includes a bare domain (`shop.com`, `drop.et/x`), a `t.me` / `wa.me` / `telegram.me` handle and a `javascript:` text, and a text takes at most 2 combining marks in a row; a product's and a kit item's name needs a letter or a digit (never only blank-looking characters). A business kit (B33, 0.13.41) is `kind` KIT with 2–12 `items`; a PRODUCT takes none (→ 422, `errors[].loc` `[body, items]`). A kit drop is made and run as any drop (`POST /admin/drops` with the kit's `productId`): one winner gets the whole kit. **Prize content (B36, 0.13.45):** `description` (both kinds; up to 3 line breaks, `\n` only), `keyFacts` (both kinds), `highlights` (PRODUCT only), `businessIdeas` (KIT only), `imagesSmall`, and on each kit item `note`, `valueSantim` and `imageSmall`. Their texts follow the text rules above and fill one line (but the description's breaks); every image URL (`imagesSmall`, an item's `imageSmall`) follows the image rules and the host list; each of these texts needs a letter or a digit, like a name. A non-empty `imagesSmall` needs `imageSmall`, its first entry. Either every kit item has `valueSantim` or none does, and when all do their sum equals `referencePriceSantim` (→ 422 `[body, items]`). `specs` keys are kept in the order sent and served in it, a retry's answer included. A retry with the same Idempotency-Key returns the stored response.
          */
         post: {
             parameters: {
@@ -4965,7 +4965,10 @@ export interface components {
              * @description The main image 720 px wide (WebP), for cards and the drop page. Given by DROP's catalogue as an https URL; the server doesn't resize or check the size. Absent when the catalogue has none: show `image`.
              */
             imageMedium?: string;
+            /** @description Every photo 160 px wide (WebP), for the drop page's thumbnails (B36, 0.13.45). Empty, or exactly as long as `images` and in the same order, and then its first entry equals `imageSmall` (which is then sent). Empty → the thumbnails use `images` (or show only the first photo small). Always sent. */
+            imagesSmall: string[];
             category: components["schemas"]["ProductCategory"];
+            /** @description The specification table. Its keys come in the order the admin gave them (B36, 0.13.45; a product made before 0.13.45 keeps the order it had): show them in the order received. */
             specs?: {
                 [key: string]: string;
             };
@@ -4978,6 +4981,28 @@ export interface components {
             referenceSource?: string | null;
             retailerReference?: string | null;
             deliveryTerms?: string;
+            /** @description "About the prize", both kinds (B36, 0.13.45). Plain text, one language like `name`. Line breaks are allowed (`\n` only, at most 3), the only exception to the one-line rule. Show it as text, never as HTML or Markdown, and never make it a link. Always sent (null when the catalogue has none). */
+            description: string | null;
+            /** @description The drop page's key-fact tiles, both kinds, in the admin's order (B36, 0.13.45). Always sent. */
+            keyFacts: components["schemas"]["KeyFact"][];
+            /** @description PRODUCT only (a KIT's is always empty; B36, 0.13.45), in the admin's order. Always sent. */
+            highlights: components["schemas"]["Highlight"][];
+            /** @description KIT only, "Start your business" (a PRODUCT's is always empty; B36, 0.13.45), in the admin's order. One line each, plain text. Always sent. */
+            businessIdeas: string[];
+        };
+        /** @description A key-fact tile (B36, 0.13.45), e.g. 55" over Screen. One line each, plain text. */
+        KeyFact: {
+            /** @example 55" */
+            value: string;
+            /** @example Screen */
+            label: string;
+        };
+        /** @description A product highlight (B36, 0.13.45): a bold title and a line. One line each, plain text. */
+        Highlight: {
+            /** @example 4K picture */
+            title: string;
+            /** @example four times the detail of Full HD, with HDR for brighter colours. */
+            line: string;
         };
         /**
          * @description The prize's picture and filter group (not its `kind`). OTHER for anything else (and every product made before 0.13.7). AIRTIME is kept for the parked starter drop's prize; no phase-1 product uses it. GAMING, BARBER, CAFE, JUICE and TAILORING (B33, 0.13.41) are for business kits (a game zone, a barber's, a coffee stand, a juice bar, a tailor's), though any product may use them. More values may come in a patch: show OTHER's picture for one you don't know.
@@ -4994,6 +5019,18 @@ export interface components {
             qty: number;
             /** @description One line, one language, like a product name. Plain text: show it as text, never as HTML or Markdown, and never make it a link */
             name: string;
+            /**
+             * @description The row's second line (B36, 0.13.45), one line, a product name's text rules. Sent as null when absent.
+             * @example Disc edition, 1 TB
+             */
+            note?: string | null;
+            /**
+             * @description The row's total value (2 × PS5 = ETB 136,000), not a unit price (B36, 0.13.45). Either every item of a kit has one or none does; when all do, their sum equals the product's `referencePriceSantim` (else a 422 at admin create, `errors[].loc` `[body, items]`), so "Total value" is that sum. Sent as null when absent.
+             * @example 13600000
+             */
+            valueSantim?: number | null;
+            /** @description The row's picture, 160 px (B36, 0.13.45), under the image rules and `PRODUCT_IMAGE_HOSTS` like every product image. Null → the kit's category picture. Sent as null when absent. */
+            imageSmall?: components["schemas"]["ProductImageUrl"] | null;
         };
         /**
          * @description DRAFT appears only in /admin/* responses; user endpoints never return a DRAFT drop. A drop that ends goes straight to AWARDED (it had bids) or NO_WINNER, so CLOSED is reserved and not produced. **The V2 words:** SCHEDULED → upcoming (a postponed one is SCHEDULED with `postponedFromStartAt`: "Moved to …"); LIVE → live (LIVE past `deadlineAt` = "result coming" until `closed`); PAUSED → paused; AWARDED, FULFILLED, FORFEITED → settled; NO_WINNER → nobody bid (entries aren't refunded); CANCELLED → cancelled (everything refunded). **An admin's postpone (B25, 0.13.32) keeps the drop SCHEDULED.** POSTPONED is no longer produced (0.13.34, B25a: the funding gate is gone, a drop starts at its time whatever its registrations). It stays in the enum for old drops the gate stopped: final, it found too few registrations and refunded every entry fee.
@@ -5069,6 +5106,11 @@ export interface components {
             maxDurationS: number | null;
             /** @description entry + sum(ladder), as `DropSummary.maxSpendSantim` */
             maxSpendSantim: number;
+            /**
+             * @description The drop's registrations whose join time falls in the last 60 minutes by the server's clock (B36, 0.13.45; ACTIVE ones, as `registeredCount` counts them, read with it in one go, so it is never more than `registeredCount`). On the shared, token-less answer, so a few seconds stale. While `display.launchMode` is on, hide it when `registeredCount` is below `minPlayersToShow` (the drop's size decides, not this number). No joiner's name, initials or avatar is sent with it. Always sent (0 for a DRAFT on the admin answers, and on a replay of a create answered before 0.13.45).
+             * @example 318
+             */
+            joinedLastHour: number;
             /**
              * Format: date-time
              * @description The start time. Joining no longer closes here (B20a): a LIVE drop takes joins until its `deadlineAt` (`joinOpen`), so this is only when the drop starts.
@@ -5343,7 +5385,7 @@ export interface components {
             /** @description 1–5 phases (a guardrail; the schema's cap only keeps a request small) */
             phases: components["schemas"]["AdminPhase"][];
         };
-        /** @description A catalogue product (B29). Texts have no leading or trailing blanks. `specs` is a flat map of strings (at most 30 entries). Money is integer santim. The first image is the product's main image (`Product.image`); `imageSmall` / `imageMedium` are its 160 px and 720 px WebP sizes, given as URLs (the server doesn't resize or check them). A business kit (B33, 0.13.41): `kind` KIT with 2–12 `items`, and `referencePriceSantim` the whole kit's value; a PRODUCT (the default) takes no `items`. */
+        /** @description A catalogue product (B29). Texts have no leading or trailing blanks. `specs` is a flat map of strings (at most 30 entries). Money is integer santim. The first image is the product's main image (`Product.image`); `imageSmall` / `imageMedium` are its 160 px and 720 px WebP sizes, given as URLs (the server doesn't resize or check them). A business kit (B33, 0.13.41): `kind` KIT with 2–12 `items`, and `referencePriceSantim` the whole kit's value; a PRODUCT (the default) takes no `items`. The prize content (B36, 0.13.45): `imagesSmall`, `description`, `keyFacts`, `highlights` (PRODUCT only), `businessIdeas` (KIT only), and each kit item's `note`, `valueSantim` and `imageSmall`; every one optional, empty by default. */
         AdminProductCreate: {
             /**
              * @description One line with a letter or a digit; the text rules are `POST /admin/products`'s (0.13.41: links include bare domains)
@@ -5386,13 +5428,38 @@ export interface components {
             deliveryTerms: string | null;
             /** @default 1 */
             stock: number;
+            /**
+             * @description B36 (0.13.45): every photo 160 px wide (WebP), in `images`' order: none, or exactly as many as `images`, and then `imageSmall` is given and the first equals it (→ 422 `[body, imagesSmall]` otherwise)
+             * @default []
+             */
+            imagesSmall: components["schemas"]["ProductImageUrl"][];
+            /**
+             * @description B36 (0.13.45): "About the prize", both kinds; the text rules, with up to 3 line breaks (`\n` only)
+             * @default null
+             */
+            description: string | null;
+            /**
+             * @description B36 (0.13.45), both kinds; each text one line under the text rules
+             * @default []
+             */
+            keyFacts: components["schemas"]["KeyFact"][];
+            /**
+             * @description B36 (0.13.45), PRODUCT only (→ 422 `[body, highlights]` on a KIT); each text one line
+             * @default []
+             */
+            highlights: components["schemas"]["Highlight"][];
+            /**
+             * @description B36 (0.13.45), KIT only (→ 422 `[body, businessIdeas]` on a PRODUCT); each one line
+             * @default []
+             */
+            businessIdeas: string[];
         };
         /**
          * Format: uri
          * @description An https URL of plain ASCII with a host and a path (no quotes, brackets, spaces or other characters that would need escaping). Where the deployment lists image hosts, the host must be one of them, exactly (a URL with a port matches none).
          */
         ProductImageUrl: string;
-        /** @description A catalogue product as admins see it (B29). Every member is sent; null where the catalogue has none. */
+        /** @description A catalogue product as admins see it (B29). Every member is sent; null where the catalogue has none. `specs` in the admin's order (B36, 0.13.45). */
         AdminProduct: {
             /** Format: uuid */
             id: string;
@@ -5423,6 +5490,16 @@ export interface components {
             createdAt: string;
             /** @description How many drops use it, DRAFTs included */
             dropCount: number;
+            /** @description As `Product.imagesSmall` (B36) */
+            imagesSmall: string[];
+            /** @description As `Product.description` (B36) */
+            description: string | null;
+            /** @description As `Product.keyFacts` (B36) */
+            keyFacts: components["schemas"]["KeyFact"][];
+            /** @description As `Product.highlights` (B36) */
+            highlights: components["schemas"]["Highlight"][];
+            /** @description As `Product.businessIdeas` (B36) */
+            businessIdeas: string[];
         };
         AdminDropRow: {
             /** Format: uuid */
@@ -5678,7 +5755,7 @@ export interface components {
             };
             /** @description How the app shows player counts (B33, 0.13.41). Server settings set per deployment (`LAUNCH_MODE`, `MIN_PLAYERS_TO_SHOW`), shown after the processes restart; no admin switch yet. Counts aren't private: every answer still carries every count, and the app decides what to show. */
             display: {
-                /** @description While true (DROP is new), hide a player count below `minPlayersToShow` (a drop's `registeredCount`, a winner's `registeredCount`, the live room's counts). False by default */
+                /** @description While true (DROP is new), hide a player count below `minPlayersToShow` (a drop's `registeredCount`, a winner's `registeredCount`, the live room's counts; a drop's `joinedLastHour` (B36) hides with its `registeredCount`). False by default */
                 launchMode: boolean;
                 /** @description The smallest player count shown while `launchMode` is true; 50 by default */
                 minPlayersToShow: number;

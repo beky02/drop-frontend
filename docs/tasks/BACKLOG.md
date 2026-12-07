@@ -125,13 +125,18 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F73 | spec, quality | quality MAJOR Q1 (the room test never showed a `join` line, so the trimmed copy wasn't proven); MINORs Q2–Q4 | `0ab5900b` on `task/F73-live-trim` (merged 8f6b4ac4): Q1–Q4, each red first; **not re-reviewed** | quality on the room's trimmed messages and the lazy sheet's preload |
 | F62 | live-clock, security, spec, quality | spec and quality MAJOR S1/Q2 (the app's `?livelog=1` switch line untested); MINORs Q1 (one log per page), L2 (try/catch around the log), L3 (TIMEOUT/ABORTED tickets), SEC1 (quoted text), Q5, S2 and test hygiene | `fe23ca9a` on `task/F62-live-diagnostics` (merged 8e50b591): each red first; **not re-reviewed** | live-clock on the close causes (no timer moved), security on the log's content |
 | F12i | security, money, live-clock, contract, design-match, quality | design-match D1 (a regression from F72: "Terms · Privacy" wrapped onto two lines in English on Welcome and log in); quality Q3, Q4 | `e439ae83` on `task/F12i-rereview` (merged 9b385b38): each box reaches 6 px toward the "·", 1 px around it; e2e asserts one line and both 48 × 48 boxes (red on F72's: 8 en states); the log-out test reads the app's session key; **not re-reviewed** | design-match and quality on `features/auth/components/legal-line.tsx` |
-| F90 | `b59b75a5` (the `verifying` commit; assumed to be the one the panel read) | spec-verifier FAIL (MAJOR S1: the owner's placeholder support link missing from the mock `/config`, so no help card in mock mode), quality-reviewer FAIL (MAJOR Q1: a failed lazy chunk left Share opening nothing), design-match FAIL (MAJORs D1: six raw hex colours in components, D2: no screen of the signed-out bar); money, live-clock, security, contract-keeper PASS (MINORs) | `0df03a16` (D1's six `packages/ui` tokens, C1 the help card for `t.me`/`telegram.me` only, S2, Q10), `79c6c2a3` (Q1 Share and See prices only once the sheets' chunk is in, one retry; D4; L4), `f3794ebb` (S1 the mock `chatUrl`; D2, D3 screens; Q3, Q6, M4, M5, SEC1, L1, C2–C4), `ae942cac` (D1's tokens in the contrast test), `d2ea6825` (M3 money-copy rows, `kitTotal`), `43e0a60d` (Prettier), `8d01c54e` (two e2e specs: the when card's lobby clock, Back via Help) on `task/F90-drop-kit-mix` (merging into local main 7 Dec 2026), each proven red then green; **not re-reviewed**. Re-review: quality on `features/drop/detail-sheets-lazy.tsx` (Q1); security on the help card's `chatHref` and the mock `chatUrl` (S1, C1); design-match on the six tokens and the guest screens (D1, D2); money on `covers.ts` and the cost card |
+| F90 | `b59b75a5` (the `verifying` commit; assumed to be the one the panel read) | spec-verifier FAIL (MAJOR S1: the owner's placeholder support link missing from the mock `/config`, so no help card in mock mode), quality-reviewer FAIL (MAJOR Q1: a failed lazy chunk left Share opening nothing), design-match FAIL (MAJORs D1: six raw hex colours in components, D2: no screen of the signed-out bar); money, live-clock, security, contract-keeper PASS (MINORs) | `0df03a16` (D1's six `packages/ui` tokens, C1 the help card for `t.me`/`telegram.me` only, S2, Q10), `79c6c2a3` (Q1 Share and See prices only once the sheets' chunk is in, one retry; D4; L4), `f3794ebb` (S1 the mock `chatUrl`; D2, D3 screens; Q3, Q6, M4, M5, SEC1, L1, C2–C4), `ae942cac` (D1's tokens in the contrast test), `d2ea6825` (M3 money-copy rows, `kitTotal`), `43e0a60d` (Prettier), `8d01c54e` (two e2e specs: the when card's lobby clock, Back via Help) on `task/F90-drop-kit-mix` (merged 2e6befbc, 7 Dec 2026), each proven red then green; **not re-reviewed**. Re-review: quality on `features/drop/detail-sheets-lazy.tsx` (Q1); security on the help card's `chatHref` and the mock `chatUrl` (S1, C1); design-match on the six tokens and the guest screens (D1, D2); money on `covers.ts` and the cost card |
+| F90b | `b4a5cdf6` (the `verifying` commit; the smoke's kit step `f5d954eb` was still uncommitted then, assumed read with it) | all six PASS: spec-verifier, quality-reviewer, design-match, contract-keeper, security-reviewer, money-reviewer (narrow: the kit rows' santim); MINORs only | `78f3dfb3` on `task/F90b-rich-prize-content` (merging into local main 7 Dec 2026): 9 MINOR fixes (Q1 the `display` wiring's two tests, S3 a kit row's own picture on screen, C1 the e2e "Coming up next" kits, Q3 one https helper, Q4/M1 the fixture's sum labelled, M2 an Amharic row value, Q5 the smoke's status checks; S1 fixed before `f5d954eb`, S2 in the report), each proven red then green; **not re-reviewed**. Re-review: security on `features/drop/content.ts` (text as text, https-only pictures); money on the kit rows' `valueSantim` (as sent, never × qty) |
 ## 2. Waiting on someone outside this repo
-- [ ] **The owner, the drop page's copy (F90, 7 Dec 2026).** Each folds into the next task on `features/drop/detail-more*`
-  ([F90b](F90b/spec.md) if it comes before its plan gate):
-  - the words for the USED and REFURBISHED condition cards (hidden until then; F90 plan D4);
+- [ ] **The owner, the drop page's copy and one product rule (F90 and F90b, 7 Dec 2026).** F90b passed its plan gate
+  without them; each folds into the next task on `features/drop/**`:
+  - the words for the USED and REFURBISHED condition cards (hidden until then; F90 plan D4; F90b's report asks again);
   - How to win's "a little more each time: {fees}…" on a flat ladder (untrue) or a short one (the "…"); money copy (review M2);
-  - whether a balance line is wanted when the balance covers the entry but no bid (F90 plan D1; today no line).
+  - whether a balance line is wanted when the balance covers the entry but no bid (F90 plan D1; today no line);
+  - (F90b, product rule) should the drop page's "N players" line also hide under launch mode below `minPlayersToShow`?
+    Today only F90b's "N joined in the last hour" hides (the contract's rule); the players line shows any count.
+- [ ] **The owner: redeploy drop-backend staging to 0.13.45 (migration 0028, B36).** Until then staging answers 0.13.44 and
+  F90b's prize blocks stay hidden there (read as absent members, tested). Needs drop-backend's local main pushed first.
 - [ ] **Request 026 → drop-backend B32** (spec bad44d1, 5 Dec 2026; not started, after B30a, **waits for the owner's go on drop-backend**). `closed` gains the result's public fields and `lastBids` (no mask). For `won` the plan picks (c1) `closed.winningBid.seq` against the player's own last accepted bid's seq (+ optional `you.lastBidSeq`) or (c2) a tiny final `you` with `mine.won`; never a handle match (our F08a AC 2), with a test for a winner who renamed. The cancel's final `you` as 026 writes it. Their task session confirms the pick with us before its plan gate. Until then: F75's 0–10 s spread.
 - [ ] **Scale to 10,000 players (drop-backend's PM, 4 Dec 2026; the owner's question).** No edge cache in front of the API (each API process keeps anonymous shared reads for their `s-maxage`, single-flight, but every request still reaches it); a production nginx `proxy_cache` is on drop-backend's board for ops and **the owner's call**. The socket: designed for 20,000 viewers a drop; measured 5,000 sockets at 50 bids/s (fan-out p95 352 ms); 10–20k in one drop and the 10k ticket burst are **not measured**: they need Linux load hosts and paid instances or the in-country host, plus **the owner's go**. Bids: one write path per drop, ~185 bids/s on the laptop (target 200); past it, 503 + Retry-After, nothing charged. The close: request 026 (a final private `you` with the player's part) via F75.
 
@@ -495,9 +500,30 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
   - Found by F83 (reproduced on main in a scratch worktree).
 
+### From F90b (the rich prize content on 0.13.45, 7 Dec 2026, `docs/tasks/F90b/report.md`)
+- [ ] **The smoke's Home step is red on local drop-backend** (`e2e/live-backend.smoke.ts:627`, "the live app's Home lists
+  drop-backend's drops"): `getByText(listed[0].product.name).first()` lands on a hidden `<span class="truncate">` now
+  that a kit is listed first. Match a visible element (`.filter({ visible: true })` or Home's region). Until then the full
+  smoke before a push can't go green. → the proposed F91 (no spec yet: the two red tests).
+- [ ] **Flake, repeated again:** `e2e/live-room.spec.ts` `live-joined-toast-{en,am}` flaked in F90b's final verify too
+  (both, green on retry), after F62, F75, F85, F86 and F90 (rows under those tasks): the test's URL listener attaches
+  after the join sheet's own `?sheet=join` navigation (F90's reading); confirm it's the test, not the join-while-live
+  room (F28a L3), and fix it. → the proposed F91.
+- [ ] C2 (contract-keeper): the kits in `e2e/home.spec.ts:394-405` and `e2e/home-hero.spec.ts:55-66` clone the TV (two
+  `imagesSmall`, highlights; a KIT's are always empty): one small photo, no prize text. No flow serves those answers
+  today (`GET /drops` projects the product). → F91 if its plan gate takes it (e2e fixtures only), else the next task on Home.
+- [ ] Q2 (quality): one launch-mode `Display` and its until-config value in `apps/miniapp/src/config/`, used by Home and
+  Detail (`features/drop/content.ts` copies `features/home/launch-mode.ts`). Touches Home's first load (chunk
+  regrouping, the route-gate lessons) → the next task on Home's launch mode.
+- [ ] D1 (design-match, kept): Start your business draws `ring-soft` (1.5 px `#a7ead8`) where the board has 1 px
+  `#BDEFE0`; the key-fact tiles use `rounded-lg` (20 px) for the board's 18 px. A new `packages/ui` token reaches every
+  route → the next task that adds a `packages/ui` token.
+- F90b's 9 MINOR review fixes (`78f3dfb3`) weren't re-reviewed (one pass), each proven red then green: §1's F90b row.
+- F90b's plan left F90's rows below (Q4, D5/L2, Q5/Q7, Q8, Q2, L3, D6, D7) and the owner's copy asks (§2) unchanged.
+
 ### From F90 (the MIX drop and kit pages, 7 Dec 2026, `docs/tasks/F90/report.md`)
 - [ ] **Before real users:** swap the placeholder support link `https://t.me/drop_support_placeholder` (the owner's "use dummy support telegram link for now") for DROP's real Telegram support link. Change it in the mock `/config` (`packages/api/src/mocks/areas/config/fixtures.ts`) and in drop-backend's `SUPPORT_CHAT_URL` on Render.
-- [ ] → [F90b](F90b/spec.md) (same files, `features/drop/**`; its plan gate takes or leaves them):
+- [ ] → the next task on `features/drop/**` (F90b's plan left them, 7 Dec 2026; that task's plan gate takes or leaves them):
   - Q4: one copy helper for the page: the code chip's copy fails silently (no clipboard API, or a refusal) where the
     share row's says so.
   - D5, L2: Coming up next's date line as the board writes it (relative day and time, on one line), on the server's
@@ -516,9 +542,10 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   Home's lazy blocks.
 - [ ] Flaky in F90's final verifies (load average 16): `live-joined-toast` (am, en), once each, 10/10 alone (its URL
   listener attaches after the join sheet's own `?sheet=join` navigation); `packages/live`'s client-lifetime 1013
-  backoff test, a 5 s timeout (3/3 alone). The flake-triager if either repeats.
-- F90's smoke steps (detail, join) weren't run: local drop-backend was down. F90b's AC 4 runs the detail step; the full
-  smoke runs on main before any push.
+  backoff test, a 5 s timeout (3/3 alone). The flake-triager if either repeats. (`live-joined-toast` repeated in
+  F90b's final verify: "From F90b", → F91.)
+- F90's smoke steps (detail, join) still haven't run: F90b ran only its own two steps (`--grep F90b`, green on DR-2BB19
+  and DR-CJQVX). The full smoke runs on main before any push (after F91's Home step fix).
 - F90's review fixes (four MAJORs: S1, Q1, D1, D2, and the MINORs) weren't re-reviewed: §1's F90 row.
 
 ### From F89 (the One tap tile, merged ceb28384, 7 Dec 2026)

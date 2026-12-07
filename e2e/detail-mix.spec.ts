@@ -12,9 +12,12 @@ import { holdRequests } from "./welcome";
 // F90: the owner's MIX boards, "Mix · drop, upcoming (signed in)" and "Mix · business kit, upcoming (signed in)", at
 // 360×800 in en and am: the first screen (checkScreen), the page's end scrolled into view (checkScreen), and the whole page
 // (a full-page picture for the report). Selam_42 with the sample wallet (ETB 85), four photos on the TV, the support
-// chat's link from /config, and two more drops coming up. The kit is the TV drop made a kit of 2 + 2 + 4 items worth
-// ETB 230,000 (the board's), its rows only as 0.13.44 has them (F90b brings the rest). The guest is the TV drop signed
-// out: Log in or sign up on the bar, no balance line (review D2). On the drop, photo 3 tapped (review D3).
+// chat's link from /config, and two more drops coming up. The kit is the TV drop made the board's Game zone kit: 2 + 2 + 4
+// items worth ETB 230,000, each row's note and value (F90b, 0.13.45), Start your business, its description and key
+// facts. The TV carries the board's description, key facts, highlights and 318 joined in the last hour (the mock's
+// fixture), its four photos each with a 160 px thumbnail. The guest is the TV drop signed out: Log in or sign up on the
+// bar, no balance line (review D2). On the drop, photo 3 tapped (review D3). The prize text is one language (the owner,
+// request 027), so the Amharic screens show it as the admin wrote it.
 const STATES = ["drop", "kit", "guest"] as const;
 type MixState = (typeof STATES)[number];
 const { lgTv } = FIXTURE_IDS;
@@ -62,16 +65,19 @@ async function reachMix(page: Page, locale: Locale, state: MixState) {
               { qty: 2, name: "Smart TV" },
               { qty: 1, name: "Sound bar" },
             ],
+            // The contract's rules for a kit (review C1): one small photo per photo, no highlights; no prize text.
+            imagesSmall: [photo(`${slug}-small`)],
+            description: null,
+            keyFacts: [],
+            highlights: [],
+            businessIdeas: [],
           },
         };
       });
       if (state !== "kit") {
-        tv.product.images = [
-          photo("lg-55-tv"),
-          photo("lg-55-tv-side"),
-          photo("lg-55-tv-back"),
-          photo("lg-55-tv-remote"),
-        ];
+        const photos = ["lg-55-tv", "lg-55-tv-side", "lg-55-tv-back", "lg-55-tv-remote"];
+        tv.product.images = photos.map(photo);
+        tv.product.imagesSmall = photos.map((name) => photo(`${name}-small`)); // the first is imageSmall
       } else {
         tv.product = {
           ...tv.product,
@@ -83,11 +89,45 @@ async function reachMix(page: Page, locale: Locale, state: MixState) {
           image: photo("game-zone-starter-kit"),
           images: [photo("game-zone-starter-kit")],
           imageSmall: photo("game-zone-starter-kit-small"),
+          imagesSmall: [photo("game-zone-starter-kit-small")],
           imageMedium: photo("game-zone-starter-kit-medium"),
+          // The board's rows (request 027's sample): each value the row's total, adding up to ETB 230,000.
           items: [
-            { qty: 2, name: '43" Smart TV' },
-            { qty: 2, name: "PS5 console" },
-            { qty: 4, name: "Controller" },
+            {
+              qty: 2,
+              name: '43" Smart TV',
+              note: "Full HD, HDMI, wall mount included",
+              valueSantim: 7600000,
+              imageSmall: photo("smart-tv-43-small"), // a row's own picture (review S3); the others the category's
+            },
+            {
+              qty: 2,
+              name: "PlayStation 5",
+              note: "Disc edition, 1 TB",
+              valueSantim: 13600000,
+              imageSmall: null,
+            },
+            {
+              qty: 4,
+              name: "DualSense controller",
+              note: "Wireless, rechargeable",
+              valueSantim: 1800000,
+              imageSmall: null,
+            },
+          ],
+          description:
+            "Everything you need to open a small game zone: two big screens, two PlayStation 5 consoles and four controllers. Set it up in a shop or a room and charge players by the hour.",
+          keyFacts: [
+            { value: "8", label: "items in one prize" },
+            { value: "ETB 230k", label: "total value" },
+            { value: "3", label: "sockets needed" },
+            { value: "3 × 4 m", label: "space" },
+          ],
+          highlights: [],
+          businessIdeas: [
+            "Open a game zone with 2 playing stations.",
+            "Charge per hour or per match.",
+            "Everything arrives together, in one delivery.",
           ],
         };
       }
@@ -101,7 +141,31 @@ async function reachMix(page: Page, locale: Locale, state: MixState) {
   await expect(page.getByTestId("cost")).toBeAttached();
   await expect(page.getByTestId("next")).toBeAttached();
   await expect(page.getByTestId("help-card")).toBeAttached();
-  if (state === "kit") await expect(page.getByTestId("kit")).toBeAttached();
+  // F90b: the prize content (0.13.45).
+  await expect(page.getByTestId("description")).toBeAttached();
+  await expect(page.getByTestId("key-facts").getByRole("listitem")).toHaveCount(4);
+  if (state === "kit") {
+    await expect(page.getByTestId("kit")).toBeAttached();
+    await expect(page.getByTestId("kit")).toContainText("Disc edition, 1 TB");
+    await expect(page.getByTestId("kit")).toContainText("ETB 136,000");
+    // The first row's own picture, loaded (the mock worker serves it); the others the category's.
+    await expect(page.getByTestId("kit").locator("li img")).toHaveCount(1);
+    await expect
+      .poll(() =>
+        page
+          .getByTestId("kit")
+          .locator("li img")
+          .evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    await expect(page.getByTestId("business").getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByTestId("highlights")).toHaveCount(0);
+  } else {
+    await expect(page.getByTestId("highlights").getByRole("listitem")).toHaveCount(4);
+  }
+  // Both boards' when card: the count only, no avatars (request 027).
+  const joined = /\{count, plural, other \{(.*)\}\}/.exec(copy.dropDetail.joinedHour)![1]!;
+  await expect(page.getByTestId("joined")).toHaveText(joined.replace("#", "318"));
   if (state === "guest") {
     await expect(page.getByRole("button", { name: copy.dropDetail.signIn })).toBeVisible();
     await expect(page.getByTestId("covers")).toHaveCount(0);

@@ -59,7 +59,8 @@ export function placeholderImageSvg(label: string): string {
 function product(
   id: string,
   name: string,
-  extra: Pick<S["Product"], "specs" | "referencePriceSantim" | "warranty" | "category">,
+  extra: Pick<S["Product"], "specs" | "referencePriceSantim" | "warranty" | "category"> &
+    Partial<Pick<S["Product"], "description" | "keyFacts" | "highlights">>,
 ) {
   const images = [placeholderImage(name), placeholderImage(`${name} 2`)];
   return {
@@ -79,6 +80,13 @@ function product(
     // 0.13.41 (B33): a product unless the fixture says it's a kit (2–12 items, the whole kit's worth).
     kind: "PRODUCT" as S["ProductKind"],
     items: [] as S["KitItem"][],
+    // 0.13.45 (B36): always sent; every photo at 160 px, in `images`' order, the first `imageSmall`. The content is
+    // empty unless the fixture gives it (the owner's board samples, request 027).
+    imagesSmall: [placeholderImage(`${name} small`), placeholderImage(`${name} 2 small`)],
+    description: null as string | null,
+    keyFacts: [] as S["KeyFact"][],
+    highlights: [] as S["Highlight"][],
+    businessIdeas: [] as string[],
     ...extra,
   } satisfies S["Product"] & S["DropSummary"]["product"];
 }
@@ -89,12 +97,48 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     referencePriceSantim: ETB(33000),
     warranty: "1 year",
     category: "PHONE",
+    // The owner's board, the phone sample (B36, request 027).
+    description:
+      "A big-screen phone with a battery that lasts all day and a sharp camera, for everyday use.",
+    keyFacts: [
+      { value: '6.7"', label: "Screen" },
+      { value: "128 GB", label: "Storage" },
+      { value: "5,000", label: "mAh battery" },
+      { value: "50 MP", label: "Camera" },
+    ],
+    highlights: [
+      { title: "Big screen", line: "6.7-inch display for videos and games." },
+      { title: "All-day battery", line: "5,000 mAh with fast charging." },
+      { title: "Sharp camera", line: "50 MP main camera for clear photos." },
+      { title: "Room for everything", line: "128 GB storage." },
+    ],
   });
   const lgTv = product(PRODUCT_IDS.lgTv, 'LG 55" TV', {
     specs: { Screen: '55" 4K UHD', Smart: "webOS", HDMI: "3 ports" },
     referencePriceSantim: ETB(150000),
     warranty: "2 years",
     category: "TV",
+    // The owner's board, the TV sample (B36, request 027).
+    description:
+      "A 55-inch 4K smart TV for the living room. Sharp picture, apps and Wi-Fi built in, so you can watch YouTube and football without an extra box.",
+    keyFacts: [
+      { value: '55"', label: "Screen" },
+      { value: "4K", label: "HDR picture" },
+      { value: "Smart", label: "webOS · Wi-Fi" },
+      { value: "3 HDMI", label: "+ 2 USB" },
+    ],
+    highlights: [
+      {
+        title: "4K picture",
+        line: "four times the detail of Full HD, with HDR for brighter colours.",
+      },
+      { title: "Smart TV", line: "YouTube, Netflix and a browser built in; works on Wi-Fi." },
+      {
+        title: "Easy to connect",
+        line: "3 HDMI and 2 USB ports for a decoder, a console or a flash drive.",
+      },
+      { title: "Magic remote", line: "point, click, or search with your voice." },
+    ],
   });
 
   const rules = (entryFeeSantim: number, phases = PHASES) => ({
@@ -103,6 +147,8 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     phases: phases.map((phase) => ({ ...phase })),
     maxDurationS: null, // 0.13.36 (B26c): always null (F68 review C3)
     maxSpendSantim: entryFeeSantim + sum(LADDER),
+    // 0.13.45 (B36): always sent.
+    joinedLastHour: 0,
   });
   /** 0.13.0's summary fields (B19, B20, B25): the drop's code, whether joining is open now, the first start. */
   const extra = (id: string, joinOpen: boolean) => ({
@@ -142,6 +188,7 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
       winnerHandle: null,
       registrationClosesAt: at(5 * HOUR + 14 * MIN + 30 * SEC),
       ...rules(ETB(10)),
+      joinedLastHour: 318, // the board's (B36)
     },
     [FIXTURE_IDS.won]: {
       id: FIXTURE_IDS.won,

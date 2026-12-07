@@ -35,5 +35,9 @@
   "nextTitle": "የሚቀጥሉ ጨረታዎች",
   "seeAll": "ሁሉም",
   "helpTitle": "እገዛ ይፈልጋሉ? በTelegram እንገኛለን",
-  "helpSub": "ይህን ኮድ ይላኩልን፦"
+  "helpSub": "ይህን ኮድ ይላኩልን፦",
+  "keyFactsTitle": "ዋና ዋና መረጃዎች",
+  "highlightsTitle": "ዋና ዋና ባህሪያት",
+  "highlightLine": "— {line}",
+  "bizTitle": "ሥራዎን ይጀምሩ"
 }

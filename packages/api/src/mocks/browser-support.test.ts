@@ -79,6 +79,19 @@ describe("product placeholder images", () => {
     expect(placeholderImageResponse("https://cdn.drop.test/products/unknown.svg", db)).toBeNull();
   });
 
+  it("answers B36's pictures too: every thumbnail (imagesSmall) and a kit row's own (items[].imageSmall), F90b", async () => {
+    const { db } = createMockApi();
+    const tv = Object.values(db.drops).find((drop) => drop.product.name === 'LG 55" TV')!;
+    const row = "https://cdn.drop.test/products/smart-tv-row.svg";
+    tv.product.items = [{ qty: 2, name: "Smart TV", imageSmall: row }];
+    expect(tv.product.imagesSmall).toHaveLength(2);
+    for (const url of [...tv.product.imagesSmall, row]) {
+      const response = placeholderImageResponse(url, db);
+      expect(response?.status, url).toBe(200);
+      expect(await response?.text()).toContain(">LG 55 TV<");
+    }
+  });
+
   it("answers the card and row sizes too (imageMedium, imageSmall: the cards show them, F26a)", async () => {
     const { db } = createMockApi();
     const galaxy = Object.values(db.drops).find((drop) => drop.product.name === "Galaxy A17")!;
