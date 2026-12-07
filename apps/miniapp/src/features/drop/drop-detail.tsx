@@ -165,7 +165,6 @@ function Detail({
   api: ApiClient;
   session: Session;
 }) {
-  const t = useT("dropDetail");
   const join_ = useT("join");
   const etb = useFormatEtb();
   const router = useRouter();
