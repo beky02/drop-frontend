@@ -93,6 +93,14 @@ const NOT_TEXT = [
   "line-strong",
   "handle",
   "mint-soft-line", // V3: the soft guest button's line, beside its text (F77)
+  // V3 drop page (F90): the bar's sub line on mint and the help card's fill and line, in their own test below; the
+  // share circles are the brands' own, behind an aria-hidden glyph with the name written under each.
+  "mint-ink",
+  "telegram-soft",
+  "telegram-ink",
+  "telegram",
+  "whatsapp",
+  "facebook",
   ...[1, 2, 3, 4].flatMap((n) => [`avatar-${n}`, `avatar-${n}-fg`]),
 ];
 
@@ -154,6 +162,12 @@ describe("contrast (WCAG AA)", () => {
   it("the avatar initials pass AA at the drawn 12–14 px (the owner, 26 Nov 2026: avatar-2 and avatar-4 darkened)", () => {
     for (const n of [1, 2, 3, 4])
       expect(ratio(`avatar-${n}-fg`, `avatar-${n}`), `avatar-${n}`).toBeGreaterThanOrEqual(AA);
+  });
+
+  it("the MIX boards' text colours pass AA where they sit (F90): the bar's sub line on mint, the help card's lines", () => {
+    expect(ratio("mint-ink", "mint")).toBeGreaterThanOrEqual(AA); // 4.57, at rest (the press is a moment)
+    for (const text of ["text", "telegram-ink"])
+      expect(ratio(text, "telegram-soft"), text).toBeGreaterThanOrEqual(AA);
   });
 
   it("muted-strong carries meaning on white and paper: icons and placeholder text at 4.5:1", () => {

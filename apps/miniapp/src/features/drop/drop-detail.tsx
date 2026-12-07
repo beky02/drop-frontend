@@ -19,16 +19,16 @@ import {
 import { serverNowMs } from "@drop/core-ts";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { useLiveDrop } from "@drop/live";
-import { ChevronLeftIcon, ShareIcon, States, noBreak, useNow } from "@drop/ui";
-import { Button, EmptyState, STICKY_ACTION_BAR_SPACE, Skeleton, SupportRow } from "@drop/ui/kit";
+import { ChevronLeftIcon, States, useNow } from "@drop/ui";
+import { Button, EmptyState, STICKY_ACTION_BAR_SPACE, Skeleton } from "@drop/ui/kit";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
-import { dropHref, helpHref } from "../../lib/links";
+import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
@@ -39,9 +39,8 @@ import { useJoin } from "../join/use-join";
 import { markPayTap } from "../join/pay-tap";
 import { useJoined, withJoinedDrop } from "../drops/use-joined";
 import { isEndedStatus } from "../drops/ended-statuses";
-import { ShareSheet } from "../share/share-sheet";
 import { shareLinkFor } from "../share/share-link";
-import { BidPricesSheet } from "./components/bid-prices-sheet";
+import { LazyPricesSheet, LazyShareSheet, useSheetsReady } from "./detail-sheets-lazy";
 import { detailBar } from "./cta";
 import {
   closedAnswer,
@@ -52,6 +51,9 @@ import {
 } from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
+import { DetailHead, WhenCard } from "./detail-facts";
+import { LazyDetailMore } from "./detail-more-lazy";
+import { chatHref } from "../help/support-links";
 import {
   BackLink,
   closeSheet,
@@ -161,7 +163,6 @@ function Detail({
   api: ApiClient;
   session: Session;
 }) {
-  const t = useT("dropDetail");
   const join_ = useT("join");
   const etb = useFormatEtb();
   const router = useRouter();
@@ -175,8 +176,8 @@ function Detail({
   // A drop in a final status has nothing left to follow: no socket, no ticket (F57, the audit's finding 4).
   const follows = signedIn && (running || drop.status === "SCHEDULED");
   const live = useLiveDrop(follows ? drop.id : null, { lifecycleOnly: !running });
-  // The bar and the dates switch on the second (the clocks in the stage read their own 250 ms tick, review L3); the
-  // server's now via core-ts (rule 4). Before the first pong (or signed out: no socket) the phone's clock.
+  // The bar's state and the dates switch on the 1 s tick; the countdowns (the chip, the boxes, the bar's) read the
+  // shared 250 ms ticker (review L3, L4). The server's now via core-ts (rule 4). Before the first pong (or signed out: no socket) the phone's clock.
   const clientNow = useNow(1000);
   const serverNow =
     clientNow === null
@@ -433,80 +434,32 @@ function Detail({
     );
   };
 
-  const ladder = drop.ladderSantim;
-  const about = [
-    ...Object.entries(drop.product.specs ?? {}).map(([name, value]) => `${name} · ${value}`),
-    ...(drop.product.warranty ? [drop.product.warranty] : []),
-    ...(drop.product.deliveryTerms ? [drop.product.deliveryTerms] : []),
-  ];
+  // Stable for the lazy lower blocks (memo): the page re-renders on its 1 s tick, they have nothing on the clock.
+  // An open only pushes the sheet's entry (setSheet's open path).
+  const openPrices = useCallback(() => pushSheet("prices"), []);
+  const sheetsReady = useSheetsReady();
+  const navigate = useCallback((href: `/${string}`) => router.push(href), [router]);
 
   return (
-    <div className={`flex min-h-dvh flex-col bg-white ${STICKY_ACTION_BAR_SPACE}`}>
-      <div className="flex h-13 items-center justify-between px-s-2">
-        <DetailBack />
-        {shareLink ? (
-          <button
-            type="button"
-            onClick={() => setSheet("share")}
-            aria-label={t("share")}
-            className="flex size-12 items-center justify-center rounded-full text-text focus-ring"
-          >
-            <ShareIcon className="size-5" />
-          </button>
-        ) : null}
-      </div>
-      <main className="flex flex-col px-s-6">
-        <DetailStage drop={drop} live={live} />
-        <section
-          className="mt-s-6 rounded-v2-card bg-paper px-s-6 py-s-5"
-          aria-labelledby="cost-title"
-        >
-          <h2 id="cost-title" className="text-caption font-normal text-text-3">
-            {t("costTitle")}
-          </h2>
-          <p className="mt-s-2 text-v2-body font-bold text-text tabular-nums">
-            {t("costLine", {
-              entry: isFreeEntry(drop.entryFeeSantim)
-                ? t("free")
-                : noBreak(etb(drop.entryFeeSantim)),
-              minBid: noBreak(etb(Math.min(...ladder))),
-              maxBid: etb(Math.max(...ladder)).replace(/^ETB\s/, ""),
-              maxSpend: noBreak(etb(drop.maxSpendSantim)),
-            })}
-          </p>
-          <button
-            type="button"
-            onClick={() => setSheet("prices")}
-            className="mt-s-2 min-h-12 text-v2-body font-bold text-link focus-ring"
-          >
-            {t("seePrices")} ›
-          </button>
-        </section>
-        {about.length > 0 ? (
-          <>
-            <h2 className="mt-s-6 text-v2-body font-bold text-text">{t("aboutTitle")}</h2>
-            <ul className="mt-s-3 flex flex-col gap-s-2">
-              {about.map((line) => (
-                <li key={line} className="flex gap-s-4 text-v2-body text-text-2">
-                  <span
-                    aria-hidden="true"
-                    className="mt-2 size-1.5 shrink-0 rounded-full bg-text"
-                  />
-                  {line}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-        <div className="mt-s-6">
-          <SupportRow
-            code={drop.code ?? drop.id}
-            sub={t("problemSub")}
-            // Help names the drop the report is about (I5, F34c).
-            helpHref={helpHref(drop.code)}
-            navigate={(href) => router.push(href)}
-          />
-        </div>
+    <div className={`flex min-h-dvh flex-col bg-paper ${STICKY_ACTION_BAR_SPACE}`}>
+      <DetailStage
+        drop={drop}
+        serverOffsetMs={live.serverOffsetMs}
+        onShare={shareLink && sheetsReady ? () => setSheet("share") : null}
+      />
+      <main className="flex flex-col px-s-7">
+        <DetailHead drop={drop} />
+        <WhenCard drop={drop} live={live} />
+        <LazyDetailMore
+          drop={drop}
+          api={api}
+          // The balance line (plan D1): signed in, not joined and the join open (the bar offers Join).
+          balanceSantim={bar.kind === "join" ? balance : null}
+          onPrices={sheetsReady ? openPrices : null}
+          shareLink={shareLink}
+          chatUrl={config.fromServer ? chatHref(config.support.chatUrl) : null}
+          navigate={navigate}
+        />
       </main>
       <DetailBar
         bar={bar}
@@ -514,6 +467,7 @@ function Detail({
         balanceSantim={balance}
         smsReminders={me.data?.preferences.smsReminders === true}
         nowMs={serverNow ?? Date.parse(drop.startAt)}
+        serverOffsetMs={live.serverOffsetMs}
         reminderNowMs={live.serverOffsetMs === null ? null : serverNow}
         busy={join.isPending || join.retryHeld || goingOn}
         leaving={goingOn}
@@ -521,9 +475,9 @@ function Detail({
         onJoin={() => setSheet("join")}
         links={links}
       />
-      <BidPricesSheet open={showing === "prices"} drop={drop} onClose={() => setSheet(null)} />
+      <LazyPricesSheet open={showing === "prices"} drop={drop} onClose={() => setSheet(null)} />
       {shareLink ? (
-        <ShareSheet
+        <LazyShareSheet
           open={showing === "share"}
           onClose={() => setSheet(null)}
           drop={drop}

@@ -123,8 +123,11 @@ describe("I5 Help & support (F34c AC 1)", () => {
       "href",
       "tel:+251110000000",
     );
-    // The mock's `/config` has no chat link (`chatUrl: null`).
-    expect(screen.queryByRole("link", { name: "Chat with us" })).toBeNull();
+    // The mock's `/config` has the owner's placeholder chat link (7 Dec 2026, F90).
+    expect(screen.getByRole("link", { name: "Chat with us" })).toHaveAttribute(
+      "href",
+      "https://t.me/drop_support_placeholder",
+    );
     const first = screen.getByRole("button", { name: "Why is there an entry fee?" });
     expect(first).toHaveAttribute("aria-expanded", "true");
     await waitFor(() =>

@@ -75,7 +75,16 @@ test.describe("Back goes where you came from (F40)", () => {
   }
 
   test("Detail → Live room → Back → Detail; Detail → Help → Back → Detail", async ({ page }) => {
+    // Without a Telegram chat link Detail keeps its support row, whose Help link this follows (F90 plan D5): the mock's
+    // placeholder link would show the Telegram card instead, held until it's cleared.
+    const held = await holdRequests(page, "/config");
     await page.goto(`/drop/?code=${codeOf(LIVE)}`);
+    await held.held();
+    await page.waitForFunction(() => window.__dropMocks?.ready === true);
+    await page.evaluate(() => {
+      window.__dropMocks!.db.config.support.chatUrl = null;
+    });
+    await held.release();
     await at(page, "/drop/");
     await go(page, "/drop/live/", "/drop/live/");
     await back(page);
@@ -299,7 +308,7 @@ test.describe("phone Back closes Detail's sheets (F58)", () => {
     ],
     [
       "bid prices",
-      (page: Page) => page.getByRole("button", { name: new RegExp(copy.dropDetail.seePrices) }),
+      (page: Page) => page.getByRole("button", { name: new RegExp(copy.dropMore.seePrices) }),
     ],
     [
       "share",
@@ -334,7 +343,7 @@ test.describe("phone Back closes Detail's sheets (F58)", () => {
       .first()
       .click();
     await at(page, "/drop/");
-    await page.getByRole("button", { name: new RegExp(copy.dropDetail.seePrices) }).click();
+    await page.getByRole("button", { name: new RegExp(copy.dropMore.seePrices) }).click();
     const sheet = page.getByRole("dialog");
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: copy.common.close }).click();

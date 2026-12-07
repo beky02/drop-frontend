@@ -23,53 +23,33 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 30 Nov 2026, main `e9f33a0` (30 Nov–1 Dec: F41, F39, F42, F12e, F12f, F43, F43b, F46, F45, F43c, F44, F47, F48, F47b, F50, F48b, F49, F51, F52, F12g, F55, F56 merged into local main; not pushed). Contract **0.13.31**, in sync with drop-backend.
-Every V2 task is merged; the mini-app's finishing work runs in the two lanes. **No admin (F11) work until the mini-app
-is finished** (the owner, 29 Nov 2026).
+Updated 7 Dec 2026, main `d190bce5` (origin `d2de35a3`, pushed on the owner's "Push it"). Contract **0.13.44**; 0.13.45
+(B36) is in drop-backend's local main (90177a2, not pushed); staging stays 0.13.44 until the owner's redeploy (migration
+0028). No admin ([F11](F11/spec.md)) work until the mini-app is finished (the owner, 29 Nov 2026).
 
-- **Next:** (6 Dec 2026) every branch through F76 is in local main (c5bf79d7; not pushed, origin 2599d823): V3's
-  [F77](F77/spec.md), [F78](F78/spec.md), [F79](F79/spec.md), [F80](F80/spec.md), [F83](F83/spec.md) and
-  [F84](F84/spec.md), then [F76](F76/spec.md) (which also fixed smoke step 23). The owner stopped after
-  F76 for the day. 6 Dec: [F85](F85/spec.md), the poster hero (the owner's new design), merged e7c2be19, and
-  [F81](F81/spec.md), the vote, merged 73356942 (contract 0.13.44), and [F86](F86/spec.md), the hero's dots as the
-  design (the owner's "Dots only show"), merged b3045a61. [F87](F87/spec.md), the sign-up card as the design,
-  merged 14945d5e. 7 Dec: [F88](F88/spec.md), the bottom nav as the Flat bar, merged 437d876c (the current tab at 700, the owner's "Keep 700"). [F89](F89/spec.md), the sign-up card's third tile, One tap (the owner, 7 Dec), merged ceb28384. Both lanes idle. 7 Dec: a guest's live card says "Live now" with a blinking dot instead of "–:––" (48ed0e9f, the owner's "timer should indicate live"), and main is pushed to d2de35a3 on the owner's "Push it" (without the full smoke, the owner's call; local drop-backend was down). Next: [F90](F90/spec.md), the owner's new drop and business-kit pages (MIX, the first two boards), lane A, on 0.13.44's data; the fields it lacks (description, key facts, highlights, kit item note and value, business ideas, joined in the last hour) were agreed with drop-backend's PM on 7 Dec ([request 027](../contract-requests/027-rich-prize-content.md), B36, 0.13.45; no avatars; the owner: one language, B36 before B35, and they'll give the support Telegram link); B36 merged into drop-backend's local main 7 Dec (90177a2, 0.13.45, not pushed; staging still 0.13.44 until the owner's redeploy with migration 0028). F90b after F90's merge; the owner approved the sync ("Yes, sync it"). Then F82, Telegram, after drop-backend's B36 and B35 and the
-  owner's bot. A push needs a green full smoke on main, then the owner's OK.
-- **Done today:** [F41](F41/spec.md), [F39](F39/spec.md), [F42](F42/spec.md), [F12e](F12e/spec.md) and [F12f](F12f/spec.md),
-  the second re-review: every fix since F40 has had its second look (only F12f's own four fixes haven't).
-- **Next: backend integration** (the owner, 30 Nov 2026). Both lanes wait for drop-backend's next contract: B22f (0.13.27)
-  with B27c beside it, then B26b (phase names on real drops: the owner's yes), B22e, B23b, B23c (request 022), B25.
-  Each version → a lane syncs, wires the screen from mocks to the server, extends the smoke.
-- **Now, lane A:** [F43](F43/spec.md): every connection-loss scenario end to end on the fake live server (the room,
-  a bid in flight, the background, 4409, the session, the waiting room, Detail, Home's cards, You're in) and the room's
-  offline Retry (split at its plan, the lead's 5–6 h): F43 the room (1–8, lane A), F43b the waiting room, Detail,
-  Home's cards and You're in (9–12, lane B, ~2 h) while lane B waits for drop-backend.
-- **3 Dec 2026:** the owner resumed the lanes. **F54 merged** into local main 22bd61c (contract 0.13.32; the full smoke 40
-  passed, none skipped, with the two-admin postpone on drop-backend); its review fixes are not re-reviewed. Lane A has
-  **F58** (phone Back closes Detail's sheets; the waiting room's Back after a join). **F57** (API calls only when needed)
-  is ready for lane B on the owner's word. drop-backend: 0.13.33 (admin only) is out, 0.13.34 (B25a) is in flight; one
-  sync after it.
-- **Staging walk-through (the owner and the PM, 2 Dec 2026):** the join flow and a live drop work on Vercel + Render
-  (after the owner set `DROP_WS_ORIGIN` to the gateway and restarted it). The owner: "api should be called when it is
-  necessary" across the whole app → [F57](F57/spec.md) (151 calls in 13 minutes for one live drop), after F54. Two small
-  fixes and two Back questions are in BACKLOG §4 "From the staging walk-through".
-- **Alongside:** one final `pnpm verify` at a time (the lock); one contract sync at a time; `df -h` ≥ 10 GB first.
-- **Then:** [F12b](F12b/spec.md) on the owner's phone and telebirr.
-- **Your asks:** drop-backend's staging for real SMS (the AfroMessage token, the two hourly SMS budgets; the sender name
-  with AfroMessage); the native Amharic review (about 50 lines); the pending copy rows in `docs/v2/money-copy.md`; the CSP's four origins and framing for ops (BACKLOG §2, drop-backend
-  `docs/telebirr.md` Q7); a time for F12b on your phone with telebirr.
-- **Waiting on others:** drop-backend B25a (the funding gate removed), B23f (the photo's publishing: the owner's answer on media) (BACKLOG §2; merged: B27c d121b8d, B22f 0.13.27 a9e0d75, B26b part
-  1 0.13.28 b85a3b8, B22e 0.13.29 ee72fc5, B16b real SMS 1d7fe15 (no contract change), B22g (no bump), B23c 0.13.30 fce2cd9, B23b 0.13.31 daffd9f, B25 0.13.32 c9de52b; B26c held with the admin console); drop-backend's
-  `.env` line for the dev admin key (yours); contract request 014 → [F04g](F04g/spec.md)
-  (phase 2 top-ups), 015 → [F06i](F06i/spec.md) (safer play).
-- **Deferred:** [F04g](F04g/spec.md) phase 2 (top-ups; the V1 Detail goes with it); [F06i](F06i/spec.md) with safer
-  play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) on hold until the mini-app is finished.
+- **In flight:** none. [F90](F90/spec.md) is done (gate green at `8d01c54e`), merged into local main (not pushed). Lane B idle.
+- **Next:** [F90b](F90b/spec.md) — sync 0.13.45 and fill in the six blocks F90 hides (M, ~2 h: 4 ACs, the sync plus six
+  blocks and their mocks). The owner's order: B36 landed and the sync is approved ("Yes, sync it", 7 Dec).
+- **Then:** F82 — Telegram ([V3 plan](../v3/plan.md), no spec yet), after drop-backend's B35 and the owner's bot;
+  [F12b](F12b/spec.md) — devices and telebirr UAT, when the owner names a time.
+- **Alongside, own session:** none. F90b owns `features/drop/**`, `contracts/` and `packages/api` (a sync touches every
+  lane); the only other ready task, [F12b](F12b/spec.md), needs the owner's phone and telebirr.
+- **Your asks:** USED and REFURBISHED words; How to win on a flat or short ladder (M2); a balance line at 0 bids (F90 D1);
+  the native Amharic review (money lines, `codeCopied`, ተጫዋቾች or ተሳታፊ); the real Telegram support link; a time for F12b.
+- **Waiting on others:** drop-backend B35 and the owner's Telegram bot → F82; request 014 → F04g; 015 → F06i; the
+  owner's winner design → F53.
+- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90's four MAJOR fixes included),
+  the placeholder support link swapped, the gap hunt's asks. A push needs a green full smoke on main first.
+- **Deferred:** [F04g](F04g/spec.md) phase 2 top-ups (the unrouted V1 Detail goes with it); [F06i](F06i/spec.md) with
+  safer play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) until the mini-app is finished (the owner, 29 Nov 2026).
 
 Owner's notes:
 - **Owner's notes, speed-up (26 Nov 2026):** V2 UI and integration first, quality through tests ([plan §2](../v2/plan.md)):
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
+- **Owner's notes (7 Dec 2026, mid-F90):** "do not worry about the under 290 KB for now": the route gate is no longer a
+  design constraint. The PM raised `.size-limit.js` to CLAUDE.md rule 10's 300 KB per route (main d190bce5).
 - **PM, 30 Nov 2026 (F42):** merged into local main 0d0a993 (not pushed), `pnpm check` green; its final verify passed
   at 08ce1b2 with main 90267e0 in (live 67, static 915 + 4 flaky: `ENOSPC`, the disk at 99%, each green on retry; dev 2).
   Six reviewers, MINORs only, fixed. Largest route 284.51 kB. Lane A's F12e is in its smoke and budgets.
@@ -537,8 +517,8 @@ Owner's notes:
 | [F87](F87/spec.md) | V3 Home, part 8: the guest's sign-up card as the Final design — the drop mark, the number-only line (the owner's "Number-only line", 6 Dec 2026), Sign up free → (lane B) | Final · Guest home (poster hero slides) | F86 | done (merged 14945d5e, 6 Dec 2026) |
 | [F88](F88/spec.md) | V3 nav: the bottom nav as the Final design's D · Flat bar — full width, the mint line on the active tab, the live dot on Drops from what the app holds (the owner's pick, 6 Dec 2026) (lane A) | Final · D · Flat bar · guest / signed in | F84 | done (merged 437d876c, 7 Dec 2026) |
 | [F89](F89/spec.md) | V3 Home, part 9: the sign-up card's third tile, One tap · telebirr or Telegram, as the Final design (the owner, 7 Dec 2026; the line stays number-only) (lane B) | Final · Guest home (poster hero slides) | F87 | done (merged ceb28384, 7 Dec 2026) |
-| [F90](F90/spec.md) | V3 drop page and business-kit page, the MIX design: upcoming, signed in, on 0.13.44's data; blocks the contract lacks stay hidden until F90b (the owner, 7 Dec 2026) (lane A) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | — | todo |
-| [F90b](F90b/spec.md) | V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides (request 027) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | F90 | blocked (F90's merge; sync 0.13.45 approved by the owner 7 Dec) |
+| [F90](F90/spec.md) | V3 drop page and business-kit page, the MIX design: upcoming, signed in, on 0.13.44's data; blocks the contract lacks stay hidden until F90b (the owner, 7 Dec 2026) (lane A) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | — | done |
+| [F90b](F90b/spec.md) | V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides (request 027) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | F90 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |

@@ -70,6 +70,11 @@ afterAll(() => {
   window.history.replaceState = nativeReplace;
 });
 
+// Detail's lazy chunks (F90: the lower blocks and the sheets) are loaded once here: their first import is real time, which
+// a test's fake clock can't wait for, so a loaded machine would race it. In the app they load as the page renders.
+beforeAll(async () => {
+  await Promise.all([import("./detail-more"), import("./detail-sheets")]);
+});
 let fake: FakeLive;
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const { galaxy, lgTv } = FIXTURE_IDS;

@@ -158,10 +158,10 @@ luck, jackpot, win big.
 | `common.balLabel` | Balance | ቀሪ ሂሳብ | existing | sticky bar left; value `ETB {balance}` |
 | `dropDetail.join` · `dropCard.join` | Join · ETB {entry} | ይቀላቀሉ · ETB {entry} | existing | enough balance |
 | `dropCard.joinLive` | Join live · ETB {entry} | ቀጥታውን ይቀላቀሉ · ETB {entry} | existing | live, not joined; note under it = `join.liveWarn` |
-| `dropDetail.noteOk` | The entry fee is non-refundable | የመግቢያ ክፍያ አይመለስም | existing | note under the Join button |
+| `dropDetail.noteOk` | The entry fee is non-refundable | የመግቢያ ክፍያ አይመለስም | removed (the owner's MIX board, 7 Dec 2026, F90: no note under Join; the join sheet's `join.note` still says it before Pay) | was the note under the Join button |
 | `dropDetail.noteIn` | Entry paid · starts {when} · we'll remind you | መግቢያ ተከፍሏል · {when} ይጀምራል · እናስታውስዎታለን | existing | already joined; drop "· we'll remind you" when drop alerts are off (O21) |
-| `dropDetail.costTitle` | What it can cost you | ሊያስወጣዎት የሚችለው | existing | cost card |
-| `dropDetail.costLine` | Entry ETB {entry} · bids ETB {minBid}–{maxBid} · max ETB {maxSpend} | መግቢያ ETB {entry} · ቢድ ETB {minBid}–{maxBid} · ቢበዛ ETB {maxSpend} | existing | "max ETB 168" is `maxSpendSantim`, never hard-coded |
+| `dropDetail.costTitle` | What it can cost you | ሊያስወጣዎት የሚችለው | moved (F90: `dropMore.costTitle`, the board's words, §14) | cost card |
+| `dropDetail.costLine` | Entry ETB {entry} · bids ETB {minBid}–{maxBid} · max ETB {maxSpend} | መግቢያ ETB {entry} · ቢድ ETB {minBid}–{maxBid} · ቢበዛ ETB {maxSpend} | removed (F90: the cost card's three tiles, `dropMore.entry · eachBid · maxSpend`, §14) | "max ETB 168" is `maxSpendSantim`, never hard-coded |
 | `bidPricesSheet.closes` | Starts {when} · the entry fee is non-refundable | {when} ይጀምራል · የመግቢያ ክፍያ አይመለስም | existing | |
 | `bidPricesSheet.sheetSub` | Your 1st bid costs ETB {firstBid} and each next bid costs a little more. You can bid {maxBids} times at most, so this drop never costs you more than ETB {maxSpend}, entry included. | የመጀመሪያ ቢድዎ ETB {firstBid} ነው፤ ቀጣዮቹ ትንሽ ይጨምራሉ። ቢበዛ {maxBids} ጊዜ መጫረት ይችላሉ፤ ስለዚህ ይህ ጨረታ ከመግቢያው ጋር ከETB {maxSpend} በላይ አያስወጣዎትም። | existing | Bid prices sheet intro |
 | `bidPricesSheet.colTotal` | You’ve spent | ያወጡት | existing | column includes the entry |
@@ -342,3 +342,19 @@ The postpone inbox row and SMS are in §8.
 | `limits.selfExcludeBalance` (handoff) | Your balance (ETB 85) goes back to telebirr. | ቀሪ ሂሳብዎ (ETB 85) ወደ telebirr ይመለሳል። | removed | no refund to telebirr, ever (O1) |
 | 02-rules §9 withdraw line | Your balance goes back to telebirr | — | removed | same (O1); account closure is a finance case outside DROP |
 | `limits.*` · `realityCheck.*` (F5, F7) | My limits screen, breaks, self-exclusion sheet, reality check | (handoff am, unchanged) | hidden | hidden in phase 1 (O20); V11 waits for P5 |
+
+## 14. The MIX drop page (F90)
+
+The owner's own board ("Mix · drop, upcoming (signed in)" and "Mix · business kit, upcoming (signed in)", 7 Dec 2026):
+its money lines as drawn, en and am copied from the design file by script (never retyped). `TODO(am-review)` still applies to
+the board's Amharic, as to every new line.
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `dropMore.costTitle · entry · eachBid · maxSpend` | What it can cost you · Entry · Each bid · Max spend | ምን ያህል ሊያስወጣዎት ይችላል · መግቢያ · እያንዳንዱ ቢድ · ከፍተኛ ወጪ | approved (the owner's board, 7 Dec 2026; copied by script) | cost card; values from the API (`entryFeeSantim`, the ladder's least–most, `maxSpendSantim`); a free entry shows `dropDetail.free` |
+| `dropMore.covers` | Your {balance} covers the entry + {bids, plural, one {# bid} other {# bids}} | ያለዎት {balance} መግቢያውን + {bids, plural, other {#}} ቢዶችን ይሸፍናል | approved (the owner's board, 7 Dec 2026; copied by script) | the balance line: only when the bar offers Join and the balance pays the entry and at least one bid (plan D1); `{bids}` from core-ts readiness on the drop's ladder |
+| `dropDetail.bidsFrom` | then bids from {fee} | ከዚያ ቢዶች ከ{fee} | approved (the owner's board, 7 Dec 2026; copied by script) | under Join / Join live on the bar; `{fee}` = the ladder's least fee |
+| `dropMore.step1 · step2` | Pay {entry} to join, before it starts or while it's live. · Every bid puts the clock back. Bids cost a little more each time: {fees}… | ጨረታው ከመጀመሩ በፊት ወይም በቀጥታ ላይ እያለ {entry} ከፍለው ይቀላቀሉ። · እያንዳንዱ ቢድ ሰዓቱን ይመልሳል። ቢዶች በየጊዜው ትንሽ ከፍ ይላሉ፦ {fees}… | approved (the owner's board, 7 Dec 2026; copied by script) | How to win; `{entry}` the drop's entry (a free entry shows `dropMore.noteFree` instead), `{fees}` the first three different fees of its ladder |
+| `dropMore.noteFree` | Joining is free | መቀላቀል ነፃ ነው | existing (`dropDetail.noteFree`'s words, moved by F90; not on the board) | How to win step 1 on a free entry |
+| `dropMore.kitTotal` | Total value | ጠቅላላ ዋጋ | approved (the owner's board, 7 Dec 2026; copied by script) | the kit's worth line, `referencePriceSantim` |
+| `dropMore.fairCancel · fairCancelSub` | Cancelled drop? · Everyone gets every birr back. | ጨረታው ከተሰረዘ? · ለሁሉም ሰው ገንዘቡ በሙሉ ይመለሳል። | approved (the owner's board, 7 Dec 2026; copied by script) | Fair play; true under the contract (a cancelled drop refunds every entry and bid fee) and the approved `howItWorks.refund` |

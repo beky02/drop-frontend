@@ -69,6 +69,13 @@
   /* ---------- V3 Home (docs/drop-handoff-v3/FRONTEND.md §1; F77) ---------- */
   --c-mint-soft: #e8fbf5; /* the soft guest button's fill: Join while signed out, so Sign up free stays the one strong button */
   --c-mint-soft-line: #a7ead8; /* its 1.5 px inset line */
+  /* ---------- V3 drop page (the owner's MIX boards, F90) ---------- */
+  --c-mint-ink: #0b5c47; /* the board's dark green under the mint Join ("then bids from"): 4.56:1 on mint */
+  --c-telegram: #2aabee; /* the share and help circles: the brands' own colours */
+  --c-whatsapp: #25d366;
+  --c-facebook: #1877f2;
+  --c-telegram-soft: #eef7fd; /* the help card's fill */
+  --c-telegram-ink: #3d5566; /* its second line */
 
   /* ---------- Typography ---------- */
   /* Deviation: the self-hosted Inter, then the phone's Ethiopic font (ADR-F07); the handoff loads both from Google. */

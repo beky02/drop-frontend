@@ -125,7 +125,13 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F73 | spec, quality | quality MAJOR Q1 (the room test never showed a `join` line, so the trimmed copy wasn't proven); MINORs Q2–Q4 | `0ab5900b` on `task/F73-live-trim` (merged 8f6b4ac4): Q1–Q4, each red first; **not re-reviewed** | quality on the room's trimmed messages and the lazy sheet's preload |
 | F62 | live-clock, security, spec, quality | spec and quality MAJOR S1/Q2 (the app's `?livelog=1` switch line untested); MINORs Q1 (one log per page), L2 (try/catch around the log), L3 (TIMEOUT/ABORTED tickets), SEC1 (quoted text), Q5, S2 and test hygiene | `fe23ca9a` on `task/F62-live-diagnostics` (merged 8e50b591): each red first; **not re-reviewed** | live-clock on the close causes (no timer moved), security on the log's content |
 | F12i | security, money, live-clock, contract, design-match, quality | design-match D1 (a regression from F72: "Terms · Privacy" wrapped onto two lines in English on Welcome and log in); quality Q3, Q4 | `e439ae83` on `task/F12i-rereview` (merged 9b385b38): each box reaches 6 px toward the "·", 1 px around it; e2e asserts one line and both 48 × 48 boxes (red on F72's: 8 en states); the log-out test reads the app's session key; **not re-reviewed** | design-match and quality on `features/auth/components/legal-line.tsx` |
+| F90 | `b59b75a5` (the `verifying` commit; assumed to be the one the panel read) | spec-verifier FAIL (MAJOR S1: the owner's placeholder support link missing from the mock `/config`, so no help card in mock mode), quality-reviewer FAIL (MAJOR Q1: a failed lazy chunk left Share opening nothing), design-match FAIL (MAJORs D1: six raw hex colours in components, D2: no screen of the signed-out bar); money, live-clock, security, contract-keeper PASS (MINORs) | `0df03a16` (D1's six `packages/ui` tokens, C1 the help card for `t.me`/`telegram.me` only, S2, Q10), `79c6c2a3` (Q1 Share and See prices only once the sheets' chunk is in, one retry; D4; L4), `f3794ebb` (S1 the mock `chatUrl`; D2, D3 screens; Q3, Q6, M4, M5, SEC1, L1, C2–C4), `ae942cac` (D1's tokens in the contrast test), `d2ea6825` (M3 money-copy rows, `kitTotal`), `43e0a60d` (Prettier), `8d01c54e` (two e2e specs: the when card's lobby clock, Back via Help) on `task/F90-drop-kit-mix` (merging into local main 7 Dec 2026), each proven red then green; **not re-reviewed**. Re-review: quality on `features/drop/detail-sheets-lazy.tsx` (Q1); security on the help card's `chatHref` and the mock `chatUrl` (S1, C1); design-match on the six tokens and the guest screens (D1, D2); money on `covers.ts` and the cost card |
 ## 2. Waiting on someone outside this repo
+- [ ] **The owner, the drop page's copy (F90, 7 Dec 2026).** Each folds into the next task on `features/drop/detail-more*`
+  ([F90b](F90b/spec.md) if it comes before its plan gate):
+  - the words for the USED and REFURBISHED condition cards (hidden until then; F90 plan D4);
+  - How to win's "a little more each time: {fees}…" on a flat ladder (untrue) or a short one (the "…"); money copy (review M2);
+  - whether a balance line is wanted when the balance covers the entry but no bid (F90 plan D1; today no line).
 - [ ] **Request 026 → drop-backend B32** (spec bad44d1, 5 Dec 2026; not started, after B30a, **waits for the owner's go on drop-backend**). `closed` gains the result's public fields and `lastBids` (no mask). For `won` the plan picks (c1) `closed.winningBid.seq` against the player's own last accepted bid's seq (+ optional `you.lastBidSeq`) or (c2) a tiny final `you` with `mine.won`; never a handle match (our F08a AC 2), with a test for a winner who renamed. The cancel's final `you` as 026 writes it. Their task session confirms the pick with us before its plan gate. Until then: F75's 0–10 s spread.
 - [ ] **Scale to 10,000 players (drop-backend's PM, 4 Dec 2026; the owner's question).** No edge cache in front of the API (each API process keeps anonymous shared reads for their `s-maxage`, single-flight, but every request still reaches it); a production nginx `proxy_cache` is on drop-backend's board for ops and **the owner's call**. The socket: designed for 20,000 viewers a drop; measured 5,000 sockets at 50 bids/s (fan-out p95 352 ms); 10–20k in one drop and the 10k ticket burst are **not measured**: they need Linux load hosts and paid instances or the in-country host, plus **the owner's go**. Bids: one write path per drop, ~185 bids/s on the laptop (target 200); past it, 503 + Retry-After, nothing charged. The close: request 026 (a final private `you` with the player's part) via F75.
 
@@ -310,6 +316,10 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 
 ## 3. Contracts
 
+- [ ] **→ [F90b](F90b/spec.md): sync 0.13.45** (drop-backend B36, merged into its local main 90177a2, 7 Dec 2026; [request
+  027](../contract-requests/027-rich-prize-content.md) in-contract): the rich prize content F90 hides. The owner's OK to
+  sync: "Yes, sync it" (7 Dec). Staging answers 0.13.44 until the owner's redeploy (migration 0028): read each new member
+  as possibly absent (F90b's spec, "From drop-backend's changelog").
 - [ ] **→ [F68](F68/spec.md): 0.13.37 (drop-backend B16g, merged 7f66344, 3 Dec 2026): the 30 s refresh retry** (the owner's "Yes,
   allow it"). Descriptions only. The client rule:
   - single-flight;
@@ -458,7 +468,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] The owner: should Winners search find nicknames? (Today it finds a prize or a code only, as its placeholder says.)
 - [ ] drop-backend and ops: the production share host (`/d/<code>` → `/v1/share/` isn't routed by the production API).
 - [ ] Ops: drop the placeholder `https://cdn.drop.example` from `DROP_IMAGE_ORIGINS`.
-- [ ] Watch the bundle: 3.8 kB headroom under the limit (3 Dec); **1.08 kB on 4 Dec** (`/drop/live` 288.92 kB of 290 with F66b
+- [x] **Closed 7 Dec 2026, F90** (the owner, mid-F90: "do not worry about the under 290 KB for now"; the gate is 300 KB
+  per route since main d190bce5; F90 left `/drop` at 289.62). Watch the bundle: 3.8 kB headroom under the limit (3 Dec); **1.08 kB on 4 Dec** (`/drop/live` 288.92 kB of 290 with F66b
   and F70). F62 must load its diagnostics only when opted in; F70b and F71 should add ~0. The next task that would cross it
   needs a trim first (the owner's speed work waits, so a trim only to stay under the gate). **F71's lean gate: 289.37 kB
   (0.63 kB left)**; F72 adds the session's few lines. Before F62: a small trim task (find what `/drop/live` carries that it
@@ -484,6 +495,32 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   - Until it's fixed, the 13 steps after it don't run, and the full smoke before a push can't go green.
   - Found by F83 (reproduced on main in a scratch worktree).
 
+### From F90 (the MIX drop and kit pages, 7 Dec 2026, `docs/tasks/F90/report.md`)
+- [ ] **Before real users:** swap the placeholder support link `https://t.me/drop_support_placeholder` (the owner's "use dummy support telegram link for now") for DROP's real Telegram support link. Change it in the mock `/config` (`packages/api/src/mocks/areas/config/fixtures.ts`) and in drop-backend's `SUPPORT_CHAT_URL` on Render.
+- [ ] → [F90b](F90b/spec.md) (same files, `features/drop/**`; its plan gate takes or leaves them):
+  - Q4: one copy helper for the page: the code chip's copy fails silently (no clipboard API, or a refusal) where the
+    share row's says so.
+  - D5, L2: Coming up next's date line as the board writes it (relative day and time, on one line), on the server's
+    clock like the when card's. If the app has no relative-day words for it yet, that's a copy ask first.
+  - Q7: `preloadDetailChunks()` in `src/test` (the chunk preload is copied into four test files). Q5: a lower block
+    asserted before each older absence check in the lazy part (the new tests already do).
+- [ ] The owner, native Amharic review (with the gap hunt's 38 lines): `dropDetail.codeCopied` am "ኮዱ ተቀድቷል" (derived
+  from `detail.copied`, not on the board); the players word, the board's "ተጫዋቾች" or today's "ተሳታፊ" (D7).
+- [ ] D6 → the MIX live board's task (the owner's later board; no spec yet): today's live, paused and ended when card
+  gains the "Live clock" label, and a flat ClockPanel instead of a card in the card.
+- [ ] L3, the PM's call (technical, on main before F90): before the first pong and for guests, the countdowns use the
+  phone's clock (CountdownBoxes' doc records it) or a placeholder. Then the task that next touches CountdownBoxes.
+- [ ] Q2 (performance; waits behind the owner's integration-first word of 30 Nov): the stage and the when card on
+  `useNowSelect`, so only the clocks re-render on the 250 ms tick (StartBoxes' memo never skips).
+- [ ] Q8: `LazyPart` from `features/home/lazy-part` to `src/components` (`features/drop` imports it) → the next task on
+  Home's lazy blocks.
+- [ ] Flaky in F90's final verifies (load average 16): `live-joined-toast` (am, en), once each, 10/10 alone (its URL
+  listener attaches after the join sheet's own `?sheet=join` navigation); `packages/live`'s client-lifetime 1013
+  backoff test, a 5 s timeout (3/3 alone). The flake-triager if either repeats.
+- F90's smoke steps (detail, join) weren't run: local drop-backend was down. F90b's AC 4 runs the detail step; the full
+  smoke runs on main before any push.
+- F90's review fixes (four MAJORs: S1, Q1, D1, D2, and the MINORs) weren't re-reviewed: §1's F90 row.
+
 ### From F89 (the One tap tile, merged ceb28384, 7 Dec 2026)
 - [ ] D1 (optional): an en-only 17 px line for the card's tile titles, as the board (F87's measure).
 - F89's fixes Q1 and Q2 (MINOR test cleanups) weren't re-reviewed (one pass), each proven red then green.
@@ -491,7 +528,9 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   a change this small skips the task flow (memory: tiny UI tasks stay light). F89's verify had already passed.
 
 ### From F88 (the flat bottom nav, merged 437d876c, 7 Dec 2026)
-- [ ] **Size headroom on `/drop` is 0.06 kB** (289.94 of 290 after 48ed0e9f, 7 Dec: the card clock's "Live now" took
+- [x] **F90, 7 Dec 2026:** F90 trimmed `/drop` to 289.62 kB (lazy lower blocks, cost card and sheets), and the gate is
+  300 KB per route since main d190bce5 (the owner: "do not worry about the under 290 KB for now"). Was:
+  **Size headroom on `/drop` is 0.06 kB** (289.94 of 290 after 48ed0e9f, 7 Dec: the card clock's "Live now" took
   ~70 B; the nav's shadow became the `shadow-nav-v3` token, which gave ~65 B back). Before the next shell or kit change,
   find room on the shared chunks (Q5 below helps `/` only).
 - [ ] Q5 (lane B's Home): the hero's `LiveDot` onto `motion-safe:animate-live-blink`, dropping loop.ts's `blink` loop
@@ -1186,6 +1225,3 @@ each at the next plan gate that touches its code, then tick it or move it above.
 - [ ] `phase.soon` / `paused` / `closed` arriving during a resync reconciled with its snapshot (`F05 L5`).
 - [ ] Home: one chip height and a steady header across languages (`F04 D6`); `BalanceChip` and G2's practice button
   as links (`F04 A5`); a polite announcement when a tab's first load fails (`F04 A8`).
-
-## From F90 (7 Dec 2026)
-- [ ] **Before real users:** swap the placeholder support link `https://t.me/drop_support_placeholder` (the owner's "use dummy support telegram link for now") for DROP's real Telegram support link. Change it in the mock `/config` (`packages/api/src/mocks/areas/config/fixtures.ts`) and in drop-backend's `SUPPORT_CHAT_URL` on Render.

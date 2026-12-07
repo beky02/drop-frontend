@@ -1,7 +1,7 @@
 ---
 id: F90b
 title: "V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides"
-status: blocked # B36 merged into drop-backend's local main 7 Dec (90177a2, 0.13.45); the owner's OK to sync given 7 Dec ("Yes, sync it"); waits for F90's merge
+status: todo # B36 merged into drop-backend's local main 7 Dec (90177a2, 0.13.45); the owner's OK to sync given 7 Dec ("Yes, sync it"); F90 merged into local main 7 Dec
 lane: A
 depends_on: [F90]
 frames: ["Mix · drop, upcoming (signed in)", "Mix · business kit, upcoming (signed in)"]

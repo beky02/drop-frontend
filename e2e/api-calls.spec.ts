@@ -66,11 +66,13 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
   },
   // Before F57: 20; F57: 15; F57b: 14 (by-code seeds the drop); F64: 16 ("joined" from the user's own /me/drops:
   // Detail's cold open reads it, and the join read it again); F57c: 9 (the join's answer and the socket's you stand in:
-  // nothing re-read on Detail, You're in or the waiting room; My drops marked stale for its next reader).
+  // nothing re-read on Detail, You're in or the waiting room; My drops marked stale for its next reader). F90: 10, Coming
+  // up next's upcoming list (token-less, Home's own cache when it is fresh).
   "c-join": {
-    total: 9,
+    total: 10,
     ops: {
       "GET /config": 1,
+      "GET /drops": 1,
       "GET /drops/by-code/{code}": 1,
       "GET /me": 2,
       "GET /me/drops": 1,
@@ -109,11 +111,13 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
   // Before F57b: the PATCH and /me read again. Its answer, the saved preferences, is written into /me.
   "g-settings-switch": { total: 1, ops: { "PATCH /me/preferences": 1 } },
   // A cold start on Detail by its code: the drop is read once, by its code (it seeds `/drops/{id}`, F57b), without the
-  // token (B31's shared answer); "joined" from the user's own active drops (F64: the key Home's Your drops reads).
+  // token (B31's shared answer); "joined" from the user's own active drops (F64: the key Home's Your drops reads). F90: 8,
+  // Coming up next's upcoming list (token-less, Home's own cache when it is fresh).
   "h-detail-by-code": {
-    total: 7,
+    total: 8,
     ops: {
       "GET /config": 1,
+      "GET /drops": 1,
       "GET /drops/by-code/{code}": 1,
       "GET /me": 1,
       "GET /me/drops": 1,

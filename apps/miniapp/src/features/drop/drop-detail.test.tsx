@@ -5,12 +5,13 @@
 import { dropsQuery, queryKeys, type Schemas } from "@drop/api";
 import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import { messages as dropDetailCopy } from "@drop/i18n/messages/dropDetail";
+import { messages as dropMoreCopy } from "@drop/i18n/messages/dropMore";
 import { messages as joinCopy } from "@drop/i18n/messages/join";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropHref } from "../../lib/links";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { useToasts } from "../../state/toasts";
@@ -37,6 +38,11 @@ vi.mock("next/link", () => ({
   },
 }));
 
+// Detail's lazy chunks (F90: the lower blocks and the sheets) are loaded once here: their first import is real time, which
+// a test's fake clock can't wait for, so a loaded machine would race it. In the app they load as the page renders.
+beforeAll(async () => {
+  await Promise.all([import("./detail-more"), import("./detail-sheets")]);
+});
 let fake: FakeLive;
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const { galaxy, lgTv } = FIXTURE_IDS;
@@ -559,7 +565,7 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     const notJoined = (mock: ReturnType<typeof createMockApi>) => {
       delete mock.db.myDrops[galaxy];
     };
-    const timer = () => within(screen.getByTestId("stage")).getByRole("timer");
+    const timer = () => within(screen.getByTestId("when")).getByRole("timer"); // F90: the when card holds the lobby clock
 
     it("the lobby's clock freezes at its last value, dimmed, while the socket is silent; the server's fresh lobby ticks again", async () => {
       await open(`code=${dropCode(galaxy)}`, notJoined);
@@ -616,7 +622,7 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);
     const room = await open(`code=${dropCode(lgTv)}`);
-    expect(screen.getByText("UPCOMING")).toBeInTheDocument();
+    expect(screen.getByTestId("chip")).toBeInTheDocument(); // F90: an upcoming drop wears the start chip
     room.mock.db.drops[lgTv]!.status = "LIVE";
     serve(fake, lgTv, [story.lobby(0, 1)]); // a sub from now on: the live drop's lobby, as drop-backend answers it
     fake.push(story.started());
@@ -628,7 +634,7 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);
     const room = await open(`code=${dropCode(lgTv)}`);
-    expect(screen.getByText("UPCOMING")).toBeInTheDocument();
+    expect(screen.getByTestId("chip")).toBeInTheDocument(); // F90: an upcoming drop wears the start chip
     serve(fake, lgTv, [story.lobby(0, 1)]); // a sub from now on: the live drop's lobby
     fake.push(story.started()); // the server's shared copy still says SCHEDULED
     await run(1000);
@@ -639,7 +645,7 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     await run(500);
     expect(reads()).toBe(before + 1);
     expect(screen.getByText("LIVE")).toBeInTheDocument();
-    expect(screen.queryByText("UPCOMING")).toBeNull();
+    expect(screen.queryByTestId("chip")).toBeNull();
   });
 
   it("joined with alerts on: 'we'll remind you' only while the start is more than 15 minutes away (0.13.21)", async () => {
@@ -708,18 +714,16 @@ const freeOf = (mock: ReturnType<typeof createMockApi>, id: string) => {
 
 describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", () => {
   it.each(["en", "am"] as const)(
-    "Detail before the drop (%s): Join · Free, Joining is free under it, the cost line's entry Free",
+    "Detail before the drop (%s): Join · Free, the cost card's entry tile Free (F90: the MIX cost card)",
     async (locale) => {
       const dd = dropDetailCopy[locale];
       await open(`code=${dropCode(lgTv)}`, (mock) => freeOf(mock, lgTv), locale);
       expect(
         screen.getByRole("button", { name: dd.join.replace("{entry}", dd.free) }),
       ).toBeInTheDocument();
-      expect(screen.getByText(dd.noteFree)).toBeInTheDocument();
-      expect(screen.queryByText(dd.noteOk)).toBeNull();
-      expect(
-        screen.getByText(new RegExp(`^${dd.costLine.split(" {entry}")[0]}\\s${dd.free} · `)),
-      ).toBeInTheDocument();
+      const label = dropMoreCopy[locale].entry;
+      const entry = within(screen.getByTestId("cost")).getByText(label).parentElement!;
+      expect(entry).toHaveTextContent(new RegExp(`^${label}${dd.free}$`));
       expect(document.body.textContent).toMatch(/ETB[\s\u00a0]158/); // the server's worst case, without an entry
       expect(document.body.textContent).not.toMatch(ETB_ZERO);
     },
@@ -782,16 +786,18 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
 
   // F12c's design note: "max" / "ቢበዛ" ended a line apart from its amount; a no-break space keeps them together.
   it.each(["en", "am"] as const)(
-    "the worst case never splits from its word (%s): Detail's cost line and the sheet's",
+    "the worst case never splits from its word (%s): the sheet's line; the cost card's tile never wraps (F90)",
     async (locale) => {
-      const word = dropDetailCopy[locale].costLine
+      const word = joinCopy[locale].sheet.duringValue
         .split(/[\s\u00a0]\{maxSpend\}/)[0]!
         .split(" ")
         .pop()!;
       await open(`code=${dropCode(lgTv)}&sheet=join`, () => {}, locale);
       const raw = document.body.textContent!;
-      expect(raw.split(`${word}\u00a0ETB`).length - 1).toBe(2); // the cost card and the sheet's row
+      expect(raw.split(`${word}\u00a0ETB`).length - 1).toBe(1); // the sheet's row
       expect(raw).not.toContain(`${word} ETB`);
+      const max = within(screen.getByTestId("cost")).getByText("ETB 168");
+      expect(max).toHaveClass("whitespace-nowrap");
     },
   );
 
@@ -959,7 +965,8 @@ describe("a drop read before it moved (F66b item 9)", () => {
     await show(false);
     await run(2000); // its socket sub lingers, then goes
     moveADay(room.mock);
-    await act(() => room.client.fetchQuery(dropsQuery(room.api, "upcoming")));
+    // Home reads its list afresh (F90: Detail's Coming up next already holds a copy, so a plain fetchQuery would reuse it).
+    await act(() => room.client.fetchQuery({ ...dropsQuery(room.api, "upcoming"), staleTime: 0 }));
     const before = room.reads();
     await show(true);
     await run(1000);
@@ -1008,7 +1015,7 @@ describe("an event's own fields win over a re-read (F71)", () => {
     serve(fake, lgTv, [story.scheduled(-600)]);
     const room = await open(`code=${dropCode(lgTv)}`);
     const reads = () => room.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
-    expect(screen.getByText("UPCOMING")).toBeInTheDocument();
+    expect(screen.getByTestId("chip")).toBeInTheDocument(); // F90: an upcoming drop wears the start chip
     const before = reads();
     fake.push(story.cancelled(0, -599));
     await run(500);
@@ -1016,6 +1023,6 @@ describe("an event's own fields win over a re-read (F71)", () => {
     await run(SHARED_DROP_AGE_MS * 3);
     expect(reads()).toBe(before);
     expect(screen.getByRole("link", { name: "See the result" })).toBeInTheDocument();
-    expect(screen.queryByText("UPCOMING")).toBeNull();
+    expect(screen.queryByTestId("chip")).toBeNull();
   });
 });

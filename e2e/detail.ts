@@ -224,7 +224,8 @@ export async function reachDetailState(page: Page, locale: Locale, state: Detail
   if (query) await expect(page.getByRole("dialog")).toBeVisible();
   if (socket !== "none") {
     // The clock has the server's time (not the placeholder), and the lobby its phase.
-    await expect(page.getByTestId("stage").locator("[data-digits]")).toBeVisible();
+    // F90: the lobby's clock is in the when card under the photos.
+    await expect(page.getByTestId("when").locator("[data-digits]")).toBeVisible();
   }
   await photosLoaded(page);
 }

@@ -46,7 +46,7 @@ for (const locale of LOCALES) {
       const copy = MESSAGES[locale];
       await reachDetailState(page, locale, "enough", { request, testInfo });
       for (const opener of [
-        page.getByRole("button", { name: new RegExp(copy.dropDetail.seePrices) }),
+        page.getByRole("button", { name: new RegExp(copy.dropMore.seePrices) }),
         page.getByRole("button", { name: copy.dropDetail.join.replace("{entry}", "ETB 10") }),
       ]) {
         await opener.click();

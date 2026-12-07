@@ -14,6 +14,7 @@ import { messages as common } from "./messages/common";
 import { messages as detail } from "./messages/detail";
 import { messages as dropCard } from "./messages/dropCard";
 import { messages as dropDetail } from "./messages/dropDetail";
+import { messages as dropMore } from "./messages/dropMore";
 import { messages as drops } from "./messages/drops";
 import { messages as fairness } from "./messages/fairness";
 import { messages as help } from "./messages/help";
@@ -64,6 +65,7 @@ export const ALL_NAMESPACES = {
   detail,
   dropCard,
   dropDetail,
+  dropMore,
   drops,
   fairness,
   help,

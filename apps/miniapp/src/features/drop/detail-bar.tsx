@@ -1,18 +1,28 @@
 "use client";
 
-// Detail's sticky bar (C1; the boards V2Detail, V2DetailLow, V2DetailJoined, A3cLive; F27b): F27a's `detailBar` drawn.
-// The price is on every priced button, and it is always the drop's `entryFeeSantim` (rules 3, 7); a low balance in
-// phase 1 shows the owner's demo line and no button; a paused, closed or not-yet-open drop has no button. The balance
-// on the left is the wallet's (the server's).
+// The MIX page's floating bar (F90 plan D2; the board's lines 181–189): F27a's `detailBar` drawn as the board's white
+// card. Left, on an upcoming drop, "Starts in" and the countdown on the server's clock, so the time stays beside the one
+// button while the page scrolls; a running drop keeps today's balance there, an ended one nothing. Right, the one mint
+// button with its price, always the drop's `entryFeeSantim` (rules 3, 7), and "then bids from ETB 2" under Join (the
+// ladder's cheapest fee); a state with no button says why there instead (today's lines). Today's notes stay under the
+// row. The board drops "The entry fee is non-refundable" from under Join: the join sheet says it before Pay.
 import type { Schemas } from "@drop/api";
+import { remainingMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
-import { Button, StickyActionBar } from "@drop/ui/kit";
+import { NO_TIME, useNowSelect } from "@drop/ui";
+import { Button } from "@drop/ui/kit";
 import Link from "next/link";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import { pushSheet } from "../../lib/back";
 import { SIGN_IN_SHEET } from "../../lib/sign-in-pages";
 import { remindsBeforeStart } from "../join/sms-reminder";
 import type { DetailBar as Bar } from "./cta";
 import { isFreeEntry } from "../join/entry-label";
+import { barWords } from "./countdown-words";
+import { useSmall } from "./detail-facts";
+import { statusKind, useCountdownText } from "./detail-stage";
+
+const CARD: CSSProperties = { borderRadius: 22, boxShadow: "0 8px 28px rgba(27,26,58,0.18)" };
 
 export function DetailBar({
   bar,
@@ -20,6 +30,7 @@ export function DetailBar({
   balanceSantim,
   smsReminders,
   nowMs,
+  serverOffsetMs,
   reminderNowMs,
   busy,
   leaving = false,
@@ -28,19 +39,20 @@ export function DetailBar({
   links,
 }: {
   bar: Bar;
-  drop: Pick<Schemas["DropDetail"], "startAt" | "postponedFromStartAt">;
+  drop: Pick<Schemas["DropDetail"], "status" | "startAt" | "postponedFromStartAt" | "ladderSantim">;
   balanceSantim: number | null;
   /** `Preferences.smsReminders`: "drop alerts are on" (the owner, 27 Nov 2026). */
   smsReminders: boolean;
   nowMs: number;
+  /** The pong's offset, null before it (or signed out): then the phone's clock, as the stage's chip. */
+  serverOffsetMs: number | null;
   /** The server's now for the reminder's promise, null until the pong's offset is known (review L2). */
   reminderNowMs: number | null;
   /** The join is busy or held for its Retry-After: Join waits (F27a). */
   busy: boolean;
   /**
    * The server said the user is in and the page is on its way to You're in or the room: the way to the waiting room or
-   * the room is busy, never a link under a double tap's second touch (F66a, QA2). A join held for its Retry-After isn't
-   * this: a user the re-read shows as in keeps the link (review M2).
+   * the room is busy, never a link under a double tap's second touch (F66a, QA2).
    */
   leaving?: boolean;
   /** `states.closedBody`, when the last join was refused after the end and nothing may have charged. */
@@ -51,154 +63,176 @@ export function DetailBar({
   const t = useT("dropDetail");
   const etb = useFormatEtb();
   const dateLine = useDateLine();
+  const text = useCountdownText();
+  const small = useSmall();
+  const subId = useId();
+  const when = dateLine(drop.startAt, nowMs);
+  const upcoming = statusKind(drop.status) === "upcoming"; // as the stage and the when card read it (review Q10)
   const balance =
     balanceSantim === null ? null : (
-      <Left
-        label={t("balLabel")}
-        value={etb(balanceSantim)}
-        tone={bar.kind === "low" ? "low" : "plain"}
-      />
+      <Left label={t("balLabel")} value={etb(balanceSantim)} low={bar.kind === "low"} />
     );
-  const when = dateLine(drop.startAt, nowMs);
+  // On the shared 250 ms ticker through core-ts, like the when card's boxes (their seconds turn together); the bar
+  // re-renders only when the words change.
+  const startsIn = useNowSelect(250, (clientNowMs) =>
+    clientNowMs === null
+      ? NO_TIME
+      : text.bar(
+          barWords(
+            remainingMs({
+              deadlineMs: Date.parse(drop.startAt),
+              clientNowMs,
+              serverOffsetMs: serverOffsetMs ?? 0,
+            }),
+          ),
+        ),
+  );
+  // Join live has no left side: the when card holds the lobby's clock, the join sheet shows the balance before any
+  // payment, and the button needs the width for its two lines (Amharic's "Join live" with the next fee under it).
+  const left = upcoming ? (
+    <Left label={t("startsIn")} value={startsIn} />
+  ) : bar.kind === "enterLive" || bar.kind === "ended" || bar.kind === "joinLive" ? null : (
+    balance
+  );
+  const bidsFrom = (
+    // The board's dark green on mint (4.56:1, AA for its 11–13 px).
+    <span id={subId} aria-hidden="true" className={`block font-semibold text-mint-ink ${small}`}>
+      {t("bidsFrom", { fee: etb(Math.min(...drop.ladderSantim)) })}
+    </span>
+  );
+  const joinButton = (label: string) => (
+    <Button onClick={onJoin} loading={busy} describedBy={subId}>
+      <span className="flex flex-col items-center">
+        {label}
+        {bidsFrom}
+      </span>
+    </Button>
+  );
+  const fee = bar.kind === "join" || bar.kind === "joinLive" ? bar.feeSantim : 0;
+  const entry = isFreeEntry(fee) ? t("free") : etb(fee);
 
+  let right: ReactNode = null;
+  let note: ReactNode = null;
   switch (bar.kind) {
     case "join":
-      return (
-        <StickyActionBar
-          left={balance}
-          button={
-            <Button onClick={onJoin} loading={busy}>
-              {t("join", { entry: isFreeEntry(bar.feeSantim) ? t("free") : etb(bar.feeSantim) })}
-            </Button>
-          }
-          note={isFreeEntry(bar.feeSantim) ? t("noteFree") : t("noteOk")}
-        />
-      );
+      right = joinButton(t("join", { entry }));
+      break;
     case "joinLive":
-      return (
-        <StickyActionBar
-          left={balance}
-          button={
-            <Button onClick={onJoin} loading={busy}>
-              {t("joinLive", {
-                entry: isFreeEntry(bar.feeSantim) ? t("free") : etb(bar.feeSantim),
-              })}
-            </Button>
-          }
-          note={<span className="text-red-text">{t("liveWarn")}</span>}
-        />
-      );
+      right = joinButton(t("joinLive", { entry }));
+      note = <span className="text-red-text">{t("liveWarn")}</span>;
+      break;
     case "low":
-      return (
-        <StickyActionBar
-          left={balance}
-          button={null}
-          note={<span className="text-amber-text">{t("demoLow")}</span>}
-        />
-      );
+      right = <Line tone="low">{t("demoLow")}</Line>;
+      break;
     case "joined":
-      return (
-        <StickyActionBar
-          left={<Left label={t("status")} value={t("youIn")} tone="in" />}
-          button={
-            leaving ? (
-              <Button loading>{t("openRoom")}</Button>
-            ) : (
-              <Button href={links.wait as `/${string}`} Link={Link}>
-                {t("openRoom")}
-              </Button>
-            )
-          }
-          note={
-            drop.postponedFromStartAt
-              ? t("noteMoved", { when })
-              : // "we'll remind you" only while the start is more than 15 minutes away (0.13.21).
-                remindsBeforeStart(smsReminders, drop.startAt, reminderNowMs)
-                ? t("noteIn", { when })
-                : t("noteInQuiet", { when })
-          }
-        />
+      right = leaving ? (
+        <Button loading>{t("openRoom")}</Button>
+      ) : (
+        <Button href={links.wait as `/${string}`} Link={Link}>
+          {t("openRoom")}
+        </Button>
       );
+      note = drop.postponedFromStartAt
+        ? t("noteMoved", { when })
+        : // "we'll remind you" only while the start is more than 15 minutes away (0.13.21).
+          remindsBeforeStart(smsReminders, drop.startAt, reminderNowMs)
+          ? t("noteIn", { when })
+          : t("noteInQuiet", { when });
+      break;
     case "enterLive":
-      return (
-        <StickyActionBar
-          button={
-            leaving ? (
-              <Button loading>{t("enterLive")}</Button>
-            ) : (
-              <Button href={links.live as `/${string}`} Link={Link}>
-                {t("enterLive")}
-              </Button>
-            )
-          }
-        />
+      right = leaving ? (
+        <Button loading>{t("enterLive")}</Button>
+      ) : (
+        <Button href={links.live as `/${string}`} Link={Link}>
+          {t("enterLive")}
+        </Button>
       );
+      break;
     case "ended":
-      return (
-        <StickyActionBar
-          button={
-            <Button href={links.result as `/${string}`} Link={Link} variant="secondary">
-              {t("seeResult")}
-            </Button>
-          }
-          note={closedNote ?? undefined}
-        />
+      right = (
+        <Button href={links.result as `/${string}`} Link={Link} variant="secondary">
+          {t("seeResult")}
+        </Button>
       );
+      note = closedNote;
+      break;
     case "paused":
-      return <StickyActionBar left={balance} button={null} note={t("paused")} />;
+      right = <Line>{t("paused")}</Line>;
+      break;
     case "closed":
-      return <StickyActionBar left={balance} button={null} note={t("closed")} />;
+      right = <Line>{t("closed")}</Line>;
+      break;
     case "opensAt":
-      return (
-        <StickyActionBar
-          left={balance}
-          button={null}
-          note={t("opensAt", { time: dateLine(bar.at, nowMs) })}
-        />
-      );
+      right = <Line>{t("opensAt", { time: dateLine(bar.at, nowMs) })}</Line>;
+      break;
     case "signIn":
       // No session to join with: the sign-in sheet over this drop, then its join sheet (the owner, 29 Nov 2026; F36;
-      // F79: "Sign in to join", never leaving the page). Its own entry, so Back closes it.
-      return (
-        <StickyActionBar
-          left={null}
-          button={
-            <Button
-              onClick={() =>
-                pushSheet(SIGN_IN_SHEET, window, {
-                  step: "start",
-                  reason: "join",
-                  next: links.signInNext,
-                })
-              }
-            >
-              {t("signIn")}
-            </Button>
+      // F79: "Log in or sign up", never leaving the page). Its own entry, so Back closes it.
+      right = (
+        <Button
+          onClick={() =>
+            pushSheet(SIGN_IN_SHEET, window, {
+              step: "start",
+              reason: "join",
+              next: links.signInNext,
+            })
           }
-        />
+        >
+          {t("signIn")}
+        </Button>
       );
+      break;
   }
+
+  return (
+    <div data-sticky-action-bar className="fixed inset-x-0 bottom-0 z-10">
+      <div
+        className="mx-auto max-w-md px-s-5"
+        style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
+      >
+        <div className="bg-white p-s-3 pl-s-6" style={CARD}>
+          <div className="flex items-center gap-s-5">
+            {left ? (
+              <div data-left className="shrink-0">
+                {left}
+              </div>
+            ) : null}
+            <div className="flex min-w-0 flex-1">{right}</div>
+          </div>
+          {note ? (
+            <div data-note className="mt-s-2 px-s-2 pb-s-1 text-center text-caption text-text-3">
+              {note}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
 }
 
-function Left({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone: "plain" | "low" | "in";
-}) {
+/** "Starts in" and the countdown, or today's balance (amber when it can't pay the entry). */
+function Left({ label, value, low = false }: { label: string; value: string; low?: boolean }) {
+  const small = useSmall();
   return (
-    <div className="w-21 shrink-0">
-      <p className="text-caption text-text-3">{label}</p>
+    <>
+      <p className={`font-semibold text-text-3 ${small}`}>{label}</p>
       <p
-        className={`text-v2-title font-bold tabular-nums ${
-          tone === "low" ? "text-amber-text" : tone === "in" ? "text-green-text" : "text-text"
-        }`}
+        className={`font-extrabold tabular-nums ${low ? "text-amber-text" : "text-text"}`}
+        style={{ fontSize: 18, lineHeight: "22px" }}
       >
         {value}
       </p>
-    </div>
+    </>
+  );
+}
+
+/** A state with no button says why in its place. */
+function Line({ tone, children }: { tone?: "low"; children: ReactNode }) {
+  return (
+    <p
+      className={`py-s-2 text-caption font-semibold ${tone === "low" ? "text-amber-text" : "text-text-2"}`}
+    >
+      {children}
+    </p>
   );
 }
