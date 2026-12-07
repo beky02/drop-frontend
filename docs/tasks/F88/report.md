@@ -34,7 +34,18 @@ observer for the dot (−50 B, but it would keep the cached list alive past its 
 dot's ring as an outline (−25 B).
 
 ## Acceptance criteria
-_(pending)_
+| AC | status | evidence |
+|---|---|---|
+| 1 active line + weight; others' colour | met | BottomNav.test "active=…" ×4 (green; red with the line on every tab); e2e `expectFlatBar` (computed 800/indigo, 600/muted-strong, 34×3 line at the tab's top) |
+| 1 dot only with a cached live drop, never with no list | met | app-shell.test "no list cached: no dot; it follows the cached list…" and "a guest on Home sees it too…" (green; red when PAUSED is dropped or any row counts) |
+| 1 no new request | met | same tests assert no `/drops` sent (red with a real read); e2e cold Winners: no dot |
+| 1 reduced motion: no blink | met | BottomNav.test "the dot blinks only under motion-safe…"; e2e "the live dot (am)": `animation-name: none`, en `live-blink` 1.2 s |
+| 1 the page's bottom space | met | BottomNav.test "a white bar flush…" (`BOTTOM_NAV_SPACE` = bar + 12 px); app-shell.test F84 padding tests |
+| 2 screens en + am, `checkScreen()` green | met | shell.spec `shell-{home,drops,winners,me}`, `shell-home-guest`, `shell-winners-end` (12 screens) |
+| 2 one with the dot, one without | met | `shell-home` (dot) / `shell-winners` (none, asserted after checkScreen) |
+| 2 last row of a long list clear of the bar | met | `shell-winners-end-{en,am}` (25 winners, ≥ 12 px over the bar; red with `pb-s-5`); "Home's last row clears the bar" |
+| 3 request count ≤ main | met | api-calls.spec (a) cold Home signed in/out and (b) the tab journey, unchanged budgets, green |
+| 4 `pnpm verify` green | pending | the final verify |
 
 ## Tests proven
 Each new test, green, then the behaviour it guards broken once (red), then restored (green).
@@ -67,16 +78,50 @@ Each new test, green, then the behaviour it guards broken once (red), then resto
   touch it).
 
 ## Screens
-_(pending)_
+| frame | state | am | en | matches? |
+|---|---|---|---|---|
+| D · signed in | Home current, dot | `shell-home-am` | `shell-home-en` | yes (D1, D2, D12) |
+| D · signed in | Drops current, dot | `shell-drops-am` | `shell-drops-en` | yes |
+| D · signed in | Winners current, no dot | `shell-winners-am` | `shell-winners-en` | yes |
+| D · signed in | Me current, dot | `shell-me-am` | `shell-me-en` | yes |
+| D · guest | Home current, dot | `shell-home-guest-am` | `shell-home-guest-en` | yes |
+| D | a long list's end | `shell-winners-end-am` | `shell-winners-end-en` | yes: 37 px over the bar |
 
 ## Review findings
-_(pending)_
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MINOR | `LiveList.status` typed `string`: a contract rename of PAUSED wouldn't fail typecheck | fixed in `f580e17b`: `Schemas["DropStatus"]`, `hasLiveDrop` private (red: `"PAUSD"` → TS2367; green) |
+| Q2 | quality | MINOR | the negative "upcoming list" step waited a real 20 ms (relies on notifyManager's 0 ms timer) | fixed in `f580e17b`: notices run at once for that step (red: the dot reading the upcoming list fails it; green) |
+| Q3 | quality | MINOR | e2e colour probes pass vacuously if a utility isn't generated | fixed in `f580e17b`: probes must be non-transparent, indigo ≠ muted-strong (red: a `bg-mintx` probe; green, shell.spec 20/20) |
+| Q4 | quality | MINOR | the `BOTTOM_NAV_SPACE` literal restates the constant; a test named for 64 px checks classes | partly fixed in `f580e17b`: renamed for what it checks; the literal stays (AC 1 asks for a unit check of the bottom space; e2e measures it) |
+| Q5 | quality | MINOR | the hero's WAAPI `blink` now duplicates `--animate-live-blink`; loop.ts's reason is stale | follow-up (outside F88's `owns`, lane B's Home; likely saves bytes on `/`) |
+
+Notes:
+- design-match: PASS, no findings; D1, D2 and D12's reasons checked (3.29:1 vs 5.11:1). D1 also darkens the icons (graphics only need 3:1), as the board keeps one grey for both.
+- quality (note for live-clock): a card can hide as ended from its own drop read while its list row still says LIVE; then the dot stays until the list's next read. Accepted (the spec takes the dot from the cache); a follow-up below.
+- design-match: no screenshot shows the blink (screenshots disable animations); the e2e's `animation-name` check covers it.
 
 ## Gaps
-_(pending)_
+- **The 290 kB gate:** `/drop` is 289.95, 0.05 kB under (every route +388 B). The next change to the shell, the kit or a
+  shared chunk will likely cross it; see the follow-ups.
+- **A stale dot:** the dot follows the cached live list's rows. A drop whose own read says it ended while its list row
+  still says LIVE keeps the dot until the list is read again (Home or Drops, on their next mount after the list goes
+  stale) or garbage-collected (5 min without an observer). Accepted by the spec ("from its cache").
+- **The blink isn't in any screenshot** (screenshots disable animations); the e2e checks `animation-name` (en
+  `live-blink` 1.2 s, am `none`).
+- **The spec-verifier's verdict:** stopped before reporting in the first pass (waiting on a permission prompt); resumed
+  read-only beside the final verify (below).
+- No real device: the safe-area padding is checked only as a class (the test browser has no safe area).
 
 ## What changed
-_(pending)_
+- The bottom nav is board D, the Flat bar (the owner's pick, 6 Dec 2026), for guests and signed in: full width, flush
+  with the bottom, the line and soft shadow on top, the current tab indigo at 800 under a 34 × 3 px mint line, the
+  others muted-strong at 600, labels 12 px (en) / 13 px (am).
+- A blinking red dot on Drops while the live list the app already holds has a live (or paused) drop: read from the
+  query cache only (no read, poll or socket), still under reduced motion, hidden from screen readers.
+- `BOTTOM_NAV_SPACE` keeps its value (the bar plus a 12 px gap); toasts (top) and sheets (top layer) unchanged.
+- Tests: the kit's and shell's unit tests, and e2e/shell.spec.ts measuring the bar, colours, dot, guest Home and a long
+  list's end, with 12 screens (en + am).
 
 ## Deviations from the design
 - **The other tabs' grey:** `--c-muted-strong` #6C6B8A, not the board's #8C8BA8 (3.3:1 on white, under the 4.5:1 a
@@ -90,4 +135,11 @@ _(pending)_
 None.
 
 ## Follow-ups
-_(pending)_
+- **Size headroom on `/drop` (0.05 kB):** before the next shell or kit change, find room on the shared chunks (e.g. the
+  hero's duplicate blink below, or a `shadow-nav` token instead of the arbitrary shadow class).
+- **Q5 (lane B's Home):** the hero's `LiveDot` could use `motion-safe:animate-live-blink` and drop loop.ts's `blink`
+  loop (its stated reason, "keyframes would load on every route", no longer holds), unless the dots need `useLoop`'s
+  pauses. Likely saves bytes on `/`.
+- **The stale-dot edge (quality's note for live-clock):** count a row only when the drop's own cached read doesn't say
+  it ended (`endedInCache`), if the bytes allow.
+- **Winners has no `<main>` landmark** (found while measuring its end; outside F88).
