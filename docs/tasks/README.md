@@ -23,16 +23,14 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 8 Dec 2026, main `38de6a89` (origin `4da26d2b`). Contract **0.13.45** in local main; staging stays 0.13.44 until
+Updated 8 Dec 2026, main `d0c36d37` (origin `4da26d2b`). Contract **0.13.45** in local main; staging stays 0.13.44 until
 the owner's drop-backend redeploy (migration 0028). No admin ([F11](F11/spec.md)) work until the mini-app is finished.
 
-- **In flight:** none. [F92](F92/spec.md) merged into local main d1c7fc90, plus the owner's two tile changes a34c0c60 (not
-  pushed). Follow-ups in BACKLOG §4 "From F92"; its review fixes (`18f5af84`) weren't re-reviewed (§1's F92 row). The full
-  smoke on a34c0c60 is red twice at F49 (the room after offline), being triaged; no push until it's green.
-- **Next:** [F93](F93/spec.md), Home on desktop for guests (the owner, 8 Dec: "from now on we going to work on the
-  desktop version"), lane A, size L. Then F12b when the owner names a time.
+- **In flight:** [F93](F93/spec.md) — planning (`task/F93-home-desktop`, chain mode, lane A). [F92](F92/spec.md) is in local
+  main d1c7fc90 + a34c0c60 (not pushed); the full smoke on a34c0c60 was red twice at F49, being triaged; no push until green.
+- **Next:** [F12b](F12b/spec.md) — devices and telebirr UAT, when the owner names a time. The only other ready task.
 - **Then:** F82 — Telegram ([V3 plan](../v3/plan.md), no spec yet), after the owner's go for drop-backend's B35 and the
-  bot; [F53](F53/spec.md) — the winner moment, once the owner's design arrives.
+  bot; [F53](F53/spec.md) — the winner moment, once the owner's design arrives; the next desktop page once its board comes.
 - **Alongside, own session:** none. No other task is ready; F92's MINORs fold into the next Drops, shell or `lib/live.tsx` task.
 - **Your asks:** a time for F12b; the go for B35 (→ F82); staging's 0.13.45 redeploy; a push of F92 (full smoke on main
   first); player count under launch mode (F90b); How to win on a flat or short ladder (M2); a balance line at 0 bids (F90 D1).
@@ -521,7 +519,7 @@ Owner's notes:
 | [F90b](F90b/spec.md) | V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides (request 027) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | F90 | done |
 | [F91](F91/spec.md) | The two red e2e tests: the smoke's Home step on a hidden match, and live-joined-toast's flake (from F90b; unblocks the full smoke before a push) (lane A) | — | F90b | done |
 | [F92](F92/spec.md) | The All drops page, Version B (the owner, 7 Dec): big cards for live and today, photo tiles for later, on 0.13.45 (no bell on unjoined drops, no guest clock, trust line only when true) (lane A) | Final · Version B | — | done |
-| [F93](F93/spec.md) | Home on desktop, guest, 1024 px and wider (the owner, 8 Dec: "from now on we going to work on the desktop version"); phone layout centred at 480 px from 600 px (lane A) | Final · Home on desktop (guest, 1440 px) | F92 | todo |
+| [F93](F93/spec.md) | Home on desktop, guest, 1024 px and wider (the owner, 8 Dec: "from now on we going to work on the desktop version"); phone layout centred at 480 px from 600 px (lane A) | Final · Home on desktop (guest, 1440 px) | F92 | planned |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
