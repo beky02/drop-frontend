@@ -27,7 +27,7 @@ import { onlyKits, onlyProducts } from "./kinds";
 import { LazyDesktopHome } from "./desktop/desktop-home-lazy";
 import { useListClock } from "./server-offset";
 import { SignedInHome } from "./signed-in-home";
-import { useDesktop } from "./use-desktop";
+import { useDesktop } from "../../shell/use-desktop";
 
 /** Every drop (the signed-in Home's Next up and greeting: plan D8). */
 const allKinds = <P,>(page: P) => page;

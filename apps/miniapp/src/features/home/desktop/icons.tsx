@@ -24,13 +24,6 @@ function Line({ size, children }: { size: number; children: ReactNode }) {
   );
 }
 
-export const GlobeGlyph = () => (
-  <Line size={16}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" />
-  </Line>
-);
-
 export const UserPlusGlyph = () => (
   <Line size={20}>
     <path d="M15 19a6 6 0 0 0-12 0" />

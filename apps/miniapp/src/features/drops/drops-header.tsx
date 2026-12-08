@@ -11,10 +11,8 @@ import { WalletChip } from "@drop/ui/kit";
 import type { ApiClient } from "@drop/api";
 import type { Session } from "../../lib/session";
 import { ShellLink } from "../../shell/shell-link";
-import { useShellAccount } from "../../shell/use-shell-data";
-import { useDevicePrefs } from "../../state/device-prefs";
+import { useAccountChrome } from "../../shell/use-shell-data";
 import { openSignIn } from "../auth/sign-in-url";
-import { isBalanceLow, useCheapestOpenFee } from "./cheapest-fee";
 import { LiveDot } from "./section-heading";
 
 /** A count too wide for the bell's badge (the AppHeader's). */
@@ -79,12 +77,10 @@ export function DropsHeader({
   );
 }
 
-/** The bell and the WalletChip, as the shell's header draws them (app-shell.tsx `ShellHeader`). */
+/** The bell and the WalletChip, from the shell's one account source (`useAccountChrome`, F94 plan D20). */
 function Account({ deps }: { deps: { api?: ApiClient; session?: Session } }) {
   const common = useT("common");
-  const { balanceSantim, unread } = useShellAccount(deps);
-  const cheapest = useCheapestOpenFee(deps);
-  const hideBalance = useDevicePrefs((state) => state.hideBalance);
+  const { balanceSantim, unread, hidden, low } = useAccountChrome(deps);
   const count = unread !== undefined && unread > 0 ? unread : 0;
   return (
     <div className="flex shrink-0 items-center gap-s-2">
@@ -109,9 +105,8 @@ function Account({ deps }: { deps: { api?: ApiClient; session?: Session } }) {
       </ShellLink>
       <WalletChip
         balanceSantim={balanceSantim ?? 0}
-        hidden={hideBalance || balanceSantim === null || balanceSantim === undefined}
-        // Not while the balance is hidden: amber would hint at it (the shell's rule).
-        low={!hideBalance && balanceSantim != null && isBalanceLow(balanceSantim, cheapest)}
+        hidden={hidden || balanceSantim === undefined}
+        low={low}
         Link={ShellLink}
       />
     </div>

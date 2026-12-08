@@ -1,0 +1,61 @@
+// F94 scope 2 (plan D1, D19): the one list of desktop pages — the guest Home for guests once settled, `/drops` for
+// everyone, nothing else; and a failed desktop chunk turning the chrome off for the visit.
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  DESKTOP_PAGES,
+  hasDesktopChrome,
+  reportDesktopFailure,
+  resetDesktopFailure,
+  useDesktopFailed,
+} from "./desktop-pages";
+
+const guest = { settled: true, signedIn: false };
+const signedIn = { settled: true, signedIn: true };
+const starting = { settled: false, signedIn: false };
+
+afterEach(() => resetDesktopFailure());
+
+describe("the desktop pages (F94 scope 2)", () => {
+  it("is one list: the guest Home and /drops", () => {
+    expect(DESKTOP_PAGES).toEqual({ "/": "guests", "/drops": "everyone" });
+  });
+
+  it("/drops for everyone, settled or not, with or without the trailing slash", () => {
+    for (const path of ["/drops", "/drops/"]) {
+      expect(hasDesktopChrome(path, guest)).toBe(true);
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
+  });
+
+  it("Home for a settled guest only: signed in, or still starting, keeps the phone column", () => {
+    expect(hasDesktopChrome("/", guest)).toBe(true);
+    expect(hasDesktopChrome("/", signedIn)).toBe(false);
+    expect(hasDesktopChrome("/", starting)).toBe(false);
+  });
+
+  it("every other page keeps the phone column", () => {
+    for (const path of ["/winners/", "/me/", "/me/drops/", "/drop/", "/drop/live/", "/fairness/"]) {
+      expect(hasDesktopChrome(path, guest)).toBe(false);
+      expect(hasDesktopChrome(path, signedIn)).toBe(false);
+    }
+    expect(hasDesktopChrome(null, guest)).toBe(false);
+  });
+
+  it("after a desktop chunk failed: no chrome anywhere", () => {
+    expect(hasDesktopChrome("/drops/", signedIn, true)).toBe(false);
+    expect(hasDesktopChrome("/", guest, true)).toBe(false);
+  });
+});
+
+describe("a failed desktop chunk (F94 plan D19, backlog F93 Q2)", () => {
+  it("is false until reported, then true for the visit", () => {
+    const { result } = renderHook(() => useDesktopFailed());
+    expect(result.current).toBe(false);
+    act(() => reportDesktopFailure());
+    expect(result.current).toBe(true);
+    act(() => reportDesktopFailure());
+    expect(result.current).toBe(true);
+  });
+});

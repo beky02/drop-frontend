@@ -5,12 +5,14 @@ import { AppHeader, BOTTOM_NAV_SPACE, BottomNav, ToastHost, type NavTab } from "
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { SignInHost } from "../features/auth/sign-in-host";
-import { isBalanceLow, useCheapestOpenFee } from "../features/drops/cheapest-fee";
 import { useSettledSession } from "../lib/use-settled-session";
 import { useDevicePrefs } from "../state/device-prefs";
 import { useToasts } from "../state/toasts";
+import { BAR_HOLD, LazyDesktopBar, LazyDesktopFooter } from "./desktop/desktop-chrome-lazy";
+import { hasDesktopChrome, useDesktopFailed } from "./desktop-pages";
 import { ShellLink } from "./shell-link";
-import { useLiveDropKnown, useShellAccount, type ShellDeps } from "./use-shell-data";
+import { useDesktop } from "./use-desktop";
+import { useAccountChrome, useLiveDropKnown, type ShellDeps } from "./use-shell-data";
 
 /** The four tab screens (05-design-system §3): the only routes with the AppHeader and the BottomNav. */
 const TABS: Readonly<Record<string, NavTab>> = {
@@ -22,12 +24,13 @@ const TABS: Readonly<Record<string, NavTab>> = {
 
 /**
  * From 600 px (`frame:`) every page is the phone layout in a 480 px column, its line at the edges on the backdrop
- * (globals.css), as tall as the screen (F93 plan D14). The guest Home from 1024 px (`lg:`) is the owner's desktop page:
- * no column there (`DESKTOP_GUEST`). CSS only: the shell decides nothing by the width.
+ * (globals.css), as tall as the screen (F93 plan D14). A desktop page (desktop-pages.ts) from 1024 px (`lg:`) is the
+ * owner's desktop layout: no column there (`DESKTOP_CHROME`), no BottomNav. The column and the nav are CSS, so the
+ * exported HTML is right at every width; only loading the desktop chunks waits for the width (`useDesktop`).
  */
 export const COLUMN =
   "frame:mx-auto frame:min-h-dvh frame:max-w-[480px] frame:shadow-[0_0_0_1px_var(--c-line)]";
-export const DESKTOP_GUEST = "lg:max-w-none lg:shadow-none";
+export const DESKTOP_CHROME = "lg:max-w-none lg:shadow-none";
 
 /** Drops, Winners and Me are titled; Home shows the DROP wordmark (F24 Scope). */
 const TITLES = { drops: "navDrops", winners: "navWinners", me: "navMe" } as const;
@@ -55,14 +58,21 @@ export function useShellTitle(): boolean {
  * (each screen places its own BackBar). The bell and the WalletChip only with a session (signed out: the wordmark or
  * title alone). The toasts on every route. One tree on every route (only the chrome and the classes change), so
  * crossing between a tab and another route doesn't remount the page or the toasts. Each chrome part sits in a
- * `[data-shell]` box, which `checkScreen()`'s best-practice axe pass reads on V1 routes too.
+ * `[data-shell]` box, which `checkScreen()`'s best-practice axe pass reads on V1 routes too. On a desktop page from
+ * 1024 px (desktop-pages.ts, F94): the desktop top bar above the page and the footer under it instead of the BottomNav.
  */
 export function AppShell({ children, ...deps }: { children: ReactNode } & ShellDeps) {
-  const tab = tabFor(usePathname());
+  const pathname = usePathname();
+  const tab = tabFor(pathname);
   // V3's guest Home (F77 plan D6): Home draws its own guest header (home/guest-header.tsx, so no other page loads it),
   // once the session has settled as anonymous (no flash while it starts).
-  const { settled, signedIn } = useSettledSession(deps.session);
+  const session = useSettledSession(deps.session);
+  const { settled, signedIn } = session;
   const guestHome = tab === "home" && settled && !signedIn;
+  // The desktop chrome (F94 plan D1): the pages in the one list, from 1024 px: the top bar and the footer (the chrome's
+  // lazy chunk, loaded only at that width), no column, no BottomNav. Off for the visit once a desktop chunk failed (D19).
+  const chrome = hasDesktopChrome(pathname, session, useDesktopFailed());
+  const desktop = useDesktop();
   // The Drops tab draws its own header (F92 plan D1: the owner's Version B, 64 px with the LIVE pill, scrolling away).
   const ownHeader = guestHome || tab === "drops";
   // The BottomNav on every tab route, signed in or not, from the first paint (F84, the owner, 5 Dec 2026: overrides the
@@ -74,17 +84,26 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
     <ShellTitle.Provider value={tab !== null && tab !== "home" && tab !== "drops"}>
       {/* The page's own background in the column: paper on the tab routes, white elsewhere (as below 600 px). */}
       <div
-        className={`${tab ? "min-h-dvh bg-paper" : "frame:bg-white"} ${COLUMN} ${guestHome ? DESKTOP_GUEST : ""}`}
+        className={`${tab ? "min-h-dvh bg-paper" : "frame:bg-white"} ${COLUMN} ${chrome ? DESKTOP_CHROME : ""}`}
       >
         {tab && !ownHeader ? <ShellHeader tab={tab} deps={deps} /> : null}
-        {/* The guest Home's desktop page has no BottomNav (its top bar carries the navigation): no room kept for it. */}
+        {/* The desktop top bar (sticky in this column), or its 76 px held from 1024 px until the width is known. */}
+        {chrome ? (
+          desktop ? (
+            <LazyDesktopBar deps={deps} lined={tab !== "home"} />
+          ) : (
+            <div className={`hidden lg:block ${BAR_HOLD}`} />
+          )
+        ) : null}
+        {/* A desktop page has no BottomNav (its top bar carries the navigation): no room kept for it. */}
         <div
           data-shell-page=""
-          className={nav ? `${BOTTOM_NAV_SPACE} ${guestHome ? "lg:pb-0" : ""}` : undefined}
+          className={nav ? `${BOTTOM_NAV_SPACE} ${chrome ? "lg:pb-0" : ""}` : undefined}
         >
           {children}
         </div>
-        {nav ? <ShellNav tab={tab} desktopHidden={guestHome} /> : null}
+        {chrome && desktop ? <LazyDesktopFooter /> : null}
+        {nav ? <ShellNav tab={tab} desktopHidden={chrome} /> : null}
       </div>
       <ShellToasts />
       <SignInHost />
@@ -99,7 +118,7 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
 function ShellNav({ tab, desktopHidden }: { tab: NavTab; desktopHidden: boolean }) {
   const live = useLiveDropKnown();
   return (
-    // Hidden (not removed) on the guest Home's desktop page, so a narrower window brings it back with no flash (F84).
+    // Hidden (not removed) on a desktop page, so a narrower window brings it back with no flash (F84).
     <div data-shell="nav" className={desktopHidden ? "lg:hidden" : undefined}>
       <BottomNav active={tab} live={live} Link={ShellLink} />
     </div>
@@ -115,10 +134,7 @@ function ShellToasts() {
 
 function ShellHeader({ tab, deps }: { tab: NavTab; deps: ShellDeps }) {
   const t = useT("common");
-  const { signedIn, balanceSantim, unread } = useShellAccount(deps);
-  // Amber when the balance can't cover the cheapest open drop the app has loaded (the owner, 27 Nov 2026).
-  const cheapest = useCheapestOpenFee(deps);
-  const hideBalance = useDevicePrefs((state) => state.hideBalance);
+  const { signedIn, balanceSantim, unread, hidden, low } = useAccountChrome(deps);
   return (
     // The box is the sticky one: the header sticks to the top of the page, not of this box.
     <div data-shell="header" className="sticky top-0 z-20">
@@ -128,9 +144,8 @@ function ShellHeader({ tab, deps }: { tab: NavTab; deps: ShellDeps }) {
         unread={unread}
         // Signed out: no chip. Signed in, balance not known yet: `null`, the masked chip.
         balanceSantim={signedIn ? (balanceSantim ?? null) : undefined}
-        balanceHidden={hideBalance}
-        // Not while the balance is hidden: amber would hint at it.
-        balanceLow={signedIn && !hideBalance && isBalanceLow(balanceSantim, cheapest)}
+        balanceHidden={hidden}
+        balanceLow={low}
         Link={ShellLink}
       />
     </div>

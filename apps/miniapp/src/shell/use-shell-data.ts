@@ -18,9 +18,11 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { isBalanceLow, useCheapestOpenFee } from "../features/drops/cheapest-fee";
 import { api as appApi, session as appSession } from "../lib/api";
 import type { Session } from "../lib/session";
 import { useSettledSession } from "../lib/use-settled-session";
+import { useDevicePrefs } from "../state/device-prefs";
 
 export interface ShellDeps {
   api?: ApiClient;
@@ -68,6 +70,30 @@ export function useShellAccount({ api = appApi, session = appSession }: ShellDep
      */
     balanceSantim: wallet.data?.balanceSantim,
     unread: typeof unread === "number" ? unread : undefined,
+    /** The user's own nickname (`Me.handle`), for the desktop bar; `undefined` until `/me` answers. */
+    handle: signedIn ? me.data?.handle : undefined,
+  };
+}
+
+/**
+ * The account as every header draws it (F94 plan D20, backlog F92 Q6): the phone's AppHeader, the Drops tab's own header
+ * and the desktop top bar read this one source, so their bell, wallet and low-balance rule can't drift.
+ * - `balanceSantim`: `undefined` while it loads or when its read failed (the chip masks it, never a made-up amount);
+ * - `hidden`: the device's "hide balance" preference;
+ * - `low`: amber, when the balance can't cover the cheapest open drop the app has loaded (the owner, 27 Nov 2026); never
+ *   while the balance is hidden (amber would hint at it) or signed out.
+ */
+export function useAccountChrome(deps: ShellDeps = {}) {
+  const { signedIn, balanceSantim, unread, handle } = useShellAccount(deps);
+  const cheapest = useCheapestOpenFee(deps);
+  const hidden = useDevicePrefs((state) => state.hideBalance);
+  return {
+    signedIn,
+    balanceSantim,
+    unread,
+    handle,
+    hidden,
+    low: signedIn && !hidden && isBalanceLow(balanceSantim, cheapest),
   };
 }
 

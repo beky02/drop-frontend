@@ -15,7 +15,7 @@ import { renderLiveRoom, serve } from "../../../test/live-room";
 import { HomeScreen } from "../home-screen";
 import { useHomeUi } from "../home-ui";
 import { resetHomeOffset } from "../server-offset";
-import { DESKTOP_QUERY } from "../use-desktop";
+import { DESKTOP_QUERY } from "../../../shell/use-desktop";
 // Home's lazy chunks, loaded up front so the fake clock's first steps find them ready.
 import "../get-started";
 import "../guest-lower";
@@ -147,16 +147,13 @@ const kitCells = () =>
 const voteCard = () => document.querySelector("main [data-vote]");
 
 describe("the desktop Home: when (F93 AC1)", () => {
-  it("a guest at 1024 px and wider: the desktop page, its top bar's nav, Home's h1; no phone guest header", async () => {
+  it("a guest at 1024 px and wider: the desktop page and Home's h1; no header or footer of its own (the shell's, F94)", async () => {
     await openHome();
     expect(page()).not.toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
-    const banner = screen.getByRole("banner");
-    expect(within(banner).getByRole("navigation", { name: "Main" })).toBeInTheDocument();
-    expect(within(banner).getByRole("link", { name: "Sign in" })).toBeInTheDocument();
-    // The footer outside <main>: the page's contentinfo.
-    expect(screen.getByRole("contentinfo")).toHaveTextContent("18+ only.");
-    expect(document.querySelector("main footer")).toBeNull();
+    // The top bar and the footer are the shell's desktop chrome (app-shell.test.tsx): not the page's, nor the phone's.
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(screen.queryByRole("contentinfo")).toBeNull();
   });
 
   it("narrower than 1024 px: the phone Home", async () => {

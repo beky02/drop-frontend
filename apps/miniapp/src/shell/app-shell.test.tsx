@@ -5,14 +5,18 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RoutePlaceholder } from "../components/RoutePlaceholder";
 import { DEVICE_PREFS_KEY, useDevicePrefs } from "../state/device-prefs";
 import { writeJson } from "../state/storage";
 import { useToasts } from "../state/toasts";
 import { refuseNextRefresh } from "../test/app";
 import { holdRequests, openScreen } from "../test/screen";
-import { AppShell, COLUMN, DESKTOP_GUEST, tabFor } from "./app-shell";
+import { AppShell, COLUMN, DESKTOP_CHROME, tabFor } from "./app-shell";
+import { reportDesktopFailure, resetDesktopFailure } from "./desktop-pages";
+import { DESKTOP_QUERY } from "./use-desktop";
+// The desktop chrome's lazy chunk, loaded up front so a wide test finds it ready.
+import "./desktop/desktop-chrome";
 
 // The path, as a tiny store: `go()` moves to another route in the same render, as a client-side navigation does.
 const where = vi.hoisted(() => {
@@ -384,13 +388,13 @@ describe("AppShell (F24b)", () => {
   describe("the 480 px column from 600 px (F93 plan D14)", () => {
     const column = () => screen.getByText("the page").closest("[data-shell-page]")!.parentElement!;
 
-    it.each(["/", "/drops/", "/me/", "/drop/?id=x", "/fairness/"])(
+    it.each(["/", "/me/", "/drop/?id=x", "/fairness/", "/winners/"])(
       "%s: the phone layout in the column, signed in; a tab route on paper, the others on white",
       async (path) => {
         await open(path);
         await screen.findByText("the page");
         for (const name of COLUMN.split(" ")) expect(column()).toHaveClass(name);
-        for (const name of DESKTOP_GUEST.split(" ")) expect(column()).not.toHaveClass(name);
+        for (const name of DESKTOP_CHROME.split(" ")) expect(column()).not.toHaveClass(name);
         expect(column()).toHaveClass(tabFor(path) ? "bg-paper" : "frame:bg-white");
         for (const box of document.querySelectorAll("[data-shell=nav]"))
           expect(box).not.toHaveClass("lg:hidden");
@@ -400,7 +404,7 @@ describe("AppShell (F24b)", () => {
     it("a settled guest on Home: no column and no BottomNav from 1024 px (the desktop page), the nav kept in the page", async () => {
       await open("/", { bridge: createTelebirrBridge(undefined) });
       await screen.findByText("the page");
-      await waitFor(() => expect(column()).toHaveClass(...DESKTOP_GUEST.split(" ")));
+      await waitFor(() => expect(column()).toHaveClass(...DESKTOP_CHROME.split(" ")));
       expect(column()).toHaveClass(...COLUMN.split(" ")); // below 1024 px it is still the column
       expect(nav()).toHaveLength(1);
       expect(document.querySelector("[data-shell=nav]")).toHaveClass("lg:hidden");
@@ -411,6 +415,84 @@ describe("AppShell (F24b)", () => {
       await open("/winners/", { bridge: createTelebirrBridge(undefined) });
       await screen.findByText("the page");
       expect(column()).not.toHaveClass("lg:max-w-none");
+      expect(document.querySelector("[data-shell=nav]")).not.toHaveClass("lg:hidden");
+    });
+
+    it.each([
+      ["signed in", {}],
+      ["a guest", { bridge: createTelebirrBridge(undefined) }],
+    ])("All drops, %s: the desktop page from 1024 px, the BottomNav hidden there (F94 AC4)", async (_, options) => {
+      await open("/drops/", options);
+      await screen.findByText("the page");
+      await waitFor(() => expect(column()).toHaveClass(...DESKTOP_CHROME.split(" ")));
+      expect(column()).toHaveClass(...COLUMN.split(" "));
+      expect(document.querySelector("[data-shell=nav]")).toHaveClass("lg:hidden");
+      expect(screen.getByText("the page").parentElement).toHaveClass(BOTTOM_NAV_SPACE, "lg:pb-0");
+    });
+  });
+
+  describe("the desktop chrome from 1024 px (F94 plan D1, D19)", () => {
+    let wide = true;
+    const native = window.matchMedia;
+    beforeEach(() => {
+      wide = true;
+      window.matchMedia = ((media: string) => ({
+        get matches() {
+          return media === DESKTOP_QUERY && wide;
+        },
+        media,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+    });
+    afterEach(() => {
+      window.matchMedia = native;
+      resetDesktopFailure();
+    });
+    const bar = () => document.querySelector("[data-desktop-bar]");
+    const footer = () => document.querySelector("[data-desktop-footer]");
+
+    it("All drops signed in: the signed-in top bar with its hairline and the footer; no phone header", async () => {
+      await open("/drops/");
+      await screen.findByText("the page");
+      await waitFor(() => expect(bar()).not.toBeNull());
+      expect(bar()).toHaveAttribute("data-lined", "true");
+      expect(await screen.findByRole("link", { name: "My drops" })).toHaveAttribute("href", "/me/drops/");
+      expect(footer()).not.toBeNull();
+      expect(screen.getAllByRole("banner")).toHaveLength(1);
+    });
+
+    it("the guest Home: the bar without its hairline; signed in on Home or on Winners: no desktop chrome", async () => {
+      const guest = await open("/", { bridge: createTelebirrBridge(undefined) });
+      await waitFor(() => expect(bar()).not.toBeNull());
+      expect(bar()).not.toHaveAttribute("data-lined");
+      guest.view.unmount();
+      for (const path of ["/", "/winners/"]) {
+        const signedIn = await open(path);
+        await screen.findByText("the page");
+        expect(bar()).toBeNull();
+        expect(footer()).toBeNull();
+        signedIn.view.unmount();
+      }
+    });
+
+    it("narrower than 1024 px: no chrome chunk, the bar's height held only from 1024 px (CSS)", async () => {
+      wide = false;
+      await open("/drops/");
+      await screen.findByText("the page");
+      expect(bar()).toBeNull();
+      expect(footer()).toBeNull();
+      expect(document.querySelector("[data-shell-page]")!.previousElementSibling).toHaveClass("hidden", "lg:block");
+    });
+
+    it("a desktop chunk that failed: the phone column and the BottomNav back at every width for the visit", async () => {
+      await open("/drops/");
+      await waitFor(() => expect(bar()).not.toBeNull());
+      act(() => reportDesktopFailure());
+      await waitFor(() => expect(bar()).toBeNull());
+      expect(footer()).toBeNull();
+      const column = screen.getByText("the page").closest("[data-shell-page]")!.parentElement!;
+      expect(column).not.toHaveClass("lg:max-w-none");
       expect(document.querySelector("[data-shell=nav]")).not.toHaveClass("lg:hidden");
     });
   });
