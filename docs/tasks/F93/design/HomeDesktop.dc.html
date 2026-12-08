@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>Final · Home on desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes v3dSlide{0.00%,21.00%{transform:translateX(-0px)}25.00%,46.00%{transform:translateX(-1200px)}50.00%,71.00%{transform:translateX(-2400px)}75.00%,96.00%{transform:translateX(-3600px)}100%{transform:translateX(-4800px)}}
+@keyframes v3dDot{0%,21.00%{width:22px;background:#1B1A3A}25.00%,96.00%{width:8px;background:#C9CBDA}100%{width:22px;background:#1B1A3A}}
+.v3d-track{animation:v3dSlide 24s cubic-bezier(.7,0,.3,1) infinite}
+.v3d-dot{display:block;height:8px;width:8px;border-radius:4px;background:#C9CBDA;animation:v3dDot 24s infinite}
+.v3d-d1{animation-delay:-18s}.v3d-d2{animation-delay:-12s}.v3d-d3{animation-delay:-6s}
+@keyframes v3sBob{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-6px) rotate(-6deg)}}
+.v3s-bob{animation:v3sBob 3.2s ease-in-out infinite}
+@keyframes v3sFloat{0%,100%{translate:0 0}50%{translate:0 -6px}}
+.v3s-float{animation:v3sFloat 3.6s ease-in-out infinite}
+@keyframes v3sBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.v3s-blink{animation:v3sBlink 1.2s ease-in-out infinite}
+@keyframes v3sPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.v3s-pulse{animation:v3sPulse 1s ease-in-out infinite}
+.v3d-car:hover .v3d-track,.v3d-car:hover~.v3d-row .v3d-dot{animation-play-state:paused}
+@media (prefers-reduced-motion: reduce){.v3d-track,.v3d-dot,.v3s-bob,.v3s-float,.v3s-pulse,.v3s-blink{animation:none}.v3d-d0{width:22px;background:#1B1A3A}}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <!-- Top bar (desktop): logo, the same four places as the phone nav + help pages, language, Sign in -->
+  <div style="height: 76px; padding: 0 120px; display: flex; align-items: center; gap: 36px; box-shadow: inset 0 -1px 0 #E9EBF2">
+    <div style="display: flex; align-items: center; gap: 8px">
+        <div style="width: 34px; height: 34px; border-radius: 11px; background: #1B1A3A; display: flex; align-items: center; justify-content: center">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s7 7.4 7 12.5a7 7 0 0 1-14 0c0-5.1 7-12.5 7-12.5z" fill="#22DDB0"/><path d="M12 11v4.5l2.5 1.5" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <span style="font-size: 19px; font-weight: 700; letter-spacing: 1px">DROP</span>
+      </div>
+    <nav aria-label="{{t.navLabel}}" style="display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700">
+      <a href="{{nav.V3Slides}}" aria-current="page" style="height: 40px; padding: 0 14px; border-radius: 20px; color: #1B1A3A; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 6px; text-decoration: none">{{t.navHome}}</a>
+      <a href="{{nav.V2Drops}}" style="height: 40px; padding: 0 14px; border-radius: 20px; color: #55557A; display: inline-flex; align-items: center; gap: 6px; text-decoration: none">{{t.navDrops}}<span aria-hidden="true" class="v3s-blink" style="width: 7px; height: 7px; border-radius: 4px; background: #D62F33"></span></a>
+      <a href="{{nav.V2Winners}}" style="height: 40px; padding: 0 14px; border-radius: 20px; color: #55557A; display: inline-flex; align-items: center; gap: 6px; text-decoration: none">{{t.navWinners}}</a>
+      <a href="{{nav.F3HowItWorks}}" style="height: 40px; padding: 0 14px; border-radius: 20px; color: #55557A; display: inline-flex; align-items: center; gap: 6px; text-decoration: none">{{t.howT}}</a>
+      <a href="{{nav.F4Fairness}}" style="height: 40px; padding: 0 14px; border-radius: 20px; color: #55557A; display: inline-flex; align-items: center; gap: 6px; text-decoration: none">{{t.fair}}</a>
+    </nav>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px">
+      <span role="button" aria-label="{{t.langL}}" style="height: 36px; padding: 0 10px; border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>{{t.langShort}}</span>
+      <a href="{{nav.V3SignIn}}" style="height: 42px; padding: 0 20px; border-radius: 21px; background: #1B1A3A; color: #FFFFFF; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none">{{t.signIn}}</a>
+    </div>
+  </div>
+
+  <!-- HERO (desktop): the same four poster slides, side by side: headline + text left, picture + chip right (scaled 1.65×).
+       6 s each, loops, pauses on hover. The button row and ticks under it stay still. -->
+  <div style="padding: 24px 120px 0">
+    <div class="v3d-car" role="region" aria-roledescription="carousel" aria-label="{{t.carL}}" style="position: relative; overflow: hidden; width: 1200px">
+      <div class="v3d-track" style="display: flex; width: max-content">
+        <div style="flex: none; width: 1200px; height: 380px; display: flex; align-items: center; gap: 40px">
+          <div style="flex: 0 0 560px; display: flex; flex-direction: column">
+            <h1 style="{{h1D}}"><span style="display: block">{{t.tH1a}}</span><span style="display: block"><span style="background: linear-gradient(transparent 58%, #22DDB0 58%, #22DDB0 92%, transparent 92%); padding: 0 3px; border-radius: 3px">{{t.tH1b}}</span></span></h1>
+            <p style="margin: 20px 0 0; max-width: 470px; font-size: 20px; line-height: 30px; color: #3D3D5C">{{t.tSub}}</p>
+          </div>
+          <div style="flex: 1; height: 380px; display: flex; align-items: center; justify-content: center"><div style="flex: none; width: 328px; height: 176px; transform: scale(1.65); transform-origin: 50% 46%">
+<div aria-hidden="true" style="position: relative; height: 176px; margin-top: 2px">
+        <div style="position: absolute; left: 50%; top: 0; width: 280px; height: 280px; margin-left: -140px; border-radius: 140px; background: radial-gradient(circle, rgba(34,221,176,0.30) 0%, rgba(34,221,176,0) 68%)"></div>
+        <div class="v3s-bob" style="position: absolute; left: 50%; top: 8px; width: 150px; height: 120px; margin-left: -75px; transform: rotate(-8deg)"><svg width="150" height="120" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 0px; top: 0px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></div>
+        <div style="position: absolute; left: 50%; top: 136px; width: 170px; margin-left: -85px; height: 2px; border-radius: 50%; box-shadow: 0 0 18px 6px rgba(27,26,58,0.10)"></div>
+        <span class="v3s-pulse" style="position: absolute; right: 52px; top: 18px; height: 48px; padding: 0 16px; border-radius: 24px; background: #D62F33; color: #FFFFFF; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; box-shadow: 0 8px 20px rgba(214,47,51,0.30)">0:03</span>
+        <span style="position: absolute; left: 50%; top: 146px; transform: translateX(-50%); white-space: nowrap; height: 30px; padding: 0 12px; border-radius: 15px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px">{{t.pTap}}</span>
+      </div>
+          </div></div>
+        </div>
+        <div style="flex: none; width: 1200px; height: 380px; display: flex; align-items: center; gap: 40px">
+          <div style="flex: 0 0 560px; display: flex; flex-direction: column">
+            <h1 style="{{h1D}}"><span style="display: block">{{t.lvH1a}}</span><span style="display: block"><span style="background: linear-gradient(transparent 58%, #22DDB0 58%, #22DDB0 92%, transparent 92%); padding: 0 3px; border-radius: 3px">{{t.lvH1b}}</span></span></h1>
+            <p style="margin: 20px 0 0; max-width: 470px; font-size: 20px; line-height: 30px; color: #3D3D5C">{{t.cSub}}</p>
+          </div>
+          <div style="flex: 1; height: 380px; display: flex; align-items: center; justify-content: center"><div style="flex: none; width: 328px; height: 176px; transform: scale(1.65); transform-origin: 50% 46%">
+<div style="position: relative; height: 176px; margin-top: 2px">
+        <div aria-hidden="true" style="position: absolute; left: 50%; top: 0; width: 280px; height: 280px; margin-left: -140px; border-radius: 140px; background: radial-gradient(circle, rgba(34,221,176,0.30) 0%, rgba(34,221,176,0) 68%)"></div>
+        <div aria-hidden="true" class="v3s-float" style="position: absolute; left: 50%; top: 6px; width: 150px; height: 120px; margin-left: -75px"><svg width="150" height="120" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 0px; top: 0px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></div>
+        <div aria-hidden="true" style="position: absolute; left: 50%; top: 136px; width: 170px; margin-left: -85px; height: 2px; border-radius: 50%; box-shadow: 0 0 18px 6px rgba(27,26,58,0.10)"></div>
+        <span class="v3s-pulse" aria-label="{{t.lvClockL}}" style="position: absolute; display: inline-flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; left: 36px; top: 18px; height: 48px; padding: 0 16px 0 14px; gap: 8px; border-radius: 24px; background: #D62F33; color: #FFFFFF; font-size: 28px; font-weight: 800; box-shadow: 0 8px 20px rgba(214,47,51,0.30)"><span class="v3s-blink" aria-hidden="true" style="width: 9px; height: 9px; border-radius: 5px; background: #FFFFFF"></span>0:47</span>
+        <span style="position: absolute; left: 50%; top: 146px; transform: translateX(-50%); white-space: nowrap; height: 30px; padding: 0 12px; border-radius: 15px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" class="v3s-blink" style="flex: none; width: 7px; height: 7px; border-radius: 4px; background: #D62F33"></span>{{t.pLive}}</span>
+      </div>
+          </div></div>
+        </div>
+        <div style="flex: none; width: 1200px; height: 380px; display: flex; align-items: center; gap: 40px">
+          <div style="flex: 0 0 560px; display: flex; flex-direction: column">
+            <h1 style="{{h1D}}"><span style="display: block">{{t.wnH1a}}</span><span style="display: block"><span style="background: linear-gradient(transparent 58%, #22DDB0 58%, #22DDB0 92%, transparent 92%); padding: 0 3px; border-radius: 3px">{{t.wnH1b}}</span></span></h1>
+            <p style="margin: 20px 0 0; max-width: 470px; font-size: 20px; line-height: 30px; color: #3D3D5C">{{t.wSub}}</p>
+          </div>
+          <div style="flex: 1; height: 380px; display: flex; align-items: center; justify-content: center"><div style="flex: none; width: 328px; height: 176px; transform: scale(1.65); transform-origin: 50% 46%">
+<div style="position: relative; height: 176px; margin-top: 2px">
+        <div aria-hidden="true" style="position: absolute; left: 50%; top: 0; width: 280px; height: 280px; margin-left: -140px; border-radius: 140px; background: radial-gradient(circle, rgba(34,221,176,0.30) 0%, rgba(34,221,176,0) 68%)"></div>
+        <div aria-hidden="true" class="v3s-float" style="position: absolute; left: 50%; top: 6px; width: 150px; height: 120px; margin-left: -75px; transform: rotate(6deg)"><svg width="150" height="120" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 0px; top: 0px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></div>
+        <div aria-hidden="true" style="position: absolute; left: 50%; top: 136px; width: 170px; margin-left: -85px; height: 2px; border-radius: 50%; box-shadow: 0 0 18px 6px rgba(27,26,58,0.10)"></div>
+        <span style="position: absolute; display: inline-flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; right: 6px; top: 76px; height: 42px; padding: 0 16px 0 12px; gap: 7px; border-radius: 21px; background: #FFE55C; color: #1B1A3A; font-size: 17px; font-weight: 800; box-shadow: 0 8px 20px rgba(214,170,0,0.32)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 21h8M9 17h6"/></svg>{{t.wChip}}</span>
+        <span style="position: absolute; left: 50%; top: 146px; transform: translateX(-50%); white-space: nowrap; height: 30px; padding: 0 12px; border-radius: 15px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px">{{t.pWin}}</span>
+      </div>
+          </div></div>
+        </div>
+        <div style="flex: none; width: 1200px; height: 380px; display: flex; align-items: center; gap: 40px">
+          <div style="flex: 0 0 560px; display: flex; flex-direction: column">
+            <h1 style="{{h1D}}"><span style="display: block">{{t.ktH1a}}</span><span style="display: block"><span style="background: linear-gradient(transparent 58%, #22DDB0 58%, #22DDB0 92%, transparent 92%); padding: 0 3px; border-radius: 3px">{{t.ktH1b}}</span></span></h1>
+            <p style="margin: 20px 0 0; max-width: 470px; font-size: 20px; line-height: 30px; color: #3D3D5C">{{t.kSub}}</p>
+          </div>
+          <div style="flex: 1; height: 380px; display: flex; align-items: center; justify-content: center"><div style="flex: none; width: 328px; height: 176px; transform: scale(1.65); transform-origin: 50% 46%">
+<div style="position: relative; height: 176px; margin-top: 2px">
+        <div aria-hidden="true" style="position: absolute; left: 50%; top: 0; width: 280px; height: 280px; margin-left: -140px; border-radius: 140px; background: radial-gradient(circle, rgba(34,221,176,0.30) 0%, rgba(34,221,176,0) 68%)"></div>
+        <div aria-hidden="true" class="v3s-float" style="position: absolute; left: 50%; top: 4px; width: 184px; height: 125px; margin-left: -92px"><svg width="184" height="125" viewBox="0 0 220 150" style="position: absolute; left: 0; top: 0"><rect x="16" y="12" width="132" height="82" rx="6" fill="#1B1A3A"/><rect x="21" y="17" width="122" height="72" rx="3" fill="#4C6FFF"/><path d="M21 62 C 50 40, 90 84, 143 52 V89 H21z" fill="#9DB4FF"/><path d="M21 76 C 60 64, 100 92, 143 72 V89 H21z" fill="#C7D3FF"/><rect x="74" y="94" width="16" height="10" fill="#1B1A3A"/><rect x="58" y="103" width="48" height="5" rx="2.5" fill="#1B1A3A"/><rect x="156" y="16" width="38" height="112" rx="14" fill="#FFFFFF" stroke="#C9CBDA" stroke-width="2"/><rect x="170" y="22" width="10" height="100" rx="5" fill="#1B1A3A"/><path d="M78 118 h56 a16 16 0 0 1 15 21 l-2 5 a8 8 0 0 1 -13 2 l-8 -8 h-40 l-8 8 a8 8 0 0 1 -13 -2 l-2 -5 a16 16 0 0 1 15 -21z" fill="#2C2B57"/><circle cx="90" cy="128" r="4" fill="#9DB4FF"/><circle cx="122" cy="125" r="3" fill="#22DDB0"/><circle cx="129" cy="131" r="3" fill="#9DB4FF"/></svg></div>
+        <div aria-hidden="true" style="position: absolute; left: 50%; top: 136px; width: 170px; margin-left: -85px; height: 2px; border-radius: 50%; box-shadow: 0 0 18px 6px rgba(27,26,58,0.10)"></div>
+        <span style="position: absolute; display: inline-flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; right: 0; top: 10px; height: 40px; padding: 0 15px 0 11px; gap: 6px; border-radius: 20px; background: #E3F7EC; color: #11793F; font-size: 17px; font-weight: 800; box-shadow: 0 6px 16px rgba(17,121,63,0.14)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>{{t.kbChip}}</span>
+        <span style="position: absolute; left: 50%; top: 146px; transform: translateX(-50%); white-space: nowrap; height: 30px; padding: 0 12px; border-radius: 15px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" style="display: inline-flex; color: #067A5C"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></span>{{t.pKit}}</span>
+      </div>
+          </div></div>
+        </div>
+        <div aria-hidden="true" style="flex: none; width: 1200px; height: 380px; display: flex; align-items: center; gap: 40px">
+          <div style="flex: 0 0 560px; display: flex; flex-direction: column">
+            <h1 style="{{h1D}}"><span style="display: block">{{t.tH1a}}</span><span style="display: block"><span style="background: linear-gradient(transparent 58%, #22DDB0 58%, #22DDB0 92%, transparent 92%); padding: 0 3px; border-radius: 3px">{{t.tH1b}}</span></span></h1>
+            <p style="margin: 20px 0 0; max-width: 470px; font-size: 20px; line-height: 30px; color: #3D3D5C">{{t.tSub}}</p>
+          </div>
+          <div style="flex: 1; height: 380px; display: flex; align-items: center; justify-content: center"><div style="flex: none; width: 328px; height: 176px; transform: scale(1.65); transform-origin: 50% 46%">
+<div aria-hidden="true" style="position: relative; height: 176px; margin-top: 2px">
+        <div style="position: absolute; left: 50%; top: 0; width: 280px; height: 280px; margin-left: -140px; border-radius: 140px; background: radial-gradient(circle, rgba(34,221,176,0.30) 0%, rgba(34,221,176,0) 68%)"></div>
+        <div class="v3s-bob" style="position: absolute; left: 50%; top: 8px; width: 150px; height: 120px; margin-left: -75px; transform: rotate(-8deg)"><svg width="150" height="120" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 0px; top: 0px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></div>
+        <div style="position: absolute; left: 50%; top: 136px; width: 170px; margin-left: -85px; height: 2px; border-radius: 50%; box-shadow: 0 0 18px 6px rgba(27,26,58,0.10)"></div>
+        <span class="v3s-pulse" style="position: absolute; right: 52px; top: 18px; height: 48px; padding: 0 16px; border-radius: 24px; background: #D62F33; color: #FFFFFF; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; box-shadow: 0 8px 20px rgba(214,47,51,0.30)">0:03</span>
+        <span style="position: absolute; left: 50%; top: 146px; transform: translateX(-50%); white-space: nowrap; height: 30px; padding: 0 12px; border-radius: 15px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px">{{t.pTap}}</span>
+      </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    <div class="v3d-row" style="margin-top: 4px; display: flex; align-items: center">
+      <div style="flex: 0 0 600px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 22px">
+          <a href="{{nav.V3SignIn}}" style="height: 58px; padding: 0 30px; border-radius: 18px; background: #22DDB0; color: #1B1A3A; font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; gap: 10px; text-decoration: none; box-shadow: 0 10px 24px rgba(34,221,176,0.30)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg>{{t.cta}}</a>
+          <a href="{{nav.V2Story}}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; color: #067A5C; text-decoration: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#067A5C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="fill: #067A5C"><path d="M8 5.5v13l11-6.5z"/></svg>{{t.how}}</a>
+          <a href="{{nav.V2Practice}}" style="font-size: 16px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.freePractice}}</a>
+        </div>
+        <div style="display: flex; gap: 18px; font-size: 14px; font-weight: 600; color: #55557A">
+          <sc-for list="{{ticks}}" as="k" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="color: #11793F"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>{{k.x}}</span></sc-for>
+        </div>
+      </div>
+      <div aria-hidden="true" style="flex: 1; display: flex; justify-content: center; gap: 8px">
+        <span class="v3d-dot v3d-d0"></span><span class="v3d-dot v3d-d1"></span><span class="v3d-dot v3d-d2"></span><span class="v3d-dot v3d-d3"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live & coming up: short cards in a row of three -->
+  <div style="margin-top: 72px; padding: 0 120px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between">
+      <h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: -0.6px">{{t.soon}}</h2>
+      <a href="{{nav.V2Drops}}" style="font-size: 15px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.allDrops}} ›</a>
+    </div>
+    <div style="margin-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+      <sc-for list="{{deskCards}}" as="d" hint-placeholder-count="3">
+      <article style="position: relative; padding: 10px; border-radius: 22px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08)">
+        <a href="{{d.detailHref}}" aria-label="{{d.name}}" style="display: block; position: relative; height: 160px; border-radius: 16px; overflow: hidden; color: #1B1A3A; text-decoration: none; background: radial-gradient(circle at 50% 62%, #FFFFFF 0%, #EAF0F7 72%)">
+          <sc-if value="{{d.isPhone}}" hint-placeholder-val="{{ false }}"><svg width="120" height="96" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 50%; top: 6px; margin-left: -60px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></sc-if>
+        <sc-if value="{{d.isTv}}" hint-placeholder-val="{{ true }}"><svg width="124" height="87" viewBox="0 0 200 140" aria-hidden="true" style="position: absolute; left: 50%; top: 10px; margin-left: -62px"><rect x="18" y="8" width="164" height="98" rx="6" fill="#1B1A3A"/><rect x="24" y="14" width="152" height="86" rx="3" fill="#4C6FFF"/><path d="M24 68 C 60 38, 100 93, 176 50 V100 H24z" fill="#9DB4FF"/><path d="M24 84 C 70 68, 110 102, 176 78 V100 H24z" fill="#C7D3FF"/><path d="M88 106 L80 126 M112 106 L120 126" stroke="#1B1A3A" stroke-width="5" stroke-linecap="round"/><rect x="66" y="124" width="68" height="6" rx="3" fill="#1B1A3A"/></svg></sc-if>
+        <sc-if value="{{d.isBlender}}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 50%; top: 8px; margin-left: -42px"><rect x="36" y="8" width="48" height="10" rx="4" fill="#1B1A3A"/><path d="M38 20 h44 l-6 56 h-32z" fill="#CFE3EC"/><path d="M42 46 h36 l-3 30 h-30z" fill="#9DB4FF"/><path d="M82 28 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-12" fill="none" stroke="#1B1A3A" stroke-width="5"/><path d="M40 78 h40 l6 30 h-52z" fill="#1B1A3A"/><circle cx="60" cy="94" r="5" fill="#FFFFFF"/></svg></sc-if>
+        <sc-if value="{{d.isFryer}}" hint-placeholder-val="{{ false }}"><svg width="84" height="84" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 50%; top: 8px; margin-left: -42px"><path d="M28 22 Q28 12 38 12 H82 Q92 12 92 22 V100 Q92 108 84 108 H36 Q28 108 28 100z" fill="#2C2B57"/><rect x="40" y="22" width="40" height="10" rx="5" fill="#9DB4FF"/><rect x="36" y="44" width="48" height="50" rx="10" fill="#10112A"/><rect x="54" y="60" width="12" height="22" rx="4" fill="#C4C3DE"/></svg></sc-if>
+        <sc-if value="{{d.isGame}}" hint-placeholder-val="{{ false }}"><svg width="130" height="89" viewBox="0 0 220 150" aria-hidden="true" style="position: absolute; left: 50%; top: 8px; margin-left: -65px"><rect x="16" y="12" width="132" height="82" rx="6" fill="#1B1A3A"/><rect x="21" y="17" width="122" height="72" rx="3" fill="#4C6FFF"/><path d="M21 62 C 50 40, 90 84, 143 52 V89 H21z" fill="#9DB4FF"/><path d="M21 76 C 60 64, 100 92, 143 72 V89 H21z" fill="#C7D3FF"/><rect x="74" y="94" width="16" height="10" fill="#1B1A3A"/><rect x="58" y="103" width="48" height="5" rx="2.5" fill="#1B1A3A"/><rect x="156" y="16" width="38" height="112" rx="14" fill="#FFFFFF" stroke="#C9CBDA" stroke-width="2"/><rect x="170" y="22" width="10" height="100" rx="5" fill="#1B1A3A"/><path d="M78 118 h56 a16 16 0 0 1 15 21 l-2 5 a8 8 0 0 1 -13 2 l-8 -8 h-40 l-8 8 a8 8 0 0 1 -13 -2 l-2 -5 a16 16 0 0 1 15 -21z" fill="#2C2B57"/><circle cx="90" cy="128" r="4" fill="#9DB4FF"/><circle cx="122" cy="125" r="3" fill="#22DDB0"/><circle cx="129" cy="131" r="3" fill="#9DB4FF"/></svg></sc-if>
+        <sc-if value="{{d.isBarber}}" hint-placeholder-val="{{ false }}"><svg width="110" height="88" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 50%; top: 8px; margin-left: -55px"><ellipse cx="62" cy="58" rx="34" ry="44" fill="#E3E9F2" stroke="#9DB4FF" stroke-width="5"/><rect x="88" y="22" width="44" height="12" rx="6" fill="#1B1A3A"/><path d="M84 34 h52 l-4 50 h-44z" fill="#2C2B57"/><rect x="74" y="84" width="72" height="18" rx="9" fill="#1B1A3A"/><rect x="70" y="72" width="12" height="26" rx="6" fill="#1B1A3A"/><rect x="138" y="72" width="12" height="26" rx="6" fill="#1B1A3A"/><rect x="104" y="102" width="12" height="34" fill="#B9CCDA"/><ellipse cx="110" cy="140" rx="34" ry="8" fill="#2C2B57"/><rect x="160" y="70" width="18" height="52" rx="8" fill="#4C6FFF"/><rect x="162" y="62" width="14" height="10" rx="2" fill="#C7D3FF"/><circle cx="169" cy="96" r="3" fill="#FFFFFF"/></svg></sc-if>
+          <span style="position: absolute; left: 10px; top: 10px; {{d.statusStyle}}"><sc-if value="{{d.isLive}}" hint-placeholder-val="{{ false }}"><span style="width: 6px; height: 6px; border-radius: 3px; background: #FFFFFF"></span></sc-if>{{d.status}}</span>
+          <sc-if value="{{d.joined}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; right: 10px; top: 10px; height: 24px; padding: 0 9px; border-radius: 12px; background: #E3F7EC; color: #11793F; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{LC.youreIn}}</span></sc-if>
+<sc-if value="{{d.isSoon}}" hint-placeholder-val="{{ true }}">
+          <div style="position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); height: 46px; box-sizing: border-box; border-radius: 14px; background: #FFFFFF; box-shadow: 0 4px 12px rgba(27,26,58,0.12); display: inline-flex; align-items: center; gap: 10px; padding: 0 6px 0 12px; white-space: nowrap">
+            <span style="font-size: 12px; font-weight: 600; color: #55557A">{{LC.startsIn}}</span>
+            <div style="display: flex; gap: 4px"><sc-for list="{{d.box3}}" as="b" hint-placeholder-count="3"><div style="width: 40px; height: 34px; border-radius: 10px; background: #F5F6FA; display: flex; flex-direction: column; align-items: center; justify-content: center"><b style="font-size: 14px; line-height: 17px; font-weight: 800; font-variant-numeric: tabular-nums">{{b.v}}</b><span style="font-size: 12px; line-height: 13px; color: #55557A">{{b.u}}</span></div></sc-for></div>
+          </div>
+          </sc-if>
+          <sc-if value="{{d.isLive}}" hint-placeholder-val="{{ false }}">
+          <div style="position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); height: 46px; box-sizing: border-box; border-radius: 14px; background: #FFFFFF; box-shadow: 0 4px 12px rgba(27,26,58,0.12); display: inline-flex; align-items: center; gap: 10px; padding: 0 12px; white-space: nowrap">
+            <span style="font-size: 12px; font-weight: 600; color: #55557A">{{LC.liveClock}}</span>
+            <span style="font-size: 26px; line-height: 30px; font-weight: 800; font-variant-numeric: tabular-nums; color: #1B1A3A">{{d.clock}}</span>
+            <span style="height: 26px; padding: 0 9px; border-radius: 13px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; font-size: 12px; font-weight: 700; color: #3D3D5C; display: inline-flex; align-items: center">{{d.phase}}</span>
+          </div>
+          </sc-if>
+        </a>
+        <sc-if value="{{d.showBell}}" hint-placeholder-val="{{ true }}"><a href="{{d.remindHref}}" aria-label="{{LC.remind}}" style="position: absolute; right: 16px; top: 16px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><span style="width: 36px; height: 36px; border-radius: 18px; background: #FFFFFF; box-shadow: 0 2px 8px rgba(27,26,58,0.12); display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span></a></sc-if>
+        <a href="{{d.detailHref}}" style="display: block; margin-top: 10px; padding: 0 2px; color: #1B1A3A; text-decoration: none">
+          <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+            <b style="min-width: 0; font-size: 16px; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.name}}</b>
+            <b style="flex: none; font-size: 17px; line-height: 21px; font-weight: 800; font-variant-numeric: tabular-nums">ETB {{d.prize}}</b>
+          </div>
+          <div style="margin-top: 3px; display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: #55557A; white-space: nowrap"><sc-if value="{{d.showPlayers}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: #1B1A3A"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg>{{d.players}}</span>·</sc-if><span>{{d.when}}</span></div>
+        </a>
+        <a href="{{d.ctaHref}}" style="{{d.ctaStyle}}">{{d.cta}}</a>
+      </article>
+      </sc-for>
+    </div>
+  </div>
+
+  <!-- Start a business: the two kits + the vote for the next prize -->
+  <div style="margin-top: 72px; padding: 0 120px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between">
+      <h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: -0.6px">{{t.kitsT}}</h2>
+      <a href="{{nav.V2Drops}}" style="font-size: 15px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.seeAll}} ›</a>
+    </div>
+    <p style="margin: 6px 0 0; font-size: 16px; line-height: 24px; color: #55557A">{{t.kitsSub}}</p>
+    <div style="margin-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start">
+      <sc-for list="{{kits}}" as="d" hint-placeholder-count="2">
+      <article style="position: relative;  box-sizing: border-box; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 12px; display: flex; flex-direction: column">
+        <a href="{{d.detailHref}}" style="display: block; position: relative; height: 196px; border-radius: 18px; background: radial-gradient(circle at 50% 62%, #FFFFFF 0%, #EAF0F7 72%); overflow: hidden; text-decoration: none">
+          <div aria-hidden="true" style="position: absolute; left: 50%; top: 168px; width: 170px; height: 12px; margin-left: -85px; border-radius: 50%; background: rgba(27,26,58,0.10)"></div>
+          <sc-if value="{{d.isPhone}}" hint-placeholder-val="{{ false }}"><svg width="190" height="152" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 50%; top: 18px; margin-left: -95px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></sc-if>
+        <sc-if value="{{d.isTv}}" hint-placeholder-val="{{ true }}"><svg width="210" height="147" viewBox="0 0 200 140" aria-hidden="true" style="position: absolute; left: 50%; top: 22px; margin-left: -105px"><rect x="18" y="8" width="164" height="98" rx="6" fill="#1B1A3A"/><rect x="24" y="14" width="152" height="86" rx="3" fill="#4C6FFF"/><path d="M24 68 C 60 38, 100 93, 176 50 V100 H24z" fill="#9DB4FF"/><path d="M24 84 C 70 68, 110 102, 176 78 V100 H24z" fill="#C7D3FF"/><path d="M88 106 L80 126 M112 106 L120 126" stroke="#1B1A3A" stroke-width="5" stroke-linecap="round"/><rect x="66" y="124" width="68" height="6" rx="3" fill="#1B1A3A"/></svg></sc-if>
+        <sc-if value="{{d.isBlender}}" hint-placeholder-val="{{ false }}"><svg width="140" height="140" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 50%; top: 26px; margin-left: -70px"><rect x="36" y="8" width="48" height="10" rx="4" fill="#1B1A3A"/><path d="M38 20 h44 l-6 56 h-32z" fill="#CFE3EC"/><path d="M42 46 h36 l-3 30 h-30z" fill="#9DB4FF"/><path d="M82 28 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-12" fill="none" stroke="#1B1A3A" stroke-width="5"/><path d="M40 78 h40 l6 30 h-52z" fill="#1B1A3A"/><circle cx="60" cy="94" r="5" fill="#FFFFFF"/></svg></sc-if>
+        <sc-if value="{{d.isFryer}}" hint-placeholder-val="{{ false }}"><svg width="140" height="140" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 50%; top: 26px; margin-left: -70px"><path d="M28 22 Q28 12 38 12 H82 Q92 12 92 22 V100 Q92 108 84 108 H36 Q28 108 28 100z" fill="#2C2B57"/><rect x="40" y="22" width="40" height="10" rx="5" fill="#9DB4FF"/><rect x="36" y="44" width="48" height="50" rx="10" fill="#10112A"/><rect x="54" y="60" width="12" height="22" rx="4" fill="#C4C3DE"/></svg></sc-if>
+        <sc-if value="{{d.isGame}}" hint-placeholder-val="{{ false }}"><svg width="220" height="150" viewBox="0 0 220 150" aria-hidden="true" style="position: absolute; left: 50%; top: 22px; margin-left: -110px"><rect x="16" y="12" width="132" height="82" rx="6" fill="#1B1A3A"/><rect x="21" y="17" width="122" height="72" rx="3" fill="#4C6FFF"/><path d="M21 62 C 50 40, 90 84, 143 52 V89 H21z" fill="#9DB4FF"/><path d="M21 76 C 60 64, 100 92, 143 72 V89 H21z" fill="#C7D3FF"/><rect x="74" y="94" width="16" height="10" fill="#1B1A3A"/><rect x="58" y="103" width="48" height="5" rx="2.5" fill="#1B1A3A"/><rect x="156" y="16" width="38" height="112" rx="14" fill="#FFFFFF" stroke="#C9CBDA" stroke-width="2"/><rect x="170" y="22" width="10" height="100" rx="5" fill="#1B1A3A"/><path d="M78 118 h56 a16 16 0 0 1 15 21 l-2 5 a8 8 0 0 1 -13 2 l-8 -8 h-40 l-8 8 a8 8 0 0 1 -13 -2 l-2 -5 a16 16 0 0 1 15 -21z" fill="#2C2B57"/><circle cx="90" cy="128" r="4" fill="#9DB4FF"/><circle cx="122" cy="125" r="3" fill="#22DDB0"/><circle cx="129" cy="131" r="3" fill="#9DB4FF"/></svg></sc-if>
+        <sc-if value="{{d.isBarber}}" hint-placeholder-val="{{ false }}"><svg width="196" height="157" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 50%; top: 18px; margin-left: -98px"><ellipse cx="62" cy="58" rx="34" ry="44" fill="#E3E9F2" stroke="#9DB4FF" stroke-width="5"/><rect x="88" y="22" width="44" height="12" rx="6" fill="#1B1A3A"/><path d="M84 34 h52 l-4 50 h-44z" fill="#2C2B57"/><rect x="74" y="84" width="72" height="18" rx="9" fill="#1B1A3A"/><rect x="70" y="72" width="12" height="26" rx="6" fill="#1B1A3A"/><rect x="138" y="72" width="12" height="26" rx="6" fill="#1B1A3A"/><rect x="104" y="102" width="12" height="34" fill="#B9CCDA"/><ellipse cx="110" cy="140" rx="34" ry="8" fill="#2C2B57"/><rect x="160" y="70" width="18" height="52" rx="8" fill="#4C6FFF"/><rect x="162" y="62" width="14" height="10" rx="2" fill="#C7D3FF"/><circle cx="169" cy="96" r="3" fill="#FFFFFF"/></svg></sc-if>
+          <span style="position: absolute; left: 12px; top: 12px; height: 28px; padding: 0 10px; border-radius: 14px; background: #1B1A3A; color: #FFFFFF; font-size: 12px; font-weight: 700; letter-spacing: 0.3px; display: inline-flex; align-items: center">{{LC.upcoming}}</span>
+          <sc-if value="{{d.joined}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; right: 12px; top: 12px; height: 28px; padding: 0 10px; border-radius: 14px; background: #E3F7EC; color: #11793F; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{LC.youreIn}}</span></sc-if>
+        </a>
+        <sc-if value="{{d.notJoined}}" hint-placeholder-val="{{ true }}"><a href="{{d.remindHref}}" aria-label="{{LC.remind}}" style="position: absolute; right: 20px; top: 20px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><span style="width: 40px; height: 40px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 2px 8px rgba(27,26,58,0.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span></a></sc-if>
+        <a href="{{d.detailHref}}" style="display: block; margin-top: 12px; padding: 0 2px; color: #1B1A3A; text-decoration: none">
+          <sc-if value="{{d.isKit}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 12px; background: #E8FBF5; color: #067A5C; font-size: 12px; font-weight: 700; margin-bottom: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>{{LC.kit}}</span></sc-if>
+          <h3 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.name}}</h3>
+          <sc-if value="{{d.isKit}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{d.items}}" as="it" hint-placeholder-count="3"><span style="height: 26px; padding: 0 9px; border-radius: 13px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center">{{it.x}}</span></sc-for></div></sc-if>
+          <div style="margin-top: 10px; border-radius: 16px; background: #F5F6FA; padding: 10px 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+            <div>
+              <div style="font-size: 12px; line-height: 16px; color: #55557A">{{LC.prize}}</div>
+              <div style="margin-top: 2px; display: flex; align-items: baseline; gap: 4px; white-space: nowrap"><span style="font-size: 13px; font-weight: 700; color: #3D3D5C">ETB</span><span style="font-size: 22px; line-height: 28px; font-weight: 800; font-variant-numeric: tabular-nums">{{d.prize}}</span></div>
+            </div>
+            <div style="border-left: 1px solid #E3E5EE; padding-left: 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 13px; line-height: 18px; color: #3D3D5C; white-space: nowrap">
+              <sc-if value="{{d.showPlayers}}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 6px; font-weight: 700; color: #1B1A3A"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg>{{d.players}}</span></sc-if>
+              <span style="display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>{{d.when}}</span>
+            </div>
+          </div>
+          <div style="margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #E3F7EC; color: #11793F; font-size: 12px; font-weight: 700"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>{{LC.maxSpend}}</div>
+        </a>
+        <div style="margin-top: 12px; display: flex; align-items: center; justify-content: space-between; padding: 0 2px; font-size: 12px; line-height: 16px; font-weight: 600; color: #55557A">{{LC.startsIn}}</div>
+        <div style="margin-top: 6px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{d.boxes}}" as="b" hint-placeholder-count="4">
+            <div style="height: 50px; border-radius: 14px; background: #F5F6FA; display: flex; flex-direction: column; align-items: center; justify-content: center">
+              <span style="font-size: 19px; line-height: 22px; font-weight: 800; font-variant-numeric: tabular-nums">{{b.v}}</span>
+              <span style="font-size: 12px; line-height: 14px; color: #55557A">{{b.u}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <a href="{{d.ctaHref}}" style="{{d.ctaStyle}}">{{d.cta}}</a>
+      </article>
+      </sc-for>
+  <!-- Vote for the next drop: people come back to see the result -->
+  <div style="padding: 22px 20px 20px; border-radius: 22px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE">
+    <div style="display: flex; gap: 12px; align-items: flex-start">
+      <span style="flex: none; width: 40px; height: 40px; border-radius: 13px; background: #E9E8FF; color: #1B1A3A; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V5l8-2v8"/><path d="M8 16h8"/></svg></span>
+      <div>
+        <h2 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 800">{{t.voteT}}</h2>
+        <p style="margin: 2px 0 0; font-size: 13px; line-height: 19px; color: #55557A">{{t.voteSub}}</p>
+      </div>
+    </div>
+    <div role="radiogroup" aria-label="{{t.voteT}}" style="margin-top: 14px; display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{votes}}" as="o" hint-placeholder-count="3">
+        <div role="radio" aria-checked="{{o.on}}" style="{{o.style}}">
+          <span aria-hidden="true" style="{{o.bar}}"></span>
+          <span style="{{o.dot}}"></span>
+          <span style="position: relative; flex: 1; min-width: 0; font-size: 15px; font-weight: 700">{{o.label}}</span>
+          <span style="position: relative; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums">{{o.pct}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <a href="{{nav.V3SignIn}}" style="margin-top: 12px; height: 48px; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.voteBtn}}</a>
+    <div style="margin-top: 10px; text-align: center; font-size: 12px; line-height: 17px; color: #55557A">{{t.voteFoot}}</div>
+  </div>
+
+    </div>
+    <div style="margin-top: 14px; font-size: 14px; line-height: 20px; color: #55557A">{{t.kitsNext}}</div>
+  </div>
+
+  <!-- Recent winners -->
+  <div style="margin-top: 72px; padding: 0 120px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between">
+      <h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: -0.6px">{{t.winners}}</h2>
+      <a href="{{nav.V2Winners}}" style="font-size: 15px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.seeAll}} ›</a>
+    </div>
+    <div style="margin-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+      <sc-if value="{{hasWinners}}" hint-placeholder-val="{{ true }}"><sc-for list="{{winners3}}" as="w" hint-placeholder-count="3">
+      <a href="{{nav.V2Result}}" style="display: block; border-radius: 20px; overflow: hidden; background: #FFFFFF; box-shadow: 0 2px 10px rgba(27,26,58,0.07); color: #1B1A3A; text-decoration: none">
+        <div style="height: 132px; position: relative; overflow: hidden; background: #EEF1F6">
+          <div aria-hidden="true" style="position: absolute; left: 68px; top: 108px; width: 120px; height: 10px; border-radius: 50%; background: rgba(27,26,58,0.10)"></div>
+          <sc-if value="{{w.isPhone}}" hint-placeholder-val="{{ true }}"><svg width="140" height="112" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 50%; top: 8px; margin-left: -70px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></sc-if>
+        <sc-if value="{{w.isTv}}" hint-placeholder-val="{{ false }}"><svg width="150" height="105" viewBox="0 0 200 140" aria-hidden="true" style="position: absolute; left: 50%; top: 12px; margin-left: -75px"><rect x="18" y="8" width="164" height="98" rx="6" fill="#1B1A3A"/><rect x="24" y="14" width="152" height="86" rx="3" fill="#4C6FFF"/><path d="M24 68 C 60 38, 100 93, 176 50 V100 H24z" fill="#9DB4FF"/><path d="M24 84 C 70 68, 110 102, 176 78 V100 H24z" fill="#C7D3FF"/><path d="M88 106 L80 126 M112 106 L120 126" stroke="#1B1A3A" stroke-width="5" stroke-linecap="round"/><rect x="66" y="124" width="68" height="6" rx="3" fill="#1B1A3A"/></svg></sc-if>
+        <sc-if value="{{w.isBlender}}" hint-placeholder-val="{{ false }}"><svg width="100" height="100" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 50%; top: 10px; margin-left: -50px"><rect x="36" y="8" width="48" height="10" rx="4" fill="#1B1A3A"/><path d="M38 20 h44 l-6 56 h-32z" fill="#CFE3EC"/><path d="M42 46 h36 l-3 30 h-30z" fill="#9DB4FF"/><path d="M82 28 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-12" fill="none" stroke="#1B1A3A" stroke-width="5"/><path d="M40 78 h40 l6 30 h-52z" fill="#1B1A3A"/><circle cx="60" cy="94" r="5" fill="#FFFFFF"/></svg></sc-if>
+        <sc-if value="{{w.isFryer}}" hint-placeholder-val="{{ false }}"><svg width="100" height="100" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 50%; top: 10px; margin-left: -50px"><path d="M28 22 Q28 12 38 12 H82 Q92 12 92 22 V100 Q92 108 84 108 H36 Q28 108 28 100z" fill="#2C2B57"/><rect x="40" y="22" width="40" height="10" rx="5" fill="#9DB4FF"/><rect x="36" y="44" width="48" height="50" rx="10" fill="#10112A"/><rect x="54" y="60" width="12" height="22" rx="4" fill="#C4C3DE"/></svg></sc-if>
+        <sc-if value="{{w.isGame}}" hint-placeholder-val="{{ false }}"><svg width="150" height="102" viewBox="0 0 220 150" aria-hidden="true" style="position: absolute; left: 50%; top: 12px; margin-left: -75px"><rect x="16" y="12" width="132" height="82" rx="6" fill="#1B1A3A"/><rect x="21" y="17" width="122" height="72" rx="3" fill="#4C6FFF"/><path d="M21 62 C 50 40, 90 84, 143 52 V89 H21z" fill="#9DB4FF"/><path d="M21 76 C 60 64, 100 92, 143 72 V89 H21z" fill="#C7D3FF"/><rect x="74" y="94" width="16" height="10" fill="#1B1A3A"/><rect x="58" y="103" width="48" height="5" rx="2.5" fill="#1B1A3A"/><rect x="156" y="16" width="38" height="112" rx="14" fill="#FFFFFF" stroke="#C9CBDA" stroke-width="2"/><rect x="170" y="22" width="10" height="100" rx="5" fill="#1B1A3A"/><path d="M78 118 h56 a16 16 0 0 1 15 21 l-2 5 a8 8 0 0 1 -13 2 l-8 -8 h-40 l-8 8 a8 8 0 0 1 -13 -2 l-2 -5 a16 16 0 0 1 15 -21z" fill="#2C2B57"/><circle cx="90" cy="128" r="4" fill="#9DB4FF"/><circle cx="122" cy="125" r="3" fill="#22DDB0"/><circle cx="129" cy="131" r="3" fill="#9DB4FF"/></svg></sc-if>
+        <sc-if value="{{w.isBarber}}" hint-placeholder-val="{{ false }}"><svg width="130" height="104" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 50%; top: 10px; margin-left: -65px"><ellipse cx="62" cy="58" rx="34" ry="44" fill="#E3E9F2" stroke="#9DB4FF" stroke-width="5"/><rect x="88" y="22" width="44" height="12" rx="6" fill="#1B1A3A"/><path d="M84 34 h52 l-4 50 h-44z" fill="#2C2B57"/><rect x="74" y="84" width="72" height="18" rx="9" fill="#1B1A3A"/><rect x="70" y="72" width="12" height="26" rx="6" fill="#1B1A3A"/><rect x="138" y="72" width="12" height="26" rx="6" fill="#1B1A3A"/><rect x="104" y="102" width="12" height="34" fill="#B9CCDA"/><ellipse cx="110" cy="140" rx="34" ry="8" fill="#2C2B57"/><rect x="160" y="70" width="18" height="52" rx="8" fill="#4C6FFF"/><rect x="162" y="62" width="14" height="10" rx="2" fill="#C7D3FF"/><circle cx="169" cy="96" r="3" fill="#FFFFFF"/></svg></sc-if>
+          <span style="position: absolute; left: 10px; top: 10px; {{w.statusStyle}}">{{w.status}}</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column">
+          <div style="font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.product}}</div>
+          <div style="margin-top: 2px; font-size: 13px; line-height: 18px; color: #55557A">{{w.prizeLine}}</div>
+          <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #EEF0F5; display: flex; align-items: center; gap: 10px">
+            <span style="{{w.avatar}}">{{w.initial}}</span>
+            <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14px; line-height: 18px">{{w.handle}}</b><span style="display: block; font-size: 12px; line-height: 16px; color: #55557A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.phone}}</span></span>
+            <span style="flex: none; height: 26px; padding: 0 10px; border-radius: 13px; background: #FFF6CC; color: #8A6A00; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>{{w.spentAmt}}</span>
+          </div>
+        </div>
+      </a>
+      </sc-for></sc-if>
+    </div>
+  </div>
+
+  <!-- Final call, centred -->
+  <div style="margin-top: 56px; padding: 0 120px"><div style="max-width: 760px; margin: 0 auto">
+  <!-- Final call: card colour comes from the theme option (mint / white / cream) -->
+  <div style="{{th.fc}}">
+    <div aria-hidden="true" style="{{th.fcDeco}}"></div>
+    <div aria-hidden="true" style="position: absolute; right: 18px; top: 18px; transform: rotate(-12deg)"><svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s7 7.4 7 12.5a7 7 0 0 1-14 0c0-5.1 7-12.5 7-12.5z" fill="{{th.mark}}"/><path d="M12 11v4.5l2.5 1.5" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round"/></svg></div>
+    <span style="{{th.fcTag}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>{{t.tag}}</span>
+    <h2 style="position: relative; margin: 14px 0 0; {{h2Style}}"><span style="display: block">{{t.finalA}}</span><span style="display: block"><span style="{{th.fcHl}}">{{t.finalB}}</span></span></h2>
+    <p style="{{th.fcSub}}">{{t.finalSub}}</p>
+    <div style="position: relative; margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="{{th.fcTile}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M13 9a2 2 0 0 1 4 0v3"/><path d="M17 11a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3l-3-5a2 2 0 0 1 3-2l2 2"/></svg></span>
+          <b style="font-size: 13px; line-height: 17px">{{t.f1}}</b>
+          <span style="{{th.fcItemSub}}">{{t.f1s}}</span>
+        </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="{{th.fcTile}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/><path d="M3 3l18 18"/></svg></span>
+          <b style="font-size: 13px; line-height: 17px">{{t.f2}}</b>
+          <span style="{{th.fcItemSub}}">{{t.f2s}}</span>
+        </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="{{th.fcTile}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span>
+          <b style="font-size: 13px; line-height: 17px">{{t.f3}}</b>
+          <span style="{{th.fcItemSub}}">{{t.f3s}}</span>
+        </div>
+    </div>
+    <a href="{{nav.V3SignIn}}" style="{{th.fcBtn}}">{{t.cta}}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <div style="position: relative; margin-top: 14px; display: flex; justify-content: center">
+      <span style="{{th.fcLive}}"><span aria-hidden="true" class="v3s-blink" style="flex: none; width: 7px; height: 7px; border-radius: 4px; background: #D62F33"></span>{{t.livePill}}</span>
+    </div>
+  </div>
+
+  </div></div>
+
+  <!-- Footer -->
+  <div style="margin-top: 64px; padding: 28px 120px 40px; box-shadow: inset 0 1px 0 #E3E5EE; text-align: center; font-size: 13px; line-height: 20px; color: #55557A">
+    <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-weight: 700">
+      <a href="{{nav.F3HowItWorks}}" style="color: #067A5C; text-decoration: none">{{t.howT}}</a>
+      <a href="{{nav.F4Fairness}}" style="color: #067A5C; text-decoration: none">{{t.fair}}</a>
+      <a href="{{nav.F6Help}}" style="color: #067A5C; text-decoration: none">{{t.help}}</a>
+      <a href="{{nav.F6Help}}" style="color: #067A5C; text-decoration: none">{{t.terms}}</a>
+      <a href="{{nav.F6Help}}" style="color: #067A5C; text-decoration: none">{{t.privacy}}</a>
+    </div>
+    <div style="margin-top: 8px">{{t.foot}}</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["white","mint","cream"],"default":"white"},"navbar":{"editor":"enum","options":["cur","a","b","c","d","e"],"default":"d"},"frame":{"editor":"number","default":0},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":1440,"height":2800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => ({ LiveRoom: 'C5OutbidEN', Result: 'D2LostEN', States: 'G1LoadingEN' })[k] || k + 'EN';
+    const nav = {};
+    ['V3SignIn', 'V3Slides', 'V2Starter', 'V2Result', 'V2Detail', 'V2DetailJoined', 'V2Join', 'V2Waiting', 'V2Story', 'V2Drops', 'F3HowItWorks', 'V2Practice', 'V2Winners', 'F4Fairness', 'F6Help'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    if ((this.props.flow ?? '') === 'final') { const FIN = {"V3Slides":"V3Slides","V3SignIn":"V3SignIn","V3SignInTelegram":"V3SignInTelegram","V3SignInCode":"V3SignInCode","V3SignInCodeError":"V3SignInCodeError","V3SignInNickname":"V3SignInNickname","V3SignInTelebirr":"V3SignInTelebirr","V3Home":"V3Home","V3HomeFirst":"V3HomeFirst","DropDetail":"DropDetail","KitDetail":"KitDetail","DropDetailLive":"DropDetailLive","DropDetailGuest":"DropDetailGuest","DropDetailD":"DropDetailD","KitDetailD":"KitDetailD","DropDetailDLive":"DropDetailDLive","DropDetailDHow":"DropDetailDHow","DropDetailDFair":"DropDetailDFair","DropDetailM":"DropDetailM","KitDetailM":"KitDetailM","DropDetailMLive":"DropDetailMLive","KitDetailMGuest":"KitDetailMGuest","Drops":"Drops","DropsGuest":"DropsGuest","DropsKits":"DropsKits","DropsB":"DropsB","DropsBGuest":"DropsBGuest","DropsBScrolled":"DropsBScrolled","DropsBKits":"DropsBKits","V2Home":"V3Home","A2Home":"V3Home","A2bFirstVisit":"V3HomeFirst","V2HomeFirst":"V3HomeFirst","V3HomeFinal":"V3Home","V3Guest":"V3Slides","V3GuestMix":"V3Slides","V3GuestTap":"V3Slides","V3GuestWinner":"V3Slides","V3Next":"V3Slides","V3NextLaunch":"V3Slides","A1Welcome":"V3Slides","V3GuestFinal":"V3Slides","V2Auth":"V3SignIn","V2AuthPhone":"V3SignIn","V2AuthPhoneError":"V3SignIn","V2AuthCode":"V3SignInCode","V2AuthCodeError":"V3SignInCodeError","V2AuthCodeResend":"V3SignInCode","V2AuthProfile":"V3SignInNickname","V2Detail":"DropDetailM","A3Detail":"DropDetailM","V3DropDetail":"DropDetail","V3DropDetailMix":"DropDetailM","V2Drops":"DropsB","A6Drops":"DropsB","V3Drops":"DropsB"}; Object.keys(nav).forEach((k) => { if (FIN[k]) nav[k] = 'Fin' + FIN[k] + (en ? 'EN' : '') + '.dc.html'; }); }
+    let bal = 'ETB 85';
+    let balStyle = '';
+    const L = en ? { live: 'LIVE', upcoming: 'UPCOMING', units: ['days', 'hrs', 'min', 'sec'] } : { live: 'ቀጥታ', upcoming: 'የሚመጣ', units: ['ቀን', 'ሰዓት', 'ደቂቃ', 'ሰከንድ'] };
+    const art = (a) => ({ isPhone: a === 'phone', isTv: a === 'tv', isBlender: a === 'blender', isFryer: a === 'fryer' });
+    const boxes = (arr) => arr.map((v, i) => ({ v, u: L.units[i] }));
+    const SOON = [
+      Object.assign({ id: 'lgtv', name: 'LG 55" Smart TV, 4K', price: 'ETB 85,000', when: en ? 'Tonight, 8:00 PM' : 'ዛሬ 8:00 PM', left: en ? '5h 14m' : '5 ሰዓት 14 ደቂቃ', boxes: boxes(['00', '05', '14', '30']) }, art('tv')),
+      Object.assign({ id: 'blender', name: 'Philips blender, 2 L', price: 'ETB 9,500', when: en ? 'Tomorrow, 7:30 PM' : 'ነገ 7:30 PM', left: en ? '1d 4h' : '1 ቀን 4 ሰዓት', boxes: boxes(['01', '04', '44', '30']) }, art('blender')),
+      Object.assign({ id: 'tecno', name: 'Tecno Spark 40, 128 GB', price: 'ETB 18,000', when: en ? 'Sat, 8:00 PM' : 'ቅዳሜ 8:00 PM', left: en ? '3d 5h' : '3 ቀን 5 ሰዓት', boxes: boxes(['03', '05', '14', '30']) }, art('phone'))
+    ];
+    const WIN = [
+      { initial: 'H', handle: 'Hana_08', phone: '+251 9•• ••• •21', product: 'Tecno Spark 30', amt: 'ETB 38', av: 'background: #F27A1A; color: #10112A' },
+      { initial: 'Y', handle: 'Yonas_12', phone: '+251 9•• ••• •33', product: 'Air fryer, 6 L', amt: 'ETB 53', av: 'background: #4C6FFF; color: #FFFFFF' },
+      { initial: 'L', handle: 'Liya_31', phone: '+251 9•• ••• •56', product: 'ETB 1,000 airtime', amt: 'ETB 8', av: 'background: #8C5CF5; color: #FFFFFF' }
+    ];
+    const VOTES = [['iPhone 17', 42], [en ? 'Bajaj three-wheeler' : 'ባጃጅ', 31], [en ? 'Juice bar kit' : 'የጭማቂ ቤት ኪት', 27]];    const HL3 = 'background: linear-gradient(transparent 58%, #22DDB0 58%, #22DDB0 92%, transparent 92%); padding: 0 3px; border-radius: 3px';
+    const TH = {
+      mint: { bg: 'background: linear-gradient(150deg, #34E5BC 0%, #1FCFA6 100%); color: #1B1A3A', sub: 'rgba(27,26,58,0.72)', tag: '#1B1A3A', glow: 'radial-gradient(circle, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 70%)',
+        btn: 'background: #FFFFFF; color: #1B1A3A; box-shadow: 0 4px 14px rgba(27,26,58,0.14)', chip: 'background: rgba(255,255,255,0.55); color: #1B1A3A', tile: 'background: rgba(255,255,255,0.45); color: #1B1A3A',
+        mark: '#FFFFFF', hl: '', live: 'background: rgba(255,255,255,0.5)', link: '#1B1A3A', prize: 'rgba(27,26,58,0.86)', stat: 'background: rgba(255,255,255,0.5)' },
+      white: { bg: 'background: #FFFFFF; color: #1B1A3A; box-shadow: inset 0 0 0 1px #E3E5EE, 0 6px 20px rgba(27,26,58,0.08)', sub: '#55557A', tag: '#067A5C', glow: 'radial-gradient(circle, rgba(34,221,176,0.30) 0%, rgba(34,221,176,0) 70%)',
+        btn: 'background: #22DDB0; color: #1B1A3A', chip: 'background: #E8FBF5; color: #067A5C', tile: 'background: #E8FBF5; color: #067A5C',
+        mark: '#22DDB0', hl: HL3, live: 'background: #F5F6FA', link: '#067A5C', prize: '#3D3D5C', stat: 'background: #F5F6FA' },
+      cream: { bg: 'background: linear-gradient(160deg, #FFF8EA 0%, #FFF1DA 100%); color: #1B1A3A; box-shadow: inset 0 0 0 1px #F3E3C3', sub: '#6B5A3A', tag: '#8A5A00', glow: 'radial-gradient(circle, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 70%)',
+        btn: 'background: #22DDB0; color: #1B1A3A', chip: 'background: rgba(255,255,255,0.75); color: #8A5A00', tile: 'background: rgba(255,255,255,0.8); color: #8A5A00',
+        mark: '#22DDB0', hl: HL3, live: 'background: rgba(255,255,255,0.7)', link: '#067A5C', prize: '#4A3E28', stat: 'background: rgba(255,255,255,0.75)' }
+    };
+    const T0 = TH[this.props.theme ?? 'white'] || TH.white;
+    const th = {
+      mark: T0.mark,
+      fc: 'margin: 18px 16px 0; padding: 22px 18px 18px; border-radius: 28px; position: relative; overflow: hidden; ' + T0.bg,
+      fcDeco: 'position: absolute; right: -36px; top: -30px; width: 170px; height: 170px; border-radius: 85px; background: ' + T0.glow,
+      fcTag: 'position: relative; height: 28px; padding: 0 10px; border-radius: 14px; font-size: 12px; font-weight: 700; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 6px; ' + T0.chip,
+      fcHl: T0.hl,
+      fcSub: 'position: relative; margin: 10px 0 0; font-size: 15px; line-height: 22px; color: ' + T0.sub,
+      fcTile: 'width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; ' + T0.tile,
+      fcItemSub: 'font-size: 12px; line-height: 16px; color: ' + T0.sub,
+      fcBtn: 'position: relative; margin-top: 20px; height: 56px; border-radius: 18px; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; ' + T0.btn,
+      fcLive: 'height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; ' + T0.live,
+      nu: 'margin-top: 16px; padding: 16px; border-radius: 26px; position: relative; overflow: hidden; ' + T0.bg,
+      nuGlow: 'position: absolute; right: -40px; top: 20px; width: 190px; height: 190px; border-radius: 95px; background: ' + T0.glow,
+      nuTag: 'font-size: 12px; font-weight: 700; letter-spacing: 0.8px; color: ' + T0.tag,
+      nuSmall: 'font-size: 12px; color: ' + T0.sub,
+      nuTagRel: 'position: relative; font-size: 12px; font-weight: 700; letter-spacing: 0.8px; color: ' + T0.tag,
+      nuPhase: 'font-size: 12px; line-height: 16px; color: ' + T0.sub,
+      nuSpend: 'position: relative; margin-top: 8px; text-align: center; font-size: 12px; line-height: 16px; color: ' + T0.sub,
+      nuBtn: 'position: relative; margin-top: 12px; height: 56px; border-radius: 18px; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; ' + T0.btn,
+      nuStat: 'padding: 10px 8px; border-radius: 14px; text-align: center; ' + T0.stat,
+      nuStatSub: 'margin-top: 2px; font-size: 12px; line-height: 15px; color: ' + T0.sub,
+      nuPrize: 'position: relative; margin: 12px 0 0; font-size: 14px; line-height: 20px; color: ' + T0.prize,
+      nuLink: 'position: relative; margin-top: 8px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; text-decoration: none; color: ' + T0.link,
+      nuWhen: 'margin-top: 2px; font-size: 13px; line-height: 18px; color: ' + T0.sub
+    };    const LC = en ? { startsIn: 'Starts in', prize: 'Prize worth', players: 'players', join: 'Join · ETB 10', joinShort: 'Join', inSoon: "You're in · waiting room", youreIn: "You're in", remind: 'Remind me', kit: 'Business kit', upcoming: 'UPCOMING', units: ['days', 'hrs', 'min', 'sec'] }
+      : { startsIn: 'ለመጀመር', prize: 'የሽልማቱ ዋጋ', players: 'ተሳታፊ', join: 'ይቀላቀሉ · ETB 10', joinShort: 'ይቀላቀሉ', inSoon: 'ገብተዋል · መጠባበቂያ ክፍል', youreIn: 'ገብተዋል', remind: 'አስታውሱኝ', kit: 'የንግድ ኪት', upcoming: 'የሚመጣ', units: ['ቀን', 'ሰዓት', 'ደቂቃ', 'ሰከንድ'] };
+    const D3 = {
+      lgtv: { kind: 'tv', name: 'LG 55" Smart TV, 4K', prize: '85,000', players: '2,140', when: en ? 'Tonight, 8:00 PM' : 'ዛሬ 8:00 PM', short: en ? 'Tonight' : 'ዛሬ', start: ['00', '05', '14', '30'] },
+      blender: { kind: 'blender', name: 'Philips blender, 2 L', prize: '9,500', players: '640', when: en ? 'Tomorrow, 7:30 PM' : 'ነገ 7:30 PM', short: en ? 'Tomorrow' : 'ነገ', start: ['01', '04', '44', '30'] },
+      tecno: { kind: 'phone', name: 'Tecno Spark 40, 128 GB', prize: '18,000', players: '1,120', when: en ? 'Sat, 8:00 PM' : 'ቅዳሜ 8:00 PM', short: en ? 'Sat' : 'ቅዳሜ', start: ['03', '05', '14', '30'] },
+      game: { kind: 'game', kit: true, name: en ? 'Game zone kit' : 'የጌም ዞን ኪት', prize: '230,000', players: '3,410', when: en ? 'Sun, 8:00 PM' : 'እሁድ 8:00 PM', short: en ? 'Sun' : 'እሁድ', start: ['04', '05', '14', '30'],
+        items: en ? ['2× 43" Smart TV', '2× PlayStation 5', '4 controllers'] : ['2× 43" ስማርት ቲቪ', '2× PlayStation 5', '4 መቆጣጠሪያዎች'] },
+      barber: { kind: 'barber', kit: true, name: en ? 'Barber shop kit' : 'የፀጉር ቤት ኪት', prize: '120,000', players: '1,980', when: en ? 'Tue, 8:00 PM' : 'ማክሰኞ 8:00 PM', short: en ? 'Tue' : 'ማክሰኞ', start: ['06', '05', '14', '30'],
+        items: en ? ['2 barber chairs', '2 clipper sets', 'Mirror + dryer'] : ['2 የፀጉር ወንበሮች', '2 የማሽን ስብስቦች', 'መስታወት + ማድረቂያ'] }
+    };
+    const CTA3 = 'margin-top: 10px; height: 48px; border-radius: 16px; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none; ';
+    const card3 = (id, o) => {
+      const d = D3[id]; const joined = !!(o && o.joined); const guest = !!(o && o.guest);
+      return { name: d.name, prize: d.prize, players: d.players + ' ' + LC.players, when: d.when, isKit: !!d.kit, items: (d.items || []).map((x) => ({ x })),
+        isPhone: d.kind === 'phone', isTv: d.kind === 'tv', isBlender: d.kind === 'blender', isFryer: d.kind === 'fryer', isGame: d.kind === 'game', isBarber: d.kind === 'barber',
+        whenShort: d.short, meta: d.kit ? d.items.join(' · ') : d.players + ' ' + LC.players + ' · ' + d.when, box3: (d.start[0] !== '00' ? [0, 1, 2] : [1, 2, 3]).map((i) => ({ v: d.start[i], u: LC.units[i] })), notKit: !d.kit, joined, notJoined: !joined, boxes: d.start.map((v, i) => ({ v, u: LC.units[i] })),
+        detailHref: joined ? nav.V2DetailJoined : nav.V2Detail, remindHref: guest ? nav.V3SignIn : nav.V2Detail,
+        ctaHref: guest ? nav.V3SignIn : (joined ? nav.V2Waiting : nav.V2Join), cta: joined ? LC.inSoon : LC.join,
+        ctaStyle: CTA3 + (joined ? 'background: #E3F7EC; color: #11793F' : 'background: #22DDB0; color: #1B1A3A') };
+    };
+    const AVS = ['background: #F27A1A; color: #10112A', 'background: #4C6FFF; color: #FFFFFF', 'background: #8C5CF5; color: #FFFFFF'];
+    const WST = 'height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; ';
+    const winners3 = [
+      ['phone', 'Tecno Spark 30, 256 GB', '16,500', 'H', 'Hana_08', '•21', 'ETB 38', 0],
+      ['fryer', 'Philips air fryer, 4.1 L', '11,000', 'Y', 'Yonas_12', '•33', 'ETB 73', 1],
+      ['tv', 'Hisense 43" Smart TV', '38,000', 'L', 'Liya_31', '•56', 'ETB 20', 1]
+    ].map(([kind, product, worth, initial, handle, last, spentAmt, delivered], i) => ({ product, initial, handle, spentAmt, phone: '+251 9•• ••• ' + last,
+      prizeLine: (en ? 'Prize worth ETB ' : 'የሽልማቱ ዋጋ ETB ') + worth,
+      status: delivered ? (en ? 'Delivered' : 'ደርሷል') : (en ? 'Delivery booked' : 'ማድረስ ተይዟል'),
+      statusStyle: WST + (delivered ? 'background: #E3F7EC; color: #11793F' : 'background: #FFFFFF; color: #1B1A3A; box-shadow: 0 1px 4px rgba(27,26,58,0.12)'),
+      avatar: 'flex: none; width: 36px; height: 36px; border-radius: 18px; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; ' + AVS[i],
+      isPhone: kind === 'phone', isTv: kind === 'tv', isBlender: kind === 'blender', isFryer: kind === 'fryer', isGame: false, isBarber: false }));
+    const hero = 'mix';
+    if ((this.props.flow ?? '') === 'final') nav.V2Drops = nav.V2Drops.replace('FinDropsB', 'FinDropsBGuest');
+    const nsel = this.props.navbar ?? 'd';
+    const nv = { cur: nsel === 'cur', a: nsel === 'a', b: nsel === 'b', c: nsel === 'c', d: nsel === 'd', e: nsel === 'e' };
+
+    const launch = (this.props.launch ?? 'no') === 'yes';
+    const t = en ? {
+      langL: 'Language', langShort: 'አማ', signIn: 'Sign in',
+      cEyebrow: 'Live now · 1,284 people bidding', cH1: 'This phone goes home with someone tonight.', cAria: 'Samsung Galaxy A17, live, 47 seconds left',
+      cClock: 'LEFT ON THE CLOCK', cWorth: 'worth ETB 35,000', cSub: 'Every tap puts the clock back. Tap last before 0:00 and it’s yours. ETB 10 to join.',
+      tH1a: 'Last tap', tH1b: 'wins.', tLive: 'Galaxy A17 · final seconds', tSub: 'Live drops for real phones, TVs and more. Every tap resets the clock. Be the last one.',
+      wH1a: 'A new phone', wH1b: 'for ETB 38.', wWhen: 'Won on Hidar 15 · 980 players', wTag: 'Winner', wWorth: 'worth ETB 16,500', wMath: 'ETB 10 entry + 5 bids',
+      wHonest: 'A real result. Most players don’t win, and nobody ever spends more than ETB 168 on a drop.',
+      mSub: 'ETB 10 to join. Every tap puts the clock back.', mBidding: '1,284 bidding', mWin1: 'Hana_08 took a Tecno Spark home', mWin2: 'Yesterday · ETB 38 in total · see how',
+      navLabel: 'Main', navHome: 'Home', navDrops: 'Drops', navWinners: 'Winners', navMe: 'Me', navLive: 'LIVE', navLiveShort: 'Live', navLiveL: 'Live drop, 47 seconds left',
+      pTap: 'LG 55" TV · Tonight, 8:00 PM', lvH1a: 'Goes home', lvH1b: 'tonight.', wnH1a: 'Won for', wnH1b: 'ETB 38.', ktH1a: 'Win a', ktH1b: 'business kit.', lvClockL: 'Live clock, 47 seconds left',
+      pLive: 'LIVE · Galaxy A17 · 1,284 bidding', wChip: 'Winner · Hana_08', pWin: 'Tecno Spark 30 · worth ETB 16,500',
+      wSub: 'ETB 10 entry + 5 bids. Most players don’t win, and no one spends over ETB 168.',
+      kbChip: 'Max spend ETB 168', pKit: 'Game zone kit · Sun 8:00 PM', kSub: '2 TVs, 2 PS5 and 4 controllers (ETB 230,000) to open your own game zone.',
+      kbTag: 'Business kit', kbH1a: 'Start a business.', kbH1b: 'Win the whole kit.', kbName: 'Game zone kit', kbWorth: 'worth ETB 230,000',
+      kbWhen: 'Sun 8:00 PM', kbPlayers: '3,410 players', kbMaxL: 'Max spend per player', kbItems: ['2 Smart TVs', '2 PS5', '4 controllers'],
+      mH1a: 'Tonight,', mH1b: 'someone wins.',
+      mKit1: 'Win a whole game zone kit', mKit2: 'Sun 8 PM · 2 TVs + 2 PS5 · max ETB 168',
+      carL: 'Winners and highlights', wYest: 'Yesterday’s winner', wLine: 'took a Tecno Spark 30 home', wAmt: 'ETB 38 in total',
+      w2Tag: 'Won last week', w2Line: 'took a Hisense 43" TV home', w2Amt: 'ETB 20 in total',
+      fTitle: 'Every bid is public', fBody: 'Open any drop’s bid log and check the winner yourself.', fLink: 'How we keep it fair ›',
+      pTitle: 'Try it free first', pBody: 'A 1-minute practice round with bots. No money, no prize.', pLink: 'Start practice ›',
+      kTitle: 'Win a game zone kit', kItems: '2 TVs · 2 PS5 · 4 controllers', kWhen: 'Sun 8 PM · max spend ETB 168',
+      sTag: 'New players', sTitle: 'Your first drop: ETB 10 at most', sBody: 'Win ETB 1,000 airtime · tonight 8:30 PM',
+      freePractice: 'Free practice', noWinT: 'Our first winners will show here', noWinB: 'Every win is public, with the full bid log.',
+      cta: 'Sign up free', how: 'How it works · 1 min', ticks: ['Free to sign up', 'Max ETB 168', 'Every bid public'],
+      soon: 'Live & coming up', allDrops: 'See all 5 drops', kitsT: 'Start a business', kitsSub: 'Win a whole kit to open a small business. Same rules: ETB 10 to join, max ETB 168.', kitsNext: 'Coming next: coffee stand, juice bar and tailoring kits.',
+      seeAll: 'See all', remind: 'Remind me', join: 'Join · ETB 10', startsIn: 'Starts in',
+      howT: 'How it works', howN: '3 steps', guide: 'Full guide',
+      s1: 'Join for ETB 10', s1b: 'Before it starts or while it’s live', s2: 'Tap to bid', s2b: 'Every tap resets the clock', s3: 'Be the last tap', s3b: 'At 0:00, it’s yours',
+      practice: 'Try a free practice round · 1 min',
+      winners: 'They tapped last', wonFor: 'Won for',
+      voteT: 'You pick the next prize', voteSub: 'Most votes drops next month. One vote each.', voteBtn: 'Sign in to vote', voteFoot: '2,318 votes so far · voting ends Sunday',
+      tag: 'FREE TO SIGN UP', finalA: 'Ready for', finalB: 'your last tap?', finalSub: 'Sign up in a minute with telebirr, Telegram or your number. No password, ever.',
+      f1: 'One tap', f1s: 'telebirr or Telegram', f2: 'No password', f2s: 'Just a 6-digit code', f3: 'Nothing hidden', f3s: 'Every bid is public',
+      livePill: '1 drop live now · 1,284 bidding',
+      fair: 'Fairness', help: 'Help', terms: 'Terms', privacy: 'Privacy', foot: '18+ only. DROP never asks for your telebirr PIN.'
+    } : {
+      langL: 'ቋንቋ', langShort: 'EN', signIn: 'ይግቡ',
+      cEyebrow: 'አሁን ቀጥታ · 1,284 ሰዎች እየተጫረቱ', cH1: 'ይህ ስልክ ዛሬ ማታ ባለቤት ያገኛል።', cAria: 'Samsung Galaxy A17፣ ቀጥታ፣ 47 ሰከንድ ቀርቷል',
+      cClock: 'በሰዓቱ ላይ የቀረው', cWorth: 'ዋጋው ETB 35,000', cSub: 'እያንዳንዱ ንክኪ ሰዓቱን ወደኋላ ይመልሳል። ከ0:00 በፊት በመጨረሻ ይንኩ፤ የእርስዎ ይሆናል። ለመቀላቀል ETB 10።',
+      tH1a: 'የመጨረሻው ንክኪ', tH1b: 'ያሸንፋል።', tLive: 'Galaxy A17 · የመጨረሻ ሰከንዶች', tSub: 'ለእውነተኛ ስልኮች፣ ቲቪዎችና ሌሎችም የቀጥታ ጨረታ። እያንዳንዱ ንክኪ ሰዓቱን ይመልሳል፤ የመጨረሻው ይሁኑ።',
+      wH1a: 'አዲስ ስልክ', wH1b: 'በETB 38።', wWhen: 'ኅዳር 15 · 980 ተጫዋቾች', wTag: 'አሸናፊ', wWorth: 'ዋጋው ETB 16,500', wMath: 'ETB 10 መግቢያ + 5 ቢድ',
+      wHonest: 'እውነተኛ ውጤት። አብዛኞቹ ተጫዋቾች አያሸንፉም፤ በአንድ ጨረታ ማንም ከETB 168 በላይ አያወጣም።',
+      mSub: 'ለመቀላቀል ETB 10። እያንዳንዱ ንክኪ ሰዓቱን ይመልሳል።', mBidding: '1,284 እየተጫረቱ', mWin1: 'Tecno Spark ለHana_08 ደረሰ', mWin2: 'ትናንት · በአጠቃላይ ETB 38 · እንዴት?',
+      navLabel: 'ዋና', navHome: 'መነሻ', navDrops: 'ጨረታዎች', navWinners: 'አሸናፊዎች', navMe: 'እኔ', navLive: 'ቀጥታ', navLiveShort: 'ቀጥታ', navLiveL: 'የቀጥታ ጨረታ፣ 47 ሰከንድ ቀርቷል',
+      pTap: 'LG 55" ቲቪ · ዛሬ 8:00 PM', lvH1a: 'ዛሬ ማታ', lvH1b: 'ባለቤት ያገኛል።', wnH1a: 'በETB 38', wnH1b: 'አሸነፉ።', ktH1a: 'የንግድ ኪት', ktH1b: 'ያሸንፉ።', lvClockL: 'የቀጥታ ሰዓት፣ 47 ሰከንድ ቀርቷል',
+      pLive: 'ቀጥታ · Galaxy A17 · 1,284 እየተጫረቱ', wChip: 'አሸናፊ · Hana_08', pWin: 'Tecno Spark 30 · ዋጋው ETB 16,500',
+      wSub: 'ETB 10 መግቢያ + 5 ቢድ። አብዛኞቹ ተጫዋቾች አያሸንፉም፤ ማንም ከETB 168 በላይ አያወጣም።',
+      kbChip: 'ቢበዛ ወጪ ETB 168', pKit: 'የጌም ዞን ኪት · እሁድ 8:00 PM', kSub: '2 ቲቪ፣ 2 PS5 እና 4 መቆጣጠሪያ (ETB 230,000)፤ የራስዎን ጌም ዞን ይክፈቱ።',
+      kbTag: 'የንግድ ኪት', kbH1a: 'ሥራ ይጀምሩ።', kbH1b: 'ሙሉ ኪቱን ያሸንፉ።', kbName: 'የጌም ዞን ኪት', kbWorth: 'ዋጋው ETB 230,000',
+      kbWhen: 'እሁድ 8:00 PM', kbPlayers: '3,410 ተጫዋቾች', kbMaxL: 'ለአንድ ተጫዋች ከፍተኛ ወጪ', kbItems: ['2 ስማርት ቲቪ', '2 PS5', '4 መቆጣጠሪያ'],
+      mH1a: 'ዛሬ ማታ', mH1b: 'አሸናፊ ይኖራል።',
+      mKit1: 'ሙሉ የጌም ዞን ኪት ያሸንፉ', mKit2: 'እሁድ 8 PM · 2 ቲቪ + 2 PS5 · ቢበዛ ETB 168',
+      carL: 'አሸናፊዎችና ዋና ዋና', wYest: 'የትናንቱ አሸናፊ', wLine: 'Tecno Spark 30 ደረሳቸው', wAmt: 'በአጠቃላይ ETB 38',
+      w2Tag: 'ባለፈው ሳምንት', w2Line: 'Hisense 43" ቲቪ ደረሳቸው', w2Amt: 'በአጠቃላይ ETB 20',
+      fTitle: 'ሁሉም ቢድ ግልጽ ነው', fBody: 'የማንኛውንም ጨረታ የቢድ መዝገብ ከፍተው አሸናፊውን ራስዎ ያረጋግጡ።', fLink: 'ፍትሃዊነትን እንዴት እንጠብቃለን ›',
+      pTitle: 'መጀመሪያ በነፃ ይሞክሩ', pBody: 'ከቦቶች ጋር የ1 ደቂቃ ልምምድ። ገንዘብም ሽልማትም የለም።', pLink: 'ልምምድ ይጀምሩ ›',
+      kTitle: 'የጌም ዞን ኪት ያሸንፉ', kItems: '2 ቲቪ · 2 PS5 · 4 መቆጣጠሪያ', kWhen: 'እሁድ 8 PM · ቢበዛ ETB 168',
+      sTag: 'ለአዲስ ተጫዋቾች', sTitle: 'የመጀመሪያ ጨረታዎ፦ ቢበዛ ETB 10', sBody: 'ETB 1,000 የአየር ሰዓት ያሸንፉ · ዛሬ 8:30 PM',
+      freePractice: 'ነፃ ልምምድ', noWinT: 'የመጀመሪያ አሸናፊዎቻችን እዚህ ይታያሉ', noWinB: 'እያንዳንዱ ድል ከሙሉ የቢድ መዝገቡ ጋር በግልጽ ይታያል።',
+      cta: 'በነፃ ይመዝገቡ', how: 'እንዴት ይሰራል · 1 ደቂቃ', ticks: ['መመዝገብ ነፃ', 'በአንድ ጨረታ ቢበዛ ETB 168', 'ሁሉም ቢድ ግልጽ'],
+      soon: 'ቀጥታና የሚቀጥሉ', allDrops: 'ሁሉንም 5 ጨረታዎች ይመልከቱ', kitsT: 'ሥራ ይጀምሩ', kitsSub: 'አነስተኛ ንግድ ለመክፈት ሙሉ ኪቱን ያሸንፉ። ተመሳሳይ ደንብ፦ ለመቀላቀል ETB 10፣ ቢበዛ ETB 168።', kitsNext: 'በቅርቡ፦ የቡና፣ የጭማቂ ቤትና የልብስ ስፌት ኪቶች።',
+      seeAll: 'ሁሉም', remind: 'አስታውሱኝ', join: 'ይቀላቀሉ · ETB 10', startsIn: 'ለመጀመር',
+      howT: 'እንዴት ይሰራል', howN: '3 ደረጃዎች', guide: 'ሙሉ መመሪያ',
+      s1: 'በETB 10 ይቀላቀሉ', s1b: 'ከመጀመሩ በፊት ወይም በቀጥታ ላይ', s2: 'ለመጫረት ይንኩ', s2b: 'እያንዳንዱ ንክኪ ሰዓቱን ይመልሳል', s3: 'የመጨረሻው ንክኪ ይሁኑ', s3b: '0:00 ላይ የእርስዎ ነው',
+      practice: 'ነፃ የልምምድ ዙር ይሞክሩ · 1 ደቂቃ',
+      winners: 'በመጨረሻ የነኩት', wonFor: 'ወጪ',
+      voteT: 'ቀጣዩን ሽልማት እርስዎ ይምረጡ', voteSub: 'ብዙ ድምፅ ያገኘው በሚቀጥለው ወር ይቀርባል። አንድ ሰው አንድ ድምፅ።', voteBtn: 'ለመምረጥ ይግቡ', voteFoot: 'እስካሁን 2,318 ድምፅ · ምርጫው እሁድ ያበቃል',
+      tag: 'መመዝገብ ነፃ ነው', finalA: 'ለመጨረሻው ንክኪዎ', finalB: 'ዝግጁ ነዎት?', finalSub: 'በtelebirr፣ በTelegram ወይም በቁጥርዎ በአንድ ደቂቃ ይመዝገቡ። የይለፍ ቃል በጭራሽ የለም።',
+      f1: 'በአንድ ንክኪ', f1s: 'telebirr ወይም Telegram', f2: 'የይለፍ ቃል የለም', f2s: 'ባለ 6 አሃዝ ኮድ ብቻ', f3: 'የተደበቀ የለም', f3s: 'ሁሉም ቢድ ግልጽ ነው',
+      livePill: '1 ጨረታ አሁን ቀጥታ · 1,284 እየተጫረቱ',
+      fair: 'ፍትሃዊነት', help: 'እገዛ', terms: 'ደንቦች', privacy: 'ግላዊነት', foot: 'ለ18+ ብቻ። DROP የtelebirr ፒንዎን በጭራሽ አይጠይቅም።'
+    };
+    const h1Style = 'margin: 6px 0 0; font-weight: 800; color: #1B1A3A; ' + (en ? 'font-size: 28px; line-height: 34px; letter-spacing: -0.6px' : 'font-size: 25px; line-height: 34px; letter-spacing: -0.2px');
+    const h1D = 'margin: 0; font-weight: 800; color: #1B1A3A; ' + (en ? 'font-size: 76px; line-height: 80px; letter-spacing: -2.6px' : 'font-size: 56px; line-height: 70px; letter-spacing: -0.6px');
+    const h1Poster = 'margin: 6px 0 0; font-weight: 800; color: #1B1A3A; ' + (en ? 'font-size: 38px; line-height: 44px; letter-spacing: -1.2px' : 'font-size: 30px; line-height: 40px; letter-spacing: -0.3px');
+    const h1Mix = 'margin: 6px 0 0; font-weight: 800; color: #1B1A3A; ' + (en ? 'font-size: 36px; line-height: 42px; letter-spacing: -1.2px' : 'font-size: 28px; line-height: 38px; letter-spacing: -0.3px');
+    const h1Big = 'margin: 8px 0 0; font-weight: 800; color: #1B1A3A; ' + (en ? 'font-size: 48px; line-height: 50px; letter-spacing: -1.6px' : 'font-size: 36px; line-height: 46px; letter-spacing: -0.4px');
+    const h2Style = 'font-weight: 800; ' + (en ? 'font-size: 36px; line-height: 40px; letter-spacing: -0.8px' : 'font-size: 30px; line-height: 40px');
+    const rootStyle = "width: 1440px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A; height: " + (this.props.frame ? this.props.frame + 'px' : launch ? '2800px' : '2800px');
+    LC.maxSpend = en ? 'Max spend ETB 168' : 'ቢበዛ ወጪ ETB 168';
+    LC.liveClock = en ? 'Live clock' : 'የቀጥታ ሰዓት';
+    const SOFT = 'background: #E8FBF5; color: #067A5C; box-shadow: inset 0 0 0 1.5px #A7EAD8';
+    const PILL_SOFT = 'flex: none; height: 42px; padding: 0 13px; border-radius: 21px; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none; ' + SOFT;
+    const UP = 'height: 24px; padding: 0 9px; border-radius: 12px; background: #1B1A3A; color: #FFFFFF; font-size: 12px; font-weight: 700; letter-spacing: 0.3px; display: inline-flex; align-items: center; gap: 5px';
+    const soft = (c) => Object.assign(c, { ctaStyle: CTA3 + SOFT, pillStyle: PILL_SOFT, showPlayers: !launch, isSoon: true, isLive: false, status: LC.upcoming, statusStyle: UP, showBell: c.notJoined, clock: '', phase: '' });
+    const liveCard = Object.assign(soft(card3('tecno', { guest: true })), { name: 'Samsung Galaxy A17', prize: '35,000', players: en ? '1,284 bidding' : '1,284 እየተጫረቱ', when: en ? 'Live now' : 'አሁን ቀጥታ',
+      isSoon: false, isLive: true, status: L.live, statusStyle: UP.replace('#1B1A3A', '#D62F33'), showBell: false, clock: '0:47', phase: en ? 'Hot · back to 1:00' : 'ሞቃት · ወደ 1:00',
+      cta: en ? 'Join live · ETB 10' : 'ቀጥታውን ይቀላቀሉ · ETB 10', detailHref: nav.V2Detail, ctaHref: nav.V3SignIn });
+    const winners = WIN.map((w) => Object.assign({}, w, { avStyle: 'flex: none; width: 40px; height: 40px; border-radius: 20px; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; ' + w.av }));
+    const votes = VOTES.map(([label, p], i) => {
+      const on = i === 0;
+      return { label, pct: p + '%', on: on ? 'true' : 'false',
+        style: 'position: relative; height: 50px; padding: 0 14px; border-radius: 14px; overflow: hidden; display: flex; align-items: center; gap: 10px; background: #FFFFFF; box-shadow: inset 0 0 0 ' + (on ? '2px #1B1A3A' : '1px #E3E5EE'),
+        bar: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + p + '%; background: ' + (on ? 'rgba(34,221,176,0.28)' : '#F1F2F7'),
+        dot: 'position: relative; flex: none; width: 18px; height: 18px; border-radius: 9px; box-sizing: border-box; ' + (on ? 'border: 6px solid #1B1A3A; background: #FFFFFF' : 'border: 2px solid #8C8BA8; background: #FFFFFF') };
+    });
+    return { bal, balStyle, t, L, nav, th, h1Style, h1Big, h2Style, soon: SOON, winners, votes, heroClock: hero === 'clock', heroTap: hero === 'tap', heroWin: hero === 'winner', heroMix: hero === 'mix', h1Poster, h1Mix, nv, h1D, deskCards: [liveCard, soft(card3('lgtv', { guest: true })), soft(card3('blender', { guest: true }))], LC, winners3, comingTop: [liveCard], comingRest: [soft(card3('lgtv', { guest: true })), soft(card3('blender', { guest: true }))], kits: [soft(card3('game', { guest: true })), soft(card3('barber', { guest: true }))], hasWinners: !launch, noWinners: launch, ticks: t.ticks.map((x) => ({ x })), kbItems: t.kbItems.map((x) => ({ x })), rootStyle };
+  }
+}
+</script>
+</body>
+</html>
