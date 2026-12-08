@@ -23,24 +23,24 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 8 Dec 2026, main `a1776deb` (origin `c13d023f`: F94, F95, F96 pushed; smoke 46/46). Contract **0.13.45** in local
+Updated 8 Dec 2026, main `deed9e5c` (origin `c13d023f`: F94, F95, F96 pushed; smoke 46/46). Contract **0.13.45** in local
 main; staging stays 0.13.44 until the owner's drop-backend redeploy. No admin ([F11](F11/spec.md)) work until the
 mini-app is finished.
 
-- **In flight:** [F97](F97/spec.md) — verifying (lane A, `task/F97-desktop-signed-in-home`); scoped L (~3.5 h), no split
-  under the 26 Nov speed-up rule (screen tasks split only past ~4 h).
-- **Next:** [F97](F97/spec.md) — the signed-in Home on desktop: greeting, wide Next up, Starting soon, kits + vote, winners
-  (L, ~3.5 h). The owner's 8 Dec board; its plan gate takes F93 L4 and D3 (Home's card and kit card).
-- **Then:** the next desktop page once its board comes (live room, waiting room, result: F95's "later boards"), taking
-  F95 D9 and F94 L4 (`shell/desktop/**`) by file; F82 — Telegram ([V3 plan](../v3/plan.md)) after B35; [F53](F53/spec.md).
-- **Alongside, own session:** none. Lane B is idle; the other ready task, [F12b](F12b/spec.md), needs your devices and a
-  time.
-- **Your asks:** the next desktop board (or a go for a polish task from F92–F95's desktop MINORs); the drop page's money
-  copy (BACKLOG §2); the One tap tile (F93 D5); a time for F12b; the go for B35; staging's 0.13.45.
+- **In flight:** none. [F97](F97/spec.md) is done (final verify green at `43e2564c`; review fixes not re-reviewed, §1) and
+  merges into local main next, not pushed.
+- **Next:** [F98](F98/spec.md) — desktop loading states: the four desktop pages load in their desktop shape from the first
+  paint (L, ~3 h). The owner's 8 Dec ask; ready once F97 merges (its one dependency); lane A.
+- **Then:** the next desktop page once its board comes (live room, waiting room, result); F82 — Telegram
+  ([V3 plan](../v3/plan.md)) after B35; [F53](F53/spec.md) after the winner design.
+- **Alongside, own session:** none. F98 owns every desktop page's folder and `shell/**`; the other ready task,
+  [F12b](F12b/spec.md), needs your devices and a time.
+- **Your asks:** the next desktop board (or a go for a desktop polish task: F92–F97's MINORs); F97's board-vs-phone copy,
+  the drop page's money copy and the One tap tile (BACKLOG §2); a time for F12b; the go for B35; staging's 0.13.45.
 - **Waiting on others:** B35 (the owner's go) and the owner's Telegram bot → F82; the owner's winner design → F53; Ethio
   Telecom's telebirr bridge names → F12b part B; request 014 → F04g; 015 → F06i.
-- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90 through F95's, F95's with a
-  BLOCKER fix), the native Amharic review (now with F95's 3 labels), the real support link, the gap hunt's asks; a full smoke.
+- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90 through F97's, F95's with a
+  BLOCKER fix, F97's with a MAJOR), the native Amharic review, the real support link, the gap hunt's asks; a full smoke.
 - **Deferred:** [F04g](F04g/spec.md) phase 2 top-ups (the unrouted V1 Detail goes with it); [F06i](F06i/spec.md) with
   safer play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) until the mini-app is finished (the owner, 29 Nov 2026).
 
