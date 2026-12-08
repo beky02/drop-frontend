@@ -167,7 +167,9 @@ for (const locale of LOCALES) {
       await expect(answer).toBeVisible();
       // The focus ring inside the question (the card clips what's outside), and the answer below it, never under it
       // (review D1: the ring ran through the answer's first line).
-      expect(await questions.nth(1).evaluate((el) => getComputedStyle(el).outlineOffset)).toBe("-4px");
+      expect(await questions.nth(1).evaluate((el) => getComputedStyle(el).outlineOffset)).toBe(
+        "-4px",
+      );
       const asked = (await questions.nth(1).boundingBox())!;
       expect((await answer.boundingBox())!.y).toBeGreaterThanOrEqual(asked.y + asked.height);
       await page.keyboard.press("Space");
@@ -193,7 +195,11 @@ for (const locale of LOCALES) {
     }) => {
       await reach(page, locale, "fair", false);
       const notPointer = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('main a[href], main button, main [role="button"]')]
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            'main a[href], main button, main [role="button"]',
+          ),
+        ]
           .filter((el) => el.checkVisibility() && getComputedStyle(el).cursor !== "pointer")
           .map((el) => el.outerHTML.slice(0, 120)),
       );
