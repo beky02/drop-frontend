@@ -114,6 +114,9 @@ Telegram card), the board's step 3 against five phases.
 - `apps/miniapp/src/shell/desktop-pages.ts` — append the three routes (and its test's list, if it pins it).
 - `packages/i18n/src/messages/{howItWorks,fairness,help}/{en,am}.json` — `desk` keys.
 - `e2e/desktop-info.spec.ts` — new.
+- `apps/miniapp/src/shell/app-shell.test.tsx` — **outside owns (lane A's shell/), one token:** its "phone layout in the
+  column" list used `/fairness/` as a page without a desktop layout; now `/practice/` (as `desktop-pages.test.ts`). F98's
+  branch doesn't touch that line.
 - `docs/tasks/F99/{plan,report}.md`, spec status.
 
 ## Acceptance criteria → tests

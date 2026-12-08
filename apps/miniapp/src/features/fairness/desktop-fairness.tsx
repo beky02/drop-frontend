@@ -17,6 +17,9 @@ import styles from "../info-desktop/info.module.css";
 
 /** The board's rules, in its order (`fairness.desk.rules.N`): 3 is the spending cap, 4 the limits. */
 const RULES = ["0", "1", "2", "3", "4", "5"] as const;
+/** "DROP never bids": the phone's approved pledge as its line, not the board's "No staff, no bots, no fake players" (no
+ * staff blocklist is enforced at join: drop-backend's PM, 8 Dec 2026). */
+const PLEDGE = "1";
 const CAP = "3";
 const LIMITS = "4";
 
@@ -53,7 +56,9 @@ function Article({ api }: { api: ApiClient }) {
             </span>
             <span className="min-w-0">
               <b className={styles.ruleTitle}>{t(`desk.rules.${rule}.k`)}</b>
-              {rule !== CAP ? (
+              {rule === PLEDGE ? (
+                <span className={styles.ruleBody}>{t("pledgeBody")}</span>
+              ) : rule !== CAP ? (
                 <span className={styles.ruleBody}>{t(`desk.rules.${rule}.v`)}</span>
               ) : terms.data ? (
                 <span className={styles.ruleBody}>

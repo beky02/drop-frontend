@@ -60,6 +60,12 @@ describe("Fairness on desktop (F99)", () => {
       "A cap on what you spend",
       "Cancelled drop?",
     ]);
+    // The phone's approved pledge, not the board's "No staff, no bots, no fake players": no staff blocklist is enforced
+    // at join (drop-backend's PM, 8 Dec), so the page claims nothing the server doesn't do.
+    expect(document.querySelector('[data-rule="1"]')).toHaveTextContent(
+      "DROP and its staff never bid in our own drops. No bots in real drops.",
+    );
+    expect(document.body).not.toHaveTextContent(/fake players/);
     expect(document.querySelector('[data-rule="3"]')).toHaveTextContent(
       "10 bids at most per drop, so ETB 168 is the most a drop can cost you.",
     );
