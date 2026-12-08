@@ -111,7 +111,7 @@ function boardWeek(nowMs: number): Extra[] {
       kit: [
         [2, "Chair"],
         [2, "Clipper set"],
-        [1, "Mirror + dryer"],
+        [1, "Mirror and hair dryer"], // a name too long for a tile's chip: it wraps inside it
       ],
       price: 12_000_000,
       players: 1980,

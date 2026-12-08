@@ -2,8 +2,8 @@
 
 // A Later this week tile (F92, the owner's Version B board): two per row, no button, the whole tile opens the Detail.
 // The photo (116 px) with the dark day chip ("Tomorrow · 7:30 PM", "Sat · 8:00 PM": Addis time by the server's clock),
-// the Business kit tag on a kit, the name (2 lines), the prize, then the players (Home's launch-mode rule) or what the
-// kit holds; "Moved to …" for a postponed drop (D15). The green ✓ on a drop the user is in; no bell (the owner, 7 Dec).
+// the Business kit tag on a kit, the name (up to 2 lines), the prize, then the players (Home's launch-mode rule) or the
+// kit's items as Home's chips; "Moved to …" for a postponed drop (D15). The green ✓ on a drop the user is in; no bell (the owner, 7 Dec).
 // Tiles never follow their drop: a day ahead has nothing live to show.
 import type { Schemas } from "@drop/api";
 import { useFormatDate, useT } from "@drop/i18n";
@@ -13,8 +13,7 @@ import { ShellLink } from "../../shell/shell-link";
 import { Prize, Stage, useServerMinute } from "../home/card-parts";
 import { useDayWord } from "../home/day-word";
 import { useWhen } from "../home/home-card";
-import { KitTag, useItemLabel } from "../home/kit-parts";
-import { kitItems } from "../home/kinds";
+import { ItemChips, KitTag } from "../home/kit-parts";
 import { useShowsCount } from "../home/launch-mode";
 import { detailHref } from "./drop-card-action";
 
@@ -33,7 +32,6 @@ export function WeekTile({ drop, lazy }: { drop: Drop; lazy: boolean }) {
   const formatDate = useFormatDate();
   const dayWord = useDayWord();
   const shows = useShowsCount();
-  const label = useItemLabel();
   const when = useWhen(drop);
   const now = useServerMinute(Date.parse(drop.startAt));
   const chip = t("dayChip", {
@@ -42,9 +40,8 @@ export function WeekTile({ drop, lazy }: { drop: Drop; lazy: boolean }) {
   });
   const isKit = drop.product.kind === "KIT";
   const prize = drop.product.referencePriceSantim ?? null;
-  const meta = isKit
-    ? kitItems(drop).map(label).join(" · ") || null
-    : shows(drop.registeredCount, drop.status)
+  const players =
+    !isKit && shows(drop.registeredCount, drop.status)
       ? card("players", { count: drop.registeredCount })
       : null;
   const joined = drop.isRegistered === true;
@@ -73,11 +70,10 @@ export function WeekTile({ drop, lazy }: { drop: Drop; lazy: boolean }) {
             <KitTag />
           </span>
         ) : null}
-        <span className="mt-s-2 line-clamp-2 min-h-10 text-body-s font-bold">
-          {drop.product.name}
-        </span>
+        <span className="mt-s-2 line-clamp-2 text-body-s font-bold">{drop.product.name}</span>
         {prize !== null ? <Prize santim={prize} className="mt-0.5 text-body-l" /> : null}
-        {meta ? <span className="mt-0.5 text-micro text-text-3">{meta}</span> : null}
+        {players ? <span className="mt-0.5 text-micro text-text-3">{players}</span> : null}
+        {isKit ? <ItemChips drop={drop} narrow /> : null}
         {drop.postponedFromStartAt ? (
           <span className="mt-0.5 text-micro font-semibold text-text-2">{when}</span>
         ) : null}

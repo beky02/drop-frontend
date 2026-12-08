@@ -41,26 +41,46 @@ export function KitTag() {
   );
 }
 
-/** One item as a kit lists it: "2 × Smart TV" (plain text, never a link: the contract). */
-export function useItemLabel(): (item: Schemas["KitItem"]) => string {
+const NAME = "\u0001";
+
+/**
+ * One item as a kit lists it: "2 × Smart TV" (plain text, never a link: the contract). One item never splits across
+ * lines ("2 × PS5"; design review D6). `wrapName`: on a card too narrow for a long name, the name may wrap between its
+ * words, and the count stays with its first word ("1 × Fruit / display fridge").
+ */
+export function useItemLabel(wrapName = false): (item: Schemas["KitItem"]) => string {
   const t = useT("home");
-  // One item never splits across lines ("2 × PS5"; design review D6).
-  return (item) => noBreak(t("kits.item", { qty: item.qty, name: item.name }));
+  return (item) =>
+    noBreak(t("kits.item", { qty: item.qty, name: NAME })).replace(
+      NAME,
+      wrapName ? item.name : noBreak(item.name),
+    );
 }
 
-/** The kit's items as chips that wrap: grey with a line on the big card, white on the hero's mint card (the board). */
-export function ItemChips({ drop, onMint = false }: { drop: Drop; onMint?: boolean }) {
-  const label = useItemLabel();
+/**
+ * The kit's items as chips that wrap: grey with a line on the big card, white on the hero's mint card (the board).
+ * `narrow`: a Drops tile, half the screen wide, where a long item wraps inside its chip instead of running out.
+ */
+export function ItemChips({
+  drop,
+  onMint = false,
+  narrow = false,
+}: {
+  drop: Drop;
+  onMint?: boolean;
+  narrow?: boolean;
+}) {
+  const label = useItemLabel(narrow);
   const items = kitItems(drop);
   if (items.length === 0) return null;
   return (
-    <ul className="mt-s-3 flex flex-wrap gap-s-2">
+    <ul className={`flex flex-wrap ${narrow ? "mt-s-2 gap-s-1" : "mt-s-3 gap-s-2"}`}>
       {items.map((item, index) => (
         <li
           key={`${index}-${item.name}`}
-          className={`inline-flex h-6.5 items-center rounded-pill px-s-3 text-micro font-semibold text-text ${
-            onMint ? "bg-white" : "bg-paper inset-shadow-ring-1"
-          }`}
+          className={`inline-flex items-center px-s-3 text-micro font-semibold text-text ${
+            narrow ? "min-h-6.5 max-w-full rounded-box py-0.5" : "h-6.5 rounded-pill"
+          } ${onMint ? "bg-white" : "bg-paper inset-shadow-ring-1"}`}
         >
           {label(item)}
         </li>

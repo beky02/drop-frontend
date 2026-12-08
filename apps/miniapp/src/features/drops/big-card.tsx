@@ -28,8 +28,7 @@ import {
   useStartReached,
   useWhen,
 } from "../home/home-card";
-import { KitTag, useItemLabel } from "../home/kit-parts";
-import { kitItems } from "../home/kinds";
+import { ItemChips, KitTag } from "../home/kit-parts";
 import { useShowsCount } from "../home/launch-mode";
 import { cardAction, detailHref } from "./drop-card-action";
 import { isEndedStatus } from "./ended-statuses";
@@ -109,13 +108,6 @@ function StartingBar() {
   );
 }
 
-/** The items of a kit in one line ("2 × Smart TV · 2 × PS5"). */
-function useKitLine(drop: Drop): string | null {
-  const label = useItemLabel();
-  const items = kitItems(drop);
-  return items.length > 0 ? items.map(label).join(" · ") : null;
-}
-
 /** The parts of the meta line, a dot between each. */
 function Meta({ parts }: { parts: ReactNode[] }) {
   return (
@@ -171,7 +163,6 @@ export function BigCard({
   const reached = useStartReached(drop.startAt, !running);
   const action = useBigAction(actionDrop, { guest, strong });
   const when = useWhen(drop);
-  const kitLine = useKitLine(drop);
   if (ended) return null;
 
   const joined = drop.isRegistered === true;
@@ -254,7 +245,7 @@ export function BigCard({
         {prize !== null ? <Prize santim={prize} className="text-v2-title" /> : null}
       </div>
       <Meta parts={parts.filter((part) => part !== null)} />
-      {isKit && kitLine ? <p className="mt-0.5 px-0.5 text-micro text-text-3">{kitLine}</p> : null}
+      {isKit ? <ItemChips drop={drop} /> : null}
       {resultComing ? (
         <EndedLine />
       ) : action ? (
