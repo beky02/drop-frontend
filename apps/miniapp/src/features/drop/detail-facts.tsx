@@ -11,11 +11,11 @@ import { useDateLine, useFormatEtb, useLocale, useT } from "@drop/i18n";
 import type { LiveDrop } from "@drop/live";
 import { useNow } from "@drop/ui";
 import { ClockPanel } from "@drop/ui/kit";
-import { memo, useState } from "react";
+import { memo } from "react";
 import { useToasts } from "../../state/toasts";
-import { cardPhase, type CardPhase } from "../drops/live-clock";
 import { joinedLastHour, type Display } from "./content";
 import { split } from "./countdown-words";
+import { useHeldClock } from "./use-held-clock";
 import { BriefcaseIcon, CalendarIcon, CopyIcon, PeopleIcon } from "./detail-icons";
 
 /** The board's 12 px captions; Amharic gets 13 (CLAUDE.md rule 8). */
@@ -149,31 +149,10 @@ const StartBoxes = memo(function StartBoxes({ ms }: { ms: number | null }) {
  * (F43b, TDD §9); cut off or silent, it holds the value and the phase it showed, dimmed, until the server's fresh answer.
  */
 function LobbyClock({ live }: { live: LiveDrop }) {
-  const clientNowMs = useNow();
-  const phase = cardPhase(live);
-  const speaking = live.connection === "live";
-  const [wasSpeaking, setWasSpeaking] = useState(speaking);
-  const [held, setHeld] = useState<{ ms: number; phase: CardPhase | null } | null>(null);
-  // State adjusted while rendering, set only when the connection changes, from the server's last state.
-  if (speaking !== wasSpeaking) {
-    setWasSpeaking(speaking);
-    const ms = speaking || clientNowMs === null ? null : live.remainingMs(clientNowMs);
-    setHeld(ms === null ? null : { ms, phase });
-  }
-  const clockMs = speaking
-    ? clientNowMs === null
-      ? null
-      : live.remainingMs(clientNowMs)
-    : (held?.ms ?? null);
-  const shownPhase = held === null ? phase : held.phase;
+  const clock = useHeldClock(live);
   return (
     <div className="mt-s-3">
-      <ClockPanel
-        size="card"
-        remainingMs={clockMs}
-        stale={held !== null || live.connection === "stale" || live.connection === "offline"}
-        {...(shownPhase ?? {})}
-      />
+      <ClockPanel size="card" remainingMs={clock.ms} stale={clock.stale} {...(clock.phase ?? {})} />
     </div>
   );
 }

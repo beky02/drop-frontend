@@ -12,14 +12,8 @@ import Link from "next/link";
 import { isFreeEntry } from "../../join/entry-label";
 import { kitRow, prizeContent } from "../content";
 import { digitsOf } from "../detail-facts";
-import {
-  CATEGORY_ICON,
-  FAIR,
-  GiftIcon,
-  RocketIcon,
-  ShieldIcon,
-  TickIcon,
-} from "../detail-more";
+import { BriefcaseIcon } from "../detail-icons";
+import { CATEGORY_ICON, FAIR, GiftIcon, ShieldIcon, TickIcon } from "../detail-more";
 import styles from "./desktop.module.css";
 
 type Drop = Schemas["DropDetail"];
@@ -80,7 +74,8 @@ export function KitCard({ drop }: { drop: Drop }) {
       {ideas.length > 0 ? (
         <div className={styles.biz} data-testid="business">
           <h3 className={styles.bizTitle}>
-            <RocketIcon />
+            {/* The desktop board's briefcase, the Business kit tag's glyph (review D10). */}
+            <BriefcaseIcon />
             {t("bizTitle")}
           </h3>
           <ul className={styles.bizList}>
@@ -104,7 +99,12 @@ export function AboutCard({ drop }: { drop: Drop }) {
   const { description, keyFacts, ...content } = prizeContent(drop.product);
   const highlights = kit ? [] : content.highlights;
   const specs = kit ? [] : Object.entries(drop.product.specs ?? {});
-  if (description === null && keyFacts.length === 0 && highlights.length === 0 && specs.length === 0) {
+  if (
+    description === null &&
+    keyFacts.length === 0 &&
+    highlights.length === 0 &&
+    specs.length === 0
+  ) {
     return null;
   }
   return (
@@ -175,7 +175,9 @@ export function HowCard({ drop }: { drop: Drop }) {
   const [first, ...rest] = [...new Set(drop.ladderSantim)].slice(0, 3);
   const fees = [etb(first ?? 0), ...rest.map((fee) => digitsOf(etb(fee)))].join(t("listSep"));
   const steps = [
-    isFreeEntry(drop.entryFeeSantim) ? t("noteFree") : t("step1", { entry: etb(drop.entryFeeSantim) }),
+    isFreeEntry(drop.entryFeeSantim)
+      ? t("noteFree")
+      : t("step1", { entry: etb(drop.entryFeeSantim) }),
     t("step2", { fees }),
     t("step3"),
   ];

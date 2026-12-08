@@ -24,6 +24,9 @@ Settled by the spec's "Decided" section or the owner's standing answers (the boa
   photo, no clock in the when box. (Guests have no socket anyway, F57/B21.)
 - **C5 Share follows G6's rule** (`shareLinkFor`, the owner's Q1, 29 Nov: Share only on a scheduled, paid drop): hidden
   live, so the live board's row is "See all" alone; no share host from `/config` → no Share.
+- **C13 See all only while the drop runs** (spec §6.9; review S2/D3, PM design call): before it, Share alone in the row
+  (Remind me is out, C3); neither (ended, or no share host): no row. The "Start your business" heading takes the desktop
+  board's briefcase (D10); a cancelled drop's photo chip says Cancelled, as its banner (D8).
 - **C6 The guest cover line is not the board's telebirr line** while `flags.topup` is off (phase 1): it is the approved
   phase-1 guest line `drops.freeLookT` + `drops.freeLookB` ("Looking is free. Sign up when you want to join a drop.",
   F92/F94's guest strip; not money copy). With `flags.topup` on there is still no approved telebirr line, so the same.
@@ -130,10 +133,13 @@ Assumptions: the board's 1,440 px is the reference; 1280 and 1024 follow D6; Amh
   Events that change them: `started` (Detail re-reads), `bid` (recentBids, clock), `lobby.tick`, `you`, `paused`,
   `closed`/`cancelled` (Detail's end handling, unchanged).
 - **i18n (dropMore, desktop only; am copied from the board by script):** `tapped` "tapped" / "ነኩ", `you` "(you)" /
-  "(እርስዎ)", `agoS` "{s}s", `agoM` "{m}m", `bidsLeft` "You're in · {left} of {max} bids left" / "ገብተዋል · ከ{max} ቢዶች
-  {left} ቀርተዋል", `lastTaps` "Last taps" / "የመጨረሻ ንክኪዎች", `photoViewer` "Photos of {name}" (the viewer's name;
-  am from the board's "ፎቶዎች" pattern), `prev`/`next` "Previous photo" / "Next photo" (am: the board's ፎቶ),
-  `crumbLabel` "Breadcrumb". Copied literally; no `\u` escapes.
+  "(እርስዎ)", `agoS` "{s}s" / the live room's "ከ{s} ሰከንድ በፊት", `agoM` "{m}m" / the live room's "ከ{m} ደቂቃ በፊት" (the
+  board's "2s" has no Amharic, which the key check refuses), `bidsLeft` "You're in · {left} of {max} bids left" /
+  "ገብተዋል · ከ{max} ቢዶች {left} ቀርተዋል", `lastTaps` "Last taps" / "የመጨረሻ ንክኪዎች", `fairTitle` "Fair play" /
+  "ፍትሃዊ ጨዋታ", `prevPhoto` / `nextPhoto` "Previous photo" / "Next photo", `viewPhoto` "View photo {n} full screen"
+  (the stage button, distinct from the thumbnail's "Photo n"; these three screen-reader labels' Amharic is not on the
+  board, listed for the native review). The viewer is named by `dropDetail.photos`; the breadcrumb is a plain line.
+  Copied literally; no `\u` escapes.
 
 ## Screens and states
 | Frame | Route | State | How a test reaches it | Screenshot |
@@ -167,11 +173,15 @@ Assumptions: the board's 1,440 px is the reference; 1280 and 1024 follow D6; Amh
 - `apps/miniapp/src/features/drop/desktop/desktop-detail.test.tsx` — each state, the button, the copy, a11y bits.
 - `apps/miniapp/src/features/drop/detail-more-lazy.tsx`, `detail-sheets-lazy.tsx` — Q8; `detail-sheets.tsx`,
   `components/bid-prices-sheet.tsx` — `modal`.
-- `apps/miniapp/src/features/join/join-sheet.tsx` (+ test) — `modal`.
-- `apps/miniapp/src/features/share/share-menu.tsx` (+ test) — D11; `share-sheet.tsx` — `modal`.
+- `apps/miniapp/src/features/join/join-sheet.tsx` — `modal` (its tests unchanged; the modal is proven on the kit
+  Sheet and in `desktop-detail.test.tsx`).
+- `apps/miniapp/src/features/drop/use-held-clock.ts` — the lobby clock's hold/stale rule, one hook for the phone's
+  when card (`detail-facts.tsx`) and the desktop's when box and photo chip (review L2, L3).
+- `apps/miniapp/src/features/share/share-menu.tsx` (+ test, `share-menu.module.css`) — D11; `share-glyphs.tsx` — the
+  three apps' marks, shared with the phone's share row; `share-sheet.tsx` — `modal`.
 - `apps/miniapp/src/shell/desktop-pages.ts` (+ test) — `"/drop": "everyone"`.
 - Outside `owns` (named for the PM; lane B is idle and no other task touches them): `packages/ui/src/kit/sheet/Sheet.tsx`
-  (+ test) — D10 (the V2 join sheet, `join/join-sheet.tsx`, is on the kit Sheet; the older `packages/ui/src/sheet` is
+  (+ test) — D10, and `packages/ui/src/kit/link.tsx` (`aria-current` may be `"true"`, the top bar's section) (the V2 join sheet, `join/join-sheet.tsx`, is on the kit Sheet; the older `packages/ui/src/sheet` is
   V1's and untouched); `apps/miniapp/src/shell/desktop/top-bar.tsx`, `chrome.module.css` (+ test) — D14;
   `apps/miniapp/src/shell/app-shell.tsx` (+ test) — F94 D6.
 - `packages/i18n/src/messages/dropMore/{en,am}.json` — the new keys.

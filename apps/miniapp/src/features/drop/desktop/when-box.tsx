@@ -7,51 +7,18 @@
 // chip and "N bidding" — signed in only (no live clock for guests: they have no socket) — the date, then Last taps for
 // a joined player (the room's newest bids, handles only). A phase change is announced, nothing else.
 import type { Schemas } from "@drop/api";
-import { formatCountdown, remainingMs, serverNowMs } from "@drop/core-ts";
+import { formatCountdown, remainingMs } from "@drop/core-ts";
 import { useDateLine, useT } from "@drop/i18n";
 import type { LiveDrop } from "@drop/live";
 import { useNow, useNowSelect } from "@drop/ui";
 import { Avatar, PhaseLabel } from "@drop/ui/kit";
-import { memo, useState } from "react";
-import { cardPhase, type CardPhase } from "../../drops/live-clock";
+import { memo } from "react";
 import { useShowsCount } from "../../home/launch-mode";
 import { joinedLastHour, type Display } from "../content";
 import { split } from "../countdown-words";
+import { useHeldClock } from "../use-held-clock";
 import { lastTaps } from "./last-taps";
 import styles from "./desktop.module.css";
-
-/**
- * A running drop's clock as the phone's lobby clock reads it: ticking only while the socket speaks; cut off or silent,
- * the last value and phase it showed, held (and `stale`) until the server's fresh answer. `ms` is null before there is
- * anything to count.
- */
-export function useLiveClock(live: LiveDrop): {
-  ms: number | null;
-  stale: boolean;
-  phase: CardPhase | null;
-} {
-  const clientNowMs = useNow();
-  const phase = cardPhase(live);
-  const speaking = live.connection === "live";
-  const [wasSpeaking, setWasSpeaking] = useState(speaking);
-  const [held, setHeld] = useState<{ ms: number; phase: CardPhase | null } | null>(null);
-  // State adjusted while rendering, only when the connection changes, from the server's last state.
-  if (speaking !== wasSpeaking) {
-    setWasSpeaking(speaking);
-    const ms = speaking || clientNowMs === null ? null : live.remainingMs(clientNowMs);
-    setHeld(ms === null ? null : { ms, phase });
-  }
-  const ms = speaking
-    ? clientNowMs === null
-      ? null
-      : live.remainingMs(clientNowMs)
-    : (held?.ms ?? null);
-  return {
-    ms,
-    stale: held !== null || live.connection === "stale" || live.connection === "offline",
-    phase: held === null ? phase : held.phase,
-  };
-}
 
 const UNITS = ["unitDays", "unitHrs", "unitMin", "unitSec"] as const;
 
@@ -109,7 +76,7 @@ const StartBoxes = memo(function StartBoxes({
 function LiveClock({ live, count }: { live: LiveDrop; count: number | null }) {
   const common = useT("common");
   const home = useT("home");
-  const clock = useLiveClock(live);
+  const clock = useHeldClock(live);
   return (
     <div className={styles.liveRow}>
       <div>
@@ -140,16 +107,25 @@ function LiveClock({ live, count }: { live: LiveDrop; count: number | null }) {
   );
 }
 
-/** Last taps: the room's newest three bids for a joined player, handles only, ages on the server's clock. */
+/**
+ * Last taps: the room's newest three bids for a joined player, handles only, ages on the server's clock (core-ts
+ * `agoParts`, as the room's feed). While the socket isn't speaking, newer bids may exist: dimmed, as the clock (L4).
+ */
 function LastTaps({ live, ownHandle }: { live: LiveDrop; ownHandle: string | null }) {
   const t = useT("dropMore");
   const clientNowMs = useNow(1000);
   const rows = live.snapshot?.recentBids;
   if (!rows || rows.length === 0 || clientNowMs === null) return null;
-  const now = serverNowMs({ clientNowMs, serverOffsetMs: live.serverOffsetMs ?? 0 });
-  const taps = lastTaps(rows, ownHandle, now);
+  const taps = lastTaps(rows, ownHandle, {
+    clientNowMs,
+    serverOffsetMs: live.serverOffsetMs ?? 0,
+  });
   return (
-    <div data-testid="last-taps">
+    <div
+      data-testid="last-taps"
+      data-stale={live.connection === "live" ? undefined : ""}
+      className={styles.taps}
+    >
       <p className={`${styles.label} ${styles.tapsTitle}`}>{t("lastTaps")}</p>
       <ul>
         {taps.map((tap) => (
@@ -215,7 +191,10 @@ export function WhenBox({
     const inRoom = live.mode === "room" && drop.isRegistered === true;
     return (
       <section className={styles.when} data-testid="when">
-        <LiveClock live={live} count={shows(registeredCount, drop.status) ? registeredCount : null} />
+        <LiveClock
+          live={live}
+          count={shows(registeredCount, drop.status) ? registeredCount : null}
+        />
         {date}
         {inRoom ? <LastTaps live={live} ownHandle={ownHandle} /> : null}
       </section>

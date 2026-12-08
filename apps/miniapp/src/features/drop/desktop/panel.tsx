@@ -124,6 +124,7 @@ export function Panel(props: PanelProps) {
 
   const action = panelAction(bar, props.asMember);
   const ended = action.kind === "ended";
+  const running = drop.status === "LIVE" || drop.status === "PAUSED";
   const prize = drop.product.referencePriceSantim ?? null;
   const ladder = drop.ladderSantim;
   const min = Math.min(...ladder);
@@ -142,7 +143,10 @@ export function Panel(props: PanelProps) {
   } else if (bar.kind === "join" && balanceSantim !== null) {
     const covered = bidsCovered(drop, balanceSantim);
     if (covered !== null && covered >= 1) {
-      cover = { text: more("covers", { balance: etb(balanceSantim), bids: covered }), strong: true };
+      cover = {
+        text: more("covers", { balance: etb(balanceSantim), bids: covered }),
+        strong: true,
+      };
     }
   } else if (bar.kind === "enterLive" && live.you !== null && live.maxBids !== null) {
     cover = {
@@ -200,6 +204,7 @@ export function Panel(props: PanelProps) {
       break;
     }
     case "room":
+      if (!free) note = { text: join("sheet.consent") }; // the board's joined-live panel keeps the line (D5)
       button = leaving ? (
         <Button loading className={styles.cta}>
           {home("backLive")}
@@ -284,7 +289,10 @@ export function Panel(props: PanelProps) {
           )}
           {drop.code ? <CodeChip code={drop.code} /> : null}
         </div>
-        {banner ?? (
+        {/* Ended with no winner to name (an end with no bids): no box, never an empty when box (review Q7). */}
+        {ended ? (
+          banner
+        ) : (
           <WhenBox
             drop={drop}
             live={live}
@@ -333,27 +341,37 @@ export function Panel(props: PanelProps) {
           </>
         )}
         {button}
-        <div className={styles.row}>
-          <Link href="/drops/" className={`${styles.rowButton} focus-ring`}>
-            {more("seeAll")}
-          </Link>
-          {props.shareLink ? (
-            <ShareMenu
-              link={props.shareLink}
-              message={shareT("msg", {
-                product: drop.product.name,
-                when: formatDate(drop.startAt, "shareDay"),
-                entry: etb(drop.entryFeeSantim),
-              })}
-              className={`${styles.rowButton}`}
-            >
-              <ShareNodesIcon />
-              {t("share")}
-            </ShareMenu>
-          ) : null}
-        </div>
+        {/* See all only while the drop runs (spec §6.9; the board's live row, where Share isn't); before it, Share alone
+            (Remind me is out, C3). Neither (joined live with no share, ended): no row. */}
+        {running || props.shareLink ? (
+          <div className={styles.row}>
+            {running ? (
+              <Link href="/drops/" className={`${styles.rowButton} focus-ring`}>
+                {more("seeAll")}
+              </Link>
+            ) : null}
+            {props.shareLink ? (
+              <ShareMenu
+                link={props.shareLink}
+                message={shareT("msg", {
+                  product: drop.product.name,
+                  when: formatDate(drop.startAt, "shareDay"),
+                  entry: etb(drop.entryFeeSantim),
+                })}
+                className={`${styles.rowButton}`}
+              >
+                <ShareNodesIcon />
+                {t("share")}
+              </ShareMenu>
+            ) : null}
+          </div>
+        ) : null}
         {note ? (
-          <p data-testid="panel-note" data-tone={note.live ? "live" : undefined} className={styles.note}>
+          <p
+            data-testid="panel-note"
+            data-tone={note.live ? "live" : undefined}
+            className={styles.note}
+          >
             {note.text}
           </p>
         ) : null}

@@ -52,7 +52,11 @@ const pathOf = (href: string) => (href === "/" ? href : href.replace(/\/+$/, "")
  * "true" (F95 plan D14, the board), its pill drawn as the page's.
  */
 const currentOf = (here: string | null, href: string): "page" | "true" | undefined =>
-  here === pathOf(href) ? "page" : here === "/drop" && pathOf(href) === "/drops" ? "true" : undefined;
+  here === pathOf(href)
+    ? "page"
+    : here === "/drop" && pathOf(href) === "/drops"
+      ? "true"
+      : undefined;
 
 type NavLink = { href: `/${string}`; label: string; dot?: boolean };
 

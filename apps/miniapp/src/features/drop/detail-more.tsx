@@ -36,7 +36,9 @@ export const LinkIcon = /*#__PURE__*/ lineIcon(
 );
 
 /** A kit row's picture when the item has no photo of its own (`imageSmall`, 0.13.45): the kit's category. */
-export const CATEGORY_ICON: Partial<Record<Schemas["ProductCategory"], ReturnType<typeof lineIcon>>> = {
+export const CATEGORY_ICON: Partial<
+  Record<Schemas["ProductCategory"], ReturnType<typeof lineIcon>>
+> = {
   TV: lineIcon("TvIcon", <path d="M3 5h18v11H3zM9 20h6M12 16v4" />),
   PHONE: lineIcon(
     "PhoneIcon",

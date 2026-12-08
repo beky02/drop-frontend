@@ -35,9 +35,7 @@ export function ShareMenu({
   const menu = useRef<HTMLUListElement>(null);
   const menuId = useId();
   const targets = shareTargets(link, message);
-  const items = () => [
-    ...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
-  ];
+  const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
 
   // Opened: the first item takes focus; a press anywhere outside closes the menu (focus stays where it was pressed).
   useEffect(() => {

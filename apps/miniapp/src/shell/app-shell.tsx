@@ -34,7 +34,8 @@ export const COLUMN =
  * From 1024 px a desktop page fills the window on paper (the boards' backdrop), its page box growing so a short page
  * keeps the footer at the window's foot (F94 review D6, taken by F95).
  */
-export const DESKTOP_CHROME = "lg:max-w-none lg:shadow-none lg:flex lg:min-h-dvh lg:flex-col lg:bg-paper";
+export const DESKTOP_CHROME =
+  "lg:max-w-none lg:shadow-none lg:flex lg:min-h-dvh lg:flex-col lg:bg-paper";
 
 /** Drops, Winners and Me are titled; Home shows the DROP wordmark (F24 Scope). */
 const TITLES = { drops: "navDrops", winners: "navWinners", me: "navMe" } as const;

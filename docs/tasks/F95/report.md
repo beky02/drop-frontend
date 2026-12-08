@@ -25,10 +25,10 @@
 ## Automated gate
 | Check | Command | Result |
 |---|---|---|
-| check | `pnpm check` | (below) |
-| build | `pnpm build` | (below) |
-| size | `pnpm size` | (below) |
-| area e2e | `playwright test --project=static e2e/desktop-detail.spec.ts` | PASS, 40 passed |
+| check | `pnpm check` | PASS after two fixes: the kit motion test (the pop-up's fade names `lg:duration-base`) and the am key check (`agoS`/`agoM` take the live room's Amharic) |
+| build | `pnpm build` | PASS (live build, static export) |
+| size | `pnpm size` | PASS: `/drop` 290.81 kB (was 291.81 at the plan: −1.0), `/` 292.99, `/drops` 294.58 (F94: 293.83, +0.75 from the shared Sheet/shell lines); every route < 300 kB |
+| area e2e | `playwright test --project=static` desktop-detail, detail-mix, detail, desktop-drops, desktop-home | PASS, 178 passed (before the review fixes; re-run below) |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -41,7 +41,7 @@
 | 6 no faces/CWD/Remind me/guest clock; last taps only joined | PASS | `desktop-detail.test.tsx` "no Remind me, no Condition…"; `last-taps.test.ts` (5); e2e "no joiners' avatars, no Condition/Warranty/Delivery, no Remind me, no guest clock (AC6)" |
 | 7 `started` without a reload | PASS | e2e "the start reaches the page without a reload: LIVE, the clock and Join live (AC7)" |
 | 8 modal at 1440, sheet at 360, focus kept, one key | PASS | `Sheet.test.tsx` "modal (F95)…"; `desktop-detail.test.tsx` "Join opens the join sheet as the centred pop-up"; e2e "the join pop-up: centred, focus kept inside, Esc closes, one key per Pay (AC8)", `desktop-join-1440-am`, `desktop-join-sheet-360-en` |
-| 9 routes < 300 KB | (below) | `pnpm size` |
+| 9 routes < 300 KB | PASS | `pnpm size`: `/drop` 290.81, the largest `/drops` 294.58 |
 | 10 `pnpm verify` green | (below) | final run |
 
 ## Tests proven
@@ -61,6 +61,11 @@
 | `share-menu.test.tsx` "the keys…" | Esc kept focus in the menu; ↓/↑ clamped instead of wrapping |
 | `share-menu.test.tsx` "Tab and a press outside close it" | any press closed it, inside too |
 | `share-menu.test.tsx` "Copy link copies…" | the copy never counted as copied |
+| `desktop-detail.test.tsx` "a silent socket: … held and dimmed…" (L2, L4) | the photo chip without `data-stale` |
+| `desktop-detail.test.tsx` "before the drop runs: Share alone, no See all…" (S2) | See all in every state |
+| `desktop-detail.test.tsx` "the live clock, the last three taps…" (D5) | no not-refunded line on the joined-live panel |
+| `desktop-detail.test.tsx` "cancelled: the photo's chip says Cancelled…; ended with no winner: no when box" (D8, Q7) | the chip's word back to Ended; then `banner ?? <WhenBox>` back |
+| `last-taps.test.ts` "ages on the server's clock…" (L1) | `agoParts` given offset 0 |
 
 ## Screens
 All in `e2e/screenshots/` (not committed), full page at the width.
@@ -83,7 +88,46 @@ All in `e2e/screenshots/` (not committed), full page at the width.
 - At 1024 px the code chip goes under the price and the cost amounts are 15 px, so nothing leaves the 380 px panel.
 
 ## Review findings
-(after the panel)
+Panel: spec-verifier, quality-reviewer, design-match, money-reviewer, live-clock-reviewer, security-reviewer (contract-keeper
+not run: no API, MSW or live-type change; perf-budget not run: no route grew > 3 kB, the gate is 300 kB since 7 Dec).
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| L1 | live-clock | BLOCKER | last taps' ages by hand, not core-ts | fixed: `lastTaps` calls `agoParts` with the client's now and the server offset |
+| L2 | live-clock | MAJOR | the photo's live chip not dimmed when the socket is silent | fixed: `data-stale` on the chip, dimmed; test "a silent socket…" |
+| S1 | spec-verifier | MAJOR | AC6 tests could not fail (upcoming drop only; `[data-avatar]` never rendered) | fixed: guest and not-joined live drops (unit + e2e), avatars by `role=img` |
+| S2 | spec-verifier (D3 design-match) | MAJOR | See all in every state; spec §6.9 puts it beside the live row only | fixed: See all only while the drop runs (plan C13), unit + e2e per state |
+| D1 | design-match | MAJOR | the share screenshot was taken after Esc closed the menu | fixed: screenshot with the menu open |
+| D2 | design-match | MAJOR | raw `#eaf0f7` on the stage | fixed: `var(--c-stage)` (the token for the product stage) |
+| L3 | live-clock (Q1 quality) | MINOR | the hold/stale rule copied from the phone | fixed: `use-held-clock.ts`, one hook for the phone's LobbyClock and the desktop |
+| L4 | live-clock | MINOR | last taps at full strength while stale | fixed: dimmed with the clock |
+| L5 | live-clock (Q6 quality) | MINOR | the clock test only checked presence | fixed: counts down 2 s on the server's time, chip and panel agree; paused left to the phone's tests (same hook) |
+| D5 | design-match | MINOR | no not-refunded line on the joined-live panel | fixed: `join.sheet.consent` (approved), as the board |
+| D7 | design-match | MINOR | a wrapped am label lifts its amount out of line | fixed: tiles as columns, amounts on one baseline |
+| D8 | design-match | MINOR | cancelled photo chip said Ended | fixed: `home.cancelled` |
+| D10 | design-match | MINOR | Start your business with the rocket | fixed: the board's briefcase |
+| Q4 | quality | MINOR | Gallery re-rendered every second | fixed: `memo` |
+| Q5 | quality | MINOR | the pop-up test never clicked Join | fixed: a click test (the URL's sheet) and the URL test (the modal) |
+| Q7 | quality | MINOR | an ended drop with no winner fell into an empty when box; won banner unasserted | fixed: nothing there; e2e asserts "Won by Selam_42" |
+| Q8 | quality | MINOR | AC3's end check passes without sticky | fixed: the panel's foot on the row's foot at the end |
+| S7 | spec-verifier | MINOR | AC7 matched the status chip, not the timer chip | fixed |
+| M1 | money | MINOR | no desktop test for a free drop | fixed: Join · Free, the Free tile, no note |
+| M2 | money | MINOR | How to win's amounts unasserted | fixed: step 1 ETB 10, step 2 ETB 2, 3, 5 (kit row values: F90b's `kitRow`, asserted on the phone) |
+| S4, S5 | spec-verifier | MINOR | report figures; plan's keys, files, screenshot | fixed |
+| S3 | spec-verifier | MINOR | README row still `todo` | close-out (the PM's board) |
+| D4 | design-match | MINOR | the live date line should read "Live now · started {time}" | follow-up: new copy and a time-only format, both languages on the board |
+| D6 | design-match | MINOR | last taps' initials all one colour | follow-up: the kit Avatar's colour by handle (tokens have the palette) |
+| D9 | design-match | MINOR | ~137 px above the footer, board ~72 | follow-up: the desktop footer's spacing across F93–F95 pages |
+| Q2 | quality | MINOR | How to win fees, Coming up next's list and the player count derived on both bodies | follow-up: shared pure helpers |
+| Q3 | quality | MINOR | the desktop chunk imports icons/FAIR/telegram from the phone's `detail-more` | follow-up: move them to `detail-icons.tsx` / `content.ts` |
+| M3 | money | MINOR | bids-left before the room's `you`, and a later `you`, untested | follow-up (the line reads `live.you`, null until it arrives) |
+| S6 | spec-verifier | MINOR | three screen-reader labels' Amharic not from the board | Gaps: listed for the native review |
+
+Notes: security PASS with no findings (code chip fails silently without a clipboard: a note, as the phone's code
+copy). Money PASS (worked checks: max spend 16,800, covers 7 bids, 6 of 10 left, ETB 2–40).
 
 ## Gaps
 - Mock photos are placeholders; real product photos are checked only on the hosted build.
+- Amharic for three screen-reader labels isn't on the board: `dropMore.prevPhoto` "ቀዳሚ ፎቶ", `nextPhoto` "ቀጣይ ፎቶ",
+  `viewPhoto` "ፎቶ {n} በሙሉ ገጽ ይመልከቱ" — for the owner's native review. `agoS`/`agoM` reuse the live room's lines.
+- A guest's start boxes sit at 00 until the page reads the drop again (no socket), as on the phone page.

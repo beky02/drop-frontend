@@ -59,6 +59,7 @@ beforeAll(async () => {
 type Mock = ReturnType<typeof createMockApi>;
 const { galaxy, lgTv } = FIXTURE_IDS;
 let fake: FakeLive;
+let story: ReturnType<typeof liveStory>;
 let wide = true;
 const listeners = new Set<() => void>();
 const native = window.matchMedia;
@@ -83,7 +84,7 @@ beforeEach(() => {
     removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
   })) as unknown as typeof window.matchMedia;
   fake = createFakeLive();
-  const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2200_000 });
+  story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2200_000 });
   // The joined Galaxy's room: bid 3,412 is the user's (Selam_42, the even seqs), then Meron_19's and the user's again.
   serve(fake, galaxy, [
     story.snapshot(3412, 2200),
@@ -168,7 +169,13 @@ describe("the panel (F95 AC2)", () => {
     );
   });
 
-  it("Join opens the join sheet as the centred pop-up (AC8)", async () => {
+  it("the panel's Join asks for the join sheet (AC8)", async () => {
+    await open(lgTv);
+    fireEvent.click(panel().getByRole("button", { name: /^Join · ETB 10/ }));
+    expect(new URLSearchParams(window.location.search).get("sheet")).toBe("join");
+  });
+
+  it("the join sheet opens as the centred pop-up (AC8)", async () => {
     await open(lgTv, () => {}, { sheet: "join" });
     const dialog = screen.getByRole("dialog");
     expect(dialog.className).toContain("lg:max-w-[480px]");
@@ -190,7 +197,40 @@ describe("the panel (F95 AC2)", () => {
     for (const word of [/^Condition$/, /^Warranty$/, /^Delivery$/]) {
       expect(screen.queryByText(word)).toBeNull();
     }
-    expect(screen.getByTestId("when").querySelectorAll("[data-avatar]")).toHaveLength(0);
+    expect(within(screen.getByTestId("when")).queryAllByRole("img")).toHaveLength(0);
+  });
+
+  it("before the drop runs: Share alone, no See all (spec §6.9); How to win on the drop's own amounts", async () => {
+    await open(lgTv);
+    expect(panel().queryByRole("link", { name: "See all" })).toBeNull();
+    expect(panel().getByRole("button", { name: "Share" })).toBeInTheDocument();
+    const steps = within(screen.getByTestId("how-to-win")).getAllByRole("listitem");
+    expect(steps[0]).toHaveTextContent("ETB 10");
+    expect(steps[1]).toHaveTextContent("ETB 2, 3, 5");
+  });
+
+  it("a free drop: Join · Free, the entry tile Free, no not-refunded line", async () => {
+    await open(lgTv, (mock) => {
+      mock.db.drops[lgTv]!.entryFeeSantim = 0;
+    });
+    expect(panel().getByRole("button", { name: /^Join · Free/ })).toBeInTheDocument();
+    expect(within(screen.getByTestId("cost")).getByText("Free")).toBeInTheDocument();
+    expect(screen.queryByTestId("panel-note")).toBeNull();
+  });
+
+  it("cancelled: the photo's chip says Cancelled, as the banner; ended with no winner: no when box", async () => {
+    const cancelled = await open(lgTv, (mock) => {
+      mock.db.drops[lgTv]!.status = "CANCELLED";
+    });
+    expect(within(screen.getByTestId("gallery")).getByText("Cancelled")).toBeInTheDocument();
+    expect(screen.getByTestId("ended-banner")).toHaveTextContent("Cancelled");
+    cancelled.view.unmount();
+    await open(lgTv, (mock) => {
+      mock.db.drops[lgTv]!.status = "CLOSED";
+      mock.db.drops[lgTv]!.winnerHandle = null;
+    });
+    expect(screen.queryByTestId("when")).toBeNull();
+    expect(screen.queryByTestId("ended-banner")).toBeNull();
   });
 
   it("the code chip copies the drop's code and says so on the chip and once to a screen reader, no toast", async () => {
@@ -232,5 +272,57 @@ describe("a joined player in the live drop (F95 AC2, AC7)", () => {
       `/drop/live/?code=${dropCode(galaxy)}`,
     );
     expect(screen.queryByTestId("cost")).not.toBeNull();
+    // The board's joined-live panel: See all, and the not-refunded line (review D5, S2).
+    expect(panel().getByRole("link", { name: "See all" })).toHaveAttribute("href", "/drops/");
+    expect(screen.getByTestId("panel-note")).toHaveTextContent(
+      "Entry fees aren't refunded, even if you don't bid.",
+    );
+  });
+
+  it("the clock counts down on the server's time, on the panel and the photo", async () => {
+    await open(galaxy);
+    await run(300);
+    const seconds = () => {
+      const [m, s] = text(screen.getByTestId("live-clock")).split(":").map(Number);
+      return m! * 60 + s!;
+    };
+    const before = seconds();
+    expect(before).toBeGreaterThanOrEqual(50); // 0:52 at the story's 2,200 s, under a second since
+    expect(before).toBeLessThanOrEqual(52);
+    expect(screen.getByTestId("chip")).toHaveTextContent(text(screen.getByTestId("live-clock")));
+    await run(2000);
+    expect(seconds()).toBe(before - 2);
+  });
+
+  it("a silent socket: the clock, the photo's chip and last taps held and dimmed, never live-looking (L2, L4)", async () => {
+    await open(galaxy);
+    await run(300);
+    expect(screen.getByTestId("chip")).not.toHaveAttribute("data-stale");
+    act(() => fake.silence());
+    await run(3500);
+    expect(screen.getByTestId("live-clock")).toHaveAttribute("data-stale");
+    expect(screen.getByTestId("chip")).toHaveAttribute("data-stale");
+    expect(screen.getByTestId("last-taps")).toHaveAttribute("data-stale");
+  });
+});
+
+describe("a live drop not joined (F95 AC6)", () => {
+  it("a guest: LIVE, but no clock on the photo or in the panel, no last taps", async () => {
+    await open(galaxy, () => {}, { guest: true });
+    expect(within(screen.getByTestId("gallery")).getByText("LIVE")).toBeInTheDocument();
+    expect(screen.queryByTestId("chip")).toBeNull();
+    expect(screen.queryByTestId("live-clock")).toBeNull();
+    expect(screen.queryByTestId("last-taps")).toBeNull();
+  });
+
+  it("signed in, not joined: the lobby's clock, no last taps", async () => {
+    serve(fake, galaxy, [story.lobby(3412, 2200)]);
+    await open(galaxy, (mock) => {
+      delete mock.db.myDrops[galaxy];
+    });
+    await run(300);
+    expect(screen.getByTestId("live-clock")).toBeInTheDocument();
+    expect(screen.queryByTestId("last-taps")).toBeNull();
+    expect(screen.queryByTestId("cover")).toBeNull();
   });
 });

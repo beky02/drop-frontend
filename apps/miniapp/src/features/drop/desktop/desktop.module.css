@@ -102,7 +102,7 @@
   height: 440px;
   border-radius: 18px;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, #eaf0f7 70%);
+  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, var(--c-stage) 70%);
 }
 .floor {
   position: absolute;
@@ -177,6 +177,10 @@
 }
 .timer[data-kind="live"] {
   background: var(--c-red);
+}
+/* Held while the socket isn't speaking: never a live-looking clock (TDD §9). */
+.timer[data-stale] {
+  opacity: 0.5;
 }
 .count {
   position: absolute;
@@ -772,7 +776,8 @@
   font-variant-numeric: tabular-nums;
   color: var(--c-red);
 }
-.liveClock[data-stale] {
+.liveClock[data-stale],
+.taps[data-stale] {
   opacity: 0.5;
 }
 .liveRight {
@@ -840,6 +845,10 @@
   gap: 8px;
 }
 .cost {
+  /* A label that wraps (Amharic at 1024 px) pushes nothing: the amounts share the tiles' bottom line (review D7). */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   min-width: 0;
   border-radius: 14px;
   box-shadow: inset 0 0 0 1px var(--c-line);

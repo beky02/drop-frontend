@@ -11,11 +11,11 @@ import { useT } from "@drop/i18n";
 import type { LiveDrop } from "@drop/live";
 import { useNowSelect } from "@drop/ui";
 import { Photo, lineIcon } from "@drop/ui/kit";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { memo, useRef, useState, type KeyboardEvent } from "react";
 import { chipWords } from "../countdown-words";
 import { StopwatchIcon } from "../detail-icons";
 import { photosOf, statusKind, useCountdownText } from "../detail-stage";
-import { useLiveClock } from "./when-box";
+import { useHeldClock } from "../use-held-clock";
 import styles from "./desktop.module.css";
 
 const CloseIcon = /*#__PURE__*/ lineIcon("CloseIcon", <path d="M6 6l12 12M18 6L6 18" />);
@@ -29,7 +29,13 @@ const STATUS_WORD = {
 } as const;
 
 /** The upcoming chip: days and hours, hours and minutes, then the clock, on the shared ticker (rule 4). */
-function StartChip({ startAt, serverOffsetMs }: { startAt: string; serverOffsetMs: number | null }) {
+function StartChip({
+  startAt,
+  serverOffsetMs,
+}: {
+  startAt: string;
+  serverOffsetMs: number | null;
+}) {
   const text = useCountdownText();
   const words = useNowSelect(250, (clientNowMs) =>
     clientNowMs === null
@@ -53,19 +59,29 @@ function StartChip({ startAt, serverOffsetMs }: { startAt: string; serverOffsetM
   );
 }
 
-/** The running chip: the socket's clock, red, only while there is one to show. */
+/**
+ * The running chip: the socket's clock, red, only while there is one to show; held and dimmed while the socket isn't
+ * speaking (never a live-looking clock, TDD §9; review L2).
+ */
 function LiveChip({ live }: { live: LiveDrop }) {
-  const clock = useLiveClock(live);
+  const clock = useHeldClock(live);
   if (clock.ms === null) return null;
   return (
-    <span aria-hidden="true" data-testid="chip" data-kind="live" className={styles.timer}>
+    <span
+      aria-hidden="true"
+      data-testid="chip"
+      data-kind="live"
+      data-stale={clock.stale ? "" : undefined}
+      className={styles.timer}
+    >
       <StopwatchIcon className="size-5" />
       {formatCountdown(clock.ms)}
     </span>
   );
 }
 
-export function Gallery({
+/** Memoised: Detail re-renders each second; the gallery's clocks have their own tickers (review Q4). */
+export const Gallery = memo(function Gallery({
   drop,
   live,
   signedIn,
@@ -77,6 +93,7 @@ export function Gallery({
   const t = useT("dropDetail");
   const more = useT("dropMore");
   const common = useT("common");
+  const home = useT("home");
   const { big, thumbs } = photosOf(drop.product, { medium: false });
   const [shown, setShown] = useState(0);
   const index = shown < big.length ? shown : 0; // a re-read with fewer photos falls back to the first
@@ -124,7 +141,8 @@ export function Gallery({
         {drop.status === "PAUSED" ? null : (
           <span data-kind={kind} className={styles.status}>
             {kind === "live" ? <span aria-hidden="true" className={styles.dot} /> : null}
-            {common(STATUS_WORD[kind])}
+            {/* A cancelled drop says so, as the panel's banner does (review D8). */}
+            {drop.status === "CANCELLED" ? home("cancelled") : common(STATUS_WORD[kind])}
           </span>
         )}
         {kind === "upcoming" ? (
@@ -149,7 +167,13 @@ export function Gallery({
               onClick={() => setShown(i)}
               className={`${styles.thumb} focus-ring`}
             >
-              <Photo src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+              <Photo
+                src={url}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
             </button>
           ))}
         </div>
@@ -209,4 +233,4 @@ export function Gallery({
       ) : null}
     </section>
   );
-}
+});

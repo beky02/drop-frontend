@@ -1,4 +1,10 @@
-import { devices, expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
+import {
+  devices,
+  expect,
+  type APIRequestContext,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { liveStory } from "../packages/live/src/testing/index";
@@ -110,7 +116,13 @@ function boardContent({ state, ids }: { state: State; ids: typeof FIXTURE_IDS })
           valueSantim: 7600000,
           imageSmall: photo("smart-tv-43-small"),
         },
-        { qty: 2, name: "PlayStation 5", note: "Disc edition, 1 TB", valueSantim: 13600000, imageSmall: null },
+        {
+          qty: 2,
+          name: "PlayStation 5",
+          note: "Disc edition, 1 TB",
+          valueSantim: 13600000,
+          imageSmall: null,
+        },
         {
           qty: 4,
           name: "DualSense controller",
@@ -147,11 +159,15 @@ function boardContent({ state, ids }: { state: State; ids: typeof FIXTURE_IDS })
 }
 
 /** The drop each state opens. */
-const dropOf = (state: State) =>
-  state === "live" ? galaxy : state === "ended" ? won : lgTv;
+const dropOf = (state: State) => (state === "live" ? galaxy : state === "ended" ? won : lgTv);
 
 /** The fake live server: the Galaxy's room for a joined player (its feed, three taps, then `you`). */
-async function scriptLive(page: Page, request: APIRequestContext, testInfo: TestInfo, state: State) {
+async function scriptLive(
+  page: Page,
+  request: APIRequestContext,
+  testInfo: TestInfo,
+  state: State,
+) {
   const scope = scopeFor(testInfo);
   await useLiveScope(page, scope);
   const live = fakeLive(request, scope);
@@ -208,7 +224,8 @@ async function reach(
     await expect(page.getByTestId("last-taps").locator("li")).toHaveCount(3);
     await expect(page.getByTestId("cover")).toBeVisible();
   }
-  if (id === lgTv) await expect(page.getByTestId("next").getByRole("article").first()).toBeVisible();
+  if (id === lgTv)
+    await expect(page.getByTestId("next").getByRole("article").first()).toBeVisible();
   await settleImages(page);
 }
 
@@ -232,13 +249,17 @@ for (const locale of LOCALES) {
           expect(Math.round(wrap.width)).toBe(screen.width >= 1280 ? 1200 : screen.width - 96);
           const gallery = await box(page, "[data-testid=gallery]");
           const panel = await box(page, "[data-testid=panel]");
-          expect(Math.round(gallery.width)).toBe(screen.width >= 1280 ? 680 : screen.width - 96 - 40 - 380);
+          expect(Math.round(gallery.width)).toBe(
+            screen.width >= 1280 ? 680 : screen.width - 96 - 40 - 380,
+          );
           expect(Math.round(panel.x - (gallery.x + gallery.width))).toBe(40);
           expect(Math.round(panel.width)).toBeGreaterThanOrEqual(380);
           // One h1, the panel's name; the breadcrumb's way back to Drops.
           await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
           await expect(
-            page.locator("[data-desktop-detail]").getByRole("link", { name: copy.common.navDrops, exact: true }),
+            page
+              .locator("[data-desktop-detail]")
+              .getByRole("link", { name: copy.common.navDrops, exact: true }),
           ).toHaveAttribute("href", "/drops/");
           // The phone body isn't drawn (no floating bar).
           await expect(page.locator("[data-sticky-action-bar]")).toHaveCount(0);
@@ -258,12 +279,15 @@ for (const locale of LOCALES) {
               `${copy.drops.freeLookT} ${copy.drops.freeLookB}`,
             );
           }
+          // See all only while the drop runs, Share alone before it (spec §6.9, review S2).
+          await expect(
+            page.getByTestId("panel").getByRole("link", { name: copy.dropMore.seeAll }),
+          ).toHaveCount(state === "live" ? 1 : 0);
           if (state === "live") {
             await expect(page.locator("[data-testid=chip][data-kind=live]")).toBeVisible();
-            await expect(page.getByRole("link", { name: new RegExp(copy.home.backLive) })).toHaveAttribute(
-              "href",
-              `/drop/live/?code=${codeOf(galaxy)}`,
-            );
+            await expect(
+              page.getByRole("link", { name: new RegExp(copy.home.backLive) }),
+            ).toHaveAttribute("href", `/drop/live/?code=${codeOf(galaxy)}`);
           }
           // Coming up next: 4 across from 1200 px, 3 below (the fourth tile hidden there).
           if (dropOf(state) === lgTv) {
@@ -303,7 +327,21 @@ for (const locale of LOCALES) {
         }
         if (state === "ended") {
           await expect(page.getByRole("link", { name: copy.dropDetail.seeResult })).toBeVisible();
+          // The fixture's winner (D1, Selam_42), by handle only (review Q7).
+          await expect(page.getByTestId("ended-banner")).toContainText(
+            copy.drops.wonBy.replace("{handle}", "Selam_42"),
+          );
+          await expect(page.getByTestId("when")).toHaveCount(0);
         }
+        if (state === "cancelled") {
+          await expect(page.locator("[data-testid=gallery] [data-kind=ended]")).toHaveText(
+            copy.home.cancelled,
+          );
+        }
+        // See all only while a drop runs; before it Share alone (spec §6.9, review S2).
+        await expect(
+          page.getByTestId("panel").getByRole("link", { name: copy.dropMore.seeAll }),
+        ).toHaveCount(0);
         await checkScreen(page, testInfo, {
           name: `desktop-detail-${state}-1440`,
           locale,
@@ -357,6 +395,9 @@ test.describe("The drop page on desktop: the panel, menus and the join (F95, en,
     const end = (await panel.boundingBox())!;
     const nextTop = (await next.boundingBox())!.y;
     expect(end.y + end.height).toBeLessThanOrEqual(nextTop);
+    // …having travelled down with its row: its foot on the columns' foot (a panel that never stuck stays at the top).
+    const row = (await panel.locator("..").boundingBox())!;
+    expect(Math.abs(end.y + end.height - (row.y + row.height))).toBeLessThanOrEqual(2);
   });
 
   test("a guest's Join · ETB 10 opens sign-in, then this drop's join (AC4)", async ({
@@ -382,7 +423,9 @@ test.describe("The drop page on desktop: the panel, menus and the join (F95, en,
     await reach(page, request, testInfo, "en", "upcoming");
     const panel = page.getByTestId("panel");
     // The code chip.
-    await panel.getByRole("button", { name: new RegExp(`${copy.dropDetail.code} ${codeOf(lgTv)}`) }).click();
+    await panel
+      .getByRole("button", { name: new RegExp(`${copy.dropDetail.code} ${codeOf(lgTv)}`) })
+      .click();
     await expect(panel.getByText(copy.dropDetail.codeCopied).first()).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(codeOf(lgTv));
     // The share menu: four items, ↓ moves, Esc closes and gives focus back.
@@ -402,10 +445,15 @@ test.describe("The drop page on desktop: the panel, menus and the join (F95, en,
       "href",
       /^https:\/\/t\.me\/share\/url\?url=/,
     );
+    // The open menu on screen (review D1).
+    await checkScreen(page, testInfo, {
+      name: "desktop-detail-share-1440",
+      locale: "en",
+      screen: WIDE,
+    });
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(share).toBeFocused();
-    await checkScreen(page, testInfo, { name: "desktop-detail-share-1440", locale: "en", screen: WIDE });
     // The viewer: the photo opens it, → steps, Esc closes, focus back on the photo.
     const opener = page.getByRole("button", { name: "View photo 1 full screen" });
     await opener.click();
@@ -413,7 +461,11 @@ test.describe("The drop page on desktop: the panel, menus and the join (F95, en,
     await expect(viewer).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await expect(viewer.getByRole("status")).toHaveText("Photo 2");
-    await checkScreen(page, testInfo, { name: "desktop-detail-viewer-1440", locale: "en", screen: WIDE });
+    await checkScreen(page, testInfo, {
+      name: "desktop-detail-viewer-1440",
+      locale: "en",
+      screen: WIDE,
+    });
     await page.keyboard.press("Escape");
     await expect(viewer).toBeHidden();
     await expect(page.getByRole("button", { name: "View photo 2 full screen" })).toBeFocused();
@@ -426,7 +478,18 @@ test.describe("The drop page on desktop: the panel, menus and the join (F95, en,
     await reach(page, request, testInfo, "en", "guest");
     const body = page.locator("[data-desktop-detail]");
     await expect(body.getByText(/Remind me|Condition|Warranty|Delivery/)).toHaveCount(0);
-    await expect(page.getByTestId("when").locator("img, [data-avatar]")).toHaveCount(0);
+    await expect(page.getByTestId("when").locator("img, [role=img]")).toHaveCount(0);
+    await expect(page.getByTestId("live-clock")).toHaveCount(0);
+    await expect(page.getByTestId("last-taps")).toHaveCount(0);
+    // A live drop for the guest (review S1): LIVE, but no clock on the photo or in the panel, no last taps.
+    await page.goto(`/drop/?code=${codeOf(galaxy)}`);
+    // reach()'s hold is an init script: this page load has its own, opened at once (the fixtures as they are).
+    await page.waitForFunction(() => window.__e2eHold !== undefined);
+    await page.evaluate(() => window.__e2eHold!.release());
+    const panel = page.getByTestId("panel");
+    await expect(panel.getByRole("heading", { level: 1 })).toHaveText(/Galaxy/);
+    await expect(page.locator("[data-testid=gallery] [data-kind=live]")).toHaveCount(1); // the status chip alone
+    await expect(page.locator("[data-testid=chip]")).toHaveCount(0);
     await expect(page.getByTestId("live-clock")).toHaveCount(0);
     await expect(page.getByTestId("last-taps")).toHaveCount(0);
   });
@@ -471,6 +534,7 @@ test.describe("The drop page on desktop: the panel, menus and the join (F95, en,
     await live.reply(lgTv, [story.lobby(0, 1)]);
     await live.push(story.started());
     await expect(page.locator("[data-testid=gallery] [data-kind=live]").first()).toBeVisible();
+    await expect(page.locator("[data-testid=chip][data-kind=live]")).toBeVisible(); // the clock chip too (S7)
     await expect(panel.getByRole("button", { name: /^Join live · ETB 10/ })).toBeVisible();
     await expect(page.getByTestId("live-clock")).toHaveText(/^\d+:\d\d$/, { timeout: 10_000 });
     expect(page.url()).toBe(url);
@@ -518,7 +582,10 @@ test.describe("The join pop-up in Amharic (F95 AC8)", () => {
 
   test("desktop-join-1440-am", async ({ page, request }, testInfo) => {
     await reach(page, request, testInfo, "am", "upcoming");
-    await page.getByTestId("panel").getByRole("button", { name: /ETB 10/ }).click();
+    await page
+      .getByTestId("panel")
+      .getByRole("button", { name: /ETB 10/ })
+      .click();
     const sheet = page.getByRole("dialog");
     await expect(sheet).toBeVisible();
     const card = (await sheet.locator("> div").last().boundingBox())!;
@@ -539,5 +606,6 @@ test.describe("The join sheet at 360 stays a bottom sheet (F95 AC8)", () => {
     const card = (await sheet.locator("> div").last().boundingBox())!;
     expect(Math.round(card.y + card.height)).toBe(800);
     expect(Math.round(card.width)).toBe(360);
+    await checkScreen(page, testInfo, { name: "desktop-join-sheet-360", locale: "en" });
   });
 });

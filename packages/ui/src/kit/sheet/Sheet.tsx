@@ -199,7 +199,10 @@ export function Sheet({
         >
           <div
             aria-hidden="true"
-            className={cx("mx-auto h-1 w-10 rounded-pill bg-handle", modal ? "lg:hidden" : undefined)}
+            className={cx(
+              "mx-auto h-1 w-10 rounded-pill bg-handle",
+              modal ? "lg:hidden" : undefined,
+            )}
           />
           <div className="mt-s-6 flex items-center gap-s-5">
             {thumbnail ? (
