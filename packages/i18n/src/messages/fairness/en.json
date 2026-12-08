@@ -19,5 +19,35 @@
   "bids": "{count, plural, one {# bid} other {# bids}}",
   "noBids": "Nobody bid in this drop.",
   "showMore": "Show more",
-  "moreFailed": "We couldn't load more of the log."
+  "moreFailed": "We couldn't load more of the log.",
+  "desk": {
+    "intro": "DROP only works if you can trust it. These are the rules we hold ourselves to.",
+    "rules": {
+      "0": {
+        "k": "Every bid is public",
+        "v": "After a drop, anyone can open the bid log and see every bid, who made it and when."
+      },
+      "1": {
+        "k": "DROP never bids",
+        "v": "No staff, no bots, no fake players in real drops."
+      },
+      "2": {
+        "k": "One clock, on our server",
+        "v": "Everyone sees the same clock. A bid counts only when our server receives it before 0:00."
+      },
+      "3": {
+        "k": "A cap on what you spend",
+        "v": "{maxBids, plural, one {# bid} other {# bids}} at most per drop, so {max} is the most a drop can cost you."
+      },
+      "4": {
+        "k": "Limits you control",
+        "v": "Set a daily spend limit or take a break from your account."
+      },
+      "5": {
+        "k": "Cancelled drop?",
+        "v": "Everyone gets every birr back to their DROP wallet."
+      }
+    },
+    "logCta": "See a real bid log"
+  }
 }

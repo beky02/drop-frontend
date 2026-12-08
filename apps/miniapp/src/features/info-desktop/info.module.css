@@ -1,0 +1,525 @@
+/*
+ * The help pages on desktop (F99: the owner's boards "Desktop · How it works", "· Fairness", "· Help & support", 1440
+ * px, from 1024 px). Loaded with the desktop chunks only, so the stylesheet every route loads gets none of it (the 300 kB
+ * gate). Colours, radii and shadows are the tokens (tokens.css); sizes the board's. Weight 800 only for the headlines
+ * (design-spec §2.3, as F94–F97's desktop titles).
+ */
+
+.page {
+  padding: 40px 0 72px;
+  background: var(--c-paper);
+  color: var(--c-text);
+}
+
+/* At most 1,200 px, centred; from 1024 to 1279 px, 48 px each side (F94's wrap). The menu, 48 px, then the article. */
+.wrap {
+  width: calc(100% - 96px);
+  max-width: 1200px;
+  margin-inline: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 48px;
+}
+@media (width >= 80rem) {
+  .wrap {
+    width: 1200px;
+  }
+}
+
+/* ——— The side menu: 260 px inside 10 px of padding, sticky under the 76 px top bar; its row ends before the footer ——— */
+
+.menu {
+  flex: none;
+  box-sizing: border-box;
+  width: 280px;
+  position: sticky;
+  top: 100px;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+/* The board's 46 px rows, 48 px here (the touch target, rule 10). */
+.menuLink {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--r-box);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.menuLink[aria-current="page"] {
+  background: var(--c-indigo);
+  color: var(--c-white);
+  font-weight: 700;
+}
+
+.article {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 820px;
+}
+
+.title {
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+.intro {
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--c-text-2);
+}
+
+/* ——— Cards: two across, 16 px apart ——— */
+
+.grid {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.card {
+  padding: 22px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+
+/* How it works: the step cards */
+.stepNo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background: var(--c-mint);
+  color: var(--c-indigo);
+  font-size: 16px;
+  font-weight: 700;
+}
+.stepTitle {
+  display: block;
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.stepBody {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--c-text-2);
+}
+/* The phone's chips and phase row, when the board's line can't be said (plan D4). */
+.chips {
+  margin-top: 12px;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.chip {
+  padding: 2px 0;
+  border-radius: var(--r-sm);
+  background: var(--c-line-soft);
+  text-align: center;
+}
+.phases {
+  margin-top: 12px;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.phaseBar {
+  display: block;
+  height: 6px;
+  margin-bottom: 4px;
+  border-radius: var(--r-pill);
+  background: var(--c-line-strong);
+}
+.phaseBar[data-red] {
+  background: var(--c-red);
+}
+
+/* How it works: the cost chart */
+.chartCard {
+  margin-top: 24px;
+  padding: 28px;
+}
+.h2 {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.sub {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--c-text-2);
+}
+/* 200 px: the value, 6 px, the bar (150 px at most), 6 px, the label. */
+.bars {
+  margin-top: 22px;
+  height: 200px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.bar {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.barValue {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.barValue[data-entry] {
+  color: var(--c-text-3);
+}
+.barValue[data-last] {
+  color: var(--c-green-text);
+}
+.barShape {
+  display: block;
+  width: 100%;
+}
+.barRect {
+  fill: var(--c-line-strong);
+}
+.barRect[data-last] {
+  fill: var(--c-mint);
+}
+.barLabel {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+.legend {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-3);
+}
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c-line-strong);
+}
+.swatch[data-last] {
+  background: var(--c-mint);
+}
+/* Under 1280 px the bars are narrower: closer together. */
+@media (width < 80rem) {
+  .bars {
+    gap: 6px;
+  }
+}
+
+/* How it works: "Try it free first" */
+.practice {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 28px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-mint-soft);
+  box-shadow: var(--ring-soft);
+}
+.practiceText {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--c-text-2);
+}
+.practiceTitle {
+  display: block;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+/* The soft and the white buttons: 52 px, the board's */
+.softButton,
+.whiteButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 22px;
+  border-radius: var(--r-card);
+  background: var(--c-white);
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: box-shadow var(--m-fast) var(--m-ease);
+}
+.softButton {
+  color: var(--c-link);
+  box-shadow: var(--ring-soft);
+}
+.whiteButton {
+  color: var(--c-text);
+  box-shadow: inset 0 0 0 1.5px var(--c-line);
+}
+.softButton:hover {
+  box-shadow: inset 0 0 0 1.5px var(--c-link);
+}
+.whiteButton:hover {
+  box-shadow: inset 0 0 0 1.5px var(--c-text);
+}
+
+/* ——— Fairness: the rule cards, the bid log link ——— */
+
+.rule {
+  display: flex;
+  gap: 14px;
+}
+.ruleIcon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-pill);
+  background: var(--c-mint-soft);
+  color: var(--c-link);
+}
+.ruleTitle {
+  display: block;
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 700;
+}
+.ruleBody {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--c-text-2);
+}
+/* Drawn as text 20 px under the cards, a 48 px target around it. */
+.logLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-link);
+}
+
+/* ——— Help: the questions, the Telegram card ——— */
+
+.report {
+  margin-top: 28px;
+}
+.faq {
+  margin-top: 28px;
+  overflow: hidden;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.report + .faq {
+  margin-top: 16px;
+}
+.faqItem {
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+}
+.faqItem:last-child {
+  box-shadow: none;
+}
+.question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 20px 24px;
+  text-align: left;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.sign {
+  flex: none;
+  font-size: 22px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+.answer {
+  padding: 0 24px 20px;
+  margin-top: -12px;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--c-text-2);
+}
+.answerLine {
+  display: block;
+}
+.answerAction {
+  margin-top: 12px;
+}
+.skeletonLine {
+  display: block;
+  height: 16px;
+  border-radius: var(--r-xs);
+  background: var(--c-line-soft);
+}
+.telegram {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 28px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-telegram-soft);
+}
+.telegramMark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-pill);
+  background: var(--c-telegram);
+}
+.telegramText {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--c-text-2);
+}
+.telegramTitle {
+  display: block;
+  font-size: 19px;
+  line-height: 25px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+/* ——— Loading: the article's shape; a failed read: the phone's G-state under the intro ——— */
+
+.state {
+  margin-top: 28px;
+}
+
+.skeleton {
+  min-height: 170px;
+  background: var(--c-white);
+}
+.skeletonChart {
+  margin-top: 24px;
+  height: 340px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton,
+  .skeletonLine {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ——— Amharic: at least 13 px at line-height 1.5 (rule 8); the board's sizes are the English ones ——— */
+
+.title:lang(am) {
+  line-height: 60px;
+  letter-spacing: 0;
+}
+.h2:lang(am) {
+  line-height: 36px;
+  letter-spacing: 0;
+}
+.barLabel:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
+}
+.menuLink:lang(am),
+.barValue:lang(am),
+.legend:lang(am) {
+  line-height: 20px;
+}
+.stepBody:lang(am),
+.ruleBody:lang(am),
+.answer:lang(am),
+.practiceText:lang(am),
+.telegramText:lang(am) {
+  line-height: 24px;
+}
+.stepTitle:lang(am),
+.ruleTitle:lang(am),
+.question:lang(am) {
+  line-height: 27px;
+}
+.practiceTitle:lang(am),
+.telegramTitle:lang(am) {
+  line-height: 30px;
+}
+
+/* ——— Hover (scope 5): text links underline, controls take the pointer; the boards lift no card here ——— */
+
+.menuLink:not([aria-current="page"]):hover,
+.logLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.menuLink,
+.logLink {
+  cursor: pointer;
+}

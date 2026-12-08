@@ -1,5 +1,5 @@
 // F94 scope 2 (plan D1, D19): the one list of desktop pages — Home (F97: everyone's, with the signed-in board), `/drops`
-// and `/drop` (F95), nothing else; and a failed desktop chunk turning the chrome off for the visit.
+// and `/drop` (F95), the help pages (F99), nothing else; and a failed desktop chunk turning the chrome off for the visit.
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -17,8 +17,24 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: Home (F97), /drops and the drop page (F95), each for everyone", () => {
-    expect(DESKTOP_PAGES).toEqual({ "/": "everyone", "/drops": "everyone", "/drop": "everyone" });
+  it("is one list: Home (F97), /drops, the drop page (F95) and the three help pages (F99), each for everyone", () => {
+    expect(DESKTOP_PAGES).toEqual({
+      "/": "everyone",
+      "/drops": "everyone",
+      "/drop": "everyone",
+      "/how-it-works": "everyone",
+      "/fairness": "everyone",
+      "/help": "everyone",
+    });
+  });
+
+  it("the help pages for everyone (F99), with or without the slash", () => {
+    for (const path of ["/how-it-works/", "/fairness", "/help/"]) {
+      expect(hasDesktopChrome(path, guest)).toBe(true);
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
+    expect(hasDesktopChrome("/settings/help/", signedIn)).toBe(false);
   });
 
   it("/drop for everyone (F95), but none of its sub-pages (the room, the waiting room, You're in, the result)", () => {
@@ -47,7 +63,7 @@ describe("the desktop pages (F94 scope 2)", () => {
   });
 
   it("every other page keeps the phone column", () => {
-    for (const path of ["/winners/", "/me/", "/me/drops/", "/drop/live/", "/fairness/"]) {
+    for (const path of ["/winners/", "/me/", "/me/drops/", "/drop/live/", "/practice/"]) {
       expect(hasDesktopChrome(path, guest)).toBe(false);
       expect(hasDesktopChrome(path, signedIn)).toBe(false);
     }
