@@ -13,7 +13,14 @@ import { useDateLine, useFormatEtb, useLocale, useT } from "@drop/i18n";
 import { serverNowMs } from "@drop/core-ts";
 import { noBreak, useNow } from "@drop/ui";
 import { Photo, TrophyIcon, safePhoto } from "@drop/ui/kit";
-import { createContext, memo, useContext, type CSSProperties, type ReactNode } from "react";
+import {
+  createContext,
+  memo,
+  useContext,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { dropHref } from "../../../lib/links";
 import { ShellLink } from "../../../shell/shell-link";
 import { detailHref } from "../../drops/drop-card-action";
@@ -295,6 +302,18 @@ function useStageSrc(): (
 }
 
 /**
+ * On desktop the stage is scaled (1.65×), so a photo smaller than its box on screen would be stretched: once it has
+ * loaded, its box is capped at its natural size over the scale, centred (the spec's photo sizes, settled 8 Dec: "never
+ * stretch a smaller one"). A 1,080 px catalogue photo is never capped.
+ */
+function naturalCap({ width, height }: { width: number; height: number }): CSSProperties {
+  return {
+    maxWidth: `calc(${width}px / var(--stage-scale, 1.65))`,
+    maxHeight: `calc(${height}px / var(--stage-scale, 1.65))`,
+  };
+}
+
+/**
  * The product's own picture, floating 6 px with motion on; `tilt` turns it 6° on an element inside, so the float never
  * undoes it. An unsafe or missing picture: none, never another drop's.
  */
@@ -311,8 +330,14 @@ function Picture({
   wide?: boolean;
 }) {
   const ref = useLoop<HTMLSpanElement>("float", motion);
+  const desktop = useContext(DesktopSlides);
+  // The loaded photo's natural size, for its `src` (a new photo waits for its own).
+  const [natural, setNatural] = useState<{ src: string; width: number; height: number } | null>(
+    null,
+  );
   const photo = src ? safePhoto(src) : null;
   if (!photo) return null;
+  const capped = desktop && natural?.src === photo ? naturalCap(natural) : undefined;
   return (
     <span
       ref={ref}
@@ -320,7 +345,10 @@ function Picture({
       className="absolute"
       style={wide ? AT.widePicture : AT.picture}
     >
-      <span className="block size-full" style={tilt ? AT.tilt : undefined}>
+      <span
+        className={desktop ? "flex size-full items-center justify-center" : "block size-full"}
+        style={tilt ? AT.tilt : undefined}
+      >
         <Photo
           src={photo}
           alt=""
@@ -328,6 +356,17 @@ function Picture({
           decoding="async"
           referrerPolicy="no-referrer"
           className="size-full object-contain"
+          onLoad={
+            desktop
+              ? ({ currentTarget }) =>
+                  setNatural({
+                    src: photo,
+                    width: currentTarget.naturalWidth,
+                    height: currentTarget.naturalHeight,
+                  })
+              : undefined
+          }
+          style={capped}
         />
       </span>
     </span>

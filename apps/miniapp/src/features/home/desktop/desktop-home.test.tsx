@@ -238,7 +238,17 @@ describe("the desktop Home's sections (F93 AC1, AC7, plan D9)", () => {
     const joins = within(document.querySelector("main")!)
       .getAllByRole("link")
       .filter((link) => link.textContent?.startsWith("Join"));
-    expect(joins.length).toBe(4);
+    // Each card's own price (the Galaxy live, the LG TV and the two kits at ETB 10), the phone's `useAction`.
+    expect(joins.map((join) => join.textContent!.replaceAll("\u00a0", " "))).toEqual([
+      "Join live · ETB 10",
+      "Join · ETB 10",
+      "Join · ETB 10",
+      "Join · ETB 10",
+    ]);
+    // The kits' same-rules line from /config's defaultDrop.
+    expect(region("Start a business").textContent!.replaceAll("\u00a0", " ")).toContain(
+      "Same rules: ETB 10 to join, max ETB 168.",
+    );
     for (const join of joins) {
       expect(join).toHaveClass("bg-mint-soft");
       expect(join.getAttribute("href")).toMatch(/^\/\?sheet=signin/);

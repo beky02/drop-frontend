@@ -186,6 +186,28 @@ describe("the desktop hero's motion (F93 AC3)", () => {
   });
 });
 
+describe("the stage's photo on desktop (the spec's photo sizes, 8 Dec)", () => {
+  const photo = () => track().querySelector<HTMLImageElement>('[data-slide="live"] img')!;
+  const load = (width: number, height: number) => {
+    Object.defineProperty(photo(), "naturalWidth", { configurable: true, value: width });
+    Object.defineProperty(photo(), "naturalHeight", { configurable: true, value: height });
+    fireEvent.load(photo());
+  };
+
+  it("the catalogue's `image` (not the cards' 720 px one), never stretched: capped at its natural size over the stage's scale", () => {
+    const live = drop({ status: "LIVE" });
+    live.product.imageMedium = "https://cdn.drop.test/x-medium.svg";
+    mount([{ kind: "live", drop: live }]);
+    expect(photo().getAttribute("src")).toBe("https://cdn.drop.test/x.svg");
+    expect(photo().style.maxWidth).toBe("");
+    load(200, 160);
+    expect(photo().style.maxWidth).toBe("calc(200px / var(--stage-scale, 1.65))");
+    expect(photo().style.maxHeight).toBe("calc(160px / var(--stage-scale, 1.65))");
+    // Centred in its box.
+    expect(photo().parentElement!.className).toContain("justify-center");
+  });
+});
+
 describe("the Sign up block (F93 AC3)", () => {
   it("under the slides, outside the moving track: Sign up free to sign-in, How it works, Free practice, the ticks", () => {
     mount([{ kind: "poster", drop: drop({ status: "LIVE" }) }, ...posters(2)]);
