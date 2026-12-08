@@ -1,7 +1,7 @@
 ---
 id: F94
 title: "All drops on desktop (the owner, 8 Dec 2026): sidebar + main column at 1024 px and wider, and the signed-in desktop top bar"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F93] # merged 335942df
 frames: ["Desktop · All drops · guest", "Desktop · All drops"]

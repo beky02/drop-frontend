@@ -302,7 +302,7 @@ for (const locale of LOCALES) {
     }, testInfo) => {
       await reach(page, request, testInfo, locale, "notjoined");
       const live = page.getByRole("region", { name: copy.drops.liveNow });
-      const join = (await live.getByRole("button", { name: /ETB 10/ }).textContent())!;
+      const join = (await live.getByRole("link", { name: /ETB 10/ }).textContent())!;
       expect(await strong(page)).toEqual([join.replace(/\u00a0/g, " ")]);
     });
 
