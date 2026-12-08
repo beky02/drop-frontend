@@ -12,7 +12,7 @@ import { writeJson } from "../state/storage";
 import { useToasts } from "../state/toasts";
 import { refuseNextRefresh } from "../test/app";
 import { holdRequests, openScreen } from "../test/screen";
-import { AppShell, tabFor } from "./app-shell";
+import { AppShell, COLUMN, DESKTOP_GUEST, tabFor } from "./app-shell";
 
 // The path, as a tiny store: `go()` moves to another route in the same render, as a client-side navigation does.
 const where = vi.hoisted(() => {
@@ -379,6 +379,40 @@ describe("AppShell (F24b)", () => {
     expect(within(nav()[0]!).getByRole("link", { name: "Me" })).toHaveAttribute("href", "/me/");
     expect(screen.getByText("the page").parentElement!.className).toContain(BOTTOM_NAV_SPACE);
     expect(removed).toHaveLength(0);
+  });
+
+  describe("the 480 px column from 600 px (F93 plan D14)", () => {
+    const column = () => screen.getByText("the page").closest("[data-shell-page]")!.parentElement!;
+
+    it.each(["/", "/drops/", "/me/", "/drop/?id=x", "/fairness/"])(
+      "%s: the phone layout in the column, signed in; a tab route on paper, the others on white",
+      async (path) => {
+        await open(path);
+        await screen.findByText("the page");
+        for (const name of COLUMN.split(" ")) expect(column()).toHaveClass(name);
+        for (const name of DESKTOP_GUEST.split(" ")) expect(column()).not.toHaveClass(name);
+        expect(column()).toHaveClass(tabFor(path) ? "bg-paper" : "frame:bg-white");
+        for (const box of document.querySelectorAll("[data-shell=nav]"))
+          expect(box).not.toHaveClass("lg:hidden");
+      },
+    );
+
+    it("a settled guest on Home: no column and no BottomNav from 1024 px (the desktop page), the nav kept in the page", async () => {
+      await open("/", { bridge: createTelebirrBridge(undefined) });
+      await screen.findByText("the page");
+      await waitFor(() => expect(column()).toHaveClass(...DESKTOP_GUEST.split(" ")));
+      expect(column()).toHaveClass(...COLUMN.split(" ")); // below 1024 px it is still the column
+      expect(nav()).toHaveLength(1);
+      expect(document.querySelector("[data-shell=nav]")).toHaveClass("lg:hidden");
+      expect(screen.getByText("the page").parentElement).toHaveClass(BOTTOM_NAV_SPACE, "lg:pb-0");
+    });
+
+    it("a guest on another tab keeps the column and the nav at every width", async () => {
+      await open("/winners/", { bridge: createTelebirrBridge(undefined) });
+      await screen.findByText("the page");
+      expect(column()).not.toHaveClass("lg:max-w-none");
+      expect(document.querySelector("[data-shell=nav]")).not.toHaveClass("lg:hidden");
+    });
   });
 
   it("from the first paint (F84, review Q1): the BottomNav on Home while the session is still starting, the same one once it settles", async () => {

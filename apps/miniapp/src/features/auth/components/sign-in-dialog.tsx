@@ -11,6 +11,15 @@ const tabbables = (root: HTMLElement) =>
   );
 
 /**
+ * From 1024 px (the owner's desktop handover, F93 AC5): a modal centred on the screen, 480 px wide, rounded all round,
+ * with no grabber; it rises 8 px and fades in rather than sliding up from the bottom. The same dialog, steps and rules.
+ * Below 1024 px, the bottom sheet (420 px from 600 px, in the phone column).
+ */
+export const MODAL = "lg:top-0 lg:my-auto lg:h-fit lg:max-w-[480px]";
+export const MODAL_PANEL =
+  "lg:rounded-sheet lg:pb-s-8 lg:motion-safe:transition-[translate,opacity] lg:motion-safe:starting:translate-y-2 lg:motion-safe:starting:opacity-0";
+
+/**
  * The sign-in sheet's bottom sheet (F79, D12): the kit `Sheet`'s behaviour with V3's own top (the DROP row over the
  * heading), which the kit's header can't draw. A native `<dialog>` opened with `showModal()` while mounted, so the page
  * behind is inert and dimmed and the sheet sits in the top layer; focus starts on its heading (`labelledBy`) and goes
@@ -108,10 +117,12 @@ export function SignInDialog({
       onClick={(event) => {
         if (event.target === event.currentTarget) latest.current();
       }}
-      className="fixed inset-x-0 top-auto bottom-0 mx-auto my-0 max-h-[94dvh] w-full max-w-[420px] overflow-y-auto border-0 bg-transparent p-0 text-text backdrop:bg-overlay"
+      className={`fixed inset-x-0 top-auto bottom-0 mx-auto my-0 max-h-[94dvh] w-full max-w-[420px] overflow-y-auto border-0 bg-transparent p-0 text-text backdrop:bg-overlay ${MODAL}`}
     >
-      <div className="rounded-t-sheet bg-white px-page-x-auth pt-s-4 pb-[max(var(--s-8),env(safe-area-inset-bottom))] shadow-sheet duration-base ease-standard motion-safe:transition-transform motion-safe:starting:translate-y-full">
-        <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-pill bg-handle" />
+      <div
+        className={`rounded-t-sheet bg-white px-page-x-auth pt-s-4 pb-[max(var(--s-8),env(safe-area-inset-bottom))] shadow-sheet duration-base ease-standard motion-safe:transition-transform motion-safe:starting:translate-y-full ${MODAL_PANEL}`}
+      >
+        <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-pill bg-handle lg:hidden" />
         {children}
       </div>
     </dialog>

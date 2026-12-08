@@ -204,6 +204,11 @@
   --spacing-chip-h: var(--chip-h);
   --spacing-pill-h: var(--pill-h);
 
+  /* Breakpoints (F93, the owner's desktop handover, 8 Dec 2026): from `frame` (600 px) every page is the phone layout in a
+     480 px column; from Tailwind's own `lg` (64rem, 1024 px) the pages with a desktop design take it (the guest Home).
+     Tailwind's other defaults stay unused. */
+  --breakpoint-frame: 37.5rem;
+
   /* Motion: 0 ms under reduced motion (tokens.css). */
   --transition-duration-fast: var(--m-fast);
   --transition-duration-base: var(--m-base);
