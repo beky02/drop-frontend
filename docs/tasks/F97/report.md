@@ -17,6 +17,18 @@
 - **Not done:** Get started and Your drops on desktop (D10), the voted vote card's screen, F94 D1's LiveBar wrap.
 - **Copy:** one new key, `home.nuOpenRoom`, en and am copied from the board; everything else reuses the phone Home's.
 
+## What changed
+- The signed-in Home at ≥ 1024 px, as the owner's board: greeting, one wide Next up card (outbid, leading, claim,
+  waiting, join, none), Starting soon three across, two kits + the signed-in vote card, winners, footer. Its own lazy
+  chunk; a failure falls back to the phone signed-in Home and turns the chrome off for the visit.
+- "Bid back · ETB N" and "Open the live room" are links to the live room: no bid and no sheet from Home (rule 7, O38).
+- Shell: Home has the desktop chrome for everyone; the phone header hides at `lg` there, and the bar's hairline shows
+  signed in.
+- Shared code: the phone Next up's step logic is exported (`useLiveStep` etc.) and `NextUp` takes a `Card`; the greeting
+  is `useGreeting`; every desktop card button is soft; a guest's live card follows nothing (F93 L4); the kit card's
+  desktop prize (F93 D3).
+- One new key, `home.nuOpenRoom` (en, am from the board).
+
 ## Self-review
 - Server is right: outbid/leading, bids left and spent come from the live room's `you`/snapshot via `useLiveStep`; Home
   sends no write (unit test asserts no non-GET request; e2e asserts no `/bids` write after both clicks).
@@ -31,7 +43,11 @@
 - Copy: all via `packages/i18n`, am + en; Amharic sizes pass `checkScreen()` (≥ 13 px, line-height ≥ 1.5).
 - Screens: every state in en and am (table below). Docs: plan Files and AC → tests match the code.
 
-## Automated gate (lean, before review)
+## Automated gate
+Final: `pnpm verify` at `43e2564c` exit 0 — check, build, size (`/drops` 294.38, `/` 293.14, `/drop/live` 290.56,
+`/drop` 290.56; all < 300), Playwright live 106 passed, static 1,246 passed (11.0 min), lowend 2 passed. No flakes.
+
+Lean, before review:
 | Check | Result |
 |---|---|
 | `pnpm check` | PASS |
@@ -49,7 +65,7 @@
 | 4 Guest desktop Home unchanged | PASS | `e2e/desktop-home.spec.ts` untouched, passing; `desktop-home.test.tsx`'s guest tests untouched (one signed-in test renamed, one L4 test added). The kit card's players/date now wrap rather than run past the card at 1024 (Screens) |
 | 5 No bell on unjoined drops; joined ✓ and waiting-room button | PASS | unit "no bell; a joined drop's ✓ …"; e2e "AC5: no bell; … Bid back the one mint button in view" |
 | 6 Every route under 300 kB | PASS | `pnpm size`: largest `/drops` 294.38, `/` 293.15 |
-| 7 `pnpm verify` green | _pending (after the review fixes)_ | |
+| 7 `pnpm verify` green | PASS | `pnpm verify` at `43e2564c` (main merged in, already up to date): exit 0; live 106, static 1,246, lowend 2 passed |
 
 ## Tests proven
 Each test was green, then went red when the behaviour it guards was broken once, then green again after the code was
@@ -106,7 +122,7 @@ rest MINOR. Fixed in the review-fix commit after `d80a0478`; not re-reviewed.
 | Id | Reviewer | Severity | Summary | Decision |
 |---|---|---|---|---|
 | D1 | design-match | MAJOR | Next up's clock red while outbid in HOT (the board), against design-spec §2.5 (red in FINAL and LAST only) and the phone | Fixed: digits red in FINAL/LAST only (`data-final`); title stays red as the board (§2.5 covers the clock). Plan D11 updated. Tests proven both ways |
-| D2 | design-match | MINOR | Amharic Bid back wraps at 1024 (side column 220 px) | Fixed: `.nuSide` 240 px under 75rem |
+| D2 | design-match | MINOR | Amharic Bid back wraps at 1024 (side column 220 px) | Not fixed: `.nuSide` widened to 240 px under 75rem, but the final verify's 1024 am screen still wraps ("መልሰው ይጫረቱ ·" / "ETB 10"; the price stays on the button). Follow-up: 260 px, or a smaller label at 1024 |
 | D3 | design-match | MINOR | "Open the live room" ~33 px under the button (gap + 48 px target) | Fixed: `.nuSide` gap 0 (~24 px; board 19) |
 | M1 | money (and a11y note) | MINOR | `DesktopPrize` drops the space ("ETB230,000") and has no test | Fixed: the space kept; the kits test asserts "ETB 150,000" (proven) |
 | Q5 | quality | MINOR | `queryByRole("banner")` can't fail in a test without the shell | Fixed: line removed (the shell test owns it) |
@@ -146,6 +162,23 @@ From the board, each with its source:
 
 ## Contract requests
 None.
+
+## Follow-ups
+- Q1 / L3: share `JoinLiveCard`'s end/skip and pause rules, the claim/waiting hrefs and the keyed switch with the
+  phone card (`useJoinLiveStep`, `claimHref`, `waitingHref` from next-up-card.tsx).
+- Q2: the greeting's hold only while `/me` is pending (a failed `/me` leaves a 120 px band).
+- Q3: drop the unused `"guests"` branch in `shell/desktop-pages.ts` (with F94 L4 / F95 D9, the shell's chrome).
+- Q4: extract `phoneSignedIn` in home-screen.tsx as `phoneGuest`.
+- L1: one server offset for Home's countdowns (`useHomeOffset` in Next up too; pre-existing).
+- L2: exact-value, stale and unmount tests for the wide card's clock leaves.
+- L4: dim the phase line when the clock is stale (phone card too).
+- M2: no stale fee for one render when `you` says no bid left (pre-existing, phone too).
+- M3: kit cards wait for `joinedPending` (pre-existing, phone too).
+- D2: Amharic Bid back on one line at 1024.
+- D4: kit cards the same height at 1024 once their cells wrap (guest page too).
+- D5: a section head for the vote card when there are no kits (guest page too).
+- The voted vote card's desktop screenshot; Get started on a desktop first visit; F94 D1's LiveBar wrap in Starting
+  soon at 1024 am.
 
 ## Gaps
 - The voted vote card has a unit test but no desktop screenshot.
