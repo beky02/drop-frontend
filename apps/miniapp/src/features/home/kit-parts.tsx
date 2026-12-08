@@ -58,18 +58,10 @@ export function useItemLabel(wrapName = false): (item: Schemas["KitItem"]) => st
 }
 
 /**
- * The kit's items as chips that wrap: grey with a line on the big card, white on the hero's mint card (the board).
- * `narrow`: a Drops tile, half the screen wide, where a long item wraps inside its chip instead of running out.
+ * The kit's items as chips that wrap, grey with a line (the board). `narrow`: a Drops tile, half the screen wide, where a
+ * long item wraps inside its chip instead of running out.
  */
-export function ItemChips({
-  drop,
-  onMint = false,
-  narrow = false,
-}: {
-  drop: Drop;
-  onMint?: boolean;
-  narrow?: boolean;
-}) {
+export function ItemChips({ drop, narrow = false }: { drop: Drop; narrow?: boolean }) {
   const label = useItemLabel(narrow);
   const items = kitItems(drop);
   if (items.length === 0) return null;
@@ -80,17 +72,11 @@ export function ItemChips({
           key={`${index}-${item.name}`}
           className={`inline-flex items-center px-s-3 text-micro font-semibold text-text ${
             narrow ? "min-h-6.5 max-w-full rounded-box py-0.5" : "h-6.5 rounded-pill"
-          } ${onMint ? "bg-white" : "bg-paper inset-shadow-ring-1"}`}
+          } bg-paper inset-shadow-ring-1`}
         >
           {label(item)}
         </li>
       ))}
     </ul>
   );
-}
-
-/** The first `count` items in one line ("2 × Smart TV + 2 × PS5"), for the mix slide's strip. */
-export function useItemsLine(drop: Drop, count = 2): string {
-  const label = useItemLabel();
-  return kitItems(drop).slice(0, count).map(label).join(" + ");
 }

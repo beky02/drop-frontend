@@ -1,0 +1,389 @@
+/*
+ * The guest Home on desktop (F93: the owner's board "4 · Home on desktop (guest, 1440 px)", from 1024 px). Loaded with
+ * the desktop chunk only, so the stylesheet every route loads gets none of it (plan D16, AC8). Colours, radii and
+ * shadows are the tokens (tokens.css); sizes the board's.
+ */
+
+/* ——— The page and its content box ——— */
+
+/* At most 1,200 px, centred; from 1024 to 1279 px, 48 px each side and narrower (the handover's grid). */
+.wrap {
+  width: calc(100% - 96px);
+  max-width: 1200px;
+  margin-inline: auto;
+}
+@media (width >= 80rem) {
+  .wrap {
+    width: 1200px;
+  }
+}
+
+.page {
+  position: relative;
+  min-height: 100dvh;
+  background: var(--c-paper);
+  color: var(--c-text);
+}
+
+/* ——— Top bar: 76 px, sticky; white with the hairline once the page has scrolled (D17) ——— */
+
+.sentinel {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  pointer-events: none;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 76px;
+  background: transparent;
+  transition:
+    background-color var(--m-fast) var(--m-ease),
+    box-shadow var(--m-fast) var(--m-ease);
+}
+.topbar[data-scrolled] {
+  background: var(--c-white);
+  box-shadow: inset 0 -1px 0 var(--c-line);
+}
+
+.topbarInner {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  height: 100%;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A 48 px target (rule 10) around the board's 40 px pill (D11). */
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  border-radius: 20px;
+  text-decoration: none;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-text-3);
+  white-space: nowrap;
+  transition: background-color var(--m-fast) var(--m-ease);
+}
+.navLink:hover .pill {
+  background: color-mix(in srgb, var(--c-white) 70%, transparent);
+  color: var(--c-text);
+}
+.navLink[aria-current="page"] .pill {
+  background: var(--c-white);
+  color: var(--c-text);
+  box-shadow: var(--ring-1);
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--c-red);
+}
+
+.right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.langButton,
+.signIn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 21px;
+  text-decoration: none;
+}
+.lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 18px;
+  background: var(--c-white);
+  box-shadow: var(--ring-1);
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.langButton:hover .lang {
+  box-shadow: inset 0 0 0 1px var(--c-line-strong);
+}
+.signInPill {
+  display: inline-flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 21px;
+  background: var(--c-indigo);
+  color: var(--c-white);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.signIn:hover .signInPill {
+  background: var(--c-indigo-2);
+}
+
+/* ——— Hero: the slides 380 px tall; the Sign up block and the dots under them, still (AC3) ——— */
+
+/* The left column and the stage's scale by the width (D12): 1.65× from 1200 px, 1.35× below, the column shrinking. */
+.hero {
+  --hero-left: 560px;
+  --stage-scale: 1.35;
+  margin-top: 24px;
+}
+@media (width >= 75rem) {
+  .hero {
+    --stage-scale: 1.65;
+  }
+}
+
+.placeholder {
+  height: 392px;
+}
+
+.below {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.ctaBlock {
+  flex: 0 1 600px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ctaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 22px;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 58px;
+  padding: 0 30px;
+  border-radius: 18px;
+  background: var(--c-mint);
+  color: var(--c-indigo);
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--c-mint) 30%, transparent);
+  transition: background-color var(--m-fast) var(--m-ease);
+}
+.cta:hover {
+  background: var(--c-mint-pressed);
+}
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-link);
+  text-decoration: none;
+}
+.ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+.tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tickIcon {
+  color: var(--c-green-text);
+}
+.dots {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ——— Sections: titles 30/38 at 800, three equal columns 24 px apart ——— */
+
+.section {
+  margin-top: 72px;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+}
+/* Amharic at line-height 1.5 (rule 8). */
+.title:lang(am) {
+  line-height: 45px;
+  letter-spacing: 0;
+}
+.seeAll {
+  display: inline-flex;
+  align-items: center;
+  /* A 48 px target that keeps the title row at the board's 38 px: on the row's baseline its text sits low in the box,
+     so it gives back 3 px above and 11 px below (measured at 1440 in en; am's row is its title's 45 px line). */
+  min-height: 48px;
+  margin-block: -3px -11px;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-link);
+  text-decoration: none;
+}
+.sub {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--c-text-3);
+}
+.sub:lang(am) {
+  line-height: 24px;
+}
+.grid {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.gridTop {
+  align-items: start;
+}
+.cell {
+  display: flex;
+  min-width: 0;
+}
+.cell > * {
+  flex: 1;
+  min-width: 0;
+}
+.wide {
+  max-width: 480px;
+  margin: 20px auto 0;
+}
+.next {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-3);
+}
+.next:lang(am) {
+  line-height: 21px;
+}
+
+/* ——— The final card, centred, at most 760 px; the footer band ——— */
+
+.final {
+  max-width: 760px;
+  margin: 56px auto 0;
+}
+.final > section {
+  margin-top: 0;
+}
+.footer {
+  margin-top: 64px;
+  padding: 28px 0 40px;
+  box-shadow: inset 0 1px 0 var(--c-line);
+}
+.footer > footer {
+  margin-top: 0;
+  padding-bottom: 0;
+}
+/* The board's links: even gaps, a 24 px row, each still a 48 px target (the phone's 48 px boxes, without the centring
+   that spaced short words wider). */
+.footer > footer > ul {
+  gap: 0;
+}
+.footer > footer a {
+  min-width: 0;
+  padding-inline: 8px;
+  margin-block: -12px;
+}
+
+/* ——— Hover (AC6): cards lift, text links underline, buttons darken ——— */
+
+.page article[data-card],
+.page [data-winner-card],
+.page [data-vote] {
+  transition:
+    box-shadow var(--m-base) var(--m-ease),
+    translate var(--m-base) var(--m-ease);
+}
+.page article[data-card]:hover,
+.page [data-winner-card]:hover,
+.page [data-vote]:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--c-line),
+    0 14px 32px color-mix(in srgb, var(--c-text) 14%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page article[data-card]:hover,
+  .page [data-winner-card]:hover {
+    translate: 0 -2px;
+  }
+}
+.textLink:hover,
+.seeAll:hover,
+.footer a:hover {
+  text-decoration: underline;
+}
+/* The shared parts' buttons (the cards' soft Join, the final card's Sign up free, Sign in to vote): links only, never a
+   pill or tag of the same colour. */
+.page a:global(.bg-mint-soft):hover {
+  background-color: color-mix(in srgb, var(--c-mint-soft) 80%, var(--c-mint));
+}
+.page a:global(.bg-mint):hover {
+  background-color: var(--c-mint-pressed);
+}
+.page a:global(.bg-indigo):hover {
+  background-color: var(--c-indigo-2);
+}

@@ -20,6 +20,15 @@ const TABS: Readonly<Record<string, NavTab>> = {
   "/me": "me",
 };
 
+/**
+ * From 600 px (`frame:`) every page is the phone layout in a 480 px column, its line at the edges on the backdrop
+ * (globals.css), as tall as the screen (F93 plan D14). The guest Home from 1024 px (`lg:`) is the owner's desktop page:
+ * no column there (`DESKTOP_GUEST`). CSS only: the shell decides nothing by the width.
+ */
+export const COLUMN =
+  "frame:mx-auto frame:min-h-dvh frame:max-w-[480px] frame:shadow-[0_0_0_1px_var(--c-line)]";
+export const DESKTOP_GUEST = "lg:max-w-none lg:shadow-none";
+
 /** Drops, Winners and Me are titled; Home shows the DROP wordmark (F24 Scope). */
 const TITLES = { drops: "navDrops", winners: "navWinners", me: "navMe" } as const;
 
@@ -63,12 +72,19 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
   useEffect(() => useDevicePrefs.getState().hydrate(), []);
   return (
     <ShellTitle.Provider value={tab !== null && tab !== "home" && tab !== "drops"}>
-      <div className={tab ? "min-h-dvh bg-paper" : undefined}>
+      {/* The page's own background in the column: paper on the tab routes, white elsewhere (as below 600 px). */}
+      <div
+        className={`${tab ? "min-h-dvh bg-paper" : "frame:bg-white"} ${COLUMN} ${guestHome ? DESKTOP_GUEST : ""}`}
+      >
         {tab && !ownHeader ? <ShellHeader tab={tab} deps={deps} /> : null}
-        <div data-shell-page="" className={nav ? BOTTOM_NAV_SPACE : undefined}>
+        {/* The guest Home's desktop page has no BottomNav (its top bar carries the navigation): no room kept for it. */}
+        <div
+          data-shell-page=""
+          className={nav ? `${BOTTOM_NAV_SPACE} ${guestHome ? "lg:pb-0" : ""}` : undefined}
+        >
           {children}
         </div>
-        {nav ? <ShellNav tab={tab} /> : null}
+        {nav ? <ShellNav tab={tab} desktopHidden={guestHome} /> : null}
       </div>
       <ShellToasts />
       <SignInHost />
@@ -80,10 +96,11 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
  * The BottomNav (F88: board D, the Flat bar), with the live dot on Drops when the live list the app already holds has
  * a drop live. Its own component, so the dot coming or going re-renders the nav alone, not the page.
  */
-function ShellNav({ tab }: { tab: NavTab }) {
+function ShellNav({ tab, desktopHidden }: { tab: NavTab; desktopHidden: boolean }) {
   const live = useLiveDropKnown();
   return (
-    <div data-shell="nav">
+    // Hidden (not removed) on the guest Home's desktop page, so a narrower window brings it back with no flash (F84).
+    <div data-shell="nav" className={desktopHidden ? "lg:hidden" : undefined}>
       <BottomNav active={tab} live={live} Link={ShellLink} />
     </div>
   );

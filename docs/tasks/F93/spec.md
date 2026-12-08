@@ -1,7 +1,7 @@
 ---
 id: F93
 title: "Home on desktop, guest, 1024 px and wider (the owner, 8 Dec 2026); phone layout centred at 480 px from 600 px"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F92] # merged d1c7fc90 + a34c0c60
 frames: ["Final · Home on desktop (guest, 1440 px)"]
@@ -16,6 +16,9 @@ owns:
   - apps/miniapp/src/shell/** # the desktop top bar, and the 480 px centring from 600 px
   - apps/miniapp/src/features/auth/sign-in-host.tsx # the sheet becomes a centred 480 px modal at 1024 px and wider
   - apps/miniapp/src/features/auth/sign-in-sheet.tsx
+  - apps/miniapp/src/features/auth/components/sign-in-dialog.tsx # the sheet's <dialog>: the modal variant lives here (plan D8)
+  - apps/miniapp/app/globals.css # the fixed bars in the 480 px column, the backdrop, the pointer cursor (plan D8, D14)
+  - e2e/check-screen.ts # a `screen` option, so checkScreen() runs at 1440, 1280, 1024 and 768 (plan D8)
   - "packages/ui/**: only a breakpoint token or a modal variant, if the kit needs one"
   - "packages/i18n/src/messages/home/**: only new keys the desktop needs (the top bar's nav labels and footer, if missing)"
   - e2e/home*.spec.ts
@@ -123,6 +126,8 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
   the board's sample masks.
 - **Signed-in and other pages:** phone layout centred at 480 px until designed. This is the PM's design call, keeping
   every page usable on a laptop without inventing a layout.
+- **Winners' chip: "Delivered" only** (the owner, 30 Nov 2026, request 022 "B: DELIVERED only"; F77 plan D2). The
+  board's "Delivery booked" is not shown.
 - **Photo sizes (settled with drop-backend's PM, 8 Dec):** the hero uses `image` and cards use `imageMedium` (720 px),
   falling back to `image`.
   - On staging, all 13 products' `image` is 1080×1080. There is no request 028 and no `imageLarge`.

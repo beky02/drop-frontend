@@ -206,6 +206,11 @@ test.describe("en (motion on)", () => {
         `<div style="overflow:hidden;width:120px"><div style="overflow:hidden;width:100px"><p style="white-space:nowrap">${LONG}</p></div></div>`,
         "nested clips: once",
       ],
+      // A clip under a scale (F93's desktop hero stage) still cuts what overflows it.
+      [
+        `<div style="width:120px;transform:scale(1.65);transform-origin:0 0"><p style="width:100px;overflow:hidden;white-space:nowrap;margin:0">${LONG}</p></div>`,
+        "a scaled clip",
+      ],
     ]) {
       await page.setContent(html(body));
       expect(await failures(page, testInfo), why).toEqual(only("cutoff", `"${LONG.slice(0, 40)}"`));
@@ -257,6 +262,11 @@ test.describe("en (motion on)", () => {
       [
         `<div style="overflow:hidden;width:100px;height:30px"><div style="position:fixed;top:300px;left:0;width:300px"><div tabindex="0" role="region" aria-label="Panel list" style="overflow-x:auto;min-height:48px"><p>Fits</p></div></div></div>`,
         "a scroller in a fixed panel",
+      ],
+      // Text that fits a clip under a scale: its rects are scaled on screen, and so is the clip it's judged against (F93).
+      [
+        `<div style="width:180px;transform:scale(1.65);transform-origin:0 0"><p style="width:160px;overflow:hidden;white-space:nowrap;margin:0;font:16px/1.5 monospace">Fits in the box</p></div>`,
+        "fits a scaled clip",
       ],
       // `overflow` doesn't apply to an inline box: it cuts nothing (the bid log's "Verified · number hidden").
       [

@@ -2,3 +2,29 @@
 /* F06e: the live room's demo panel ships only in mock builds and is styled inline; its folder stays out of Tailwind's
    scan so the live build's stylesheet has nothing of it. */
 @source not "../src/lib/live-demo";
+
+/*
+ * F93 (plan D14): from 600 px every page is the phone layout in a 480 px column (the shell's box, app-shell.tsx), on a
+ * soft backdrop. The bars fixed to the screen's bottom sit in the column too: they are fixed to the viewport, so the
+ * column's width can't hold them. Unlayered, so these win over the bars' own `inset-x-0`. The guest Home at 1024 px and
+ * wider has no column and no bottom nav (its desktop design).
+ */
+@media (width >= 37.5rem) {
+  html {
+    background-color: var(--c-line-soft);
+  }
+  [data-shell="nav"] > nav,
+  [data-sticky-action-bar],
+  [data-action-bar] {
+    inset-inline: calc(50% - 240px);
+  }
+}
+
+/* F93 AC6: everything clickable shows the pointer (Tailwind 4's base gives buttons the default arrow). In the base layer,
+   so a component's own cursor utility still wins. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}

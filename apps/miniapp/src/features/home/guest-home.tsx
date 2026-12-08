@@ -108,6 +108,7 @@ export function GuestHome({
   return (
     <>
       <HeroSlot live={live} upcoming={upcoming} kits={kits} deps={deps} />
+      {/* 12 px: with the hero's 2 px under its dots (hero.tsx), the board's 14 px from the dots to Sign up free. */}
       <div className="mt-s-5">
         <Button href={signInHref()} icon={<UserPlusIcon />} Link={ShellLink}>
           {t("cta")}

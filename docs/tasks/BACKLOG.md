@@ -129,7 +129,13 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F90b | `b4a5cdf6` (the `verifying` commit; the smoke's kit step `f5d954eb` was still uncommitted then, assumed read with it) | all six PASS: spec-verifier, quality-reviewer, design-match, contract-keeper, security-reviewer, money-reviewer (narrow: the kit rows' santim); MINORs only | `78f3dfb3` on `task/F90b-rich-prize-content` (merging into local main 7 Dec 2026): 9 MINOR fixes (Q1 the `display` wiring's two tests, S3 a kit row's own picture on screen, C1 the e2e "Coming up next" kits, Q3 one https helper, Q4/M1 the fixture's sum labelled, M2 an Amharic row value, Q5 the smoke's status checks; S1 fixed before `f5d954eb`, S2 in the report), each proven red then green; **not re-reviewed**. Re-review: security on `features/drop/content.ts` (text as text, https-only pictures); money on the kit rows' `valueSantim` (as sent, never × qty) |
 | F91 | `979b943f` (the `verifying` commit) | spec-verifier PASS, quality-reviewer PASS; 4 MINORs (S1 the verify's evidence, S2/S3 docs, Q1 a comment), no BLOCKER or MAJOR | `fb668703` on `task/F91-two-red-tests` (merging into local main 7 Dec 2026): S2 README's In flight line, S3 the old assertion's line (`e2e/live-room.ts:283` on main) in plan and report, Q1 the kit fixtures' comment reworded in `e2e/home.spec.ts` and `e2e/home-hero.spec.ts`; S1 filled from the final verify (`30117061`). Docs and a comment only: nothing to prove red, **not re-reviewed**. Re-review: none needed in code; quality may glance at the toast test's `urls.slice(inRoom)` check (`e2e/live-room.ts`, reviewed once on `979b943f`) |
 | F92 | `707a6b61` (the report-draft commit, code as at `4938ee59`; assumed the one the panel read) | spec-verifier PASS, quality-reviewer FAIL (MAJOR Q1: nothing checked "Starting…" or the Today heading, and the e2e setup depended on the hour), money-reviewer FAIL (MAJOR M1: Just ended's green amount had no test); live-clock, design-match, contract-keeper PASS (MINORs) | `18f5af84` on `task/F92-drops-version-b` (merging into local main 8 Dec 2026): M1, Q1, C1 (a local `ENDED` word), Q2–Q5, Q7, L1, L2, M2, D8, S1, S3–S6. The behaviour fixes each proven red then green (report "Tests proven"); Q2's e2e clamp, Q3, L1, Q7 and the docs fixes have no red step listed; **not re-reviewed**. Re-review: money on Just ended's amount (`features/drops/just-ended.tsx`) and the trust rule (`week.ts`); live-clock on the heard map and `movesOn` (`heard-status.ts`, `week.ts`) and `lifecycleOnly` with `isRegistered` (`drops/live-clock.tsx`); quality on the e2e's hour clamps (`startingWeek`, `tonightAt` in `e2e/drops.spec.ts`) |
+| F93 | `fc2cf63f` (the report-draft commit; assumed the one the panel read: it saw neither main's merge `88f2023c` nor `0079b48a`) | spec-verifier MAJOR S1 (no test proved AC6's button hovers; quality Q5 too); quality, design-match, money, live-clock, perf-budget MINORs only; no BLOCKER | `0eb727a7` on `task/F93-home-desktop` (merging into local main 8 Dec 2026): S1 (the three buttons' hover e2e), S2/L1 (the desktop's off-screen and hidden-page pauses), L2 (a resize across 1024 px), Q1 (checkScreen's scale ratio, `e2e/check-screen.ts`, shared by every screen test), Q3, Q4, D1, D2, D4, S5; `0079b48a`: M1 (the desktop cards' exact Join prices) and the desktop stage's photo capped at its natural size (after the panel). Each behaviour fix proven red then green; **not re-reviewed** | quality on `e2e/check-screen.ts`'s scaled boxes and the hover e2e (`e2e/desktop-home.spec.ts`); live-clock on the desktop hero's pauses and `useDesktop` (`features/home/desktop/**`, `use-desktop.ts`); design on the heads' and footer's negative margins (`desktop.module.css`) |
 ## 2. Waiting on someone outside this repo
+- [ ] **The owner, copy (F93 review D5, 8 Dec 2026): the sign-up card's "One tap · telebirr or Telegram" tile**
+  (`home` `f1`/`f1s`, built by F89) promises a sign-in phase 1 doesn't have: telebirr login is flagged off and Telegram
+  waits for F82 (B35 and the bot). The owner asked for it on 7 Dec ("lets add it with one tap with telegram or telebirr",
+  F89's spec); design-match calls it untrue today, on the phone's final card and the desktop's. Keep it, hide the tile
+  until a one-tap sign-in exists, or reword it (en and am). Any answer is a tiny UI change (no task flow).
 - [ ] **The owner, the drop page's copy and one product rule (F90 and F90b, 7 Dec 2026).** F90b passed its plan gate
   without them; each folds into the next task on `features/drop/**`:
   - ~~the words for the USED and REFURBISHED condition cards~~ moot since main `365e359b` (the owner, 7 Dec 2026: "lets
@@ -484,6 +490,34 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
+### From F93 (Home on desktop, guest, 8 Dec 2026, `docs/tasks/F93/report.md`)
+MINORs only (the one MAJOR, S1, fixed). Sizes are each row alone; together about 3 h. → the next desktop task (the next
+desktop board) unless a row names another.
+- [ ] L4 (live-clock, pre-existing on main, phone and desktop) **S (~20 min)**: a guest's live card still follows the drop
+  (the live slot, the 250 ms ticker) for a clock it never shows. Pass `follow: !guest` to `useLiveCard` from Home's card
+  (`features/home/home-card.tsx`) as F92's Drops card does (`features/drops/big-card.tsx:151`), with a test that a
+  guest's card follows nothing. → the next task on Home's cards, phone or desktop.
+- [ ] Q2 (quality) **S (~45 min)**: one lazy error boundary (`home/desktop/desktop-home-lazy.tsx`'s `Fallback` copies
+  `home/lazy-part.tsx`'s, untested), and `shell/app-shell.tsx`'s desktop classes keyed on the desktop page actually shown,
+  so a failed desktop chunk keeps the phone layout and its BottomNav at 1024 px and wider. With F90's Q8 (`LazyPart` to
+  `src/components`).
+- [ ] Q5 (quality) **S (~20 min)**: a `data-fill` hook on the kit Button (`packages/ui`) for `desktop.module.css`'s hover
+  rules, instead of selecting Tailwind fill classes (`.page a.bg-mint-soft`); F93's AC6 e2e fails today if a fill rule
+  stops matching. The kit Button is on every route (the route-gate lessons): check the size. → with Q2.
+- [ ] D3 (design-match) **S (~30 min)**: a desktop prize style for the kit cards (13 px ETB, a 22/28 figure) and `nowrap`
+  players and date cells in `kit-card.tsx`'s `fluid` mode, so neither wraps at 1024.
+- [ ] D6 (design-match, the phone sheet's own content) **S (~15 min)**: in am the sign-in footer leaves its "·" dangling
+  at a wrap; keep the separator with the second link (the family of F92's D2 and F12i's D1). → the next task on the
+  sign-in sheet (`features/auth/**`).
+- [ ] P3 (perf-budget) **S (~45 min)**: the desktop hero's layout branch (the desktop `Parts` and its constants) sits in
+  `home/hero/slides.tsx` and ships to phones; move it into the lazy desktop chunk (mind the route-gate lessons). → with Q2.
+- The owner's copy, D5 (the "One tap · telebirr or Telegram" tile): §2.
+- Rejected: L3 (the phone's `StartCounter`, tested there with the offset), P4 (the stage takes the catalogue's `image`
+  capped at its natural size, the owner's photo sizes, 8 Dec). Accepted: P1 (`/` +3.1 kB, the owner's 7 Dec size call).
+- Gap: the telebirr WebView never reaches 1024 px, so the desktop page has no device proof (browsers only).
+- F93's review fixes (`0eb727a7`) and the photo cap (`0079b48a`) weren't re-reviewed (one pass), each proven red then
+  green: §1's F93 row.
+
 ### From F92 (the Drops tab, Version B, 8 Dec 2026, `docs/tasks/F92/report.md`)
 - [ ] Q6 (quality): one shared `ShellAccount` for the shell's header and the Drops tab's own header (the bell, its badge,
   the low-balance rule), so the two can't drift (`shell/app-shell.tsx`, `features/drops/drops-header.tsx`). → the next
@@ -508,7 +542,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 ### From F91 (the two red e2e tests, 7 Dec 2026, `docs/tasks/F91/report.md`)
 - [ ] Q1 (quality): one shared `addKits` (a new `e2e/home-kits.ts`) for `e2e/home.spec.ts` and `e2e/home-hero.spec.ts`,
   so the next kit rule is one edit (`e2e/detail-mix.spec.ts`'s page-level kits could share its base). → the next task
-  that touches Home's kits (with F85's `kit-parts.tsx` dead-code row), else a tooling chore.
+  that touches Home's kits (with F85's `kit-parts.tsx` dead-code row), else a tooling chore. Half done: F93 added
+  `e2e/home-kits.ts` (only `e2e/desktop-home.spec.ts` uses it); `home.spec.ts` and `home-hero.spec.ts` keep their own `addKits`.
 - Watch: if `live-joined-toast` flakes again in a final verify, the flake-triager. F91 proved the old flake was the test
   (every `?sheet=join` came before the tap, under 8× CPU throttling) and checks only from the room on; its 30× run was at
   load ~6.6, not ~16. A bounce after the toast's last assertion stays the unit test's (`room.test.tsx:480`).
@@ -582,7 +617,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 ### From F86 (the hero's dots, merged b3045a61, 6 Dec 2026)
 - [ ] Q4: an e2e that checks the hero's placeholder height against the hero at 360 px (en), so "moves at most once"
   doesn't rest on two hand-synced files.
-- [ ] Q5: a one-line comment at `guest-home.tsx`'s `mt-s-5` naming the hero's 2 px (or Home owns the 14 px).
+- [x] Q5: a one-line comment at `guest-home.tsx`'s `mt-s-5` naming the hero's 2 px (or Home owns the 14 px). **F93**
+  (done in F93, `72a353ec`; review S3).
 - [ ] In the telebirr WebView, look for a tap-highlight flash on a tap on the hero; add
   `-webkit-tap-highlight-color: transparent` on the region if it shows.
 - F86's review fixes Q1–Q3 (`f5a0d8d5`) weren't re-reviewed (one pass), each proven red then green.
@@ -602,8 +638,8 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
   (one pass), each proven red then green.
 
 ### From F85 (the poster hero, merged e7c2be19, 6 Dec 2026)
-- [ ] Remove `useItemsLine` and `ItemChips`' `onMint` from `apps/miniapp/src/features/home/kit-parts.tsx`: dead since F85
-  (outside its `owns`). Small; the next task that touches Home's kits takes it.
+- [x] Remove `useItemsLine` and `ItemChips`' `onMint` from `apps/miniapp/src/features/home/kit-parts.tsx`: dead since F85
+  (outside its `owns`). Small; the next task that touches Home's kits takes it. **F93** (done in F93, `72a353ec`; review S3).
 - [ ] Watch `me-refetch.test.tsx` (F57's bell return read): it failed once in F85's full verify (2 `/me` reads for 1),
   3/3 alone. If it fails again, the flake-triager.
 - F85's review fixes (`87b164b4`) and the owner's "on this drop" line (`11413565`) weren't re-reviewed (one pass), each

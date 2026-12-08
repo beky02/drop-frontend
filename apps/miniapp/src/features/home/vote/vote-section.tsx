@@ -10,13 +10,16 @@
 // No poll, a failed read, or a poll a vote found over: no section. `Poll.title` isn't drawn (D3).
 import { type Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useId, type CSSProperties, type ReactNode } from "react";
 import { ShellLink } from "../../../shell/shell-link";
 import { useMe, type HomeDeps } from "../home-data";
 import { signInHref } from "../sign-in-href";
 import { useEndDay, useServerMinuteNow } from "./end-day";
 import { BallotIcon, TickIcon, VoteSpinner } from "./icons";
 import { useCurrentPoll, useVote } from "./use-vote";
+
+/** Whether the card sits in a grid (the desktop Home, F93): no top margin of its own. */
+const Flush = createContext(false);
 
 type Poll = Schemas["Poll"];
 type Option = Schemas["PollOption"];
@@ -97,11 +100,12 @@ function VoteCard({
   children: ReactNode;
 }) {
   const t = useT("home");
+  const flush = useContext(Flush);
   return (
     <section
       aria-labelledby={headingId}
       data-vote={state}
-      className="mt-s-10 rounded-v3-card bg-white p-s-7 shadow-card-v3 inset-shadow-ring-1"
+      className={`${flush ? "" : "mt-s-10"} rounded-v3-card bg-white p-s-7 shadow-card-v3 inset-shadow-ring-1`}
     >
       <div className="flex gap-s-5">
         <span
@@ -232,8 +236,21 @@ function PlayerVote({ poll, deps }: { poll: Poll; deps: HomeDeps }) {
 }
 
 /** The section on a Home: nothing without a current poll (or while it loads, or when its read failed). */
-export function VoteSection({ guest, deps }: { guest: boolean; deps: HomeDeps }) {
+export function VoteSection({
+  guest,
+  deps,
+  flush = false,
+}: {
+  guest: boolean;
+  deps: HomeDeps;
+  /** In the desktop Home's grid (F93): no space above it, the row's gap does that. */
+  flush?: boolean;
+}) {
   const poll = useCurrentPoll(deps);
   if (!poll.data) return null;
-  return guest ? <GuestVote poll={poll.data} /> : <PlayerVote poll={poll.data} deps={deps} />;
+  return (
+    <Flush value={flush}>
+      {guest ? <GuestVote poll={poll.data} /> : <PlayerVote poll={poll.data} deps={deps} />}
+    </Flush>
+  );
 }

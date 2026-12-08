@@ -35,7 +35,16 @@ export function kitsToShow(
  * it's true of every kit shown (each kit's own entry and max are the default's: the owner keeps public drops on the
  * default terms, but admin sets each drop's). No answer, a free default drop or a kit on other terms: the first sentence.
  */
-function SubLine({ api, kits }: { api: ApiClient; kits: Schemas["DropSummary"][] }) {
+export function SubLine({
+  api,
+  kits,
+  className = "mt-s-1 text-caption text-text-3",
+}: {
+  api: ApiClient;
+  kits: Schemas["DropSummary"][];
+  /** The desktop Home's 16/24 line (F93); the phone's caption by default. */
+  className?: string;
+}) {
   const t = useT("home");
   const etb = useFormatEtb();
   const terms = useDefaultDrop(api);
@@ -47,7 +56,7 @@ function SubLine({ api, kits }: { api: ApiClient; kits: Schemas["DropSummary"][]
       ? ` ${t("kits.rules", { fee: etb(fee), max: etb(max) })}`
       : "";
   return (
-    <p className="mt-s-1 text-caption text-text-3">
+    <p className={className}>
       {t("kits.sub")}
       {rules}
     </p>

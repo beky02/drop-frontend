@@ -30,6 +30,7 @@ const AT = {
   // 300 px from a 372 px screen up; at 360 px 288, so the next card peeks 32 px and its button is never a sliver
   // narrower than a 24 px target (axe's target-size).
   card: { width: "min(300px, calc(100vw - 72px))" },
+  fluid: { width: "100%", height: "100%" },
   stage: { height: 196 },
   boxes: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 },
   box: { height: 50 },
@@ -110,10 +111,13 @@ export function KitCard({
   drop,
   guest,
   priority = false,
+  fluid = false,
 }: {
   drop: Drop;
   guest: boolean;
   priority?: boolean;
+  /** The desktop Home's grid (F93): the column's width, not the sideways row's 300 px. */
+  fluid?: boolean;
 }) {
   const t = useT("home");
   const card = useT("dropCard");
@@ -141,7 +145,7 @@ export function KitCard({
       : "upcoming";
   if (ended) return null;
   return (
-    <div className="shrink-0" style={AT.card}>
+    <div className="shrink-0" style={fluid ? AT.fluid : AT.card}>
       <CardBox labelledBy={nameId} state={state} className="flex h-full flex-col">
         <div style={AT.stage}>
           <Stage
