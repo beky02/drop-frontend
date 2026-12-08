@@ -526,7 +526,7 @@ Owner's notes:
 | [F95](F95/spec.md) | The drop and business-kit page on desktop (the owner, 8 Dec): content left, sticky decision panel, the join pop-up (lane A) | Desktop · Drop detail (guest, upcoming, kit, live) + Join | F94 | done |
 | [F96](F96/spec.md) | Pin `e2e/back.spec.ts`'s clock at noon Addis: three F58 tests fail after ~19:30 Addis (F95's final verify; F42's `wallet.spec` fix) (lane A, light) | — | — | done (on main by the PM, 8 Dec 2026) |
 | [F97](F97/spec.md) | The signed-in Home on desktop (the owner, 8 Dec: "Signed-in Home"): greeting, Next up, Starting soon, kits + vote, winners at 1024 px and wider (lane A) | Desktop · Home · Next up: outbid | F95 | done |
-| [F98](F98/spec.md) | Desktop loading states (the owner, 8 Dec: "the loadings … are for mobile only"): every desktop page loads in its desktop shape at 1024 px and wider (lane A) | — (skeletons mirror the desktop boards) | F97 | in_progress |
+| [F98](F98/spec.md) | Desktop loading states (the owner, 8 Dec: "the loadings … are for mobile only"): every desktop page loads in its desktop shape at 1024 px and wider (lane A) | — (skeletons mirror the desktop boards) | F97 | planned |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
