@@ -26,8 +26,12 @@ line under "Owner's notes" and the agent follows it.
 Updated 8 Dec 2026, main `d0c36d37` (origin `4da26d2b`). Contract **0.13.45** in local main; staging stays 0.13.44 until
 the owner's drop-backend redeploy (migration 0028). No admin ([F11](F11/spec.md)) work until the mini-app is finished.
 
-- **In flight:** [F93](F93/spec.md) — verifying (`task/F93-home-desktop`, chain mode, lane A). [F92](F92/spec.md) is in local
-  main d1c7fc90 + a34c0c60 (not pushed); the full smoke on a34c0c60 was red twice at F49, being triaged; no push until green.
+- **In flight:** [F93](F93/spec.md) — verifying (`task/F93-home-desktop`, chain mode, lane A). [F92](F92/spec.md)
+  merged d1c7fc90 + the owner's tile changes a34c0c60. Follow-ups in BACKLOG §4 "From F92"; its review fixes
+  (`18f5af84`) weren't re-reviewed (§1's F92 row).
+- **Pushed (8 Dec):** origin main is `50dd9507` on the owner's "Check and push": F92 (the Drops tab, Version B), the F93
+  spec and the smoke's room-step fix (drop-backend's ticket cap). The full smoke on 50dd9507 passed 46/46; every route
+  is under 300 kB (largest /drop 290.68).
 - **Next:** [F12b](F12b/spec.md) — devices and telebirr UAT, when the owner names a time. The only other ready task.
 - **Then:** F82 — Telegram ([V3 plan](../v3/plan.md), no spec yet), after the owner's go for drop-backend's B35 and the
   bot; [F53](F53/spec.md) — the winner moment, once the owner's design arrives; the next desktop page once its board comes.

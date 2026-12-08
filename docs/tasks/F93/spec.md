@@ -128,9 +128,12 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
   every page usable on a laptop without inventing a layout.
 - **Winners' chip: "Delivered" only** (the owner, 30 Nov 2026, request 022 "B: DELIVERED only"; F77 plan D2). The
   board's "Delivery booked" is not shown.
-- **Photo sizes:** the contract has `imageMedium` (720 px, cards) and `image` (the catalogue's original, no width
-  promised). drop-backend's PM was asked whether `image` is about 1,080 px or more in practice. If not, a larger size
-  becomes request 028, and until then the hero uses `image` as it is.
+- **Photo sizes (settled with drop-backend's PM, 8 Dec):** the hero uses `image` and cards use `imageMedium` (720 px),
+  falling back to `image`.
+  - On staging, all 13 products' `image` is 1080×1080. There is no request 028 and no `imageLarge`.
+  - The contract promises no width for `image`. When it's smaller than the stage, render it at its natural size,
+    centred, and never stretch it.
+  - Real products should come with `imageMedium` from the catalogue. That's a catalogue matter, not a contract one.
 
 ## Notes
 - **Size:** L. It is the first desktop page and sets the breakpoints, the top bar and the modal for the pages after it.

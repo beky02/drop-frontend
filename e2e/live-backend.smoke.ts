@@ -189,6 +189,15 @@ async function roomGate(ticketUrl: string): Promise<string | null> {
 }
 
 /**
+ * How long a room page gets to open on drop-backend. A full run's earlier steps can spend the account's 30 tickets
+ * this minute. The room's client then waits the 429's Retry-After (up to ~60 s, the window's rest) plus its own
+ * backoff (1–30 s, `packages/live` client), which is the contract's way. Steps that wait for the room's bar allow for
+ * it, and the step's own timeout is raised to match. The flake-triager found it on 8 Dec 2026: F49's and F44's room
+ * steps failed by turns at 25 s and 15 s while the client was correctly waiting out a 429.
+ */
+const ROOM_OPENS_MS = 95_000;
+
+/**
  * The account's ticket for the smoke's own socket. drop-backend allows about 30 a minute per user, and since F60 the
  * account's screens (Home's and Drops' live cards, signed in) take theirs too: a 429 waits its Retry-After and asks
  * again, at most four times, never a different answer.
@@ -2382,6 +2391,7 @@ test("F49: the room opened offline on drop-backend — before the first snapshot
 }) => {
   test.skip(!room, roomSkipped);
   test.skip(!run.liveDropId, "the live join didn't run");
+  test.setTimeout(ROOM_OPENS_MS + 60_000); // the room may wait out the account's ticket cap (ROOM_OPENS_MS)
   const { page, context } = room!;
   const copy = MESSAGES.en;
   const ticket = `${API}/live/ticket`;
@@ -2408,7 +2418,7 @@ test("F49: the room opened offline on drop-backend — before the first snapshot
   await page.getByRole("button", { name: copy.common.tryAgain }).click();
   await expect(page.locator('main button[aria-busy="true"]')).toBeVisible();
   await context.setOffline(false);
-  await expect(bar).toHaveAttribute("data-state", "ready", { timeout: 25_000 });
+  await expect(bar).toHaveAttribute("data-state", "ready", { timeout: ROOM_OPENS_MS });
   page.off("load", onLoad);
   expect(loads, "the room reloaded instead of reconnecting").toBe(0);
   await expect(page.getByRole("heading", { name: copy.states.offTitle })).toHaveCount(0);
@@ -2435,13 +2445,14 @@ test("F44: the room on drop-backend — the server's snapshot with the phase wor
 }) => {
   test.skip(!room, roomSkipped);
   test.skip(!run.liveDropId, "the live join didn't run");
+  test.setTimeout(ROOM_OPENS_MS + 60_000); // the room may wait out the account's ticket cap (ROOM_OPENS_MS)
   const { page } = room!;
   const dropId = run.liveDropId!;
   const copy = MESSAGES.en;
   await page.goto(`/drop/live/?code=${run.liveDropCode}`);
   // The server's snapshot on screen: a running clock and the product, then what the server's own snapshot says.
   const button = page.locator("button[data-state]");
-  await expect(button).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+  await expect(button).toHaveAttribute("data-state", "ready", { timeout: ROOM_OPENS_MS });
   await expect(page.getByRole("timer").first()).toHaveText(/^\d+:\d\d$/);
   const detail = (await (
     await request.get(`${API}/drops/${dropId}`)
