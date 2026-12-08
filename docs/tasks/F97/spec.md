@@ -1,7 +1,7 @@
 ---
 id: F97
 title: "The signed-in Home on desktop (the owner, 8 Dec 2026): greeting, Next up, Starting soon, kits + vote, winners at 1024 px and wider"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F95] # main c13d023f (pushed): F93's guest desktop Home, F94's signed-in top bar and desktop-page list
 frames: ["Desktop · Home · Next up: outbid"]

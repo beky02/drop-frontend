@@ -1,7 +1,44 @@
 # F97 report — the signed-in Home on desktop
 
 ## Review brief
-_(written before the panel; see below)_
+- **What:** the signed-in Home at ≥ 1024 px, as the owner's board "Home · Next up: outbid" (`design/DkHome.dc.html`):
+  greeting, one wide Next up card, Starting soon (three across), Start a business (two kits + the signed-in vote card),
+  They tapped last, the footer. Its own lazy chunk (`desktop-signed-in.tsx`, `-lazy.tsx`), as F93's guest page.
+- **Next up, wide** (`desktop/next-up-wide.tsx`): the phone card's step logic shared, not copied: `useLiveStep`,
+  `useWhen`, `useJoinLabel` etc. now exported from `next-up/next-up-card.tsx`; `NextUp` takes a `Card` prop. "Bid back ·
+  ETB N" and "Open the live room" are both links to the live room (no bid, no sheet: rule 7, O38).
+- **Shell** (outside `owns`, plan D2): `desktop-pages.ts` `"/"` → `"everyone"`; `app-shell.tsx` hides the phone header at
+  `lg` on a chrome page and draws the bar's hairline when signed in.
+- **Shared cards:** `useAction(…, soft)` makes every desktop card button soft (one strong button per page, D6); a guest's
+  live card follows nothing (F93 L4); kit cards' desktop prize style (F93 D3; its one-line cells dropped, see Screens).
+- **Risk:** the Next up bar and spend line read the room's `you` (server numbers, never the row); the clock is the shared
+  ticker with the server offset; size `/` 293.15 kB (+0.85).
+- **Owner's answers used:** Bid back opens the room (O38); no bells on unjoined drops (7 Dec); masks only from the API.
+- **Not done:** Get started and Your drops on desktop (D10), the voted vote card's screen, F94 D1's LiveBar wrap.
+- **Copy:** one new key, `home.nuOpenRoom`, en and am copied from the board; everything else reuses the phone Home's.
+
+## Self-review
+- Server is right: outbid/leading, bids left and spent come from the live room's `you`/snapshot via `useLiveStep`; Home
+  sends no write (unit test asserts no non-GET request; e2e asserts no `/bids` write after both clicks).
+- Money: santim end to end, `formatEtb` at render only; the bar's width is a share of `spentSantim / maxSpendSantim` for
+  drawing, never shown; no literal fee or cap (`168`, `10` appear only in fixtures).
+- Clock: `useCardClock`/`useServerOffset` (one shared ticker, the server offset); no `Date.now()` or interval added.
+- Idempotency: no chargeable action on Home; Join links go to the existing join flow (`pick.href`, the phone's).
+- New values: `nuOpenRoom` shown only for outbid; Bid back's price is the next fee (`feeSantim`), not the balance.
+- Async tests: each test waits for the room's `you` (the title) before asserting numbers; e2e waits for `settled()`.
+- Static export: no new route, no server feature; `check-static` passes; the chunk is a client lazy import.
+- Privacy: handles only; winners show `phoneMask` from the API or "Verified · number hidden".
+- Copy: all via `packages/i18n`, am + en; Amharic sizes pass `checkScreen()` (≥ 13 px, line-height ≥ 1.5).
+- Screens: every state in en and am (table below). Docs: plan Files and AC → tests match the code.
+
+## Automated gate (lean, before review)
+| Check | Result |
+|---|---|
+| `pnpm check` | PASS |
+| `pnpm build` (live) | PASS |
+| `pnpm size` | PASS: `/drops` 294.38, `/` 293.15 (was 292.30), `/drop/live` 290.56, `/drop` 290.56, `/drop/wait` 289.26; all < 300 |
+| `playwright --project=live` (live-build.spec) | PASS, 106 |
+| `playwright --project=static` area specs (desktop-home-signed-in, desktop-home, home-signed-in, home, home-hero, home-vote, desktop-drops, desktop-detail, shell) on `pnpm build:mock` | PASS, 245 |
 
 ## Tests proven
 Each test was green, then went red when the behaviour it guards was broken once, then green again after the code was
