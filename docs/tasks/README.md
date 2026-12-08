@@ -31,7 +31,9 @@ is finished.
   F96's time-of-day flake). [F96](F96/spec.md) done directly on main by the PM (test-only): `back.spec.ts`'s F58 tests on
   a noon-Addis clock, the noon helper shared in `e2e/clock.ts`. Red at 19:54 Addis before (3 failed), green after (66/66
   with `wallet.spec.ts`).
-- **Next:** the full smoke on main, then the owner's push ask (F94, F95, F96 unpushed; origin `335942df`).
+- **Pushed (8 Dec):** origin main is `c13d023f` on the owner's "Check and push": F94, F95 and F96. The full smoke on
+  c13d023f passed 46/46; every route is under 300 kB (largest `/drops` 294.58).
+- **Next:** the next desktop board, when the owner names it.
 - **Then:** the next desktop page once its board comes (live room, waiting room, result: F95's "later boards"), taking
   F95 D9 and F94 L4 (shell's desktop chrome) by file; F82 — Telegram ([V3 plan](../v3/plan.md)) after B35; [F53](F53/spec.md).
 - **Alongside, own session:** none. F96 touches one e2e file only; the other ready task, [F12b](F12b/spec.md), needs your
