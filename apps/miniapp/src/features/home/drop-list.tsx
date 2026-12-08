@@ -23,7 +23,7 @@ import { useSlow } from "./use-slow";
 export const HOME_CARDS = 3;
 
 /** The other drops still to play that "See all N" counts (each once). */
-function countedToo(lists: { live: DropList; upcoming: DropList } | undefined): number {
+export function countedToo(lists: { live: DropList; upcoming: DropList } | undefined): number {
   if (!lists) return 0;
   return merged(
     (lists.live.data?.items ?? []).filter(stillToPlay),

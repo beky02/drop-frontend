@@ -24,8 +24,10 @@ import { GuestHeader } from "./guest-header";
 import { GuestHome } from "./guest-home";
 import type { HomeDeps } from "./home-data";
 import { onlyKits, onlyProducts } from "./kinds";
+import { LazyDesktopHome } from "./desktop/desktop-home-lazy";
 import { useListClock } from "./server-offset";
 import { SignedInHome } from "./signed-in-home";
+import { useDesktop } from "./use-desktop";
 
 /** Every drop (the signed-in Home's Next up and greeting: plan D8). */
 const allKinds = <P,>(page: P) => page;
@@ -68,6 +70,9 @@ export function HomeScreen(deps: HomeDeps) {
   const joined = useJoined({ api: deps.api ?? appApi, session: deps.session ?? appSession });
   const select = useSelectJoined(joined);
   const guest = settled && !signedIn;
+  // A guest at 1024 px and wider gets the owner's desktop page (F93), its own chunk; everyone else the phone layout (in
+  // the shell's 480 px column from 600 px).
+  const desktop = useDesktop();
   // Products for the lists and the hero, kits for their row (F83); signed in, every drop too, for Next up and the
   // greeting (a joined kit's waiting step: plan D8). Two reads in all: the same two queries, each kept its own way.
   const live = useList("live", "product", select, deps);
@@ -76,20 +81,50 @@ export function HomeScreen(deps: HomeDeps) {
   const upcomingKits = useList("upcoming", "kit", select, deps);
   const liveAll = useList("live", "all", select, deps);
   const upcomingAll = useList("upcoming", "all", select, deps);
+  const kits = { live: liveKits, upcoming: upcomingKits };
+  const notice = (
+    <>
+      {/* The list's first load failing, read out once, politely (F04 A8). */}
+      <p role="status" className="sr-only">
+        {live.isError || upcoming.isError ? common("errorTitle") : ""}
+      </p>
+      {/* Above a list that loaded; without one the offline G-state says it (review D6). */}
+      {online || (live.data === undefined && upcoming.data === undefined) ? null : (
+        <Banner tone="offline" text={states("offTitle")} />
+      )}
+    </>
+  );
+  const phoneGuest = (
+    <>
+      <GuestHeader deps={deps} />
+      <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7">
+        <h1 className="sr-only">{common("navHome")}</h1>
+        {notice}
+        <GuestHome live={live} upcoming={upcoming} kits={kits} deps={deps} />
+      </main>
+    </>
+  );
+  if (guest && desktop) {
+    return (
+      <LiveSlotsProvider>
+        <LazyDesktopHome
+          live={live}
+          upcoming={upcoming}
+          kits={kits}
+          deps={deps}
+          notice={notice}
+          fallback={phoneGuest}
+        />
+      </LiveSlotsProvider>
+    );
+  }
   return (
     <LiveSlotsProvider>
       {/* A guest's header is Home's own (the shell draws none for a guest here: F77 D6). */}
       {guest ? <GuestHeader deps={deps} /> : null}
       <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7">
         <h1 className="sr-only">{common("navHome")}</h1>
-        {/* The list's first load failing, read out once, politely (F04 A8). */}
-        <p role="status" className="sr-only">
-          {live.isError || upcoming.isError ? common("errorTitle") : ""}
-        </p>
-        {/* Above a list that loaded; without one the offline G-state says it (review D6). */}
-        {online || (live.data === undefined && upcoming.data === undefined) ? null : (
-          <Banner tone="offline" text={states("offTitle")} />
-        )}
+        {notice}
         {!settled ? (
           // The session is still starting: nothing is read yet (an anonymous answer would lack "joined").
           <Pending />
@@ -97,18 +132,13 @@ export function HomeScreen(deps: HomeDeps) {
           <SignedInHome
             live={live}
             upcoming={upcoming}
-            kits={{ live: liveKits, upcoming: upcomingKits }}
+            kits={kits}
             every={{ live: liveAll, upcoming: upcomingAll }}
             joinedPending={joined.pending}
             deps={deps}
           />
         ) : (
-          <GuestHome
-            live={live}
-            upcoming={upcoming}
-            kits={{ live: liveKits, upcoming: upcomingKits }}
-            deps={deps}
-          />
+          <GuestHome live={live} upcoming={upcoming} kits={kits} deps={deps} />
         )}
       </main>
     </LiveSlotsProvider>

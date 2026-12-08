@@ -36,6 +36,10 @@ const SLOP_PX = 8;
  */
 const TAP_FOCUS_MS = 1000;
 
+/** The dot row's sizes: a dot's, and the shown slide's longer one (the phone's board 6/18; the desktop's 8/22, F93). */
+export type DotSizes = { size: number; active: number };
+export const PHONE_DOTS: DotSizes = { size: 6, active: 18 };
+
 type Drag = { id: number; x: number; y: number; at: number; dx: number; horizontal: boolean };
 
 export type Carousel = {
@@ -68,11 +72,13 @@ export function useCarousel({
   count,
   reduced,
   outsidePaused,
+  dots = PHONE_DOTS,
 }: {
   count: number;
   reduced: boolean;
   /** Off screen, a hidden page or the sign-in sheet open (use-pauses.ts). */
   outsidePaused: boolean;
+  dots?: DotSizes;
 }): Carousel {
   const withCopy = count > 1 && !reduced;
   // `step` counts the moves, so each one (a spring-back during a move too) gets its own 0.96 s before the slides left
@@ -273,8 +279,8 @@ export function useCarousel({
     transition: still ? "none" : `transform ${MOVE_MS}ms ${EASE}`,
   };
   const dotStyle = (index: number): CSSProperties => ({
-    height: 6,
-    width: index === shown ? 18 : 6,
+    height: dots.size,
+    width: index === shown ? dots.active : dots.size,
     backgroundColor: index === shown ? "var(--c-indigo)" : "var(--c-line-strong)",
     transition: still
       ? "none"

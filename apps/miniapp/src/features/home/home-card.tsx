@@ -51,9 +51,13 @@ const TICK_MS = 250;
 /** The first drop in a list is the short card, the rest are rows (FRONTEND §5.1–5.2). */
 export type CardShape = "short" | "row";
 
+/** The short card's stage: the phone's 208 px, or the desktop Home's 160 px (F93's board). */
+export type CardSize = "phone" | "desktop";
+
 type CardProps = {
   drop: Drop;
   shape: CardShape;
+  size?: CardSize;
   /** Signed out: soft buttons to sign-in, no live clock. */
   guest: boolean;
   priority?: boolean;
@@ -65,7 +69,14 @@ type CardProps = {
  * A drop's card on Home: live by its row's status, or, signed in, an upcoming one whose counter reached 0 (it follows the
  * drop to hear whether it runs); else upcoming. A guest has no socket to hear it from: the row's status alone.
  */
-export function HomeCard({ drop, shape, guest, priority = false, listSettled = true }: CardProps) {
+export function HomeCard({
+  drop,
+  shape,
+  size = "phone",
+  guest,
+  priority = false,
+  listSettled = true,
+}: CardProps) {
   // Worked out on each render from the ticker, never latched (review Q2): a postponed drop's new `startAt` counts down
   // again (L5), and a server offset learned later moves the flip with it. Re-renders once, at the flip.
   const reached = useStartReached(drop.startAt, !guest && !isRunning(drop));
@@ -73,12 +84,13 @@ export function HomeCard({ drop, shape, guest, priority = false, listSettled = t
     <LiveCard
       drop={drop}
       shape={shape}
+      size={size}
       guest={guest}
       priority={priority}
       listSettled={listSettled}
     />
   ) : (
-    <UpcomingCard drop={drop} shape={shape} guest={guest} priority={priority} />
+    <UpcomingCard drop={drop} shape={shape} size={size} guest={guest} priority={priority} />
   );
 }
 
@@ -143,6 +155,7 @@ export function useWhen(drop: Drop): string {
 function UpcomingCard({
   drop,
   shape,
+  size,
   guest,
   priority,
 }: Omit<CardProps, "listSettled"> & { priority: boolean }) {
@@ -156,6 +169,7 @@ function UpcomingCard({
     <ShortCard
       drop={drop}
       state={joined ? "upcoming-joined" : "upcoming"}
+      size={size}
       priority={priority}
       pill={joined ? null : <StatusPill kind="upcoming" />}
       corner={joined ? <JoinedTag /> : null}
@@ -264,6 +278,7 @@ export function useLiveCard(
 function LiveCard({
   drop,
   shape,
+  size,
   guest,
   priority,
   listSettled,
@@ -298,6 +313,7 @@ function LiveCard({
     <ShortCard
       drop={drop}
       state={state}
+      size={size}
       priority={priority}
       refFor={ref}
       pill={pill}
@@ -400,6 +416,7 @@ export function EndedLine() {
 function ShortCard({
   drop,
   state,
+  size = "phone",
   priority,
   refFor,
   pill,
@@ -411,6 +428,7 @@ function ShortCard({
 }: {
   drop: Drop;
   state: string;
+  size?: CardSize;
   priority: boolean;
   refFor?: Ref<HTMLElement>;
   pill: ReactNode;
@@ -427,7 +445,7 @@ function ShortCard({
       <Stage
         imageUrl={drop.product.imageMedium ?? drop.product.image}
         priority={priority}
-        className="h-52 rounded-lg"
+        className={`${size === "desktop" ? "h-40" : "h-52"} rounded-lg`}
       >
         {pill ? <span className="absolute top-s-5 left-s-5">{pill}</span> : null}
         {corner ? <span className="absolute top-s-5 right-s-4">{corner}</span> : null}

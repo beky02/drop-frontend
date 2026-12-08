@@ -24,7 +24,7 @@ import { SlideContent, type Terms } from "./slides";
 import { useCarousel } from "./use-carousel";
 import { useOutsidePauses } from "./use-pauses";
 
-type HeroProps = { live: DropList; upcoming: DropList; kits: HomeKits; deps: HomeDeps };
+export type HeroProps = { live: DropList; upcoming: DropList; kits: HomeKits; deps: HomeDeps };
 
 /** `useSearchParams` (the sheet's pause) waits for the browser: a boundary of its own. */
 export function Hero(props: HeroProps) {
@@ -35,7 +35,26 @@ export function Hero(props: HeroProps) {
   );
 }
 
-function HeroData({ live, upcoming, kits, deps }: HeroProps) {
+function HeroData(props: HeroProps) {
+  const hero = useHeroSlides(props);
+  return hero === null ? (
+    <HeroPlaceholder />
+  ) : (
+    <HeroSlides slides={hero.slides} terms={hero.terms} />
+  );
+}
+
+/**
+ * The slides today's reads allow, once every read has answered (or failed: a failed one only takes away the slides it
+ * feeds, FRONTEND §9), with `/config`'s terms; `null` until then, so the slides come once, at their height. The phone's
+ * hero and the desktop Home's (F93) both draw them.
+ */
+export function useHeroSlides({
+  live,
+  upcoming,
+  kits,
+  deps,
+}: HeroProps): { slides: HeroSlide[]; terms: Terms | null } | null {
   const winners = useWinners(deps);
   const terms = useDefaultDrop(deps.api ?? appApi);
   // The server's minute: the shared lists' X-Server-Time for a guest (F83 plan D7), the phone's before one.
@@ -43,8 +62,6 @@ function HeroData({ live, upcoming, kits, deps }: HeroProps) {
   const offset = useHomeOffset();
   const now =
     minute === null ? null : serverNowMs({ clientNowMs: minute, serverOffsetMs: offset ?? 0 });
-  // Every read answered (or failed: a failed one only takes away the slides it feeds, FRONTEND §9), so the slides come
-  // once, at their height.
   if (
     live.isPending ||
     upcoming.isPending ||
@@ -54,7 +71,7 @@ function HeroData({ live, upcoming, kits, deps }: HeroProps) {
     terms.isPending ||
     now === null
   ) {
-    return <HeroPlaceholder />;
+    return null;
   }
   const slides = pickSlides({
     live: live.data?.items,
@@ -63,7 +80,7 @@ function HeroData({ live, upcoming, kits, deps }: HeroProps) {
     winners: winners.data?.items,
     nowMs: now,
   });
-  return <HeroSlides slides={slides} terms={terms.data ?? null} />;
+  return { slides, terms: terms.data ?? null };
 }
 
 // A little room above and below: a big headline's glyphs reach past its line box, and the clip mustn't cut them.

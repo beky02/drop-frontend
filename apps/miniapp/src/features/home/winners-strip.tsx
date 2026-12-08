@@ -12,12 +12,12 @@ import { SectionHeader } from "./section-header";
 import { WinnerCard } from "./winner-card";
 
 /** No winner yet (FRONTEND §2 item 8): the promise that every win will be public, to Fairness. */
-function FirstWinners() {
+export function FirstWinners({ className = "mt-s-5" }: { className?: string }) {
   const t = useT("home");
   return (
     <ShellLink
       href="/fairness/"
-      className="mt-s-5 flex items-center gap-s-5 rounded-v3-card bg-white p-s-7 text-text shadow-card-v3 inset-shadow-ring-1 focus-ring"
+      className={`${className} flex items-center gap-s-5 rounded-v3-card bg-white p-s-7 text-text shadow-card-v3 inset-shadow-ring-1 focus-ring`}
     >
       <span
         aria-hidden="true"

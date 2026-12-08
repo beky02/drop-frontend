@@ -32,7 +32,14 @@ function CrownIcon() {
   );
 }
 
-export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
+export function WinnerCard({
+  winner,
+  fluid = false,
+}: {
+  winner: Schemas["Winner"];
+  /** The desktop Home's grid (F93): the column's width, not the sideways strip's 256 px. */
+  fluid?: boolean;
+}) {
   const t = useT("home");
   const common = useT("common");
   const etb = useFormatEtb();
@@ -41,7 +48,8 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
   return (
     <ShellLink
       href={href}
-      className="relative flex w-64 shrink-0 flex-col overflow-hidden rounded-v3-card bg-white text-text shadow-card-v3 inset-shadow-ring-1 focus-ring"
+      data-winner-card=""
+      className={`relative flex shrink-0 flex-col overflow-hidden rounded-v3-card bg-white text-text shadow-card-v3 inset-shadow-ring-1 focus-ring ${fluid ? "w-full" : "w-64"}`}
     >
       <span className="relative block h-33 bg-stage">
         <span aria-hidden="true" className="absolute inset-0" style={GLOW_MINT} />

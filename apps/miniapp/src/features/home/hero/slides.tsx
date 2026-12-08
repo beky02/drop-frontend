@@ -13,7 +13,7 @@ import { useDateLine, useFormatEtb, useLocale, useT } from "@drop/i18n";
 import { serverNowMs } from "@drop/core-ts";
 import { noBreak, useNow } from "@drop/ui";
 import { Photo, TrophyIcon, safePhoto } from "@drop/ui/kit";
-import { memo, type CSSProperties, type ReactNode } from "react";
+import { createContext, memo, useContext, type CSSProperties, type ReactNode } from "react";
 import { dropHref } from "../../../lib/links";
 import { ShellLink } from "../../../shell/shell-link";
 import { detailHref } from "../../drops/drop-card-action";
@@ -33,6 +33,48 @@ export type Terms = Pick<AppConfig["defaultDrop"], "entryFeeSantim" | "maxSpendS
 
 /** The board's headline: en 48/50, am 36 at line-height 1.5 (CLAUDE.md rule 8, checkScreen(); F78 D24) over its 46. */
 const HEADLINE = { en: [48, 50, -1.6], am: [36, 54, -0.4] } as const;
+/**
+ * The desktop board's (F93): en 76/80 at −2.6 px; am 56 at line-height 1.5 (rule 8, checkScreen(); plan D10) over its
+ * 56/70.
+ */
+const DESKTOP_HEADLINE = { en: [76, 80, -2.6], am: [56, 84, -0.4] } as const;
+
+/**
+ * The desktop Home's slides (F93): each slide's same three parts side by side, the headline and its line in the left
+ * column and the stage on the right, scaled; the stage's picture the catalogue's own (`image`, plan D6). The phone's
+ * slides when absent.
+ */
+export const DesktopSlides = createContext(false);
+
+/**
+ * The desktop arrangement's one-off sizes, inline (Home's own, the shared stylesheet untouched). The left column's width
+ * and the stage's scale come from the desktop page's CSS by the window's width (`--hero-left`, `--stage-scale`; plan
+ * D12), so the 1.65× stage fits from 1024 px.
+ */
+const DESK = {
+  row: { display: "flex", alignItems: "center", gap: 40, height: "100%" },
+  left: {
+    flex: "0 1 var(--hero-left, 560px)",
+    minWidth: 0,
+    display: "flex",
+    flexDirection: "column",
+  },
+  right: {
+    flex: "1 0 0",
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  /** The phone's 328 × 176 stage, scaled from 46 % down (the board's origin). */
+  scaled: {
+    flex: "none",
+    width: 328,
+    transform: "scale(var(--stage-scale, 1.65))",
+    transformOrigin: "50% 46%",
+  },
+  line: { margin: "20px 0 0", maxWidth: 470, fontSize: 20, lineHeight: "30px", textAlign: "left" },
+} satisfies Record<string, CSSProperties>;
 
 /**
  * The board's one-off sizes and places, inline (as F77's glows): Home's own, so the stylesheet every route loads gets no
@@ -115,10 +157,13 @@ const AT = {
 
 function Headline({ children }: { children: ReactNode }) {
   const locale = useLocale();
-  const [fontSize, lineHeight, letterSpacing] = HEADLINE[locale === "am" ? "am" : "en"];
+  const desktop = useContext(DesktopSlides);
+  const [fontSize, lineHeight, letterSpacing] = (desktop ? DESKTOP_HEADLINE : HEADLINE)[
+    locale === "am" ? "am" : "en"
+  ];
   return (
     <h2
-      className="mt-s-3 font-extrabold text-text"
+      className={`font-extrabold text-text ${desktop ? "" : "mt-s-3"}`}
       style={{ fontSize, lineHeight: `${lineHeight}px`, letterSpacing }}
     >
       {children}
@@ -192,10 +237,62 @@ function Pill({ lead, children }: { lead?: ReactNode; children: string }) {
   );
 }
 
-/** The slide's one line under the stage (above the glow's fade). */
-const Line = ({ children }: { children: ReactNode }) => (
-  <p className="relative mx-s-1 mt-s-3 text-center text-body-s text-text-2">{children}</p>
-);
+/** The slide's one line under the stage (above the glow's fade); on desktop under the headline, 20/30. */
+function Line({ children }: { children: ReactNode }) {
+  const desktop = useContext(DesktopSlides);
+  return desktop ? (
+    <p className="relative text-text-2" style={DESK.line}>
+      {children}
+    </p>
+  ) : (
+    <p className="relative mx-s-1 mt-s-3 text-center text-body-s text-text-2">{children}</p>
+  );
+}
+
+/**
+ * A slide's three parts: on the phone one under another (headline, stage, line); on desktop the headline and the line
+ * left, the stage right at the desktop's scale.
+ */
+function Parts({
+  headline,
+  stage,
+  line,
+}: {
+  headline: ReactNode;
+  stage: ReactNode;
+  line: ReactNode;
+}) {
+  const desktop = useContext(DesktopSlides);
+  if (!desktop) {
+    return (
+      <>
+        {headline}
+        {stage}
+        {line}
+      </>
+    );
+  }
+  return (
+    <div style={DESK.row}>
+      <div style={DESK.left}>
+        {headline}
+        {line}
+      </div>
+      <div style={DESK.right}>
+        <div style={DESK.scaled}>{stage}</div>
+      </div>
+    </div>
+  );
+}
+
+/** The stage's picture: the cards' 720 px `imageMedium` on the phone; the catalogue's `image` on desktop (plan D6). */
+function useStageSrc(): (
+  medium: string | null | undefined,
+  original: string | null | undefined,
+) => string | null {
+  const desktop = useContext(DesktopSlides);
+  return (medium, original) => (desktop ? (original ?? medium) : (medium ?? original)) ?? null;
+}
 
 /**
  * The product's own picture, floating 6 px with motion on; `tilt` turns it 6° on an element inside, so the float never
@@ -317,24 +414,26 @@ function PosterSlide({ drop, motion }: { drop: Drop | null; motion: boolean }) {
   const phone = useLoop<HTMLSpanElement>("bob", motion);
   const chip = useLoop<HTMLSpanElement>("pulse", motion);
   return (
-    <>
-      <TwoLines first={t("hero.tH1a")} marked={t("hero.tH1b")} />
-      <Stage>
-        <span ref={phone} aria-hidden="true" className="absolute" style={AT.phone}>
-          <PhoneArt />
-        </span>
-        <span
-          ref={chip}
-          aria-hidden="true"
-          className="absolute inline-flex items-center rounded-pill bg-red font-extrabold text-white tabular-nums"
-          style={{ ...AT.red, ...AT.tapChip }}
-        >
-          0:03
-        </span>
-        {drop ? <PosterPill drop={drop} motion={motion} /> : null}
-      </Stage>
-      <Line>{t("hero.tSub")}</Line>
-    </>
+    <Parts
+      headline={<TwoLines first={t("hero.tH1a")} marked={t("hero.tH1b")} />}
+      line={<Line>{t("hero.tSub")}</Line>}
+      stage={
+        <Stage>
+          <span ref={phone} aria-hidden="true" className="absolute" style={AT.phone}>
+            <PhoneArt />
+          </span>
+          <span
+            ref={chip}
+            aria-hidden="true"
+            className="absolute inline-flex items-center rounded-pill bg-red font-extrabold text-white tabular-nums"
+            style={{ ...AT.red, ...AT.tapChip }}
+          >
+            0:03
+          </span>
+          {drop ? <PosterPill drop={drop} motion={motion} /> : null}
+        </Stage>
+      }
+    />
   );
 }
 
@@ -352,27 +451,30 @@ function LiveSlide({ drop, motion }: { drop: Drop; motion: boolean }) {
     : t("hero.pLiveN", { product });
   // The drop's own fee; a free drop says none (F78 D8).
   const fee = drop.entryFeeSantim > 0 ? t("hero.fee", { fee: etb(drop.entryFeeSantim) }) : null;
+  const src = useStageSrc();
   return (
-    <>
-      <TwoLines first={t("hero.lvH1a")} marked={t("hero.lvH1b")} />
-      <Stage href={detailHref(drop) ?? "/drops/"}>
-        <Picture src={drop.product.imageMedium ?? drop.product.image} motion={motion} />
-        {/* LIVE where the board has the clock: a guest has none (the owner, 6 Dec 2026: "Red LIVE chip"). The pill
+    <Parts
+      headline={<TwoLines first={t("hero.lvH1a")} marked={t("hero.lvH1b")} />}
+      line={<Line>{fee ? `${t("hero.cSub")} ${fee}` : t("hero.cSub")}</Line>}
+      stage={
+        <Stage href={detailHref(drop) ?? "/drops/"}>
+          <Picture src={src(drop.product.imageMedium, drop.product.image)} motion={motion} />
+          {/* LIVE where the board has the clock: a guest has none (the owner, 6 Dec 2026: "Red LIVE chip"). The pill
             says LIVE too, so the chip is hidden from a screen reader. */}
-        <span
-          ref={chip}
-          aria-hidden="true"
-          data-live-chip
-          className="absolute inline-flex items-center rounded-pill bg-red font-extrabold whitespace-nowrap text-white"
-          style={{ ...AT.red, ...AT.liveChip }}
-        >
-          <LiveDot motion={motion} white />
-          {t("hero.lvChip")}
-        </span>
-        <Pill lead={<LiveDot motion={motion} />}>{pill}</Pill>
-      </Stage>
-      <Line>{fee ? `${t("hero.cSub")} ${fee}` : t("hero.cSub")}</Line>
-    </>
+          <span
+            ref={chip}
+            aria-hidden="true"
+            data-live-chip
+            className="absolute inline-flex items-center rounded-pill bg-red font-extrabold whitespace-nowrap text-white"
+            style={{ ...AT.red, ...AT.liveChip }}
+          >
+            <LiveDot motion={motion} white />
+            {t("hero.lvChip")}
+          </span>
+          <Pill lead={<LiveDot motion={motion} />}>{pill}</Pill>
+        </Stage>
+      }
+    />
   );
 }
 
@@ -422,36 +524,41 @@ function WinnerSlide({
   const max = onTerms(winner, terms) ? terms.maxSpendSantim : null;
   const line = max === null ? receipt : `${receipt} ${t("hero.wMax", { max: etb(max) })}`;
   const worth = winner.referencePriceSantim;
+  const src = useStageSrc();
   return (
-    <>
-      {/* One message for both lines: the amount is on line 2 in English and on line 1 in Amharic (the board). */}
-      <Headline>
-        {t.rich("hero.wnH1", {
-          total: etb(winner.winnerSpentSantim),
-          hl: (chunks) => <Marked>{chunks}</Marked>,
-        })}
-      </Headline>
-      <Stage
-        href={dropHref("/drop/result", { id: winner.dropId, code: winner.code }) ?? "/winners/"}
-      >
-        <Picture src={winner.imageMedium ?? winner.image} motion={motion} tilt />
-        <span
-          className="absolute inline-flex items-center rounded-pill bg-yellow-strong font-extrabold whitespace-nowrap text-text"
-          style={AT.winnerChip}
+    <Parts
+      headline={
+        // One message for both lines: the amount is on line 2 in English and on line 1 in Amharic (the board).
+        <Headline>
+          {t.rich("hero.wnH1", {
+            total: etb(winner.winnerSpentSantim),
+            hl: (chunks) => <Marked>{chunks}</Marked>,
+          })}
+        </Headline>
+      }
+      line={<Line>{line}</Line>}
+      stage={
+        <Stage
+          href={dropHref("/drop/result", { id: winner.dropId, code: winner.code }) ?? "/winners/"}
         >
-          <Sized box={AT.chipIcon}>
-            <TrophyIcon className="size-full" />
-          </Sized>
-          <span className="truncate">{t("hero.wChip", { handle: winner.winnerHandle })}</span>
-        </span>
-        <Pill>
-          {worth == null
-            ? winner.productName
-            : t("hero.pWin", { product: winner.productName, worth: etb(worth) })}
-        </Pill>
-      </Stage>
-      <Line>{line}</Line>
-    </>
+          <Picture src={src(winner.imageMedium, winner.image)} motion={motion} tilt />
+          <span
+            className="absolute inline-flex items-center rounded-pill bg-yellow-strong font-extrabold whitespace-nowrap text-text"
+            style={AT.winnerChip}
+          >
+            <Sized box={AT.chipIcon}>
+              <TrophyIcon className="size-full" />
+            </Sized>
+            <span className="truncate">{t("hero.wChip", { handle: winner.winnerHandle })}</span>
+          </span>
+          <Pill>
+            {worth == null
+              ? winner.productName
+              : t("hero.pWin", { product: winner.productName, worth: etb(worth) })}
+          </Pill>
+        </Stage>
+      }
+    />
   );
 }
 
@@ -486,36 +593,41 @@ function KitSlide({ kit, motion }: { kit: Drop; motion: boolean }) {
   const etb = useAmount();
   const when = useWhen(kit);
   const line = useKitLine(kit);
+  const src = useStageSrc();
   return (
-    <>
-      <TwoLines first={t("hero.ktH1a")} marked={t("hero.ktH1b")} />
-      <Stage href={detailHref(kit) ?? "/drops/"}>
-        <Picture src={kit.product.imageMedium ?? kit.product.image} motion={motion} wide />
-        {/* The kit's own max (a 0.13.40 answer has none: no chip, never another drop's). */}
-        {typeof kit.maxSpendSantim === "number" ? (
-          <span
-            data-kit-max
-            className="absolute inline-flex items-center rounded-pill bg-green-tint font-extrabold whitespace-nowrap text-green-text tabular-nums"
-            style={AT.kitChip}
+    <Parts
+      headline={<TwoLines first={t("hero.ktH1a")} marked={t("hero.ktH1b")} />}
+      line={<Line>{line}</Line>}
+      stage={
+        <Stage href={detailHref(kit) ?? "/drops/"}>
+          <Picture src={src(kit.product.imageMedium, kit.product.image)} motion={motion} wide />
+          {/* The kit's own max (a 0.13.40 answer has none: no chip, never another drop's). */}
+          {typeof kit.maxSpendSantim === "number" ? (
+            <span
+              data-kit-max
+              className="absolute inline-flex items-center rounded-pill bg-green-tint font-extrabold whitespace-nowrap text-green-text tabular-nums"
+              style={AT.kitChip}
+            >
+              <Sized box={AT.chipIcon}>
+                <ShieldIcon className="size-full" />
+              </Sized>
+              <span className="truncate">
+                {t("kits.maxSpend", { max: etb(kit.maxSpendSantim) })}
+              </span>
+            </span>
+          ) : null}
+          <Pill
+            lead={
+              <Sized box={AT.pillIcon}>
+                <BriefcaseIcon className="size-full text-link" />
+              </Sized>
+            }
           >
-            <Sized box={AT.chipIcon}>
-              <ShieldIcon className="size-full" />
-            </Sized>
-            <span className="truncate">{t("kits.maxSpend", { max: etb(kit.maxSpendSantim) })}</span>
-          </span>
-        ) : null}
-        <Pill
-          lead={
-            <Sized box={AT.pillIcon}>
-              <BriefcaseIcon className="size-full text-link" />
-            </Sized>
-          }
-        >
-          {t("hero.tNext", { name: kit.product.name, when })}
-        </Pill>
-      </Stage>
-      <Line>{line}</Line>
-    </>
+            {t("hero.tNext", { name: kit.product.name, when })}
+          </Pill>
+        </Stage>
+      }
+    />
   );
 }
 
