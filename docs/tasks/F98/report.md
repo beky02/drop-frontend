@@ -26,7 +26,7 @@
 | size | PASS, every route < 300 kB | `pnpm size` |
 | live project | PASS 106/106 | `playwright test --project=live` |
 | area e2e (mock) | PASS 400/400 (3.4 min) | `pnpm build:mock && playwright test --project=static <desktop-*, home*, drops, detail*, shell, connection-screens>` |
-| full verify | VERIFY_RESULT | `pnpm verify` |
+| full verify | PASS (third run, after merging main d217f3be): check 2684/2684 unit + golden + i18n + prettier; size every route < 300 kB (`/drops` 297.14, `/` 296.86, `/drop` 295.42); live 106/106; static 1296 passed, 1 flaky (`wait-room.spec` › wait-went-offline-am, passed on retry, outside F98); dev 2/2 | `pnpm verify` |
 
 Size-limit (gzipped, before F98 → after): `/` 293.15 → 296.87, `/drops` 294.38 → 297.15, `/drop` 290.81 → 295.42,
 `/drop/live` 292.95, `/drop/wait` 291.65, `/me` 290.46, `/drop/result` 289.00; every other route ≤ 287.28.
@@ -39,7 +39,7 @@ Size-limit (gzipped, before F98 → after): `/` 293.15 → 296.87, `/drops` 294.
 | 3 | PASS | `desktop-loading.spec.ts` › "no jump: drops/drop at 1440/1024": the h1, sidebar, filter card, heading and first big card (All drops), the gallery and panel (drop page) within 4 px of the content |
 | 4 | PASS | phone and tablet specs unchanged and green (area e2e above); the phone markup only gains `lg:hidden` while the width is unknown |
 | 5 | PASS | size table above |
-| 6 | VERIFY_RESULT | |
+| 6 | PASS | `pnpm verify` green (third run; see the gate table and Gaps) |
 
 ## Tests proven
 | Test | What was broken |
@@ -90,7 +90,7 @@ the test results.
 | S3 | spec-verifier | MINOR | The drop page no-jump test's title promised the crumb and the stage | fixed in 8e9f7119: renamed "the gallery (under the crumb row) and the panel stay" |
 | S4 | spec-verifier | MINOR | README says "takes F97 Q2–Q4" | fixed in 8e9f7119: "F97 Q2, Q4 and F94 D7 (Q3 left in the backlog)" |
 | S5 | spec-verifier | MINOR | Plan D10 says `pending`, the code `placeholder` | fixed in 8e9f7119 |
-| S6 | spec-verifier | MINOR | `VERIFY_RESULT` placeholders | filled at the final verify |
+| S6 | spec-verifier | MINOR | the verify placeholders | filled after the final verify |
 
 Notes:
 - quality-reviewer: hydration render equals the export, a phone keeps one loading view, the lazy holdings are the same components, `:where()` and data flow fine.
@@ -99,6 +99,14 @@ Notes:
 - Each moment remounts the skeleton (CSS copy → holding → the chunk's parts), so the pulse restarts and the slow-note timer resets: accepted (the data moment passes `slow` from the page's own `useSlow`).
 
 ## Gaps
+- **The final verify ran three times.** Runs 1 and 2 failed only in unit tests outside F98, under a load average of
+  ~27 (lane B's F99 and a drop-backend task running alongside): run 1 had 5 tests in topup-sheet, handle-sheet, join,
+  sign-in-sheet and money-actions (timeouts; 174/174 alone); run 2 had a 5 s timeout in `detail-mix.test.tsx` and
+  `kept-order.test.tsx` that cascaded through each file (135/135 alone, and green in run 1 on the same code). Run 3
+  green. Risk: none from F98 that I can see; the slow-machine flakiness of those files is the known load pattern.
+- The verify's one flaky e2e (`wait-room.spec` › wait-went-offline-am) is outside F98 and passed on retry.
+- Review fixes (8e9f7119) were not re-reviewed by the panel; design-match re-checked the re-taken screens and closed
+  D1, D2 and D3.
 - The signed-in Home has no "settling" screen of its own: while the session settles nobody is known to be signed in,
   so it shows the guest shape (plan D6).
 - The no-JS tests take a screenshot but don't run axe (axe hangs with JS off); the same markup passes `checkScreen()`

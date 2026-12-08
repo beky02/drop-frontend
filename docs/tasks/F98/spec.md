@@ -1,7 +1,7 @@
 ---
 id: F98
 title: "Desktop loading states (the owner, 8 Dec 2026: \"the loadings … are for mobile only\"): every desktop page loads in its desktop shape at 1024 px and wider"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F97] # F97 touches features/home and shell/desktop-pages.ts; start after its merge
 frames: [] # no loading board: the PM's design call, skeletons that mirror each desktop board (Decided)

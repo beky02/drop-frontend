@@ -23,23 +23,24 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 8 Dec 2026, main `33484557` (F97 merged, not pushed; origin `c13d023f`: F94, F95, F96 pushed; smoke 46/46).
+Updated 8 Dec 2026, main `a3378749` (F97 merged, not pushed; origin `c13d023f`: F94, F95, F96 pushed; smoke 46/46).
 Contract **0.13.45** in local main; staging stays 0.13.44 until the owner's drop-backend redeploy. No admin
 ([F11](F11/spec.md)) work until the mini-app is finished.
 
-- **In flight:** [F98](F98/spec.md) — verifying (lane A, chain mode).
-- **Next:** [F98](F98/spec.md) — desktop loading states: the four desktop pages load in their desktop shape from the first
-  paint (L, ~3 h; no split under the owner's ~4 h screen rule). The owner's 8 Dec ask; takes F97 Q2, Q4 and F94 D7 (Q3 left in the backlog).
-- **Then:** the next desktop page once its board comes (live room, waiting room, result); F82 — Telegram
-  ([V3 plan](../v3/plan.md)) after B35; [F53](F53/spec.md) after the winner design.
-- **Alongside, own session:** none. F98 owns every desktop page's folder and `shell/**`; the other ready task,
-  [F12b](F12b/spec.md), needs your devices and a time.
-- **Your asks:** the next desktop board (or a go for a desktop polish task: F92–F97's MINORs); F97's board-vs-phone copy,
-  the drop page's money copy and the One tap tile (BACKLOG §2); a time for F12b; the go for B35; staging's 0.13.45.
-- **Waiting on others:** B35 (the owner's go) and the owner's Telegram bot → F82; the owner's winner design → F53; Ethio
-  Telecom's telebirr bridge names → F12b part B; request 014 → F04g; 015 → F06i.
-- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90 through F97's, F95's with a
-  BLOCKER fix, F97's with a MAJOR), the native Amharic review, the real support link, the gap hunt's asks; a full smoke.
+- **In flight:** [F98](F98/spec.md) — done, merging into local main (lane A, chain mode); [F99](F99/spec.md) —
+  verifying (lane B, own session).
+- **Next:** lane A has no ready task without your answer: the next desktop board, or a go for a desktop polish task (the
+  shell's desktop chrome: F97 Q3, F94 L4, F95 D9, F98 Q5 in BACKLOG §4; M, ~1.5 h).
+- **Then:** F100 Winners (no spec yet; lane B after F99) once drop-backend's B37 lands; the next desktop page once its
+  board comes (live room, waiting room, result); F82 after B35; [F53](F53/spec.md) after the winner design.
+- **Alongside, own session:** none to add: lane B's [F99](F99/spec.md) already runs in its own session;
+  [F12b](F12b/spec.md) needs your devices and a time.
+- **Your asks:** the next desktop board or the polish go; the drop page's slow note (F98 D6), F97's board-vs-phone copy,
+  the drop page's money copy, the One tap tile (BACKLOG §2); a time for F12b; the go for B35; staging's 0.13.45.
+- **Waiting on others:** drop-backend B37 (request 028) → F100; B35 (your go) and your Telegram bot → F82; your winner
+  design → F53; Ethio Telecom's telebirr bridge names → F12b part B; request 014 → F04g; 015 → F06i.
+- **Before real users:** the combined re-review of BACKLOG §1 (F90 through F98: F95's BLOCKER fix, F97's and F98's
+  MAJOR fixes), the native Amharic review, the real support link, the gap hunt's asks; a full smoke.
 - **Deferred:** [F04g](F04g/spec.md) phase 2 top-ups (the unrouted V1 Detail goes with it); [F06i](F06i/spec.md) with
   safer play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) until the mini-app is finished (the owner, 29 Nov 2026).
 
@@ -526,7 +527,7 @@ Owner's notes:
 | [F95](F95/spec.md) | The drop and business-kit page on desktop (the owner, 8 Dec): content left, sticky decision panel, the join pop-up (lane A) | Desktop · Drop detail (guest, upcoming, kit, live) + Join | F94 | done |
 | [F96](F96/spec.md) | Pin `e2e/back.spec.ts`'s clock at noon Addis: three F58 tests fail after ~19:30 Addis (F95's final verify; F42's `wallet.spec` fix) (lane A, light) | — | — | done (on main by the PM, 8 Dec 2026) |
 | [F97](F97/spec.md) | The signed-in Home on desktop (the owner, 8 Dec: "Signed-in Home"): greeting, Next up, Starting soon, kits + vote, winners at 1024 px and wider (lane A) | Desktop · Home · Next up: outbid | F95 | done |
-| [F98](F98/spec.md) | Desktop loading states (the owner, 8 Dec: "the loadings … are for mobile only"): every desktop page loads in its desktop shape at 1024 px and wider (lane A) | — (skeletons mirror the desktop boards) | F97 | verifying |
+| [F98](F98/spec.md) | Desktop loading states (the owner, 8 Dec: "the loadings … are for mobile only"): every desktop page loads in its desktop shape at 1024 px and wider (lane A) | — (skeletons mirror the desktop boards) | F97 | done |
 | [F99](F99/spec.md) | How it works, Fairness and Help on desktop (the owner, 8 Dec, lane B): sticky side menu + 820 px article, no new API (lane B) | Desktop · How it works / Fairness / Help | — | todo |
 | F100 | Winners on desktop (the owner, 8 Dec): stats row (owner: "From 10 winners"), category chips, 3-across cards; cards open today's result page (owner: "Phone result page"); spec after drop-backend's reply on stats + a category filter (handover in docs/tasks/F100/design/) | Desktop · Winners | F99 | blocked |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
