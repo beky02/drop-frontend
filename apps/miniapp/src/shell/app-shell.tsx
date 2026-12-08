@@ -30,7 +30,12 @@ const TABS: Readonly<Record<string, NavTab>> = {
  */
 export const COLUMN =
   "frame:mx-auto frame:min-h-dvh frame:max-w-[480px] frame:shadow-[0_0_0_1px_var(--c-line)]";
-export const DESKTOP_CHROME = "lg:max-w-none lg:shadow-none";
+/**
+ * From 1024 px a desktop page fills the window on paper (the boards' backdrop), its page box growing so a short page
+ * keeps the footer at the window's foot (F94 review D6, taken by F95).
+ */
+export const DESKTOP_CHROME =
+  "lg:max-w-none lg:shadow-none lg:flex lg:min-h-dvh lg:flex-col lg:bg-paper";
 
 /** Drops, Winners and Me are titled; Home shows the DROP wordmark (F24 Scope). */
 const TITLES = { drops: "navDrops", winners: "navWinners", me: "navMe" } as const;
@@ -98,7 +103,11 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
         {/* A desktop page has no BottomNav (its top bar carries the navigation): no room kept for it. */}
         <div
           data-shell-page=""
-          className={nav ? `${BOTTOM_NAV_SPACE} ${chrome ? "lg:pb-0" : ""}` : undefined}
+          className={
+            [nav ? BOTTOM_NAV_SPACE : "", nav && chrome ? "lg:pb-0" : "", chrome ? "lg:flex-1" : ""]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
         >
           {children}
         </div>

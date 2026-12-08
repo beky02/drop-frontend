@@ -4,9 +4,9 @@
 // chunk comes in right after the first screen; a `?sheet=` link opens it once it is in. The buttons that open them
 // (the stage's Share, the cost card's See prices) show only once the chunk is in (`useSheetsReady`), so a chunk that
 // never comes (a 3G drop, a WebView holding an earlier deploy) leaves no button that does nothing (review Q1); the
-// chunk itself renders nothing then and the page stays (LazyPart).
+// chunk itself renders nothing then and the page stays (LazyBoundary, F90 Q8).
 import { lazy, useSyncExternalStore, type ComponentProps } from "react";
-import { LazyPart } from "../home/lazy-part";
+import { LazyBoundary } from "../../components/lazy-boundary";
 import type { PricesSheetPart, ShareSheetPart } from "./detail-sheets";
 
 let ready = false;
@@ -39,16 +39,16 @@ export function useSheetsReady(): boolean {
 
 export function LazyPricesSheet(props: ComponentProps<typeof PricesSheetPart>) {
   return (
-    <LazyPart>
+    <LazyBoundary>
       <Prices {...props} />
-    </LazyPart>
+    </LazyBoundary>
   );
 }
 
 export function LazyShareSheet(props: ComponentProps<typeof ShareSheetPart>) {
   return (
-    <LazyPart>
+    <LazyBoundary>
       <Share {...props} />
-    </LazyPart>
+    </LazyBoundary>
   );
 }

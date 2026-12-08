@@ -47,6 +47,17 @@ export function useScrolled(): [scrolled: boolean, mark: (element: HTMLElement |
 /** A path without its trailing slash (the static export writes `/drops/`). */
 const pathOf = (href: string) => (href === "/" ? href : href.replace(/\/+$/, ""));
 
+/**
+ * The link's `aria-current`: "page" on its own page; on a drop's page (`/drop`) Drops is the section it belongs to,
+ * "true" (F95 plan D14, the board), its pill drawn as the page's.
+ */
+const currentOf = (here: string | null, href: string): "page" | "true" | undefined =>
+  here === pathOf(href)
+    ? "page"
+    : here === "/drop" && pathOf(href) === "/drops"
+      ? "true"
+      : undefined;
+
 type NavLink = { href: `/${string}`; label: string; dot?: boolean };
 
 export function DesktopTopBar({ deps, lined }: { deps: ShellDeps; lined: boolean }) {
@@ -86,7 +97,7 @@ export function DesktopTopBar({ deps, lined }: { deps: ShellDeps; lined: boolean
               <ShellLink
                 key={link.href}
                 href={link.href}
-                aria-current={here === pathOf(link.href) ? "page" : undefined}
+                aria-current={currentOf(here, link.href)}
                 className={`${styles.navLink} focus-ring`}
               >
                 <span className={styles.pill}>

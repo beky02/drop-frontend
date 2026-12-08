@@ -17,6 +17,7 @@ import { memo, type ReactNode } from "react";
 import { dropHref, helpHref } from "../../lib/links";
 import { useToasts } from "../../state/toasts";
 import { isFreeEntry } from "../join/entry-label";
+import { SHARE_APPS } from "../share/share-glyphs";
 import { copyDropLink, shareTargets } from "../share/share-link";
 import { kitRow, prizeContent } from "./content";
 import { CostCard } from "./detail-cost";
@@ -24,18 +25,20 @@ import { CARD, digitsOf, useSmall } from "./detail-facts";
 
 type Drop = Schemas["DropDetail"];
 
-const ShieldIcon = /*#__PURE__*/ lineIcon(
+export const ShieldIcon = /*#__PURE__*/ lineIcon(
   "ShieldIcon",
   <path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5" />,
 );
-const ChevronIcon = /*#__PURE__*/ lineIcon("ChevronIcon", <path d="M9 6l6 6-6 6" />);
-const LinkIcon = /*#__PURE__*/ lineIcon(
+export const ChevronIcon = /*#__PURE__*/ lineIcon("ChevronIcon", <path d="M9 6l6 6-6 6" />);
+export const LinkIcon = /*#__PURE__*/ lineIcon(
   "LinkIcon",
   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
 );
 
 /** A kit row's picture when the item has no photo of its own (`imageSmall`, 0.13.45): the kit's category. */
-const CATEGORY_ICON: Partial<Record<Schemas["ProductCategory"], ReturnType<typeof lineIcon>>> = {
+export const CATEGORY_ICON: Partial<
+  Record<Schemas["ProductCategory"], ReturnType<typeof lineIcon>>
+> = {
   TV: lineIcon("TvIcon", <path d="M3 5h18v11H3zM9 20h6M12 16v4" />),
   PHONE: lineIcon(
     "PhoneIcon",
@@ -63,7 +66,7 @@ const CATEGORY_ICON: Partial<Record<Schemas["ProductCategory"], ReturnType<typeo
     <path d="M19 3L5 17l-1 4 4-1L22 6zM16 6l2 2M3 12c3-1 5 1 6 3" />,
   ),
 };
-const RocketIcon = /*#__PURE__*/ lineIcon(
+export const RocketIcon = /*#__PURE__*/ lineIcon(
   "RocketIcon",
   <>
     <path d="M5 15c-1.5 1-2 4-2 4s3-.5 4-2" />
@@ -71,8 +74,8 @@ const RocketIcon = /*#__PURE__*/ lineIcon(
     <circle cx="15" cy="9" r="1.5" />
   </>,
 );
-const TickIcon = /*#__PURE__*/ lineIcon("TickIcon", <path d="M5 12l5 5 9-10" />);
-const GiftIcon = /*#__PURE__*/ lineIcon(
+export const TickIcon = /*#__PURE__*/ lineIcon("TickIcon", <path d="M5 12l5 5 9-10" />);
+export const GiftIcon = /*#__PURE__*/ lineIcon(
   "GiftIcon",
   <path d="M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9S9 3 7 5s5 4 5 4 3-6 5-4-5 4-5 4" />,
 );
@@ -392,7 +395,7 @@ export function HowToWin({ drop }: { drop: Drop }) {
   );
 }
 
-const FAIR = [
+export const FAIR = [
   ["fairPublic", "fairPublicSub"],
   ["fairNoBots", "fairNoBotsSub"],
   ["fairCancel", "fairCancelSub"],
@@ -425,37 +428,6 @@ function FairPlay() {
   );
 }
 
-/** The board's circles: the apps' own colours with their glyphs, white. Names, not copy (the share sheet's rule). */
-const TARGETS: {
-  key: "telegram" | "whatsapp" | "facebook";
-  name: string;
-  bg: string;
-  glyph: ReactNode;
-}[] = [
-  {
-    key: "telegram",
-    name: "Telegram",
-    bg: "bg-telegram",
-    glyph: <path d="M21 4L3 11l6 2 2 6 3-4 4 3z" fill="#fff" />,
-  },
-  {
-    key: "whatsapp",
-    name: "WhatsApp",
-    bg: "bg-whatsapp",
-    glyph: <path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" fill="#fff" />,
-  },
-  {
-    key: "facebook",
-    name: "Facebook",
-    bg: "bg-facebook",
-    glyph: (
-      <path
-        d="M13.5 21v-7.5H16l.4-3h-2.9V8.7c0-.9.3-1.4 1.5-1.4h1.5V4.6c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.2H8.1v3h2.5V21z"
-        fill="#fff"
-      />
-    ),
-  },
-];
 const TARGET =
   "flex min-h-12 flex-col items-center gap-s-2 text-micro font-bold text-text focus-ring";
 
@@ -497,7 +469,7 @@ function ShareRow({ drop, link }: { drop: Drop; link: string }) {
       </h2>
       <p className="mt-s-1 text-caption text-text-3">{t("shareSub")}</p>
       <div className="mt-s-6 grid grid-cols-4 gap-s-3 text-center">
-        {TARGETS.map(({ key, name, bg, glyph }) => (
+        {SHARE_APPS.map(({ key, name, bg, glyph }) => (
           <a
             key={key}
             data-target={key}
@@ -594,7 +566,7 @@ export function ComingUpNext({ drop, api }: { drop: Drop; api: ApiClient }) {
 }
 
 /** The board's card says Telegram, and the contract only says a URL: the card only for a Telegram link. */
-const telegram = (url: string) => ["t.me", "telegram.me"].includes(new URL(url).hostname);
+export const telegram = (url: string) => ["t.me", "telegram.me"].includes(new URL(url).hostname);
 
 /** Need help? The support chat (Telegram), with the drop's code to send. */
 export function HelpCard({ code, chatUrl }: { code: string; chatUrl: string }) {

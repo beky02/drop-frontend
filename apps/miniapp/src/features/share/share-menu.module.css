@@ -1,0 +1,68 @@
+/* The desktop Share menu (F95 plan D11): opens upward from the panel's Share button, right-aligned. Desktop chunk only. */
+
+.wrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  min-width: 232px;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--c-white);
+  box-shadow:
+    inset 0 0 0 1px var(--c-line),
+    var(--e-sheet);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text);
+  text-align: start;
+  cursor: pointer;
+}
+.item:hover,
+.item:focus-visible {
+  background: var(--c-paper);
+}
+
+.mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+}
+.mark svg {
+  width: 18px;
+  height: 18px;
+}
+.copyMark {
+  background: var(--c-paper);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-text);
+}
+.copyMark svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.item:lang(am) {
+  line-height: 23px;
+}

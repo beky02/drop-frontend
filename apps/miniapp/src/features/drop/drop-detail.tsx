@@ -65,6 +65,10 @@ import {
 } from "../../lib/back";
 import { isFreeEntry } from "../join/entry-label";
 import { DropLookupError } from "../../components/drop-lookup-error";
+import { LazyBoundary } from "../../components/lazy-boundary";
+import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
+import { useDesktopLayout } from "../../shell/use-desktop";
+import { LazyDesktopDetail } from "./desktop/desktop-detail-lazy";
 
 export interface DropDetailDeps {
   api?: ApiClient;
@@ -249,14 +253,23 @@ function Detail({
     opensAtMs: Date.parse(drop.registrationOpensAt),
     serverNowMs: serverNow,
   });
-  const bar = detailBar(drop, {
+  const barContext = {
     signedIn,
     balanceSantim: balance,
     topupOn: config.flags.topup,
     // Before the shared ticker's first tick (the exported HTML): the opening itself, so the server decides on the tap.
     nowMs: serverNow ?? Date.parse(drop.registrationOpensAt),
     joinClosed,
-  });
+  };
+  const bar = detailBar(drop, barContext);
+  // From 1024 px (F95 plan D1): the desktop body, in its own chunk, from the same values; a guest's panel shows the
+  // button a member would see (plan D3), which opens sign-in. A desktop chunk that failed on this visit: the phone page.
+  const desktop = useDesktopLayout();
+  const desktopFailed = useDesktopFailed();
+  const asMember =
+    bar.kind === "signIn"
+      ? detailBar(drop, { ...barContext, signedIn: true, balanceSantim: null })
+      : null;
   /**
    * The server said the user is in and the page is on its way to You're in (or the room): until the route changes, the
    * sheet stays drawn and busy and the bar busy, so a double tap's second touch lands on nothing (F66a, QA2).
@@ -441,8 +454,16 @@ function Detail({
   const sheetsReady = useSheetsReady();
   const navigate = useCallback((href: `/${string}`) => router.push(href), [router]);
 
-  return (
-    <div className={`flex min-h-dvh flex-col bg-paper ${STICKY_ACTION_BAR_SPACE}`}>
+  const busy = join.isPending || join.retryHeld || goingOn;
+  const display = (config.fromServer ? config.display : null) ?? DISPLAY_UNTIL_CONFIG;
+  const chatUrl = config.fromServer ? chatHref(config.support.chatUrl) : null;
+  const closedNote = saysNothingCharged(closed) ? join_("sheet.closedBody") : null;
+  const smsReminders = me.data?.preferences.smsReminders === true;
+  const reminderNowMs = live.serverOffsetMs === null ? null : serverNow;
+  const phone = (hidden: boolean) => (
+    <div
+      className={`flex min-h-dvh flex-col bg-paper ${STICKY_ACTION_BAR_SPACE} ${hidden ? "lg:hidden" : ""}`}
+    >
       <DetailStage
         drop={drop}
         serverOffsetMs={live.serverOffsetMs}
@@ -454,7 +475,7 @@ function Detail({
           drop={drop}
           live={live}
           // A 0.13.40 server's `/config` has no `display` (until then, launch mode's rule).
-          display={(config.fromServer ? config.display : null) ?? DISPLAY_UNTIL_CONFIG}
+          display={display}
         />
         <LazyDetailMore
           drop={drop}
@@ -463,7 +484,7 @@ function Detail({
           balanceSantim={bar.kind === "join" ? balance : null}
           onPrices={sheetsReady ? openPrices : null}
           shareLink={shareLink}
-          chatUrl={config.fromServer ? chatHref(config.support.chatUrl) : null}
+          chatUrl={chatUrl}
           navigate={navigate}
         />
       </main>
@@ -471,17 +492,59 @@ function Detail({
         bar={bar}
         drop={drop}
         balanceSantim={balance}
-        smsReminders={me.data?.preferences.smsReminders === true}
+        smsReminders={smsReminders}
         nowMs={serverNow ?? Date.parse(drop.startAt)}
         serverOffsetMs={live.serverOffsetMs}
-        reminderNowMs={live.serverOffsetMs === null ? null : serverNow}
-        busy={join.isPending || join.retryHeld || goingOn}
+        reminderNowMs={reminderNowMs}
+        busy={busy}
         leaving={goingOn}
-        closedNote={saysNothingCharged(closed) ? join_("sheet.closedBody") : null}
+        closedNote={closedNote}
         onJoin={() => setSheet("join")}
         links={links}
       />
-      <LazyPricesSheet open={showing === "prices"} drop={drop} onClose={() => setSheet(null)} />
+    </div>
+  );
+
+  return (
+    <>
+      {desktop ? (
+        <LazyBoundary fallback={phone(false)} holding={DESKTOP_HOLD} onFail={reportDesktopFailure}>
+          <LazyDesktopDetail
+            api={api}
+            drop={drop}
+            live={live}
+            signedIn={signedIn}
+            bar={bar}
+            asMember={asMember}
+            balanceSantim={balance}
+            busy={busy}
+            leaving={goingOn}
+            links={links}
+            onJoin={() => setSheet("join")}
+            onPrices={sheetsReady ? openPrices : null}
+            shareLink={shareLink}
+            chatUrl={chatUrl}
+            navigate={navigate}
+            closedNote={closedNote}
+            smsReminders={smsReminders}
+            reminderNowMs={reminderNowMs}
+            nowMs={serverNow ?? Date.parse(drop.startAt)}
+            display={display}
+            ownHandle={signedIn ? (me.data?.handle ?? null) : null}
+          />
+        </LazyBoundary>
+      ) : (
+        <>
+          {phone(!desktopFailed)}
+          {desktopFailed ? null : DESKTOP_HOLD}
+        </>
+      )}
+      <LazyPricesSheet
+        open={showing === "prices"}
+        drop={drop}
+        onClose={() => setSheet(null)}
+        modal={desktop}
+      />
       {shareLink ? (
         <LazyShareSheet
           open={showing === "share"}
@@ -490,6 +553,7 @@ function Detail({
           link={shareLink}
           sharer={signedIn ? (me.data?.handle ?? null) : null}
           serverOffsetMs={live.serverOffsetMs}
+          modal={desktop}
         />
       ) : null}
       {joinable ? (
@@ -504,14 +568,18 @@ function Detail({
           saferPlay={config.flags.saferPlay}
           limits={me.data?.limits ?? null}
           refusal={refusal}
-          busy={join.isPending || join.retryHeld || goingOn}
+          busy={busy}
           nowMs={serverNow ?? Date.parse(drop.startAt)}
           onPay={pay}
+          modal={desktop}
         />
       ) : null}
-    </div>
+    </>
   );
 }
+
+/** The desktop body's room from 1024 px while its chunk loads (and before the width is known): no phone flash there. */
+const DESKTOP_HOLD = <div aria-hidden="true" className="hidden min-h-dvh lg:block" />;
 
 /** Back where the user came from in this visit, else Home (a drop link opened first; F40). */
 function DetailBack() {
@@ -532,7 +600,8 @@ function DetailBack() {
 function Page({ children, back = true }: { children: React.ReactNode; back?: boolean }) {
   const detail = useT("detail");
   return (
-    <div className="flex min-h-dvh flex-col bg-white">
+    // From 1024 px (the desktop chrome around it, F95 plan D15): the phone's markup, centred at 480 px.
+    <div className="flex min-h-dvh flex-col bg-white lg:mx-auto lg:w-full lg:max-w-[480px]">
       <div className="flex h-13 items-center px-s-2">{back ? <DetailBack /> : null}</div>
       <main className="flex flex-col px-s-6">
         <h1 className="sr-only">{detail("title")}</h1>

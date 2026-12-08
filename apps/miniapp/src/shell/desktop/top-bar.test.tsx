@@ -85,6 +85,20 @@ describe("the desktop top bar for a guest (F93 AC4)", () => {
     );
   });
 
+  it("on a drop's page: Drops is its section (aria-current true), no link the page (F95 plan D14)", async () => {
+    where.path = "/drop/";
+    window.history.replaceState(null, "", "/drop/?code=DR-0AM00");
+    await openScreen((deps) => <DesktopTopBar deps={deps} lined />, guest);
+    const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([
+      null,
+      "true",
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it("on All drops: Drops is the page, and Sign in opens the modal over it, the week's filter kept (F94 plan D4)", async () => {
     where.path = "/drops/";
     window.history.replaceState(null, "", "/drops/?type=kit");

@@ -40,6 +40,11 @@ export type JoinSheetProps = {
   nowMs: number;
   /** A tap on Pay: whether the tick is ticked on it. */
   onPay: (acknowledge: boolean) => void;
+  /**
+   * The desktop page's join pop-up (F95, the owner's DeskJoin boards): from 1024 px the same sheet as a centred 480 px
+   * modal (the kit Sheet's `modal`); below it the bottom sheet. Its content, keys and rules don't change.
+   */
+  modal?: boolean;
 };
 
 const safeUrl = (url: string | undefined) => (url && url.startsWith("https://") ? url : null);
@@ -57,6 +62,7 @@ export function JoinSheet({
   busy,
   nowMs,
   onPay,
+  modal = false,
 }: JoinSheetProps) {
   const t = useT("join");
   const states = useT("states");
@@ -109,6 +115,7 @@ export function JoinSheet({
     <Sheet
       open={open}
       onClose={onClose}
+      modal={modal}
       title={live ? t("sheet.liveTitle") : t("sheet.payTitle")}
       thumbnail={
         photo ? (
