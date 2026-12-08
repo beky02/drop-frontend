@@ -423,7 +423,6 @@ for (const locale of LOCALES) {
       await page.waitForURL(/\/drop\/live\/\?/);
       expect(writes.filter((write) => /\/bids/.test(write))).toEqual([]);
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      void testInfo;
     });
 
     test(`AC5: no bell; a joined drop's ✓ and You're in · waiting room; Bid back the one mint button in view (${locale})`, async ({
@@ -449,7 +448,6 @@ for (const locale of LOCALES) {
         .evaluate((el) => el.scrollIntoView({ block: "start" }));
       await page.mouse.move(2, 2);
       expect(await mintInView(page)).toEqual([]);
-      void testInfo;
     });
 
     test(`scope 8: cards lift, links underline, Bid back darkens; everything clickable has the pointer (${locale})`, async ({
@@ -501,7 +499,6 @@ for (const locale of LOCALES) {
       const before = await fill(bidBack);
       await bidBack.hover();
       await expect.poll(() => fill(bidBack)).not.toBe(before);
-      void testInfo;
     });
 
     test(`the lists failed offline: the G-state in the page (${locale})`, async ({

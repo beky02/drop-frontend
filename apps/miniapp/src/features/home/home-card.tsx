@@ -295,7 +295,8 @@ function LiveCard({
   const card = useT("dropCard");
   const when = useWhen(drop);
   const shows = useShowsCount();
-  // A guest's card shows no clock (D9), so it follows nothing: no slot, no ticker (F93 L4, as F92's Drops card).
+  // A guest's card shows no clock (D9), so it follows nothing: no slot and no `sub` (F93 L4, as F92's Drops card). It
+  // still reads the shared ticker through `useCardClock`; no timer of its own (review L4).
   const { ref, clock, ended, running, resultComing, actionDrop, count } = useLiveCard(
     drop,
     listSettled,

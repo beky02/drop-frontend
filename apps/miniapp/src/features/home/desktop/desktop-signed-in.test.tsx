@@ -169,10 +169,11 @@ const addUpcoming = (mock: Mock) => {
   };
 };
 /** The room: the snapshot (the leader Meron_19 unless said) and the player's `you`. */
-const outbid = () =>
+/** Outbid with the room's own numbers (5 bids: ETB 38 spent, ETB 15 next), not the mock row's (4 bids, ETB 28). */
+const outbid = (at: number = AT) =>
   serve(fake, FIXTURE_IDS.galaxy, [
-    story.snapshot(100, AT),
-    story.you(100, AT, { bidsUsed: 4, spentSantim: 2800, nextFeeSantim: 1000, isLeader: false }),
+    story.snapshot(100, at),
+    story.you(100, at, { bidsUsed: 5, spentSantim: 3800, nextFeeSantim: 1500, isLeader: false }),
   ]);
 
 describe("the signed-in desktop Home: when (F97 AC1, AC3, plan D1)", () => {
@@ -195,9 +196,8 @@ describe("the signed-in desktop Home: when (F97 AC1, AC3, plan D1)", () => {
       "You pick the next prize",
       "They tapped last",
     ]);
-    // No Your drops and no Get started (plan D10); no phone header (the shell's top bar).
+    // No Your drops and no Get started (plan D10). The phone header's absence is the shell's (app-shell.test.tsx).
     expect(screen.queryByRole("region", { name: "Your drops" })).toBeNull();
-    expect(screen.queryByRole("banner")).toBeNull();
   });
 
   it("narrower than 1024 px: the phone signed-in Home", async () => {
@@ -245,12 +245,16 @@ describe("Next up's wide card (F97 AC2, plan D4, D5)", () => {
     expect(card).toHaveTextContent("Galaxy A17");
     expect(card).toHaveTextContent("1,284 bidding");
     expect(card).toHaveTextContent("Live clock");
-    expect(text(card)).toContain("6 of 10 bids left · spent ETB 28 of 168");
-    // The bar is the spend: 28 of 168 (the board's 17 %).
-    expect(card.querySelector<HTMLElement>("[aria-hidden] > div")!.style.width).toBe("16.7%");
+    // The room's numbers, not the row's (review Q7): 5 bids used, ETB 38 of 168.
+    expect(text(card)).toContain("5 of 10 bids left · spent ETB 38 of 168");
+    // The bar is the spend: 38 of 168.
+    expect(card.querySelector<HTMLElement>("[aria-hidden] > div")!.style.width).toBe("22.6%");
+    // The clock stays indigo in HOT, outbid or not: red is FINAL and LAST only (design-spec §2.5; review D1).
+    expect(card.querySelector("[data-digits]")).toHaveTextContent(/^\d+:\d\d$/);
+    expect(card.querySelector("[data-digits]")).not.toHaveAttribute("data-final");
     const requests = mock.log.length;
     const bidBack = within(card).getByRole("link", { name: /Bid back/ });
-    expect(text(bidBack)).toBe("Bid back · ETB 10");
+    expect(text(bidBack)).toBe("Bid back · ETB 15");
     const room = within(card).getByRole("link", { name: "Open the live room" });
     // Both open the live room: a link, never a bid and never a sheet (rule 7, O38).
     for (const link of [bidBack, room]) {
@@ -286,12 +290,15 @@ describe("Next up's wide card (F97 AC2, plan D4, D5)", () => {
     serve(fake, FIXTURE_IDS.galaxy, [story.snapshot(100, AT), story.you(100, AT)]);
     const { mock } = await openHome(noClaim);
     expect(nextUp()).toHaveAttribute("data-card", "next-outbid");
+    const before = nextUp();
     const requests = mock.log.length;
     act(() =>
       fake.push(story.you(101, AT + 1, { isLeader: true, bidsUsed: 5, spentSantim: 3800 })),
     );
     await run(100);
     expect(nextUp()).toHaveAttribute("data-card", "next-leading");
+    // The same card, not a remount (review Q6): no second follow, no flash.
+    expect(nextUp()).toBe(before);
     expect(mock.log.length).toBe(requests);
   });
 
@@ -325,6 +332,17 @@ describe("Next up's wide card (F97 AC2, plan D4, D5)", () => {
       "href",
       expect.stringMatching(/^\/drop\/wait\//),
     );
+  });
+
+  it("the clock turns red in FINAL (design-spec §2.5): outbid there, its digits marked final", async () => {
+    const final = 2800;
+    story = liveStory({ dropId: FIXTURE_IDS.galaxy, startedAtMs: fake.serverNow() - final * 1000 });
+    outbid(final);
+    await openHome(noClaim);
+    const card = nextUp()!;
+    expect(card).toHaveAttribute("data-card", "next-outbid");
+    expect(card.querySelector("[data-phase]")).toHaveAttribute("data-phase", "FINAL");
+    expect(card.querySelector("[data-digits]")).toHaveAttribute("data-final");
   });
 
   it("a live drop not joined: LIVE, the live clock, the bidding count, Join live · ETB 10", async () => {
@@ -410,9 +428,27 @@ describe("Starting soon and the kits signed in (F97 AC5, plan D6–D8)", () => {
     expect(joins).toHaveLength(2);
     for (const link of joins) expect(link.className.split(" ")).toContain("bg-mint-soft");
     expect(kits).not.toHaveTextContent("Coming next");
+    // The desktop prize: "ETB" small before the figure, read as one amount with its space (review M1).
+    for (const card of within(kits).getAllByRole("article")) {
+      const worth = within(card).getByText("Prize worth").nextElementSibling!;
+      expect(text(worth)).toBe("ETB 150,000");
+    }
     // The vote card signed in: no Sign in to vote.
     const vote = kits.querySelector<HTMLElement>("[data-vote]")!;
     expect(vote.getAttribute("data-vote")).not.toBe("guest");
     expect(within(vote).queryByRole("link", { name: /Sign in/ })).toBeNull();
+  });
+
+  it("the vote card once voted: You voted for the prize, the board's after state (spec scope 5)", async () => {
+    outbid();
+    await openHome((mock) => {
+      noClaim(mock);
+      addKits(mock);
+      const poll = mock.db.polls[mock.db.currentPollId!]!;
+      mock.db.pollVotes[poll.id] = poll.options[0]!.id;
+    });
+    const vote = region("Start a business").querySelector<HTMLElement>("[data-vote]")!;
+    expect(vote).toHaveAttribute("data-vote", "after");
+    expect(within(vote).getByText("You voted for iPhone 17")).toBeInTheDocument();
   });
 });

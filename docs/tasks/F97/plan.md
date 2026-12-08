@@ -75,7 +75,9 @@ design and technical details (the PM's, by the owner's 5 and 7 Dec rule), each w
   and the spec's scope have neither. The top bar's My drops and the Next up card carry them. Get started on a first
   desktop visit goes in Follow-ups.
 - **D11 — the clock in the picture.**
-  - It's red while outbid (the board) and indigo otherwise.
+  - It's indigo, and red in FINAL and LAST only. The board draws it red while outbid in HOT, but design-spec §2.5's
+    correction wins over the boards ("red … in FINAL and LAST only"), and the phone's Next up keeps it indigo too
+    (review D1, after the panel). The outbid title stays red, as the board draws it: §2.5 covers the clock only.
   - Stale is `text-3`, and "–:––" shows before any value.
   - It's its own leaf on the shared ticker (`useCardClock`), so only the digits re-render each tick. The phase line is
     a second leaf.
@@ -179,7 +181,7 @@ board's strings. The hover rules are F93's (`.page` selectors), so the Next up c
 | 2 | `desktop-signed-in.test.tsx` "Next up outbid: the board's card…", "leading", "waiting", "claim", "join", "none: no card"; e2e "Next up {state}" | Each state's `data-card`, title, lines and button. Bid back's `href` is `/drop/live/?…` with the price on it, and no request is sent (no bid). |
 | 2 | `desktop-signed-in.test.tsx` "the desktop chunk that fails: the phone signed-in Home, and the chrome off for the visit" | The fallback and `reportDesktopFailure` (F94 Q1's lesson). |
 | 3 | e2e "768: the phone signed-in Home centred at 480"; `home-signed-in.spec.ts` untouched | The column box at 768 and the 360 screens unchanged. |
-| — (L4) | `home-card` test "a guest's live card follows nothing" | No `sub` for a guest's card. |
+| — (L4) | `desktop-home.test.tsx` "a guest's live card follows nothing: no live slot for the clock it never shows" | `useFollowedDrop`'s `follow` is false for a guest's card (a spy). |
 | 4 | `e2e/desktop-home.spec.ts` untouched; `desktop-home.test.tsx` guest tests untouched | The guest desktop page is unchanged. |
 | 5 | `desktop-signed-in.test.tsx` "Starting soon: no bell; a joined drop's ✓ and You're in · waiting room; soft buttons"; e2e "one strong button and no bell" | No bell button or link in any card; the joined card's tag and green button; mint fill only on Next up's button. |
 | 6 | `pnpm size` | Every route under 300 kB. |

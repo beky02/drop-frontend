@@ -136,26 +136,27 @@ function CapsuleLabel({ children }: { children: ReactNode }) {
 }
 
 /**
- * The live clock in the capsule, its own leaf (only it re-renders on each tick): red while outbid (the board), else
- * indigo; frozen and dimmed when the drop isn't followed or its socket is silent (TDD §9); "–:––" before any value.
+ * The live clock in the capsule, its own leaf (only it re-renders on each tick): indigo, red in FINAL and LAST only
+ * (design-spec §2.5, which wins over the board's red while outbid; review D1); frozen and dimmed when the drop isn't
+ * followed or its socket is silent (TDD §9); "–:––" before any value.
  */
 function LiveDigits({
   dropId,
   live,
   followed,
-  urgent,
 }: {
   dropId: string;
   live: LiveDrop;
   followed: boolean;
-  urgent: boolean;
 }) {
-  const { remainingMs, stale } = useCardClock(dropId, live, followed);
+  const { remainingMs, stale, phase } = useCardClock(dropId, live, followed);
+  const final = phase !== null && isFinalPhase(phase.phaseKind);
   return (
     <b
       data-digits
       data-stale={stale || undefined}
-      className={`${styles.nuDigits} ${stale ? styles.nuStale : urgent ? styles.nuRed : ""}`}
+      data-final={final || undefined}
+      className={`${styles.nuDigits} ${stale ? styles.nuStale : final ? styles.nuRed : ""}`}
     >
       {remainingMs === null ? NO_TIME : formatCountdown(remainingMs)}
     </b>
@@ -223,7 +224,7 @@ function LiveStepCard({ pick, listSettled }: { pick: LiveStep; listSettled: bool
           capsule={
             <>
               <CapsuleLabel>{common("liveClock")}</CapsuleLabel>
-              <LiveDigits dropId={row.dropId} live={live} followed={followed} urgent={outbid} />
+              <LiveDigits dropId={row.dropId} live={live} followed={followed} />
             </>
           }
         />
@@ -401,7 +402,7 @@ function JoinLiveCard({ pick, onSkip }: { pick: JoinStep; onSkip: (dropId: strin
           capsule={
             <>
               <CapsuleLabel>{common("liveClock")}</CapsuleLabel>
-              <LiveDigits dropId={drop.id} live={live} followed={followed} urgent={false} />
+              <LiveDigits dropId={drop.id} live={live} followed={followed} />
             </>
           }
         />

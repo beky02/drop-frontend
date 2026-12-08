@@ -309,7 +309,8 @@
   width: 280px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  /* No gap: the link's 48 px target already puts its text ~24 px under the button, near the board's 19 (review D3). */
+  gap: 0;
 }
 /* Under 1200 px the content box narrows (48 px each side): a smaller picture and button column keep the step readable. */
 @media (width < 75rem) {
@@ -317,8 +318,9 @@
     width: 240px;
     height: 180px;
   }
+  /* 240 keeps Amharic's "Bid back · ETB N" on one line at 1024 (review D2). */
   .nuSide {
-    width: 220px;
+    width: 240px;
   }
 }
 .nuPill {

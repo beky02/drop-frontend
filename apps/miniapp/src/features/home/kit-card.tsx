@@ -37,7 +37,7 @@ const AT = {
   // The prize as wide as it needs; players and the date take the rest and wrap (Amharic, a long date line).
   prize: { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: 12 },
   // The desktop board's prize (F93 D3, taken by F97): a 13 px "ETB" before a 22/28 figure.
-  unit: { fontSize: 13, lineHeight: "28px", marginRight: 4 },
+  unit: { fontSize: 13, lineHeight: "28px" },
   figure: { fontSize: 22, lineHeight: "28px" },
 } satisfies Record<string, CSSProperties>;
 
@@ -109,7 +109,8 @@ function DesktopPrize({ santim }: { santim: number }) {
     <span className="font-extrabold whitespace-nowrap text-text tabular-nums">
       {cut > 0 ? (
         <>
-          <span style={AT.unit}>{text.slice(0, cut)}</span>
+          {/* The space stays in the text, so the amount reads "ETB 230,000" (review M1). */}
+          <span style={AT.unit}>{text.slice(0, cut + 1)}</span>
           <span style={AT.figure}>{text.slice(cut + 1)}</span>
         </>
       ) : (
