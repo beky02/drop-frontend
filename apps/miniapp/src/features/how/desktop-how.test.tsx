@@ -3,7 +3,7 @@
 // approved ones when the terms can't say them (plan D4); the side menu marks this page and links the other two.
 import { setupMockServer } from "@drop/api/mocks/node";
 import type { Locale } from "@drop/i18n";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
@@ -204,5 +204,36 @@ describe("How it works on desktop (F99)", () => {
   it("without `/practice` built, no practice card", async () => {
     await open("en", false);
     expect(screen.queryByRole("link", { name: "Start a free practice" })).toBeNull();
+  });
+  describe("no terms (review Q3)", () => {
+    const openFailing = (options: Parameters<typeof openScreen>[1] = {}) =>
+      openScreen((deps) => <DesktopHow api={deps.api} practiceReady />, {
+        mocked: true,
+        copy: PAGE_MESSAGES.howItWorks,
+        prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
+        ...options,
+      });
+
+    it("no /config answer: the offline state and no numbers; Try again draws the chart", async () => {
+      mock.use("config:NETWORK", { once: true });
+      await openFailing();
+      expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+      expect(document.querySelector("[data-chart]")).toBeNull();
+      expect(document.body).not.toHaveTextContent(/ETB/);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await screen.findByRole("heading", { level: 2, name: /cost you/ });
+      expect(bars()).toHaveLength(11);
+    });
+
+    it("another failure: the generic error, still no numbers", async () => {
+      await openFailing({
+        answer: (path) => (path === "/config" ? new Response(null, { status: 500 }) : undefined),
+      });
+      expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "You're offline" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+      expect(document.querySelector("[data-chart]")).toBeNull();
+      expect(document.body).not.toHaveTextContent(/ETB/);
+    });
   });
 });

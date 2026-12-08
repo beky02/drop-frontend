@@ -84,9 +84,16 @@ for (const locale of LOCALES) {
             const article = await box(page, `[data-desktop-info="${info}"] article`);
             expect(Math.round(article.x)).toBe(Math.round(menu.x + 280 + 48));
             expect(article.width).toBeLessThanOrEqual(820);
-            // Under the top bar, the footer after it.
+            // Under the top bar; the footer 72 px after the article's last block (the board's margin; review D2).
             const bar = await box(page, "header[data-desktop-bar]");
             expect(menu.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+            // (A page shorter than the window keeps its footer at the bottom, the shell's way: more room there.)
+            const footer = await box(page, "[data-desktop-footer]");
+            const gap = Math.round(footer.y - (article.y + article.height));
+            const short =
+              (await page.evaluate(() => document.documentElement.scrollHeight)) <= screen.height;
+            if (short) expect(gap).toBeGreaterThanOrEqual(72);
+            else expect(gap).toBe(72);
             // Nothing wider than the window (long Amharic words at 1024 included).
             expect(
               await page.evaluate(() => document.documentElement.scrollWidth),
@@ -158,6 +165,11 @@ for (const locale of LOCALES) {
       await expect(questions.first()).toHaveAttribute("aria-expanded", "false");
       const answer = page.locator(`#${await questions.nth(1).getAttribute("aria-controls")}`);
       await expect(answer).toBeVisible();
+      // The focus ring inside the question (the card clips what's outside), and the answer below it, never under it
+      // (review D1: the ring ran through the answer's first line).
+      expect(await questions.nth(1).evaluate((el) => getComputedStyle(el).outlineOffset)).toBe("-4px");
+      const asked = (await questions.nth(1).boundingBox())!;
+      expect((await answer.boundingBox())!.y).toBeGreaterThanOrEqual(asked.y + asked.height);
       await page.keyboard.press("Space");
       await expect(questions.nth(1)).toHaveAttribute("aria-expanded", "false");
       await expect(answer).toBeHidden();
@@ -211,6 +223,19 @@ for (const locale of LOCALES) {
         await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
         await expect(page.locator("[data-desktop-info]")).toHaveCount(0);
         await expect(page.locator("header[data-desktop-bar]")).toHaveCount(0);
+        // The phone page as before: its own background (white on How it works, paper on the others), hidden only from
+        // 1024 px; each its own class in the built page (review S1: a missing space ran them together).
+        const root = page
+          .getByRole("heading", { level: 1 })
+          .first()
+          .locator("xpath=ancestor::div[contains(@class, 'min-h-dvh')][1]");
+        await expect(root).toHaveClass(
+          new RegExp(`(^| )${info === "how" ? "bg-white" : "bg-paper"}( |$)`),
+        );
+        await expect(root).toHaveClass(/(^| )lg:hidden( |$)/);
+        expect(await root.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
+          "rgba(0, 0, 0, 0)",
+        );
         await page.mouse.move(2, 2);
         await checkScreen(page, testInfo, { name: `desk-${info}-768`, locale, screen: TABLET });
       });

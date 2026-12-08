@@ -174,7 +174,7 @@ function Step({
  * "What it can cost you, at most": the entry, then the running total after each bid (`cumulativeSpend`), each bar's
  * height in proportion to the last, the last mint. The bars are drawn, not read: an sr-only list says each one in words.
  */
-export function CostChart({ terms }: { terms: DefaultDrop }) {
+function CostChart({ terms }: { terms: DefaultDrop }) {
   const t = useT("howItWorks");
   const etb = useFormatEtb();
   const bare = useBare();

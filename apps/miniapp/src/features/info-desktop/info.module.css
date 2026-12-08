@@ -5,8 +5,9 @@
  * (design-spec §2.3, as F94–F97's desktop titles).
  */
 
+/* 8 px below plus the shell footer's 64 px margin: the board's 72 px above the footer (review D2). */
 .page {
-  padding: 40px 0 72px;
+  padding: 40px 0 8px;
   background: var(--c-paper);
   color: var(--c-text);
 }
@@ -397,9 +398,17 @@
   font-weight: 400;
   color: var(--c-muted);
 }
+/* The open question tightens over its answer (no negative margin, so the focus ring never crosses the answer), and
+   the ring sits inside the button, where the card's rounded clip can't cut it (review D1). */
+.question[aria-expanded="true"] {
+  min-height: 52px;
+  padding-bottom: 8px;
+}
+.question:focus-visible {
+  outline-offset: -4px;
+}
 .answer {
   padding: 0 24px 20px;
-  margin-top: -12px;
   font-size: 15px;
   line-height: 23px;
   color: var(--c-text-2);
