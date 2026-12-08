@@ -29,6 +29,9 @@
 | build | `pnpm build` | PASS (live build, static export) |
 | size | `pnpm size` | PASS: `/drop` 290.81 kB (was 291.81 at the plan: −1.0), `/` 292.99, `/drops` 294.58 (F94: 293.83, +0.75 from the shared Sheet/shell lines); every route < 300 kB |
 | area e2e | `playwright test --project=static` desktop-detail, detail-mix, detail, desktop-drops, desktop-home | PASS, 178 passed (before the review fixes; re-run below) |
+| area e2e after the fixes | inside the full verify below | PASS: every desktop-detail, detail, detail-mix, desktop-drops, desktop-home test passed at 4c063c8c |
+| full verify | `pnpm verify` at 4c063c8c | **RED by a pre-existing flake only**: check, build, size PASS; live project 106 passed; static 1215 passed, 3 failed, all in `e2e/back.spec.ts` (F58 "a card's Join → the join sheet → Back…", "Forward after Back…", "a reload on the sheet's entry…"), each timing out on `a[href*="sheet=join"]:visible` on phone `/drops/` |
+| real-backend smoke | `DROP_PORT_BASE=4173 pnpm smoke` at 4c063c8c against local drop-backend (0.13.45, `make seed-drop`: SCHEDULED DR-0KGE3, LIVE DR-8ANB8) | PASS: 43 passed, 3 skipped, exit 0. The drop page's steps passed: F90b Detail ×2 (product content, business kit), F27c join from Detail, F52 live Detail not joined, F12e join live and the win. The 3 skips need dev admin tokens (`SMOKE_ADMIN_TOKENS` not set): F54 postponed, F12e cancelled, F50 delivered |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -42,7 +45,7 @@
 | 7 `started` without a reload | PASS | e2e "the start reaches the page without a reload: LIVE, the clock and Join live (AC7)" |
 | 8 modal at 1440, sheet at 360, focus kept, one key | PASS | `Sheet.test.tsx` "modal (F95)…"; `desktop-detail.test.tsx` "Join opens the join sheet as the centred pop-up"; e2e "the join pop-up: centred, focus kept inside, Esc closes, one key per Pay (AC8)", `desktop-join-1440-am`, `desktop-join-sheet-360-en` |
 | 9 routes < 300 KB | PASS | `pnpm size`: `/drop` 290.81, the largest `/drops` 294.58 |
-| 10 `pnpm verify` green | (below) | final run |
+| 10 `pnpm verify` green | PASS except a pre-existing time-of-day flake | 1215 + 106 passed; the 3 `back.spec.ts` failures are the mock TV drop starting after midnight when the run is past ~19:30 Addis, so phone `/drops/` shows no Join card. Proof: the same 3 tests with `page.clock.install` pinned to 09:00Z → 7/7 passed on this branch (file restored, not committed); F95's diff touches nothing under `features/drops`, `features/home` or the phone `/drops` page |
 
 ## Tests proven
 | Test | What was broken to see it fail |
@@ -121,6 +124,7 @@ not run: no API, MSW or live-type change; perf-budget not run: no route grew > 3
 | Q2 | quality | MINOR | How to win fees, Coming up next's list and the player count derived on both bodies | follow-up: shared pure helpers |
 | Q3 | quality | MINOR | the desktop chunk imports icons/FAIR/telegram from the phone's `detail-more` | follow-up: move them to `detail-icons.tsx` / `content.ts` |
 | M3 | money | MINOR | bids-left before the room's `you`, and a later `you`, untested | follow-up (the line reads `live.you`, null until it arrives) |
+| — | verify | — | `e2e/back.spec.ts` F58 tests depend on the time of day (no Join card on phone `/drops/` after ~19:30 Addis) | follow-up: pin its clock at noon, as F42 did for `wallet.spec` |
 | S6 | spec-verifier | MINOR | three screen-reader labels' Amharic not from the board | Gaps: listed for the native review |
 
 Notes: security PASS with no findings (code chip fails silently without a clipboard: a note, as the phone's code
@@ -131,3 +135,28 @@ copy). Money PASS (worked checks: max spend 16,800, covers 7 bids, 6 of 10 left,
 - Amharic for three screen-reader labels isn't on the board: `dropMore.prevPhoto` "ቀዳሚ ፎቶ", `nextPhoto` "ቀጣይ ፎቶ",
   `viewPhoto` "ፎቶ {n} በሙሉ ገጽ ይመልከቱ" — for the owner's native review. `agoS`/`agoM` reuse the live room's lines.
 - A guest's start boxes sit at 00 until the page reads the drop again (no socket), as on the phone page.
+
+## What changed
+- `/drop` from 1024 px is the owner's desktop board, in its own lazy chunk: breadcrumb, gallery and full-screen
+  viewer, In the kit, About the prize, How to win, Fair play, and Coming up next. The sticky decision panel has the
+  when box, the cost tiles, the cover line, one priced button, the Share menu and the help row. Below 1024 px, or
+  after a failed chunk, the phone page is as before.
+- The join sheet opens as a centred 480 px pop-up from 1024 px (kit `Sheet` `modal`). It keeps one key per Join tap.
+  A guest's Join opens sign-in, then this drop's join.
+- One held-clock hook (`use-held-clock.ts`) for the phone's lobby clock and the desktop clock, the photo chip and last
+  taps: dimmed when the socket goes quiet. Last taps' ages use core-ts `agoParts` with the server offset.
+- The shell lists `/drop` as a desktop page and marks Drops as its section. No new API read.
+
+## Contract requests
+None.
+
+## Follow-ups
+- D4 the live date line "Live now · started {time}" (new copy, both languages on the board).
+- D6 last taps' initials coloured by handle.
+- D9 the desktop footer's spacing across F93–F95 pages.
+- Q2 shared helpers for How to win's fees, Coming up next and the player count (phone and desktop).
+- Q3 move icons/FAIR/telegram from `detail-more` into `detail-icons.tsx` / `content.ts`.
+- M3 a test for bids-left before the room's `you` arrives, and for a later `you`.
+- `e2e/back.spec.ts` F58: pin its clock at noon (as F42 did for `wallet.spec`). After ~19:30 Addis, phone `/drops/`
+  has no Join card and three tests fail.
+- The three Amharic screen-reader labels in Gaps, for the owner's native review.

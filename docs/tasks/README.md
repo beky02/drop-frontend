@@ -23,23 +23,24 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 8 Dec 2026, main `49f63385` (origin `335942df`, F93 pushed; full smoke 46/46). Contract **0.13.45** in local
-main; staging stays 0.13.44 until the owner's drop-backend redeploy. No admin ([F11](F11/spec.md)) work until the
-mini-app is finished.
+Updated 8 Dec 2026, main `d515876b` (F94 merged, not pushed; origin `335942df`). Contract **0.13.45** in local main;
+staging stays 0.13.44 until the owner's drop-backend redeploy. No admin ([F11](F11/spec.md)) work until the mini-app
+is finished.
 
-- **In flight:** [F94](F94/spec.md) — finishing: final verify green, close-out done; the `F94: verified` commit, then it
-  merges itself into local main (not pushed).
-- **Next:** [F95](F95/spec.md) — the desktop drop and kit page with the join pop-up (L, ~3–4 h: 10 ACs, 4 boards + 3 join
-  states, 3 widths × en/am). Ready once F94 merges; the owner's desktop order, and the money path's join on desktop.
-- **Then:** the next desktop page once its board comes (the owner, 8 Dec: desktop from now on), taking F93's Home rows or
-  F94's Drops rows by file; F82 — Telegram ([V3 plan](../v3/plan.md)) after B35 and the bot; [F53](F53/spec.md) on its design.
-- **Alongside, own session:** none. The only other ready task, [F12b](F12b/spec.md), needs your devices and a time.
-- **Your asks:** F95's money copy (BACKLOG §2, F90/F90b: How to win on a flat ladder, the balance line, "N players" under
-  launch mode); the next desktop board; the One tap tile (F93 D5); a time for F12b; the go for B35; staging's 0.13.45.
+- **In flight:** [F95](F95/spec.md) — close-out done, not merged: its final verify at `4c063c8c` is red only by
+  [F96](F96/spec.md)'s flake (3 `back.spec.ts` tests, green on a pinned clock). The merge is the PM's call.
+- **Next:** [F96](F96/spec.md) — pin `e2e/back.spec.ts`'s clock at noon Addis (S, ~20 min, light: test-only). Every final
+  verify after ~19:30 Addis goes red on it, which stops the chain's green-gate merges.
+- **Then:** the next desktop page once its board comes (live room, waiting room, result: F95's "later boards"), taking
+  F95 D9 and F94 L4 (shell's desktop chrome) by file; F82 — Telegram ([V3 plan](../v3/plan.md)) after B35; [F53](F53/spec.md).
+- **Alongside, own session:** none. F96 touches one e2e file only; the other ready task, [F12b](F12b/spec.md), needs your
+  devices and a time.
+- **Your asks:** the next desktop board (or a go for a polish task from F92–F95's desktop MINORs); the drop page's money
+  copy (BACKLOG §2); the One tap tile (F93 D5); a time for F12b; the go for B35; staging's 0.13.45.
 - **Waiting on others:** B35 (the owner's go) and the owner's Telegram bot → F82; the owner's winner design → F53; Ethio
   Telecom's telebirr bridge names → F12b part B; request 014 → F04g; 015 → F06i.
-- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90 through F94's fixes), the native
-  Amharic review, the real support link, the gap hunt's asks; a green full smoke on main before the push.
+- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90 through F95's, F95's with a
+  BLOCKER fix), the native Amharic review (now with F95's 3 labels), the real support link, the gap hunt's asks; a full smoke.
 - **Deferred:** [F04g](F04g/spec.md) phase 2 top-ups (the unrouted V1 Detail goes with it); [F06i](F06i/spec.md) with
   safer play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) until the mini-app is finished (the owner, 29 Nov 2026).
 
@@ -523,7 +524,8 @@ Owner's notes:
 | [F92](F92/spec.md) | The All drops page, Version B (the owner, 7 Dec): big cards for live and today, photo tiles for later, on 0.13.45 (no bell on unjoined drops, no guest clock, trust line only when true) (lane A) | Final · Version B | — | done |
 | [F93](F93/spec.md) | Home on desktop, guest, 1024 px and wider (the owner, 8 Dec: "from now on we going to work on the desktop version"); phone layout centred at 480 px from 600 px (lane A) | Final · Home on desktop (guest, 1440 px) | F92 | done |
 | [F94](F94/spec.md) | All drops on desktop (the owner, 8 Dec): sidebar + main column at 1024 px and wider, and the signed-in desktop top bar (lane A) | Desktop · All drops (guest, signed in) | F93 | done |
-| [F95](F95/spec.md) | The drop and business-kit page on desktop (the owner, 8 Dec): content left, sticky decision panel, the join pop-up (lane A) | Desktop · Drop detail (guest, upcoming, kit, live) + Join | F94 | todo |
+| [F95](F95/spec.md) | The drop and business-kit page on desktop (the owner, 8 Dec): content left, sticky decision panel, the join pop-up (lane A) | Desktop · Drop detail (guest, upcoming, kit, live) + Join | F94 | done |
+| [F96](F96/spec.md) | Pin `e2e/back.spec.ts`'s clock at noon Addis: three F58 tests fail after ~19:30 Addis (F95's final verify; F42's `wallet.spec` fix) (lane A, light) | — | — | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
