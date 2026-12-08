@@ -25,3 +25,14 @@ export function telHref(phone: string): string | null {
   if (digits.length < 3) return null;
   return `tel:${number.startsWith("+") ? "+" : ""}${digits}`;
 }
+
+/**
+ * The desktop Help page's Telegram card (F99, the rule F95's drop page uses in `detail-more.tsx`): the card says
+ * Telegram, and the contract only says a URL, so `chatHref`'s `https:` link only on t.me or telegram.me; else `null`
+ * (hidden).
+ */
+export function telegramHref(url: string | null): string | null {
+  const href = chatHref(url);
+  if (href === null) return null;
+  return ["t.me", "telegram.me"].includes(new URL(href).hostname) ? href : null;
+}

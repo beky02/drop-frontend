@@ -67,8 +67,32 @@ describe("How it works on desktop (F99)", () => {
     // The phone's approved line, not the board's free delivery (plan D4).
     expect(step(4)).toHaveTextContent("Last bid wins");
     expect(step(4)).toHaveTextContent("Our team calls you to deliver it.");
-    expect(values()).toEqual(["ETB 10", "12", "15", "20", "28", "38", "53", "73", "98", "128", "168"]);
-    expect(labels()).toEqual(["Entry", "+2", "+3", "+5", "+8", "+10", "+15", "+20", "+25", "+30", "+40"]);
+    expect(values()).toEqual([
+      "ETB 10",
+      "12",
+      "15",
+      "20",
+      "28",
+      "38",
+      "53",
+      "73",
+      "98",
+      "128",
+      "168",
+    ]);
+    expect(labels()).toEqual([
+      "Entry",
+      "+2",
+      "+3",
+      "+5",
+      "+8",
+      "+10",
+      "+15",
+      "+20",
+      "+25",
+      "+30",
+      "+40",
+    ]);
     // In proportion to the last total (168 = 150 px), the shortest still drawn.
     expect(heights()).toEqual([9, 11, 13, 18, 25, 34, 47, 65, 88, 114, 150]);
     expect(bars().at(-1)!.querySelector("rect")).toHaveAttribute("data-last", "true");
@@ -139,9 +163,17 @@ describe("How it works on desktop (F99)", () => {
       ],
     };
     await open();
-    expect(step(2)).toHaveTextContent("Each bid costs a little more than your last. Max 1 bids (ETB):");
-    expect(within(step(2)).getAllByRole("listitem").map((chip) => chip.textContent)).toEqual(["3"]);
-    expect(step(3)).toHaveTextContent("Each bid resets the clock. As the drop goes on, it resets to less time:");
+    expect(step(2)).toHaveTextContent(
+      "Each bid costs a little more than your last. Max 1 bids (ETB):",
+    );
+    expect(
+      within(step(2))
+        .getAllByRole("listitem")
+        .map((chip) => chip.textContent),
+    ).toEqual(["3"]);
+    expect(step(3)).toHaveTextContent(
+      "Each bid resets the clock. As the drop goes on, it resets to less time:",
+    );
     const phases = step(3).querySelectorAll("[data-kind]");
     expect([...phases].map((phase) => phase.textContent)).toEqual(["5:00", "0:30"]);
     expect(phases[1]!.querySelector("[data-red]")).not.toBeNull();

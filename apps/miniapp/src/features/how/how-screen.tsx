@@ -67,7 +67,7 @@ function HowPhone({
       );
   }
   return (
-    <div className={`flex min-h-dvh flex-col bg-white${hidden ? " lg:hidden" : ""}`}>
+    <div className={`flex min-h-dvh flex-col bg-white${hidden ? "lg:hidden" : ""}`}>
       <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-1 flex-col px-page-x pt-s-2 pb-s-7">{body}</main>
     </div>
