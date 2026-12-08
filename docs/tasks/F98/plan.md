@@ -67,7 +67,8 @@ calls below are design and technical details (the PM's, by the owner's 5 and 7 D
 - **D11 — backlog rows taken at this gate** (the lead's scope):
   - F94 D7 (Drops' desktop skeletons shorter than the cards, no sidebar skeleton);
   - F97 Q2 (the greeting's hold stays forever after a failed `/me`: the greeting skeleton goes when `/me` failed);
-  - F97 Q3 (the unused `"guests"` branch in `desktop-pages.ts`);
+  - F97 Q3 (the unused `"guests"` branch in `desktop-pages.ts`): **not taken** while building (kept lean at the
+    owner's "be quick"); it stays in the backlog;
   - F97 Q4 (`phoneSignedIn` extracted in `home-screen.tsx`).
 - **D12 — the spec's Notes say M; the lead sizes it L (~3 h).** There's no split: the owner splits screen tasks only
   past ~4 h.
@@ -130,11 +131,14 @@ All at 1440 × 900 and 1024 × 800, in en and am, each ending in `checkScreen()`
 
 ## Files
 - `apps/miniapp/src/shell/desktop/bar-skeleton.tsx` (new): `BarSkeleton`, the neutral 76 px bar.
-- `apps/miniapp/src/shell/desktop/skeleton.module.css` (new): the bar skeleton's sizes and the shared `wrap`.
+- `apps/miniapp/src/shell/desktop/skeleton.module.css` (new): the bar skeleton's sizes, the shared `wrap`, shapes and
+  the slow note.
+- `apps/miniapp/src/shell/desktop/skeleton-parts.tsx` (new): the shared shape classes and `SlowNote`.
+- `apps/miniapp/src/shell/use-desktop.ts`: `useDesktopLoading()`: draw the CSS copy only while the width is unknown
+  or on desktop, so a phone's DOM keeps one loading view.
 - `apps/miniapp/src/shell/app-shell.tsx`: `BAR_HOLD` → `BarSkeleton` from 1024 px before the width is known.
 - `apps/miniapp/src/shell/desktop/desktop-chrome-lazy.tsx`: the holding → `BarSkeleton`.
 - `apps/miniapp/src/shell/desktop/top-bar.tsx`: unsettled → `BarSkeleton`.
-- `apps/miniapp/src/shell/desktop-pages.ts` (+ test): drop the unused `"guests"` branch (F97 Q3).
 - `apps/miniapp/src/features/home/desktop/home-skeletons.tsx` (new) + `skeleton.module.css` (new): the two Home
   skeletons and their parts.
 - `apps/miniapp/src/features/home/home-screen.tsx`: the unsettled branch with both shapes; `phoneSignedIn` (F97 Q4).
@@ -150,7 +154,8 @@ All at 1440 × 900 and 1024 × 800, in en and am, each ending in `checkScreen()`
 - `apps/miniapp/src/features/drops/desktop/desktop-drops.tsx`, `sidebar.tsx`, `desktop.module.css`: the loading parts.
 - `apps/miniapp/src/features/drop/desktop/detail-skeleton.tsx` (new) + `skeleton.module.css` (new).
 - `apps/miniapp/src/features/drop/drop-detail.tsx`: `DetailLoading`, `DESKTOP_HOLD` → `DetailSkeleton`; the slow note.
-- Unit tests beside each changed component (`*.test.tsx`).
+- `apps/miniapp/src/shell/desktop/skeletons.test.tsx` (new): one file for the skeletons, the bar and
+  `useDesktopLoading` (instead of a test beside each).
 - `e2e/desktop-loading.spec.ts` (new): every screen above, AC2, AC3.
 - `docs/tasks/F98/plan.md`, `report.md`.
 
@@ -158,8 +163,8 @@ All at 1440 × 900 and 1024 × 800, in en and am, each ending in `checkScreen()`
 | AC | Test | How it proves it |
 |---|---|---|
 | 1 | `e2e/desktop-loading.spec.ts` › "<page> <moment> at <w> in <l>" | each moment held, the desktop skeleton visible (and the phone loading hidden), `checkScreen()` at the width |
-| 1 | unit: `home-skeletons.test.tsx`, `drops-skeleton.test.tsx`, `detail-skeleton.test.tsx`, `bar-skeleton.test.tsx` | shapes `aria-hidden`, region `aria-busy`, one empty `role=status` filled with the slow note when `slow` |
-| 1 | unit: `home-screen.test.tsx` › "unsettled: the phone loading lg:hidden and the guest skeleton hidden lg:block"; `top-bar.test.tsx` › "unsettled: the neutral bar"; `app-shell.test.tsx` › "the bar skeleton before the width is known" | the CSS switch and the neutral bar |
+| 1 | unit: `shell/desktop/skeletons.test.tsx` (16 tests) | per skeleton: region `aria-busy`, shapes hidden, one empty `role=status` outside the busy region filled with the slow note after `SLOW_MS` or by `slow`; motion-safe pulse; the bar skeleton aria-hidden with the logo; `useDesktopLoading` true at 1440, false at 360 and after a failed chunk |
+| 1 | `desktop-loading.spec.ts` › "<page> settling …" | the neutral bar visible and the real bar absent while the session can't settle |
 | 2 | `desktop-loading.spec.ts` › "JS held back: <page> at 1440 has no BottomNav, no 480 px column, the desktop skeleton" | Home, All drops and the drop page with `javaScriptEnabled: false`: the BottomNav and the phone loading not visible, no visible element 480 px wide at the column's place, the desktop skeleton visible |
 | 3 | `desktop-loading.spec.ts` › "no jump: <page> at <w>" | All drops and the drop page: the skeleton's title/crumb, sidebar/gallery, panel and first card boxes, then the content's, within 4 px |
 | 4 | existing phone/tablet specs (`drops.spec.ts`, `home*.spec.ts`, `detail.spec.ts`, `desktop-*.spec.ts` 768) unchanged and green; unit tests keep the phone markup | the phone's loading markup is the same, with only `lg:hidden` added |
