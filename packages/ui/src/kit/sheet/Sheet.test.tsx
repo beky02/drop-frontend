@@ -77,6 +77,25 @@ describe("Sheet (kit)", () => {
     expect(close).toHaveClass("size-tap-min", "focus-ring");
   });
 
+  it("modal (F95): from 1024 px a centred 480 px dialog, rounded all round, no handle; a bottom sheet below", () => {
+    const { unmount } = renderIntl(
+      <Sheet open onClose={vi.fn()} title="Join this drop" modal>
+        <p>rows</p>
+      </Sheet>,
+    );
+    expect(dialog()).toHaveClass("lg:top-0", "lg:my-auto", "lg:h-fit", "lg:max-w-[480px]");
+    // Below 1024 px it is still the bottom sheet.
+    expect(dialog()).toHaveClass("top-auto", "bottom-0", "max-w-[420px]");
+    const panel = dialog().firstElementChild!;
+    expect(panel).toHaveClass("rounded-t-sheet", "lg:rounded-sheet");
+    expect(panel.firstElementChild).toHaveClass("bg-handle", "lg:hidden");
+    unmount();
+    // Without it: no desktop classes at all (every other sheet in the app).
+    renderIntl(<JoinSheet />);
+    expect(dialog().className).not.toMatch(/\blg:/);
+    expect(dialog().firstElementChild!.className).not.toMatch(/\blg:/);
+  });
+
   it("slides in only under motion-safe, with a token duration", () => {
     renderIntl(<JoinSheet />);
     const classes = dialog().firstElementChild!.className.split(" ");

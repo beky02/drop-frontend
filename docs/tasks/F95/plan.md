@@ -109,9 +109,8 @@ Decisions (mine; the PM decides technical and design details, memory 5/7 Dec):
   phone page does today (F90 L3, the PM's call recorded there): "on server time" means with the pong's offset once it
   has come. Not changed here.
 - Backlog taken (the lead's scope, 8 Dec): **F90 Q8** (`detail-more-lazy`, `detail-sheets-lazy` use `LazyBoundary`
-  from `src/components`, not `../home/lazy-part`); **F90 Q4** (one copy helper: the code chip says when a copy fails,
-  phone and desktop); **F94 D6** (short desktop pages keep the footer at the window's foot: a min-height on the shell's
-  page box from 1024 px). Left: F90 D5/L2, D6, Q2, Q7 (the test preload helper: `src/test` isn't this task's; the new
+  from `src/components`, not `../home/lazy-part`); **F94 D6** (short desktop pages keep the footer at the window's foot: a min-height on the shell's
+  page box from 1024 px). Left: F90 Q4 (a failed copy needs a new "couldn't copy" line: copy for the owner), F90 D5/L2, D6, Q2, Q7 (the test preload helper: `src/test` isn't this task's; the new
   tests preload in one place), F90b D1/Q2, F93 Q5, F94 D1/D3/D7, L4, and the owner's open asks (BACKLOG §2: the balance
   line under one bid, the players line under launch mode, the native Amharic review), which this page inherits as the
   phone page has them.
@@ -175,7 +174,6 @@ Assumptions: the board's 1,440 px is the reference; 1280 and 1024 follow D6; Amh
   (+ test) — D10 (the V2 join sheet, `join/join-sheet.tsx`, is on the kit Sheet; the older `packages/ui/src/sheet` is
   V1's and untouched); `apps/miniapp/src/shell/desktop/top-bar.tsx`, `chrome.module.css` (+ test) — D14;
   `apps/miniapp/src/shell/app-shell.tsx` (+ test) — F94 D6.
-- `apps/miniapp/src/features/drop/detail-facts.tsx` — F90 Q4 (the phone chip's failed copy says so).
 - `packages/i18n/src/messages/dropMore/{en,am}.json` — the new keys.
 - `e2e/desktop-detail.spec.ts` — every desktop state at 1440/1280/1024 in en and am, 768, the sticky panel, `started`,
   the viewer, the share menu, the code chip, the join modal's focus and key.

@@ -84,7 +84,7 @@
   background: color-mix(in srgb, var(--c-white) 70%, transparent);
   color: var(--c-text);
 }
-.navLink[aria-current="page"] .pill {
+.navLink[aria-current] .pill {
   background: var(--c-white);
   color: var(--c-text);
   box-shadow: var(--ring-1);

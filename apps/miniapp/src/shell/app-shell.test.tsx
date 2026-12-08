@@ -400,7 +400,7 @@ describe("AppShell (F24b)", () => {
   describe("the 480 px column from 600 px (F93 plan D14)", () => {
     const column = () => screen.getByText("the page").closest("[data-shell-page]")!.parentElement!;
 
-    it.each(["/", "/me/", "/drop/?id=x", "/fairness/", "/winners/"])(
+    it.each(["/", "/me/", "/drop/live/", "/fairness/", "/winners/"])(
       "%s: the phone layout in the column, signed in; a tab route on paper, the others on white",
       async (path) => {
         await open(path);
@@ -422,6 +422,22 @@ describe("AppShell (F24b)", () => {
       expect(document.querySelector("[data-shell=nav]")).toHaveClass("lg:hidden");
       expect(screen.getByText("the page").parentElement).toHaveClass(BOTTOM_NAV_SPACE, "lg:pb-0");
     });
+
+    it.each([
+      ["signed in", {}],
+      ["a guest", { bridge: createTelebirrBridge(undefined) }],
+    ])(
+      "a drop's page, %s: the desktop page from 1024 px on paper, its box growing to keep the footer down (F95, F94 D6)",
+      async (_, options) => {
+        await open("/drop/", options);
+        await screen.findByText("the page");
+        await waitFor(() => expect(column()).toHaveClass(...DESKTOP_CHROME.split(" ")));
+        expect(column()).toHaveClass("lg:flex", "lg:min-h-dvh", "lg:flex-col", "lg:bg-paper");
+        expect(column()).toHaveClass(...COLUMN.split(" ")); // below 1024 px still the column
+        expect(screen.getByText("the page").parentElement).toHaveClass("lg:flex-1");
+        expect(screen.getByText("the page").parentElement).not.toHaveClass(BOTTOM_NAV_SPACE);
+      },
+    );
 
     it("a guest on another tab keeps the column and the nav at every width", async () => {
       await open("/winners/", { bridge: createTelebirrBridge(undefined) });

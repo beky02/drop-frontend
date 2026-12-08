@@ -35,5 +35,15 @@
   "keyFactsTitle": "ዋና ዋና መረጃዎች",
   "highlightsTitle": "ዋና ዋና ባህሪያት",
   "highlightLine": "— {line}",
-  "bizTitle": "ሥራዎን ይጀምሩ"
+  "bizTitle": "ሥራዎን ይጀምሩ",
+  "lastTaps": "የመጨረሻ ንክኪዎች",
+  "tapped": "ነኩ",
+  "you": "(እርስዎ)",
+  "agoS": "{s}s",
+  "agoM": "{m}ደ",
+  "bidsLeft": "ገብተዋል · ከ{max} ቢዶች {left} ቀርተዋል",
+  "prevPhoto": "ቀዳሚ ፎቶ",
+  "nextPhoto": "ቀጣይ ፎቶ",
+  "viewPhoto": "ፎቶ {n} በሙሉ ገጽ ይመልከቱ",
+  "fairTitle": "ፍትሃዊ ጨዋታ"
 }

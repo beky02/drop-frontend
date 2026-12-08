@@ -62,12 +62,14 @@ export interface ShareSheetProps {
   sharer: string | null;
   /** The pong's offset (null before it): the preview's date line on the server's clock. */
   serverOffsetMs: number | null;
+  /** The desktop page's pop-up from 1024 px (F95: the kit Sheet's `modal`); the menu is desktop's Share, this a link's. */
+  modal?: boolean;
 }
 
 export function ShareSheet(props: ShareSheetProps) {
   const t = useT("share");
   return (
-    <Sheet open={props.open} onClose={props.onClose} title={t("title")}>
+    <Sheet open={props.open} onClose={props.onClose} title={t("title")} modal={props.modal}>
       {/* A fresh message each time it opens: edits last while it is open. */}
       {props.open ? <ShareBody {...props} /> : null}
     </Sheet>

@@ -8,7 +8,8 @@ export type KitLinkProps = {
   href: string;
   className?: string;
   children: ReactNode;
-  "aria-current"?: "page";
+  /** "page" on its own page; "true" on its section (the desktop top bar's Drops on a drop's page, F95). */
+  "aria-current"?: "page" | "true";
   "aria-label"?: string;
   "aria-describedby"?: string;
 };

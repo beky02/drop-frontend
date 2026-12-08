@@ -29,7 +29,18 @@ type SheetProps = {
   children?: ReactNode;
   /** The sheet's buttons, under its content (the screen passes its own: the price is on the button, rule 7). */
   footer?: ReactNode;
+  /**
+   * A desktop page's pop-up (the owner's desktop handover, F95): from 1024 px (`lg:`) a modal centred on the screen,
+   * 480 px wide, rounded all round, with no grab handle, rising 8 px and fading in (F93's sign-in modal). Below 1024 px
+   * the bottom sheet, as always. The same dialog, focus, trap and close rules either way.
+   */
+  modal?: boolean;
 };
+
+/** `modal` from 1024 px: the dialog centred (F93's `MODAL`), the panel rounded all round and fading up (`MODAL_PANEL`). */
+const MODAL = "lg:top-0 lg:my-auto lg:h-fit lg:max-w-[480px]";
+const MODAL_PANEL =
+  "lg:rounded-sheet lg:pb-s-8 lg:motion-safe:transition-[translate,opacity] lg:motion-safe:starting:translate-y-2 lg:motion-safe:starting:opacity-0";
 
 /** What a Tab can land on (disabled controls and `tabindex="-1"` can't). */
 const TABBABLE =
@@ -49,7 +60,15 @@ const tabbables = (root: HTMLElement) =>
  * makes them testable in jsdom. The Android back gesture arrives as the dialog's `cancel` event. It opens with focus on
  * its title, not on a paid button (one Enter never pays), and gives focus back to whatever opened it.
  */
-export function Sheet({ open, onClose, title, thumbnail, children, footer }: SheetProps) {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  thumbnail,
+  children,
+  footer,
+  modal = false,
+}: SheetProps) {
   const t = useT("common");
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -165,6 +184,7 @@ export function Sheet({ open, onClose, title, thumbnail, children, footer }: She
       className={cx(
         "fixed inset-x-0 top-auto bottom-0 mx-auto my-0 max-h-[92dvh] w-full max-w-[420px] overflow-y-auto",
         "border-0 bg-transparent p-0 text-text backdrop:bg-overlay",
+        modal ? MODAL : undefined,
       )}
     >
       {/* Only while open: a closed sheet's content would keep rendering and running in the background. */}
@@ -174,9 +194,13 @@ export function Sheet({ open, onClose, title, thumbnail, children, footer }: She
             "rounded-t-sheet bg-white px-page-x-auth pt-s-4 pb-[max(var(--s-8),env(safe-area-inset-bottom))] shadow-sheet",
             // Slides up as it opens; not under reduced motion (and --m-base is 0 ms there anyway).
             "duration-base ease-standard motion-safe:transition-transform motion-safe:starting:translate-y-full",
+            modal ? MODAL_PANEL : undefined,
           )}
         >
-          <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-pill bg-handle" />
+          <div
+            aria-hidden="true"
+            className={cx("mx-auto h-1 w-10 rounded-pill bg-handle", modal ? "lg:hidden" : undefined)}
+          />
           <div className="mt-s-6 flex items-center gap-s-5">
             {thumbnail ? (
               <div className="relative size-13 shrink-0 overflow-hidden rounded-box bg-stage">

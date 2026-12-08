@@ -26,10 +26,13 @@ export function BidPricesSheet({
   open,
   drop,
   onClose,
+  modal = false,
 }: {
   open: boolean;
   drop: Terms;
   onClose: () => void;
+  /** The desktop page's pop-up from 1024 px (F95: the kit Sheet's `modal`). */
+  modal?: boolean;
 }) {
   const t = useT("bidPricesSheet");
   const common = useT("common");
@@ -39,6 +42,7 @@ export function BidPricesSheet({
     <Sheet
       open={open}
       onClose={onClose}
+      modal={modal}
       title={t("sheetTitle")}
       footer={
         <Button variant="strong" onClick={onClose}>

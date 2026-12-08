@@ -1,0 +1,1157 @@
+/*
+ * The drop and business-kit page on desktop (F95: the owner's boards "Drop detail", "· guest", "· live", "Business kit
+ * detail", 1440 px, from 1024 px). Loaded with the desktop chunk only, so the stylesheet every route loads gets none of
+ * it (the 300 kB gate). Colours, radii and shadows are the tokens (tokens.css); sizes the boards'.
+ */
+
+/* At most 1,200 px, centred; from 1024 to 1279 px, 48 px each side (F94's wrap, the handover's grid). */
+.wrap {
+  width: calc(100% - 96px);
+  max-width: 1200px;
+  margin-inline: auto;
+}
+@media (width >= 80rem) {
+  .wrap {
+    width: 1200px;
+  }
+}
+
+.page {
+  padding-bottom: 72px;
+  background: var(--c-paper);
+  color: var(--c-text);
+}
+
+/* ——— Breadcrumb: "Drops › LG 55″ Smart TV" ——— */
+
+.crumb {
+  padding-top: 24px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--c-text-3);
+  overflow-wrap: anywhere;
+}
+/* Drawn as text, a 48 px target around it. */
+.crumbLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  /* 4 px each side, taken back by the margin: the text stays where it was, the target grows to 48 px. */
+  padding-inline: 4px;
+  margin: -14px -4px;
+  font-weight: 700;
+  color: var(--c-link);
+  border-radius: var(--r-sm);
+}
+
+/* ——— Two columns: 680 px content, the panel takes the rest (plan D6), 40 px apart ——— */
+
+.columns {
+  margin-top: 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+}
+.main {
+  flex: 0 1 680px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+/* Sticky under the 76 px top bar, never hiding its own foot (plan D5: `--panel-top` from use-sticky-top.ts). */
+.aside {
+  flex: 1 0 380px;
+  min-width: 0;
+  position: sticky;
+  top: var(--panel-top, 100px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  border-radius: 24px;
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  padding: 28px;
+}
+.h2 {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.subTitle {
+  margin-top: 22px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 800;
+}
+
+/* ——— Gallery: the 440 px stage, its chips, 88 px thumbnails ——— */
+
+.gallery {
+  padding: 12px;
+}
+.stage {
+  position: relative;
+  height: 440px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, #eaf0f7 70%);
+}
+.floor {
+  position: absolute;
+  left: 50%;
+  top: 360px;
+  width: 380px;
+  height: 22px;
+  margin-left: -190px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-text) 10%, transparent);
+}
+.stageButton {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+  border-radius: 18px;
+}
+.stagePhoto {
+  position: absolute;
+  inset: 36px 48px 64px;
+  width: calc(100% - 96px);
+  height: calc(100% - 100px);
+  object-fit: contain;
+}
+.status {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--c-white);
+  background: var(--c-indigo);
+  pointer-events: none;
+}
+.status[data-kind="live"] {
+  background: var(--c-red);
+}
+.status[data-kind="ended"] {
+  background: var(--c-text-3);
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--c-white);
+}
+.timer {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-white);
+  background: var(--c-indigo);
+  pointer-events: none;
+}
+.timer[data-kind="live"] {
+  background: var(--c-red);
+}
+.count {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-white);
+  background: color-mix(in srgb, var(--c-text) 72%, transparent);
+  pointer-events: none;
+}
+.thumbs {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.thumb {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--c-paper);
+  cursor: pointer;
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 6px;
+}
+/* The 2 px ink ring on the one showing, over the photo. */
+.thumb[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 2px var(--c-indigo);
+  pointer-events: none;
+}
+
+/* The full-screen viewer (plan D7): a native dialog over the page. */
+.viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--c-text) 94%, transparent);
+  color: var(--c-white);
+}
+.viewer[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.viewer::backdrop {
+  background: transparent;
+}
+.viewerPhoto {
+  max-width: calc(100vw - 240px);
+  max-height: calc(100dvh - 160px);
+  object-fit: contain;
+}
+.viewerButton {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pill);
+  background: var(--c-white);
+  color: var(--c-text);
+  box-shadow: var(--e-1);
+  cursor: pointer;
+}
+.viewerButton svg {
+  width: 24px;
+  height: 24px;
+}
+.viewerClose {
+  top: 24px;
+  right: 24px;
+}
+.viewerPrev {
+  left: 32px;
+  top: calc(50% - 28px);
+}
+.viewerNext {
+  right: 32px;
+  top: calc(50% - 28px);
+}
+.viewerCount {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  translate: -50% 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ——— In the kit ——— */
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.headNote {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+.kitRows {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kitRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--c-paper);
+}
+.kitPic {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--c-white);
+  color: var(--c-indigo);
+}
+.kitPic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 4px;
+}
+.kitPic svg {
+  width: 28px;
+  height: 28px;
+}
+.kitText {
+  flex: 1;
+  min-width: 0;
+}
+.kitName {
+  display: block;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.kitNote {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.kitValue {
+  flex: none;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kitTotal {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 12px 4px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 800;
+  color: var(--c-green-text);
+}
+.biz {
+  margin-top: 16px;
+  border-radius: 18px;
+  background: var(--c-mint-soft);
+  box-shadow: inset 0 0 0 1px var(--c-mint-soft-line);
+  padding: 18px 20px;
+}
+.bizTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+  color: var(--c-link);
+}
+.bizTitle svg,
+.bizList svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.bizList {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bizList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+.bizList svg {
+  margin-top: 1px;
+  color: var(--c-green-text);
+}
+
+/* ——— About the prize: the facts as they come (plan C9), highlights, specifications ——— */
+
+/* The facts' columns follow the card's width: 4 facts go 2 × 2 under 560 px. */
+.about {
+  container-type: inline-size;
+}
+.desc {
+  margin-top: 10px;
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--c-text-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.facts {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(var(--facts, 4), minmax(0, 1fr));
+  gap: 12px;
+}
+.facts[data-count="1"] {
+  --facts: 1;
+}
+.facts[data-count="2"] {
+  --facts: 2;
+}
+.facts[data-count="3"] {
+  --facts: 3;
+}
+@container (width < 560px) {
+  .facts[data-count="4"] {
+    --facts: 2;
+  }
+}
+.fact {
+  border-radius: 16px;
+  background: var(--c-paper);
+  padding: 14px 12px;
+  text-align: center;
+}
+.factValue {
+  display: block;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.factLabel {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--c-text-3);
+}
+.highlights {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+.highlights li {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-text-2);
+}
+.highlights b {
+  color: var(--c-text);
+}
+.hlDot {
+  flex: none;
+  margin-top: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--c-mint);
+}
+.specs {
+  margin-top: 10px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  overflow: hidden;
+}
+.spec {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+}
+.spec dt {
+  flex: none;
+  width: min(200px, 40%);
+  color: var(--c-text-3);
+}
+.spec dd {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ——— How to win and Fair play: one card ——— */
+
+.how {
+  container-type: inline-size;
+}
+.steps {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.step {
+  border-radius: 18px;
+  background: var(--c-paper);
+  padding: 16px;
+}
+.stepNumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--c-indigo);
+  color: var(--c-white);
+  font-size: 15px;
+  font-weight: 800;
+}
+.stepText {
+  display: block;
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 21px;
+}
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-link);
+  border-radius: var(--r-sm);
+}
+.practice {
+  margin-top: 2px;
+  margin-bottom: -12px;
+}
+.fair {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.fairLink {
+  display: flex;
+  gap: 10px;
+  min-height: 48px;
+  color: var(--c-text);
+  border-radius: var(--r-sm);
+}
+.fairIcon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--c-mint-soft);
+  color: var(--c-link);
+}
+.fairIcon svg {
+  width: 18px;
+  height: 18px;
+}
+.fairTitle {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 700;
+}
+.fairSub {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+@container (width < 560px) {
+  .steps,
+  .fair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ——— The decision panel ——— */
+
+.kitTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-bottom: 10px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.kitTag svg {
+  width: 14px;
+  height: 14px;
+}
+.h1 {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+}
+.prizeRow {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap; /* a narrow panel (1024 px) or a long price: the code chip goes under it, never out of the card */
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.label {
+  display: block;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+.prize {
+  display: block;
+  font-size: 36px;
+  line-height: 42px;
+  font-weight: 800;
+  color: var(--c-green-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The code chip, drawn 32 px inside a 48 px target. */
+.codeButton {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin-bottom: -2px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.codeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--c-paper);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+.codeChip[data-copied] {
+  background: var(--c-green-tint);
+  box-shadow: none;
+  color: var(--c-green-text);
+}
+.codeChip svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The when box */
+.when {
+  margin-top: 20px;
+  border-radius: 20px;
+  background: var(--c-paper);
+  padding: 18px;
+}
+.whenHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.meta {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.meta b {
+  color: var(--c-text);
+}
+.boxes {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  border-radius: 16px;
+  background: var(--c-white);
+}
+.boxValue {
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.boxUnit {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.date {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.moved {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--c-amber-text);
+}
+.joinedLine {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+.liveRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.liveClock {
+  display: block;
+  font-size: 56px;
+  line-height: 60px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-red);
+}
+.liveClock[data-stale] {
+  opacity: 0.5;
+}
+.liveRight {
+  margin-left: auto;
+  text-align: right;
+}
+.bidding {
+  margin-top: 8px;
+}
+.liveDate {
+  margin-top: 6px;
+}
+.tapsTitle {
+  margin-top: 14px;
+}
+.tap {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.tapText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tapText span {
+  color: var(--c-text-3);
+}
+.ago {
+  flex: none;
+  color: var(--c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ended and cancelled (plan C12) */
+.banner {
+  margin-top: 20px;
+  border-radius: 20px;
+  background: var(--c-paper);
+  padding: 18px;
+}
+.bannerTitle {
+  display: block;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 800;
+}
+.bannerSub {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+/* Cost tiles */
+.costs {
+  container: costs / inline-size;
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cost {
+  min-width: 0;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  padding: 12px;
+}
+.costValue {
+  display: block;
+  margin-top: 2px;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* The 1024 px panel: smaller amounts, so a fee range ("ETB 2–40") stays on one line. */
+@container costs (max-width: 360px) {
+  .cost {
+    padding: 10px;
+  }
+  .costValue {
+    font-size: 15px;
+    line-height: 20px;
+  }
+}
+.cost[data-max] {
+  background: var(--c-green-tint);
+  box-shadow: none;
+}
+.cost[data-max] .label,
+.cost[data-max] .costValue {
+  color: var(--c-green-text);
+}
+.cover {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+.cover[data-tone="strong"] {
+  font-weight: 700;
+  color: var(--c-green-text);
+}
+.prices {
+  margin-top: -6px;
+  margin-bottom: -14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* The one button (two classes: over the kit Button's own size) */
+.panel .cta {
+  margin-top: 18px;
+  min-height: 62px;
+  border-radius: 18px;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 800;
+}
+.ctaSub {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-mint-ink);
+}
+.soft {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 62px;
+  border-radius: 18px;
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 800;
+}
+.soft svg {
+  width: 20px;
+  height: 20px;
+}
+.stateLine {
+  margin-top: 18px;
+  border-radius: 16px;
+  background: var(--c-paper);
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--c-text-2);
+}
+.stateLine[data-tone="low"] {
+  background: var(--c-amber-tint);
+  color: var(--c-amber-text);
+}
+.row {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
+}
+.rowButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 16px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1.5px var(--c-line);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.rowButton svg {
+  width: 17px;
+  height: 17px;
+}
+.note {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 17px;
+  text-align: center;
+  color: var(--c-text-3);
+}
+.note[data-tone="live"] {
+  color: var(--c-red-text);
+}
+
+/* The help row */
+.help {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-radius: 20px;
+  background: var(--c-telegram-soft);
+  padding: 14px 16px;
+  color: var(--c-text);
+}
+.helpIcon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: var(--c-telegram);
+}
+.helpIcon svg {
+  width: 22px;
+  height: 22px;
+}
+.helpText {
+  flex: 1;
+  min-width: 0;
+}
+.helpTitle {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 700;
+}
+.helpSub {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-telegram-ink);
+}
+.chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--c-muted);
+}
+
+/* ——— Share menu (share-menu.tsx draws it; placed here) ——— */
+
+.shareWrap {
+  position: relative;
+}
+
+/* ——— Coming up next: F94's week tiles, 4 across from 1200 px, 3 below (plan D12) ——— */
+
+.next {
+  margin-top: 48px;
+}
+.tiles {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (width >= 75rem) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* Three tiles from 1024 to 1199 px: the fourth waits for the wider window. */
+@media (width < 75rem) {
+  .tiles > :nth-child(4) {
+    display: none;
+  }
+}
+.tile {
+  display: flex;
+  min-width: 0;
+}
+.seeAll {
+  margin-block: -14px;
+}
+
+/* ——— Amharic: at least 13 px at line-height 1.5 (rule 8); the boards' sizes are the English ones ——— */
+
+.crumb:lang(am) {
+  line-height: 21px;
+}
+.h1:lang(am) {
+  line-height: 48px;
+  letter-spacing: 0;
+}
+.h2:lang(am) {
+  line-height: 36px;
+  letter-spacing: 0;
+}
+.subTitle:lang(am),
+.kitName:lang(am),
+.kitTotal:lang(am),
+.bizTitle:lang(am),
+.bannerTitle:lang(am) {
+  line-height: 24px;
+}
+.desc:lang(am) {
+  line-height: 26px;
+}
+.label:lang(am),
+.factLabel:lang(am),
+.kitNote:lang(am),
+.meta:lang(am),
+.date:lang(am),
+.moved:lang(am),
+.joinedLine:lang(am),
+.fairSub:lang(am),
+.helpSub:lang(am),
+.tap:lang(am),
+.headNote:lang(am) {
+  line-height: 20px;
+}
+.boxUnit:lang(am),
+.ctaSub:lang(am),
+.note:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
+}
+.panel .cta:lang(am),
+.soft:lang(am) {
+  line-height: 26px;
+}
+.rowButton:lang(am) {
+  line-height: 23px;
+}
+.stepText:lang(am),
+.highlights li:lang(am),
+.bizList li:lang(am),
+.cover:lang(am),
+.stateLine:lang(am),
+.bannerSub:lang(am),
+.fairTitle:lang(am),
+.helpTitle:lang(am) {
+  line-height: 21px;
+}
+
+/* ——— Hover: tiles lift, text links underline, controls take the pointer ——— */
+
+.page article[data-card] {
+  transition:
+    box-shadow var(--m-base) var(--m-ease),
+    translate var(--m-base) var(--m-ease);
+}
+.page article[data-card]:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--c-line),
+    0 14px 32px color-mix(in srgb, var(--c-text) 14%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page article[data-card]:hover {
+    translate: 0 -2px;
+  }
+}
+.page a,
+.page button {
+  cursor: pointer;
+}
+.textLink:hover,
+.crumbLink:hover,
+.fairLink:hover .fairTitle,
+.help:hover .helpTitle {
+  text-decoration: underline;
+}
+.rowButton:hover,
+.codeButton:hover .codeChip,
+.thumb:hover {
+  background-color: color-mix(in srgb, var(--c-white) 88%, var(--c-line));
+}
+.soft:hover {
+  background-color: color-mix(in srgb, var(--c-green-tint) 80%, var(--c-green-text));
+}

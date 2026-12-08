@@ -35,5 +35,15 @@
   "keyFactsTitle": "Key facts",
   "highlightsTitle": "Highlights",
   "highlightLine": "— {line}",
-  "bizTitle": "Start your business"
+  "bizTitle": "Start your business",
+  "lastTaps": "Last taps",
+  "tapped": "tapped",
+  "you": "(you)",
+  "agoS": "{s}s",
+  "agoM": "{m}m",
+  "bidsLeft": "You're in · {left} of {max} bids left",
+  "prevPhoto": "Previous photo",
+  "nextPhoto": "Next photo",
+  "viewPhoto": "View photo {n} full screen",
+  "fairTitle": "Fair play"
 }

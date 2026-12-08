@@ -26,9 +26,13 @@ export const statusKind = (status: Schemas["DropStatus"]): StatusKind =>
  * The drop's photos, big and as thumbnails: `images[]` (only https), the first big one at 720 px (`imageMedium`). Each
  * thumbnail is its photo at 160 px from `imagesSmall[i]` when that lists one per photo (B36 scope 11, 0.13.45), else the
  * first from `imageSmall` and the rest the photos themselves; a small URL that isn't https gives way to its photo. A
- * product with no https photo has none: the glow alone.
+ * product with no https photo has none: the glow alone. `medium: false` (the desktop's 440 px stage, F95 plan D7): the
+ * first big one is the full `image` too.
  */
-export function photosOf(product: Schemas["Product"]): { big: string[]; thumbs: string[] } {
+export function photosOf(
+  product: Schemas["Product"],
+  { medium = true }: { medium?: boolean } = {},
+): { big: string[]; thumbs: string[] } {
   const listed = product.images.length > 0 ? product.images : [product.image];
   const small = prizeContent(product).imagesSmall;
   const paired = product.images.length > 0 && small.length === listed.length;
@@ -37,7 +41,7 @@ export function photosOf(product: Schemas["Product"]): { big: string[]; thumbs: 
       ? []
       : [
           {
-            big: i === 0 ? (https(product.imageMedium) ?? url) : url,
+            big: i === 0 && medium ? (https(product.imageMedium) ?? url) : url,
             thumb:
               (paired ? https(small[i]) : null) ??
               (i === 0 ? https(product.imageSmall) : null) ??
