@@ -11,10 +11,11 @@ import type { ReactNode } from "react";
 import type { DropList } from "../drop-list";
 import { useGreeting } from "../greeting";
 import type { HomeKits } from "../guest-home";
-import type { HomeDeps } from "../home-data";
+import { useMe, type HomeDeps } from "../home-data";
 import { NextUp } from "../next-up/next-up";
 import styles from "./desktop.module.css";
 import { DesktopDrops, DesktopKits, DesktopWinners } from "./desktop-sections";
+import { GreetingSkeleton, WideCardSkeleton } from "./home-skeletons";
 import { WideNextUpCard } from "./next-up-wide";
 
 export type DesktopSignedInProps = {
@@ -34,8 +35,12 @@ export type DesktopSignedInProps = {
 /** "Good evening, Selam_42" at 40/48 and its line (the phone's rules: `useGreeting`). */
 function DesktopGreeting({ live, deps }: { live: DropList; deps: HomeDeps }) {
   const greeting = useGreeting(live, deps);
-  // Its place kept while `/me` answers, so Next up doesn't jump down.
-  if (greeting === null) return <div className={styles.greetHold} />;
+  // The same read as the greeting's (one query): a failed `/me` leaves no greeting to wait for (backlog F97 Q2).
+  const meFailed = useMe(deps).isError;
+  if (greeting === null) {
+    // Its skeleton while `/me` answers (F98: the page's first paint drew the same), so Next up doesn't jump down.
+    return meFailed ? null : <GreetingSkeleton />;
+  }
   return (
     <div className={styles.greet}>
       <p className={styles.greetTitle}>{greeting.title}</p>
@@ -67,6 +72,7 @@ export function DesktopSignedInHome({
           deps={deps}
           Card={WideNextUpCard}
           className=""
+          placeholder={<WideCardSkeleton />}
         />
         <DesktopDrops
           live={live}

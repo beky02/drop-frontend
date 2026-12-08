@@ -12,7 +12,7 @@
 import { toProblem, type Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
 import { States } from "@drop/ui";
-import { EmptyState, Skeleton } from "@drop/ui/kit";
+import { EmptyState } from "@drop/ui/kit";
 import { useId, type ReactNode } from "react";
 import { GenericError } from "../../../components/generic-error";
 import { api as appApi } from "../../../lib/api";
@@ -32,6 +32,7 @@ import { VoteSection } from "../vote/vote-section";
 import { WinnerCard } from "../winner-card";
 import { FirstWinners } from "../winners-strip";
 import styles from "./desktop.module.css";
+import { CardRowSkeleton } from "./home-skeletons";
 
 /** The winners shown: one row of three (the board). */
 export const DESKTOP_WINNERS = 3;
@@ -91,7 +92,6 @@ export function DesktopDrops({
 }) {
   const t = useT("home");
   const drops = useT("drops");
-  const states = useT("states");
   const id = useId();
   const pending = live.isPending || upcoming.isPending || joinedPending;
   const slow = useSlow(pending && !live.isError && !upcoming.isError);
@@ -118,22 +118,8 @@ export function DesktopDrops({
       </div>
     );
   }
-  if (pending) {
-    return (
-      <div className={styles.section} aria-busy="true">
-        {slow ? (
-          <p className="text-center text-body-s text-text-3">{states("loadingSlow")}</p>
-        ) : null}
-        <Grid>
-          {[0, 1, 2].map((n) => (
-            <Cell key={n}>
-              <Skeleton variant="card" />
-            </Cell>
-          ))}
-        </Grid>
-      </div>
-    );
-  }
+  // The head's place and three cards at their height, the slow note at the head's end (F98: the page's skeleton row).
+  if (pending) return <CardRowSkeleton slow={slow} signedIn={!guest} />;
   const liveDrops = live.data!.items.filter(stillToPlay);
   const soonDrops = upcoming.data!.items.filter(stillToPlay);
   if (liveDrops.length === 0 && soonDrops.length === 0) {

@@ -19,6 +19,7 @@ import { useCarousel, type DotSizes } from "../hero/use-carousel";
 import { useOutsidePauses } from "../hero/use-pauses";
 import { signInHref } from "../sign-in-href";
 import styles from "./desktop.module.css";
+import { HeroSlidesSkeleton } from "./home-skeletons";
 import { PlayGlyph, TickGlyph, UserPlusGlyph } from "./icons";
 
 /** The desktop board's dots: 8 px, the shown slide's 22 px. */
@@ -102,11 +103,14 @@ export function DesktopHero(props: HeroProps) {
   );
 }
 
-/** Before the reads have answered: the slides' place held, the Sign up block already where it stays. */
+/**
+ * Before the reads have answered: the slides' skeleton (F98: the headline, its line and the stage, as the page's first
+ * paint), the Sign up block already where it stays.
+ */
 function Waiting({ api }: { api: HeroProps["deps"]["api"] }) {
   return (
     <>
-      <div data-hero-placeholder="" aria-hidden="true" className={styles.placeholder} />
+      <HeroSlidesSkeleton />
       <Below api={api} />
     </>
   );

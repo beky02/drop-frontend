@@ -10,7 +10,14 @@
 import type { Schemas } from "@drop/api";
 import type { You } from "@drop/live";
 import { useNowSelect } from "@drop/ui";
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { useEndedInCache } from "../../drops/ended-drop";
 import { stillToPlay } from "../../drops/ended-statuses";
 import { listSettled, useFollowedDrop } from "../../drops/live-clock";
@@ -167,6 +174,7 @@ export function NextUp({
   deps,
   Card = NextUpCard,
   className = "mt-s-6",
+  placeholder = null,
 }: {
   live: DropList;
   upcoming: DropList;
@@ -176,6 +184,8 @@ export function NextUp({
   Card?: ComponentType<NextUpCardProps>;
   /** The section's box (the phone's 24 px above it). */
   className?: string;
+  /** Drawn while the pick's reads are out (F98: the desktop page's wide card skeleton); the phone draws nothing. */
+  placeholder?: ReactNode;
 }) {
   const me = useMe(deps);
   const mine = useMyDrops(deps);
@@ -226,7 +236,11 @@ export function NextUp({
       {rows.filter(isRunning).map((row) => (
         <Follower key={row.dropId} row={row} readAt={readAt} settled={settled} report={report} />
       ))}
-      {pick ? <Card pick={pick} listSettled={settled} onSkip={skip} /> : null}
+      {pick ? (
+        <Card pick={pick} listSettled={settled} onSkip={skip} />
+      ) : pending ? (
+        placeholder
+      ) : null}
     </div>
   );
 }

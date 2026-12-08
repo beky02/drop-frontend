@@ -10,11 +10,10 @@
 //   bell, no clock for a guest; joined, "N bidding · you're in";
 // - the week's tiles 4 across (3 from 1024 to 1199 px), one section per day past 8; Just ended 2 per row (All only);
 //   the end card with the desktop line.
-// States as F92's: loading (2 big cards, 4 tiles), the error and offline G-states, the empty filter, nothing scheduled.
+// States as F92's: loading (F98: the page's skeleton, 2 big cards and 4 tiles at their sizes), the error and offline G-states, the empty filter, nothing scheduled.
 import type { ApiClient, Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
 import { States } from "@drop/ui";
-import { Skeleton } from "@drop/ui/kit";
 import { useId, type ReactNode } from "react";
 import { GenericError } from "../../../components/generic-error";
 import type { Session } from "../../../lib/session";
@@ -27,6 +26,7 @@ import { laterDays, tonight, type Week } from "../week";
 import { WeekTile } from "../week-tile";
 import { bigRows, type BigRows } from "./big-rows";
 import { DesktopEnded } from "./desktop-ended";
+import { MainSkeleton } from "./drops-skeleton";
 import styles from "./desktop.module.css";
 import { Sidebar } from "./sidebar";
 
@@ -95,7 +95,8 @@ function Body({ view }: { view: DropsView }) {
       </div>
     );
   }
-  if (ready === null) return <Loading slow={view.slow} />;
+  // The page's skeleton column (F98: the first paint drew the same), the slow note at its first heading's end.
+  if (ready === null) return <MainSkeleton slow={view.slow} />;
   return (
     <>
       {ready.nothing ? (
@@ -129,26 +130,6 @@ function Body({ view }: { view: DropsView }) {
         <EndCard guest={guest} desktop />
       </div>
     </>
-  );
-}
-
-/** Loading: the two big cards side by side and a row of tiles (4, or 3 below 1200 px), and the slow note. */
-function Loading({ slow }: { slow: boolean }) {
-  const states = useT("states");
-  return (
-    <div aria-busy="true">
-      {slow ? <p className="text-body-s text-text-3">{states("loadingSlow")}</p> : null}
-      <div className={styles.loadingBig}>
-        <Skeleton variant="card" />
-        <Skeleton variant="card" />
-      </div>
-      {/* One Skeleton each: a `count` stacks them in one column. */}
-      <div className={`${styles.tiles} ${styles.loadingTiles}`}>
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} variant="card" />
-        ))}
-      </div>
-    </div>
   );
 }
 
