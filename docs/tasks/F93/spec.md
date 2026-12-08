@@ -1,7 +1,7 @@
 ---
 id: F93
 title: "Home on desktop, guest, 1024 px and wider (the owner, 8 Dec 2026); phone layout centred at 480 px from 600 px"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F92] # merged d1c7fc90 + a34c0c60
 frames: ["Final · Home on desktop (guest, 1440 px)"]

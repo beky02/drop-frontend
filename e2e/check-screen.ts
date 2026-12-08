@@ -29,6 +29,13 @@ export interface CheckScreenOptions {
   animations?: "disabled" | "allow";
   /** Another folder for the PNG (default `e2e/screenshots/`): the self-test writes into its own test output. */
   dir?: string;
+  /**
+   * The screen the page is checked at (default 360 × 800, CLAUDE.md rule 10): a desktop page's widths (F93: 1440, 1280,
+   * 1024 and the centred phone layout at 768). The page must be set up at that size; nothing may be wider.
+   */
+  screen?: { width: number; height: number };
+  /** The whole page in the PNG, not only the screen (a desktop page's full-length shot). */
+  fullPage?: boolean;
 }
 
 /** Each rule's name, as it starts every line of a failure. */
@@ -305,11 +312,19 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
     // `overflow` doesn't apply to an inline box (its computed value still says hidden, and its client box is 0 wide).
     if ((!clipX && !clipY) || style.display === "inline" || style.display === "contents") continue;
     const outer = box.getBoundingClientRect();
+    // A box under a scale (the desktop hero's stage, F93 plan D12): its client sizes are its own, unscaled, while its
+    // rect and its text's rects are on screen, so the client box is scaled to match. 1 when nothing scales it (the
+    // offset sizes round, hence the 1 % margin).
+    const ratio = (rect: number, own: number) =>
+      own > 0 && Math.abs(rect / own - 1) > 0.01 ? rect / own : 1;
+    const html = box instanceof HTMLElement;
+    const sx = ratio(outer.width, html ? box.offsetWidth : 0);
+    const sy = ratio(outer.height, html ? box.offsetHeight : 0);
     const inner = {
-      left: outer.left + box.clientLeft,
-      top: outer.top + box.clientTop,
-      right: outer.left + box.clientLeft + box.clientWidth,
-      bottom: outer.top + box.clientTop + box.clientHeight,
+      left: outer.left + box.clientLeft * sx,
+      top: outer.top + box.clientTop * sy,
+      right: outer.left + (box.clientLeft + box.clientWidth) * sx,
+      bottom: outer.top + (box.clientTop + box.clientHeight) * sy,
     };
     const outside = (r: { left: number; right: number; top: number; bottom: number }) =>
       (clipX && (r.left < inner.left - 1 || r.right > inner.right + 1)) ||
@@ -438,13 +453,15 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
     ownPhone,
     animations = "disabled",
     dir = screenshotsDir(testInfo),
+    screen = SCREEN,
+    fullPage = false,
   } = options;
   const log = screenLogOf(page);
   // A test set up at another size can't be measured against this one: say only that.
   const viewport = page.viewportSize();
-  if (viewport?.width !== SCREEN.width || viewport.height !== SCREEN.height) {
+  if (viewport?.width !== screen.width || viewport.height !== screen.height) {
     throw new Error(
-      `checkScreen(${name}-${locale}) failed:\n${RULES.viewport}: the page is ${viewport?.width}×${viewport?.height}, not 360×800`,
+      `checkScreen(${name}-${locale}) failed:\n${RULES.viewport}: the page is ${viewport?.width}×${viewport?.height}, not ${screen.width}×${screen.height}`,
     );
   }
   await page.evaluate(() => document.fonts.ready);
@@ -470,7 +487,7 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
 
   const found: Found = await page.evaluate(inspect, {
     locale,
-    width: SCREEN.width,
+    width: screen.width,
     namespaces: Object.keys(MESSAGES.en),
     demoTab: DEMO_TAB,
     phone: { source: PHONE.source, flags: PHONE.flags },
@@ -500,7 +517,7 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
       (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,
     );
   }
-  const png = await page.screenshot({ animations });
+  const png = await page.screenshot({ animations, fullPage });
   // The log last, so what the page logged while the checks and the screenshot ran counts too.
   if (log.consoleErrors.length > 0) found.consoleError = [...log.consoleErrors];
   if (log.pageErrors.length > 0) found.pageError = [...log.pageErrors];

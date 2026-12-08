@@ -26,7 +26,7 @@ line under "Owner's notes" and the agent follows it.
 Updated 8 Dec 2026, main `d0c36d37` (origin `4da26d2b`). Contract **0.13.45** in local main; staging stays 0.13.44 until
 the owner's drop-backend redeploy (migration 0028). No admin ([F11](F11/spec.md)) work until the mini-app is finished.
 
-- **In flight:** [F93](F93/spec.md) — planning (`task/F93-home-desktop`, chain mode, lane A). [F92](F92/spec.md) is in local
+- **In flight:** [F93](F93/spec.md) — verifying (`task/F93-home-desktop`, chain mode, lane A). [F92](F92/spec.md) is in local
   main d1c7fc90 + a34c0c60 (not pushed); the full smoke on a34c0c60 was red twice at F49, being triaged; no push until green.
 - **Next:** [F12b](F12b/spec.md) — devices and telebirr UAT, when the owner names a time. The only other ready task.
 - **Then:** F82 — Telegram ([V3 plan](../v3/plan.md), no spec yet), after the owner's go for drop-backend's B35 and the
@@ -519,7 +519,7 @@ Owner's notes:
 | [F90b](F90b/spec.md) | V3 drop and kit pages, part 2: sync 0.13.45 (drop-backend B36) and fill in the rich prize content F90 hides (request 027) | Mix · drop, upcoming (signed in); Mix · business kit, upcoming (signed in) | F90 | done |
 | [F91](F91/spec.md) | The two red e2e tests: the smoke's Home step on a hidden match, and live-joined-toast's flake (from F90b; unblocks the full smoke before a push) (lane A) | — | F90b | done |
 | [F92](F92/spec.md) | The All drops page, Version B (the owner, 7 Dec): big cards for live and today, photo tiles for later, on 0.13.45 (no bell on unjoined drops, no guest clock, trust line only when true) (lane A) | Final · Version B | — | done |
-| [F93](F93/spec.md) | Home on desktop, guest, 1024 px and wider (the owner, 8 Dec: "from now on we going to work on the desktop version"); phone layout centred at 480 px from 600 px (lane A) | Final · Home on desktop (guest, 1440 px) | F92 | planned |
+| [F93](F93/spec.md) | Home on desktop, guest, 1024 px and wider (the owner, 8 Dec: "from now on we going to work on the desktop version"); phone layout centred at 480 px from 600 px (lane A) | Final · Home on desktop (guest, 1440 px) | F92 | verifying |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |

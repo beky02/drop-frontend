@@ -174,12 +174,13 @@ i18n: no new keys. They come from `home` (`liveUp`, `allDrops`, `kits.*`, `winne
 - `apps/miniapp/src/shell/app-shell.tsx` (+ test): the 480 px column; no column or nav on the desktop guest Home.
 - `apps/miniapp/src/features/auth/components/sign-in-dialog.tsx` (+ test): the modal at `lg`.
 - `apps/miniapp/src/features/home/use-desktop.ts` (+ test): the width switch.
-- `apps/miniapp/src/features/home/home-screen.tsx` (+ test): guest + desktop → the desktop chunk.
+- `apps/miniapp/src/features/home/home-screen.tsx`: guest + desktop → the desktop chunk (tested in `desktop/desktop-home.test.tsx`).
 - `apps/miniapp/src/features/home/desktop/desktop-home-lazy.tsx`: the lazy boundary, placeholder and fallback.
-- `apps/miniapp/src/features/home/desktop/desktop-home.tsx`: the page.
+- `apps/miniapp/src/features/home/desktop/desktop-home.tsx` (+ test, on Home's real harness: the switch, the sections and their states): the page.
 - `apps/miniapp/src/features/home/desktop/top-bar.tsx` (+ test).
 - `apps/miniapp/src/features/home/desktop/desktop-hero.tsx` (+ test).
-- `apps/miniapp/src/features/home/desktop/desktop-sections.tsx` (+ test).
+- `apps/miniapp/src/features/home/desktop/desktop-sections.tsx` (tested in `desktop-home.test.tsx`).
+- `apps/miniapp/src/features/home/desktop/icons.tsx`: the board's four small glyphs.
 - `apps/miniapp/src/features/home/desktop/desktop.module.css`.
 - `apps/miniapp/src/features/home/hero/hero.tsx`: `useHeroSlides()` exported (the phone's `HeroData` uses it).
 - `apps/miniapp/src/features/home/hero/slides.tsx`: `SlideLayout` context (desktop sizes and arrangement, `image`).
@@ -192,14 +193,15 @@ i18n: no new keys. They come from `home` (`liveUp`, `allDrops`, `kits.*`, `winne
 - `apps/miniapp/src/features/home/drop-list.tsx`: `countedToo` exported.
 - `apps/miniapp/src/features/home/kit-parts.tsx`: the dead `useItemsLine` and `onMint` removed (backlog, From F85).
 - `apps/miniapp/src/features/home/guest-home.tsx`: the one-line `mt-s-5` comment (backlog, From F86 Q5).
-- `e2e/check-screen.ts`: the `screen` option (D8).
+- `e2e/check-screen.ts`: the `screen` and `fullPage` options (D8); the cut-off check scales a box's client size by its on-screen scale (the hero's stage at 1.65× read as cut off: its rect is scaled, its `clientWidth` isn't).
+- `e2e/home-kits.ts`: new, `addKits` for the desktop spec (a copy: the 360 specs keep theirs untouched, AC2; outside `owns`' `e2e/home*.spec.ts` glob only by its name, same area).
 - `e2e/desktop-home.spec.ts`: new, the widths and states above, AC3–AC7.
 
 ## Acceptance criteria → tests
 | AC | test | how it proves it |
 |---|---|---|
 | 1 | `e2e/desktop-home.spec.ts` "desktop Home at {1440,1280,1024} in {en,am}" | `checkScreen({ screen })` passes at each width (cut-off text, Amharic size and line-height, axe, targets, no sideways scroll). At 1024, three card boxes sit on one row inside the content box. Screens above. |
-| 1 | `desktop-sections.test.tsx` "three cards in the grid, live first; See all N" | the order and the count rule. |
+| 1 | `desktop/desktop-home.test.tsx` "a guest at 1024 px and wider: the desktop page…", "narrower than 1024 px: the phone Home", "signed in, however wide: the phone Home", "in the board's order; See all N drops counts…", "two kits beside the vote card", "no poll: three kits", "no kits: the vote card alone", "winners: one row of three at most…", `kitsBesideVote` | the switch, the order, the count rule and the D9 states, on Home's real harness. |
 | 2 | `desktop-home.spec.ts` "768: the phone layout in the 480 px column" | at 768 the header, main and BottomNav lie within x 144–624; no top bar. |
 | 2 | `e2e/home.spec.ts`, `home-hero.spec.ts`, `home-vote.spec.ts`, `home-signed-in.spec.ts` (untouched) | the 360 screens still pass. |
 | 2 | `app-shell.test.tsx` "the 480 px column from 600 px; none on the guest desktop Home" | the classes per route and session. |
@@ -210,7 +212,7 @@ i18n: no new keys. They come from `home` (`liveUp`, `allDrops`, `kits.*`, `winne
 | 5 | e2e "sign-in is a centred 480 px modal at 1440; Tab stays inside; Escape closes; back at `/` at the same scroll" and "768: still the sheet" | the dialog box is 480 wide, centred, and not bottom-anchored. Focus cycles inside. After Escape the URL is `/` with scrollY unchanged. At 768 it is bottom-anchored and 420 wide. |
 | 5 | `sign-in-dialog` test "lg classes centre it; the bottom sheet's below" | the class contract. |
 | 6 | e2e "hover lifts cards and underlines links; every clickable has the pointer cursor" | the computed box-shadow before and after hover; text-decoration on a hovered See all; a scan of every visible `a[href]`, `button` and `[role=button]` at 1440 shows `cursor: pointer`. |
-| 7 | e2e "no clock, no bell; Sign up free is the only mint button in view"; `desktop-sections.test.tsx` "guest: soft buttons, no clock" | no `[data-digits]` on the live card, no "Remind me". Every visible link or button has a mint background only on Sign up free (at the top of the page, and at the final card). |
+| 7 | e2e "no clock, no bell; Sign up free is the only mint button in view"; `desktop-home.test.tsx` "a guest's buttons are soft…; no live clock" | no `[data-digits]` on the live card and no "Live clock" anywhere (the upcoming cards' start countdowns are the phone's, not a clock), no "Remind me". Every visible link or button has a mint background only on Sign up free (at the top of the page, and at the final card). |
 | 8 | `pnpm size` | every route under 300 KB; `/` and the others compared with main's figures (report). |
 | 9 | `pnpm verify` | green. |
 
