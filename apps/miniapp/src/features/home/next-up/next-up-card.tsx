@@ -30,7 +30,7 @@ import { rowState } from "../your-drops";
 import type { NextUp } from "./pick";
 
 /** `common`'s word for each phase kind (as the kit's PhaseLabel). */
-const PHASE_WORD = {
+export const PHASE_WORD = {
   WARMUP: "phaseWarmup",
   HEATING: "phaseHeating",
   HOT: "phaseHot",
@@ -39,10 +39,10 @@ const PHASE_WORD = {
 } as const satisfies Record<PhaseKind, string>;
 
 /** cardHref's links are the app's own paths. */
-const path = (href: string) => href as `/${string}`;
+export const path = (href: string) => href as `/${string}`;
 
 /** "ETB 168" without "ETB", as the room's spend line ("spent ETB 28 of 168"). */
-const amountOnly = (formatted: string) => formatted.replace(/^ETB\s/, "");
+export const amountOnly = (formatted: string) => formatted.replace(/^ETB\s/, "");
 
 /** The board's big clock (44 px), inline so the shared stylesheet gains no utility (the 290 kB gate). */
 const BIG_CLOCK = { fontSize: "44px", lineHeight: "48px", letterSpacing: "-1px" } as const;
@@ -176,7 +176,7 @@ function LiveClock({
 }
 
 /** Time to `startAt` on the server's clock (the slots' offset; the phone's before any, F77 D10), on the one ticker. */
-function useStartRemaining(startAt: string): number | null {
+export function useStartRemaining(startAt: string): number | null {
   const offset = useServerOffset();
   const now = useNow();
   return now === null
@@ -204,7 +204,7 @@ function StartBoxes({ startAt }: { startAt: string }) {
 }
 
 /** "Today, 8:00 PM" on the server's minute. */
-function useWhen(startAt: string): string {
+export function useWhen(startAt: string): string {
   const dateLine = useDateLine();
   const offset = useServerOffset();
   const now = useNow(60_000);
@@ -215,16 +215,14 @@ function useWhen(startAt: string): string {
   return dateLine(startAt, at);
 }
 
-type LiveStep = Extract<NextUp, { type: "outbid" | "leading" }>;
+export type LiveStep = Extract<NextUp, { type: "outbid" | "leading" }>;
 
 /**
- * Outbid or leading: the room's numbers when it has spoken (`you`, the snapshot), the row's until then. "Outbid by
- * {leader}" with Bid back · {you.nextFeeSantim}, or "You're leading" with Back to the live drop; under it "{left} of
- * {maxBids} bids left · spent {spent} of {max}".
+ * Outbid or leading's numbers, the phone's card and the desktop's wide one alike (F97 plan D4): the room's when it has
+ * spoken (`you`, the snapshot), the row's until then — whether outbid, the leader, the bidding count (launch mode: none),
+ * Bid back's fee, the player's bids and spend, the maximum, and the live room's link. The drop followed through its slot.
  */
-function LiveStepCard({ pick, listSettled }: { pick: LiveStep; listSettled: boolean }) {
-  const t = useT("home");
-  const etb = useFormatEtb();
+export function useLiveStep(pick: LiveStep, listSettled: boolean) {
   const { row } = pick;
   const endedInCache = useEndedInCache(row.dropId);
   const { ref, live, followed } = useFollowedDrop(row.dropId, { listSettled, ended: endedInCache });
@@ -246,6 +244,19 @@ function LiveStepCard({ pick, listSettled }: { pick: LiveStep; listSettled: bool
   const outbid = own.key === "mOut" || (own.key !== "mLead" && pick.type === "outbid");
   const feeSantim =
     own.key === "mOut" ? own.feeSantim : pick.type === "outbid" ? pick.feeSantim : 0;
+  return { ref, live, followed, outbid, leader, count, feeSantim, mine, maxSpend, href };
+}
+
+/**
+ * Outbid or leading: "Outbid by {leader}" with Bid back · {you.nextFeeSantim}, or "You're leading" with Back to the live
+ * drop; under it "{left} of {maxBids} bids left · spent {spent} of {max}" (`useLiveStep`'s numbers).
+ */
+function LiveStepCard({ pick, listSettled }: { pick: LiveStep; listSettled: boolean }) {
+  const t = useT("home");
+  const etb = useFormatEtb();
+  const { row } = pick;
+  const { ref, live, followed, outbid, leader, count, feeSantim, mine, maxSpend, href } =
+    useLiveStep(pick, listSettled);
   return (
     <Frame
       state={outbid ? "next-outbid" : "next-leading"}
@@ -348,10 +359,10 @@ function WaitingCard({ pick }: { pick: Extract<NextUp, { type: "waiting" }> }) {
   );
 }
 
-type JoinStep = Extract<NextUp, { type: "join" }>;
+export type JoinStep = Extract<NextUp, { type: "join" }>;
 
 /** "Join · ETB 10", "Join live · ETB 10", or "Join · Free" for a free drop (V2's word, F26a review M1). */
-function useJoinLabel(pick: JoinStep): string {
+export function useJoinLabel(pick: JoinStep): string {
   const home = useT("home");
   const card = useT("dropCard");
   const etb = useFormatEtb();

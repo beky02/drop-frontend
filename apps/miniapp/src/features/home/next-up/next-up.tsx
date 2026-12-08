@@ -10,7 +10,7 @@
 import type { Schemas } from "@drop/api";
 import type { You } from "@drop/live";
 import { useNowSelect } from "@drop/ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { useEndedInCache } from "../../drops/ended-drop";
 import { stillToPlay } from "../../drops/ended-statuses";
 import { listSettled, useFollowedDrop } from "../../drops/live-clock";
@@ -19,7 +19,13 @@ import { useOverdue, type ReadAt } from "../../my-drops/use-overdue";
 import type { DropList } from "../drop-list";
 import { useMe, useMyDrops, type HomeDeps } from "../home-data";
 import { NextUpCard } from "./next-up-card";
-import { joinedUpcoming, pickNextUp, startsWithin, type Followed } from "./pick";
+import {
+  joinedUpcoming,
+  pickNextUp,
+  startsWithin,
+  type Followed,
+  type NextUp as NextUpStep,
+} from "./pick";
 
 type Row = Schemas["MyDropRow"];
 type Drop = Schemas["DropSummary"];
@@ -147,16 +153,29 @@ function useStartingSoon(joined: readonly Drop[]): ReadonlySet<string> {
   return useMemo(() => new Set(ids === "" ? [] : ids.split(" ")), [ids]);
 }
 
+/** What a Next up card gets: the step, whether My drops is settled, and the skip for a live drop that ended. */
+export type NextUpCardProps = {
+  pick: NextUpStep;
+  listSettled: boolean;
+  onSkip: (dropId: string) => void;
+};
+
 export function NextUp({
   live,
   upcoming,
   joinedPending,
   deps,
+  Card = NextUpCard,
+  className = "mt-s-6",
 }: {
   live: DropList;
   upcoming: DropList;
   joinedPending: boolean;
   deps: HomeDeps;
+  /** The card for the step: the phone's, or the desktop page's wide one (F97 plan D4). Same pick, followers and rules. */
+  Card?: ComponentType<NextUpCardProps>;
+  /** The section's box (the phone's 24 px above it). */
+  className?: string;
 }) {
   const me = useMe(deps);
   const mine = useMyDrops(deps);
@@ -203,11 +222,11 @@ export function NextUp({
         startingSoon,
       });
   return (
-    <div className="mt-s-6">
+    <div className={className || undefined}>
       {rows.filter(isRunning).map((row) => (
         <Follower key={row.dropId} row={row} readAt={readAt} settled={settled} report={report} />
       ))}
-      {pick ? <NextUpCard pick={pick} listSettled={settled} onSkip={skip} /> : null}
+      {pick ? <Card pick={pick} listSettled={settled} onSkip={skip} /> : null}
     </div>
   );
 }

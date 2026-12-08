@@ -1,13 +1,13 @@
 // Which pages get the desktop chrome at 1024 px and wider (F94 scope 2, plan D1): the top bar, no BottomNav, and the
-// footer. Every other page, and the signed-in Home (no desktop board yet), keeps the phone layout in the 480 px column
-// (F93). One list: a new desktop page is one entry here (F95 added `/drop`, the drop and business-kit page).
+// footer. Every other page keeps the phone layout in the 480 px column (F93). One list: a new desktop page is one entry
+// here (F95 added `/drop`, the drop and business-kit page; F97 made Home everyone's, with the signed-in Home's board).
 import { useSyncExternalStore } from "react";
 
-/** Who gets a page's desktop chrome: everyone, or guests only (the signed-in Home has no desktop design yet). */
+/** Who gets a page's desktop chrome: everyone, or guests only (none since F97; kept for a page designed for guests). */
 type Who = "everyone" | "guests";
 
 export const DESKTOP_PAGES: Readonly<Record<string, Who>> = {
-  "/": "guests",
+  "/": "everyone",
   "/drops": "everyone",
   "/drop": "everyone",
 };
