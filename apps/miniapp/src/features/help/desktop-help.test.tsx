@@ -171,5 +171,10 @@ describe("Help & support on desktop (F99)", () => {
     await screen.findByRole("heading", { level: 1, name: "Help & support" });
     expect(document.querySelector("[data-desktop-info]")).toBeNull();
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
+    // The phone page keeps its paper and hides from 1024 px (CSS, before the width is known): two classes.
+    expect(screen.getByRole("heading", { level: 1 }).closest(".min-h-dvh")).toHaveClass(
+      "bg-paper",
+      "lg:hidden",
+    );
   });
 });

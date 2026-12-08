@@ -128,7 +128,7 @@ export function HelpScreen({
   return (
     <InfoSwitch
       phone={(hidden) => (
-        <div className={`flex min-h-dvh flex-col bg-paper${hidden ? "lg:hidden" : ""}`}>
+        <div className={`flex min-h-dvh flex-col bg-paper${hidden ? " lg:hidden" : ""}`}>
           <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
           <main className="flex flex-1 flex-col gap-s-4 px-page-x pt-s-2 pb-s-8">
             <SearchField

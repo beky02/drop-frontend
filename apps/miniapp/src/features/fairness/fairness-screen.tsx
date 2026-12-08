@@ -38,7 +38,7 @@ function FairnessPhone({ api, hidden }: { api: ApiClient; hidden: boolean }) {
   const t = useT("fairness");
   return (
     // The board: a paper page with three white cards (the pledge, the steps, the log with "For experts").
-    <div className={`flex min-h-dvh flex-col bg-paper${hidden ? "lg:hidden" : ""}`}>
+    <div className={`flex min-h-dvh flex-col bg-paper${hidden ? " lg:hidden" : ""}`}>
       <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-col gap-s-4 px-page-x pt-s-1 pb-s-7">
         <section className="flex items-start gap-s-5 rounded-v2-card bg-white px-s-7 py-s-6">
