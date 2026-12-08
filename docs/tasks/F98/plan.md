@@ -61,7 +61,7 @@ calls below are design and technical details (the PM's, by the owner's 5 and 7 D
   announcement is the phone's, the slow note. Only one copy is visible at a width (the other is `display: none`), so
   only one region is read. The desktop skeleton of All drops keeps the page's h1 ("Drops", static copy). The Homes' and
   the drop page's skeletons keep the existing sr-only h1 (`navHome`, `detail.title`).
-- **D10 — Next up's place is held.** `NextUp` gets an optional `pending` node, drawn while its reads are out. Only the
+- **D10 — Next up's place is held.** `NextUp` gets an optional `placeholder` node, drawn while its reads are out. Only the
   desktop passes `WideCardSkeleton`, so the phone is unchanged. Today it draws nothing, then the 232 px card pushes the
   page down.
 - **D11 — backlog rows taken at this gate** (the lead's scope):
@@ -148,7 +148,7 @@ All at 1440 × 900 and 1024 × 800, in en and am, each ending in `checkScreen()`
 - `apps/miniapp/src/features/home/desktop/desktop-signed-in.tsx`: the greeting skeleton; nothing after a failed `/me`;
   Next up's pending card.
 - `apps/miniapp/src/features/home/desktop/desktop.module.css`: drop `.placeholder` and `.greetHold`.
-- `apps/miniapp/src/features/home/next-up/next-up.tsx`: the optional `pending` node.
+- `apps/miniapp/src/features/home/next-up/next-up.tsx`: the optional `placeholder` node.
 - `apps/miniapp/src/features/drops/desktop/drops-skeleton.tsx` (new) + `skeleton.module.css` (new).
 - `apps/miniapp/src/features/drops/drops-screen.tsx`: `DESKTOP_HOLD` → `DropsSkeleton`.
 - `apps/miniapp/src/features/drops/desktop/desktop-drops.tsx`, `sidebar.tsx`, `desktop.module.css`: the loading parts.

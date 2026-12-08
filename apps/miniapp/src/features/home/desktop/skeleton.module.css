@@ -124,11 +124,11 @@
 .card {
   display: flex;
   flex-direction: column;
-  height: 291px;
+  height: 304px;
   padding: 10px;
 }
 .card:lang(am) {
-  height: 299px;
+  height: 308px;
 }
 .cardStage {
   height: 160px;

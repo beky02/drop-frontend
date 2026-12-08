@@ -29,7 +29,7 @@ Contract **0.13.45** in local main; staging stays 0.13.44 until the owner's drop
 
 - **In flight:** [F98](F98/spec.md) — verifying (lane A, chain mode).
 - **Next:** [F98](F98/spec.md) — desktop loading states: the four desktop pages load in their desktop shape from the first
-  paint (L, ~3 h; no split under the owner's ~4 h screen rule). The owner's 8 Dec ask; takes F97 Q2–Q4 and F94 D7.
+  paint (L, ~3 h; no split under the owner's ~4 h screen rule). The owner's 8 Dec ask; takes F97 Q2, Q4 and F94 D7 (Q3 left in the backlog).
 - **Then:** the next desktop page once its board comes (live room, waiting room, result); F82 — Telegram
   ([V3 plan](../v3/plan.md)) after B35; [F53](F53/spec.md) after the winner design.
 - **Alongside, own session:** none. F98 owns every desktop page's folder and `shell/**`; the other ready task,

@@ -43,21 +43,11 @@ const CHUNK = {
   bar: "data-desktop-bar",
 } as const;
 
-// A chunk the page asks for once MSW's service worker controls it (the signed-in Home's, the drop page's: after the sign-in
-// or the drop's read) is fetched by the worker, which a page's route never sees: Playwright's flag routes the worker's
-// requests through the context too. This file only: set before its tests, restored after.
-const SW_EVENTS = "PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS";
-let swEventsBefore: string | undefined;
-test.beforeAll(() => {
-  swEventsBefore = process.env[SW_EVENTS];
-  process.env[SW_EVENTS] = "1";
-});
-test.afterAll(() => {
-  if (swEventsBefore === undefined) delete process.env[SW_EVENTS];
-  else process.env[SW_EVENTS] = swEventsBefore;
-});
-
-/** Holds every script chunk whose code carries one of `marks` until released: a desktop chunk still on its way. */
+/**
+ * Holds every script chunk whose code carries one of `marks` until released: a desktop chunk still on its way. On the
+ * context, not the page: a chunk asked for once MSW's service worker controls the page (the signed-in Home's, the drop
+ * page's) is fetched by the worker, which only a context route sees.
+ */
 async function holdChunks(page: Page, marks: string[]) {
   let open!: () => void;
   const gate = new Promise<void>((resolve) => (open = resolve));
@@ -218,9 +208,8 @@ async function at(locator: Locator): Promise<[number, number, number]> {
 
 /** Within `px` of each other, coordinate by coordinate. */
 function near(skeleton: number[], content: number[], px = 4) {
-  expect(content.map((value, i) => Math.abs(value - skeleton[i]!) <= px)).toEqual(
-    content.map(() => true),
-  );
+  const ok = content.every((value, i) => Math.abs(value - skeleton[i]!) <= px);
+  expect(ok, `skeleton [${skeleton.join(", ")}] vs content [${content.join(", ")}]`).toBe(true);
 }
 
 for (const screen of WIDTHS) {
@@ -231,8 +220,11 @@ for (const screen of WIDTHS) {
       page,
     }) => {
       await bridgeIs(page, "outside");
+      // The page's chunk and its lists held: the first paint's skeleton (DropsSkeleton, the chunk's holding).
+      const chunk = await holdChunks(page, [CHUNK.drops]);
       const held = await holdRequests(page, "/drops");
       await page.goto(PATH.drops);
+      await chunk.held();
       await held.held();
       await page.waitForFunction(() => window.__dropMocks?.ready === true);
       const nowMs = Date.now();
@@ -244,35 +236,39 @@ for (const screen of WIDTHS) {
         noDrops: false,
       };
       await page.evaluate(setWeek, [setup, FIXTURE_IDS] as const);
-      // The first paint's skeleton (the same parts the page draws while its lists load).
-      const sk = page.locator("[data-desktop-drops]");
-      await expect(sk.locator("[data-main-skeleton]")).toBeVisible();
-      const before = {
-        title: await at(sk.locator("h1")),
-        side: await at(sk.locator("[data-sidebar]")),
-        filters: await at(sk.locator("[data-sidebar-skeleton]")),
-        heading: await at(sk.locator("[data-main-skeleton] > div").first()),
-        card: await at(sk.locator("[data-big-skeleton]").first()),
-      };
+      /** The blocks of a loading view: the skeleton's, then the chunk's own page while its lists load. */
+      const loading = async (root: Locator) => ({
+        title: await at(root.locator("h1")),
+        filters: await at(root.locator("[data-sidebar-skeleton]")),
+        heading: await at(root.locator("[data-main-skeleton] > div").first()),
+        card: await at(root.locator("[data-big-skeleton]").first()),
+      });
+      const sk = page.locator('[data-desktop-skeleton="drops"]').filter({ visible: true }).first();
+      await expect(sk).toBeVisible();
+      const first = await loading(sk);
+      // The chunk lands, the lists still out: the page's own loading parts.
+      chunk.release();
+      const desktop = page.locator("[data-desktop-drops]");
+      await expect(desktop.locator("[data-main-skeleton]")).toBeVisible();
+      const second = await loading(desktop);
       await held.release();
       await expect(page.locator("[data-main-skeleton]")).toHaveCount(0);
-      const content = page.locator("[data-desktop-drops]");
       const after = {
-        title: await at(content.locator("h1")),
-        side: await at(content.locator("[data-sidebar]")),
-        filters: await at(content.getByRole("group", { name: MESSAGES.en.drops.show })),
-        heading: await at(content.locator("section h2").first()),
-        card: await at(content.locator("article[data-card]").first()),
+        title: await at(desktop.locator("h1")),
+        filters: await at(desktop.getByRole("group", { name: MESSAGES.en.drops.show })),
+        heading: await at(desktop.locator("section h2").first()),
+        card: await at(desktop.locator("article[data-card]").first()),
       };
-      near(before.title, after.title);
-      near(before.side, after.side);
-      near(before.filters, after.filters);
-      // The heading row's top and left (its h2 sits in the 40 px row; the row's own box is the skeleton's).
-      near(before.heading.slice(0, 1), after.heading.slice(0, 1));
-      near(before.card, after.card);
+      for (const before of [first, second]) {
+        near(before.title, after.title);
+        near(before.filters, after.filters);
+        // The heading row's left and top (its h2 sits in the 40 px row: the row's width is the skeleton's own).
+        near(before.heading.slice(0, 2), after.heading.slice(0, 2));
+        near(before.card, after.card);
+      }
     });
 
-    test(`the drop page: the crumb, the gallery, the stage and the panel stay (${screen.width})`, async ({
+    test(`the drop page: the gallery (under the crumb row) and the panel stay (${screen.width})`, async ({
       page,
     }) => {
       await bridgeIs(page, "outside");

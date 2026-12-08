@@ -15,7 +15,7 @@ import { useMe, type HomeDeps } from "../home-data";
 import { NextUp } from "../next-up/next-up";
 import styles from "./desktop.module.css";
 import { DesktopDrops, DesktopKits, DesktopWinners } from "./desktop-sections";
-import { GreetingSkeleton, WideCardSkeleton } from "./home-skeletons";
+import { GreetingSkeleton, GreetingSubSkeleton, WideCardSkeleton } from "./home-skeletons";
 import { WideNextUpCard } from "./next-up-wide";
 
 export type DesktopSignedInProps = {
@@ -44,7 +44,11 @@ function DesktopGreeting({ live, deps }: { live: DropList; deps: HomeDeps }) {
   return (
     <div className={styles.greet}>
       <p className={styles.greetTitle}>{greeting.title}</p>
-      {greeting.sub ? <p className={styles.greetSub}>{greeting.sub}</p> : null}
+      {greeting.sub ? (
+        <p className={styles.greetSub}>{greeting.sub}</p>
+      ) : greeting.subPending ? (
+        <GreetingSubSkeleton />
+      ) : null}
     </div>
   );
 }

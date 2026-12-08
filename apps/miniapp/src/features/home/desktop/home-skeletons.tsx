@@ -12,7 +12,7 @@ import styles from "./skeleton.module.css";
 /** The guest hero's slides while their reads are out: the headline, its line and the poster stage (F93's 392 px). */
 export function HeroSlidesSkeleton() {
   return (
-    <div aria-hidden="true" data-hero-placeholder="" className={styles.slides}>
+    <div aria-hidden="true" className={styles.slides}>
       <span className={styles.heroLeft}>
         <span className={`${SHAPE} ${styles.headline}`} />
         <span className={`${SHAPE} ${styles.headline}`} />
@@ -94,10 +94,17 @@ export function GreetingSkeleton() {
       <span className={styles.greetLine}>
         <span className={`${SHAPE} ${styles.greetTitle}`} />
       </span>
-      <span className={styles.greetSubLine}>
-        <span className={`${SHAPE} ${styles.greetSub}`} />
-      </span>
+      <GreetingSubSkeleton />
     </div>
+  );
+}
+
+/** The greeting's second line while its counts are on their way, under the real title (F98 review D1). */
+export function GreetingSubSkeleton() {
+  return (
+    <span aria-hidden="true" data-greeting-sub-skeleton="" className={styles.greetSubLine}>
+      <span className={`${SHAPE} ${styles.greetSub}`} />
+    </span>
   );
 }
 
