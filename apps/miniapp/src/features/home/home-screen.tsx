@@ -166,7 +166,7 @@ export function HomeScreen(deps: HomeDeps) {
       {/* A guest's header is Home's own (the shell draws none for a guest here: F77 D6). */}
       {guest ? <GuestHeader deps={deps} /> : null}
       <main
-        className={`mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7${desktopShape ? "lg:hidden" : ""}`}
+        className={`mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7 ${desktopShape ? "lg:hidden" : ""}`}
       >
         <h1 className="sr-only">{common("navHome")}</h1>
         {notice}

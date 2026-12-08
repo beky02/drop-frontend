@@ -639,7 +639,7 @@ function DetailLoading({ slow }: { slow?: boolean }) {
       </div>
       {desktopLoading ? (
         <div className="hidden lg:block">
-          <DetailSkeleton slow={slow ?? false} />
+          <DetailSkeleton slow={slow} />
         </div>
       ) : null}
     </>
