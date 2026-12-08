@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>Desktop · How it works, Fairness, Help</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes v3sBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.v3s-blink{animation:v3sBlink 1.2s ease-in-out infinite}
+.dk-lift{transition:transform .15s ease,box-shadow .15s ease}.dk-lift:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(27,26,58,0.12)!important}
+@keyframes dkSpin{to{transform:rotate(360deg)}}.dk-spin{animation:dkSpin 1s linear infinite}
+@media (prefers-reduced-motion: reduce){.v3s-blink,.dk-spin{animation:none}.dk-lift{transition:none}}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <!-- Top bar: logo · places · (guest) language + Sign in / (signed in) bell, wallet, account -->
+  <div style="position: relative; z-index: 5; height: 76px; padding: 0 120px; display: flex; align-items: center; gap: 36px; background: #F5F6FA; box-shadow: inset 0 -1px 0 #E9EBF2">
+    <a href="{{nav.V3Home}}" aria-label="DROP" style="text-decoration: none; color: #1B1A3A"><div style="display: flex; align-items: center; gap: 8px">
+        <div style="width: 34px; height: 34px; border-radius: 11px; background: #1B1A3A; display: flex; align-items: center; justify-content: center">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s7 7.4 7 12.5a7 7 0 0 1-14 0c0-5.1 7-12.5 7-12.5z" fill="#22DDB0"/><path d="M12 11v4.5l2.5 1.5" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <span style="font-size: 19px; font-weight: 700; letter-spacing: 1px">DROP</span>
+      </div></a>
+    <nav aria-label="{{cm.navL}}" style="display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700">
+      <a href="{{nav.V3Home}}" aria-current="{{tb.homeC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.home}}">{{cm.home}}</a><a href="{{nav.V2Drops}}" aria-current="{{tb.dropsC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.drops}}">{{cm.drops}}<span aria-hidden="true" class="v3s-blink" style="flex: none; width: 7px; height: 7px; border-radius: 4px; background: #D62F33"></span></a><a href="{{nav.V2Winners}}" aria-current="{{tb.winnersC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.winners}}">{{cm.winners}}</a>
+      <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}"><a href="{{nav.F3HowItWorks}}" aria-current="{{tb.howC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.how}}">{{cm.how}}</a><a href="{{nav.F4Fairness}}" aria-current="{{tb.fairC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.fair}}">{{cm.fair}}</a></sc-if>
+      <sc-if value="{{notGuest}}" hint-placeholder-val="{{ true }}"><a href="{{nav.V2MyDrops}}" aria-current="{{tb.mineC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.mine}}">{{cm.mine}}</a></sc-if>
+    </nav>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px">
+      <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}"><span role="button" aria-label="{{cm.langL}}" style="height: 36px; padding: 0 10px; border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>{{cm.langShort}}</span>
+      <a href="{{nav.V3SignIn}}" style="height: 42px; padding: 0 20px; border-radius: 21px; background: #1B1A3A; color: #FFFFFF; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none">{{cm.signIn}}</a></sc-if>
+      <sc-if value="{{notGuest}}" hint-placeholder-val="{{ true }}"><a href="{{nav.V2Notifications}}" aria-label="{{cm.bell}}" style="position: relative; width: 42px; height: 42px; border-radius: 21px; background: {{tb.bellBg}}; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span style="position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 4px; background: #D62F33; box-shadow: 0 0 0 2px #FFFFFF"></span></a>
+      <a href="{{nav.V2Wallet}}" aria-label="{{cm.wallet}}" style="height: 42px; padding: 0 5px 0 14px; border-radius: 21px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 15px; font-weight: 800; color: #1B1A3A; text-decoration: none">{{cm.bal}}<span style="width: 32px; height: 32px; border-radius: 16px; background: #22DDB0; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></a>
+      <a href="{{nav.V2Me}}" aria-label="{{cm.me}}" style="height: 42px; padding: 0 12px 0 5px; border-radius: 21px; {{tb.me}}; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #1B1A3A; text-decoration: none"><span style="width: 32px; height: 32px; border-radius: 16px; background: #22DDB0; color: #10112A; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">S</span>{{cm.nick}}</a></sc-if>
+    </div>
+  </div>
+
+  <div style="padding: 40px 120px 0; display: flex; align-items: flex-start; gap: 48px">
+    <nav aria-label="{{t.menuL}}" style="flex: none; width: 260px; position: sticky; top: 24px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 10px">
+      <sc-for list="{{menu}}" as="m" hint-placeholder-count="3"><a href="{{m.href}}" aria-current="{{m.cur}}" style="{{m.st}}">{{m.label}}</a></sc-for>
+    </nav>
+    <article style="flex: 1; min-width: 0; max-width: 820px">
+      <sc-if value="{{isHow}}" hint-placeholder-val="{{ true }}">
+        <h1 style="margin: 0; font-size: 40px; line-height: 48px; font-weight: 800; letter-spacing: -0.8px">{{t.howT}}</h1><p style="margin: 12px 0 0; font-size: 18px; line-height: 28px; color: #3D3D5C">{{t.howSub}}</p>
+        <div style="margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px">
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="4"><div style="border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 22px"><span style="width: 36px; height: 36px; border-radius: 18px; background: #22DDB0; color: #10112A; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{s.n}}</span>
+            <b style="display: block; margin-top: 12px; font-size: 18px; line-height: 24px">{{s.k}}</b><p style="margin: 6px 0 0; font-size: 15px; line-height: 23px; color: #3D3D5C">{{s.v}}</p></div></sc-for>
+        </div>
+        <div style="margin-top: 24px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 28px">
+          <h2 style="font-size: 24px; line-height: 32px; font-weight: 800; letter-spacing: -0.4px; margin: 0">{{t.ladderT}}</h2><p style="margin: 6px 0 0; font-size: 15px; line-height: 23px; color: #3D3D5C">{{t.ladderSub}}</p>
+          <div style="margin-top: 22px; height: 200px; display: flex; align-items: flex-end; gap: 10px">
+            <sc-for list="{{ladder}}" as="l" hint-placeholder-count="11"><div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px"><b style="font-size: 13px; font-weight: 800; color: {{l.col}}">{{l.sum}}</b><div style="{{l.bar}}"></div><span style="font-size: 12px; font-weight: 600; color: #55557A; white-space: nowrap">{{l.lab}}</span></div></sc-for>
+          </div>
+          <div style="margin-top: 10px; display: flex; gap: 18px; font-size: 13px; color: #55557A"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #C9CBDA"></span>{{t.spentL}}</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #22DDB0"></span>ETB 168</span></div>
+        </div>
+        <div style="margin-top: 24px; border-radius: 24px; background: #E8FBF5; box-shadow: inset 0 0 0 1px #BDEFE0; padding: 24px 28px; display: flex; align-items: center; gap: 20px">
+          <span style="flex: 1"><b style="display: block; font-size: 20px; line-height: 26px">{{t.practiceT}}</b><span style="font-size: 15px; color: #3D3D5C">{{t.practiceB}}</span></span>
+          <a href="{{nav.V2Practice}}" style="flex: none; height: 52px; border-radius: 16px; background: #E8FBF5; color: #067A5C; box-shadow: inset 0 0 0 1.5px #A7EAD8; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; padding: 0 22px; background: #FFFFFF"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#067A5C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="fill: #067A5C"><path d="M8 5.5v13l11-6.5z"/></svg>{{t.practiceCta}}</a>
+        </div>
+      </sc-if>
+      <sc-if value="{{isFair}}" hint-placeholder-val="{{ false }}">
+        <h1 style="margin: 0; font-size: 40px; line-height: 48px; font-weight: 800; letter-spacing: -0.8px">{{t.fairT}}</h1><p style="margin: 12px 0 0; font-size: 18px; line-height: 28px; color: #3D3D5C">{{t.fairSub}}</p>
+        <div style="margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px">
+          <sc-for list="{{rules}}" as="r" hint-placeholder-count="6"><div style="border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 22px; display: flex; gap: 14px"><span style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: #E8FBF5; color: #067A5C; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
+            <span><b style="display: block; font-size: 17px; line-height: 23px">{{r.k}}</b><span style="display: block; margin-top: 4px; font-size: 15px; line-height: 22px; color: #3D3D5C">{{r.v}}</span></span></div></sc-for>
+        </div>
+        <a href="{{nav.V2Result}}" style="display: inline-block; margin-top: 20px; font-size: 15px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.logCta}}</a>
+      </sc-if>
+      <sc-if value="{{isHelp}}" hint-placeholder-val="{{ false }}">
+        <h1 style="margin: 0; font-size: 40px; line-height: 48px; font-weight: 800; letter-spacing: -0.8px">{{t.helpT}}</h1><p style="margin: 12px 0 0; font-size: 18px; line-height: 28px; color: #3D3D5C">{{t.helpSub}}</p>
+        <div style="margin-top: 28px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); overflow: hidden">
+          <sc-for list="{{faq}}" as="fq" hint-placeholder-count="5"><div style="padding: 20px 24px; box-shadow: inset 0 -1px 0 #EEF0F5"><div style="display: flex; justify-content: space-between; align-items: center; gap: 16px"><b style="font-size: 17px; line-height: 24px">{{fq.q}}</b><span style="flex: none; color: #8C8BA8; font-size: 22px; line-height: 22px; font-weight: 400">{{fq.sign}}</span></div>
+            <sc-if value="{{fq.open}}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; font-size: 15px; line-height: 23px; color: #3D3D5C">{{fq.a}}</p></sc-if></div></sc-for>
+        </div>
+        <div style="margin-top: 24px; border-radius: 24px; background: #EAF5FC; padding: 24px 28px; display: flex; align-items: center; gap: 18px">
+          <span style="flex: none; width: 52px; height: 52px; border-radius: 26px; background: #2AABEE; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11l6 2 2 6 3-4 4 3z" fill="#FFFFFF"/><path d="M9 13l9-6-7 8" fill="#C9E6F7"/></svg></span>
+          <span style="flex: 1"><b style="display: block; font-size: 19px; line-height: 25px">{{t.contactT}}</b><span style="font-size: 15px; color: #3D3D5C">{{t.contactB}}</span></span>
+          <span role="button" style="flex: none; height: 52px; border-radius: 16px; background: #FFFFFF; color: #1B1A3A; box-shadow: inset 0 0 0 1.5px #E3E5EE; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; padding: 0 22px">{{t.contactCta}}</span>
+        </div>
+      </sc-if>
+    </article>
+  </div>
+  <!-- Footer -->
+  <div style="margin-top: 72px; padding: 28px 120px 40px; box-shadow: inset 0 1px 0 #E3E5EE; text-align: center; font-size: 13px; line-height: 20px; color: #55557A">
+    <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-weight: 700">
+      <a href="{{nav.F3HowItWorks}}" style="color: #067A5C; text-decoration: none">{{cm.how}}</a>
+      <a href="{{nav.F4Fairness}}" style="color: #067A5C; text-decoration: none">{{cm.fair}}</a>
+      <a href="{{nav.F6Help}}" style="color: #067A5C; text-decoration: none">{{cm.help}}</a>
+      <a href="{{nav.F6Help}}" style="color: #067A5C; text-decoration: none">{{cm.terms}}</a>
+      <a href="{{nav.F6Help}}" style="color: #067A5C; text-decoration: none">{{cm.privacy}}</a>
+    </div>
+    <div style="margin-top: 8px">{{cm.foot}}</div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","options":["how","fair","help"],"default":"how"},"guest":{"editor":"enum","options":["no","yes"],"default":"no"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"frame":{"editor":"number","default":0},"$preview":{"width":1440,"height":1330}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => ({ LiveRoom: 'C5OutbidEN', Result: 'D2LostEN', States: 'G1LoadingEN' })[k] || k + 'EN';
+    const nav = {};
+    ['V3Home', 'GuestHome', 'V2Drops', 'V2Winners', 'V2MyDrops', 'F3HowItWorks', 'F4Fairness', 'F6Help', 'V3SignIn', 'V2Notifications', 'V2Wallet', 'V2Me', 'V2Detail', 'V2DetailJoined', 'V2Join', 'V2JoinLive', 'V2Waiting', 'V2Result', 'DetailLive', 'DetailKit', 'V2Practice'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    if ((this.props.flow ?? '') === 'final') { const FIN = {"V3Slides":"V3Slides","V3SignIn":"V3SignIn","V3SignInTelegram":"V3SignInTelegram","V3SignInCode":"V3SignInCode","V3SignInCodeError":"V3SignInCodeError","V3SignInNickname":"V3SignInNickname","V3SignInTelebirr":"V3SignInTelebirr","V3Home":"V3Home","V3HomeFirst":"V3HomeFirst","DropDetail":"DropDetail","KitDetail":"KitDetail","DropDetailLive":"DropDetailLive","DropDetailGuest":"DropDetailGuest","DropDetailD":"DropDetailD","KitDetailD":"KitDetailD","DropDetailDLive":"DropDetailDLive","DropDetailDHow":"DropDetailDHow","DropDetailDFair":"DropDetailDFair","DropDetailM":"DropDetailM","KitDetailM":"KitDetailM","DropDetailMLive":"DropDetailMLive","KitDetailMGuest":"KitDetailMGuest","Drops":"Drops","DropsGuest":"DropsGuest","DropsKits":"DropsKits","DropsB":"DropsB","DropsBGuest":"DropsBGuest","DropsBScrolled":"DropsBScrolled","DropsBKits":"DropsBKits","V2Home":"V3Home","A2Home":"V3Home","A2bFirstVisit":"V3HomeFirst","V2HomeFirst":"V3HomeFirst","V3HomeFinal":"V3Home","V3Guest":"V3Slides","V3GuestMix":"V3Slides","V3GuestTap":"V3Slides","V3GuestWinner":"V3Slides","V3Next":"V3Slides","V3NextLaunch":"V3Slides","A1Welcome":"V3Slides","V3GuestFinal":"V3Slides","V2Auth":"V3SignIn","V2AuthPhone":"V3SignIn","V2AuthPhoneError":"V3SignIn","V2AuthCode":"V3SignInCode","V2AuthCodeError":"V3SignInCodeError","V2AuthCodeResend":"V3SignInCode","V2AuthProfile":"V3SignInNickname","V2Detail":"DropDetailM","A3Detail":"DropDetailM","V3DropDetail":"DropDetail","V3DropDetailMix":"DropDetailM","V2Drops":"DropsB","A6Drops":"DropsB","V3Drops":"DropsB"}; Object.keys(nav).forEach((k) => { if (FIN[k]) nav[k] = 'Fin' + FIN[k] + (en ? 'EN' : '') + '.dc.html'; }); }
+    if ((this.props.flow ?? '') === 'desk') { const DESK = {"V3Home":"Home","V3Slides":"Home","V3GuestFinal":"Home","V2Home":"Home","GuestHome":"HomeGuest","V2Drops":"Drops","A6Drops":"Drops","V3Drops":"Drops","V2Detail":"Detail","A3Detail":"Detail","V2DetailLow":"Detail","V2DetailJoined":"Detail","DetailKit":"DetailKit","DetailLive":"DetailLive","V2Winners":"Winners","A7Winners":"Winners","F3HowItWorks":"How","V2Story":"How","V2Practice":"How","A3bPrices":"How","F4Fairness":"Fair","F6Help":"Help","V3SignIn":"SignIn","V3SignInTelegram":"SignInTelegram","V3SignInCode":"SignInCode","V3SignInCodeError":"SignInCodeError","V3SignInNickname":"SignInNickname","V2Notifications":"Notifications","V2Join":"Join","V2JoinLive":"Join","V2JoinLow":"JoinTopup","V2Joined":"JoinDone","V2Waiting":"Waiting","V2Live":"Live","LiveRoom":"Live","V2LiveLeading":"LiveLeading","V2LiveFinal":"LiveFinal","V2Result":"Winners","Result":"Result","MyResult":"Result","D1Won":"ResultWon","V2MyDrops":"MyDrops","V2Wallet":"Wallet","F1Wallet":"Wallet","V2Transactions":"Wallet","B2Topup":"Wallet","V2Me":"Me","F2Settings":"Me","F5Limits":"Me","V2Share":"Detail"}; const DG = ["Home","Drops","Detail","Winners","How","Fair","Help"]; const g = (this.props.guest ?? 'no') === 'yes'; Object.keys(nav).forEach((k) => { if (DESK[k]) nav[k] = 'Desk' + DESK[k] + (g && DG.includes(DESK[k]) ? 'Guest' : '') + (en ? 'EN' : '') + '.dc.html'; }); }
+    let bal = 'ETB 85';
+    let balStyle = '';
+    const HMAP = {"how": 1330, "fair": 900, "help": 910};
+    const cm = en ? {"navL": "Main", "home": "Home", "drops": "Drops", "winners": "Winners", "mine": "My drops", "how": "How it works", "fair": "Fairness", "help": "Help", "terms": "Terms", "privacy": "Privacy", "signIn": "Sign in", "langShort": "አማ", "langL": "Language", "bell": "Notifications, 2 new", "wallet": "Wallet, top up", "me": "Your account", "nick": "Selam_42", "bal": "ETB 85", "foot": "18+ only. DROP never asks for your telebirr PIN.", "seeAll": "See all"} : {"navL": "ዋና", "home": "መነሻ", "drops": "ጨረታዎች", "winners": "አሸናፊዎች", "mine": "የእኔ ጨረታዎች", "how": "እንዴት ይሰራል", "fair": "ፍትሃዊነት", "help": "እገዛ", "terms": "ደንቦች", "privacy": "ግላዊነት", "signIn": "ይግቡ", "langShort": "EN", "langL": "ቋንቋ", "bell": "ማሳወቂያዎች፣ 2 አዲስ", "wallet": "ዋሌት፣ ይሙሉ", "me": "መለያዎ", "nick": "Selam_42", "bal": "ETB 85", "foot": "ለ18+ ብቻ። DROP የtelebirr ፒንዎን በጭራሽ አይጠይቅም።", "seeAll": "ሁሉም"};
+    const guest = (this.props.guest ?? 'no') === 'yes';
+    const page = this.props.page ?? 'how';
+    const active = page === 'fair' ? 'fair' : (page === 'how' ? 'how' : 'none'); const vkey = page;
+    const T = {"en": {"menu": ["How it works", "Fairness", "Help & support"], "menuL": "Help pages", "howT": "How DROP works", "howSub": "A drop is a live countdown for a real prize. Every bid puts the clock back. When it reaches zero, the last person who bid wins the prize.", "steps": [["Join for ETB 10", "Pay the entry before it starts or while it's live. Paid from your DROP wallet; you top up with telebirr."], ["Bid when you want", "Each bid costs a little more than the last: ETB 2, then 3, 5, 8… Up to 10 bids per drop."], ["Every bid resets the clock", "The clock goes back to 1:00 when it's hot, and to 0:30 in the final phase."], ["Last bid wins", "When the clock hits 0:00, the last bidder wins and we deliver the prize for free."]], "ladderT": "What it can cost you, at most", "ladderSub": "Entry ETB 10, then each bid adds a little. Even after all 10 bids you stop at ETB 168.", "bidL": "Bid", "spentL": "Spent so far", "entryL": "Entry", "practiceT": "Try it free first", "practiceB": "A 1-minute practice round with pretend money. Nothing to pay.", "practiceCta": "Start a free practice", "fairT": "Fairness", "fairSub": "DROP only works if you can trust it. These are the rules we hold ourselves to.", "rules": [["Every bid is public", "After a drop, anyone can open the bid log and see every bid, who made it and when."], ["DROP never bids", "No staff, no bots, no fake players in real drops."], ["One clock, on our server", "Everyone sees the same clock. A bid counts only when our server receives it before 0:00."], ["A cap on what you spend", "10 bids at most per drop, so ETB 168 is the most a drop can cost you."], ["Limits you control", "Set a daily spend limit or take a break from your account."], ["Cancelled drop?", "Everyone gets every birr back to their DROP wallet."]], "logCta": "See a real bid log ›", "helpT": "Help & support", "helpSub": "Quick answers first. Still stuck? We answer on Telegram, every day 8 AM – 10 PM.", "faq": [["How do I pay?", "You top up your DROP wallet with telebirr and approve with your own PIN. DROP never asks for your PIN."], ["What if two people bid at the same time?", "Our server decides by the moment each bid arrives. The bid log shows the exact order."], ["When do I get my prize?", "We call you within 24 hours to confirm your address. Delivery is free in Addis Ababa."], ["Can I get my entry back?", "The ETB 10 entry isn't refunded, unless the drop is cancelled."], ["How do I take a break?", "Go to your account › My limits and choose how long."]], "contactT": "Talk to us on Telegram", "contactB": "Send your drop code if it's about a drop.", "contactCta": "Open Telegram"}, "am": {"menu": ["እንዴት ይሰራል", "ፍትሃዊነት", "እገዛ እና ድጋፍ"], "menuL": "የእገዛ ገጾች", "howT": "DROP እንዴት ይሰራል", "howSub": "ጨረታ ለእውነተኛ ሽልማት የሚደረግ የቀጥታ ቆጠራ ነው። እያንዳንዱ ቢድ ሰዓቱን ይመልሳል። ዜሮ ሲደርስ በመጨረሻ የተጫረተው ሰው ሽልማቱን ያሸንፋል።", "steps": [["በETB 10 ይቀላቀሉ", "ከመጀመሩ በፊት ወይም በቀጥታ ላይ እያለ መግቢያውን ይክፈሉ። ከDROP ዋሌትዎ ይከፈላል፤ በtelebirr ይሞላሉ።"], ["በፈለጉት ጊዜ ይጫረቱ", "እያንዳንዱ ቢድ ከቀደመው ትንሽ ይበልጣል፦ ETB 2፣ ከዚያ 3፣ 5፣ 8… በአንድ ጨረታ እስከ 10 ቢዶች።"], ["እያንዳንዱ ቢድ ሰዓቱን ይመልሳል", "ሲሞቅ ሰዓቱ ወደ 1:00፣ በመጨረሻው ምዕራፍ ወደ 0:30 ይመለሳል።"], ["የመጨረሻው ቢድ ያሸንፋል", "ሰዓቱ 0:00 ሲደርስ የመጨረሻው ተጫራች ያሸንፋል፤ ሽልማቱን በነፃ እናደርሳለን።"]], "ladderT": "ቢበዛ ምን ያህል ሊያስወጣዎት ይችላል", "ladderSub": "መግቢያ ETB 10፣ ከዚያ እያንዳንዱ ቢድ ትንሽ ይጨምራል። 10ሩንም ቢዶች ቢጠቀሙ እንኳ ETB 168 ላይ ይቆማሉ።", "bidL": "ቢድ", "spentL": "እስካሁን ያወጡት", "entryL": "መግቢያ", "practiceT": "መጀመሪያ በነፃ ይሞክሩ", "practiceB": "በምናባዊ ገንዘብ የ1 ደቂቃ ልምምድ። ምንም አይከፍሉም።", "practiceCta": "ነፃ ልምምድ ይጀምሩ", "fairT": "ፍትሃዊነት", "fairSub": "DROP የሚሰራው ሊያምኑት ሲችሉ ብቻ ነው። ራሳችንን የምንይዝባቸው ደንቦች እነዚህ ናቸው።", "rules": [["ሁሉም ቢድ ግልጽ ነው", "ከጨረታው በኋላ ማንም ሰው የቢድ መዝገቡን ከፍቶ እያንዳንዱን ቢድ፣ ማን እንደጫረተና መቼ እንደሆነ ማየት ይችላል።"], ["DROP አይጫረትም", "በእውነተኛ ጨረታዎች ሰራተኞች፣ ቦቶች ወይም የውሸት ተጫዋቾች የሉም።"], ["አንድ ሰዓት፣ በሰርቨራችን", "ሁሉም ሰው አንድ አይነት ሰዓት ያያል። ቢድ የሚቆጠረው ሰርቨራችን ከ0:00 በፊት ሲቀበለው ብቻ ነው።"], ["የወጪ ገደብ", "በአንድ ጨረታ ቢበዛ 10 ቢዶች፤ ስለዚህ አንድ ጨረታ ቢበዛ ETB 168 ያስወጣዎታል።"], ["እርስዎ የሚቆጣጠሩት ገደብ", "የቀን የወጪ ገደብ ያስቀምጡ ወይም ከመለያዎ እረፍት ይውሰዱ።"], ["ጨረታው ከተሰረዘ?", "ለሁሉም ሰው እያንዳንዱ ብር ወደ DROP ዋሌቱ ይመለሳል።"]], "logCta": "እውነተኛ የቢድ መዝገብ ይመልከቱ ›", "helpT": "እገዛ እና ድጋፍ", "helpSub": "መጀመሪያ ፈጣን መልሶች። አሁንም ከተቸገሩ በTelegram በየቀኑ ከ2 ሰዓት እስከ 4 ሰዓት ምሽት እንመልሳለን።", "faq": [["እንዴት እከፍላለሁ?", "DROP ዋሌትዎን በtelebirr ሞልተው በራስዎ ፒን ያጸድቃሉ። DROP ፒንዎን በጭራሽ አይጠይቅም።"], ["ሁለት ሰዎች በአንድ ጊዜ ቢጫረቱስ?", "ሰርቨራችን እያንዳንዱ ቢድ በደረሰበት ቅጽበት ይወስናል። የቢድ መዝገቡ ትክክለኛውን ቅደም ተከተል ያሳያል።"], ["ሽልማቴን መቼ አገኛለሁ?", "አድራሻዎን ለማረጋገጥ በ24 ሰዓት ውስጥ እንደውልልዎታለን። በአዲስ አበባ ማድረስ ነፃ ነው።"], ["መግቢያዬን መመለስ እችላለሁ?", "ጨረታው ካልተሰረዘ በስተቀር የETB 10 መግቢያው አይመለስም።"], ["እረፍት እንዴት እወስዳለሁ?", "መለያዎ › የእኔ ገደቦች ውስጥ ገብተው ለምን ያህል ጊዜ እንደሆነ ይምረጡ።"]], "contactT": "በTelegram ያነጋግሩን", "contactB": "ስለ አንድ ጨረታ ከሆነ የጨረታ ኮዱን ይላኩ።", "contactCta": "Telegram ይክፈቱ"}}; const t = en ? T.en : T.am; const CUM = [12, 15, 20, 28, 38, 53, 73, 98, 128, 168]; const LAD = [2, 3, 5, 8, 10, 15, 20, 25, 30, 40];
+    const MI = 'height: 46px; padding: 0 14px; border-radius: 14px; display: flex; align-items: center; font-size: 15px; text-decoration: none; ';
+    const menu = t.menu.map((label, i) => { const k = ['how', 'fair', 'help'][i]; return { label, href: [nav.F3HowItWorks, nav.F4Fairness, nav.F6Help][i], cur: k === page ? 'page' : 'false',
+      st: MI + (k === page ? 'background: #1B1A3A; color: #FFFFFF; font-weight: 800' : 'color: #1B1A3A; font-weight: 600') }; });
+    const steps = t.steps.map(([k, v], i) => ({ n: i + 1, k, v }));
+    const BAR = 'width: 100%; border-radius: 8px 8px 4px 4px; ';
+    const ladder = [{ sum: 'ETB 10', lab: t.entryL, bar: BAR + 'height: 12px; background: #C9CBDA', col: '#55557A' }].concat(LAD.map((b, i) => ({ sum: String(CUM[i]), lab: '+' + b,
+      bar: BAR + 'height: ' + Math.round(CUM[i] / 168 * 150) + 'px; background: ' + (i === 9 ? '#22DDB0' : '#C9CBDA'), col: i === 9 ? '#11793F' : '#1B1A3A' })));
+    const rules = t.rules.map(([k, v]) => ({ k, v }));
+    const faq = t.faq.map(([q, a], i) => ({ q, a, open: i === 0, sign: i === 0 ? '−' : '+' }));
+    const TBON = 'color: #1B1A3A; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE', TBOFF = 'color: #55557A';
+    const tbk = ['home', 'drops', 'winners', 'mine', 'how', 'fair'];
+    const tb = {}; tbk.forEach((k) => { tb[k] = k === active ? TBON : TBOFF; tb[k + 'C'] = k === active ? 'page' : 'false'; });
+    tb.me = active === 'me' ? 'background: #FFFFFF; box-shadow: inset 0 0 0 1.5px #1B1A3A' : 'background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE';
+    tb.bellBg = active === 'bell' ? '#E8FBF5' : '#FFFFFF';
+    const rootStyle = 'width: 1440px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, \'Noto Sans Ethiopic\', system-ui, sans-serif; color: #1B1A3A; height: ' + (this.props.frame ? this.props.frame : (HMAP[vkey] || 1600)) + 'px';
+
+    return { bal, balStyle, cm, tb, nav, rootStyle, guest, notGuest: !guest, t, menu, steps, ladder, rules, faq, isHow: page === 'how', isFair: page === 'fair', isHelp: page === 'help' };
+  }
+}
+</script>
+</body>
+</html>
