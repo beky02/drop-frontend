@@ -26,9 +26,11 @@ line under "Owner's notes" and the agent follows it.
 Updated 8 Dec 2026, main `38de6a89` (origin `4da26d2b`). Contract **0.13.45** in local main; staging stays 0.13.44 until
 the owner's drop-backend redeploy (migration 0028). No admin ([F11](F11/spec.md)) work until the mini-app is finished.
 
-- **In flight:** none. [F92](F92/spec.md) merged into local main d1c7fc90, plus the owner's two tile changes a34c0c60 (not
-  pushed). Follow-ups in BACKLOG §4 "From F92"; its review fixes (`18f5af84`) weren't re-reviewed (§1's F92 row). The full
-  smoke on a34c0c60 is red twice at F49 (the room after offline), being triaged; no push until it's green.
+- **In flight:** none. [F92](F92/spec.md) merged d1c7fc90 + the owner's tile changes a34c0c60. Follow-ups in BACKLOG §4
+  "From F92"; its review fixes (`18f5af84`) weren't re-reviewed (§1's F92 row).
+- **Pushed (8 Dec):** origin main is `50dd9507` on the owner's "Check and push": F92 (the Drops tab, Version B), the F93
+  spec and the smoke's room-step fix (drop-backend's ticket cap). The full smoke on 50dd9507 passed 46/46; every route
+  is under 300 kB (largest /drop 290.68).
 - **Next:** [F93](F93/spec.md), Home on desktop for guests (the owner, 8 Dec: "from now on we going to work on the
   desktop version"), lane A, size L. Then F12b when the owner names a time.
 - **Then:** F82 — Telegram ([V3 plan](../v3/plan.md), no spec yet), after the owner's go for drop-backend's B35 and the
