@@ -6,8 +6,9 @@
   above its footer. Each page picks its layout with `useDesktopLayout()` through one small switch
   (`features/info-desktop/info-switch.tsx`); the desktop bodies, the layout and its CSS module are lazy chunks.
 - **How it works** (`features/how/desktop-how.tsx`): 4 step cards, the 11-bar cost chart (SVG rects, no `style`), an
-  sr-only text version, the practice card. Every figure from `/config` `defaultDrop` (santim, `cumulativeSpend` from
-  core-ts, `formatEtb()` at render).
+  sr-only text version, the practice card. Every figure from `/config` `defaultDrop` (santim, `formatEtb()` at render):
+  the bars' running totals and the last bar from core-ts `cumulativeSpend`; the chart's line, legend and Fairness's cap
+  from `maxSpendSantim` (equal by contract; pinned on the mock; money review M2).
 - **Fairness** (`features/fairness/desktop-fairness.tsx`): the board's rules; the cap needs `defaultDrop`, Limits needs
   `flags.saferPlay`; "See a real bid log" = `/winners`' first row → `/drop/result?id=&code=`, hidden without one.
 - **Help** (`features/help/desktop-help.tsx`, `use-faq.ts`): the phone's FAQ logic moved into `use-faq.ts` (phone markup
@@ -64,8 +65,8 @@ Lean, before review:
 | 4 | PASS | e2e "AC4: the menu stays in view on scroll and moves between the pages" (sticky at 100 px after a 400 px scroll; `aria-current` follows each click); e2e "AC4: the FAQ opens by keyboard, one answer at a time" (Enter opens and closes the other, Space toggles); unit `desktop-how.test.tsx` "the side menu …", `desktop-help.test.tsx` "one answer open at a time …" |
 | 5 | PASS | `desktop-fairness.test.tsx` "See a real bid log opens the latest winner's public result (AC5)", "no winner yet: no bid log link (AC5)", "`/winners` can't be read: no link either"; e2e "AC5: See a real bid log opens the latest result" (the click lands on `/drop/result/?code=`) |
 | 6 | PASS | `e2e/info.spec.ts` untouched, 26 passed (the 360 screens); e2e "desk-{how,fair,help}-768-{en,am}": the phone page in the 480 px column, no desktop layout or bar; `help.test.tsx` 80 passed untouched |
-| 7 | | |
-| 8 | | |
+| 7 | PASS | `pnpm size`: every route < 300 kB; `/drops` 294.45 the largest; `/help` 278.04, `/how-it-works` 275.69, `/fairness` 272.28 |
+| 8 | PASS | the final `pnpm verify` (Automated gate) |
 
 ## Tests proven
 | Test | What was broken |
@@ -81,6 +82,12 @@ Lean, before review:
 | `desktop-help.test.tsx` "one answer open at a time; a second tap closes it (AC4)" | a tap on the open question kept it open → failed |
 | `desktop-fairness.test.tsx` "phase 1: five rules …" (the pledge line) | written first: red with the board's "No staff, no bots, no fake players", green with `pledgeBody` |
 | `desktop-pages.test.ts` "the help pages for everyone (F99) …" | (a list assertion; the shell's existing pattern) |
+| `how.test.tsx`, `fairness.test.tsx` first tests; `desktop-help.test.tsx` "narrower than 1024 px …" (S1/Q1) | written against the bug: red while `lg:hidden` ran into `bg-white`/`bg-paper`, green with the space |
+| e2e "desk-{how,fair,help}-768-{en,am}" (S2) | red against the build with the bug (no `bg-paper` class), green after the rebuild |
+| e2e "AC4: the FAQ opens by keyboard …" (D1) | red before the CSS fix (`outlineOffset` 2px; the answer under the question) |
+| e2e "desk-*-{w}-{loc}" footer gap (D2) | red before the fix (136 px) |
+| `desktop-how.test.tsx` "no /config answer: the offline state …" (Q3) | the NETWORK branch sent to GenericError → failed; a dead Try again → failed |
+| `desktop-how.test.tsx` "another failure: the generic error …" (Q3) | every failure drawn offline → failed |
 
 ## Screens
 All in `e2e/screenshots/` (not committed), from `e2e/desktop-info.spec.ts` on `pnpm build:mock`; each passed `checkScreen()`.
@@ -97,10 +104,37 @@ All in `e2e/screenshots/` (not committed), from `e2e/desktop-info.spec.ts` on `p
 | (phone) | 360 | `info.spec.ts`'s screens | | unchanged |
 
 ## Review findings
-(below)
+Panel: spec-verifier, quality-reviewer, design-match, money-reviewer, security-reviewer.
+
+| ID | Reviewer | Severity | Summary | Decision |
+|---|---|---|---|---|
+| S1 | spec-verifier (also quality Q1 MAJOR, security note, money note) | BLOCKER | the phone pages' class ran into `lg:hidden` (`bg-paperlg:hidden`): below 1024 px Fairness and Help lost their paper, and a wide window could show the phone page before the width was known | fixed in `f655c43e` (unit test per page, red first) |
+| S2 | spec-verifier | MAJOR | AC6 was only weakly proven (the 768 check didn't look at the phone page) | fixed in `da94402b`: the 768 e2e asserts the background class, `lg:hidden` and a computed background on the built page (red on the old build) |
+| D1 | design-match | MAJOR | the FAQ question's focus ring crossed the open answer's first line and was clipped at the sides | fixed in `da94402b`: no negative margin, the ring inside the button (`outline-offset: -4px`); e2e asserts both |
+| D2 | design-match | MINOR | 136 px above the footer, not the board's 72 | fixed in `da94402b` (8 px + the footer's 64); e2e asserts 72 on pages taller than the window |
+| Q3 | quality-reviewer | MINOR | How's offline / generic error states untested | fixed in `da94402b`: two unit tests, proven |
+| Q5 | quality-reviewer | MINOR | `CostChart` exported but used only in its file | fixed in `da94402b` |
+| S3 | spec-verifier | MINOR | README row says `todo`; AC7/AC8 rows empty; deviations misnumbered | AC rows and numbering fixed here; the README row is the PM's in lane mode (not edited) |
+| M2 | money-reviewer | MINOR | the brief said the last bar reads `maxSpendSantim`; it reads `cumulativeSpend` (the line and legend read `maxSpendSantim`) | brief corrected; the two are equal by contract (pinned on the mock). Showing only the server's figure when they differ: follow-up |
+| M1 | money-reviewer | MINOR | a free default entry would read "Join for ETB 0" and draw an Entry bar (inherited from the phone page) | follow-up with the phone page; the free wording needs approved copy (owner ask) |
+| M3 | money-reviewer | MINOR | "each bid costs a little more than the last" is untrue for a flat ladder (board copy, same as the phone) | owner ask |
+| Q2 | quality-reviewer | MINOR | the shared switch's chunk-failure path has no unit test of its own (Help's narrow and wide paths go through it) | follow-up |
+| Q4 | quality-reviewer | MINOR | Fairness draws its rules from the fallback flags before `/config` answers; Limits would appear late with safer play on | rejected for now: the same visible behaviour as Help's break question (both late with safer play on; nothing in phase 1); follow-up note with Q2 |
+| D3 | design-match | MINOR | the kept phone report row isn't restyled to the article's 24 px inset and 15 px type | follow-up (deviation 6 kept) |
+
+Notes:
+- Security: `telegramHref`, the bid-log link (through `dropHref` → `normalizeDropCode`) and the report pop-up are safe; no
+  phone number on these pages (PASS).
+- Rule 0 "who made it": the bid log shows handles (masked by the API), never a phone; no change.
+- Quality notes: the Help intro joins two messages with a space (the Telegram line is optional); InfoLayout's `<main>`
+  sits inside the shell's page box (one `main` per page; checkScreen passes); the How and Fairness chunks carry the
+  Help namespace for the menu's labels (a few hundred bytes, lazy only).
+- Design note: the signed-in bar's Drops dot follows the live list (none live in the mock); not this diff.
 
 ## Gaps
-(below)
+- The skeleton (How loading) has no board; drawn as pulsing blank cards.
+- No real-backend smoke: the spec says nothing new is read (today's `/config` and `/winners`).
+- Amharic board copy was copied literally; the "{maxBids}ሩንም" suffix for counts other than 10 needs a native check.
 
 ## Deviations
 1. **How it works, step 1 in phase 1:** the phone's approved `s1b` ("Join before a drop starts or while it is live…"),
@@ -118,10 +152,10 @@ All in `e2e/screenshots/` (not committed), from `e2e/desktop-info.spec.ts` on `p
 7. **Help's questions are the phone's** (`faq.ts`, with its fees, demo money and lost-phone rules), not the board's five
    (whose "How do I pay? … top up with telebirr" breaks phase 1); "How do I take a break?" only with safer play. No
    search, Call us or the daily code on desktop (not on the boards).
-9. **Fairness, "DROP never bids":** the board's title over the phone's approved `fairness.pledgeBody` ("DROP and its
+8. **Fairness, "DROP never bids":** the board's title over the phone's approved `fairness.pledgeBody` ("DROP and its
    staff never bid in our own drops. No bots in real drops."), not the board's "No staff, no bots, no fake players":
    drop-backend enforces no staff blocklist at join (the PM, 8 Dec, from drop-backend's PM).
-8. **Weights and sizes:** the menu rows are 48 px tall (touch target rule; the board's 46), the active row and button
+9. **Weights and sizes:** the menu rows are 48 px tall (touch target rule; the board's 46), the active row and button
    labels weight 700 (design-spec §2.3: 800 only for headlines).
 
 ## Contract requests
@@ -135,3 +169,9 @@ None. Only today's `/config` and `/winners`.
 - **Follow-ups:** the daily code ("For experts") on desktop Fairness; Call us / a non-Telegram chat link on desktop Help;
   point `features/drop/detail-more.tsx`'s Telegram check at `telegramHref` (outside owns); tick BACKLOG "From F10b" F13
   M2 (`{maxBids}` replaces the "10 bids" literal on these pages).
+- **From the review:** a free default entry on How it works, phone and desktop (M1: `isFreeEntry`, no Entry bar or
+  `srEntry` line, approved copy first); the chart showing only the server's max when it differs from entry + ladder
+  (M2); a unit test of `InfoSwitch`'s chunk-failure path, and Fairness/Help waiting for the server's flags before
+  drawing the flag-gated card (Q2, Q4); the kept report row in the article's style on desktop (D3).
+- **Owner ask (money copy, M3):** "each bid costs a little more than the last" is untrue for a flat ladder (board and
+  phone copy).
