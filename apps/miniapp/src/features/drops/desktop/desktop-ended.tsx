@@ -57,18 +57,18 @@ export function DesktopEnded({ winners }: { winners: readonly Schemas["Winner"][
                   <TrophyIcon className="size-3" />
                 </span>
               </span>
+              {/* The spaces between the parts keep the link's name readable: flex items drop their own. */}
               <span className={styles.endedText}>
-                <span className={styles.endedPrize}>{winner.productName}</span>
+                <span className={styles.endedPrize}>{winner.productName}</span>{" "}
                 <span className={styles.endedLine}>
                   {t("wonBy", { handle: winner.winnerHandle })}
                   {shows(winner.registeredCount, null)
                     ? ` · ${card("players", { count: winner.registeredCount })}`
                     : null}
                 </span>
-              </span>
+              </span>{" "}
               <span className={styles.spent}>
-                <span className="sr-only">{home("wonFor")} </span>
-                {etb(winner.winnerSpentSantim)}
+                <span className="sr-only">{home("wonFor")}</span> {etb(winner.winnerSpentSantim)}
               </span>
             </ShellLink>
           </li>

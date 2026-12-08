@@ -18,6 +18,17 @@ import { DESKTOP_QUERY } from "./use-desktop";
 // The desktop chrome's lazy chunk, loaded up front so a wide test finds it ready.
 import "./desktop/desktop-chrome";
 
+/** While `on`, the chrome's chunk throws as it renders: a chrome chunk that failed (F94 D19, review Q2). */
+const boom = vi.hoisted(() => ({ on: false }));
+vi.mock("./desktop/desktop-chrome", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./desktop/desktop-chrome")>();
+  function DesktopBar(props: Parameters<typeof real.DesktopBar>[0]) {
+    if (boom.on) throw new Error("the chrome's chunk failed");
+    return <real.DesktopBar {...props} />;
+  }
+  return { ...real, DesktopBar };
+});
+
 // The path, as a tiny store: `go()` moves to another route in the same render, as a client-side navigation does.
 const where = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -61,6 +72,7 @@ vi.mock("next/link", () => ({
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 afterEach(() => {
+  boom.on = false;
   mock.reset();
   useDevicePrefs.setState(useDevicePrefs.getInitialState(), true);
   writeJson(DEVICE_PREFS_KEY, { sound: true, hideBalance: false });
@@ -492,6 +504,19 @@ describe("AppShell (F24b)", () => {
         "hidden",
         "lg:block",
       );
+    });
+
+    it("the chrome's own chunk that throws: reported, so the phone column and the BottomNav come back", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      boom.on = true;
+      await open("/drops/");
+      await waitFor(() =>
+        expect(document.querySelector("[data-shell=nav]")).not.toHaveClass("lg:hidden"),
+      );
+      expect(bar()).toBeNull();
+      expect(footer()).toBeNull();
+      const column = screen.getByText("the page").closest("[data-shell-page]")!.parentElement!;
+      expect(column).not.toHaveClass("lg:max-w-none");
     });
 
     it("a desktop chunk that failed: the phone column and the BottomNav back at every width for the visit", async () => {

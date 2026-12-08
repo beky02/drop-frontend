@@ -165,9 +165,9 @@ describe("All drops on desktop: when (F94 AC1, AC2)", () => {
     await openDrops();
     expect(board()).not.toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Drops" })).toBeInTheDocument();
-    // The phone page isn't there: one h1, no chips row (its buttons are named "All · 3").
+    // The phone page isn't there: one h1, no chips row (its buttons are named "All · <count>").
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "All · 2" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^All · / })).toBeNull();
     expect(sidebar()).toBeInTheDocument();
   });
 
@@ -193,7 +193,7 @@ describe("All drops on desktop: when (F94 AC1, AC2)", () => {
     expect(screen.getAllByRole("article").length).toBeGreaterThan(0);
     expect(fake.connections).toHaveLength(1);
     // The followed drop stays followed through the swap (no second sub piled up on the channel).
-    expect(fake.subs(FIXTURE_IDS.galaxy)).toBeLessThanOrEqual(subs + 1);
+    expect(fake.subs(FIXTURE_IDS.galaxy)).toBe(subs);
   });
 
   it("a desktop chunk that failed: the phone page at every width for the visit (D19)", async () => {
@@ -299,6 +299,25 @@ describe("the sidebar (F94 scope 4, AC3–AC4)", () => {
     expect(text(yours.getAllByRole("link")[0]!)).toMatch(/^Galaxy A17Live now · you're leading$/);
   });
 
+  it("a followed live row whose socket goes quiet: never the last `you`'s lead, only you're in (L1)", async () => {
+    const story = liveStory({
+      dropId: FIXTURE_IDS.galaxy,
+      startedAtMs: fake.serverNow() - 2200_000,
+    });
+    serve(fake, FIXTURE_IDS.galaxy, [
+      story.snapshot(100, 2200),
+      story.you(100, 2200, { bidsUsed: 5, isLeader: true }),
+    ]);
+    await openDrops();
+    await run(500);
+    const row = () =>
+      text(within(screen.getByRole("region", { name: "Your drops" })).getAllByRole("link")[0]!);
+    expect(row()).toMatch(/you're leading$/);
+    act(() => fake.silence());
+    await run(3500);
+    expect(row()).toMatch(/^Galaxy A17Live now · you're in$/);
+  });
+
   it("a guest: Looking is free with Sign up free (the sign-in modal over this page); no Your drops, no Joined row", async () => {
     await openDrops(undefined, asGuest);
     expect(text(sidebar().querySelector("[data-free]"))).toMatch(/^Looking is free\./);
@@ -321,6 +340,8 @@ describe("the main column (F94 scope 5, AC5–AC6)", () => {
       "bg-mint",
     );
     expect(text(live)).toMatch(/1,284 bidding · you're in/);
+    // Said once: no "✓ You're in" tag on its picture (the phone keeps it).
+    expect(within(live).queryByText("You're in")).toBeNull();
     // One strong button on the page, no bell anywhere.
     expect(strongButtons()).toHaveLength(1);
     expect(screen.queryByRole("link", { name: /Remind/ })).toBeNull();
@@ -349,6 +370,20 @@ describe("the main column (F94 scope 5, AC5–AC6)", () => {
     expect(scrolled).toHaveBeenCalledWith(section("Live now")!.id);
   });
 
+  it("the LIVE pill counts every type under a filter, and hides with no drop live", async () => {
+    nav.params = new URLSearchParams("type=tv");
+    const room = await openDrops();
+    expect(section("Live now")).toBeNull();
+    expect(screen.getByRole("button", { name: "1 LIVE" })).toBeInTheDocument();
+    room.view.unmount();
+    nav.params = new URLSearchParams();
+    await openDrops((mock) => {
+      delete mock.db.drops[FIXTURE_IDS.galaxy];
+    });
+    expect(section("Tonight")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /LIVE$/ })).toBeNull();
+  });
+
   it("Just ended: 2 cards of five, each to its result; the desktop end card's line", async () => {
     await openDrops(fiveWinners);
     const ended = section("Just ended")!;
@@ -359,6 +394,13 @@ describe("the main column (F94 scope 5, AC5–AC6)", () => {
         "href",
         expect.stringMatching(/^\/drop\/result\/\?code=/),
       );
+    // Each one's spent amount, the server's `winnerSpentSantim` (6,300 and 1,500 santim in the mock), read as "Won for".
+    expect(within(cards[0]!).getByRole("link")).toHaveAccessibleName(
+      'LG 55" TV Won by Abel_77 · 2,960 players Won for ETB 63',
+    );
+    expect(within(cards[1]!).getByRole("link")).toHaveAccessibleName(
+      "Galaxy A17 Won by Selam_42 · 1,180 players Won for ETB 15",
+    );
     expect(text(screen.getByRole("link", { name: /New drops every Monday/ }))).toMatch(
       /Turn on drop alerts in your account to hear first\./,
     );

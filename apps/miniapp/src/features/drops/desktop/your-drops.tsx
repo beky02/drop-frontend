@@ -6,7 +6,7 @@
 // from the server's numbers (your-drop-line.ts): a running row follows its drop through the page's live slots (the same
 // channel as its Live now card, no read) and takes the room's `you` over the row's `mine`. A live row opens the room, an
 // upcoming one the drop. "My drops ›" at the bottom. Hidden while loading, on failure and with no rows.
-import { myDropsQuery, readOnMountWhenMarked, type ApiClient, type Schemas } from "@drop/api";
+import type { ApiClient, Schemas } from "@drop/api";
 import { useFormatDate, useT } from "@drop/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
@@ -17,6 +17,7 @@ import { useServerMinute } from "../../home/card-parts";
 import { useDayWord } from "../../home/day-word";
 import { cardHref } from "../drop-card-action";
 import { useFollowedDrop } from "../live-clock";
+import { myActiveDropsOptions } from "../use-joined";
 import styles from "./desktop.module.css";
 import { isRunningRow, yourDropLine, yourDropRows } from "./your-drop-line";
 
@@ -27,12 +28,8 @@ export function YourDrops({ deps }: { deps: { api: ApiClient; session: Session }
   const common = useT("common");
   const id = useId();
   const { signedIn } = useSettledSession(deps.session);
-  // useJoined's query and options: the same cache entry, read on mount only without an answer or once marked (F75b).
-  const mine = useQuery({
-    ...myDropsQuery(deps.api, "active"),
-    refetchOnMount: readOnMountWhenMarked,
-    enabled: signedIn,
-  });
+  // useJoined's query with its options: the same cache entry (no read more).
+  const mine = useQuery(myActiveDropsOptions(deps.api, signedIn));
   const rows = yourDropRows(mine.data?.items ?? []);
   if (rows.length === 0) return null;
   return (
@@ -57,11 +54,19 @@ export function YourDrops({ deps }: { deps: { api: ApiClient; session: Session }
   );
 }
 
-/** A running row: it follows its drop (the room's `you` while the slot is granted) and opens the live room. */
+/**
+ * A running row: it follows its drop and opens the live room. While the slot is granted and the socket is live, the
+ * room's `you` decides the line (the row's numbers until it comes). Stale or offline, the last `you` may no longer be
+ * true, so the row says "you're in", which always is (the review's L1). Not followed: the row's own numbers.
+ */
 function RunningRow({ row }: { row: Row }) {
   const t = useT("drops");
   const { ref, live, followed } = useFollowedDrop(row.dropId);
-  const line = yourDropLine(row, followed ? live.you : null);
+  const line = !followed
+    ? yourDropLine(row)
+    : live.connection === "live"
+      ? yourDropLine(row, live.you)
+      : "in";
   const text = line === "lead" ? t("yourLead") : line === "outbid" ? t("yourOutbid") : t("yourIn");
   return (
     // The slot's mark (near the screen) on the row.

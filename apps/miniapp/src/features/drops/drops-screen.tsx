@@ -25,7 +25,7 @@ import type { Session } from "../../lib/session";
 import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
-import { useDesktop } from "../../shell/use-desktop";
+import { useDesktopLayout } from "../../shell/use-desktop";
 import { ShieldIcon } from "../home/kit-parts";
 import { useDayWord } from "../home/day-word";
 import { watchListClock } from "../home/server-offset";
@@ -119,8 +119,9 @@ function Layouts({
     signedIn,
     heard,
   });
-  const failed = useDesktopFailed();
-  const desktop = useDesktop() && !failed;
+  // A desktop chunk that failed on this visit (the shell's or this page's): the phone page at every width.
+  const desktopFailed = useDesktopFailed();
+  const desktop = useDesktopLayout();
   const status = (
     // The list's first load failing (the G-state on screen), read out once, politely (F04 A8).
     <p role="status" className="sr-only">
@@ -144,8 +145,8 @@ function Layouts({
     </LazyBoundary>
   ) : (
     <>
-      {phone(!failed)}
-      {failed ? null : DESKTOP_HOLD}
+      {phone(!desktopFailed)}
+      {desktopFailed ? null : DESKTOP_HOLD}
     </>
   );
 }

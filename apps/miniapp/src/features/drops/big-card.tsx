@@ -232,7 +232,8 @@ export function BigCard({
             <StatusPill kind="live" />
           </span>
         ) : null}
-        {joined ? (
+        {/* Desktop's live card says it in its meta line instead (the board: once, F94 review D2). */}
+        {joined && youreIn === null ? (
           <span className="absolute top-s-4 right-s-4">
             <JoinedTag />
           </span>

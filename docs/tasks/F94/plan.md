@@ -117,8 +117,8 @@ All in `e2e/desktop-drops.spec.ts`, each ending in `checkScreen()` at its width 
 
 | Frame | Width | State | How a test reaches it | Screenshot |
 |---|---|---|---|---|
-| All drops (signed in) | 1440, 1280, 1100, 1024 | board week, Galaxy live (not joined), TV tonight joined | F92's week setup + fake lobby | `desk-drops-signed-<w>` |
-| All drops (signed in) | 1440 | live card joined (Back to the live room, "you're in"), Your drops outbid + upcoming | Galaxy joined with a bid, leader another | `desk-drops-joined-1440` |
+| All drops (signed in) | 1440, 1280, 1100, 1024 | board week: the Galaxy live and joined (Back to the live drop, "· you're in"; Your drops outbid by the room's `you`), the TV tonight not joined | F92's week setup + the fake room (snapshot + `you`) | `desk-drops-signed-<w>` |
+| All drops (signed in) | 1440 | the live drop not joined (its Join strong), the TV joined | `galaxyJoined: false`, the TV joined | `desk-drops-notjoined-1440` |
 | All drops · guest | 1440, 1280, 1100, 1024 | board week as a guest | `bridgeIs(outside)` | `desk-drops-guest-<w>` |
 | All drops | 1440 | Kits filter (`?type=kit`) | filter row click | `desk-drops-kits-1440` |
 | All drops | 1440 | uneven: no live, 2 tonight | setup | `desk-drops-stacked-1440` |

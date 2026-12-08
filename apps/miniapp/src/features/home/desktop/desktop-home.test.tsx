@@ -22,6 +22,7 @@ import "../guest-lower";
 import "../kits-row";
 import "./desktop-home";
 import { DESKTOP_WINNERS, kitsBesideVote } from "./desktop-sections";
+import { reportDesktopFailure, resetDesktopFailure } from "../../../shell/desktop-pages";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -70,6 +71,7 @@ afterEach(() => {
   window.matchMedia = native;
   useHomeUi.setState(useHomeUi.getInitialState(), true);
   resetHomeOffset();
+  resetDesktopFailure();
 });
 
 type Mock = ReturnType<typeof createMockApi>;
@@ -154,6 +156,14 @@ describe("the desktop Home: when (F93 AC1)", () => {
     // The top bar and the footer are the shell's desktop chrome (app-shell.test.tsx): not the page's, nor the phone's.
     expect(screen.queryByRole("banner")).toBeNull();
     expect(screen.queryByRole("contentinfo")).toBeNull();
+  });
+
+  it("after a desktop chunk failed on this visit (the shell's, or another page's): the phone guest Home with its header (F94 D19)", async () => {
+    act(() => reportDesktopFailure());
+    await openHome();
+    expect(page()).toBeNull();
+    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Live & coming up/ })).toBeInTheDocument();
   });
 
   it("narrower than 1024 px: the phone Home", async () => {

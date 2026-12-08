@@ -341,6 +341,10 @@
 .later {
   margin-top: 40px;
 }
+/* First in the column (nothing live or tonight, as under Kits): level with the sidebar's top, as Live now is. */
+.later:first-child {
+  margin-top: 0;
+}
 .later .heading,
 .ended .heading {
   align-items: baseline;
@@ -391,6 +395,13 @@
 .avatar {
   position: relative;
   flex: none;
+}
+/* The board's 44 px avatar, its letter 17/800 (the kit's largest is 40). */
+.avatar > :first-child {
+  width: 44px;
+  height: 44px;
+  font-size: 17px;
+  font-weight: 800;
 }
 .trophy {
   position: absolute;

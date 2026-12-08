@@ -296,6 +296,16 @@ for (const locale of LOCALES) {
       await expect(page.locator("main").getByRole("button", { name: /remind/i })).toHaveCount(0);
     });
 
+    test(`AC6: signed in, the live drop not joined: its Join the one strong button (${locale})`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      await reach(page, request, testInfo, locale, "notjoined");
+      const live = page.getByRole("region", { name: copy.drops.liveNow });
+      const join = (await live.getByRole("button", { name: /ETB 10/ }).textContent())!;
+      expect(await strong(page)).toEqual([join.replace(/\u00a0/g, " ")]);
+    });
+
     test(`AC6: a guest's Joins soft, no clock, Sign up free the one strong button (${locale})`, async ({
       page,
       request,

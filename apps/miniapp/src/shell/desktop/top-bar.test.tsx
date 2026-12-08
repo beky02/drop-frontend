@@ -4,7 +4,6 @@
 // page's top has left the screen. Signed in: Home · Drops · Winners · My drops, the bell with its unread dot, the wallet
 // pill and the avatar with the nickname, all from the shell's account reads (no read of the bar's own).
 import { queryKeys, type Schemas } from "@drop/api";
-import { formatEtb } from "@drop/core-ts";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -157,10 +156,10 @@ describe("the desktop top bar signed in (F94 AC4)", () => {
     // The nickname on screen and in the link's name; the avatar's initial beside it.
     await waitFor(() => expect(me).toHaveAccessibleName(`Your account, ${answer.handle}`));
     expect(me).toHaveAttribute("href", "/me/");
-    // The wallet pill: the wallet's own balance, to the wallet.
-    const chip = screen.getByRole("link", {
-      name: new RegExp(`^Wallet.*${formatEtb(wallet.balanceSantim, "en")}`),
-    });
+    // The wallet pill: the wallet's own balance (8,500 santim in the mock), exactly, to the wallet.
+    expect(wallet.balanceSantim).toBe(8500);
+    const chip = screen.getByRole("link", { name: /^Wallet/ });
+    expect(chip).toHaveAccessibleName("Wallet ETB 85");
     expect(chip).toHaveAttribute("href", "/me/wallet/");
     // Top-ups off (phase 1, no `/config` cached): no `+`.
     expect(chip.querySelector("[data-plus]")).toBeNull();

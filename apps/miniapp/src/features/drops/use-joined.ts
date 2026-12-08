@@ -28,6 +28,17 @@ export interface Joined {
 }
 
 /**
+ * The user's own `GET /me/drops?tab=active` as every reader of it observes it (Joined here, Your drops on the desktop
+ * sidebar, F94): read on mount only without an answer or once marked (a join, a bid, a close), never because its lifetime
+ * ran out on a navigation (F75b); a return to the app reads it past them. One factory, so the observers can't drift.
+ */
+export const myActiveDropsOptions = (api: ApiClient, enabled: boolean) => ({
+  ...myDropsQuery(api, "active"),
+  refetchOnMount: readOnMountWhenMarked,
+  enabled,
+});
+
+/**
  * "Joined" from the user's own `GET /me/drops?tab=active` (SCHEDULED, LIVE and PAUSED: every drop one can join or
  * play). The public reads go without the token since 0.13.35 (B31's shared answers), so they carry no `isRegistered`
  * (F64). Home's Your drops reads the same key: no call more there. `read: false` takes only what is cached (the shell's
@@ -38,13 +49,7 @@ export function useJoined(
   { read = true }: { read?: boolean } = {},
 ): Joined {
   const { settled, signedIn } = useSettledSession(session);
-  // Read on mount only without an answer or once marked (a join, a bid, a close), never because its lifetime ran out on
-  // a navigation (F75b); a return to the app reads it past them.
-  const mine = useQuery({
-    ...myDropsQuery(api, "active"),
-    refetchOnMount: readOnMountWhenMarked,
-    enabled: read && signedIn,
-  });
+  const mine = useQuery(myActiveDropsOptions(api, read && signedIn));
   const data = signedIn ? mine.data : undefined;
   const ids = useMemo(() => (data ? new Set(data.items.map((row) => row.dropId)) : null), [data]);
   const complete = data !== undefined && data.nextCursor === null;
