@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>Desktop · Join (modal)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes v3sBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.v3s-blink{animation:v3sBlink 1.2s ease-in-out infinite}
+.dk-lift{transition:transform .15s ease,box-shadow .15s ease}.dk-lift:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(27,26,58,0.12)!important}
+@keyframes dkSpin{to{transform:rotate(360deg)}}.dk-spin{animation:dkSpin 1s linear infinite}
+@media (prefers-reduced-motion: reduce){.v3s-blink,.dk-spin{animation:none}.dk-lift{transition:none}}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <!-- Top bar: logo · places · (guest) language + Sign in / (signed in) bell, wallet, account -->
+  <div style="position: relative; z-index: 5; height: 76px; padding: 0 120px; display: flex; align-items: center; gap: 36px; background: #F5F6FA; box-shadow: inset 0 -1px 0 #E9EBF2">
+    <a href="{{nav.V3Home}}" aria-label="DROP" style="text-decoration: none; color: #1B1A3A"><div style="display: flex; align-items: center; gap: 8px">
+        <div style="width: 34px; height: 34px; border-radius: 11px; background: #1B1A3A; display: flex; align-items: center; justify-content: center">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s7 7.4 7 12.5a7 7 0 0 1-14 0c0-5.1 7-12.5 7-12.5z" fill="#22DDB0"/><path d="M12 11v4.5l2.5 1.5" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <span style="font-size: 19px; font-weight: 700; letter-spacing: 1px">DROP</span>
+      </div></a>
+    <nav aria-label="{{cm.navL}}" style="display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700">
+      <a href="{{nav.V3Home}}" aria-current="{{tb.homeC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.home}}">{{cm.home}}</a><a href="{{nav.V2Drops}}" aria-current="{{tb.dropsC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.drops}}">{{cm.drops}}<span aria-hidden="true" class="v3s-blink" style="flex: none; width: 7px; height: 7px; border-radius: 4px; background: #D62F33"></span></a><a href="{{nav.V2Winners}}" aria-current="{{tb.winnersC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.winners}}">{{cm.winners}}</a>
+      <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}"><a href="{{nav.F3HowItWorks}}" aria-current="{{tb.howC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.how}}">{{cm.how}}</a><a href="{{nav.F4Fairness}}" aria-current="{{tb.fairC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.fair}}">{{cm.fair}}</a></sc-if>
+      <sc-if value="{{notGuest}}" hint-placeholder-val="{{ true }}"><a href="{{nav.V2MyDrops}}" aria-current="{{tb.mineC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.mine}}">{{cm.mine}}</a></sc-if>
+    </nav>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px">
+      <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}"><span role="button" aria-label="{{cm.langL}}" style="height: 36px; padding: 0 10px; border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>{{cm.langShort}}</span>
+      <a href="{{nav.V3SignIn}}" style="height: 42px; padding: 0 20px; border-radius: 21px; background: #1B1A3A; color: #FFFFFF; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none">{{cm.signIn}}</a></sc-if>
+      <sc-if value="{{notGuest}}" hint-placeholder-val="{{ true }}"><a href="{{nav.V2Notifications}}" aria-label="{{cm.bell}}" style="position: relative; width: 42px; height: 42px; border-radius: 21px; background: {{tb.bellBg}}; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span style="position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 4px; background: #D62F33; box-shadow: 0 0 0 2px #FFFFFF"></span></a>
+      <a href="{{nav.V2Wallet}}" aria-label="{{cm.wallet}}" style="height: 42px; padding: 0 5px 0 14px; border-radius: 21px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 15px; font-weight: 800; color: #1B1A3A; text-decoration: none">{{cm.bal}}<span style="width: 32px; height: 32px; border-radius: 16px; background: #22DDB0; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></a>
+      <a href="{{nav.V2Me}}" aria-label="{{cm.me}}" style="height: 42px; padding: 0 12px 0 5px; border-radius: 21px; {{tb.me}}; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #1B1A3A; text-decoration: none"><span style="width: 32px; height: 32px; border-radius: 16px; background: #22DDB0; color: #10112A; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">S</span>{{cm.nick}}</a></sc-if>
+    </div>
+  </div>
+
+  <div aria-hidden="true" style="padding: 24px 120px 0; display: flex; gap: 40px">
+    <div style="flex: none; width: 680px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 12px"><div style="position: relative; height: 440px; border-radius: 18px; background: radial-gradient(circle at 50% 58%, #FFFFFF 0%, #EAF0F7 70%)"><svg width="400" height="292" viewBox="12 8 140 102" aria-hidden="true" style="position: absolute; left: 140px; top: 64px"><rect x="16" y="12" width="132" height="82" rx="6" fill="#1B1A3A"/><rect x="21" y="17" width="122" height="72" rx="3" fill="#4C6FFF"/><path d="M21 62 C 50 40, 90 84, 143 52 V89 H21z" fill="#9DB4FF"/><path d="M21 76 C 60 64, 100 92, 143 72 V89 H21z" fill="#C7D3FF"/><rect x="74" y="94" width="16" height="10" fill="#1B1A3A"/><rect x="58" y="103" width="48" height="5" rx="2.5" fill="#1B1A3A"/><rect x="156" y="16" width="38" height="112" rx="14" fill="#FFFFFF" stroke="#C9CBDA" stroke-width="2"/><rect x="170" y="22" width="10" height="100" rx="5" fill="#1B1A3A"/><path d="M78 118 h56 a16 16 0 0 1 15 21 l-2 5 a8 8 0 0 1 -13 2 l-8 -8 h-40 l-8 8 a8 8 0 0 1 -13 -2 l-2 -5 a16 16 0 0 1 15 -21z" fill="#2C2B57"/><circle cx="90" cy="128" r="4" fill="#9DB4FF"/><circle cx="122" cy="125" r="3" fill="#22DDB0"/><circle cx="129" cy="131" r="3" fill="#9DB4FF"/></svg></div></div>
+    <div style="flex: 1; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 28px; height: 560px; box-sizing: border-box">
+      <div style="font-size: 32px; line-height: 40px; font-weight: 800">LG 55" Smart TV, 4K</div>
+      <div style="margin-top: 14px; font-size: 36px; font-weight: 800; color: #11793F">ETB 85,000</div>
+      <div style="margin-top: 20px; height: 150px; border-radius: 20px; background: #F5F6FA"></div>
+      <div style="margin-top: 16px; height: 64px; border-radius: 14px; background: #F5F6FA"></div>
+      <div style="margin-top: 18px; height: 62px; border-radius: 18px; background: #22DDB0"></div>
+    </div>
+  </div>
+
+  <div style="position: absolute; inset: 0; z-index: 8; background: rgba(27,26,58,0.55)"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="jn-title" style="position: absolute; z-index: 9; left: 50%; top: 96px; width: 480px; margin-left: -240px; box-sizing: border-box; border-radius: 28px; background: #FFFFFF; box-shadow: 0 24px 64px rgba(16,17,42,0.35); padding: 32px">
+    <a href="{{nav.V2Detail}}" aria-label="{{t.close}}" style="position: absolute; right: 20px; top: 20px; width: 40px; height: 40px; border-radius: 20px; background: #F5F6FA; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    <sc-if value="{{isConfirm}}" hint-placeholder-val="{{ true }}">
+      <h2 id="jn-title" style="margin: 0; padding-right: 40px; font-size: 26px; line-height: 34px; font-weight: 800">{{t.cTitle}}</h2>
+      <div style="margin-top: 6px; font-size: 15px; color: #55557A">{{t.cSub}}</div>
+      <div style="margin-top: 20px; border-radius: 18px; box-shadow: inset 0 0 0 1px #E3E5EE; overflow: hidden"><sc-for list="{{rows}}" as="r" hint-placeholder-count="3"><div style="{{r.st}}"><span>{{r.k}}</span><b>{{r.v}}</b></div></sc-for></div>
+      <div style="margin-top: 14px; border-radius: 16px; background: #F5F6FA; padding: 14px 16px; display: flex; justify-content: space-between; font-size: 14px"><span style="color: #55557A">{{t.balL}}</span><b>{{t.balAfter}}</b></div>
+      <div style="margin-top: 16px; display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 20px; color: #3D3D5C"><span style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: #1B1A3A; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>{{t.consent}}</div>
+      <a href="{{nav.V2Joined}}" style="margin-top: 20px; height: 56px; border-radius: 18px; background: #22DDB0; color: #1B1A3A; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">{{t.pay}}</a>
+      <a href="{{nav.V2Detail}}" style="display: block; margin-top: 12px; text-align: center; font-size: 15px; font-weight: 700; color: #55557A; text-decoration: none">{{t.cancel}}</a>
+    </sc-if>
+    <sc-if value="{{isTopup}}" hint-placeholder-val="{{ false }}">
+      <h2 id="jn-title" style="margin: 0; font-size: 26px; line-height: 34px; font-weight: 800">{{t.tTitle}}</h2>
+      <div style="margin-top: 6px; font-size: 15px; color: #55557A">{{t.tSub}}</div>
+      <div style="margin-top: 20px; font-size: 13px; font-weight: 700; color: #3D3D5C">{{t.amountsL}}</div>
+      <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px"><sc-for list="{{amounts}}" as="a" hint-placeholder-count="3"><span role="radio" aria-checked="{{a.on}}" style="{{a.st}}"><b style="font-size: 18px">{{a.k}}</b><span style="font-size: 12px; line-height: 16px; color: #55557A">{{a.v}}</span></span></sc-for></div>
+      <a href="{{nav.V2Joined}}" style="margin-top: 20px; height: 56px; border-radius: 18px; background: #22DDB0; color: #1B1A3A; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">{{t.tPay}}</a>
+      <div style="margin-top: 14px; display: flex; gap: 10px; font-size: 13px; line-height: 19px; color: #55557A"><span style="flex: none; color: #11793F"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>{{t.tNote}}</div>
+      <div style="margin-top: 10px; font-size: 13px; color: #8C8BA8">{{t.limit}}</div>
+    </sc-if>
+    <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+      <div style="text-align: center">
+        <span style="margin: 8px auto 0; width: 72px; height: 72px; border-radius: 36px; background: #22DDB0; color: #10112A; display: flex; align-items: center; justify-content: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+        <h2 id="jn-title" style="margin: 18px 0 0; font-size: 30px; line-height: 38px; font-weight: 800">{{t.dTitle}}</h2>
+        <div style="margin-top: 6px; font-size: 16px; font-weight: 600">{{t.dSub}}</div>
+        <div style="margin-top: 6px; font-size: 15px; color: #55557A">{{t.dRemind}}</div>
+        <span style="margin-top: 16px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: #F5F6FA; color: #3D3D5C">{{t.dPaid}}</span>
+      </div>
+      <a href="{{nav.V2Waiting}}" style="margin-top: 24px; height: 56px; border-radius: 18px; background: #22DDB0; color: #1B1A3A; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">{{t.dCta}}</a>
+      <a href="{{nav.V2Drops}}" style="margin-top: 10px; height: 52px; border-radius: 16px; background: #FFFFFF; color: #1B1A3A; box-shadow: inset 0 0 0 1.5px #E3E5EE; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">{{t.dBack}}</a>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["confirm","topup","done"],"default":"confirm"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"frame":{"editor":"number","default":0},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => ({ LiveRoom: 'C5OutbidEN', Result: 'D2LostEN', States: 'G1LoadingEN' })[k] || k + 'EN';
+    const nav = {};
+    ['V3Home', 'GuestHome', 'V2Drops', 'V2Winners', 'V2MyDrops', 'F3HowItWorks', 'F4Fairness', 'F6Help', 'V3SignIn', 'V2Notifications', 'V2Wallet', 'V2Me', 'V2Detail', 'V2DetailJoined', 'V2Join', 'V2JoinLive', 'V2Waiting', 'V2Result', 'DetailLive', 'DetailKit', 'V2Joined'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    if ((this.props.flow ?? '') === 'final') { const FIN = {"V3Slides":"V3Slides","V3SignIn":"V3SignIn","V3SignInTelegram":"V3SignInTelegram","V3SignInCode":"V3SignInCode","V3SignInCodeError":"V3SignInCodeError","V3SignInNickname":"V3SignInNickname","V3SignInTelebirr":"V3SignInTelebirr","V3Home":"V3Home","V3HomeFirst":"V3HomeFirst","DropDetail":"DropDetail","KitDetail":"KitDetail","DropDetailLive":"DropDetailLive","DropDetailGuest":"DropDetailGuest","DropDetailD":"DropDetailD","KitDetailD":"KitDetailD","DropDetailDLive":"DropDetailDLive","DropDetailDHow":"DropDetailDHow","DropDetailDFair":"DropDetailDFair","DropDetailM":"DropDetailM","KitDetailM":"KitDetailM","DropDetailMLive":"DropDetailMLive","KitDetailMGuest":"KitDetailMGuest","Drops":"Drops","DropsGuest":"DropsGuest","DropsKits":"DropsKits","DropsB":"DropsB","DropsBGuest":"DropsBGuest","DropsBScrolled":"DropsBScrolled","DropsBKits":"DropsBKits","V2Home":"V3Home","A2Home":"V3Home","A2bFirstVisit":"V3HomeFirst","V2HomeFirst":"V3HomeFirst","V3HomeFinal":"V3Home","V3Guest":"V3Slides","V3GuestMix":"V3Slides","V3GuestTap":"V3Slides","V3GuestWinner":"V3Slides","V3Next":"V3Slides","V3NextLaunch":"V3Slides","A1Welcome":"V3Slides","V3GuestFinal":"V3Slides","V2Auth":"V3SignIn","V2AuthPhone":"V3SignIn","V2AuthPhoneError":"V3SignIn","V2AuthCode":"V3SignInCode","V2AuthCodeError":"V3SignInCodeError","V2AuthCodeResend":"V3SignInCode","V2AuthProfile":"V3SignInNickname","V2Detail":"DropDetailM","A3Detail":"DropDetailM","V3DropDetail":"DropDetail","V3DropDetailMix":"DropDetailM","V2Drops":"DropsB","A6Drops":"DropsB","V3Drops":"DropsB"}; Object.keys(nav).forEach((k) => { if (FIN[k]) nav[k] = 'Fin' + FIN[k] + (en ? 'EN' : '') + '.dc.html'; }); }
+    if ((this.props.flow ?? '') === 'desk') { const DESK = {"V3Home":"Home","V3Slides":"Home","V3GuestFinal":"Home","V2Home":"Home","GuestHome":"HomeGuest","V2Drops":"Drops","A6Drops":"Drops","V3Drops":"Drops","V2Detail":"Detail","A3Detail":"Detail","V2DetailLow":"Detail","V2DetailJoined":"Detail","DetailKit":"DetailKit","DetailLive":"DetailLive","V2Winners":"Winners","A7Winners":"Winners","F3HowItWorks":"How","V2Story":"How","V2Practice":"How","A3bPrices":"How","F4Fairness":"Fair","F6Help":"Help","V3SignIn":"SignIn","V3SignInTelegram":"SignInTelegram","V3SignInCode":"SignInCode","V3SignInCodeError":"SignInCodeError","V3SignInNickname":"SignInNickname","V2Notifications":"Notifications","V2Join":"Join","V2JoinLive":"Join","V2JoinLow":"JoinTopup","V2Joined":"JoinDone","V2Waiting":"Waiting","V2Live":"Live","LiveRoom":"Live","V2LiveLeading":"LiveLeading","V2LiveFinal":"LiveFinal","V2Result":"Winners","Result":"Result","MyResult":"Result","D1Won":"ResultWon","V2MyDrops":"MyDrops","V2Wallet":"Wallet","F1Wallet":"Wallet","V2Transactions":"Wallet","B2Topup":"Wallet","V2Me":"Me","F2Settings":"Me","F5Limits":"Me","V2Share":"Detail"}; const DG = ["Home","Drops","Detail","Winners","How","Fair","Help"]; const g = (this.props.guest ?? 'no') === 'yes'; Object.keys(nav).forEach((k) => { if (DESK[k]) nav[k] = 'Desk' + DESK[k] + (g && DG.includes(DESK[k]) ? 'Guest' : '') + (en ? 'EN' : '') + '.dc.html'; }); }
+    let bal = 'ETB 85';
+    let balStyle = '';
+    const HMAP = {"all": 900};
+    const cm = en ? {"navL": "Main", "home": "Home", "drops": "Drops", "winners": "Winners", "mine": "My drops", "how": "How it works", "fair": "Fairness", "help": "Help", "terms": "Terms", "privacy": "Privacy", "signIn": "Sign in", "langShort": "አማ", "langL": "Language", "bell": "Notifications, 2 new", "wallet": "Wallet, top up", "me": "Your account", "nick": "Selam_42", "bal": "ETB 85", "foot": "18+ only. DROP never asks for your telebirr PIN.", "seeAll": "See all"} : {"navL": "ዋና", "home": "መነሻ", "drops": "ጨረታዎች", "winners": "አሸናፊዎች", "mine": "የእኔ ጨረታዎች", "how": "እንዴት ይሰራል", "fair": "ፍትሃዊነት", "help": "እገዛ", "terms": "ደንቦች", "privacy": "ግላዊነት", "signIn": "ይግቡ", "langShort": "EN", "langL": "ቋንቋ", "bell": "ማሳወቂያዎች፣ 2 አዲስ", "wallet": "ዋሌት፣ ይሙሉ", "me": "መለያዎ", "nick": "Selam_42", "bal": "ETB 85", "foot": "ለ18+ ብቻ። DROP የtelebirr ፒንዎን በጭራሽ አይጠይቅም።", "seeAll": "ሁሉም"};
+    const guest = false;
+    const step = this.props.step ?? 'confirm';
+    const active = 'drops'; const vkey = 'all';
+    const T = {"en": {"close": "Close", "cTitle": "Join LG 55\" Smart TV", "cSub": "Tonight, 8:00 PM · 2,140 players", "rows": [["Entry, paid now", "ETB 10"], ["Each bid, only when you tap", "ETB 2 → 40"], ["The most this drop can cost you", "ETB 168"]], "balL": "Your balance", "balAfter": "ETB 85 → ETB 75 after joining", "consent": "I understand that each bid costs money and can't be undone. The ETB 10 entry isn't refunded.", "pay": "Pay ETB 10 & join", "cancel": "Not now", "tTitle": "Top up to join", "tSub": "Your balance is ETB 4. You need ETB 10 to join.", "amountsL": "Choose an amount", "amounts": [["ETB 50", "entry + 6 bids"], ["ETB 100", "entry + 8 bids"], ["ETB 200", "entry + all 10 bids"]], "tPay": "Top up ETB 50 with telebirr", "tNote": "We send a payment request to +251 9•• ••• •42. Approve it in telebirr on your phone with your own PIN. DROP never sees your PIN.", "limit": "Your daily limit is ETB 300.", "dTitle": "You're in!", "dSub": "LG 55\" Smart TV · Tonight, 8:00 PM", "dRemind": "We'll remind you 10 minutes before it starts.", "dPaid": "Paid ETB 10 · balance ETB 75", "dCta": "Go to the waiting room", "dBack": "Back to drops"}, "am": {"close": "ዝጋ", "cTitle": "LG 55\" ስማርት ቲቪን ይቀላቀሉ", "cSub": "ዛሬ 8:00 PM · 2,140 ተጫዋቾች", "rows": [["መግቢያ፣ አሁን የሚከፈል", "ETB 10"], ["እያንዳንዱ ቢድ፣ ሲነኩ ብቻ", "ETB 2 → 40"], ["ይህ ጨረታ ቢበዛ የሚያስወጣዎት", "ETB 168"]], "balL": "ሂሳብዎ", "balAfter": "ETB 85 → ከተቀላቀሉ በኋላ ETB 75", "consent": "እያንዳንዱ ቢድ ገንዘብ እንደሚያስወጣና መመለስ እንደማይቻል ተረድቻለሁ። የETB 10 መግቢያው ተመላሽ አይደረግም።", "pay": "ETB 10 ከፍለው ይቀላቀሉ", "cancel": "አሁን አይደለም", "tTitle": "ለመቀላቀል ገንዘብ ያስገቡ", "tSub": "ሂሳብዎ ETB 4 ነው። ለመቀላቀል ETB 10 ያስፈልግዎታል።", "amountsL": "መጠን ይምረጡ", "amounts": [["ETB 50", "መግቢያ + 6 ቢዶች"], ["ETB 100", "መግቢያ + 8 ቢዶች"], ["ETB 200", "መግቢያ + 10ሩም ቢዶች"]], "tPay": "ETB 50 በtelebirr ያስገቡ", "tNote": "ወደ +251 9•• ••• •42 የክፍያ ጥያቄ እንልካለን። በስልክዎ telebirr ላይ በራስዎ ፒን ያጸድቁት። DROP ፒንዎን በጭራሽ አያይም።", "limit": "የቀን ገደብዎ ETB 300 ነው።", "dTitle": "ገብተዋል!", "dSub": "LG 55\" ስማርት ቲቪ · ዛሬ 8:00 PM", "dRemind": "ከመጀመሩ 10 ደቂቃ በፊት እናስታውስዎታለን።", "dPaid": "ETB 10 ተከፍሏል · ሂሳብ ETB 75", "dCta": "ወደ መጠባበቂያ ክፍሉ ይሂዱ", "dBack": "ወደ ጨረታዎች ይመለሱ"}}; const t = en ? T.en : T.am;
+    const RW = 'padding: 14px 16px; display: flex; justify-content: space-between; gap: 12px; font-size: 15px; box-shadow: inset 0 -1px 0 #EEF0F5; ';
+    const rows = t.rows.map(([k, v], i) => ({ k, v, st: RW + (i === 2 ? 'background: #E3F7EC; color: #11793F' : '') }));
+    const AM = 'height: 84px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 0 8px; cursor: pointer; ';
+    const amounts = t.amounts.map(([k, v], i) => ({ k, v, on: String(i === 0), st: AM + (i === 0 ? 'box-shadow: inset 0 0 0 2px #1B1A3A; background: #FFFFFF' : 'box-shadow: inset 0 0 0 1px #E3E5EE; background: #FFFFFF') }));
+    const TBON = 'color: #1B1A3A; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE', TBOFF = 'color: #55557A';
+    const tbk = ['home', 'drops', 'winners', 'mine', 'how', 'fair'];
+    const tb = {}; tbk.forEach((k) => { tb[k] = k === active ? TBON : TBOFF; tb[k + 'C'] = k === active ? 'page' : 'false'; });
+    tb.me = active === 'me' ? 'background: #FFFFFF; box-shadow: inset 0 0 0 1.5px #1B1A3A' : 'background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE';
+    tb.bellBg = active === 'bell' ? '#E8FBF5' : '#FFFFFF';
+    const rootStyle = 'width: 1440px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, \'Noto Sans Ethiopic\', system-ui, sans-serif; color: #1B1A3A; height: ' + (this.props.frame ? this.props.frame : (HMAP[vkey] || 1600)) + 'px';
+
+    return { bal, balStyle, cm, tb, nav, rootStyle, guest, notGuest: !guest, t, rows, amounts, isConfirm: step === 'confirm', isTopup: step === 'topup', isDone: step === 'done' };
+  }
+}
+</script>
+</body>
+</html>
