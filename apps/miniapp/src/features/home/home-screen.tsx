@@ -7,7 +7,8 @@
 //   (F83's kits) and the winners;
 // - at 1024 px and wider, each gets the owner's desktop page in its own chunk: the guest's (F93), the signed-in one's
 //   (F97: the greeting, Next up's wide card, Starting soon, the kits and vote, the winners).
-// Every amount from the API (rule 3); the live clocks through the cards' slots (at most 10 drops followed). A failed
+// From 1024 px every loading moment is the desktop page's skeleton (F98): by CSS before the width or the session is known,
+// then the chunks' holding and their own loading parts. Every amount from the API (rule 3); the live clocks through the cards' slots (at most 10 drops followed). A failed
 // winners or Your drops read hides only that section; a failed list read is the G-state with its retry, announced
 // politely (F04 A8). The same reads as before (F77 AC3, F83 AC4): the two public lists (kits split from products on the
 // client, F83 plan D1), the winners, and signed in `/me`, `/me/drops` and the wallet (the shell's).
@@ -30,7 +31,8 @@ import { LazyDesktopHome } from "./desktop/desktop-home-lazy";
 import { LazyDesktopSignedInHome } from "./desktop/desktop-signed-in-lazy";
 import { useListClock } from "./server-offset";
 import { SignedInHome } from "./signed-in-home";
-import { useDesktopLayout } from "../../shell/use-desktop";
+import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
+import { GuestHomeSkeleton } from "./desktop/home-skeletons";
 
 /** Every drop (the signed-in Home's Next up and greeting: plan D8). */
 const allKinds = <P,>(page: P) => page;
@@ -77,6 +79,7 @@ export function HomeScreen(deps: HomeDeps) {
   // own chunk; narrower, the phone layout (in the shell's 480 px column from 600 px), as everyone once a desktop chunk
   // failed on this visit (F94 D19).
   const desktop = useDesktopLayout();
+  const desktopLoading = useDesktopLoading();
   // Products for the lists and the hero, kits for their row (F83); signed in, every drop too, for Next up and the
   // greeting (a joined kit's waiting step: plan D8). Two reads in all: the same two queries, each kept its own way.
   const live = useList("live", "product", select, deps);
@@ -109,6 +112,16 @@ export function HomeScreen(deps: HomeDeps) {
     </>
   );
   const every = { live: liveAll, upcoming: upcomingAll };
+  const signedInHome = (
+    <SignedInHome
+      live={live}
+      upcoming={upcoming}
+      kits={kits}
+      every={every}
+      joinedPending={joined.pending}
+      deps={deps}
+    />
+  );
   if (settled && signedIn && desktop) {
     return (
       <LiveSlotsProvider>
@@ -124,14 +137,7 @@ export function HomeScreen(deps: HomeDeps) {
             <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7">
               <h1 className="sr-only">{common("navHome")}</h1>
               {notice}
-              <SignedInHome
-                live={live}
-                upcoming={upcoming}
-                kits={kits}
-                every={every}
-                joinedPending={joined.pending}
-                deps={deps}
-              />
+              {signedInHome}
             </main>
           }
         />
@@ -152,29 +158,32 @@ export function HomeScreen(deps: HomeDeps) {
       </LiveSlotsProvider>
     );
   }
+  // While the session starts: from 1024 px the desktop guest Home's skeleton by CSS, the phone's loading hidden there (F98
+  // plan D2, D6: in the exported HTML neither the width nor the visitor is known). A phone draws its own alone.
+  const desktopShape = !settled && desktopLoading;
   return (
     <LiveSlotsProvider>
       {/* A guest's header is Home's own (the shell draws none for a guest here: F77 D6). */}
       {guest ? <GuestHeader deps={deps} /> : null}
-      <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7">
+      <main
+        className={`mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7 ${desktopShape ? "lg:hidden" : ""}`}
+      >
         <h1 className="sr-only">{common("navHome")}</h1>
         {notice}
         {!settled ? (
           // The session is still starting: nothing is read yet (an anonymous answer would lack "joined").
           <Pending />
         ) : signedIn ? (
-          <SignedInHome
-            live={live}
-            upcoming={upcoming}
-            kits={kits}
-            every={every}
-            joinedPending={joined.pending}
-            deps={deps}
-          />
+          signedInHome
         ) : (
           <GuestHome live={live} upcoming={upcoming} kits={kits} deps={deps} />
         )}
       </main>
+      {desktopShape ? (
+        <div className="hidden lg:block">
+          <GuestHomeSkeleton />
+        </div>
+      ) : null}
     </LiveSlotsProvider>
   );
 }

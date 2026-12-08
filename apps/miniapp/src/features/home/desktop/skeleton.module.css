@@ -1,0 +1,264 @@
+/*
+ * The desktop Homes' skeletons (F98): the guest Home (F93's board) and the signed-in Home (F97's), in the first load so
+ * the exported HTML draws them from 1024 px. Every size mirrors desktop.module.css (the page's, in its lazy chunk) and
+ * the shared cards, measured on the loaded pages at 1440 and 1024 px in en and am, so nothing moves when content lands.
+ */
+
+/* ——— The guest hero: the slides' 380 px (and their 6 px above and below), then the Sign up row ——— */
+
+.hero {
+  --hero-left: 560px;
+  margin-top: 24px;
+}
+.slides {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  height: 392px;
+}
+/* The headline and its line, centred in the slide as the slide's left column (desktop-hero, slides.tsx). */
+.heroLeft {
+  flex: none;
+  width: var(--hero-left);
+  max-width: 60%;
+  display: flex;
+  flex-direction: column;
+}
+.headline {
+  height: 64px;
+  width: 58%;
+}
+.headline + .headline {
+  margin-top: 16px;
+  width: 40%;
+}
+.lead {
+  margin-top: 30px;
+  height: 18px;
+  width: 92%;
+}
+.lead + .lead {
+  margin-top: 12px;
+  width: 64%;
+}
+/* The poster stage on the right, its glow's place. */
+.stage {
+  flex: 1;
+  min-width: 0;
+  max-width: 460px;
+  height: 300px;
+  margin-inline: auto;
+  border-radius: 28px;
+}
+
+/* The Sign up row (desktop.module.css `.below`, 4 px under the slides): Sign up free 58 px, the two links, the ticks. */
+.below {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 600px;
+}
+.ctaRow {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: 58px;
+}
+.cta {
+  width: 191px;
+  height: 58px;
+  border-radius: 18px;
+}
+.link {
+  width: 132px;
+  height: 14px;
+}
+.link + .link {
+  width: 104px;
+}
+.ticks {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 21px;
+}
+.tick {
+  width: 112px;
+  height: 12px;
+}
+
+/* ——— A section's row: the head's place (title 30/38, 45 in Amharic), then three cards 24 px apart ——— */
+
+.section {
+  margin-top: 72px;
+}
+/* The signed-in board's rhythm (F97 plan D9): 56 px between sections, the grid 18 px under its head. */
+.section[data-signed-in] {
+  margin-top: 56px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 38px;
+}
+.head:lang(am) {
+  height: 45px;
+}
+.title {
+  width: 240px;
+  height: 24px;
+}
+.grid {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.section[data-signed-in] .grid {
+  margin-top: 18px;
+}
+
+/* The desktop Home's short card (home-card.tsx at its 160 px stage): its full height, so the row doesn't move. */
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 304px;
+  padding: 10px;
+}
+.card:lang(am) {
+  height: 308px;
+}
+.cardStage {
+  height: 160px;
+  border-radius: 16px;
+}
+.cardName {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.cardNameBar {
+  width: 52%;
+  height: 16px;
+}
+.cardPrice {
+  width: 24%;
+  height: 16px;
+}
+.cardLine {
+  margin-top: 10px;
+  width: 64%;
+  height: 12px;
+}
+.cardButton {
+  margin-top: auto;
+  height: 46px;
+  border-radius: 14px;
+}
+
+/* ——— The signed-in greeting (desktop.module.css `.greet`): 40 px under the bar, the 40/48 line and its 17/24 line ——— */
+
+.greet {
+  padding-top: 40px;
+}
+.greetLine {
+  display: flex;
+  align-items: center;
+  height: 48px;
+}
+.greetLine:lang(am) {
+  height: 60px;
+}
+.greetTitle {
+  width: 44%;
+  height: 34px;
+}
+.greetSubLine {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+  height: 24px;
+}
+.greetSubLine:lang(am) {
+  height: 26px;
+}
+.greetSub {
+  width: 26%;
+  height: 14px;
+}
+
+/* ——— Next up's wide card (desktop.module.css `.nuCard`): 28 px under the greeting; picture | step | button ——— */
+
+.wide {
+  margin-top: 28px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 16px;
+  box-shadow:
+    inset 0 0 0 1px var(--c-line),
+    var(--e-card-v3);
+}
+/* The signed-in page's foot (desktop.module.css `.signedIn .wrap`). */
+.signedInWrap {
+  padding-bottom: 8px;
+}
+.wideStage {
+  flex: none;
+  width: 300px;
+  height: 200px;
+  border-radius: 18px;
+}
+.wideMiddle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wideKicker {
+  width: 72px;
+  height: 10px;
+}
+.wideTitle {
+  width: 70%;
+  height: 26px;
+}
+.wideLine {
+  width: 48%;
+  height: 14px;
+}
+.wideBar {
+  margin-top: 8px;
+  width: 92%;
+  height: 8px;
+}
+.wideSide {
+  flex: none;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.wideButton {
+  width: 100%;
+  height: 60px;
+  border-radius: 18px;
+}
+.wideLink {
+  width: 50%;
+  height: 14px;
+}
+@media (width < 75rem) {
+  .wideStage {
+    width: 240px;
+    height: 180px;
+  }
+  .wideSide {
+    width: 240px;
+  }
+}

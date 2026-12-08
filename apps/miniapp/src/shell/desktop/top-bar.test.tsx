@@ -10,6 +10,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { FALLBACK_CONFIG } from "../../config/fallback";
+import type { Session } from "../../lib/session";
 import { openScreen } from "../../test/screen";
 import { DesktopTopBar } from "./top-bar";
 
@@ -144,6 +145,23 @@ describe("the desktop top bar for a guest (F93 AC4)", () => {
     expect(bar()).toHaveAttribute("data-scrolled", "true");
     act(() => seen!([{ isIntersecting: true }]));
     expect(bar()).not.toHaveAttribute("data-scrolled");
+  });
+});
+
+describe("the desktop top bar while the session settles (F98 scope 1.2)", () => {
+  it("the neutral bar: the mark and grey pills, never a guest's Sign in nor a player's account", async () => {
+    // A session still signing in: neither guest nor signed in is known yet.
+    const snapshot = { status: "signing-in", consentRequired: false };
+    const settling = {
+      subscribe: () => () => {},
+      getSnapshot: () => snapshot,
+    } as unknown as Session;
+    await openScreen((deps) => <DesktopTopBar deps={{ ...deps, session: settling }} lined />);
+    expect(document.querySelector("[data-bar-skeleton]")).not.toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Your account, / })).toBeNull();
   });
 });
 

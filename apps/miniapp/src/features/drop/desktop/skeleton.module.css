@@ -1,0 +1,156 @@
+/*
+ * The drop page's desktop skeleton (F98; F95's board, from 1024 px), in the first load so the exported HTML draws it.
+ * Sizes mirror desktop.module.css (the page's, in its lazy chunk), so nothing moves when the content lands.
+ */
+
+.page {
+  padding-bottom: 72px;
+}
+
+/* The breadcrumb's row (24 px under the bar, its 20 px line), the slow note at its end. */
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 24px;
+  height: 44px;
+}
+.crumbBar {
+  width: 180px;
+  height: 12px;
+}
+
+/* Two columns, 18 px under the crumb: the 680 px content column, the panel takes the rest, 40 px apart. */
+.columns {
+  margin-top: 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+}
+.main {
+  flex: 0 1 680px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.aside {
+  flex: 1 0 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The gallery: its 12 px padding, the 440 px stage, a row of 88 px thumbnails. */
+.gallery {
+  padding: 12px;
+}
+.stage {
+  height: 440px;
+  border-radius: 18px;
+}
+.thumbs {
+  margin-top: 12px;
+  display: flex;
+  gap: 10px;
+}
+.thumb {
+  width: 88px;
+  height: 88px;
+  border-radius: 16px;
+}
+
+/* About the prize: the heading, three lines, four fact tiles. */
+.about {
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+}
+.h2 {
+  width: 200px;
+  height: 22px;
+}
+.line {
+  margin-top: 14px;
+  width: 96%;
+  height: 14px;
+}
+.h2 + .line {
+  margin-top: 22px;
+}
+.line:nth-child(4) {
+  width: 70%;
+}
+.facts {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.fact {
+  height: 76px;
+  border-radius: 16px;
+}
+
+/* The panel: the name, Prize worth and the prize, the when box, three cost tiles, the 62 px button. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+}
+.name {
+  width: 78%;
+  height: 28px;
+}
+.label {
+  margin-top: 24px;
+  width: 72px;
+  height: 12px;
+}
+.prize {
+  margin-top: 10px;
+  width: 52%;
+  height: 34px;
+}
+.when {
+  margin-top: 20px;
+  border-radius: 20px;
+  padding: 18px;
+  background: var(--c-paper);
+}
+.whenHead {
+  width: 64px;
+  height: 12px;
+}
+.boxes {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.box {
+  height: 64px;
+  border-radius: 16px;
+  background: var(--c-white);
+}
+.whenLine {
+  margin-top: 14px;
+  width: 70%;
+  height: 12px;
+}
+.costs {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cost {
+  height: 66px;
+  border-radius: 14px;
+}
+.cta {
+  margin-top: 18px;
+  height: 62px;
+  border-radius: 18px;
+}

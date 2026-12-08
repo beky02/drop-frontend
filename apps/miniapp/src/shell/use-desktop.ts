@@ -33,3 +33,21 @@ export function useDesktopLayout(): boolean {
   const failed = useDesktopFailed();
   return desktop && !failed;
 }
+
+const noSubscription = () => () => {};
+
+/**
+ * Whether a loading screen draws the desktop page's skeleton (F98 plan D2): before the width is known (the exported HTML
+ * and the hydration render: drawn beside the phone's, CSS shows it from 1024 px), and on a desktop-wide window. Not on a
+ * phone once the width is known, and not after a desktop chunk failed on this visit (the phone at every width then).
+ */
+export function useDesktopLoading(): boolean {
+  const known = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+  const desktop = useDesktopLayout();
+  const failed = useDesktopFailed();
+  return !failed && (!known || desktop);
+}

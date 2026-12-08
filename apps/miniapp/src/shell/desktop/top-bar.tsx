@@ -8,7 +8,8 @@
 // - signed in: Home · Drops · Winners · My drops, the bell (the red dot while there are unread notices), the wallet pill
 //   (the phone header's WalletChip and rules, `+` only with `flags.topup`) and the avatar with the nickname, to Me.
 // Drops carries the red dot while the live list the app holds has a drop live (the BottomNav's source, never a read).
-// Before the session settles, the nav alone. On the guest Home the bar is transparent until the page scrolls (F93);
+// Before the session settles, the neutral bar (F98 plan D5: grey pills, neither a guest's links and Sign in nor a
+// player's). On the guest Home the bar is transparent until the page scrolls (F93);
 // elsewhere it keeps its hairline (`lined`, D6: the Drops board).
 import { useLocale, useT } from "@drop/i18n";
 import { Avatar, UserIcon, WalletChip } from "@drop/ui/kit";
@@ -22,6 +23,7 @@ import { session as appSession } from "../../lib/api";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../shell-link";
 import { useAccountChrome, useLiveDropKnown, type ShellDeps } from "../use-shell-data";
+import { BarSkeleton } from "./bar-skeleton";
 import styles from "./chrome.module.css";
 import { BellGlyph, GlobeGlyph } from "./icons";
 
@@ -68,6 +70,7 @@ export function DesktopTopBar({ deps, lined }: { deps: ShellDeps; lined: boolean
   const live = useLiveDropKnown();
   const [scrolled, mark] = useScrolled();
   const here = pathname === null ? null : pathOf(pathname);
+  if (!settled) return <BarSkeleton lined={lined} />;
   const links: NavLink[] = [
     { href: "/", label: common("navHome") },
     { href: "/drops/", label: common("navDrops"), dot: live },
@@ -110,7 +113,7 @@ export function DesktopTopBar({ deps, lined }: { deps: ShellDeps; lined: boolean
             ))}
           </nav>
           <div className={styles.right}>
-            {!settled ? null : signedIn ? <Account deps={deps} /> : <GuestActions deps={deps} />}
+            {signedIn ? <Account deps={deps} /> : <GuestActions deps={deps} />}
           </div>
         </div>
       </header>

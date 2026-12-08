@@ -6,7 +6,8 @@ import { screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openScreen } from "../../test/screen";
 import type { DropList } from "./drop-list";
-import { Greeting, greetingKey } from "./greeting";
+import { Greeting, greetingKey, useGreeting } from "./greeting";
+import type { HomeDeps } from "./home-data";
 import { LiveSlotsProvider } from "../drops/live-slots";
 
 vi.mock("next/navigation", () => ({
@@ -126,6 +127,38 @@ describe("the greeting (F80)", () => {
   it("nothing live and nothing joined: no line under the greeting", async () => {
     const line = await greet(0, 0);
     expect(line.nextElementSibling).toBeNull();
+  });
+
+  it("the line's place while a count is still on its way (F98: the desktop greeting holds it, nothing jumps)", async () => {
+    let seen: ReturnType<typeof useGreeting> = null;
+    function Probe({ live, deps }: { live: DropList; deps: HomeDeps }) {
+      seen = useGreeting(live, deps);
+      return null;
+    }
+    const pendingList = { data: undefined, isPending: true, isError: false } as unknown as DropList;
+    await openScreen((deps) => <Probe live={pendingList} deps={deps} />, {
+      mocked: true,
+      answer: activeRows(1),
+    });
+    await waitFor(() => expect(seen).not.toBeNull());
+    expect(seen).toMatchObject({ sub: null, subPending: true });
+  });
+
+  it("a failed live list: no line and nothing held", async () => {
+    let seen: ReturnType<typeof useGreeting> = null;
+    function Probe({ live, deps }: { live: DropList; deps: HomeDeps }) {
+      seen = useGreeting(live, deps);
+      return null;
+    }
+    const failed = { data: undefined, isPending: false, isError: true } as unknown as DropList;
+    const { client } = await openScreen((deps) => <Probe live={failed} deps={deps} />, {
+      mocked: true,
+      answer: activeRows(0),
+    });
+    await waitFor(() =>
+      expect(client.getQueryState(queryKeys.myDrops("active"))?.status).toBe("success"),
+    );
+    await waitFor(() => expect(seen).toMatchObject({ sub: null, subPending: false }));
   });
 
   it("a first visit (no drop joined): Welcome to DROP. Here's a good first step.", async () => {

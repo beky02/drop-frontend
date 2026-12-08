@@ -67,8 +67,10 @@ import { isFreeEntry } from "../join/entry-label";
 import { DropLookupError } from "../../components/drop-lookup-error";
 import { LazyBoundary } from "../../components/lazy-boundary";
 import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
-import { useDesktopLayout } from "../../shell/use-desktop";
+import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
 import { LazyDesktopDetail } from "./desktop/desktop-detail-lazy";
+import { DetailSkeleton } from "./desktop/detail-skeleton";
+import { useSlow } from "../home/use-slow";
 
 export interface DropDetailDeps {
   api?: ApiClient;
@@ -121,6 +123,8 @@ function DropDetailScreen({ id, api, session }: { id: string; api: ApiClient; se
   // page waits for it, so the bar never offers a Join on a drop the user is in.
   const joined = useJoined({ api, session });
   const data = drop.data;
+  // The desktop skeleton's slow note after G1's 3 s without the drop (F98 plan D8; the phone's loading has none).
+  const slow = useSlow((drop.isPending || joined.pending) && !drop.isError);
   const { ids, complete } = joined;
   const mine = useMemo(
     () => (data ? withJoinedDrop(data, { ids, complete }) : data),
@@ -151,7 +155,7 @@ function DropDetailScreen({ id, api, session }: { id: string; api: ApiClient; se
       </Page>
     );
   }
-  return <DetailLoading />;
+  return <DetailLoading slow={slow} />;
 }
 
 function Detail({
@@ -266,6 +270,7 @@ function Detail({
   // button a member would see (plan D3), which opens sign-in. A desktop chunk that failed on this visit: the phone page.
   const desktop = useDesktopLayout();
   const desktopFailed = useDesktopFailed();
+  const desktopLoading = useDesktopLoading();
   const asMember =
     bar.kind === "signIn"
       ? detailBar(drop, { ...barContext, signedIn: true, balanceSantim: null })
@@ -508,7 +513,11 @@ function Detail({
   return (
     <>
       {desktop ? (
-        <LazyBoundary fallback={phone(false)} holding={DESKTOP_HOLD} onFail={reportDesktopFailure}>
+        <LazyBoundary
+          fallback={phone(false)}
+          holding={<DetailSkeleton />}
+          onFail={reportDesktopFailure}
+        >
           <LazyDesktopDetail
             api={api}
             drop={drop}
@@ -536,7 +545,11 @@ function Detail({
       ) : (
         <>
           {phone(!desktopFailed)}
-          {desktopFailed ? null : DESKTOP_HOLD}
+          {desktopLoading ? (
+            <div className="hidden lg:block">
+              <DetailSkeleton />
+            </div>
+          ) : null}
         </>
       )}
       <LazyPricesSheet
@@ -578,9 +591,6 @@ function Detail({
   );
 }
 
-/** The desktop body's room from 1024 px while its chunk loads (and before the width is known): no phone flash there. */
-const DESKTOP_HOLD = <div aria-hidden="true" className="hidden min-h-dvh lg:block" />;
-
 /** Back where the user came from in this visit, else Home (a drop link opened first; F40). */
 function DetailBack() {
   const t = useT("dropDetail");
@@ -611,14 +621,28 @@ function Page({ children, back = true }: { children: React.ReactNode; back?: boo
   );
 }
 
-function DetailLoading() {
+/**
+ * While the drop is read (and the exported HTML): the phone's loading, and from 1024 px the desktop page's skeleton by CSS
+ * (F98 plan D2), never the phone's there. A phone, or any width after a desktop chunk failed: the phone's alone.
+ */
+function DetailLoading({ slow }: { slow?: boolean }) {
+  const desktopLoading = useDesktopLoading();
   return (
-    <Page back={false}>
-      <div aria-busy="true">
-        <Skeleton variant="card" />
-        <Skeleton variant="line" count={3} className="mt-s-6" />
+    <>
+      <div className={desktopLoading ? "lg:hidden" : undefined}>
+        <Page back={false}>
+          <div aria-busy="true">
+            <Skeleton variant="card" />
+            <Skeleton variant="line" count={3} className="mt-s-6" />
+          </div>
+        </Page>
       </div>
-    </Page>
+      {desktopLoading ? (
+        <div className="hidden lg:block">
+          <DetailSkeleton slow={slow} />
+        </div>
+      ) : null}
+    </>
   );
 }
 
