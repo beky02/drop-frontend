@@ -158,8 +158,12 @@ describe("the desktop top bar signed in (F94 AC4)", () => {
     await waitFor(() => expect(me).toHaveAccessibleName(`Your account, ${answer.handle}`));
     expect(me).toHaveAttribute("href", "/me/");
     // The wallet pill: the wallet's own balance, to the wallet.
-    const chip = screen.getByRole("link", { name: new RegExp(`^Wallet.*${formatEtb(wallet.balanceSantim, "en")}`) });
+    const chip = screen.getByRole("link", {
+      name: new RegExp(`^Wallet.*${formatEtb(wallet.balanceSantim, "en")}`),
+    });
     expect(chip).toHaveAttribute("href", "/me/wallet/");
+    // Top-ups off (phase 1, no `/config` cached): no `+`.
+    expect(chip.querySelector("[data-plus]")).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Language/ })).toBeNull();
   });
@@ -174,7 +178,9 @@ describe("the desktop top bar signed in (F94 AC4)", () => {
     expect(bell.querySelector("[data-unread]")).not.toBeNull();
     act(() => client.setQueryData(queryKeys.me, { ...answer, unreadNotifications: 0 }));
     await waitFor(() =>
-      expect(screen.getByRole("link", { name: "Notifications" }).querySelector("[data-unread]")).toBeNull(),
+      expect(
+        screen.getByRole("link", { name: "Notifications" }).querySelector("[data-unread]"),
+      ).toBeNull(),
     );
   });
 

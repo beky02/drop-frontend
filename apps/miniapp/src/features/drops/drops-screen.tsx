@@ -11,48 +11,42 @@
 // between sections through the rows the live store patches and what the followed cards heard (heard-status.ts).
 // States: loading (1 big card + 4 tiles, the slow note), error (the app's G-state, "Couldn't load drops."), offline
 // (its G-state without data, the banner over a loaded list), an empty chip, nothing in the week.
-import { dropsQuery, toProblem, winnersQuery, type ApiClient, type Schemas } from "@drop/api";
-import { serverNowMs, toEthiopian } from "@drop/core-ts";
-import { useFormatDate, useFormatEtb, useLocale, useT } from "@drop/i18n";
-import { States, noBreak, useNowSelect } from "@drop/ui";
+// From 1024 px (F94): the owner's desktop board (desktop/), its own lazy chunk, from the same view (drops-view.ts).
+import { dropsQuery, type ApiClient, type Schemas } from "@drop/api";
+import { useFormatEtb, useT } from "@drop/i18n";
+import { States, noBreak } from "@drop/ui";
 import { Banner, FilterChips, Skeleton } from "@drop/ui/kit";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useId, useMemo, type ReactNode } from "react";
+import { LazyBoundary } from "../../components/lazy-boundary";
 import { GenericError } from "../../components/generic-error";
-import { useDefaultDrop } from "../../config/use-default-drop";
-import { addisDay } from "../../lib/addis-date";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
+import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
+import { useDesktop } from "../../shell/use-desktop";
 import { ShieldIcon } from "../home/kit-parts";
 import { useDayWord } from "../home/day-word";
-import { useHomeOffset, watchListClock } from "../home/server-offset";
-import { useSlow } from "../home/use-slow";
+import { watchListClock } from "../home/server-offset";
 import { BigCard } from "./big-card";
+import { LazyDesktopDrops } from "./desktop/desktop-drops-lazy";
 import { DropsHeader, GuestStrip } from "./drops-header";
+import {
+  CHIP_KEY,
+  firstLoadFailed,
+  useDropsView,
+  useTodayCaption,
+  type DropsList,
+  type DropsView,
+} from "./drops-view";
 import { EndCard } from "./end-card";
-import { createHeard, HeardProvider, useHeardMap, type Heard } from "./heard-status";
+import { createHeard, HeardProvider, type Heard } from "./heard-status";
 import { JustEnded } from "./just-ended";
-import { listSettled } from "./live-clock";
 import { LiveSlotsProvider } from "./live-slots";
 import { SectionHeading } from "./section-heading";
 import { useJoined, useSelectJoined } from "./use-joined";
-import {
-  addisDayStart,
-  chipsOf,
-  filterWeek,
-  inView,
-  laterDays,
-  tonight,
-  trustShown,
-  typeFrom,
-  typeParam,
-  weekOf,
-  type DropType,
-  type Week,
-} from "./week";
+import { laterDays, tonight, typeFrom, type DropType, type Week } from "./week";
 import { WeekTile } from "./week-tile";
 
 export interface DropsDeps {
@@ -60,70 +54,12 @@ export interface DropsDeps {
   session?: Session;
 }
 
-type List = UseQueryResult<{ items: Schemas["DropSummary"][] }>;
-
-/** A list whose first load failed (a failed refetch keeps the loaded list; the banner says why). */
-const firstLoadFailed = (list: List) => list.isError && list.data === undefined;
-
 /** Tiles past this many skip their layout until near the screen (plan D14). */
 const EAGER_TILES = 4;
-
-/** The chips' copy keys. */
-const CHIP_KEY = {
-  all: "chip.all",
-  kit: "chip.kit",
-  phone: "chip.phone",
-  tv: "chip.tv",
-  appliance: "chip.appliance",
-  joined: "chip.joined",
-} as const satisfies Record<DropType, string>;
-
-/** An empty chip's line. */
-const EMPTY_KEY = { kit: "emptyKit", joined: "emptyJoined" } as const;
-
-/** The chip in the URL (`?type=`), and a way to choose one (replaced: a chip is no history entry). */
-function useType(signedIn: boolean): [DropType, (type: DropType) => void] {
-  const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const asked = typeFrom(params.get("type"));
-  // Joined comes with a session: a guest's link to it shows All.
-  const type = asked === "joined" && !signedIn ? "all" : asked;
-  const choose = (next: DropType) => {
-    const param = typeParam(next);
-    router.replace(param === null ? pathname : `${pathname}?type=${param}`, { scroll: false });
-  };
-  return [type, choose];
-}
-
-/**
- * The Today heading's caption, today by the server's clock: "Wed, Dec 9 · Hidar 30" in en, "ረቡዕ፣ ኅዳር 30" in am (the
- * board: the Ethiopian date alone, as `useAddisDate`'s days).
- */
-function useTodayCaption(nowMs: number): string {
-  const t = useT("drops");
-  const common = useT("common");
-  const locale = useLocale();
-  const formatDate = useFormatDate();
-  const iso = new Date(nowMs).toISOString();
-  const [year, month, day] = addisDay(iso).split("-").map(Number) as [number, number, number];
-  const eth = toEthiopian({ year, month, day });
-  const ethiopian = t("ethDay", {
-    month: common(`ethMonth.${eth.month}` as "ethMonth.1"),
-    day: String(eth.day),
-  });
-  return t("dateSub", {
-    weekday: formatDate(iso, "weekday"),
-    date: locale === "am" ? ethiopian : t("dateBoth", { date: formatDate(iso, "day"), ethiopian }),
-  });
-}
 
 export function DropsScreen({ api = appApi, session = appSession }: DropsDeps) {
   // The shared lists' X-Server-Time sampler on this client before they are read (a cold start on /drops has it too).
   watchListClock(api);
-  const common = useT("common");
-  const states = useT("states");
-  const online = useOnline();
   const { settled, signedIn } = useSettledSession(session);
   // The public lists (token-less, B31) with "joined" from the user's own read (F64).
   const joined = useJoined({ api, session });
@@ -134,33 +70,28 @@ export function DropsScreen({ api = appApi, session = appSession }: DropsDeps) {
   return (
     <LiveSlotsProvider>
       <HeardProvider value={heard}>
-        <main className="mx-auto flex max-w-md flex-col">
-          {/* The list's first load failing (the G-state on screen), read out once, politely (F04 A8). */}
-          <p role="status" className="sr-only">
-            {firstLoadFailed(live) || firstLoadFailed(upcoming) ? common("errorTitle") : ""}
-          </p>
-          {online || (live.data === undefined && upcoming.data === undefined) ? null : (
-            <Banner tone="offline" text={states("offTitle")} />
-          )}
-          <Page
-            api={api}
-            session={session}
-            live={live}
-            upcoming={upcoming}
-            joinedPending={joined.pending}
-            settled={settled}
-            signedIn={signedIn}
-            heard={heard}
-          />
-        </main>
+        <Layouts
+          deps={{ api, session }}
+          live={live}
+          upcoming={upcoming}
+          joinedPending={joined.pending}
+          settled={settled}
+          signedIn={signedIn}
+          heard={heard}
+        />
       </HeardProvider>
     </LiveSlotsProvider>
   );
 }
 
-function Page({
-  api,
-  session,
+/**
+ * The page from the shared view (drops-view.ts, under the live slots: the server's today reads their offset), in the
+ * phone layout or, from 1024 px, the owner's desktop board (F94 plan D7), its own chunk. The exported HTML and the first
+ * render are the phone's (the width isn't known before), hidden from 1024 px so the phone page never flashes there. A
+ * desktop chunk that failed brings the phone page back at every width for the visit (D19).
+ */
+function Layouts({
+  deps,
   live,
   upcoming,
   joinedPending,
@@ -168,115 +99,103 @@ function Page({
   signedIn,
   heard,
 }: {
-  api: ApiClient;
-  session: Session;
-  live: List;
-  upcoming: List;
-  /** "Joined" is still unknown for a signed-in user: the cards and chips wait. */
+  deps: { api: ApiClient; session: Session };
+  live: DropsList;
+  upcoming: DropsList;
   joinedPending: boolean;
   settled: boolean;
   signedIn: boolean;
   heard: Heard;
 }) {
+  const common = useT("common");
+  const states = useT("states");
+  const online = useOnline();
+  const view = useDropsView({
+    api: deps.api,
+    live,
+    upcoming,
+    joinedPending,
+    settled,
+    signedIn,
+    heard,
+  });
+  const failed = useDesktopFailed();
+  const desktop = useDesktop() && !failed;
+  const status = (
+    // The list's first load failing (the G-state on screen), read out once, politely (F04 A8).
+    <p role="status" className="sr-only">
+      {firstLoadFailed(live) || firstLoadFailed(upcoming) ? common("errorTitle") : ""}
+    </p>
+  );
+  const banner =
+    online || (live.data === undefined && upcoming.data === undefined) ? null : (
+      <Banner tone="offline" text={states("offTitle")} />
+    );
+  const phone = (hidden: boolean) => (
+    <main className={`mx-auto flex max-w-md flex-col ${hidden ? "lg:hidden" : ""}`}>
+      {status}
+      {banner}
+      <Page view={view} deps={deps} />
+    </main>
+  );
+  return desktop ? (
+    <LazyBoundary fallback={phone(false)} holding={DESKTOP_HOLD} onFail={reportDesktopFailure}>
+      <LazyDesktopDrops view={view} deps={deps} status={status} banner={banner} />
+    </LazyBoundary>
+  ) : (
+    <>
+      {phone(!failed)}
+      {failed ? null : DESKTOP_HOLD}
+    </>
+  );
+}
+
+/** The desktop page's room from 1024 px while its chunk loads (and before the width is known): no phone flash there. */
+const DESKTOP_HOLD = <div aria-hidden="true" className="hidden min-h-dvh lg:block" />;
+
+/** The phone page (F92), from the shared view: its markup unchanged by F94 (AC2). */
+function Page({ view, deps }: { view: DropsView; deps: { api: ApiClient; session: Session } }) {
   const t = useT("drops");
   const etb = useFormatEtb();
-  const offset = useHomeOffset();
-  // The server's today (core-ts: the pong's offset, else the shared lists' X-Server-Time, else the phone's: plan D5),
-  // checked on the shared minute ticker: the sections, the caption and the day words change only at Addis midnight, so
-  // the page re-renders then, not every minute (review Q3).
-  const nowMs = useNowSelect(60_000, (now) =>
-    now === null
-      ? null
-      : addisDayStart(serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 })),
-  );
-  const heardMap = useHeardMap(heard);
-  const [type, setType] = useType(signedIn);
-  const terms = useDefaultDrop(api).data;
-  const winners = useQuery({ ...winnersQuery(api), enabled: settled && type === "all" });
-  const liveId = useId();
-  const scrollPending = useRef(false);
-  const guest = settled && !signedIn;
-
-  const pending = live.isPending || upcoming.isPending || joinedPending || nowMs === null;
-  const slow = useSlow(pending && !live.isError && !upcoming.isError);
-  const failed = firstLoadFailed(live) ? live : firstLoadFailed(upcoming) ? upcoming : null;
-  const week: Week | null =
-    pending || failed || nowMs === null
-      ? null
-      : weekOf(live.data?.items ?? [], upcoming.data?.items ?? [], { nowMs, heard: heardMap });
-
-  const scrollToLive = () => {
-    const section = document.getElementById(liveId);
-    if (section) {
-      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true;
-      section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    } else if (type !== "all") {
-      // Live now is under another chip: back to All, then there.
-      scrollPending.current = true;
-      setType("all");
-    }
-  };
-  useEffect(() => {
-    if (scrollPending.current && type === "all" && document.getElementById(liveId)) {
-      scrollPending.current = false;
-      document.getElementById(liveId)?.scrollIntoView({ block: "start" });
-    }
-  });
+  const { settled, signedIn, guest, type, setType, liveId, failed, ready } = view;
 
   const header = (
     <>
       <DropsHeader
-        liveCount={week ? week.live.length : null}
-        onLive={scrollToLive}
+        liveCount={view.liveCount}
+        onLive={view.scrollToLive}
         settled={settled}
         signedIn={signedIn}
-        deps={{ api, session }}
+        deps={deps}
       />
       {guest ? <GuestStrip /> : null}
     </>
   );
 
   if (failed) {
-    const retry = () => {
-      void live.refetch();
-      void upcoming.refetch();
-    };
-    const busy = live.isFetching || upcoming.isFetching;
     return (
       <>
         {header}
         <div className="mt-s-9 px-page-x">
-          {toProblem(failed.error).code === "NETWORK" ? (
-            <States state="offline" onRetry={retry} retryBusy={busy} />
+          {failed.network ? (
+            <States state="offline" onRetry={failed.retry} retryBusy={failed.busy} />
           ) : (
-            <GenericError onRetry={retry} busy={busy} body={t("errorBody")} />
+            <GenericError onRetry={failed.retry} busy={failed.busy} body={t("errorBody")} />
           )}
         </div>
       </>
     );
   }
-  if (week === null || nowMs === null) {
+  if (ready === null) {
     return (
       <>
         {header}
-        <Loading slow={slow} />
+        <Loading slow={view.slow} />
       </>
     );
   }
 
-  const shown = filterWeek(week, type);
-  const drops = inView(shown);
-  const chips = chipsOf(week, { signedIn });
-  // A chip in the URL with nothing under it this week still shows, chosen (the empty-chip state), in its own place:
-  // Kits after All, a category before Joined, Joined last (review D8: never off screen at the row's end).
-  if (!chips.some((chip) => chip.type === type)) {
-    const joinedAt = chips.findIndex((chip) => chip.type === "joined");
-    const at = type === "kit" ? 1 : type === "joined" || joinedAt < 0 ? chips.length : joinedAt;
-    chips.splice(at, 0, { type, count: 0 });
-  }
-  const settledLists = listSettled(live) && listSettled(upcoming);
-  const nothing = inView(week).length === 0;
-  const emptyChip = !nothing && drops.length === 0;
+  const { nowMs, shown, chips, trust, nothing, empty } = ready;
   return (
     <>
       {header}
@@ -295,22 +214,22 @@ function Page({
             }))}
           />
         )}
-        {terms && trustShown(drops, terms) ? (
+        {trust ? (
           <p className="mt-s-3 flex items-start gap-s-2 text-micro font-semibold text-text-2">
             <ShieldIcon className="size-4 shrink-0 text-green-text" />
             <span>
               {t("trust", {
-                entry: noBreak(etb(terms.entryFeeSantim)),
-                max: noBreak(etb(terms.maxSpendSantim)),
+                entry: noBreak(etb(trust.entryFeeSantim)),
+                max: noBreak(etb(trust.maxSpendSantim)),
               })}
             </span>
           </p>
         ) : null}
         {nothing ? (
           <Empty line={t("nothing")} />
-        ) : emptyChip ? (
+        ) : empty ? (
           <Empty
-            line={t(type in EMPTY_KEY ? EMPTY_KEY[type as keyof typeof EMPTY_KEY] : "emptyType")}
+            line={t(empty)}
             action={
               <button
                 type="button"
@@ -329,10 +248,10 @@ function Page({
             nowMs={nowMs}
             guest={guest}
             liveId={liveId}
-            listSettled={settledLists}
+            listSettled={ready.listSettled}
           />
         )}
-        {type === "all" ? <JustEnded winners={winners.data?.items ?? []} /> : null}
+        {type === "all" ? <JustEnded winners={view.winners} /> : null}
         <EndCard guest={guest} />
       </div>
     </>
@@ -359,10 +278,13 @@ const noop = () => undefined;
 /** The exported page's first paint, before the URL's chip is known (the `<Suspense>` fallback): the title and loading. */
 export function DropsLoading() {
   return (
-    <main className="mx-auto flex max-w-md flex-col">
-      <DropsHeader liveCount={null} onLive={noop} settled={false} signedIn={false} deps={{}} />
-      <Loading slow={false} />
-    </main>
+    <>
+      <main className="mx-auto flex max-w-md flex-col lg:hidden">
+        <DropsHeader liveCount={null} onLive={noop} settled={false} signedIn={false} deps={{}} />
+        <Loading slow={false} />
+      </main>
+      {DESKTOP_HOLD}
+    </>
   );
 }
 

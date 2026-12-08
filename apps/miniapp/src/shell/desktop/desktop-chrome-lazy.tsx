@@ -9,7 +9,9 @@ import { LazyBoundary } from "../../components/lazy-boundary";
 import { reportDesktopFailure } from "../desktop-pages";
 import type { ShellDeps } from "../use-shell-data";
 
-const Bar = lazy(() => import("./desktop-chrome").then((module) => ({ default: module.DesktopBar })));
+const Bar = lazy(() =>
+  import("./desktop-chrome").then((module) => ({ default: module.DesktopBar })),
+);
 const Footer = lazy(() =>
   import("./desktop-chrome").then((module) => ({ default: module.DesktopFooter })),
 );

@@ -128,6 +128,7 @@ export function BigCard({
   strong,
   priority,
   listSettled,
+  inLine = false,
 }: {
   /** The row with its effective status (the heard one when further on: week.ts). */
   drop: Drop;
@@ -136,6 +137,8 @@ export function BigCard({
   strong: boolean;
   priority: boolean;
   listSettled: boolean;
+  /** The desktop board's live card (F94 plan D10): "N bidding · you're in" when joined. The phone never sets it. */
+  inLine?: boolean;
 }) {
   const t = useT("drops");
   const home = useT("home");
@@ -168,8 +171,19 @@ export function BigCard({
   const joined = drop.isRegistered === true;
   const isKit = drop.product.kind === "KIT";
   const prize = drop.product.referencePriceSantim ?? null;
+  // Desktop only: the user's place in a running drop they're in, with the count (the board's bold "· you're in").
+  const youreIn = inLine && running && joined ? t("inMeta") : null;
   const players = shows(count, running ? "LIVE" : "SCHEDULED") ? (
-    <Players>{running ? home("bidding", { count }) : card("players", { count })}</Players>
+    <Players>
+      {/* One text: the count and "you're in" one flex item (the Players row spaces its icon). */}
+      {running
+        ? youreIn
+          ? `${home("bidding", { count })} · ${youreIn}`
+          : home("bidding", { count })
+        : card("players", { count })}
+    </Players>
+  ) : youreIn ? (
+    <span className="font-bold text-text">{youreIn}</span>
   ) : null;
   const time = formatDate(drop.startAt, "clock");
   const parts: ReactNode[] = running

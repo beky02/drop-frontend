@@ -223,13 +223,13 @@
   margin-top: 0;
   padding-bottom: 0;
 }
-/* The board's links: even gaps, a 24 px row, each still a 48 px target (the phone's 48 px boxes, without the centring
-   that spaced short words wider). */
+/* The board's links: even gaps, a 24 px row, each still a 48 px target ("Help" is 47.4 px with its padding: the
+   48 px floor centres it 0.3 px wider). */
 .footer footer > ul {
   gap: 0;
 }
 .footer footer a {
-  min-width: 0;
+  min-width: var(--tap-min);
   padding-inline: 8px;
   margin-block: -12px;
 }

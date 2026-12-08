@@ -54,8 +54,8 @@ Decisions (mine, recorded for the reviewers; the PM decides technical and design
   a short window never cuts its bottom off; it ends with its column, before the footer.
 - **D9 Big rows (pure `bigRows()`):** Live ≤ 1 and Tonight ≤ 1 → one row of two columns (one empty: the other on the
   left); more → each non-empty section its own row, cards two per row.
-- **D10 The desktop live card's meta** adds "you're in" after the bidding count when joined (`home.youreIn`), a prop the
-  phone never sets. Every other card part is F92's `BigCard` / `WeekTile` as they are.
+- **D10 The desktop live card's meta** adds "you're in" after the bidding count when joined (`drops.inMeta`, new: Home's
+  `youreIn` is a sentence, the board's meta is lower case; am copied from the board), a prop the phone never sets. Every other card part is F92's `BigCard` / `WeekTile` as they are.
 - **D11 Your drops:** the `/me/drops?tab=active` rows still to play (`stillToPlay`), live first, then by start; 3 at most;
   hidden while loading, on failure and with none. A running row follows its drop through the page's live slots (the
   same channel as its Live now card, no read) and prefers the room's `you` over the row's `mine` (the lead's spec fix 3;
@@ -151,8 +151,10 @@ All in `e2e/desktop-drops.spec.ts`, each ending in `checkScreen()` at its width 
 - `apps/miniapp/src/features/drops/desktop/`: `desktop-drops-lazy.tsx`, `desktop-drops.tsx` (head, layout, sections),
   `sidebar.tsx` (filter, trust, Looking is free), `your-drops.tsx`, `your-drop-line.ts` (+ test), `big-rows.ts`
   (+ test), `desktop-ended.tsx`, `desktop.module.css`, `desktop-drops.test.tsx`.
-- `packages/i18n/src/messages/drops/{en,am}.json`, `common/{en,am}.json`: D18's keys.
-- `e2e/drops-week.ts`: F92's week setup moved out of `drops.spec.ts` to share it (new helper file, outside `owns`);
+- `packages/i18n/src/messages/drops/{en,am}.json`, `common/{en,am}.json`: D18's keys, and `drops.inMeta` (D10).
+- `apps/miniapp/src/features/drops/drops-screen.test.tsx`: the F92 L3 race kept proven after the view moved out.
+- `e2e/drops-week.ts`: F92's week setup moved out of `drops.spec.ts` to share it (new helper file, outside `owns`),
+  with `noLive` (no live drop) and the Galaxy's room `you` for the signed-in sidebar;
   `e2e/drops.spec.ts`: imports it (screens untouched); `e2e/desktop-drops.spec.ts` (new); `e2e/desktop-home.spec.ts`:
   the bar's locator now the shell's.
 

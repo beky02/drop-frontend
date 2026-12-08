@@ -1,0 +1,554 @@
+/*
+ * All drops on desktop (F94: the owner's boards "All drops" and "All drops · guest", 1440 px, from 1024 px). Loaded with
+ * the desktop chunk only, so the stylesheet every route loads gets none of it (the 300 kB gate). Colours, radii and
+ * shadows are the tokens (tokens.css); sizes the boards'.
+ */
+
+/* At most 1,200 px, centred; from 1024 to 1279 px, 48 px each side and narrower (the handover's grid, as the chrome's). */
+.wrap {
+  width: calc(100% - 96px);
+  max-width: 1200px;
+  margin-inline: auto;
+}
+@media (width >= 80rem) {
+  .wrap {
+    width: 1200px;
+  }
+}
+
+.page {
+  background: var(--c-paper);
+  color: var(--c-text);
+}
+
+/* ——— The head: "Drops" 40/48 and the ● N LIVE pill ——— */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 36px;
+}
+.title {
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  white-space: nowrap;
+}
+/* Drawn 28 px inside a 48 px target. */
+.pillButton {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin-block: -10px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--r-pill);
+  background: var(--c-red-tint);
+  color: var(--c-red-text);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ——— Two columns: the 280 px sidebar and the main column, 32 px apart ——— */
+
+.layout {
+  margin-top: 28px;
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+
+/* Sticky under the 76 px top bar (the board's 24 px below it, plan D8), only where the window is tall enough to show it
+   whole; it stops with its column, before the footer. */
+.sidebar {
+  flex: none;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (height >= 45rem) {
+  .sidebar {
+    position: sticky;
+    top: 100px;
+  }
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ——— Sidebar cards ——— */
+
+.card {
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+
+.filters {
+  padding: 10px;
+}
+.showLabel {
+  padding: 6px 10px 4px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+/* A 48 px target drawn 44 px, the rows stacked 44 px apart (the board's): each overlaps the one above by 4 px (one
+   margin, as a block's vertical margins collapse). */
+.filterRow {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  border-radius: var(--r-box);
+  cursor: pointer;
+  text-align: left;
+}
+.filterRow + .filterRow {
+  margin-top: -4px;
+}
+.filterRow:last-of-type {
+  margin-bottom: -2px;
+}
+.filterInner {
+  display: flex;
+  flex: 1;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: var(--r-box);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--c-text);
+  transition: background-color var(--m-fast) var(--m-ease);
+}
+.filterCount {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-muted-strong);
+  font-variant-numeric: tabular-nums;
+}
+.filterRow:hover .filterInner {
+  background: var(--c-paper);
+}
+.filterRow[aria-pressed="true"] .filterInner {
+  background: var(--c-indigo);
+  color: var(--c-white);
+  font-weight: 800;
+}
+.filterRow[aria-pressed="true"] .filterCount {
+  color: var(--c-line-strong);
+}
+
+.trust {
+  display: flex;
+  gap: 10px;
+  padding: 18px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.shield {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--c-green-text);
+}
+/* "How it works ›": a 48 px target around its 20 px line. */
+.cardLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-block: -14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+.cardLink:hover {
+  text-decoration: underline;
+}
+
+.free {
+  padding: 20px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-mint-soft);
+  box-shadow: inset 0 0 0 1px var(--c-mint-soft-line);
+}
+.freeTitle {
+  display: block;
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 700;
+}
+.freeBody {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+.signUp {
+  display: flex;
+  width: 100%;
+  height: 56px;
+  margin-top: 14px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-btn);
+  background: var(--c-mint);
+  color: var(--c-indigo);
+  font-size: 17px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color var(--m-fast) var(--m-ease);
+}
+.signUp:hover {
+  background: var(--c-mint-pressed);
+}
+
+.yours {
+  padding: 18px;
+}
+.yoursTitle {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.yoursList {
+  margin-top: 8px;
+}
+/* A row: the dot, the name and its line; a 48 px target. */
+.yourRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border-radius: var(--r-md);
+  color: var(--c-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.yourRow:hover .yourName {
+  text-decoration: underline;
+}
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--c-mint);
+}
+.dot[data-live] {
+  background: var(--c-red);
+}
+.yourText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.yourName {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yourLine {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.myDrops {
+  margin-top: -8px;
+  margin-bottom: -14px;
+}
+
+/* ——— Main column ——— */
+
+/* The sections clear the sticky bar when the LIVE pill scrolls to them (plan D16). */
+.section {
+  scroll-margin-top: 100px;
+}
+
+/* Live now and Tonight side by side (plan D9): one empty, the other takes the left column. */
+.paired {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+/* More cards: each section its own row of two columns. */
+.stacked + .stacked {
+  margin-top: 32px;
+}
+.bigGrid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.bigList {
+  margin-top: 8px;
+}
+
+.heading {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.headingTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.aside {
+  flex: none;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+.later {
+  margin-top: 40px;
+}
+.later .heading,
+.ended .heading {
+  align-items: baseline;
+}
+
+/* The week's tiles: 4 across from 1200 px, 3 from 1024 to 1199 px (plan D15). */
+.tiles {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (width >= 75rem) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.tile {
+  display: flex;
+  min-width: 0;
+}
+
+/* Just ended: 2 cards per row. */
+.ended {
+  margin-top: 40px;
+}
+.allWinners {
+  margin-block: -14px;
+}
+.endedGrid {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.endedCard {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  color: var(--c-text);
+  text-decoration: none;
+}
+.avatar {
+  position: relative;
+  flex: none;
+}
+.trophy {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: var(--c-yellow-strong);
+  color: var(--c-yellow-text);
+  box-shadow: 0 0 0 2px var(--c-white);
+}
+.endedText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.endedPrize {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.endedLine {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.spent {
+  flex: none;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--c-green-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The end card follows Just ended (or the sections) 24 px down (the phone's is 20: this unlayered rule wins). */
+.endCard > * {
+  margin-top: 24px;
+}
+
+/* Nothing this week, nothing under the filter: the line and its way back. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 28px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  text-align: center;
+}
+/* The phone's G-states, at most 480 px wide in the column (their button is full width). */
+.state {
+  max-width: 480px;
+  margin-inline: auto;
+  padding-top: 8px;
+}
+
+/* Loading: 2 big cards side by side, then 4 tiles (3 below 1200 px). */
+.loadingBig {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 48px;
+}
+.loadingTiles {
+  margin-top: 54px;
+}
+.loadingTiles > :nth-child(4) {
+  display: none;
+}
+@media (width >= 75rem) {
+  .loadingTiles > :nth-child(4) {
+    display: block;
+  }
+}
+
+/* ——— Amharic: at least 13 px at line-height 1.5 (rule 8); the boards' sizes are the English ones ——— */
+
+.title:lang(am) {
+  line-height: 60px;
+  letter-spacing: 0;
+}
+.headingTitle:lang(am) {
+  line-height: 36px;
+  letter-spacing: 0;
+}
+.showLabel:lang(am),
+.aside:lang(am),
+.endedLine:lang(am) {
+  line-height: 20px;
+}
+.filterInner:lang(am) {
+  line-height: 23px;
+}
+.trust:lang(am),
+.freeBody:lang(am),
+.yourName:lang(am) {
+  line-height: 21px;
+}
+.freeTitle:lang(am) {
+  line-height: 26px;
+}
+.yoursTitle:lang(am) {
+  line-height: 24px;
+}
+.yourLine:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
+}
+.endedPrize:lang(am) {
+  line-height: 23px;
+}
+
+/* ——— Hover (plan D17): cards and tiles lift, text links underline, controls take the pointer ——— */
+
+.page article[data-card],
+.endedCard {
+  transition:
+    box-shadow var(--m-base) var(--m-ease),
+    translate var(--m-base) var(--m-ease);
+}
+.page article[data-card]:hover,
+.endedCard:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--c-line),
+    0 14px 32px color-mix(in srgb, var(--c-text) 14%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page article[data-card]:hover,
+  .endedCard:hover {
+    translate: 0 -2px;
+  }
+}
+.page a:global(.bg-mint-soft):hover,
+.page button:global(.bg-mint-soft):hover {
+  background-color: color-mix(in srgb, var(--c-mint-soft) 80%, var(--c-mint));
+}
+.page a:global(.bg-mint):hover {
+  background-color: var(--c-mint-pressed);
+}
+.page a:global(.bg-green-tint):hover {
+  background-color: color-mix(in srgb, var(--c-green-tint) 80%, var(--c-green-text));
+}
+.page a,
+.page button {
+  cursor: pointer;
+}
+.page main a:global(.text-link):hover,
+.page a:global(.text-link):hover,
+.page button:global(.text-link):hover {
+  text-decoration: underline;
+}

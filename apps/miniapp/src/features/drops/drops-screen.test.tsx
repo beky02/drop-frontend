@@ -317,6 +317,24 @@ describe("socket lifecycle events move cards without a list read (AC6)", () => {
     expect(lists(room)).toBe(before);
   });
 
+  it("a list read racing `started` (its answer from before the start): the card stays in Live now (F92 L3)", async () => {
+    const room = await openDrops();
+    const story = liveStory({ dropId: FIXTURE_IDS.lgTv, startedAtMs: fake.serverNow() });
+    act(() => fake.push(story.started()));
+    await run(500);
+    expect(cards(section("Live now"))).toHaveLength(2);
+    // The upcoming list read again (a return to the app) answers what the server held before the start: the TV still
+    // SCHEDULED there. What the card heard keeps it live; it never goes back to Tonight.
+    const before = lists(room);
+    act(() => void room.client.invalidateQueries({ queryKey: queryKeys.drops("upcoming") }));
+    await run(500);
+    expect(lists(room)).toBeGreaterThan(before);
+    expect(room.mock.db.drops[FIXTURE_IDS.lgTv]!.status).toBe("SCHEDULED");
+    expect(section("Tonight")).toBeNull();
+    expect(cards(section("Live now"))).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "2 LIVE" })).toBeInTheDocument();
+  });
+
   it("a Tonight card whose socket first answers LIVE moves to Live now: the cached row is older (no event to patch it)", async () => {
     // The drop started before the page's sub opened: no `started` reaches it, and a channel's first lobby isn't a change
     // to the live store, so only what the card heard moves it (plan D4).

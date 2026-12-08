@@ -421,14 +421,17 @@ describe("AppShell (F24b)", () => {
     it.each([
       ["signed in", {}],
       ["a guest", { bridge: createTelebirrBridge(undefined) }],
-    ])("All drops, %s: the desktop page from 1024 px, the BottomNav hidden there (F94 AC4)", async (_, options) => {
-      await open("/drops/", options);
-      await screen.findByText("the page");
-      await waitFor(() => expect(column()).toHaveClass(...DESKTOP_CHROME.split(" ")));
-      expect(column()).toHaveClass(...COLUMN.split(" "));
-      expect(document.querySelector("[data-shell=nav]")).toHaveClass("lg:hidden");
-      expect(screen.getByText("the page").parentElement).toHaveClass(BOTTOM_NAV_SPACE, "lg:pb-0");
-    });
+    ])(
+      "All drops, %s: the desktop page from 1024 px, the BottomNav hidden there (F94 AC4)",
+      async (_, options) => {
+        await open("/drops/", options);
+        await screen.findByText("the page");
+        await waitFor(() => expect(column()).toHaveClass(...DESKTOP_CHROME.split(" ")));
+        expect(column()).toHaveClass(...COLUMN.split(" "));
+        expect(document.querySelector("[data-shell=nav]")).toHaveClass("lg:hidden");
+        expect(screen.getByText("the page").parentElement).toHaveClass(BOTTOM_NAV_SPACE, "lg:pb-0");
+      },
+    );
   });
 
   describe("the desktop chrome from 1024 px (F94 plan D1, D19)", () => {
@@ -457,7 +460,10 @@ describe("AppShell (F24b)", () => {
       await screen.findByText("the page");
       await waitFor(() => expect(bar()).not.toBeNull());
       expect(bar()).toHaveAttribute("data-lined", "true");
-      expect(await screen.findByRole("link", { name: "My drops" })).toHaveAttribute("href", "/me/drops/");
+      expect(await screen.findByRole("link", { name: "My drops" })).toHaveAttribute(
+        "href",
+        "/me/drops/",
+      );
       expect(footer()).not.toBeNull();
       expect(screen.getAllByRole("banner")).toHaveLength(1);
     });
@@ -482,7 +488,10 @@ describe("AppShell (F24b)", () => {
       await screen.findByText("the page");
       expect(bar()).toBeNull();
       expect(footer()).toBeNull();
-      expect(document.querySelector("[data-shell-page]")!.previousElementSibling).toHaveClass("hidden", "lg:block");
+      expect(document.querySelector("[data-shell-page]")!.previousElementSibling).toHaveClass(
+        "hidden",
+        "lg:block",
+      );
     });
 
     it("a desktop chunk that failed: the phone column and the BottomNav back at every width for the visit", async () => {
