@@ -490,10 +490,17 @@
   font-size: 13px;
   line-height: 20px;
 }
-.menuLink:lang(am),
 .barValue:lang(am),
 .legend:lang(am) {
   line-height: 20px;
+}
+.menuLink:lang(am),
+.logLink:lang(am) {
+  line-height: 23px;
+}
+.softButton:lang(am),
+.whiteButton:lang(am) {
+  line-height: 24px;
 }
 .stepBody:lang(am),
 .ruleBody:lang(am),
