@@ -87,8 +87,9 @@ design and technical details (the PM's, by the owner's 5 and 7 Dec rule), each w
 - **D13 — taken from the backlog (the lead's scope).**
   - F93 L4: a guest's Home card follows nothing. It passes `follow: !guest` to `useLiveCard`, as F92's Drops card does,
     with a test.
-  - F93 D3: a desktop prize style for the kit cards (13 px "ETB", a 22/28 figure) and `nowrap` players and date cells
-    in `KitCard`'s `fluid` mode, so neither wraps at 1024.
+  - F93 D3: a desktop prize style for the kit cards (13 px "ETB", a 22/28 figure). Its `nowrap` players and date
+    cells were tried and dropped: at 1024 the one-line date ran past the card's edge (Amharic by ~30 px, English by
+    1–2 px), so the cells wrap as the phone's. The e2e page test checks no text leaves its card.
   - Left in the backlog: F93 Q5, P3, D6; F94 D1, D3, D7; F95 D9; F94 L4; F90b Q2, D1 (other files, or the shell
     chrome's task).
 
@@ -156,8 +157,7 @@ board's strings. The hover rules are F93's (`.page` selectors), so the Next up c
   card (`useWhen`, `useStartRemaining`, `useJoinLabel`, `PHASE_WORD`, `amountOnly`).
 - `apps/miniapp/src/features/home/home-card.tsx`: soft buttons at desktop size (D6), and a guest follows nothing (D13,
   F93 L4).
-- `apps/miniapp/src/features/home/kit-card.tsx`: soft buttons in `fluid` (D6), the desktop prize style and the nowrap
-  cells (D13, F93 D3).
+- `apps/miniapp/src/features/home/kit-card.tsx`: soft buttons in `fluid` (D6), the desktop prize style (D13, F93 D3).
 - `apps/miniapp/src/shell/desktop-pages.ts` and its test: `"/"` → `"everyone"`.
 - `apps/miniapp/src/shell/app-shell.tsx` (**outside `owns`**, D2): `lg:hidden` on the phone header box on a chrome
   page, and the hairline when signed in. Lane B is idle, so no other lane touches it.

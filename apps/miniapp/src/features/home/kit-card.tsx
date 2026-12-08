@@ -226,15 +226,13 @@ export function KitCard({
               {players ? (
                 <span className="flex items-center gap-s-2 font-bold text-text">
                   <UsersIcon className="size-3.5 shrink-0" />
-                  {/* The desktop grid's cells keep one line each (F93 D3): the column is wide enough at 1024. */}
-                  <span className={`min-w-0 ${fluid ? "whitespace-nowrap" : ""}`}>{players}</span>
+                  {/* The cells wrap, as the phone's: at 1024 the date ran past the card on one line (F97; F93 D3's one line dropped). */}
+                  <span className="min-w-0">{players}</span>
                 </span>
               ) : null}
               <span className="flex items-center gap-s-2">
                 <CalendarIcon className="size-3.5 shrink-0" />
-                <span className={`min-w-0 ${fluid ? "whitespace-nowrap" : ""}`}>
-                  {running ? t("liveNow") : when}
-                </span>
+                <span className="min-w-0">{running ? t("liveNow") : when}</span>
               </span>
             </div>
           </div>

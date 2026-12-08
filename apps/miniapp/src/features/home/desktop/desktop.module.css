@@ -426,9 +426,20 @@
   color: var(--c-text-2);
   font-variant-numeric: tabular-nums;
 }
+/* Amharic at 13 px or more and line-height 1.5 (rule 8): the eyebrow, the capsule's label, the button and its link. */
 .nuEyebrow:lang(am) {
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 20px;
   letter-spacing: 0;
+}
+.nuCapsuleLabel:lang(am) {
+  font-size: 13px;
+}
+.nuCta:lang(am) {
+  line-height: 26px;
+}
+.nuLink:lang(am) {
+  line-height: 23px;
 }
 .nuTitle:lang(am) {
   line-height: 42px;
