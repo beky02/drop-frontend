@@ -25,7 +25,7 @@ export function greetingKey(hour: number): "greetMorning" | "greetAfternoon" | "
 export function useGreeting(
   live: DropList,
   deps: HomeDeps,
-): { title: string; sub: string | null } | null {
+): { title: string; sub: string | null; subPending: boolean } | null {
   const t = useT("home");
   const me = useMe(deps);
   const mine = useMyDrops(deps);
@@ -48,7 +48,10 @@ export function useGreeting(
     else if (liveCount > 0) sub = t("greetLive", { live: liveCount });
     else if (mineCount > 0) sub = t("greetMine", { mine: mineCount });
   }
-  return { title: t(greetingKey(hour), { handle: me.data.handle }), sub };
+  // A count still on its way (a failed read counts as answered): the desktop greeting holds the line's place (F98).
+  const subPending =
+    sub === null && ((liveCount === undefined && !live.isError) || mineCount === undefined);
+  return { title: t(greetingKey(hour), { handle: me.data.handle }), sub, subPending };
 }
 
 export function Greeting({ live, deps }: { live: DropList; deps: HomeDeps }) {

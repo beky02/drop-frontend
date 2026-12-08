@@ -25,12 +25,13 @@ import type { Session } from "../../lib/session";
 import { useOnline } from "../../lib/use-online";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
-import { useDesktopLayout } from "../../shell/use-desktop";
+import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
 import { ShieldIcon } from "../home/kit-parts";
 import { useDayWord } from "../home/day-word";
 import { watchListClock } from "../home/server-offset";
 import { BigCard } from "./big-card";
 import { LazyDesktopDrops } from "./desktop/desktop-drops-lazy";
+import { DropsSkeleton } from "./desktop/drops-skeleton";
 import { DropsHeader, GuestStrip } from "./drops-header";
 import {
   CHIP_KEY,
@@ -122,6 +123,7 @@ function Layouts({
   // A desktop chunk that failed on this visit (the shell's or this page's): the phone page at every width.
   const desktopFailed = useDesktopFailed();
   const desktop = useDesktopLayout();
+  const desktopLoading = useDesktopLoading();
   const status = (
     // The list's first load failing (the G-state on screen), read out once, politely (F04 A8).
     <p role="status" className="sr-only">
@@ -140,19 +142,28 @@ function Layouts({
     </main>
   );
   return desktop ? (
-    <LazyBoundary fallback={phone(false)} holding={DESKTOP_HOLD} onFail={reportDesktopFailure}>
+    <LazyBoundary fallback={phone(false)} holding={<DropsSkeleton />} onFail={reportDesktopFailure}>
       <LazyDesktopDrops view={view} deps={deps} status={status} banner={banner} />
     </LazyBoundary>
   ) : (
     <>
       {phone(!desktopFailed)}
-      {desktopFailed ? null : DESKTOP_HOLD}
+      {desktopLoading ? <DesktopShape slow={view.slow} /> : null}
     </>
   );
 }
 
-/** The desktop page's room from 1024 px while its chunk loads (and before the width is known): no phone flash there. */
-const DESKTOP_HOLD = <div aria-hidden="true" className="hidden min-h-dvh lg:block" />;
+/**
+ * From 1024 px before the width is known (the exported HTML, the hydration render): the desktop page's skeleton by CSS
+ * (F98 plan D2), never the phone page or a blank area there.
+ */
+function DesktopShape({ slow }: { slow?: boolean }) {
+  return (
+    <div className="hidden lg:block">
+      <DropsSkeleton slow={slow} />
+    </div>
+  );
+}
 
 /** The phone page (F92), from the shared view: its markup unchanged by F94 (AC2). */
 function Page({ view, deps }: { view: DropsView; deps: { api: ApiClient; session: Session } }) {
@@ -278,13 +289,14 @@ const noop = () => undefined;
 
 /** The exported page's first paint, before the URL's chip is known (the `<Suspense>` fallback): the title and loading. */
 export function DropsLoading() {
+  const desktopLoading = useDesktopLoading();
   return (
     <>
       <main className="mx-auto flex max-w-md flex-col lg:hidden">
         <DropsHeader liveCount={null} onLive={noop} settled={false} signedIn={false} deps={{}} />
         <Loading slow={false} />
       </main>
-      {DESKTOP_HOLD}
+      {desktopLoading ? <DesktopShape /> : null}
     </>
   );
 }

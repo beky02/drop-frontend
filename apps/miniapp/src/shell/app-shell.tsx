@@ -8,7 +8,8 @@ import { SignInHost } from "../features/auth/sign-in-host";
 import { useSettledSession } from "../lib/use-settled-session";
 import { useDevicePrefs } from "../state/device-prefs";
 import { useToasts } from "../state/toasts";
-import { BAR_HOLD, LazyDesktopBar, LazyDesktopFooter } from "./desktop/desktop-chrome-lazy";
+import { BarSkeleton } from "./desktop/bar-skeleton";
+import { LazyDesktopBar, LazyDesktopFooter } from "./desktop/desktop-chrome-lazy";
 import { hasDesktopChrome, useDesktopFailed } from "./desktop-pages";
 import { ShellLink } from "./shell-link";
 import { useDesktop } from "./use-desktop";
@@ -78,6 +79,7 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
   // lazy chunk, loaded only at that width), no column, no BottomNav. Off for the visit once a desktop chunk failed (D19).
   const chrome = hasDesktopChrome(pathname, session, useDesktopFailed());
   const desktop = useDesktop();
+  const lined = tab !== "home" || signedIn;
   // The Drops tab draws its own header (F92 plan D1: the owner's Version B, 64 px with the LIVE pill, scrolling away).
   const ownHeader = guestHome || tab === "drops";
   // The BottomNav on every tab route, signed in or not, from the first paint (F84, the owner, 5 Dec 2026: overrides the
@@ -93,13 +95,14 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
       >
         {/* On a desktop page from 1024 px the top bar replaces it (F97: the signed-in Home's). */}
         {tab && !ownHeader ? <ShellHeader tab={tab} deps={deps} desktopHidden={chrome} /> : null}
-        {/* The desktop top bar (sticky in this column), or its 76 px held from 1024 px until the width is known. */}
+        {/* The desktop top bar (sticky in this column), or from 1024 px until the width is known the neutral bar (F98:
+            the exported HTML draws it by CSS, before any JS). The guest Home's bar is clear until the page scrolls (F93);
+            the others keep their hairline (F97). */}
         {chrome ? (
           desktop ? (
-            // The guest Home's bar is clear until the page scrolls (F93); the signed-in Home's keeps its hairline (F97).
-            <LazyDesktopBar deps={deps} lined={tab !== "home" || signedIn} />
+            <LazyDesktopBar deps={deps} lined={lined} />
           ) : (
-            <div className={`hidden lg:block ${BAR_HOLD}`} />
+            <BarSkeleton lined={lined} className="hidden lg:block" />
           )
         ) : null}
         {/* A desktop page has no BottomNav (its top bar carries the navigation): no room kept for it. */}

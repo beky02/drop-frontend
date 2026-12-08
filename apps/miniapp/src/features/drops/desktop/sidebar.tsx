@@ -18,6 +18,7 @@ import { openSignIn } from "../../auth/sign-in-url";
 import { ShieldIcon } from "../../home/kit-parts";
 import { CHIP_KEY, type DropsView } from "../drops-view";
 import styles from "./desktop.module.css";
+import { SidebarSkeleton } from "./drops-skeleton";
 import { YourDrops } from "./your-drops";
 
 export function Sidebar({
@@ -30,6 +31,8 @@ export function Sidebar({
   const ready = view.ready;
   return (
     <aside data-sidebar="" className={styles.sidebar}>
+      {/* While the lists load: the filter and trust cards' skeleton (F98, as the page's first paint). */}
+      {ready === null && !view.failed ? <SidebarSkeleton /> : null}
       {ready && !ready.nothing ? <Filters view={view} /> : null}
       {ready?.trust ? (
         <Trust entrySantim={ready.trust.entryFeeSantim} maxSantim={ready.trust.maxSpendSantim} />

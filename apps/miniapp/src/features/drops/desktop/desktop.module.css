@@ -468,25 +468,6 @@
   padding-top: 8px;
 }
 
-/* Loading: 2 big cards side by side, then 4 tiles (3 below 1200 px). */
-.loadingBig {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-  margin-top: 48px;
-}
-.loadingTiles {
-  margin-top: 54px;
-}
-.loadingTiles > :nth-child(4) {
-  display: none;
-}
-@media (width >= 75rem) {
-  .loadingTiles > :nth-child(4) {
-    display: block;
-  }
-}
-
 /* ——— Amharic: at least 13 px at line-height 1.5 (rule 8); the boards' sizes are the English ones ——— */
 
 .title:lang(am) {
