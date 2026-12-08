@@ -27,7 +27,7 @@ import { onlyKits, onlyProducts } from "./kinds";
 import { LazyDesktopHome } from "./desktop/desktop-home-lazy";
 import { useListClock } from "./server-offset";
 import { SignedInHome } from "./signed-in-home";
-import { useDesktop } from "./use-desktop";
+import { useDesktopLayout } from "../../shell/use-desktop";
 
 /** Every drop (the signed-in Home's Next up and greeting: plan D8). */
 const allKinds = <P,>(page: P) => page;
@@ -71,8 +71,8 @@ export function HomeScreen(deps: HomeDeps) {
   const select = useSelectJoined(joined);
   const guest = settled && !signedIn;
   // A guest at 1024 px and wider gets the owner's desktop page (F93), its own chunk; everyone else the phone layout (in
-  // the shell's 480 px column from 600 px).
-  const desktop = useDesktop();
+  // the shell's 480 px column from 600 px), as does everyone once a desktop chunk failed on this visit (F94 D19).
+  const desktop = useDesktopLayout();
   // Products for the lists and the hero, kits for their row (F83); signed in, every drop too, for Next up and the
   // greeting (a joined kit's waiting step: plan D8). Two reads in all: the same two queries, each kept its own way.
   const live = useList("live", "product", select, deps);

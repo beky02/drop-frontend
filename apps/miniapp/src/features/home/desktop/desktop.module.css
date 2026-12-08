@@ -19,135 +19,8 @@
 }
 
 .page {
-  position: relative;
-  min-height: 100dvh;
   background: var(--c-paper);
   color: var(--c-text);
-}
-
-/* ——— Top bar: 76 px, sticky; white with the hairline once the page has scrolled (D17) ——— */
-
-.sentinel {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  pointer-events: none;
-}
-
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  height: 76px;
-  background: transparent;
-  transition:
-    background-color var(--m-fast) var(--m-ease),
-    box-shadow var(--m-fast) var(--m-ease);
-}
-.topbar[data-scrolled] {
-  background: var(--c-white);
-  box-shadow: inset 0 -1px 0 var(--c-line);
-}
-
-.topbarInner {
-  display: flex;
-  align-items: center;
-  gap: 36px;
-  height: 100%;
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* A 48 px target (rule 10) around the board's 40 px pill (D11). */
-.navLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  border-radius: 20px;
-  text-decoration: none;
-}
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 20px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--c-text-3);
-  white-space: nowrap;
-  transition: background-color var(--m-fast) var(--m-ease);
-}
-.navLink:hover .pill {
-  background: color-mix(in srgb, var(--c-white) 70%, transparent);
-  color: var(--c-text);
-}
-.navLink[aria-current="page"] .pill {
-  background: var(--c-white);
-  color: var(--c-text);
-  box-shadow: var(--ring-1);
-}
-
-.liveDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 4px;
-  background: var(--c-red);
-}
-
-.right {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.langButton,
-.signIn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  border: 0;
-  padding: 0;
-  background: none;
-  border-radius: 21px;
-  text-decoration: none;
-}
-.lang {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: 18px;
-  background: var(--c-white);
-  box-shadow: var(--ring-1);
-  color: var(--c-text);
-  font-size: 13px;
-  font-weight: 700;
-}
-.langButton:hover .lang {
-  box-shadow: inset 0 0 0 1px var(--c-line-strong);
-}
-.signInPill {
-  display: inline-flex;
-  align-items: center;
-  height: 42px;
-  padding: 0 20px;
-  border-radius: 21px;
-  background: var(--c-indigo);
-  color: var(--c-white);
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.signIn:hover .signInPill {
-  background: var(--c-indigo-2);
 }
 
 /* ——— Hero: the slides 380 px tall; the Sign up block and the dots under them, still (AC3) ——— */
@@ -320,7 +193,7 @@
   line-height: 21px;
 }
 
-/* ——— The final card, centred, at most 760 px; the footer band ——— */
+/* ——— The final card, centred, at most 760 px (the footer band and the top bar are the shell's: F94 plan D2) ——— */
 
 .final {
   max-width: 760px;
@@ -328,25 +201,6 @@
 }
 .final > section {
   margin-top: 0;
-}
-.footer {
-  margin-top: 64px;
-  padding: 28px 0 40px;
-  box-shadow: inset 0 1px 0 var(--c-line);
-}
-.footer > footer {
-  margin-top: 0;
-  padding-bottom: 0;
-}
-/* The board's links: even gaps, a 24 px row, each still a 48 px target (the phone's 48 px boxes, without the centring
-   that spaced short words wider). */
-.footer > footer > ul {
-  gap: 0;
-}
-.footer > footer a {
-  min-width: 0;
-  padding-inline: 8px;
-  margin-block: -12px;
 }
 
 /* ——— Hover (AC6): cards lift, text links underline, buttons darken ——— */
@@ -372,8 +226,7 @@
   }
 }
 .textLink:hover,
-.seeAll:hover,
-.footer a:hover {
+.seeAll:hover {
   text-decoration: underline;
 }
 /* The shared parts' buttons (the cards' soft Join, the final card's Sign up free, Sign in to vote): links only, never a

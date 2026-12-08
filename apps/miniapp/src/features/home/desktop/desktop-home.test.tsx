@@ -15,13 +15,14 @@ import { renderLiveRoom, serve } from "../../../test/live-room";
 import { HomeScreen } from "../home-screen";
 import { useHomeUi } from "../home-ui";
 import { resetHomeOffset } from "../server-offset";
-import { DESKTOP_QUERY } from "../use-desktop";
+import { DESKTOP_QUERY } from "../../../shell/use-desktop";
 // Home's lazy chunks, loaded up front so the fake clock's first steps find them ready.
 import "../get-started";
 import "../guest-lower";
 import "../kits-row";
 import "./desktop-home";
 import { DESKTOP_WINNERS, kitsBesideVote } from "./desktop-sections";
+import { reportDesktopFailure, resetDesktopFailure } from "../../../shell/desktop-pages";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -70,6 +71,7 @@ afterEach(() => {
   window.matchMedia = native;
   useHomeUi.setState(useHomeUi.getInitialState(), true);
   resetHomeOffset();
+  resetDesktopFailure();
 });
 
 type Mock = ReturnType<typeof createMockApi>;
@@ -147,16 +149,21 @@ const kitCells = () =>
 const voteCard = () => document.querySelector("main [data-vote]");
 
 describe("the desktop Home: when (F93 AC1)", () => {
-  it("a guest at 1024 px and wider: the desktop page, its top bar's nav, Home's h1; no phone guest header", async () => {
+  it("a guest at 1024 px and wider: the desktop page and Home's h1; no header or footer of its own (the shell's, F94)", async () => {
     await openHome();
     expect(page()).not.toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
-    const banner = screen.getByRole("banner");
-    expect(within(banner).getByRole("navigation", { name: "Main" })).toBeInTheDocument();
-    expect(within(banner).getByRole("link", { name: "Sign in" })).toBeInTheDocument();
-    // The footer outside <main>: the page's contentinfo.
-    expect(screen.getByRole("contentinfo")).toHaveTextContent("18+ only.");
-    expect(document.querySelector("main footer")).toBeNull();
+    // The top bar and the footer are the shell's desktop chrome (app-shell.test.tsx): not the page's, nor the phone's.
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(screen.queryByRole("contentinfo")).toBeNull();
+  });
+
+  it("after a desktop chunk failed on this visit (the shell's, or another page's): the phone guest Home with its header (F94 D19)", async () => {
+    act(() => reportDesktopFailure());
+    await openHome();
+    expect(page()).toBeNull();
+    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Live & coming up/ })).toBeInTheDocument();
   });
 
   it("narrower than 1024 px: the phone Home", async () => {

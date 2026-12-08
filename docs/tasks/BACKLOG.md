@@ -130,6 +130,7 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F91 | `979b943f` (the `verifying` commit) | spec-verifier PASS, quality-reviewer PASS; 4 MINORs (S1 the verify's evidence, S2/S3 docs, Q1 a comment), no BLOCKER or MAJOR | `fb668703` on `task/F91-two-red-tests` (merging into local main 7 Dec 2026): S2 README's In flight line, S3 the old assertion's line (`e2e/live-room.ts:283` on main) in plan and report, Q1 the kit fixtures' comment reworded in `e2e/home.spec.ts` and `e2e/home-hero.spec.ts`; S1 filled from the final verify (`30117061`). Docs and a comment only: nothing to prove red, **not re-reviewed**. Re-review: none needed in code; quality may glance at the toast test's `urls.slice(inRoom)` check (`e2e/live-room.ts`, reviewed once on `979b943f`) |
 | F92 | `707a6b61` (the report-draft commit, code as at `4938ee59`; assumed the one the panel read) | spec-verifier PASS, quality-reviewer FAIL (MAJOR Q1: nothing checked "Starting…" or the Today heading, and the e2e setup depended on the hour), money-reviewer FAIL (MAJOR M1: Just ended's green amount had no test); live-clock, design-match, contract-keeper PASS (MINORs) | `18f5af84` on `task/F92-drops-version-b` (merging into local main 8 Dec 2026): M1, Q1, C1 (a local `ENDED` word), Q2–Q5, Q7, L1, L2, M2, D8, S1, S3–S6. The behaviour fixes each proven red then green (report "Tests proven"); Q2's e2e clamp, Q3, L1, Q7 and the docs fixes have no red step listed; **not re-reviewed**. Re-review: money on Just ended's amount (`features/drops/just-ended.tsx`) and the trust rule (`week.ts`); live-clock on the heard map and `movesOn` (`heard-status.ts`, `week.ts`) and `lifecycleOnly` with `isRegistered` (`drops/live-clock.tsx`); quality on the e2e's hour clamps (`startingWeek`, `tonightAt` in `e2e/drops.spec.ts`) |
 | F93 | `fc2cf63f` (the report-draft commit; assumed the one the panel read: it saw neither main's merge `88f2023c` nor `0079b48a`) | spec-verifier MAJOR S1 (no test proved AC6's button hovers; quality Q5 too); quality, design-match, money, live-clock, perf-budget MINORs only; no BLOCKER | `0eb727a7` on `task/F93-home-desktop` (merging into local main 8 Dec 2026): S1 (the three buttons' hover e2e), S2/L1 (the desktop's off-screen and hidden-page pauses), L2 (a resize across 1024 px), Q1 (checkScreen's scale ratio, `e2e/check-screen.ts`, shared by every screen test), Q3, Q4, D1, D2, D4, S5; `0079b48a`: M1 (the desktop cards' exact Join prices) and the desktop stage's photo capped at its natural size (after the panel). Each behaviour fix proven red then green; **not re-reviewed** | quality on `e2e/check-screen.ts`'s scaled boxes and the hover e2e (`e2e/desktop-home.spec.ts`); live-clock on the desktop hero's pauses and `useDesktop` (`features/home/desktop/**`, `use-desktop.ts`); design on the heads' and footer's negative margins (`desktop.module.css`) |
+| F94 | `74ea7544` (the last code commit before the fixes; assumed the one the panel read: the report doesn't name it) | money-reviewer FAIL (MAJOR M1: Just ended's spent amount had no exact-string test), quality-reviewer FAIL (MAJOR Q1: the guest Home ignored the desktop failure flag, so a failed chunk left the 1440 px page in the 480 px column with no header); spec-verifier, design-match, live-clock-reviewer PASS (MINORs); no BLOCKER | `e24ca1c5` on `task/F94-desktop-drops` (merging into local main 8 Dec 2026): M1 (the two cards' exact names, and spaces between the link's flex items), Q1 (`useDesktopLayout()` for Home and Drops), L1 (the room's `you` only while live), D2, D4, D5, Q2–Q6, M2, S2, S4, S3 (e2e AC6 on `notjoined`); then the S3 locator fix in `F94: verified` (the signed-in Join is a link, not a button: `e2e/desktop-drops.spec.ts`, caught by the final verify). Each behaviour fix proven red then green; **not re-reviewed**. Re-review: money on Just ended's amount and the wallet pill (`features/drops/desktop/desktop-ended.tsx`, `shell/desktop/top-bar.tsx`); quality on the failure flag (`shell/use-desktop.ts`'s `useDesktopLayout`, `components/lazy-boundary.tsx`, `features/home/home-screen.tsx`); live-clock on Your drops' lines (`features/drops/desktop/your-drops.tsx`, `your-drop-line.ts`) |
 ## 2. Waiting on someone outside this repo
 - [ ] **The owner, copy (F93 review D5, 8 Dec 2026): the sign-up card's "One tap · telebirr or Telegram" tile**
   (`home` `f1`/`f1s`, built by F89) promises a sign-in phase 1 doesn't have: telebirr login is flagged off and Telegram
@@ -486,31 +487,58 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 
 ### From F66a (QA fixes, merged c804f87e, 3 Dec 2026)
 - [ ] L1: dim the waiting room on a quiet socket, as Detail does (to F66b if small).
-- [x] → F70: Q3: one shared `useOnline`. Q6: `maskedOwn` into `core-ts`.
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
+### From F94 (All drops on desktop, 8 Dec 2026, `docs/tasks/F94/report.md`)
+MINORs only (both MAJORs, M1 and Q1, fixed). Sizes are the lead's estimates, each row alone.
+- [ ] D1 (design-match) **S (~30 min)**: at 1024 px in Amharic the live card's clock bar wraps to two lines over the
+  picture (the card is 296 px wide); nothing is cut off. A container query on the card's stage (`features/drops/big-card.tsx`,
+  F92's card). → the next task on the Drops cards, with F92's D6 and D7 below.
+- [ ] D3 (design-match) **S (~20 min)**: the end card's sizes on desktop: the board's 44 px circle and 15/14 px lines
+  (today the phone's 40 px and 14/13; `features/drops/end-card.tsx`'s `desktop`). → with D1.
+- [ ] D7 (design-match) **S (~30 min)**: the desktop loading skeletons are shorter than the cards, and the sidebar has
+  no skeleton (`features/drops/desktop/`). → with D1.
+- [ ] D6 (design-match) **S (~20 min)**: short pages (loading, the G-states, nothing scheduled) leave the footer
+  mid-window: a min-height column in the shell's desktop chrome (`shell/desktop/**`). → [F95](F95/spec.md)'s plan gate
+  if its own loading and G-states show it (its `owns` names `shell/**` only for the page list: the gate widens it), else
+  the next task on the shell's desktop chrome.
+- [ ] L3 (live-clock) **S (~45 min)**: Your drops' lines aren't driven by events (outbid after a newer bid, started,
+  closed); they follow the list reads and the room's `you` (`features/drops/desktop/your-drops.tsx`,
+  `your-drop-line.ts`). Mind "From F75 and F75b": no read per live event. → the next task on `features/drops/**`.
+- [ ] L4 (live-clock) **S (~30 min)**: the desktop bar's Drops dot misses a `started` heard by a Tonight card (F88's
+  BottomNav rule; `shell/desktop/top-bar.tsx`). → the next task on the shell's desktop chrome, with D6.
+- Notes, no row: quality flags `bidding · you're in` and Just ended's `· N players` as joined in code, not one ICU message
+  (F92's meta joins the same way; Amharic word order holds on the screens); money asks whether "Every drop: …" beside a
+  filtered list reads as intended (F92's rule, the owner's 7 Dec answer stands); a running row reads no overdue ("result
+  coming", plan D11).
+- Rejected: M3 (`useAccountChrome` has no test of its own: `app-shell.test.tsx` covers it through the phone header,
+  `cheapest-fee.test` the rule).
+- Gap: the real-backend smoke wasn't run (no new call); the full smoke on main before the push covers it.
+- F94's review fixes (`e24ca1c5`) and the S3 e2e locator fix (`F94: verified`) weren't re-reviewed (one pass), each
+  behaviour fix proven red then green: §1's F94 row.
+
 ### From F93 (Home on desktop, guest, 8 Dec 2026, `docs/tasks/F93/report.md`)
-MINORs only (the one MAJOR, S1, fixed). Sizes are each row alone; together about 3 h. → the next desktop task (the next
-desktop board) unless a row names another.
+MINORs only (the one MAJOR, S1, fixed). Sizes are each row alone. → the next task on Home's desktop or Home's cards
+(F95 doesn't own `features/home/**`) unless a row names another.
 - [ ] L4 (live-clock, pre-existing on main, phone and desktop) **S (~20 min)**: a guest's live card still follows the drop
   (the live slot, the 250 ms ticker) for a clock it never shows. Pass `follow: !guest` to `useLiveCard` from Home's card
   (`features/home/home-card.tsx`) as F92's Drops card does (`features/drops/big-card.tsx:151`), with a test that a
   guest's card follows nothing. → the next task on Home's cards, phone or desktop.
-- [ ] Q2 (quality) **S (~45 min)**: one lazy error boundary (`home/desktop/desktop-home-lazy.tsx`'s `Fallback` copies
+- [x] Q2 (quality) **S (~45 min)**: one lazy error boundary (`home/desktop/desktop-home-lazy.tsx`'s `Fallback` copies
   `home/lazy-part.tsx`'s, untested), and `shell/app-shell.tsx`'s desktop classes keyed on the desktop page actually shown,
   so a failed desktop chunk keeps the phone layout and its BottomNav at 1024 px and wider. With F90's Q8 (`LazyPart` to
-  `src/components`).
+  `src/components`). **F94** (`src/components/lazy-boundary.tsx` and the visit's failure flag, plan D19).
 - [ ] Q5 (quality) **S (~20 min)**: a `data-fill` hook on the kit Button (`packages/ui`) for `desktop.module.css`'s hover
   rules, instead of selecting Tailwind fill classes (`.page a.bg-mint-soft`); F93's AC6 e2e fails today if a fill rule
-  stops matching. The kit Button is on every route (the route-gate lessons): check the size. → with Q2.
+  stops matching. The kit Button is on every route (the route-gate lessons): check the size. (Q2 done by F94.)
 - [ ] D3 (design-match) **S (~30 min)**: a desktop prize style for the kit cards (13 px ETB, a 22/28 figure) and `nowrap`
   players and date cells in `kit-card.tsx`'s `fluid` mode, so neither wraps at 1024.
 - [ ] D6 (design-match, the phone sheet's own content) **S (~15 min)**: in am the sign-in footer leaves its "·" dangling
   at a wrap; keep the separator with the second link (the family of F92's D2 and F12i's D1). → the next task on the
   sign-in sheet (`features/auth/**`).
 - [ ] P3 (perf-budget) **S (~45 min)**: the desktop hero's layout branch (the desktop `Parts` and its constants) sits in
-  `home/hero/slides.tsx` and ships to phones; move it into the lazy desktop chunk (mind the route-gate lessons). → with Q2.
+  `home/hero/slides.tsx` and ships to phones; move it into the lazy desktop chunk (mind the route-gate lessons).
 - The owner's copy, D5 (the "One tap · telebirr or Telegram" tile): §2.
 - Rejected: L3 (the phone's `StartCounter`, tested there with the offset), P4 (the stage takes the catalogue's `image`
   capped at its natural size, the owner's photo sizes, 8 Dec). Accepted: P1 (`/` +3.1 kB, the owner's 7 Dec size call).
@@ -519,18 +547,19 @@ desktop board) unless a row names another.
   green: §1's F93 row.
 
 ### From F92 (the Drops tab, Version B, 8 Dec 2026, `docs/tasks/F92/report.md`)
-- [ ] Q6 (quality): one shared `ShellAccount` for the shell's header and the Drops tab's own header (the bell, its badge,
+- [x] Q6 (quality): one shared `ShellAccount` for the shell's header and the Drops tab's own header (the bell, its badge,
   the low-balance rule), so the two can't drift (`shell/app-shell.tsx`, `features/drops/drops-header.tsx`). → the next
-  task that touches the shell's header or the Drops header (the shell was outside F92's owns).
-- [ ] L3 (live-clock): a Drops unit test of a list read racing a `started` event (a `/drops` answer read before the event
+  task that touches the shell's header or the Drops header (the shell was outside F92's owns). **F94**
+  (`useAccountChrome()` in `shell/use-shell-data.ts`, plan D20).
+- [x] L3 (live-clock): a Drops unit test of a list read racing a `started` event (a `/drops` answer read before the event
   and landing after it; `drops-screen.test.tsx`). → the next task on `features/drops/**`; the same family as F66b's L3
-  below (a read in flight when a lifecycle message comes).
+  below (a read in flight when a lifecycle message comes). **F94** (`drops-screen.test.tsx`, proven red).
 - [ ] D6 (design-match): the photo placeholder's label shows under a card's bar or chip (only a drop with no image): hide
   or move it when something overlays the photo. → the next task on the Drops cards (`big-card.tsx`, `week-tile.tsx`).
 - [ ] D7 (design-match): a `drops-tonight` screenshot state in `e2e/drops.spec.ts` that shows a Tonight card's lower half.
   → with D6.
-- [ ] D2 (design-match): the am tile day chip leaves its "·" at a line end when it wraps: drop the separator on a wrap.
-  → with D6 (`week-tile.tsx`).
+- [x] D2 (design-match): the am tile day chip leaves its "·" at a line end when it wraps: drop the separator on a wrap.
+  → with D6 (`week-tile.tsx`). **F94** (a no-break space after the dot in `drops.dayChip`, plan D22).
 - [ ] L6 (live-clock, pre-existing on main before F92; **the PM's call**): a joined drop's `closed` reads `GET /me/drops`
   at once on the Drops tab (`apps/miniapp/src/lib/live.tsx` `markClosed` → `refetch(dropId, "closed")`), so every joined
   player of that drop reads at the same moment (see "From F75 and F75b", API calls at 10,000 players). Either mark it
@@ -576,8 +605,9 @@ desktop board) unless a row names another.
   phone's clock (CountdownBoxes' doc records it) or a placeholder. Then the task that next touches CountdownBoxes.
 - [ ] Q2 (performance; waits behind the owner's integration-first word of 30 Nov): the stage and the when card on
   `useNowSelect`, so only the clocks re-render on the 250 ms tick (StartBoxes' memo never skips).
-- [ ] Q8: `LazyPart` from `features/home/lazy-part` to `src/components` (`features/drop` imports it) → the next task on
-  Home's lazy blocks.
+- [ ] Q8: `LazyPart` from `features/home/lazy-part` to `src/components` (`features/drop` imports it). Half done by F94:
+  the boundary is `src/components/lazy-boundary.tsx` and `LazyPart` wraps it; `features/drop/detail-more-lazy.tsx` and
+  `detail-sheets-lazy.tsx` still import `../home/lazy-part` → [F95](F95/spec.md) (it owns `features/drop/**`).
 - [ ] Flaky in F90's final verifies (load average 16): `packages/live`'s client-lifetime 1013 backoff test, a 5 s
   timeout (3/3 alone). The flake-triager if it repeats (with F81's watch on the same test).
 - F90's smoke steps (detail, join) still haven't run: F90b ran only its own two steps (`--grep F90b`, green on DR-2BB19
@@ -617,8 +647,6 @@ desktop board) unless a row names another.
 ### From F86 (the hero's dots, merged b3045a61, 6 Dec 2026)
 - [ ] Q4: an e2e that checks the hero's placeholder height against the hero at 360 px (en), so "moves at most once"
   doesn't rest on two hand-synced files.
-- [x] Q5: a one-line comment at `guest-home.tsx`'s `mt-s-5` naming the hero's 2 px (or Home owns the 14 px). **F93**
-  (done in F93, `72a353ec`; review S3).
 - [ ] In the telebirr WebView, look for a tap-highlight flash on a tap on the hero; add
   `-webkit-tap-highlight-color: transparent` on the region if it shows.
 - F86's review fixes Q1–Q3 (`f5a0d8d5`) weren't re-reviewed (one pass), each proven red then green.
@@ -638,8 +666,6 @@ desktop board) unless a row names another.
   (one pass), each proven red then green.
 
 ### From F85 (the poster hero, merged e7c2be19, 6 Dec 2026)
-- [x] Remove `useItemsLine` and `ItemChips`' `onMint` from `apps/miniapp/src/features/home/kit-parts.tsx`: dead since F85
-  (outside its `owns`). Small; the next task that touches Home's kits takes it. **F93** (done in F93, `72a353ec`; review S3).
 - [ ] Watch `me-refetch.test.tsx` (F57's bell return read): it failed once in F85's full verify (2 `/me` reads for 1),
   3/3 alone. If it fails again, the flake-triager.
 - F85's review fixes (`87b164b4`) and the owner's "on this drop" line (`11413565`) weren't re-reviewed (one pass), each
@@ -693,7 +719,6 @@ The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/sp
 - [ ] Q5: F57's BLOCKER test waits a hard-coded 800 ms: derive it from `YOU_WAIT_MS`.
 - [ ] (security, from F56) SEC4: the release check's loopback pattern misses 127/8, 0.0.0.0, other spellings and a base not
   ending in `/v1` (nginx's predeploy only; `build:vercel` already refuses `http:`).
-- [x] → F71: C4, the 0.13.38 sync. C3: no change needed.
 
 ### From F66b (timers, flakes, the drop's lifetime, merged 27f3d5e0, 4 Dec 2026)
 - [ ] → F71: L3: a `GET /drops/{id}` in flight when a lifecycle message comes clears the stale mark with its older answer: re-mark
@@ -707,7 +732,6 @@ The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/sp
 - [ ] For the flake-triager: one heavy run at a time; the Docker stack costs ~2 cores idle; AC power for verifies.
 
 ### From F70 (small follow-ups, merged 0d272f85, 4 Dec 2026)
-- [x] → F70b: the owner, 4 Dec 2026: "Links only". Sign up's line under the checkbox is just Terms · Privacy (no new copy).
 - [ ] A `signup-consent-am` screen state, to see the consent-changed line's fit at 360 × 800.
 - [ ] (F70b D1) The legal line's two 48 px link targets overlap by ~5–10 px around the "·" (Welcome, log in, sign up):
   widen the gap or trim the padding toward the dot, in the next auth polish.
@@ -718,19 +742,9 @@ The 15 MINORs from F12h's findings table (file:line there). All → [F72](F72/sp
 
 ### From F61 (Terms and Privacy pages, 3 Dec 2026)
 - [ ] The contact blocks (Terms §15, Privacy §13) render as one line: mark line breaks in the final text.
-- [x] → F70: `FALLBACK_CONFIG`'s Terms/Privacy URLs (used only when `/config` can't be read) still point at the old `drop.et`
-  examples: point them at `/legal/terms` and `/legal/privacy`.
 - [ ] The Amharic Terms and Privacy, after the owner approves the English.
-- [x] → F70: Small fix: sign up (A4) accepts "DROP's Terms and Privacy" in the checkbox's plain-text label with no links (as the
-  V2AuthProfile board draws it). Show the existing linked `LegalLine` (log in's Terms · Privacy line) **under** the
-  checkbox, not inside the label (a tap on an in-label link can tick the box). No new copy. A person should be able to
-  read what they accept.
 
 ### From F63 (stay signed in, merged c6997621, 3 Dec 2026)
-- [x] → F70: C2: after a launch's 429, Try again should wait for `Retry-After`.
-- [x] → F70: Q7: one constant for the mock preset key.
-- [x] → F70: SEC3: `signIn` under the Web Lock too.
-- [x] → F70: D7: log out signs other open tabs out at once (today on their next request).
 - [ ] **D5 → the owner said "Yes, allow it" (3 Dec 2026) to drop-backend's 30 s refresh grace** (the previous token
   accepted within 30 s of its rotation while its successor is unused; a fresh pair). When drop-backend ships it: our
   client retries once with the same old token within 30 s on a lost answer, signs out on 401, keeps the last answer.

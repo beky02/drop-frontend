@@ -1,7 +1,7 @@
 ---
 id: F94
 title: "All drops on desktop (the owner, 8 Dec 2026): sidebar + main column at 1024 px and wider, and the signed-in desktop top bar"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F93] # merged 335942df
 frames: ["Desktop · All drops · guest", "Desktop · All drops"]
@@ -18,6 +18,13 @@ owns:
   - "packages/i18n/src/messages/common/**: only the signed-in top bar's labels, if missing"
   - e2e/drops.spec.ts
   - e2e/desktop*.spec.ts
+  # Added at the plan gate (the lead's spec fix 1, plan D2/D19/D21): F93's desktop files the shell's chrome takes over.
+  - apps/miniapp/src/features/home/desktop/** # the bar and the footer move into the shell's chunk
+  - apps/miniapp/src/features/home/use-desktop* # moved to shell/
+  - apps/miniapp/src/features/home/home-screen.tsx # useDesktop's import
+  - apps/miniapp/src/features/home/lazy-part.tsx # over the shared lazy boundary
+  - apps/miniapp/src/components/lazy-boundary* # the one lazy boundary (backlog F93 Q2 + F90 Q8)
+  - e2e/drops-week.ts # F92's week setup, shared by the phone and desktop specs
 ---
 # F94 — All drops on desktop
 

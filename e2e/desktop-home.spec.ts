@@ -91,9 +91,9 @@ async function openHome(
     });
   }
   await held.release();
-  await expect(
-    page.getByRole("link", { name: MESSAGES[locale].home.signIn, exact: true }),
-  ).toBeVisible();
+  // The shell bar's Sign in is a button (it opens the sheet, F94); the phone header's at 768 a link.
+  const signIn = { name: MESSAGES[locale].home.signIn, exact: true };
+  await expect(page.getByRole("button", signIn).or(page.getByRole("link", signIn))).toBeVisible();
   await settleImages(page);
 }
 
@@ -116,7 +116,8 @@ async function settleImages(page: Page) {
   );
 }
 
-const topBar = (page: Page) => page.locator("[data-desktop-home] header");
+// The shell's desktop top bar (F94 plan D1: the guest Home's since F93, every desktop page's now).
+const topBar = (page: Page) => page.locator("header[data-desktop-bar]");
 const hero = (page: Page, locale: Locale) =>
   page.getByRole("region", { name: MESSAGES[locale].home.hero.carL });
 const signUpFree = (page: Page, locale: Locale) =>
@@ -329,7 +330,7 @@ for (const locale of LOCALES) {
         .evaluate((el) => el.scrollIntoView({ block: "center" }));
       const scrolled = await page.evaluate(() => window.scrollY);
       expect(scrolled).toBeGreaterThan(500);
-      await topBar(page).getByRole("link", { name: copy.home.signIn, exact: true }).click();
+      await topBar(page).getByRole("button", { name: copy.home.signIn, exact: true }).click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL(/sheet=signin/);
@@ -395,7 +396,7 @@ for (const locale of LOCALES) {
       // Buttons darken: the hero's Sign up free, a card's soft Join, the top bar's Sign in (its pill).
       const fill = (target: Locator) =>
         target.evaluate((el) => getComputedStyle(el).backgroundColor);
-      const signIn = topBar(page).getByRole("link", { name: copy.home.signIn, exact: true });
+      const signIn = topBar(page).getByRole("button", { name: copy.home.signIn, exact: true });
       const buttons: [name: string, target: Locator, painted: Locator][] = [
         ["Sign up free", signUpFree(page, locale), signUpFree(page, locale)],
         [

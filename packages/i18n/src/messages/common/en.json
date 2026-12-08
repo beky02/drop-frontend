@@ -16,6 +16,8 @@
   "navDrops": "Drops",
   "navWinners": "Winners",
   "navMe": "Me",
+  "navMyDrops": "My drops",
+  "account": "Your account",
   "close": "Close",
   "clear": "Clear",
   "bell": "{count, plural, =0 {Notifications} other {Notifications, # new}}",

@@ -23,25 +23,23 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 8 Dec 2026, main `0444a4cf` (origin `50dd9507`). Contract **0.13.45** in local main; staging stays 0.13.44 until
-the owner's drop-backend redeploy (migration 0028). No admin ([F11](F11/spec.md)) work until the mini-app is finished.
+Updated 8 Dec 2026, main `49f63385` (origin `335942df`, F93 pushed; full smoke 46/46). Contract **0.13.45** in local
+main; staging stays 0.13.44 until the owner's drop-backend redeploy. No admin ([F11](F11/spec.md)) work until the
+mini-app is finished.
 
-- **In flight:** none. [F93](F93/spec.md), the desktop guest Home, merged 335942df; its review fixes (`0eb727a7`) weren't
-  re-reviewed.
-- **Pushed (8 Dec):** origin main is `335942df` on the owner's "Check and push": F93. The full smoke on 335942df passed
-  46/46; every route is under 300 kB (largest `/` 292.45).
-- **Next:** [F94](F94/spec.md), All drops on desktop with the signed-in top bar, then [F95](F95/spec.md), the desktop
-  drop page with the join pop-up (it needs F94's shell). Both are lane A, size L, from the owner's "Desktop · English"
-  page (8 Dec). drop-backend's PM: nothing new is needed.
-- **Then:** the next desktop page once its board comes (the owner, 8 Dec: desktop from now on), taking F93's desktop rows;
-  F82 — Telegram ([V3 plan](../v3/plan.md), no spec yet) after B35 and the bot; [F53](F53/spec.md) once its design comes.
-- **Alongside, own session:** none. No other task is ready; F92's and F93's MINORs fold into the next task on their files.
-- **Your asks:** a time for F12b; the next desktop board (which page); the One tap tile's copy (F93 D5, BACKLOG §2); the
-  go for B35 (→ F82); staging's 0.13.45 redeploy; a push of local main (F93; full smoke first); F90/F90b's copy asks (§2).
+- **In flight:** [F94](F94/spec.md) — finishing: final verify green, close-out done; the `F94: verified` commit, then it
+  merges itself into local main (not pushed).
+- **Next:** [F95](F95/spec.md) — the desktop drop and kit page with the join pop-up (L, ~3–4 h: 10 ACs, 4 boards + 3 join
+  states, 3 widths × en/am). Ready once F94 merges; the owner's desktop order, and the money path's join on desktop.
+- **Then:** the next desktop page once its board comes (the owner, 8 Dec: desktop from now on), taking F93's Home rows or
+  F94's Drops rows by file; F82 — Telegram ([V3 plan](../v3/plan.md)) after B35 and the bot; [F53](F53/spec.md) on its design.
+- **Alongside, own session:** none. The only other ready task, [F12b](F12b/spec.md), needs your devices and a time.
+- **Your asks:** F95's money copy (BACKLOG §2, F90/F90b: How to win on a flat ladder, the balance line, "N players" under
+  launch mode); the next desktop board; the One tap tile (F93 D5); a time for F12b; the go for B35; staging's 0.13.45.
 - **Waiting on others:** B35 (the owner's go) and the owner's Telegram bot → F82; the owner's winner design → F53; Ethio
   Telecom's telebirr bridge names → F12b part B; request 014 → F04g; 015 → F06i.
-- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90's MAJOR fixes and F90b's to
-  F93's fixes included), the native Amharic review, the real support link, the gap hunt's asks; a green full smoke.
+- **Before real users:** the combined re-review of BACKLOG §1 (open since F12i's fix; F90 through F94's fixes), the native
+  Amharic review, the real support link, the gap hunt's asks; a green full smoke on main before the push.
 - **Deferred:** [F04g](F04g/spec.md) phase 2 top-ups (the unrouted V1 Detail goes with it); [F06i](F06i/spec.md) with
   safer play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) until the mini-app is finished (the owner, 29 Nov 2026).
 
@@ -524,7 +522,7 @@ Owner's notes:
 | [F91](F91/spec.md) | The two red e2e tests: the smoke's Home step on a hidden match, and live-joined-toast's flake (from F90b; unblocks the full smoke before a push) (lane A) | — | F90b | done |
 | [F92](F92/spec.md) | The All drops page, Version B (the owner, 7 Dec): big cards for live and today, photo tiles for later, on 0.13.45 (no bell on unjoined drops, no guest clock, trust line only when true) (lane A) | Final · Version B | — | done |
 | [F93](F93/spec.md) | Home on desktop, guest, 1024 px and wider (the owner, 8 Dec: "from now on we going to work on the desktop version"); phone layout centred at 480 px from 600 px (lane A) | Final · Home on desktop (guest, 1440 px) | F92 | done |
-| [F94](F94/spec.md) | All drops on desktop (the owner, 8 Dec): sidebar + main column at 1024 px and wider, and the signed-in desktop top bar (lane A) | Desktop · All drops (guest, signed in) | F93 | todo |
+| [F94](F94/spec.md) | All drops on desktop (the owner, 8 Dec): sidebar + main column at 1024 px and wider, and the signed-in desktop top bar (lane A) | Desktop · All drops (guest, signed in) | F93 | done |
 | [F95](F95/spec.md) | The drop and business-kit page on desktop (the owner, 8 Dec): content left, sticky decision panel, the join pop-up (lane A) | Desktop · Drop detail (guest, upcoming, kit, live) + Join | F94 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |

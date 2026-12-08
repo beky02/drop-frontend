@@ -1,0 +1,238 @@
+/*
+ * The desktop chrome (F93's top bar and footer, the shell's since F94 plan D1): only in the chrome's lazy chunk, so the
+ * stylesheet every route loads gets none of it (the 300 kB gate). Colours, radii and shadows are the tokens
+ * (tokens.css); sizes the boards'.
+ */
+
+/* At most 1,200 px, centred; from 1024 to 1279 px, 48 px each side and narrower (the handover's grid, as the pages'). */
+.wrap {
+  width: calc(100% - 96px);
+  max-width: 1200px;
+  margin-inline: auto;
+}
+@media (width >= 80rem) {
+  .wrap {
+    width: 1200px;
+  }
+}
+
+/* ——— Top bar: 76 px, sticky; white with the hairline once the page has scrolled (F93 D17) ——— */
+
+/* With no positioned ancestor, the page's top: the mark the bar watches to know the page has scrolled. */
+.sentinel {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  pointer-events: none;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 76px;
+  background: transparent;
+  transition:
+    background-color var(--m-fast) var(--m-ease),
+    box-shadow var(--m-fast) var(--m-ease);
+}
+/* Every desktop page but the guest Home keeps the hairline at the top (plan D6: the Drops board). */
+.topbar[data-lined] {
+  background: var(--c-paper);
+  box-shadow: inset 0 -1px 0 var(--c-line);
+}
+.topbar[data-scrolled] {
+  background: var(--c-white);
+  box-shadow: inset 0 -1px 0 var(--c-line);
+}
+
+.topbarInner {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  height: 100%;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A 48 px target (rule 10) around the board's 40 px pill (F93 D11). */
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  border-radius: 20px;
+  text-decoration: none;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-text-3);
+  white-space: nowrap;
+  transition: background-color var(--m-fast) var(--m-ease);
+}
+.navLink:hover .pill {
+  background: color-mix(in srgb, var(--c-white) 70%, transparent);
+  color: var(--c-text);
+}
+.navLink[aria-current="page"] .pill {
+  background: var(--c-white);
+  color: var(--c-text);
+  box-shadow: var(--ring-1);
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--c-red);
+}
+
+.right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.langButton,
+.signIn,
+.bell,
+.me {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 24px;
+  color: var(--c-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 18px;
+  background: var(--c-white);
+  box-shadow: var(--ring-1);
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.langButton:hover .lang {
+  box-shadow: inset 0 0 0 1px var(--c-line-strong);
+}
+.signInPill {
+  display: inline-flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 21px;
+  background: var(--c-indigo);
+  color: var(--c-white);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.signIn:hover .signInPill {
+  background: var(--c-indigo-2);
+}
+
+/* Signed in: the 42 px bell with its unread dot, inside a 48 px target. */
+.bell {
+  min-width: 48px;
+  margin-inline: -3px;
+}
+.bellCircle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 21px;
+  background: var(--c-white);
+  box-shadow: var(--ring-1);
+  color: var(--c-indigo);
+}
+.bell:hover .bellCircle,
+.me:hover .mePill {
+  box-shadow: inset 0 0 0 1px var(--c-line-strong);
+}
+.unread {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--c-red);
+  box-shadow: 0 0 0 2px var(--c-white);
+}
+.mePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px 0 5px;
+  border-radius: 21px;
+  background: var(--c-white);
+  box-shadow: var(--ring-1);
+}
+.meIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--c-paper);
+  color: var(--c-text-3);
+}
+.nick {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ——— The footer band (F93) ——— */
+
+.footer {
+  margin-top: 64px;
+  padding: 28px 0 40px;
+  box-shadow: inset 0 1px 0 var(--c-line);
+}
+.footer footer {
+  margin-top: 0;
+  padding-bottom: 0;
+}
+/* The board's links: even gaps, a 24 px row, each still a 48 px target ("Help" is 47.4 px with its padding: the
+   48 px floor centres it 0.3 px wider). */
+.footer footer > ul {
+  gap: 0;
+}
+.footer footer a {
+  min-width: var(--tap-min);
+  padding-inline: 8px;
+  margin-block: -12px;
+}
+.footer a:hover {
+  text-decoration: underline;
+}

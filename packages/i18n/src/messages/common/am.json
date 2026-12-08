@@ -16,6 +16,8 @@
   "navDrops": "ጨረታዎች",
   "navWinners": "አሸናፊዎች",
   "navMe": "እኔ",
+  "navMyDrops": "የእኔ ጨረታዎች",
+  "account": "መለያዎ",
   "close": "ዝጋ",
   "clear": "አጥፋ",
   "bell": "{count, plural, =0 {ማሳወቂያዎች} other {ማሳወቂያዎች፣ # አዲስ}}",
