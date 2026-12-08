@@ -1,7 +1,7 @@
 ---
 id: F95
 title: "The drop and business-kit page on desktop (the owner, 8 Dec 2026): content left, sticky decision panel right, and the join pop-up"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F94] # the signed-in desktop top bar and the shell's desktop-page list
 frames: ["Desktop · Drop detail · guest", "Desktop · Drop detail · upcoming", "Desktop · Business kit detail", "Desktop · Drop detail · live (you're in)", "Desktop · Join · confirm / top up first / you're in"]

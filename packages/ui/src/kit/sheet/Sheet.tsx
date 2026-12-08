@@ -40,7 +40,7 @@ type SheetProps = {
 /** `modal` from 1024 px: the dialog centred (F93's `MODAL`), the panel rounded all round and fading up (`MODAL_PANEL`). */
 const MODAL = "lg:top-0 lg:my-auto lg:h-fit lg:max-w-[480px]";
 const MODAL_PANEL =
-  "lg:rounded-sheet lg:pb-s-8 lg:motion-safe:transition-[translate,opacity] lg:motion-safe:starting:translate-y-2 lg:motion-safe:starting:opacity-0";
+  "lg:rounded-sheet lg:pb-s-8 lg:duration-base lg:motion-safe:transition-[translate,opacity] lg:motion-safe:starting:translate-y-2 lg:motion-safe:starting:opacity-0";
 
 /** What a Tab can land on (disabled controls and `tabindex="-1"` can't). */
 const TABBABLE =
