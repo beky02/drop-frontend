@@ -1,7 +1,7 @@
 ---
 id: F96
 title: "Pin e2e/back.spec.ts's clock at noon Addis: three F58 tests fail after ~19:30 Addis (F95's final verify)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # done directly on main by the PM, 8 Dec 2026 (red 3 → green 66/66 at 19:54 Addis); todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [] # the flake is on main; F95 doesn't touch the file
 frames: []

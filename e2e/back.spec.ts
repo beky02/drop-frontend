@@ -1,4 +1,5 @@
 import { bridgeIs } from "./auth";
+import { addisNoon } from "./clock";
 import { codeOf } from "./codes";
 import type { Page, TestInfo } from "@playwright/test";
 import type {} from "../apps/miniapp/src/lib/mocks";
@@ -268,6 +269,9 @@ test("signed out, a link to the room, sign in: one Back goes to the room's fallb
 // stays on Detail; Back again leaves Detail. Every way in ends as Detail without the sheet, then the sheet on top.
 test.describe("phone Back closes Detail's sheets (F58)", () => {
   test.beforeEach(async ({ page, request }, testInfo) => {
+    // Noon Addis (F96): the mock TV drop starts "tonight", so after ~19:30 it fell past midnight and phone /drops/ had
+    // no Join card. Time still runs from there.
+    await page.clock.install({ time: addisNoon() });
     await start(page, request, testInfo);
   });
 
@@ -412,6 +416,7 @@ for (const [how, goBack] of [
 // F58 review Q6/S5: the ways in that rest on Next's own history handling.
 test.describe("phone Back and a sheet: a link opened first, a reload (F58)", () => {
   test.beforeEach(async ({ page, request }, testInfo) => {
+    await page.clock.install({ time: addisNoon() }); // noon Addis, as above (F96)
     await start(page, request, testInfo);
   });
 

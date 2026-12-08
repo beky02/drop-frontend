@@ -3,6 +3,7 @@ import type {} from "../packages/api/src/mocks/browser";
 import { createSample } from "../packages/api/src/mocks/areas/sample";
 import { cancelledDropLedger } from "../packages/api/src/mocks/areas/wallet/fixtures";
 import { checkScreen } from "./check-screen";
+import { addisNoon } from "./clock";
 import { screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
@@ -87,9 +88,8 @@ async function reachWallet(page: Page, locale: Locale, state: WalletState) {
   );
 }
 
-/** Noon today in Addis (UTC+3, no daylight saving): the hour H2's folds are shown at. */
-const ADDIS_NOON = () =>
-  new Date(`${new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10)}T09:00:00Z`);
+/** Noon today in Addis: the hour H2's folds are shown at (shared with back.spec.ts since F96). */
+const ADDIS_NOON = addisNoon;
 
 async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
   const copy = MESSAGES[locale];
