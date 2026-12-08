@@ -11,7 +11,8 @@ import { holdRequests } from "./welcome";
 // and the phone layout in the 480 px column at 768, in en and am, every state ending in checkScreen() at its width. AC3
 // (the Sign up block never moves), AC4 (the sticky top bar, its background on scroll, the Drops dot), AC5 (the sign-in
 // modal from 1024 px, the sheet below), AC6 (hover and the pointer), AC7 (no clock, no bell, one mint button). The mock
-// build's data, with two kits added; the states from the mock's db and scenarios.
+// build's data, with a third upcoming drop and two kits added; the states from the mock's db and scenarios. The hero's
+// timing and pauses run on fake timers in desktop-hero.test.tsx, not here.
 
 type Screen = { width: number; height: number };
 const WIDE: Screen = { width: 1440, height: 900 };
@@ -356,7 +357,7 @@ for (const locale of LOCALES) {
       expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
     });
 
-    test(`AC6: cards lift and links underline on hover; everything clickable has the pointer (${locale})`, async ({
+    test(`AC6: cards lift, links underline and buttons darken on hover; everything clickable has the pointer (${locale})`, async ({
       page,
     }) => {
       await openHome(page, locale);
@@ -391,6 +392,26 @@ for (const locale of LOCALES) {
       await expect
         .poll(() => seeAll.evaluate((el) => getComputedStyle(el).textDecorationLine))
         .toBe("underline");
+      // Buttons darken: the hero's Sign up free, a card's soft Join, the top bar's Sign in (its pill).
+      const fill = (target: Locator) =>
+        target.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const signIn = topBar(page).getByRole("link", { name: copy.home.signIn, exact: true });
+      const buttons: [name: string, target: Locator, painted: Locator][] = [
+        ["Sign up free", signUpFree(page, locale), signUpFree(page, locale)],
+        [
+          "a card's Join",
+          page.locator("main section article[data-card] a.bg-mint-soft").first(),
+          page.locator("main section article[data-card] a.bg-mint-soft").first(),
+        ],
+        ["Sign in", signIn, signIn.locator("span").first()],
+      ];
+      for (const [name, target, painted] of buttons) {
+        await target.scrollIntoViewIfNeeded();
+        await page.mouse.move(2, 2);
+        const before = await fill(painted);
+        await target.hover();
+        await expect.poll(() => fill(painted), { message: `${name} on hover` }).not.toBe(before);
+      }
     });
 
     test(`AC7: no clock and no bell for a guest; Sign up free is the one mint button in view (${locale})`, async ({
@@ -479,24 +500,3 @@ for (const locale of LOCALES) {
     });
   });
 }
-
-test.describe("AC3 at 1440: the hero pauses on hover and moves on its own otherwise (F93)", () => {
-  test.use({ ...desktopAt(WIDE), ...screenUse("en") });
-
-  test("6 s a slide with the mouse away; none while it rests on the hero", async ({ page }) => {
-    await openHome(page, "en");
-    const region = hero(page, "en");
-    const shown = () =>
-      region
-        .locator("[data-hero-track] > [data-slide]:not([aria-hidden])")
-        .first()
-        .getAttribute("data-slide");
-    await page.mouse.move(2, WIDE.height - 2);
-    expect(await shown()).toBe("poster");
-    await expect.poll(shown, { timeout: 8_000 }).toBe("live");
-    await pauseHero(page, "en");
-    const at = await shown();
-    await page.waitForTimeout(7_000);
-    expect(await shown()).toBe(at);
-  });
-});

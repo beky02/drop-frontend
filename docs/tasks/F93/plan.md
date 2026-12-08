@@ -191,6 +191,7 @@ i18n: no new keys. They come from `home` (`liveUp`, `allDrops`, `kits.*`, `winne
 - `apps/miniapp/src/features/home/vote/vote-section.tsx`: `flush`.
 - `apps/miniapp/src/features/home/kits-row.tsx`: `SubLine` exported.
 - `apps/miniapp/src/features/home/drop-list.tsx`: `countedToo` exported.
+- `apps/miniapp/src/features/home/winners-strip.tsx`: `FirstWinners` exported with a `className`, for D9's "nobody yet" cell (review S5).
 - `apps/miniapp/src/features/home/kit-parts.tsx`: the dead `useItemsLine` and `onMint` removed (backlog, From F85).
 - `apps/miniapp/src/features/home/guest-home.tsx`: the one-line `mt-s-5` comment (backlog, From F86 Q5).
 - `e2e/check-screen.ts`: the `screen` and `fullPage` options (D8); the cut-off check scales a box's client size by its on-screen scale (the hero's stage at 1.65× read as cut off: its rect is scaled, its `clientWidth` isn't).
@@ -205,7 +206,7 @@ i18n: no new keys. They come from `home` (`liveUp`, `allDrops`, `kits.*`, `winne
 | 2 | `desktop-home.spec.ts` "768: the phone layout in the 480 px column" | at 768 the header, main and BottomNav lie within x 144–624; no top bar. |
 | 2 | `e2e/home.spec.ts`, `home-hero.spec.ts`, `home-vote.spec.ts`, `home-signed-in.spec.ts` (untouched) | the 360 screens still pass. |
 | 2 | `app-shell.test.tsx` "the 480 px column from 600 px; none on the guest desktop Home" | the classes per route and session. |
-| 3 | `desktop-hero.test.tsx` "6 s a slide, looping", "dots 8/22", "pauses on hover / focus / off screen / sheet", "← → when focused", "reduced motion: slide 1, no autoplay" | fake timers, as `hero.test.tsx`. |
+| 3 | `desktop-hero.test.tsx` "the phone's 6 s a slide…; the board's dots, 8 px and the shown one 22", "a mouse over it, keyboard focus or the sign-in modal pause it; ← → move it while focused", "off screen or a hidden page pause it; each restarts it 3 s after", "reduced motion: slide 1, no autoplay, no copy…"; `desktop-home.test.tsx` "resized across 1024 px and back…" | fake timers, as `hero.test.tsx`; the observer and `visibilityState` driven (review S2/L1); the window flipped across 1024 px while mounted (review L2). |
 | 3 | `desktop-hero.test.tsx` "the Sign up block is outside the track"; e2e "Sign up free never moves" | its box is the same on every slide at 1440 (en, am). |
 | 4 | `top-bar.test.tsx` "the dot only while the cached live list has a live drop"; "data-scrolled once the sentinel leaves" | `useLiveDropKnown` cache states; a mocked IntersectionObserver. |
 | 4 | e2e "the top bar sticks and gains its background on scroll" | after a scroll the bar's top is 0, its background white and its hairline drawn; at rest transparent. |

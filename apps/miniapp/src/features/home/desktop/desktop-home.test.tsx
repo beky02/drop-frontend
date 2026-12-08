@@ -42,6 +42,8 @@ vi.mock("next/link", () => ({
 
 let fake: FakeLive;
 let wide = true;
+// The media queries' change listeners, to resize the window across 1024 px.
+const listeners = new Set<() => void>();
 const native = window.matchMedia;
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -49,12 +51,15 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 27, 9, 0, 0));
   wide = true;
+  listeners.clear();
   // The window's width as the desktop query asks it; everything else (reduced motion) doesn't match.
   window.matchMedia = ((media: string) => ({
-    matches: media === DESKTOP_QUERY && wide,
+    get matches() {
+      return media === DESKTOP_QUERY && wide;
+    },
     media,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
   })) as unknown as typeof window.matchMedia;
   fake = createFakeLive();
   const story = liveStory({ dropId: FIXTURE_IDS.galaxy, startedAtMs: fake.serverNow() - 2200_000 });
@@ -159,6 +164,30 @@ describe("the desktop Home: when (F93 AC1)", () => {
     await openHome();
     expect(page()).toBeNull();
     expect(screen.getByRole("region", { name: /Live & coming up/ })).toBeInTheDocument();
+  });
+
+  it("resized across 1024 px and back: the pages swap, one hero at a time, no timer left behind", async () => {
+    await openHome();
+    const tracks = () => document.querySelectorAll("[data-hero-track]");
+    expect(page()).not.toBeNull();
+    expect(tracks()).toHaveLength(1);
+    const resize = async (to: boolean) => {
+      wide = to;
+      act(() => listeners.forEach((listener) => listener()));
+      await run(200);
+    };
+    await resize(false);
+    expect(page()).toBeNull();
+    expect(tracks()).toHaveLength(1);
+    await resize(true);
+    expect(page()).not.toBeNull();
+    expect(tracks()).toHaveLength(1);
+    // A second round trip adds no timer: the unmounted hero stopped its own.
+    const timers = vi.getTimerCount();
+    await resize(false);
+    await resize(true);
+    expect(tracks()).toHaveLength(1);
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(timers);
   });
 
   it("signed in, however wide: the phone Home (signed-in pages have no desktop design yet)", async () => {

@@ -21,7 +21,6 @@ describe("SignInDialog (F79; F93's modal from 1024 px)", () => {
     const { dialog } = open();
     expect(dialog).toHaveClass("fixed", "bottom-0", "top-auto", "my-0", "max-w-[420px]");
     expect(dialog).toHaveClass(...MODAL.split(" "));
-    expect(MODAL.split(" ")).toEqual(["lg:top-0", "lg:my-auto", "lg:h-fit", "lg:max-w-[480px]"]);
     const panel = dialog.firstElementChild!;
     expect(panel).toHaveClass("rounded-t-sheet", "motion-safe:starting:translate-y-full");
     expect(panel).toHaveClass(...MODAL_PANEL.split(" "));

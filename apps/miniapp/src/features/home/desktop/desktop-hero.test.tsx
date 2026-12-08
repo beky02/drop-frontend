@@ -33,6 +33,9 @@ vi.mock("next/link", () => ({
 }));
 
 let reducedMotion = false;
+// The region's IntersectionObserver, to say it left the screen; the page's visibility.
+let seen: ((entries: Partial<IntersectionObserverEntry>[]) => void) | null = null;
+let pageState: DocumentVisibilityState = "visible";
 beforeAll(() => {
   window.matchMedia = ((media: string) => ({
     get matches() {
@@ -43,14 +46,20 @@ beforeAll(() => {
     removeEventListener: () => {},
   })) as unknown as typeof window.matchMedia;
   window.IntersectionObserver = class {
+    constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+      seen = callback;
+    }
     observe() {}
     disconnect() {}
   } as unknown as typeof IntersectionObserver;
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => pageState });
 });
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
   reducedMotion = false;
   search = "";
+  seen = null;
+  pageState = "visible";
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -170,6 +179,29 @@ describe("the desktop hero's motion (F93 AC3)", () => {
     search = "sheet=signin&step=start&reason=general";
     view.rerender();
     advance(30_000);
+    expect(position()).toBe(2);
+    // The modal closed: on 3 s later.
+    search = "";
+    view.rerender();
+    advance(RESTART_MS);
+    expect(position()).toBe(3);
+  });
+
+  it("off screen or a hidden page pause it; each restarts it 3 s after", () => {
+    mount(posters(3));
+    act(() => seen!([{ isIntersecting: false }]));
+    advance(30_000);
+    expect(position()).toBe(0);
+    act(() => seen!([{ isIntersecting: true }]));
+    advance(RESTART_MS);
+    expect(position()).toBe(1);
+    pageState = "hidden";
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    advance(30_000);
+    expect(position()).toBe(1);
+    pageState = "visible";
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    advance(RESTART_MS);
     expect(position()).toBe(2);
   });
 
