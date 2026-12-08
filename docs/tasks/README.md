@@ -33,7 +33,8 @@ is finished.
   with `wallet.spec.ts`).
 - **Pushed (8 Dec):** origin main is `c13d023f` on the owner's "Check and push": F94, F95 and F96. The full smoke on
   c13d023f passed 46/46; every route is under 300 kB (largest `/drops` 294.58).
-- **Next:** the next desktop board, when the owner names it.
+- **Next:** [F97](F97/spec.md), the signed-in Home on desktop (the owner, 8 Dec: "Signed-in Home"), lane A, M–L. Nothing new
+  from drop-backend.
 - **Then:** the next desktop page once its board comes (live room, waiting room, result: F95's "later boards"), taking
   F95 D9 and F94 L4 (shell's desktop chrome) by file; F82 — Telegram ([V3 plan](../v3/plan.md)) after B35; [F53](F53/spec.md).
 - **Alongside, own session:** none. F96 touches one e2e file only; the other ready task, [F12b](F12b/spec.md), needs your
@@ -529,6 +530,7 @@ Owner's notes:
 | [F94](F94/spec.md) | All drops on desktop (the owner, 8 Dec): sidebar + main column at 1024 px and wider, and the signed-in desktop top bar (lane A) | Desktop · All drops (guest, signed in) | F93 | done |
 | [F95](F95/spec.md) | The drop and business-kit page on desktop (the owner, 8 Dec): content left, sticky decision panel, the join pop-up (lane A) | Desktop · Drop detail (guest, upcoming, kit, live) + Join | F94 | done |
 | [F96](F96/spec.md) | Pin `e2e/back.spec.ts`'s clock at noon Addis: three F58 tests fail after ~19:30 Addis (F95's final verify; F42's `wallet.spec` fix) (lane A, light) | — | — | done (on main by the PM, 8 Dec 2026) |
+| [F97](F97/spec.md) | The signed-in Home on desktop (the owner, 8 Dec: "Signed-in Home"): greeting, Next up, Starting soon, kits + vote, winners at 1024 px and wider (lane A) | Desktop · Home · Next up: outbid | F95 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
