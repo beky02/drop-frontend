@@ -41,6 +41,17 @@ vi.mock("next/link", () => ({
   },
 }));
 
+/** What each drop's last `useFollowedDrop` call asked: whether to follow it (a pass-through spy, F93 L4). */
+const follows = vi.hoisted(() => new Map<string, boolean>());
+vi.mock("../../drops/live-clock", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../drops/live-clock")>();
+  const useFollowedDrop: typeof real.useFollowedDrop = (dropId, options) => {
+    follows.set(dropId, options?.follow ?? true);
+    return real.useFollowedDrop(dropId, options);
+  };
+  return { ...real, useFollowedDrop };
+});
+
 let fake: FakeLive;
 let wide = true;
 // The media queries' change listeners, to resize the window across 1024 px.
@@ -197,9 +208,10 @@ describe("the desktop Home: when (F93 AC1)", () => {
     expect(vi.getTimerCount()).toBeLessThanOrEqual(timers);
   });
 
-  it("signed in, however wide: the phone Home (signed-in pages have no desktop design yet)", async () => {
+  it("signed in, however wide: never the guest's page (the signed-in one is F97's, desktop-signed-in.test.tsx)", async () => {
     await openHome(undefined, {} as typeof asGuest);
-    expect(page()).toBeNull();
+    expect(document.querySelector('[data-desktop-home=""]')).toBeNull();
+    expect(screen.queryByRole("region", { name: /Live & coming up/ })).toBeNull();
   });
 });
 
@@ -293,6 +305,15 @@ describe("the desktop Home's sections (F93 AC1, AC7, plan D9)", () => {
     expect(strong.map((el) => el.textContent?.trim())).toEqual(["Sign up free", "Sign up free"]);
     expect(screen.queryByText("Live clock")).toBeNull();
     expect(screen.queryByRole("link", { name: /^Notifications/ })).toBeNull();
+  });
+
+  it("a guest's live card follows nothing: no live slot for the clock it never shows (F93 L4, taken by F97)", async () => {
+    follows.clear();
+    await openHome();
+    expect(document.querySelector('article[data-card="live"]')).not.toBeNull();
+    // The card asks for no slot at all (`follow: false`, as F92's Drops card), so it takes none of the screen's ten.
+    expect(follows.get(FIXTURE_IDS.galaxy)).toBe(false);
+    expect(fake.received.filter((message) => message.type === "sub")).toEqual([]);
   });
 });
 

@@ -114,8 +114,16 @@ export function StartCounter({ startAt }: { startAt: string }) {
   return <CounterBoxes remainingMs={now === null ? null : startRemaining(startAt, now, offset)} />;
 }
 
-/** The card's one action (drop-card-action.ts), worded for Home; a guest's Join goes to sign-in and back (D13). */
-export function useAction(drop: Drop, guest: boolean): CardButton | null {
+/**
+ * The card's one action (drop-card-action.ts), worded for Home; a guest's Join goes to sign-in and back (D13). `soft`:
+ * the desktop Home's cards, whose page has one strong button, Next up's (F97 plan D6): a strong button drawn soft.
+ */
+export function useAction(drop: Drop, guest: boolean, soft = false): CardButton | null {
+  const action = useActionOf(drop, guest);
+  return soft && action?.variant === "strong" ? { ...action, variant: "soft" } : action;
+}
+
+function useActionOf(drop: Drop, guest: boolean): CardButton | null {
   const card = useT("dropCard");
   const home = useT("home");
   const etb = useFormatEtb();
@@ -159,7 +167,7 @@ function UpcomingCard({
   guest,
   priority,
 }: Omit<CardProps, "listSettled"> & { priority: boolean }) {
-  const action = useAction(drop, guest);
+  const action = useAction(drop, guest, size === "desktop");
   const when = useWhen(drop);
   const joined = drop.isRegistered === true;
   const shows = useShowsCount();
@@ -287,11 +295,14 @@ function LiveCard({
   const card = useT("dropCard");
   const when = useWhen(drop);
   const shows = useShowsCount();
+  // A guest's card shows no clock (D9), so it follows nothing: no slot and no `sub` (F93 L4, as F92's Drops card). It
+  // still reads the shared ticker through `useCardClock`; no timer of its own (review L4).
   const { ref, clock, ended, running, resultComing, actionDrop, count } = useLiveCard(
     drop,
     listSettled,
+    { follow: !guest },
   );
-  const action = useAction(actionDrop, guest);
+  const action = useAction(actionDrop, guest, size === "desktop");
   if (ended) return null;
   const state = !running
     ? "starting"

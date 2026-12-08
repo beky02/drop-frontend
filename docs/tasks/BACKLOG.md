@@ -129,10 +129,17 @@ again. **Re-reviewed (4 Dec 2026): F12h**, F12g's own row and every row from F55
 | F90b | `b4a5cdf6` (the `verifying` commit; the smoke's kit step `f5d954eb` was still uncommitted then, assumed read with it) | all six PASS: spec-verifier, quality-reviewer, design-match, contract-keeper, security-reviewer, money-reviewer (narrow: the kit rows' santim); MINORs only | `78f3dfb3` on `task/F90b-rich-prize-content` (merging into local main 7 Dec 2026): 9 MINOR fixes (Q1 the `display` wiring's two tests, S3 a kit row's own picture on screen, C1 the e2e "Coming up next" kits, Q3 one https helper, Q4/M1 the fixture's sum labelled, M2 an Amharic row value, Q5 the smoke's status checks; S1 fixed before `f5d954eb`, S2 in the report), each proven red then green; **not re-reviewed**. Re-review: security on `features/drop/content.ts` (text as text, https-only pictures); money on the kit rows' `valueSantim` (as sent, never × qty) |
 | F91 | `979b943f` (the `verifying` commit) | spec-verifier PASS, quality-reviewer PASS; 4 MINORs (S1 the verify's evidence, S2/S3 docs, Q1 a comment), no BLOCKER or MAJOR | `fb668703` on `task/F91-two-red-tests` (merging into local main 7 Dec 2026): S2 README's In flight line, S3 the old assertion's line (`e2e/live-room.ts:283` on main) in plan and report, Q1 the kit fixtures' comment reworded in `e2e/home.spec.ts` and `e2e/home-hero.spec.ts`; S1 filled from the final verify (`30117061`). Docs and a comment only: nothing to prove red, **not re-reviewed**. Re-review: none needed in code; quality may glance at the toast test's `urls.slice(inRoom)` check (`e2e/live-room.ts`, reviewed once on `979b943f`) |
 | F92 | `707a6b61` (the report-draft commit, code as at `4938ee59`; assumed the one the panel read) | spec-verifier PASS, quality-reviewer FAIL (MAJOR Q1: nothing checked "Starting…" or the Today heading, and the e2e setup depended on the hour), money-reviewer FAIL (MAJOR M1: Just ended's green amount had no test); live-clock, design-match, contract-keeper PASS (MINORs) | `18f5af84` on `task/F92-drops-version-b` (merging into local main 8 Dec 2026): M1, Q1, C1 (a local `ENDED` word), Q2–Q5, Q7, L1, L2, M2, D8, S1, S3–S6. The behaviour fixes each proven red then green (report "Tests proven"); Q2's e2e clamp, Q3, L1, Q7 and the docs fixes have no red step listed; **not re-reviewed**. Re-review: money on Just ended's amount (`features/drops/just-ended.tsx`) and the trust rule (`week.ts`); live-clock on the heard map and `movesOn` (`heard-status.ts`, `week.ts`) and `lifecycleOnly` with `isRegistered` (`drops/live-clock.tsx`); quality on the e2e's hour clamps (`startingWeek`, `tonightAt` in `e2e/drops.spec.ts`) |
-| F93 | `fc2cf63f` (the report-draft commit; assumed the one the panel read: it saw neither main's merge `88f2023c` nor `0079b48a`) | spec-verifier MAJOR S1 (no test proved AC6's button hovers; quality Q5 too); quality, design-match, money, live-clock, perf-budget MINORs only; no BLOCKER | `0eb727a7` on `task/F93-home-desktop` (merging into local main 8 Dec 2026): S1 (the three buttons' hover e2e), S2/L1 (the desktop's off-screen and hidden-page pauses), L2 (a resize across 1024 px), Q1 (checkScreen's scale ratio, `e2e/check-screen.ts`, shared by every screen test), Q3, Q4, D1, D2, D4, S5; `0079b48a`: M1 (the desktop cards' exact Join prices) and the desktop stage's photo capped at its natural size (after the panel). Each behaviour fix proven red then green; **not re-reviewed** | quality on `e2e/check-screen.ts`'s scaled boxes and the hover e2e (`e2e/desktop-home.spec.ts`); live-clock on the desktop hero's pauses and `useDesktop` (`features/home/desktop/**`, `use-desktop.ts`); design on the heads' and footer's negative margins (`desktop.module.css`) |
+| F93 | `fc2cf63f` (the report-draft commit; assumed the one the panel read: it saw neither main's merge `88f2023c` nor `0079b48a`) | spec-verifier MAJOR S1 (no test proved AC6's button hovers; quality Q5 too); quality, design-match, money, live-clock, perf-budget MINORs only; no BLOCKER | `0eb727a7` on `task/F93-home-desktop` (merged `335942df`, 8 Dec 2026): S1 (the three buttons' hover e2e), S2/L1 (the desktop's off-screen and hidden-page pauses), L2 (a resize across 1024 px), Q1 (checkScreen's scale ratio, `e2e/check-screen.ts`, shared by every screen test), Q3, Q4, D1, D2, D4, S5; `0079b48a`: M1 (the desktop cards' exact Join prices) and the desktop stage's photo capped at its natural size (after the panel). Each behaviour fix proven red then green; **not re-reviewed** | quality on `e2e/check-screen.ts`'s scaled boxes and the hover e2e (`e2e/desktop-home.spec.ts`); live-clock on the desktop hero's pauses and `useDesktop` (`features/home/desktop/**`, `use-desktop.ts`); design on the heads' and footer's negative margins (`desktop.module.css`) |
 | F94 | `74ea7544` (the last code commit before the fixes; assumed the one the panel read: the report doesn't name it) | money-reviewer FAIL (MAJOR M1: Just ended's spent amount had no exact-string test), quality-reviewer FAIL (MAJOR Q1: the guest Home ignored the desktop failure flag, so a failed chunk left the 1440 px page in the 480 px column with no header); spec-verifier, design-match, live-clock-reviewer PASS (MINORs); no BLOCKER | `e24ca1c5` on `task/F94-desktop-drops` (merged `d515876b`, 8 Dec 2026): M1 (the two cards' exact names, and spaces between the link's flex items), Q1 (`useDesktopLayout()` for Home and Drops), L1 (the room's `you` only while live), D2, D4, D5, Q2–Q6, M2, S2, S4, S3 (e2e AC6 on `notjoined`); then the S3 locator fix in `F94: verified` (the signed-in Join is a link, not a button: `e2e/desktop-drops.spec.ts`, caught by the final verify). Each behaviour fix proven red then green; **not re-reviewed**. Re-review: money on Just ended's amount and the wallet pill (`features/drops/desktop/desktop-ended.tsx`, `shell/desktop/top-bar.tsx`); quality on the failure flag (`shell/use-desktop.ts`'s `useDesktopLayout`, `components/lazy-boundary.tsx`, `features/home/home-screen.tsx`); live-clock on Your drops' lines (`features/drops/desktop/your-drops.tsx`, `your-drop-line.ts`) |
-| F95 | `692ce98e` (the report-draft commit; assumed the one the panel read: the report doesn't name it) | live-clock-reviewer **BLOCKER L1** (last taps' ages by hand, not core-ts) and MAJOR L2 (the photo's live chip not dimmed on a silent socket); spec-verifier MAJORs S1 (AC6's tests couldn't fail), S2 (See all in every state); design-match MAJORs D1 (the share screenshot taken after Esc), D2 (a raw hex on the stage); quality-reviewer and money-reviewer MINORs only (money PASS); security-reviewer PASS, no findings | `4c063c8c` on `task/F95-desktop-drop-page` (not merged at this close; its final verify at `4c063c8c` red only by `e2e/back.spec.ts`'s time-of-day flake, [F96](F96/spec.md)): L1 (`agoParts` with the server offset), L2/L4, S1, S2, D1, D2, L3 (`use-held-clock.ts`: one hook for the phone's LobbyClock and the desktop), L5, D5, D7, D8, D10, Q4, Q5, Q7, Q8, S7, M1, M2, the am ago lines. L1, L2/L4, S2, D5, D8/Q7 proven red then green (report "Tests proven"); D1, D2, D7, D10, Q4, L3's move and the test-only fixes (S1, L5, Q5, Q8, S7, M1, M2) have no red step listed; **a BLOCKER fix not re-reviewed**. Re-review: live-clock on `features/drop/desktop/last-taps.ts` (L1) and `features/drop/use-held-clock.ts` (the phone's lobby clock now runs on it); money on the cost tiles, the cover line and the button's price (`features/drop/desktop/panel.tsx`, `panel-action.ts`; M3 untested) and the join pop-up's one key (`packages/ui/src/kit/sheet/Sheet.tsx` `modal`); design-match on the stage token and the 1024 px panel |
+| F95 | `692ce98e` (the report-draft commit; assumed the one the panel read: the report doesn't name it) | live-clock-reviewer **BLOCKER L1** (last taps' ages by hand, not core-ts) and MAJOR L2 (the photo's live chip not dimmed on a silent socket); spec-verifier MAJORs S1 (AC6's tests couldn't fail), S2 (See all in every state); design-match MAJORs D1 (the share screenshot taken after Esc), D2 (a raw hex on the stage); quality-reviewer and money-reviewer MINORs only (money PASS); security-reviewer PASS, no findings | `4c063c8c` on `task/F95-desktop-drop-page` (merged `c1e165d7`, 8 Dec 2026; its final verify's one red, `e2e/back.spec.ts`'s time-of-day flake, fixed by [F96](F96/spec.md)): L1 (`agoParts` with the server offset), L2/L4, S1, S2, D1, D2, L3 (`use-held-clock.ts`: one hook for the phone's LobbyClock and the desktop), L5, D5, D7, D8, D10, Q4, Q5, Q7, Q8, S7, M1, M2, the am ago lines. L1, L2/L4, S2, D5, D8/Q7 proven red then green (report "Tests proven"); D1, D2, D7, D10, Q4, L3's move and the test-only fixes (S1, L5, Q5, Q8, S7, M1, M2) have no red step listed; **a BLOCKER fix not re-reviewed**. Re-review: live-clock on `features/drop/desktop/last-taps.ts` (L1) and `features/drop/use-held-clock.ts` (the phone's lobby clock now runs on it); money on the cost tiles, the cover line and the button's price (`features/drop/desktop/panel.tsx`, `panel-action.ts`; M3 untested) and the join pop-up's one key (`packages/ui/src/kit/sheet/Sheet.tsx` `modal`); design-match on the stage token and the 1024 px panel |
+| F97 | `d80a0478` (the verifying commit; assumed the one the panel read: the report says the fixes came "after `d80a0478`") | design-match MAJOR D1 (Next up's clock red while outbid in HOT, against design-spec §2.5); spec-verifier, quality-reviewer, money-reviewer, live-clock-reviewer MINORs only; no BLOCKER | `43e2564c` on `task/F97-desktop-signed-in-home` (merging into local main 8 Dec 2026, not pushed): D1 (the digits red in FINAL/LAST only, `data-final`; the outbid title stays red), D3 (`.nuSide` gap 0), D2 tried (`.nuSide` 240 px under 75rem; Amharic Bid back still wraps at 1024: a §4 row), M1 (`DesktopPrize` keeps the space), Q5, Q6, Q7, Q8, S3 (the voted vote card's unit test), L4's comment. D1 (both ways), Q6, Q7, M1, S3 proven red then green (report "Tests proven"); D3's CSS and the Q5/Q8 removals have no red step; **not re-reviewed**. Re-review: design-match on Next up's clock colour and the side column at 1024 (`features/home/desktop/next-up-wide.tsx`, `desktop.module.css`); money on `DesktopPrize` (`features/home/kit-card.tsx`) and Bid back's price (`feeSantim`); quality on the in-place and room-numbers tests (`desktop-signed-in.test.tsx`) |
 ## 2. Waiting on someone outside this repo
+- [ ] **The owner, copy (F97, 8 Dec 2026): where the signed-in desktop board and the phone Home's words differ.** F97
+  kept the phone's keys (its spec: reuse the phone Home's copy; plan D12): the outbid title reads "Outbid by {handle}",
+  not the board's English "You were outbid by…", and the Amharic kits line and winners head are the phone's, not the
+  board's (`docs/tasks/F97/design/DkHome.dc.html`). The vote line's "drops next" is already the owner's 6 Dec word.
+  Keep the phone's, or take the board's (en and am; a tiny copy change, no task flow). Also seen: the poll's option
+  labels are English on the Amharic page (API data, with the gap hunt's "product specs in Amharic" row).
 - [ ] **The owner, copy (F93 review D5, 8 Dec 2026): the sign-up card's "One tap · telebirr or Telegram" tile**
   (`home` `f1`/`f1s`, built by F89) promises a sign-in phase 1 doesn't have: telebirr login is flagged off and Telegram
   waits for F82 (B35 and the bot). The owner asked for it on 7 Dec ("lets add it with one tap with telegram or telebirr",
@@ -491,6 +498,41 @@ blocker), F66 (QA fixes), F67 (flaky tests), F61 (Terms and Privacy; drafts in `
 - [ ] D3: the plain "Cancelled" chip is still green: should it be neutral? (the owner, copy and design).
 - [ ] The flaky `connection-screens.spec.ts:494` (reads the socket count once with no poll) → F66b item 8.
 
+### From F97 (the signed-in Home on desktop, 8 Dec 2026, `docs/tasks/F97/report.md`)
+MINORs left only (the one MAJOR, D1, fixed in `43e2564c`). Sizes are the lead's estimates, each row alone.
+- [ ] → [F98](F98/spec.md)'s plan gate (it owns `features/home/**` and `shell/**` for the loading states), else the next
+  task on Home's desktop:
+  - Q2 (quality) **S (~30 min)**: the greeting's 120 px hold stays forever after a failed `/me`; hold only while `/me`
+    is pending, with an MSW `/me` error in the unit test (`features/home/desktop/`). F98 draws the greeting's skeleton.
+  - Q3 (quality) **S (~10 min)**: `"guests"` in `shell/desktop-pages.ts` is now unused (Home is `"everyone"`); drop the
+    branch. With F94 L4 and F95 D9 (the shell's desktop chrome).
+  - Q4 (quality) **S (~15 min)**: the signed-in fallback repeats the phone signed-in `<main>` inline; extract
+    `phoneSignedIn` in `features/home/home-screen.tsx` as `phoneGuest` is.
+- [ ] → the next task on Home's Next up (`features/home/next-up/next-up-card.tsx`, `features/home/desktop/next-up-wide.tsx`):
+  - Q1 / L3 (quality, live-clock) **S (~45 min)**: `JoinLiveCard`'s end/skip and pause rules, the claim and waiting
+    hrefs and the keyed switch are copied from the phone card; export `useJoinLiveStep`, `claimHref`, `waitingHref`.
+  - L1 (live-clock, pre-existing) **S (~20 min)**: Next up's start countdowns use `useServerOffset`, the cards
+    `useHomeOffset`; one offset for Home.
+  - L2 (live-clock) **S (~30 min)**: exact-value, stale and unmount tests for the wide card's clock leaves (the colour
+    is tested; the e2e reads live digits only).
+  - L4 (live-clock, phone card too) **S (~20 min)**: dim the phase line when the clock is stale.
+  - M2 (money, pre-existing, phone too) **S (~20 min)**: one render shows the old fee when `you` says no bid left while
+    the pick is still outbid (a link; nothing charged).
+  - D2 (design-match) **S (~20 min)**: Amharic "Bid back · ETB N" takes two lines at 1024 (the 240 px side column, tried
+    in `43e2564c`); 260 px, or a smaller label at 1024. The price stays on the button either way.
+- [ ] → the next task on Home's kit cards and vote (`features/home/kit-card.tsx`, the vote section), guest page too:
+  - D4 (design-match) **S (~20 min)**: at 1024 the kit cards' heights differ once their cells wrap.
+  - D5 (design-match) **S (~15 min)**: with no kits the vote card has no section head.
+  - M3 (money, pre-existing, phone too) **S (~20 min)**: kit cards don't wait for `joinedPending` (the server refuses a
+    second join).
+  - S3's screenshot **S (~10 min)**: the voted vote card's desktop screen (a unit test covers it today).
+- [ ] Get started on a first desktop visit (plan D10): the board has no Get started and no Your drops (the top bar's My
+  drops and Next up carry them). → the owner's next desktop board, or the PM's design call if the owner wants it sooner.
+- F94 D1 (above) shows on Home's Starting soon too: the live card's bar wraps at 1024 in Amharic.
+- Gaps: the wide card's live digits are checked for format and colour, not exact values after silence (L2). No
+  real-backend smoke (no new API call); the full smoke on main before the push covers Home.
+- F97's review fixes (`43e2564c`, with the MAJOR D1) weren't re-reviewed (one pass): §1's F97 row.
+
 ### From F95 (the drop page on desktop and the join pop-up, 8 Dec 2026, `docs/tasks/F95/report.md`)
 MINORs left only (the BLOCKER L1 and the MAJORs L2, S1, S2, D1, D2 fixed in `4c063c8c`). Sizes are the lead's
 estimates, each row alone.
@@ -502,7 +544,8 @@ estimates, each row alone.
   → the next task on `features/drop/**` or the kit Avatar.
 - [ ] D9 (design-match) **S (~30 min)**: ~137 px between a desktop page's last block and the footer (board ~72), on
   F93–F95's pages: one bottom spacing (`shell/desktop/**` or the pages' desktop bodies). Check F94's D6 rule (above)
-  on Drops' loading and G-states there. → the next task on the shell's desktop chrome, with F94's L4.
+  on Drops' loading and G-states there. → [F98](F98/spec.md)'s plan gate (it owns `shell/**` and Drops' loading), else
+  the next task on the shell's desktop chrome, with F94's L4 and F97's Q3.
 - [ ] Q2 (quality) **S (~45 min)**: How to win's fees, Coming up next's list and the player count are derived in both
   bodies (the phone's `detail-more.tsx`, the desktop's `desktop/content.tsx` and `desktop-detail.tsx`): shared pure
   helpers with their tests. → the next task on `features/drop/**`, with Q3.
@@ -511,9 +554,6 @@ estimates, each row alone.
 - [ ] M3 (money) **S (~20 min)**: no test of the joined-live cover line before the room's `you` arrives (it reads
   `live.you`, null: no line) or after a later `you` (`features/drop/desktop/panel.tsx`). → the next task on
   `features/drop/**`, or §1's money re-review.
-- [ ] → [F96](F96/spec.md) **S (~20 min)**: `e2e/back.spec.ts`'s F58 tests depend on the time of day. After ~19:30
-  Addis the mock TV drop starts after midnight, phone `/drops/` has no Join card, and three tests time out (F95's
-  final verify). Pin the page clock at noon Addis, as F42 did for `wallet.spec.ts`.
 - [ ] The owner, native Amharic review (with the gap hunt's 38 lines and F90's): three screen-reader labels not on the
   board, `dropMore.prevPhoto` "ቀዳሚ ፎቶ", `nextPhoto` "ቀጣይ ፎቶ", `viewPhoto` "ፎቶ {n} በሙሉ ገጽ ይመልከቱ" (F95 S6).
   `agoS`/`agoM` reuse the live room's lines.
@@ -533,17 +573,14 @@ MINORs only (both MAJORs, M1 and Q1, fixed). Sizes are the lead's estimates, eac
 - [ ] D3 (design-match) **S (~20 min)**: the end card's sizes on desktop: the board's 44 px circle and 15/14 px lines
   (today the phone's 40 px and 14/13; `features/drops/end-card.tsx`'s `desktop`). → with D1.
 - [ ] D7 (design-match) **S (~30 min)**: the desktop loading skeletons are shorter than the cards, and the sidebar has
-  no skeleton (`features/drops/desktop/`). → with D1.
-- [x] D6 (design-match) **S (~20 min)**: short pages (loading, the G-states, nothing scheduled) leave the footer
-  mid-window: a min-height column in the shell's desktop chrome (`shell/desktop/**`). **F95** (taken at its plan:
-  `DESKTOP_CHROME` makes every desktop page's column a `min-h-dvh` flex column and the page box `lg:flex-1`, so the
-  shell's footer sits at the window's foot; `shell/app-shell.tsx`, unit-tested on `/drop/` only. Drops' short states
-  weren't screen-proven: F95's D9 row checks them).
+  no skeleton (`features/drops/desktop/`). → [F98](F98/spec.md) (its scope 2 draws All drops' sidebar and cards at
+  their board sizes).
 - [ ] L3 (live-clock) **S (~45 min)**: Your drops' lines aren't driven by events (outbid after a newer bid, started,
   closed); they follow the list reads and the room's `you` (`features/drops/desktop/your-drops.tsx`,
   `your-drop-line.ts`). Mind "From F75 and F75b": no read per live event. → the next task on `features/drops/**`.
 - [ ] L4 (live-clock) **S (~30 min)**: the desktop bar's Drops dot misses a `started` heard by a Tonight card (F88's
-  BottomNav rule; `shell/desktop/top-bar.tsx`). → the next task on the shell's desktop chrome, with F95's D9.
+  BottomNav rule; `shell/desktop/top-bar.tsx`). → [F98](F98/spec.md)'s plan gate (its neutral top bar), else the next
+  task on the shell's desktop chrome, with F95's D9.
 - Notes, no row: quality flags `bidding · you're in` and Just ended's `· N players` as joined in code, not one ICU message
   (F92's meta joins the same way; Amharic word order holds on the screens); money asks whether "Every drop: …" beside a
   filtered list reads as intended (F92's rule, the owner's 7 Dec answer stands); a running row reads no overdue ("result
@@ -557,15 +594,18 @@ MINORs only (both MAJORs, M1 and Q1, fixed). Sizes are the lead's estimates, eac
 ### From F93 (Home on desktop, guest, 8 Dec 2026, `docs/tasks/F93/report.md`)
 MINORs only (the one MAJOR, S1, fixed). Sizes are each row alone. → the next task on Home's desktop or Home's cards
 (F95 doesn't own `features/home/**`) unless a row names another.
-- [ ] L4 (live-clock, pre-existing on main, phone and desktop) **S (~20 min)**: a guest's live card still follows the drop
+- [x] L4 (live-clock, pre-existing on main, phone and desktop) **S (~20 min)**: a guest's live card still follows the drop
   (the live slot, the 250 ms ticker) for a clock it never shows. Pass `follow: !guest` to `useLiveCard` from Home's card
   (`features/home/home-card.tsx`) as F92's Drops card does (`features/drops/big-card.tsx:151`), with a test that a
-  guest's card follows nothing. → the next task on Home's cards, phone or desktop.
+  guest's card follows nothing. → the next task on Home's cards, phone or desktop. **F97** (plan D13: `follow: !guest`,
+  proven by a spy on `useFollowedDrop`'s `follow` option in `desktop-home.test.tsx`).
 - [ ] Q5 (quality) **S (~20 min)**: a `data-fill` hook on the kit Button (`packages/ui`) for `desktop.module.css`'s hover
   rules, instead of selecting Tailwind fill classes (`.page a.bg-mint-soft`); F93's AC6 e2e fails today if a fill rule
   stops matching. The kit Button is on every route (the route-gate lessons): check the size. (Q2 done by F94.)
-- [ ] D3 (design-match) **S (~30 min)**: a desktop prize style for the kit cards (13 px ETB, a 22/28 figure) and `nowrap`
-  players and date cells in `kit-card.tsx`'s `fluid` mode, so neither wraps at 1024.
+- [x] D3 (design-match) **S (~30 min)**: a desktop prize style for the kit cards (13 px ETB, a 22/28 figure) and `nowrap`
+  players and date cells in `kit-card.tsx`'s `fluid` mode, so neither wraps at 1024. **F97** (plan D13: the prize style
+  kept; the `nowrap` cells dropped, as the one-line date ran past the card at 1024, so the cells wrap and the e2e checks
+  no text leaves its card; the uneven heights that follow are F97's D4).
 - [ ] D6 (design-match, the phone sheet's own content) **S (~15 min)**: in am the sign-in footer leaves its "·" dangling
   at a wrap; keep the separator with the second link (the family of F92's D2 and F12i's D1). → the next task on the
   sign-in sheet (`features/auth/**`).
@@ -629,10 +669,6 @@ MINORs only (the one MAJOR, S1, fixed). Sizes are each row alone. → the next t
   phone's clock (CountdownBoxes' doc records it) or a placeholder. Then the task that next touches CountdownBoxes.
 - [ ] Q2 (performance; waits behind the owner's integration-first word of 30 Nov): the stage and the when card on
   `useNowSelect`, so only the clocks re-render on the 250 ms tick (StartBoxes' memo never skips).
-- [x] Q8: `LazyPart` from `features/home/lazy-part` to `src/components` (`features/drop` imports it). Half done by F94:
-  the boundary is `src/components/lazy-boundary.tsx` and `LazyPart` wraps it. **F95** (taken at its plan:
-  `detail-more-lazy.tsx` and `detail-sheets-lazy.tsx` use `LazyBoundary` from `src/components`; nothing in
-  `features/drop` imports `../home/lazy-part`).
 - [ ] Flaky in F90's final verifies (load average 16): `packages/live`'s client-lifetime 1013 backoff test, a 5 s
   timeout (3/3 alone). The flake-triager if it repeats (with F81's watch on the same test).
 - F90's smoke steps (detail, join) still haven't run: F90b ran only its own two steps (`--grep F90b`, green on DR-2BB19

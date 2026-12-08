@@ -36,6 +36,9 @@ const AT = {
   box: { height: 50 },
   // The prize as wide as it needs; players and the date take the rest and wrap (Amharic, a long date line).
   prize: { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: 12 },
+  // The desktop board's prize (F93 D3, taken by F97): a 13 px "ETB" before a 22/28 figure.
+  unit: { fontSize: 13, lineHeight: "28px" },
+  figure: { fontSize: 22, lineHeight: "28px" },
 } satisfies Record<string, CSSProperties>;
 
 type Unit = "unitDays" | "unitHrs" | "unitMin" | "unitSec";
@@ -94,6 +97,29 @@ function KitCounter({ startAt }: { startAt: string }) {
   return <FourBoxes remaining={left} />;
 }
 
+/**
+ * The desktop grid's prize (F93 D3): the formatted amount split at its first space, "ETB" small before the figure; the
+ * whole amount as one when the format has no space. The figure is `formatEtb`'s, never re-derived (rule 3).
+ */
+function DesktopPrize({ santim }: { santim: number }) {
+  const etb = useFormatEtb();
+  const text = etb(santim);
+  const cut = text.search(/\s/);
+  return (
+    <span className="font-extrabold whitespace-nowrap text-text tabular-nums">
+      {cut > 0 ? (
+        <>
+          {/* The space stays in the text, so the amount reads "ETB 230,000" (review M1). */}
+          <span style={AT.unit}>{text.slice(0, cut + 1)}</span>
+          <span style={AT.figure}>{text.slice(cut + 1)}</span>
+        </>
+      ) : (
+        <span style={AT.figure}>{text}</span>
+      )}
+    </span>
+  );
+}
+
 /** "Max spend ETB 168": the drop's own cap, entry + its ladder (left out when a 0.13.40 answer lacks it). */
 export function MaxChip({ drop }: { drop: Drop }) {
   const t = useT("home");
@@ -122,7 +148,8 @@ export function KitCard({
   const t = useT("home");
   const card = useT("dropCard");
   const nameId = useId();
-  const action = useAction(drop, guest);
+  // In the desktop grid every card button is soft: the page's one strong button is Next up's (F97 plan D6).
+  const action = useAction(drop, guest, fluid);
   const when = useWhen(drop);
   const shows = useShowsCount();
   // A drop its own cache says ended (a close's facts, the result read) is no card, as Home's live card (F75b; review L5).
@@ -185,7 +212,11 @@ export function KitCard({
             {prize !== null ? (
               <div>
                 <p className="text-micro text-text-3">{t("kits.prize")}</p>
-                <Prize santim={prize} className="text-v2-title" />
+                {fluid ? (
+                  <DesktopPrize santim={prize} />
+                ) : (
+                  <Prize santim={prize} className="text-v2-title" />
+                )}
               </div>
             ) : null}
             <div
@@ -196,6 +227,7 @@ export function KitCard({
               {players ? (
                 <span className="flex items-center gap-s-2 font-bold text-text">
                   <UsersIcon className="size-3.5 shrink-0" />
+                  {/* The cells wrap, as the phone's: at 1024 the date ran past the card on one line (F97; F93 D3's one line dropped). */}
                   <span className="min-w-0">{players}</span>
                 </span>
               ) : null}

@@ -1,5 +1,5 @@
-// F94 scope 2 (plan D1, D19): the one list of desktop pages — the guest Home for guests once settled, `/drops` and
-// `/drop` (F95) for everyone, nothing else; and a failed desktop chunk turning the chrome off for the visit.
+// F94 scope 2 (plan D1, D19): the one list of desktop pages — Home (F97: everyone's, with the signed-in board), `/drops`
+// and `/drop` (F95), nothing else; and a failed desktop chunk turning the chrome off for the visit.
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -17,8 +17,8 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: the guest Home, /drops and the drop page (F95)", () => {
-    expect(DESKTOP_PAGES).toEqual({ "/": "guests", "/drops": "everyone", "/drop": "everyone" });
+  it("is one list: Home (F97), /drops and the drop page (F95), each for everyone", () => {
+    expect(DESKTOP_PAGES).toEqual({ "/": "everyone", "/drops": "everyone", "/drop": "everyone" });
   });
 
   it("/drop for everyone (F95), but none of its sub-pages (the room, the waiting room, You're in, the result)", () => {
@@ -40,10 +40,10 @@ describe("the desktop pages (F94 scope 2)", () => {
     }
   });
 
-  it("Home for a settled guest only: signed in, or still starting, keeps the phone column", () => {
+  it("Home for everyone (F97 scope 1): a guest, a signed-in player, and while the session starts", () => {
     expect(hasDesktopChrome("/", guest)).toBe(true);
-    expect(hasDesktopChrome("/", signedIn)).toBe(false);
-    expect(hasDesktopChrome("/", starting)).toBe(false);
+    expect(hasDesktopChrome("/", signedIn)).toBe(true);
+    expect(hasDesktopChrome("/", starting)).toBe(true);
   });
 
   it("every other page keeps the phone column", () => {

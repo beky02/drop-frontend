@@ -4,7 +4,9 @@
 // - a guest gets V3's guest Home (guest-home.tsx): the hero's slot (F78), Sign up free, "Live & coming up", "Start a
 //   business" (F83's kits), the winners, the final card and the footer;
 // - a signed-in player gets the greeting, Next up, Get started, Your drops, "Starting soon" (products), "Start a business"
-//   (F83's kits) and the winners.
+//   (F83's kits) and the winners;
+// - at 1024 px and wider, each gets the owner's desktop page in its own chunk: the guest's (F93), the signed-in one's
+//   (F97: the greeting, Next up's wide card, Starting soon, the kits and vote, the winners).
 // Every amount from the API (rule 3); the live clocks through the cards' slots (at most 10 drops followed). A failed
 // winners or Your drops read hides only that section; a failed list read is the G-state with its retry, announced
 // politely (F04 A8). The same reads as before (F77 AC3, F83 AC4): the two public lists (kits split from products on the
@@ -25,6 +27,7 @@ import { GuestHome } from "./guest-home";
 import type { HomeDeps } from "./home-data";
 import { onlyKits, onlyProducts } from "./kinds";
 import { LazyDesktopHome } from "./desktop/desktop-home-lazy";
+import { LazyDesktopSignedInHome } from "./desktop/desktop-signed-in-lazy";
 import { useListClock } from "./server-offset";
 import { SignedInHome } from "./signed-in-home";
 import { useDesktopLayout } from "../../shell/use-desktop";
@@ -70,8 +73,9 @@ export function HomeScreen(deps: HomeDeps) {
   const joined = useJoined({ api: deps.api ?? appApi, session: deps.session ?? appSession });
   const select = useSelectJoined(joined);
   const guest = settled && !signedIn;
-  // A guest at 1024 px and wider gets the owner's desktop page (F93), its own chunk; everyone else the phone layout (in
-  // the shell's 480 px column from 600 px), as does everyone once a desktop chunk failed on this visit (F94 D19).
+  // At 1024 px and wider a settled guest gets the owner's desktop page (F93) and a signed-in player theirs (F97), each its
+  // own chunk; narrower, the phone layout (in the shell's 480 px column from 600 px), as everyone once a desktop chunk
+  // failed on this visit (F94 D19).
   const desktop = useDesktopLayout();
   // Products for the lists and the hero, kits for their row (F83); signed in, every drop too, for Next up and the
   // greeting (a joined kit's waiting step: plan D8). Two reads in all: the same two queries, each kept its own way.
@@ -104,6 +108,36 @@ export function HomeScreen(deps: HomeDeps) {
       </main>
     </>
   );
+  const every = { live: liveAll, upcoming: upcomingAll };
+  if (settled && signedIn && desktop) {
+    return (
+      <LiveSlotsProvider>
+        <LazyDesktopSignedInHome
+          live={live}
+          upcoming={upcoming}
+          kits={kits}
+          every={every}
+          joinedPending={joined.pending}
+          deps={deps}
+          notice={notice}
+          fallback={
+            <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7">
+              <h1 className="sr-only">{common("navHome")}</h1>
+              {notice}
+              <SignedInHome
+                live={live}
+                upcoming={upcoming}
+                kits={kits}
+                every={every}
+                joinedPending={joined.pending}
+                deps={deps}
+              />
+            </main>
+          }
+        />
+      </LiveSlotsProvider>
+    );
+  }
   if (guest && desktop) {
     return (
       <LiveSlotsProvider>
@@ -133,7 +167,7 @@ export function HomeScreen(deps: HomeDeps) {
             live={live}
             upcoming={upcoming}
             kits={kits}
-            every={{ live: liveAll, upcoming: upcomingAll }}
+            every={every}
             joinedPending={joined.pending}
             deps={deps}
           />

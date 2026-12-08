@@ -18,7 +18,14 @@ export function greetingKey(hour: number): "greetMorning" | "greetAfternoon" | "
   return "greetEvening";
 }
 
-export function Greeting({ live, deps }: { live: DropList; deps: HomeDeps }) {
+/**
+ * The greeting's two lines by the rules above, or null while `/me` or the hour isn't known: the phone's (`Greeting`)
+ * and the desktop page's (F97 plan D3) from one place.
+ */
+export function useGreeting(
+  live: DropList,
+  deps: HomeDeps,
+): { title: string; sub: string | null } | null {
   const t = useT("home");
   const me = useMe(deps);
   const mine = useMyDrops(deps);
@@ -41,10 +48,16 @@ export function Greeting({ live, deps }: { live: DropList; deps: HomeDeps }) {
     else if (liveCount > 0) sub = t("greetLive", { live: liveCount });
     else if (mineCount > 0) sub = t("greetMine", { mine: mineCount });
   }
+  return { title: t(greetingKey(hour), { handle: me.data.handle }), sub };
+}
+
+export function Greeting({ live, deps }: { live: DropList; deps: HomeDeps }) {
+  const greeting = useGreeting(live, deps);
+  if (greeting === null) return null;
   return (
     <div className="mt-s-2">
-      <p className="text-h1 text-text">{t(greetingKey(hour), { handle: me.data.handle })}</p>
-      {sub ? <p className="mt-s-1 text-body-s text-text-2">{sub}</p> : null}
+      <p className="text-h1 text-text">{greeting.title}</p>
+      {greeting.sub ? <p className="mt-s-1 text-body-s text-text-2">{greeting.sub}</p> : null}
     </div>
   );
 }

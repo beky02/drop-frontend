@@ -91,11 +91,13 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
       <div
         className={`${tab ? "min-h-dvh bg-paper" : "frame:bg-white"} ${COLUMN} ${chrome ? DESKTOP_CHROME : ""}`}
       >
-        {tab && !ownHeader ? <ShellHeader tab={tab} deps={deps} /> : null}
+        {/* On a desktop page from 1024 px the top bar replaces it (F97: the signed-in Home's). */}
+        {tab && !ownHeader ? <ShellHeader tab={tab} deps={deps} desktopHidden={chrome} /> : null}
         {/* The desktop top bar (sticky in this column), or its 76 px held from 1024 px until the width is known. */}
         {chrome ? (
           desktop ? (
-            <LazyDesktopBar deps={deps} lined={tab !== "home"} />
+            // The guest Home's bar is clear until the page scrolls (F93); the signed-in Home's keeps its hairline (F97).
+            <LazyDesktopBar deps={deps} lined={tab !== "home" || signedIn} />
           ) : (
             <div className={`hidden lg:block ${BAR_HOLD}`} />
           )
@@ -141,12 +143,21 @@ function ShellToasts() {
   return <ToastHost toasts={toasts} onDismiss={dismiss} />;
 }
 
-function ShellHeader({ tab, deps }: { tab: NavTab; deps: ShellDeps }) {
+function ShellHeader({
+  tab,
+  deps,
+  desktopHidden,
+}: {
+  tab: NavTab;
+  deps: ShellDeps;
+  /** A desktop page: hidden from 1024 px (CSS), where the desktop top bar carries the account chrome. */
+  desktopHidden: boolean;
+}) {
   const t = useT("common");
   const { signedIn, balanceSantim, unread, hidden, low } = useAccountChrome(deps);
   return (
     // The box is the sticky one: the header sticks to the top of the page, not of this box.
-    <div data-shell="header" className="sticky top-0 z-20">
+    <div data-shell="header" className={`sticky top-0 z-20 ${desktopHidden ? "lg:hidden" : ""}`}>
       <AppHeader
         title={tab === "home" ? undefined : t(TITLES[tab])}
         bellHref={signedIn ? "/me/notifications/" : undefined}

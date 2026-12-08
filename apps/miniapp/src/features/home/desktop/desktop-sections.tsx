@@ -1,11 +1,12 @@
 "use client";
 
-// The desktop Home's sections (F93: the owner's board), three equal columns 24 px apart, from the phone Home's own reads
-// and parts:
-// - "Live & coming up" with "See all N drops ›" (every drop still to play, kits counted, as the phone's button): the first
-//   three drops, live first, each the phone's short card at the board's 160 px stage; a guest's buttons soft, no clock;
+// The desktop Home's sections (F93: the owner's board; F97: the signed-in board), three equal columns 24 px apart, from
+// the phone Home's own reads and parts:
+// - "Live & coming up" (a guest) or "Starting soon" (signed in) with "See all N drops ›" (every drop still to play, kits
+//   counted, as the phone's button): the first three drops, live first, each the phone's short card at the board's
+//   160 px stage, its button soft (the page's strong one is the hero's or Next up's); a guest's with no clock;
 // - "Start a business" with its sub-line and See all: two big kit cards and the vote card in the third column (three
-//   kits when there's no poll), then "Coming next…";
+//   kits when there's no poll), then, for a guest, "Coming next…" (the signed-in board leaves it out);
 // - "They tapped last" with See all: three winner cards (the "Delivered" pill only, the mask under rule 9).
 // The states the board doesn't draw are the phone's, in the grid (plan D9). No new read.
 import { toProblem, type Schemas } from "@drop/api";
@@ -77,16 +78,22 @@ export function DesktopDrops({
   live,
   upcoming,
   kits,
+  guest = true,
+  joinedPending = false,
 }: {
   live: DropList;
   upcoming: DropList;
   kits: HomeKits;
+  /** Signed in (F97): "Starting soon", the cards following their drops; a guest's "Live & coming up", no clock. */
+  guest?: boolean;
+  /** "Joined" still unknown for a signed-in player: the cards wait (no Join on a drop the player is in). */
+  joinedPending?: boolean;
 }) {
   const t = useT("home");
   const drops = useT("drops");
   const states = useT("states");
   const id = useId();
-  const pending = live.isPending || upcoming.isPending;
+  const pending = live.isPending || upcoming.isPending || joinedPending;
   const slow = useSlow(pending && !live.isError && !upcoming.isError);
   // A failed refetch keeps the loaded list (the offline banner says why): the G-state only without a list.
   const failed =
@@ -146,7 +153,7 @@ export function DesktopDrops({
     <section aria-labelledby={id} className={styles.section}>
       <Head
         id={id}
-        title={t("liveUp")}
+        title={t(guest ? "liveUp" : "soon")}
         seeAll={{
           href: "/drops/",
           label: t("allDrops", { count: all.length + countedToo(kits) }),
@@ -159,7 +166,7 @@ export function DesktopDrops({
               drop={drop}
               shape="short"
               size="desktop"
-              guest
+              guest={guest}
               priority={i === 0}
               listSettled={liveDrops.includes(drop) ? liveSettled : soonSettled}
             />
@@ -178,7 +185,16 @@ export function kitsBesideVote(
   return kits.slice(0, vote ? 2 : 3);
 }
 
-export function DesktopKits({ kits, deps }: { kits: HomeKits; deps: HomeDeps }) {
+export function DesktopKits({
+  kits,
+  deps,
+  guest = true,
+}: {
+  kits: HomeKits;
+  deps: HomeDeps;
+  /** Signed in (F97): the kits' Join and the vote card signed in, no "Coming next…" (the board's). */
+  guest?: boolean;
+}) {
   const t = useT("home");
   const id = useId();
   const poll = useCurrentPoll(deps);
@@ -188,7 +204,7 @@ export function DesktopKits({ kits, deps }: { kits: HomeKits; deps: HomeDeps }) 
   const shown = kitsBesideVote(kitsToShow(kits.live.data.items, kits.upcoming.data.items), vote);
   const voteCell = vote ? (
     <Cell>
-      <VoteSection guest deps={deps} flush />
+      <VoteSection guest={guest} deps={deps} flush />
     </Cell>
   ) : null;
   if (shown.length === 0) {
@@ -206,12 +222,12 @@ export function DesktopKits({ kits, deps }: { kits: HomeKits; deps: HomeDeps }) 
       <Grid top>
         {shown.map((drop) => (
           <Cell key={drop.id}>
-            <KitCard drop={drop} guest fluid />
+            <KitCard drop={drop} guest={guest} fluid />
           </Cell>
         ))}
         {voteCell}
       </Grid>
-      <p className={styles.next}>{t("kits.next")}</p>
+      {guest ? <p className={styles.next}>{t("kits.next")}</p> : null}
     </section>
   );
 }
