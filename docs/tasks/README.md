@@ -23,14 +23,13 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 8 Dec 2026, main `deed9e5c` (origin `c13d023f`: F94, F95, F96 pushed; smoke 46/46). Contract **0.13.45** in local
-main; staging stays 0.13.44 until the owner's drop-backend redeploy. No admin ([F11](F11/spec.md)) work until the
-mini-app is finished.
+Updated 8 Dec 2026, main `33484557` (F97 merged, not pushed; origin `c13d023f`: F94, F95, F96 pushed; smoke 46/46).
+Contract **0.13.45** in local main; staging stays 0.13.44 until the owner's drop-backend redeploy. No admin
+([F11](F11/spec.md)) work until the mini-app is finished.
 
-- **In flight:** none. [F97](F97/spec.md) is done (final verify green at `43e2564c`; review fixes not re-reviewed, §1) and
-  merges into local main next, not pushed.
+- **In flight:** [F98](F98/spec.md) — planning (lane A, chain mode).
 - **Next:** [F98](F98/spec.md) — desktop loading states: the four desktop pages load in their desktop shape from the first
-  paint (L, ~3 h). The owner's 8 Dec ask; ready once F97 merges (its one dependency); lane A.
+  paint (L, ~3 h; no split under the owner's ~4 h screen rule). The owner's 8 Dec ask; takes F97 Q2–Q4 and F94 D7.
 - **Then:** the next desktop page once its board comes (live room, waiting room, result); F82 — Telegram
   ([V3 plan](../v3/plan.md)) after B35; [F53](F53/spec.md) after the winner design.
 - **Alongside, own session:** none. F98 owns every desktop page's folder and `shell/**`; the other ready task,
@@ -527,7 +526,7 @@ Owner's notes:
 | [F95](F95/spec.md) | The drop and business-kit page on desktop (the owner, 8 Dec): content left, sticky decision panel, the join pop-up (lane A) | Desktop · Drop detail (guest, upcoming, kit, live) + Join | F94 | done |
 | [F96](F96/spec.md) | Pin `e2e/back.spec.ts`'s clock at noon Addis: three F58 tests fail after ~19:30 Addis (F95's final verify; F42's `wallet.spec` fix) (lane A, light) | — | — | done (on main by the PM, 8 Dec 2026) |
 | [F97](F97/spec.md) | The signed-in Home on desktop (the owner, 8 Dec: "Signed-in Home"): greeting, Next up, Starting soon, kits + vote, winners at 1024 px and wider (lane A) | Desktop · Home · Next up: outbid | F95 | done |
-| [F98](F98/spec.md) | Desktop loading states (the owner, 8 Dec: "the loadings … are for mobile only"): every desktop page loads in its desktop shape at 1024 px and wider (lane A) | — (skeletons mirror the desktop boards) | F97 | todo |
+| [F98](F98/spec.md) | Desktop loading states (the owner, 8 Dec: "the loadings … are for mobile only"): every desktop page loads in its desktop shape at 1024 px and wider (lane A) | — (skeletons mirror the desktop boards) | F97 | in_progress |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
