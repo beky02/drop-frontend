@@ -4,6 +4,8 @@
 // with the proof link, earlier winners as rows opening their results, a search by prize or code (never a phone, O23),
 // cursor paging, and the fairness card. Public: no session needed. The winner's mask only from `winnerPhoneMask` (opted
 // in), the delivery photo only over https; "Won for" is the API's `winnerSpentSantim` (the owner, 28 Nov 2026).
+// From 1024 px (F100): the owner's desktop board (desktop/), its own lazy chunk; below, this page, unchanged but for its
+// `<main>` landmark (backlog F88).
 import {
   WINNERS_Q_MAX,
   isPhoneLikeSearch,
@@ -30,10 +32,15 @@ import {
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { GenericError } from "../../components/generic-error";
+import { LazyBoundary } from "../../components/lazy-boundary";
 import { api as appApi } from "../../lib/api";
 import { dropHref } from "../../lib/links";
+import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
 import { ShellLink } from "../../shell/shell-link";
+import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
 import { DeliveredPill } from "./delivered-pill";
+import { LazyDesktopWinners } from "./desktop/desktop-winners-lazy";
+import { WinnersSkeleton } from "./desktop/winners-skeleton";
 import { httpsPhoto } from "./https-photo";
 
 export interface WinnersDeps {
@@ -44,6 +51,16 @@ export interface WinnersDeps {
 export const SEARCH_DEBOUNCE_MS = 300;
 
 type Winner = Schemas["Winner"];
+
+/**
+ * The first page and its cursor, no search: the desktop page's read and the phone's when nothing is typed (one key, one
+ * 10 min lifetime, plan D2). WinnersScreen observes it above the layout switch, so the read sent while the exported phone
+ * page hydrates is the one the desktop page shows (review Q1: owned by a layout, it was cancelled and sent again).
+ */
+export function useWinnersPages(api: ApiClient) {
+  return useInfiniteQuery(winnersPagesQuery(api, ""));
+}
+export type WinnersList = ReturnType<typeof useWinnersPages>;
 
 const inApp = (href: string | null): `/${string}` =>
   href !== null && href.startsWith("/") ? (href as `/${string}`) : "/winners/";
@@ -77,7 +94,42 @@ function Crown({ className }: { className: string }) {
   );
 }
 
+/**
+ * The page's layout (F100 plan D1; All drops' way, F94 plan D7 + F98 plan D2): from 1024 px the owner's desktop board,
+ * its own chunk (the phone page if it can't load); below, the phone page. The exported HTML and the first render are the
+ * phone's (the width isn't known before), hidden from 1024 px, where the desktop skeleton shows by CSS, so a wide window
+ * never flashes the phone page. A desktop chunk that failed on this visit brings the phone page back at every width.
+ */
 export function WinnersScreen({ api = appApi }: WinnersDeps) {
+  const failed = useDesktopFailed();
+  const desktop = useDesktopLayout();
+  const desktopLoading = useDesktopLoading();
+  const list = useWinnersPages(api);
+  if (desktop) {
+    return (
+      <LazyBoundary
+        fallback={<WinnersPhone api={api} hidden={false} />}
+        holding={<WinnersSkeleton />}
+        onFail={reportDesktopFailure}
+      >
+        <LazyDesktopWinners list={list} />
+      </LazyBoundary>
+    );
+  }
+  return (
+    <>
+      <WinnersPhone api={api} hidden={!failed} />
+      {desktopLoading ? (
+        <div className="hidden lg:block">
+          <WinnersSkeleton />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The phone page (G3, F31a); `hidden` from 1024 px, where the desktop page shows. */
+function WinnersPhone({ api, hidden }: { api: ApiClient; hidden: boolean }) {
   const t = useT("winners");
   const fairness = useT("fairness");
   const common = useT("common");
@@ -171,7 +223,7 @@ export function WinnersScreen({ api = appApi }: WinnersDeps) {
   }
 
   return (
-    <div className="flex flex-col gap-s-4 px-page-x pt-s-3 pb-s-9">
+    <main className={`flex flex-col gap-s-4 px-page-x pt-s-3 pb-s-9 ${hidden ? "lg:hidden" : ""}`}>
       <p className="text-caption text-text-3">{t("sub")}</p>
       <SearchField
         value={typed}
@@ -182,7 +234,7 @@ export function WinnersScreen({ api = appApi }: WinnersDeps) {
       />
       {body}
       <FairnessCard />
-    </div>
+    </main>
   );
 }
 

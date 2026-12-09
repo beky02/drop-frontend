@@ -1,0 +1,313 @@
+/*
+ * Winners on desktop (F100; the owner's boards "Desktop · Winners" and "· guest", 1440 px, from 1024 px): the cards, Show
+ * more, the "Check any win" band and the states. Imported by the desktop chunk only (Turbopack's CSS chunking merges it
+ * into the shared skeleton CSS: F100 report, Gaps). The page box, the header and the grid are skeleton.module.css's (the
+ * first paint draws them too). Colours, radii and shadows are the tokens (tokens.css); sizes the board's.
+ */
+
+/* ——— A winner card: one link, the 170 px stage over the name, the worth and the winner ——— */
+
+/*
+ * A row's cards share two rows of the grid, [the stage, name and worth] and [the winner], by subgrid: the hairlines of a
+ * row line up whatever wraps (a hidden number's two lines at 1024 px; review D1). The list item and the card both take
+ * the grid's rows; the card's own gap is 0, so its two parts meet in the grid's 24 px gap between them.
+ */
+.cell {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+.card {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  overflow: hidden;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  color: var(--c-text);
+  text-decoration: none;
+  transition:
+    box-shadow var(--m-base) var(--m-ease),
+    translate var(--m-base) var(--m-ease);
+}
+/* Hover lifts the card (the board's `dk-lift`; F93's and F94's cards: the ring and the deeper shadow). */
+.card:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--c-line),
+    0 14px 32px color-mix(in srgb, var(--c-text) 14%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card:hover {
+    translate: 0 -2px;
+  }
+}
+
+/* The stage: white at its centre fading to the stage grey (the board's #EAF0F7, as the token), the prize photo inside. */
+.stage {
+  position: relative;
+  flex: none;
+  display: block;
+  height: 170px;
+  background: radial-gradient(circle at 50% 62%, var(--c-white) 0%, var(--c-stage) 72%);
+}
+.photo {
+  position: absolute;
+  top: 18px;
+  left: 24px;
+  width: calc(100% - 48px);
+  height: calc(100% - 32px);
+  object-fit: contain;
+}
+/* The Delivered chip, 14 px in from the stage's top left (the pill's own look: F50's). */
+.status {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+}
+
+.lead {
+  display: flex;
+  flex-direction: column;
+}
+.top {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 0;
+}
+.name {
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.worth {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+
+/* Under a hairline: the avatar, the handle over the mask, the gold chip with what the winner spent. */
+/* At the top of its row: the hairline at the same height in every card of the row. */
+.who {
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 18px 18px;
+  padding-top: 14px;
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+/* The kit Avatar (40 px) at the board's 38 px, its initial 15 px. */
+.avatar {
+  flex: none;
+  display: flex;
+}
+.avatar > span {
+  width: 38px;
+  height: 38px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 800;
+}
+.person {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.handle {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The mask on one line (the kit keeps it whole); "Verified · number hidden" wraps rather than cut. */
+.mask {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--c-yellow-tint);
+  color: var(--c-yellow-text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chip svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+/* ——— Show more winners: the outlined button, centred 24 px under the cards ——— */
+
+.more {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+/* The kit's quiet Button at the board's size: auto width, 52 px, radius 16, 16 px bold, the 1.5 px line. */
+.moreButton {
+  width: auto;
+  min-height: 52px;
+  padding: 0 28px;
+  border-radius: 16px;
+  font-size: 16px;
+  line-height: 20px;
+  box-shadow: inset 0 0 0 1.5px var(--c-line);
+}
+.moreButton:hover {
+  background: var(--c-paper);
+}
+.moreError {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-red-text);
+}
+
+/* ——— The dark "Check any win" band, 40 px under the cards ——— */
+
+.band {
+  margin-top: 40px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 28px 32px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-indigo);
+  color: var(--c-white);
+}
+.bandIcon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--c-mint) 16%, transparent);
+  color: var(--c-mint);
+}
+.bandIcon svg {
+  width: 26px;
+  height: 26px;
+}
+.bandText {
+  flex: 1;
+  min-width: 0;
+}
+.bandTitle {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+}
+.bandBody {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--c-line-strong);
+}
+.bandLink {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--c-white) 10%, transparent);
+  color: var(--c-white);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.bandLink:hover {
+  background: color-mix(in srgb, var(--c-white) 18%, transparent);
+}
+/* The app's ring is indigo, unseen on the band: a white one here. */
+.bandLink:focus-visible {
+  outline: 2px solid var(--c-white);
+  outline-offset: 2px;
+}
+
+/* ——— States: no winners yet (a white card), the error and offline G-states (centred, as All drops') ——— */
+
+.empty {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 32px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  text-align: center;
+}
+.emptyLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: -16px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--c-link);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.emptyLink:hover {
+  text-decoration: underline;
+}
+.state {
+  max-width: 480px;
+  margin: 28px auto 0;
+}
+.card,
+.moreButton,
+.bandLink,
+.emptyLink {
+  cursor: pointer;
+}
+
+/* ——— Amharic: at least 13 px at line-height 1.5 (rule 8); the boards' sizes are the English ones ——— */
+
+.name:lang(am) {
+  line-height: 26px;
+}
+.worth:lang(am) {
+  line-height: 20px;
+}
+/* "Verified · number hidden" in Amharic: 13 px (the mask itself is lang="en"). */
+.mask:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
+}
+.bandTitle:lang(am) {
+  line-height: 30px;
+}
+.bandBody:lang(am) {
+  line-height: 23px;
+}
+.moreButton:lang(am) {
+  line-height: 24px;
+}
+.emptyLink:lang(am),
+.moreError:lang(am) {
+  line-height: 23px;
+}

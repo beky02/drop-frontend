@@ -1,5 +1,5 @@
 // F94 scope 2 (plan D1, D19): the one list of desktop pages — Home (F97: everyone's, with the signed-in board), `/drops`
-// and `/drop` (F95), the help pages (F99), nothing else; and a failed desktop chunk turning the chrome off for the visit.
+// and `/drop` (F95), the help pages (F99), Winners (F100), nothing else; and a failed desktop chunk turning the chrome off for the visit.
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -17,7 +17,7 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: Home (F97), /drops, the drop page (F95) and the three help pages (F99), each for everyone", () => {
+  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99) and Winners (F100), each for everyone", () => {
     expect(DESKTOP_PAGES).toEqual({
       "/": "everyone",
       "/drops": "everyone",
@@ -25,7 +25,16 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/how-it-works": "everyone",
       "/fairness": "everyone",
       "/help": "everyone",
+      "/winners": "everyone",
     });
+  });
+
+  it("Winners for everyone (F100), with or without the slash, settled or not", () => {
+    for (const path of ["/winners", "/winners/"]) {
+      expect(hasDesktopChrome(path, guest)).toBe(true);
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
   });
 
   it("the help pages for everyone (F99), with or without the slash", () => {
@@ -63,7 +72,7 @@ describe("the desktop pages (F94 scope 2)", () => {
   });
 
   it("every other page keeps the phone column", () => {
-    for (const path of ["/winners/", "/me/", "/me/drops/", "/drop/live/", "/practice/"]) {
+    for (const path of ["/me/", "/me/drops/", "/drop/live/", "/practice/"]) {
       expect(hasDesktopChrome(path, guest)).toBe(false);
       expect(hasDesktopChrome(path, signedIn)).toBe(false);
     }

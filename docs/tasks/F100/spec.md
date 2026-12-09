@@ -1,7 +1,7 @@
 ---
 id: F100
 title: "Winners on desktop (the owner, 8 Dec 2026, lane B): header, 3-across winner cards, more by cursor, the Check any win band; stats and chips wait for B37"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F99] # main 65c0e0cb: F98's desktop loading pattern, F99's help pages (the band links to Fairness)
 frames: ["Desktop · Winners · guest", "Desktop · Winners"]

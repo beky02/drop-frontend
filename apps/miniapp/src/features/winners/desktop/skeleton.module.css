@@ -1,0 +1,122 @@
+/*
+ * Winners on desktop (F100; the owner's boards "Desktop · Winners" and "· guest", 1440 px, from 1024 px): the parts the
+ * first paint and the page share, in the first load so the exported HTML draws them before any JS (F98's pattern): the
+ * page box, the header (title, line, the right-hand slot), the cards' grid and the card skeleton. The page's own
+ * stylesheet (desktop.module.css) stays in its lazy chunk. Sizes are the board's; colours, radii and shadows the tokens.
+ */
+
+/* The page under the shell's top bar: 40 px above the header (the board's), the footer brings its own gap below. */
+.page {
+  padding: 40px 0 8px;
+  background: var(--c-paper);
+  color: var(--c-text);
+}
+
+/* ——— The header: the title and line (up to 620 px), and the slot at its right (F100b: the 3 number cards) ——— */
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 40px;
+}
+.intro {
+  min-width: 0;
+  max-width: 620px;
+}
+.title {
+  margin: 0;
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+.sub {
+  margin: 10px 0 0;
+  font-size: 17px;
+  line-height: 26px;
+  color: var(--c-text-2);
+}
+.aside {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+/* ——— The cards: three across, 24 px apart, 28 px under the header (the board's gap to the next block) ——— */
+
+.grid {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+/* A card's skeleton at the card's sizes (desktop.module.css `.card`): the 170 px stage, the name and worth lines, the
+   hairline, the 38 px avatar with two lines, the chip. */
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.stage {
+  height: 170px;
+  border-radius: 0;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 18px;
+}
+.name {
+  margin-block: 3px;
+  width: 70%;
+  height: 17px;
+}
+.worth {
+  margin-top: 5px;
+  width: 46%;
+  height: 13px;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+.avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+.lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.handle {
+  width: 84px;
+  height: 14px;
+}
+.mask {
+  width: 112px;
+  height: 11px;
+}
+.chip {
+  flex: none;
+  width: 72px;
+  height: 28px;
+}
+
+/* ——— Amharic: at least 13 px at line-height 1.5 (rule 8); the boards' sizes are the English ones ——— */
+
+.title:lang(am) {
+  line-height: 60px;
+  letter-spacing: 0;
+}
