@@ -81,7 +81,12 @@ describe("How it works on desktop, the new mix (F101)", () => {
       "/practice/",
     );
     // Phone only: the next page's link (the side menu does that here).
-    expect(screen.queryByRole("link", { name: "Fairness ›" })).toBeNull();
+    const article = document.querySelector("article")!;
+    expect(
+      within(article)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Try a practice drop"]);
   });
 
   it("another ladder: the chart, the box and the text version follow (AC2)", async () => {

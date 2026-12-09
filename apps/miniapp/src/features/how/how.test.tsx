@@ -152,11 +152,11 @@ describe("I1 How it works, the new mix (F101)", () => {
     ]);
   });
 
-  it("a first reset that isn't whole minutes: the approved line without a number (plan D3); a null kind is grey", async () => {
+  it("a first reset that isn't whole minutes: the approved line without a number (plan D3); WARMUP is grey", async () => {
     mock.db.config.defaultDrop = {
       ...mock.db.config.defaultDrop,
       phases: [
-        { fromS: 0, resetS: 90, kind: null },
+        { fromS: 0, resetS: 90, kind: "WARMUP" },
         { fromS: 600, resetS: 10, kind: "LAST" },
       ],
     };
@@ -166,7 +166,7 @@ describe("I1 How it works, the new mix (F101)", () => {
     );
     expect(step(3)).not.toHaveTextContent("It starts at");
     expect(phases()).toEqual([
-      ["1:30", undefined, undefined],
+      ["1:30", "WARMUP", undefined],
       ["0:10", "LAST", "red"],
     ]);
   });

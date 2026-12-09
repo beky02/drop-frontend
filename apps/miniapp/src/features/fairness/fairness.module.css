@@ -1,0 +1,452 @@
+/*
+ * Fairness, the new mix (F101; the boards "Final · Fairness (new mix)" at 360 px and "Desktop · Fairness" at 1440 px).
+ * The phone's sizes first; `.desk` (the desktop chunk's body, from 1024 px) the board's desktop sizes. In a module, not
+ * Tailwind utilities, so the stylesheet every route loads gets none of it (the 300 kB gate). Colours, radii and shadows
+ * are tokens; weight 800 only for the section headline (design-spec §2.3).
+ */
+
+/* ——— The phone page: the intro, the body, "How it works ›" ——— */
+
+.phoneMain {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 16px 24px;
+}
+.intro {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--c-text-2);
+}
+.next {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-link);
+}
+
+.body,
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  padding: 16px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.cardTitle {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.cardBody {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-text-2);
+}
+
+/* ——— The pledge ——— */
+
+.pledge {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pledgeIcon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-box);
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+}
+.pledgeSvg {
+  width: 22px;
+  height: 22px;
+}
+.pledgeText {
+  min-width: 0;
+}
+.pledgeTitle {
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 700;
+}
+.pledgeBody {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-text-2);
+}
+
+/* ——— How the winner is decided ——— */
+
+.point {
+  margin-top: 12px;
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-text-2);
+}
+.pointNo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-sm);
+  background: var(--c-paper);
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+/* ——— Every bid is on record: the recent drops, then the daily code ——— */
+
+.recent {
+  margin-top: 8px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+.rowText {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 0;
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.rowName {
+  font-weight: 700;
+}
+.rowMeta {
+  color: var(--c-text-3);
+}
+/* The board's underlined text link, in a 48 px target. */
+.rowLink {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--c-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.recentLoading {
+  margin-top: 8px;
+}
+.recentFallback {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--c-link);
+}
+.expertsButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+  text-align: left;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--c-muted);
+}
+.chevron[data-open] {
+  transform: rotate(180deg);
+}
+
+/* ——— Rules that protect you: one card with hairlines (phone), cards in a row (desktop) ——— */
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 4px;
+}
+.rulesTitle {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+}
+.ruleList {
+  padding: 4px 16px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.rule {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
+}
+.rule + .rule {
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+.ruleIcon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background: var(--c-mint-soft);
+  color: var(--c-link);
+}
+.ruleSvg {
+  width: 16px;
+  height: 16px;
+}
+.ruleText {
+  min-width: 0;
+}
+.ruleTitle {
+  display: block;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.ruleBody {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-2);
+}
+.skeletonLine {
+  display: block;
+  width: 100%;
+  height: 40px;
+  border-radius: var(--r-sm);
+  background: var(--c-line-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeletonLine {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ——— Desktop (the board at 1440 px; from 1024 px): the pledge full width, two columns, the rules in a row ——— */
+
+.desk {
+  margin-top: 28px;
+  gap: 20px;
+}
+.desk .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.desk .card {
+  padding: 24px 28px;
+}
+.desk .cardTitle {
+  font-size: 19px;
+  line-height: 26px;
+}
+.desk .cardBody {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.desk .pledge {
+  align-items: center;
+  gap: 18px;
+}
+.desk .pledgeIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-card);
+}
+.desk .pledgeSvg {
+  width: 28px;
+  height: 28px;
+}
+.desk .pledgeTitle {
+  font-size: 22px;
+  line-height: 28px;
+}
+.desk .pledgeBody {
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.desk .point {
+  margin-top: 16px;
+  gap: 14px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.desk .pointNo {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+.desk .recent,
+.desk .recentLoading {
+  margin-top: 10px;
+}
+.desk .row {
+  min-height: 50px;
+}
+.desk .rowText {
+  font-size: 15px;
+  line-height: 22px;
+}
+.desk .rowLink,
+.desk .recentFallback {
+  font-size: 15px;
+  line-height: 20px;
+}
+.desk .expertsButton {
+  min-height: 50px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.desk .rules {
+  margin-top: 8px;
+}
+.desk .rulesTitle {
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: -0.4px;
+}
+/* As many equal columns as rules (two in phase 1, without Limits). */
+.desk .ruleList {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.desk .rule,
+.desk .rule + .rule {
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.desk .ruleIcon {
+  width: 40px;
+  height: 40px;
+}
+.desk .ruleSvg {
+  width: 18px;
+  height: 18px;
+}
+.desk .ruleTitle {
+  font-size: 16px;
+  line-height: 22px;
+}
+.desk .ruleBody {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+/* Hover (F99 D8): text links underline; everything clickable has the pointer. */
+.next:hover,
+.recentFallback:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rowLink:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* ——— Amharic: at least 13 px at line-height 1.5 (rule 8); the boards' sizes are the English ones ——— */
+
+.intro:lang(am) {
+  line-height: 23px;
+}
+.cardTitle:lang(am),
+.rulesTitle:lang(am) {
+  line-height: 27px;
+}
+.pledgeTitle:lang(am) {
+  line-height: 26px;
+}
+.rowText:lang(am),
+.rowLink:lang(am),
+.recentFallback:lang(am),
+.expertsButton:lang(am),
+.ruleBody:lang(am) {
+  line-height: 20px;
+}
+.ruleTitle:lang(am),
+.next:lang(am) {
+  line-height: 23px;
+}
+.desk .cardTitle:lang(am) {
+  line-height: 29px;
+}
+.desk .pledgeTitle:lang(am) {
+  line-height: 33px;
+}
+.desk .rowText:lang(am),
+.desk .rowLink:lang(am),
+.desk .recentFallback:lang(am) {
+  line-height: 23px;
+}
+.desk .expertsButton:lang(am) {
+  line-height: 21px;
+}
+.desk .rulesTitle:lang(am) {
+  line-height: 36px;
+  letter-spacing: 0;
+}
+.desk .ruleTitle:lang(am) {
+  line-height: 24px;
+}
+.desk .ruleBody:lang(am) {
+  line-height: 21px;
+}

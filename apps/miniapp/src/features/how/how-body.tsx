@@ -93,10 +93,10 @@ function Explained({ terms, layout }: { terms: DefaultDrop; layout: HowLayout })
           {/* One column per phase, as many as the drop has (classes, never an inline style: the CSP). */}
           <ul data-phases="" className={styles.phases}>
             {phases.map((phase) => (
-              <li key={phase.fromS} data-kind={phase.kind ?? undefined} className={styles.phase}>
+              <li key={phase.fromS} data-kind={phase.kind} className={styles.phase}>
                 <span
                   aria-hidden="true"
-                  data-tone={(phase.kind && TONES[phase.kind]) || undefined}
+                  data-tone={TONES[phase.kind]}
                   className={styles.phaseBar}
                 />
                 {formatCountdown(phase.resetS * 1000)}

@@ -1,9 +1,10 @@
-// F99: Fairness on desktop (AC3, AC4, AC5). The six rules, the cap's numbers from `/config` `defaultDrop`, "Limits you
-// control" only with `flags.saferPlay`, and "See a real bid log ›" to the latest winner's public result, hidden with
-// none (or when `/winners` can't be read).
-import { winnersQuery } from "@drop/api";
+// Fairness on desktop (F99's layout, F101's new mix): the side menu and the article's title over the phone's content in
+// the desktop sizes: the pledge, how the winner is decided beside every bid on record (the 3 latest finished drops with
+// their bid logs, then the daily code, now on desktop too), and the rules in a row: the cap from `/config`
+// `defaultDrop`, Limits only with `flags.saferPlay` (AC3).
+import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
@@ -32,109 +33,78 @@ beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
-const ETB = (birr: number) => birr * 100;
-
-async function open(options: Parameters<typeof openScreen>[1] = {}) {
+async function open() {
   const app = await openScreen((deps) => <DesktopFairness api={deps.api} />, {
     mocked: true,
     copy: PAGE_MESSAGES.fairness,
-    ...options,
   });
-  // The cap's numbers are in (the terms answered).
-  await screen.findByText(/is the most a drop can cost you/);
+  // The terms and the list are in: the rules and the rows are drawn.
+  await screen.findByText(/for example ETB/);
+  await screen.findAllByRole("link", { name: "Bid log" });
   return app;
 }
 
-const titles = () =>
-  [...document.querySelectorAll("[data-rule] b")].map((title) => title.textContent);
+const rules = () =>
+  [...document.querySelectorAll<HTMLElement>("[data-rule]")].map((rule) => rule.dataset.rule);
 
-describe("Fairness on desktop (F99)", () => {
-  it("phase 1: five rules, the cap from the default drop, no Limits card while safer play is off (AC3)", async () => {
+describe("Fairness on desktop, the new mix (F101)", () => {
+  it("the board's article: title and intro, the pledge, the two columns, the rules (phase 1: no Limits, AC3)", async () => {
     mock.db.config.flags = { ...mock.db.config.flags, saferPlay: false };
     await open();
     expect(screen.getByRole("heading", { level: 1, name: "Fairness" })).toBeInTheDocument();
-    expect(titles()).toEqual([
-      "Every bid is public",
-      "DROP never bids",
-      "One clock, on our server",
-      "A cap on what you spend",
-      "Cancelled drop?",
-    ]);
-    // The phone's approved pledge, not the board's "No staff, no bots, no fake players": no staff blocklist is enforced
-    // at join (drop-backend's PM, 8 Dec), so the page claims nothing the server doesn't do.
-    expect(document.querySelector('[data-rule="1"]')).toHaveTextContent(
-      "DROP and its staff never bid in our own drops. No bots in real drops.",
+    expect(
+      screen.getByText(
+        "DROP only works if you can trust it. These are the rules we hold ourselves to.",
+      ),
+    ).toBeInTheDocument();
+    expect(document.querySelector("[data-fair]")).toHaveAttribute("data-fair", "desk");
+    expect(screen.getByRole("region", { name: "No house bidding" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "How the winner is decided" })).toBeInTheDocument();
+    const record = screen.getByRole("region", { name: "Every bid is on record" });
+    expect(within(record).getAllByRole("link", { name: "Bid log" })).toHaveLength(3);
+    // The daily code row, on desktop too (F99's follow-up).
+    expect(
+      within(record).getByRole("button", { name: "For experts: the daily verification code" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(rules()).toEqual(["cap", "cancelled"]);
+    expect(document.querySelector('[data-rule="cap"]')).toHaveTextContent(
+      "(for example ETB 168 for a phone)",
     );
-    expect(document.body).not.toHaveTextContent(/fake players/);
-    expect(document.querySelector('[data-rule="3"]')).toHaveTextContent(
-      "10 bids at most per drop, so ETB 168 is the most a drop can cost you.",
-    );
-    expect(document.body).not.toHaveTextContent(/daily spend limit/);
+    // Phone only: the next page's link (the side menu does that here).
+    const article = document.querySelector("article")!;
+    expect(within(article).queryByRole("link", { name: "How it works" })).toBeNull();
+    expect(
+      within(article)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Bid log", "Bid log", "Bid log"]);
   });
 
-  it("with safer play on: the board's six, Limits you control fifth (AC3)", async () => {
+  it("with safer play on: Limits you control between the cap and the cancelled drop (AC3)", async () => {
     mock.db.config.flags = { ...mock.db.config.flags, saferPlay: true };
     await open();
-    await waitFor(() => expect(titles()).toHaveLength(6));
-    expect(titles()[4]).toBe("Limits you control");
-    expect(document.querySelector('[data-rule="4"]')).toHaveTextContent(
-      "Set a daily spend limit or take a break from your account.",
-    );
+    expect(rules()).toEqual(["cap", "limits", "cancelled"]);
   });
 
-  it("another default drop: the cap follows it", async () => {
-    mock.db.config.defaultDrop = {
-      ...mock.db.config.defaultDrop,
-      ladderSantim: [ETB(1), ETB(2), ETB(4)],
-      maxSpendSantim: ETB(12),
-    };
+  it("each bid log link opens its drop's log by code, the cancelled one included (AC4)", async () => {
     await open();
-    expect(document.querySelector('[data-rule="3"]')).toHaveTextContent(
-      "3 bids at most per drop, so ETB 12 is the most a drop can cost you.",
+    const links = screen.getAllByRole("link", { name: "Bid log" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      [FIXTURE_IDS.cancelled, FIXTURE_IDS.lost, FIXTURE_IDS.won].map(
+        (id) => `/drop/bids/?code=${mock.db.drops[id]!.code}`,
+      ),
+    );
+    expect(document.querySelector('[data-recent-row="cancelled"]')).toHaveTextContent(
+      "cancelled · all refunded",
     );
   });
 
-  it("See a real bid log opens the latest winner's public result (AC5)", async () => {
-    const app = await open();
-    const link = await screen.findByRole("link", { name: "See a real bid log" });
-    // The first row of the list the app read (newest first), whichever drop the mock's sample makes it.
-    const latest = app.client.getQueryData(winnersQuery(app.api).queryKey)!.items[0]!;
-    expect(latest.code).toMatch(/^DR-/);
-    expect(link).toHaveAttribute("href", `/drop/result/?code=${latest.code}`);
-  });
-
-  it("no winner yet: no bid log link (AC5)", async () => {
-    const app = await open({
-      answer: (path) =>
-        path === "/winners" ? Response.json({ items: [], nextCursor: null }) : undefined,
-    });
-    // The list answered, empty: the rules are there, the link isn't.
-    await waitFor(() =>
-      expect(app.client.getQueryData(winnersQuery(app.api).queryKey)?.items).toEqual([]),
-    );
-    expect(screen.queryByRole("link", { name: /See a real bid log/ })).toBeNull();
-  });
-
-  it("`/winners` can't be read: no link either", async () => {
-    mock.use("winners:NETWORK");
-    const app = await open({
-      prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
-    });
-    await waitFor(() =>
-      expect(app.client.getQueryState(winnersQuery(app.api).queryKey)?.status).toBe("error"),
-    );
-    expect(screen.queryByRole("link", { name: /See a real bid log/ })).toBeNull();
-  });
-
-  it("the side menu marks Fairness (AC4)", async () => {
+  it("the side menu marks Fairness", async () => {
     await open();
     const menu = screen.getByRole("navigation", { name: "Help pages" });
     expect(within(menu).getByRole("link", { name: "Fairness" })).toHaveAttribute(
       "aria-current",
       "page",
-    );
-    expect(within(menu).getByRole("link", { name: "How it works" })).not.toHaveAttribute(
-      "aria-current",
     );
   });
 });
