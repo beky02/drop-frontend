@@ -3029,18 +3029,23 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   );
 });
 
-test("F34b: I1 How it works and I2 Fairness on drop-backend — every figure from GET /config's defaultDrop; the daily code for yesterday (Addis), or not out yet", async ({
+test("F34b, F101: I1 How it works and I2 Fairness on drop-backend — every figure from GET /config's defaultDrop; the latest results with their bid logs; the daily code for yesterday (Addis), or not out yet", async ({
   page,
   request,
 }) => {
   const copy = MESSAGES.en;
   const config = (await (await request.get(`${API}/config`)).json()) as {
-    defaultDrop: { entryFeeSantim: number; ladderSantim: number[]; maxSpendSantim: number };
+    defaultDrop: {
+      entryFeeSantim: number;
+      ladderSantim: number[];
+      maxSpendSantim: number;
+      phases: unknown[];
+    };
   };
   const terms = config.defaultDrop;
   await page.goto("/how-it-works/");
-  const box = page.locator("dl");
-  await expect(box).toContainText(copy.howItWorks.costMax);
+  const box = page.locator("dl[data-numbers]");
+  await expect(box).toContainText(copy.howItWorks.costMaxThis);
   await expect(box).toContainText(formatEtb(terms.entryFeeSantim, "en"));
   await expect(box).toContainText(
     formatEtb(
@@ -3049,14 +3054,30 @@ test("F34b: I1 How it works and I2 Fairness on drop-backend — every figure fro
     ),
   );
   await expect(box).toContainText(formatEtb(terms.maxSpendSantim, "en"));
-  await expect(page.getByText(`Max ${terms.ladderSantim.length} bids (ETB):`)).toBeVisible();
+  // F101: the entry, then the total after each bid; one clock-bar column per phase.
+  await expect(page.locator("[data-chart] [data-bar]")).toHaveCount(terms.ladderSantim.length + 1);
+  await expect(page.locator("[data-phases] li")).toHaveCount(terms.phases.length);
 
   // I2: the latest day that can be published, yesterday in Addis.
   const yesterday = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa" }).format(
     new Date(Date.now() - 86_400_000),
   );
   const served = await request.get(`${API}/public/hash/daily/${yesterday}`);
+  // F101: the latest results, read without the token; at most 3 rows, each linking to a served drop's bid log, or
+  // See recent drops when none can be listed.
+  const results = page.waitForResponse((r) => r.url() === `${API}/drops?status=results`);
   await page.goto("/fairness/");
+  const read = await results;
+  expect(read.status()).toBe(200);
+  expect(read.request().headers()["authorization"]).toBeUndefined();
+  const codes = ((await read.json()) as { items: { code: string }[] }).items.map((d) => d.code);
+  const logs = page.locator("[data-recent-row]").getByRole("link", { name: copy.fairness.open });
+  await expect(
+    logs.first().or(page.getByRole("link", { name: new RegExp(copy.fairness.seeRecent) })),
+  ).toBeVisible();
+  const hrefs = await logs.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+  expect(hrefs.length).toBeLessThanOrEqual(3);
+  for (const href of hrefs) expect(codes).toContain(href!.replace("/drop/bids/?code=", ""));
   await page.getByRole("button", { name: copy.fairness.experts }).click();
   if (served.status() === 200) {
     const { rootHash } = (await served.json()) as { rootHash: string };
@@ -3066,7 +3087,7 @@ test("F34b: I1 How it works and I2 Fairness on drop-backend — every figure fro
     await expect(page.getByText(copy.fairness.dayPending)).toBeVisible();
   }
   console.log(
-    `I1 from /config: entry ${terms.entryFeeSantim}, ${terms.ladderSantim.length} bids, max ${terms.maxSpendSantim} santim; I2 ${yesterday}: ${served.status()}`,
+    `I1 from /config: entry ${terms.entryFeeSantim}, ${terms.ladderSantim.length} bids, max ${terms.maxSpendSantim} santim; I2 ${hrefs.length} results; ${yesterday}: ${served.status()}`,
   );
 });
 

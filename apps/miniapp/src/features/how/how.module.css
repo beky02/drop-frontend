@@ -11,7 +11,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 0 16px 24px;
+  padding: 16px 16px 24px;
 }
 .intro {
   font-size: 15px;
@@ -192,9 +192,6 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-}
-.bar[data-entry] {
-  min-width: max-content;
 }
 .barValue {
   font-size: 9px;
@@ -485,7 +482,7 @@
   }
   .desk .numbers {
     flex: none;
-    width: 300px;
+    width: 340px;
     box-sizing: border-box;
   }
 }
@@ -555,10 +552,20 @@
   line-height: 24px;
 }
 .tag:lang(am),
-.refund:lang(am),
-.barLabel:lang(am) {
+.refund:lang(am) {
   font-size: 13px;
   line-height: 20px;
+}
+/* Only the entry's label is a word (the others are digits, the board's size): 13 px, its column a little wider on the
+   phone so it doesn't run into "+2"; every label the same height so the bars still line up. */
+.barLabel:lang(am) {
+  line-height: 20px;
+}
+.bar[data-entry] .barLabel:lang(am) {
+  font-size: 13px;
+}
+.bars:lang(am) .bar[data-entry] {
+  flex-grow: 1.6;
 }
 .numRow:lang(am),
 .next:lang(am) {
@@ -585,9 +592,8 @@
   font-size: 14px;
   line-height: 21px;
 }
-.desk .barLabel:lang(am) {
-  font-size: 13px;
-  line-height: 20px;
+.desk .bars:lang(am) .bar[data-entry] {
+  flex-grow: 1;
 }
 .desk .practiceTitle:lang(am) {
   line-height: 30px;
