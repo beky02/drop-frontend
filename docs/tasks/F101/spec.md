@@ -1,7 +1,7 @@
 ---
 id: F101
 title: "How it works and Fairness, the new mix (the owner, 9 Dec 2026), phone and desktop: prices as a product example, the 5-step clock, recent bid logs"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F100] # main 8ab9eeac; F99's desktop help pages
 frames: ["Final · How it works (new mix)", "Final · Fairness (new mix)", "Desktop · How it works (guest, signed in)", "Desktop · Fairness (guest, signed in)"]

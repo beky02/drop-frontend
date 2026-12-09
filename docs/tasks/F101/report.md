@@ -13,7 +13,7 @@
 - **Not done:** the winner page (F103); HTML skeletons for these pages; Help's content; the designer's `/v1/config/game` and `/v1/fairness/recent`.
 
 ## Automated gate
-Task gate (the owner, 9 Dec 2026: small tests per task):
+Before review, the task gate (the owner, 9 Dec 2026: small tests per task):
 | Check | Result | Command |
 |---|---|---|
 | lint + typecheck on changed files | PASS (0 errors; warnings only in files outside the diff) | `pnpm check-changed` |
@@ -26,6 +26,18 @@ Task gate (the owner, 9 Dec 2026: small tests per task):
 | size-limit | PASS, every route < 300 kB | `pnpm size` |
 
 Size-limit (kB gzipped; F100's figures in brackets): `/drops` 298.8 (298.68) · `/` 298.56 (298.43) · `/drop` 297.12 (296.99) · `/drop/live` 294.59 · `/drop/wait` 293.3 · `/me` 292.11 · `/drop/result` 290.64 · `/practice/live` 288.93 · `/drop/joined` 288.53 · `/drop/bids` 287.28 · `/me/drops` 287.11 · `/winners` 284.73 · `/legal/terms` 284.72 · `/how-it-works` 284.08 (279.78) · `/claim` 283.46 · `/claim/status` 282.49 · `/help` 282.24 · `/legal/privacy` 281.99 · `/fairness` 281.2 (276.29) · `/me/notifications` 280.82 · `/claim/called` 280.75 · `/me/transactions` 280.48 · `/me/wallet` 279.73 · `/me/limits` 279.42 · `/practice` 278.34 · `/practice/quiz` 278.32 · `/practice/done` 278.01 · `/story` 276.29 · `/welcome` 275.56 · `/drop/joining` 272.65 · `/login/code` 269.97 · `/login` 269.95 · `/signup` 269.95. Every route +~0.13 kB (the query and the tokens); `/how-it-works` +4.3 and `/fairness` +4.9 (the phone pages now carry the whole new content in their own chunks).
+
+Final, after the review fixes and `git merge main` (F102 at `777dd3a6`):
+| Check | Result | Command |
+|---|---|---|
+| lint + typecheck on changed files | PASS (0 errors) | `pnpm check-changed` |
+| the touched Vitest files | PASS: miniapp 131/131 (13 files), api 98/98, ui 29/29; i18n key check OK | `npx vitest run …` per package; `node scripts/check-i18n.mjs` |
+| mock build | PASS | `pnpm build:mock` |
+| area e2e + F102's `desktop-off-phone` (it covers these pages' desktop chunks) | PASS, 91/91, no flakes | `pnpm exec playwright test e2e/how-fairness.spec.ts e2e/desktop-info.spec.ts e2e/info.spec.ts e2e/desktop-off-phone.spec.ts --project=static` |
+| live build | PASS | `pnpm build` |
+| size-limit | PASS, every route < 300 kB | `pnpm size` |
+
+Size-limit, final (kB gzipped, with F102's trim): `/` 296.79 · `/drop` 295.07 · `/drops` 294.01 · `/drop/live` 291.83 · `/drop/wait` 290.54 · `/me` 289.34 · `/drop/result` 287.9 · `/practice/live` 286.16 · `/drop/joined` 285.76 · `/drop/bids` 284.51 · `/me/drops` 284.35 · `/winners` 282.56 · `/legal/terms` 282.2 · `/claim` 280.7 · `/how-it-works` 279.82 · `/claim/status` 279.72 · `/legal/privacy` 279.55 · `/help` 279.48 · `/me/notifications` 278.06 · `/claim/called` 277.99 · `/me/transactions` 277.71 · `/me/wallet` 276.97 · `/me/limits` 276.65 · `/fairness` 276.56 · `/practice` 275.58 · `/practice/quiz` 275.56 · `/practice/done` 275.25 · `/story` 273.52 · `/welcome` 272.79 · `/drop/joining` 269.88 · `/login/code` 267.2 · `/login` 267.18 · `/signup` 267.18.
 
 ## Acceptance criteria
 | AC | Status | Evidence |
