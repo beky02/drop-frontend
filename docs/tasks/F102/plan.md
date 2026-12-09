@@ -1,7 +1,8 @@
 # F102 plan — desktop code off the phone's first load
 
-Mode: auto, lane A (chain). **Not auto-approved yet: one open conflict (AC1 against AC2), asked of the PM on 9 Dec 2026.**
-The design below is option A, the one recommended. It goes ahead on the PM's answer.
+Mode: auto, lane A (chain). **Approved by the PM on 9 Dec 2026: A + C** (the PM's technical call, recorded in the spec's
+Decided section). AC1 is amended to: every route lighter, none grows; `/` and `/drop` by at least 1.7 kB, `/drops` by
+at least 4 kB. AC2 stands.
 
 The project-lead scope step was skipped. In lane mode the PM owns the board, and the spec already names the size (S–M)
 and the panel: spec-verifier, quality-reviewer and perf-budget.
@@ -87,7 +88,7 @@ No route grows. The other ideas tried:
 - **Removing the bar skeleton outright** (breaks F98): −0.7 on the targets.
 
 ## Doc conflicts and decisions
-- **C1 (open, asked of the PM): AC1 can't hold with AC2.** AC1 wants at least 4 kB off each of `/`, `/drops` and
+- **C1 (settled by the PM, 9 Dec: A + C, AC1 amended, not B): AC1 couldn't hold with AC2.** AC1 wants at least 4 kB off each of `/`, `/drops` and
   `/drop`. AC2 wants F98's first paint and loading checks unchanged.
   - Even the ceiling (every desktop byte gone, F98's first paint included) only gives `/drop` −4.65.
   - With F98 kept, the measured best is −1.75 / −1.83 / −2.02. Every other route gets −2.0 to −2.8, none grows, and
@@ -100,7 +101,10 @@ No route grows. The other ideas tried:
     - **C:** also trim `/drops`' payload. It carries Home's whole namespace in both languages (3.75 kB gz) for about 8
       keys. `only(home, …)` would take about 2.5–3 kB more off `/drops` (an estimate, not measured). That's a phone
       trim, outside the spec as written.
-- **D1:** next.config.ts is outside `owns`. The CSS fix is one key there, `experimental.cssChunking`, a lane-A technical
+- **D0 (the PM, 9 Dec):** `apps/miniapp/next.config.ts`, `apps/miniapp/src/lib/page-messages.ts` and
+  `e2e/desktop-off-phone.spec.ts` join `owns` (the spec's frontmatter says so). With next.config in the diff,
+  security-reviewer joins the panel.
+- **D1:** next.config.ts was outside `owns`. The CSS fix is one key there, `experimental.cssChunking`, a lane-A technical
   call. F101 (lane B) doesn't touch next.config.ts. `scripts/check-static-export.mjs` only refuses rewrites, redirects
   and headers, so `experimental` is allowed.
 - **D2:** "desktop-only chunk" (AC3) means two things:
@@ -137,7 +141,20 @@ No route grows. The other ideas tried:
      - no fetched stylesheet contains any of those class names. That also catches a desktop page's CSS merged into a
        shared stylesheet, the F100 case.
    - On the static (mock) build, as the other specs.
-4. **Unchanged:**
+4. **C, `/drops`' Home copy (`lib/page-messages.ts`):** `drops: { drops, dropCard, home: only(home, DROPS_HOME) }` instead
+   of Home's whole namespace, as `/drop` picks `join` and `detail`.
+   - Keys: every Home key a file reachable from `app/drops/page.tsx` reads. That covers static imports and the desktop
+     chunk's `import()`, and was traced by a script over the import graph. No dynamic keys were found.
+   - The keys: `backLive`, `bidding`, `howT` (the desktop sidebar), `joinFree`, `kits` (`kits.tag`, `kits.item`),
+     `liveClock`, `liveNow`, `mEnded`, `mIn`, `seeAll`, `wonFor`, `youreIn`, `yours`.
+   - A few are reached only through imports whose component `/drops` never renders (`yours`, `seeAll`). They stay in
+     the list: harmless, and safer than a missing line.
+   - The strict mounts catch a missing key: `drops-screen.test.tsx` and `desktop-drops.test.tsx` use
+     `PAGE_MESSAGES.drops`, and a missing message throws. So does `e2e/messages.spec.ts` (MISSING_MESSAGE on every
+     route, en and am).
+   - The desktop chunk can't add Home keys later (the merge keeps the page's namespace whole), so `howT` and `wonFor`
+     must be in the list. They are.
+5. **Unchanged:**
    - every component's markup, the CSS modules' rules, F98's skeletons and the lazy boundaries;
    - `features/*` files, apart from imports if the split needs them (it doesn't: the re-export keeps them).
 
@@ -162,6 +179,7 @@ Before/after check: the cascade can change when CSS files are split. For each of
 - `apps/miniapp/src/shell/desktop/skeleton-shapes.ts` (new): the shape class strings.
 - `apps/miniapp/src/shell/desktop/skeleton-parts.tsx`: re-exports them; keeps `SlowNote`.
 - `apps/miniapp/src/shell/desktop/bar-skeleton.tsx`: imports from `skeleton-shapes`.
+- `apps/miniapp/src/lib/page-messages.ts`: `/drops` gets only the Home keys it reads (C).
 - `e2e/desktop-off-phone.spec.ts` (new): AC3.
 - `docs/tasks/F102/{plan,report}.md`, `spec.md` (status).
 
@@ -169,7 +187,8 @@ Before/after check: the cascade can change when CSS files are split. For each of
 
 | AC | Test | How it proves it |
 |---|---|---|
-| 1 | `pnpm size` on the live build, plus the per-route table in report.md | Before/after per route; no route grows. Under A the three drop by ≥ 1.7 kB, not 4 (C1). |
+| 1 (amended) | `pnpm size` on the live build, plus the per-route table in report.md | Before/after per route; no route grows; `/` and `/drop` ≥ 1.7 kB lighter, `/drops` ≥ 4 kB. |
+| 1 (C, copy) | `drops-screen.test.tsx`, `desktop-drops.test.tsx` (strict `PAGE_MESSAGES.drops`), `e2e/messages.spec.ts` › `/drops/` in en and am | A Home key `/drops` reads but the list leaves out fails them. Proven by dropping `howT` from the list: the desktop test must throw. |
 | 2 | `desktop-loading.spec.ts`, `desktop-home*.spec.ts`, `desktop-drops.spec.ts`, `desktop-detail.spec.ts`, `home.spec.ts`, `drops.spec.ts`, the drop page's phone spec | Pass unchanged; pixel diff of their screenshots before/after = 0 (or explained). |
 | 3 | `desktop-off-phone.spec.ts` › "a 360 px load fetches no desktop chunk or desktop page CSS" (per page) | Network bodies checked at 360. Proven by running it on main's build, where Winners' CSS sits in the shared file: it must fail there. |
 | 4 | `pnpm check-changed`, `pnpm vitest run` on the touched tests (`skeletons.test.tsx`), `pnpm build:mock`, the e2e above, `pnpm size` | The task gate. |
@@ -188,7 +207,7 @@ Before/after check: the cascade can change when CSS files are split. For each of
 ## Out of scope
 - Raising the gate (the owner's).
 - Any visual or copy change, including B.
-- Phone payload trims: C, unless the PM says so.
+- Phone payload trims beyond C (e.g. `/`'s whole `drops` namespace): a follow-up with figures.
 - Server-rendered skeletons: about −0.15 to −0.6 each for a bigger change to Providers and four screens. Left as a
   follow-up with its figures.
 - lane B's help-page `desk` payloads.
