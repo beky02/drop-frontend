@@ -122,7 +122,7 @@ sets up its own data. README drift (F98/F99/F100 lines in Next up) is the PM's, 
 | 1 | `desktop-winners.spec.ts` `desk-winners-{signed,guest}-{1440,1280,1024}-{en,am}` | the content box (1200 / width − 96), 3 columns 24 px apart, 170 px stages, no stats or chips in the DOM, Winners current in the bar, Sign in only for the guest, no horizontal overflow (Amharic at 1024), `checkScreen()` full page |
 | 2 | `desktop-winners.test.tsx` "the phone mask only when the API sends it" | a mask → shown; null → "Verified · number hidden", no digits |
 | 3 | `desktop-winners.spec.ts` "AC3: Show more loads the next page by cursor, then disappears"; unit "Show more…" | 25 winners: 20 cards, click → `cursor=20` sent, 25 cards, the button gone |
-| 4 | unit "a card opens its drop's result"; e2e "AC4: a card opens the result page" | href `/drop/result/?id=…&code=…`; click lands on the result |
+| 4 | unit "a card opens its drop's result"; e2e "AC4: a card opens the result page" | href `/drop/result/?code=…`; click lands on the result |
 | 5 | e2e `desk-winners-{loading,empty,error,offline}-1440-*`, "first paint (JS off)" | the states at 1440; with JS off the desktop skeleton, no BottomNav, no 480 column |
 | 6 | e2e `desk-winners-768-*` + `e2e/winners.spec.ts` (360, unchanged) | 768: the 480 column with the BottomNav and the phone hero; 360 screens as before |
 | 7 | `pnpm size` | every route < 300 kB |
