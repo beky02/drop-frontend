@@ -1,14 +1,14 @@
 ---
 id: F103
 title: "The Winner detail page (the owner, 9 Dec 2026), phone and desktop: who won, what they spent, how it ended, every bid; the clock column waits for request 029"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F102] # the size trim first; F101's lib/result-href.ts (repointed here)
 frames: ["Final · Winner detail · signed in", "Final · Winner detail · guest", "Desktop · Winner detail (result + bid log)", "Desktop · Winner detail · guest"]
 touches_money: true # prize worth, the winner's spent and its entry + bids line
 touches_live: false
 touches_ui: true
-touches_api: false # today's reads; request 029 (bid clocks) lands later → F103b
+touches_api: true # new reads on the page (result, bid pages, winners, log.csv) and a log.csv helper in packages/api (the lead, scope); request 029 (bid clocks) lands later → F103b
 touches_security: true # the winner's and bidders' phone masks (rule 9), share links
 owns:
   - docs/tasks/F103/**
