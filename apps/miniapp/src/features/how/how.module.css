@@ -485,6 +485,10 @@
     width: 340px;
     box-sizing: border-box;
   }
+  /* The phone's Ethiopic font is wider than the board's: room for "ይህ ጨረታ ቢበዛ የሚያስወጣዎት" on one line. */
+  .desk .numbers:lang(am) {
+    width: 380px;
+  }
 }
 .desk .refund {
   margin-top: 16px;
@@ -557,7 +561,7 @@
   line-height: 20px;
 }
 /* Only the entry's label is a word (the others are digits, the board's size): 13 px, its column a little wider on the
-   phone so it doesn't run into "+2"; every label the same height so the bars still line up. */
+   phone and desktop so it stays inside its column; every label the same height so the bars still line up. */
 .barLabel:lang(am) {
   line-height: 20px;
 }
@@ -565,7 +569,7 @@
   font-size: 13px;
 }
 .bars:lang(am) .bar[data-entry] {
-  flex-grow: 1.6;
+  flex-grow: 2;
 }
 .numRow:lang(am),
 .next:lang(am) {
@@ -593,7 +597,7 @@
   line-height: 21px;
 }
 .desk .bars:lang(am) .bar[data-entry] {
-  flex-grow: 1;
+  flex-grow: 1.3;
 }
 .desk .practiceTitle:lang(am) {
   line-height: 30px;

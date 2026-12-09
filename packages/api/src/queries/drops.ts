@@ -170,16 +170,15 @@ export function recentResultsQuery(api: ApiClient) {
   return queryOptions({
     queryKey: keys.recentResults,
     staleTime: DROPS_STALE_MS,
-    queryFn: async ({ signal }): Promise<DropsPage["items"]> => {
-      const page = await unwrap(
+    // The page as served, like every other entry under `["drops"]` (their readers walk `.items`; review Q1).
+    queryFn: ({ signal }): Promise<DropsPage> =>
+      unwrap(
         api.GET("/drops", {
           params: { query: { status: "results" } },
           middleware: [asSpectator],
           signal,
         }),
-      );
-      return page.items;
-    },
+      ),
   });
 }
 

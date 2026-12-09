@@ -174,6 +174,19 @@ describe("I2 Fairness, the new mix (F101)", () => {
     );
   });
 
+  it("a failed read (offline): See recent drops › to Winners, as with nothing to list (review Q2)", async () => {
+    await open((mock) => {
+      mock.handlers.unshift(mock.scenario("drops:NETWORK"));
+    });
+    await run(15_000);
+    expect(document.querySelector("[data-recent-loading]")).toBeNull();
+    expect(rows()).toEqual([]);
+    expect(screen.getByRole("link", { name: "See recent drops" })).toHaveAttribute(
+      "href",
+      "/winners/",
+    );
+  });
+
   it("the rules: the cap with the default drop's max; Limits only with safer play on (AC3)", async () => {
     const off = await open((mock) => {
       mock.db.config.flags = { ...mock.db.config.flags, saferPlay: false };

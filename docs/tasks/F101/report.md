@@ -7,7 +7,7 @@
 - **Data (no new API):** `/config` `defaultDrop` (every number; the last bar, the line and the box show the server's `maxSpendSantim`, D10); a new `recentResultsQuery` in `packages/api/src/queries/drops.ts` (`GET /drops?status=results`, first page, no token, key `["drops","recent",false]`); `/public/hash/daily/{date}` as before.
 - **Links:** `lib/result-href.ts` → `/drop/bids/?code=…` through `dropHref` (F103 repoints it).
 - **Copy:** `howItWorks` and `fairness` messages regenerated from the board's T object (en + am literally; approved lines asserted equal). The old `desk.*` keys are gone; keys other pages use are kept.
-- **Outside owns:** `packages/api` (query + tests), `packages/ui` tokens (`--c-amber`, `--c-orange`, `--c-indigo-ink`), `info-desktop/info.module.css` (880 px article, F99's How/Fairness classes removed), `e2e/info.spec.ts` (How/Fairness moved out), `e2e/live-backend.smoke.ts` (I1/I2 step reads the new page; not run here).
+- **Outside owns:** `packages/api` (query + tests), `packages/ui` tokens (`--c-amber`, `--c-orange`, `--c-indigo-ink`), `info-desktop/info.module.css` (880 px article, F99's How/Fairness classes removed), `e2e/info.spec.ts` (How/Fairness moved out), `e2e/live-backend.smoke.ts` (I1/I2 step reads the new page; not run here), `docs/v2/money-copy.md` (§16, at review).
 - **Risk:** money copy and figures (money-reviewer); the chart's layout (a real-browser bug the unit tests can't see; fixed and covered by `checkScreen`'s overflow check); `/` and `/drops` at 298.56 and 298.80 of 300.
 - **Decisions:** auto-approved plan (D1–D13); the PM's Decided list in the spec (no new API, honest claims, board copy).
 - **Not done:** the winner page (F103); HTML skeletons for these pages; Help's content; the designer's `/v1/config/game` and `/v1/fairness/recent`.
@@ -49,6 +49,7 @@ Each broken once in the source, the test seen failing, the source restored (scri
 - D10 the server's max: the last total left as entry + ladder → 1 failed.
 - D3 "It starts at N minutes": `startMinutes` always null → 3 failed.
 - D4 tones by kind: FINAL drawn red → 1 failed.
+- After the review: Q2 "a failed read (offline): See recent drops ›…": the card left empty on an error → 1 failed; D10's own test "the most a drop can cost is the server's figure…": the last total left as entry + ladder → 1 failed; Q3 the list's day ticker: the yesterday branch removed → 1 failed.
 
 ## Screens
 | Frame | State | en | am | Matches? |
@@ -60,6 +61,32 @@ Each broken once in the source, the test seen failing, the source restored (scri
 | Both | 768: the phone page centred, paper | desk-*-768-en | desk-*-768-am | yes |
 
 Found while looking (fixed before the review): at 360 the chart's entry column took the SVG's default 300 px width (`min-width: max-content`), so the other ten bars collapsed and the page scrolled sideways; Amharic chart labels at 13 px ran together; the tag and refund line were 12 px in Amharic; the Bid log links were 43 px wide; the intro sat 10 px under the back bar; the desktop box wrapped its last line at 300 px.
+
+## Review
+Panel (in parallel): spec-verifier, quality-reviewer, design-match, money-reviewer, contract-keeper. **All PASS; no BLOCKER or MAJOR.** (security-reviewer not launched: the only href built from data is `resultHref`, a one-line wrapper on the existing `dropHref`, which normalises the code through `URLSearchParams`.)
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| D1 | Amharic entry label wider than its column (360 and desktop) | MINOR | fixed: the entry column flex-grow 2 (phone), 1.3 (desktop) |
+| D2 | Amharic box's last line wraps at 340 px | NIT | fixed: 380 px in Amharic at ≥ 1280 |
+| D3 | the practice button's play icon filled, 15 px; the board's is outlined, 14 px | NIT | fixed |
+| D4 | the "›" next link sits ~14 px lower than the board (the 48 px target) | NIT | kept: the touch target wins |
+| Q1 | `recentResultsQuery` cached bare items under `["drops"]`, where every entry is a page | MINOR | fixed: the page is cached; `select: recentRowsOf` |
+| Q2 | the failed-read fallback had no test | MINOR | fixed: unit "a failed read (offline)…", mutation-proven |
+| Q3 | every row ticked each minute for a day word | NIT | fixed: one `useNowSelect` per list, re-rendering only when the Addis day turns |
+| Q4 | `useBare` strips "ETB " from `formatEtb`'s output | NIT | kept (the am chip test would catch a change); follow-up |
+| C1 | the comment called CLOSED "still settling" (the contract: reserved, never produced) | MINOR | fixed |
+| C2 | the mock sorts the results tab by end time; the contract says newest start first (main's, not this diff) | MINOR | follow-up (same list with today's fixtures) |
+| C3 | test stubs spread a `DropDetail` into a `DropSummary` | MINOR | fixed: summaries built from `DropSummary`'s own keys |
+| C4 | "won by" names the current handle, the bid log the hashed one | NIT | noted in the comment |
+| C5 | contracts 0.13.45 vs drop-backend 0.13.46 (B37 only; nothing F101 reads) | MINOR | follow-up: the sync waits for the owner's go on B37 |
+| M1 | the new money lines had no rows in money-copy.md; §12's `s1`/`s2b` stale | MINOR | fixed: §16 (copied by script), §12 rows marked replaced |
+| M2 | the AC2 fixture's max ≠ entry + ladder, so the box didn't add up | MINOR | fixed: AC2 uses a consistent max (ETB 27.50); D10 has its own test |
+| M3 | a free default entry would read "ETB 0" | MINOR | owner ask 4 (no copy invented) |
+| M4 | Amharic `{maxBids}ሩም` right only for 10 | NIT | owner ask 3 |
+| S1 | the spec's "the cap says at most N bids" vs the board's cap line | MINOR | owner ask 6 (the count is in step 2) |
+| S2 | `logToday` ("today" / "ዛሬ") isn't on the board | NIT | noted: the board's pattern for a drop that ended today (not money copy) |
+
+These fixes were not re-reviewed (the owner's rule: one review pass); each code fix has a test that was seen failing.
 
 ## Deviations
 1. **The daily code row's label** stays the approved "For experts: the daily verification code", not the board's "today's": the row shows yesterday's code, the latest that can be published (plan D8). Owner ask below.
@@ -73,6 +100,9 @@ Found while looking (fixed before the review): at 360 the chart's entry column t
 
 ## Follow-ups
 - F103 repoints `resultHref()` to the winner page (one line).
+- The mock's results tab sorted by start time, as the contract says (C2; main's mock).
+- `contracts: sync 0.13.46` once the owner gives B37 the go (C5).
+- An amount-only formatter beside `formatEtb` in `@drop/i18n` for chips and bars (Q4).
 
 ## Asks for the owner
 1. The daily code row: keep "the daily verification code" (it shows yesterday's code), or the board's "today's"?
@@ -80,3 +110,6 @@ Found while looking (fixed before the review): at 360 the chart's entry column t
 3. The Amharic `{maxBids}ሩም` / `ሩንም` ending is right for the default 10 bids; other counts need the copywriter's form (F99's ask, still open).
 4. Copy for edge drops the board doesn't cover: a free entry ("entry ETB 0") and a flat ladder ("each bid adds a little" / "costs a little more than your last").
 5. F99's "for free" ask is closed: "Try it free first" is the board's line.
+6. The cap rule keeps the board's line (the max, no bid count); the count "up to N bids" is in How it works' step 2 (plan D9). The spec's Decided list said "the cap says at most N bids": keep it this way?
+7. A FORFEITED drop reads "won by {name}" (the board's form); contract 0.13.46 says a forfeited prize "reached nobody". Keep, or leave forfeited drops out?
+8. Old POSTPONED drops (every entry refunded) are left out of the 3 latest; list them as refunded instead?

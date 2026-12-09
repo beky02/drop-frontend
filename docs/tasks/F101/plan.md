@@ -105,6 +105,8 @@ so contract-keeper joins the panel. `e2e/live-build.spec.ts` may need the new re
   - `packages/ui/tokens.css`, `packages/ui/styles.css`, `packages/ui/src/tokens.test.ts`, `src/contrast.test.ts`: D5's tokens.
   - `apps/miniapp/src/features/info-desktop/info.module.css`: the 880 px article; F99's How/Fairness classes removed (D12).
   - `e2e/info.spec.ts`: its How/Fairness tests move to `how-fairness.spec.ts` (Help's stay).
+  - `docs/v2/money-copy.md` (added at review, money M1): §16 records the board's money and claim lines (copied by
+    script), §12's replaced rows marked.
   - `e2e/live-backend.smoke.ts` (added in Phase 2): its I1/I2 step read the old box line ("Most a drop can cost you",
     "Max N bids (ETB):"), so the PM's push smoke would go red; it now reads the new box, bars and phases, and Fairness's
     results read (no token, ≤ 3 rows, each a served code). Not run by the task (small tests; the PM's smoke on main).

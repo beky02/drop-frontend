@@ -7,7 +7,7 @@
 // only with `flags.saferPlay` (design-spec §2.10), the cancelled-drop refund. Public reads only.
 import { dailyRootQuery, recentResultsQuery, type ApiClient } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
-import { useNow } from "@drop/ui";
+import { useNow, useNowSelect } from "@drop/ui";
 import { Button, Skeleton } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -15,7 +15,7 @@ import { useConfig } from "../../config/use-config";
 import { useDefaultDrop } from "../../config/use-default-drop";
 import { addisDay, useAddisDate } from "../../lib/addis-date";
 import { ShellLink } from "../../shell/shell-link";
-import { recentRows, type RecentRow } from "./recent-results";
+import { recentRowsOf, type RecentRow } from "./recent-results";
 import styles from "./fairness.module.css";
 
 export type FairnessLayout = "phone" | "desk";
@@ -96,7 +96,8 @@ function Record({ api }: { api: ApiClient }) {
  */
 function Recent({ api }: { api: ApiClient }) {
   const t = useT("fairness");
-  const recent = useQuery({ ...recentResultsQuery(api), select: recentRows });
+  const recent = useQuery({ ...recentResultsQuery(api), select: recentRowsOf });
+  const days = useAddisDays();
   if (recent.isPending) {
     return (
       <div aria-busy="true" data-recent-loading="" className={styles.recentLoading}>
@@ -115,15 +116,15 @@ function Recent({ api }: { api: ApiClient }) {
   return (
     <ul data-recent="" className={styles.recent}>
       {recent.data.map((row) => (
-        <RecentItem key={row.code} row={row} />
+        <RecentItem key={row.code} row={row} days={days} />
       ))}
     </ul>
   );
 }
 
-function RecentItem({ row }: { row: RecentRow }) {
+function RecentItem({ row, days }: { row: RecentRow; days: AddisDays }) {
   const t = useT("fairness");
-  const day = useDayWord();
+  const day = useDayWord(days);
   const id = useId();
   const meta =
     row.kind === "cancelled"
@@ -145,19 +146,31 @@ function RecentItem({ row }: { row: RecentRow }) {
   );
 }
 
+/** Today and yesterday in Addis ("2026-12-09|2026-12-08"), null until the clock is known. */
+type AddisDays = string | null;
+
+/** One ticker for the list, which re-renders only when the Addis day turns (review Q3). */
+function useAddisDays(): AddisDays {
+  return useNowSelect(60_000, (now) =>
+    now === null
+      ? null
+      : `${addisDay(new Date(now).toISOString())}|${addisDay(new Date(now - DAY_MS).toISOString())}`,
+  );
+}
+
 /**
  * A drop's day in Addis, as the board writes it in a row: "today", "yesterday", else the date ("Dec 6"; the Ethiopian
  * month and day in am, `useAddisDate`). Empty until the clock is known (no day against the wrong now).
  */
-function useDayWord() {
+function useDayWord(days: AddisDays) {
   const t = useT("fairness");
   const dated = useAddisDate();
-  const now = useNow(60_000);
   return (iso: string) => {
-    if (now === null) return "";
+    if (days === null) return "";
+    const [today, yesterday] = days.split("|");
     const day = addisDay(iso);
-    if (day === addisDay(new Date(now).toISOString())) return t("logToday");
-    if (day === addisDay(new Date(now - DAY_MS).toISOString())) return t("logYesterday");
+    if (day === today) return t("logToday");
+    if (day === yesterday) return t("logYesterday");
     return dated(day);
   };
 }

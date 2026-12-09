@@ -127,8 +127,7 @@ describe("I1 How it works, the new mix (F101)", () => {
         { fromS: 600, resetS: 45, kind: "HOT" },
         { fromS: 900, resetS: 10, kind: "LAST" },
       ],
-      // Not the entry plus the ladder (ETB 27.50): the line, the last bar and the box show /config's figure.
-      maxSpendSantim: 2_800,
+      maxSpendSantim: 2_750,
     };
     await open();
     expect(step(1)).toHaveTextContent("(for example ETB 20 for a phone)");
@@ -141,15 +140,29 @@ describe("I1 How it works, the new mix (F101)", () => {
       ["0:10", "LAST", "red"],
     ]);
     expect(costLine()).toContain("entry ETB 20,");
-    expect(costLine()).toContain("Even after all 3 bids you stop at ETB 28.");
-    expect(values()).toEqual(["20", "21", "23.50", "28"]);
+    expect(costLine()).toContain("Even after all 3 bids you stop at ETB 27.50.");
+    expect(values()).toEqual(["20", "21", "23.50", "27.50"]);
     expect(labels()).toEqual(["Entry", "+1", "+2.50", "+4"]);
-    expect(heights()).toEqual([57, 60, 67, 80]);
+    expect(heights()).toEqual([58, 61, 68, 80]);
     expect(numbers()).toEqual([
       ["Entry fee", "ETB 20"],
       ["All 3 bids", "ETB 7.50"],
-      ["Most this drop can cost you", "ETB 28"],
+      ["Most this drop can cost you", "ETB 27.50"],
     ]);
+  });
+
+  it("the most a drop can cost is the server's figure: the line, the last bar and the box's last row (plan D10)", async () => {
+    mock.db.config.defaultDrop = {
+      ...mock.db.config.defaultDrop,
+      entryFeeSantim: 2_000,
+      ladderSantim: [100, 250, 400],
+      // Not the entry plus the ladder (ETB 27.50): /config's figure wins where the most is shown.
+      maxSpendSantim: 2_800,
+    };
+    await open();
+    expect(costLine()).toContain("Even after all 3 bids you stop at ETB 28.");
+    expect(values().at(-1)).toBe("28");
+    expect(numbers().at(-1)).toEqual(["Most this drop can cost you", "ETB 28"]);
   });
 
   it("a first reset that isn't whole minutes: the approved line without a number (plan D3); WARMUP is grey", async () => {

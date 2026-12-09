@@ -5,7 +5,30 @@ import { describe, expect, it } from "vitest";
 import { recentRows } from "./recent-results";
 
 type Summary = Schemas["DropSummary"];
-const SAMPLE = createMockApi().db.drops[FIXTURE_IDS.won]!;
+/** A results-tab item built from a sample drop with `DropSummary`'s own keys only (no detail fields; review C3). */
+const summaryOf = (drop: Schemas["DropDetail"]): Schemas["DropSummary"] => ({
+  id: drop.id,
+  code: drop.code,
+  status: drop.status,
+  startAt: drop.startAt,
+  postponedFromStartAt: drop.postponedFromStartAt,
+  registrationOpensAt: drop.registrationOpensAt,
+  joinOpen: drop.joinOpen,
+  deadlineAt: drop.deadlineAt ?? null,
+  product: {
+    name: drop.product.name,
+    image: drop.product.image,
+    category: drop.product.category,
+    kind: drop.product.kind,
+    items: drop.product.items,
+    referencePriceSantim: drop.product.referencePriceSantim,
+  },
+  entryFeeSantim: drop.entryFeeSantim,
+  registeredCount: drop.registeredCount,
+  maxSpendSantim: drop.maxSpendSantim,
+  winnerHandle: drop.winnerHandle ?? null,
+});
+const SAMPLE = summaryOf(createMockApi().db.drops[FIXTURE_IDS.won]!);
 let n = 0;
 /** A typed summary (the mock's won Galaxy) with a fresh code, status and winner. */
 const drop = (

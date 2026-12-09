@@ -1,7 +1,8 @@
 // Fairness's "Every bid is on record" rows (F101 plan D6): the 3 latest finished drops of `GET /drops?status=results`'s
 // first page (newest first), each with its bid log. A row says only what the board's two forms can say: won (AWARDED,
 // FULFILLED, FORFEITED, with the winner's nickname), or cancelled ("all refunded": every entry and bid goes back).
-// NO_WINNER (nobody bid), CLOSED (still settling: its result isn't public yet) and an old POSTPONED are left out.
+// NO_WINNER (nobody bid), CLOSED (reserved, never produced) and an old POSTPONED are left out. "won by" names the
+// winner's current nickname (`winnerHandle`); the bid log it links to shows the one hashed with each bid.
 import type { Schemas } from "@drop/api";
 import { resultHref } from "../../lib/result-href";
 
@@ -28,6 +29,11 @@ export type RecentRow =
       at: string;
     })
   | (Base & { kind: "cancelled" });
+
+/** The rows of the results tab's first page (the query's `select`: the cache keeps the page as served). */
+export function recentRowsOf(page: { items: readonly Summary[] }): RecentRow[] {
+  return recentRows(page.items);
+}
 
 /** The rows, in the list's order: at most {@link RECENT_ROWS}, each with a code to link by. */
 export function recentRows(items: readonly Summary[]): RecentRow[] {
