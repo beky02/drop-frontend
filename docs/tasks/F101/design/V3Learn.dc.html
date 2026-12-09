@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>Final · How it works & Fairness (phone)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <!-- Header: back · title (as on the phone pages) -->
+  <div style="height: 56px; padding: 0 16px 0 4px; display: flex; align-items: center; gap: 2px">
+    <a href="{{nav.V3Slides}}" aria-label="{{t.back}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 800">{{title}}</h1>
+  </div>
+  <div style="padding: 0 16px 24px; display: flex; flex-direction: column; gap: 14px">
+    <sc-if value="{{isHow}}" hint-placeholder-val="{{ true }}">
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #3D3D5C">{{t.howSub}}</p>
+      <!-- The 4 steps -->
+      <div style="border-radius: 22px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 4px 16px">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="4"><div style="padding: 16px 0; display: flex; gap: 12px; {{s.line}}">
+          <span style="flex: none; width: 30px; height: 30px; border-radius: 15px; background: #1B1A3A; color: #FFFFFF; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{s.n}}</span>
+          <div style="flex: 1; min-width: 0"><b style="display: block; font-size: 16px; line-height: 22px">{{s.k}}</b><p style="margin: 4px 0 0; font-size: 14px; line-height: 21px; color: #3D3D5C">{{s.v}}</p>
+            <sc-if value="{{s.isLadder}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 5px"><sc-for list="{{ladder}}" as="l" hint-placeholder-count="10"><span style="min-width: 30px; height: 28px; padding: 0 5px; box-sizing: border-box; border-radius: 8px; background: #F5F6FA; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">{{l.x}}</span></sc-for></div></sc-if>
+            <sc-if value="{{s.isClock}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 10px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px"><sc-for list="{{phases}}" as="p" hint-placeholder-count="5"><div><div style="{{p.bar}}"></div><span style="display: block; margin-top: 6px; font-size: 12px; font-weight: 700; color: #3D3D5C">{{p.x}}</span></div></sc-for></div></sc-if>
+          </div></div></sc-for>
+      </div>
+      <!-- What it can cost -->
+      <div style="border-radius: 22px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 16px">
+        <b style="display: block; font-size: 16px; line-height: 22px">{{t.costT}}</b><span style="margin-top: 6px; height: 24px; padding: 0 9px; border-radius: 12px; background: #EEF0FF; color: #3B3DBF; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">{{t.costTag}}</span><p style="margin: 8px 0 0; font-size: 13px; line-height: 19px; color: #3D3D5C">{{t.costSub}}</p>
+        <div style="margin-top: 14px; height: 120px; display: flex; align-items: flex-end; gap: 4px"><sc-for list="{{chart}}" as="c" hint-placeholder-count="11"><div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px"><b style="font-size: 9px; font-weight: 800; color: {{c.col}}">{{c.sum}}</b><div style="{{c.bar}}"></div><span style="font-size: 9px; font-weight: 600; color: #55557A; white-space: nowrap">{{c.lab}}</span></div></sc-for></div>
+        <div style="margin-top: 14px; border-radius: 16px; background: #F5F6FA; padding: 14px">
+          <div style="display: flex; justify-content: space-between; font-size: 14px; color: #3D3D5C"><span>{{t.costEntry}}</span><b style="color: #1B1A3A">ETB 10</b></div>
+          <div style="margin-top: 8px; display: flex; justify-content: space-between; font-size: 14px; color: #3D3D5C"><span>{{t.costBids}}</span><b style="color: #1B1A3A">ETB 158</b></div>
+          <div style="margin-top: 10px; padding-top: 10px; box-shadow: inset 0 1px 0 #D7D9E4; display: flex; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 800"><span>{{t.costMax}}</span><span style="white-space: nowrap; color: #11793F">ETB 168</span></div>
+        </div>
+        <div style="margin-top: 12px; display: flex; gap: 8px; font-size: 12px; line-height: 18px; color: #3D3D5C"><span style="flex: none; color: #11793F"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>{{t.refund}}</div>
+      </div>
+      <!-- Practice -->
+      <div style="border-radius: 22px; background: #E8FBF5; box-shadow: inset 0 0 0 1px #BDEFE0; padding: 16px">
+        <b style="display: block; font-size: 16px; line-height: 22px">{{t.practiceT}}</b><span style="font-size: 13px; line-height: 19px; color: #3D3D5C">{{t.practiceB}}</span>
+        <a href="{{nav.V2Practice}}" style="margin-top: 12px; height: 48px; border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1.5px #1B1A3A; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>{{t.practice}}</a>
+      </div>
+      <a href="{{nav.F4Fairness}}" style="align-self: flex-start; font-size: 14px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.nextFair}}</a>
+    </sc-if>
+    <sc-if value="{{isFair}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #3D3D5C">{{t.fairSub}}</p>
+      <div style="border-radius: 22px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 16px; display: flex; gap: 12px; align-items: flex-start">
+        <span style="flex: none; width: 44px; height: 44px; border-radius: 14px; background: #E3F7EC; color: #11793F; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
+        <span><b style="display: block; font-size: 17px; line-height: 23px">{{t.pledge}}</b><span style="display: block; margin-top: 2px; font-size: 14px; line-height: 21px; color: #3D3D5C">{{t.pledgeBody}}</span></span>
+      </div>
+      <div style="border-radius: 22px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 16px">
+        <b style="font-size: 16px">{{t.decideT}}</b>
+        <sc-for list="{{decide}}" as="dc" hint-placeholder-count="3"><div style="margin-top: 12px; display: flex; gap: 10px; font-size: 14px; line-height: 21px; color: #3D3D5C"><span style="flex: none; width: 26px; height: 26px; border-radius: 8px; background: #F5F6FA; color: #1B1A3A; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{dc.n}}</span>{{dc.x}}</div></sc-for>
+      </div>
+      <div style="border-radius: 22px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 16px">
+        <b style="font-size: 16px">{{t.recordT}}</b>
+        <p style="margin: 6px 0 0; font-size: 14px; line-height: 21px; color: #3D3D5C">{{t.recordB}}</p>
+        <div style="margin-top: 8px"><sc-for list="{{logs}}" as="g" hint-placeholder-count="3"><div style="min-height: 46px; display: flex; align-items: center; gap: 10px; box-shadow: inset 0 1px 0 #EEF0F5"><span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px"><b>{{g.name}}</b> <span style="color: #55557A">· {{g.meta}}</span></span><a href="{{nav.A8BidLog}}" style="flex: none; font-size: 13px; font-weight: 700; color: #067A5C">{{t.open}}</a></div></sc-for></div>
+        <div style="min-height: 46px; display: flex; justify-content: space-between; align-items: center; box-shadow: inset 0 1px 0 #EEF0F5; font-size: 13px; font-weight: 700; color: #55557A">{{t.experts}}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C8BA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+      </div>
+      <div style="margin-top: 4px; font-size: 18px; line-height: 24px; font-weight: 800">{{t.protectT}}</div>
+      <div style="border-radius: 22px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 4px 16px"><sc-for list="{{protect}}" as="r" hint-placeholder-count="3"><div style="padding: 14px 0; display: flex; gap: 12px; {{r.line}}"><span style="flex: none; width: 36px; height: 36px; border-radius: 18px; background: #E8FBF5; color: #067A5C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span><span><b style="display: block; font-size: 15px; line-height: 20px">{{r.k}}</b><span style="display: block; margin-top: 2px; font-size: 13px; line-height: 19px; color: #3D3D5C">{{r.v}}</span></span></div></sc-for></div>
+      <a href="{{nav.F3HowItWorks}}" style="align-self: flex-start; font-size: 14px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.nextHow}}</a>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","options":["how","fair"],"default":"how"},"frame":{"editor":"number","default":0},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":1580}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => ({ LiveRoom: 'C5OutbidEN', Result: 'D2LostEN', States: 'G1LoadingEN' })[k] || k + 'EN';
+    const nav = {};
+    ['V3Slides', 'V3Home', 'V2Practice', 'A8BidLog', 'F3HowItWorks', 'F4Fairness', 'V2Result'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    if ((this.props.flow ?? '') === 'final') { const FIN = {"V3Slides":"V3Slides","V3SignIn":"V3SignIn","V3SignInTelegram":"V3SignInTelegram","V3SignInCode":"V3SignInCode","V3SignInCodeError":"V3SignInCodeError","V3SignInNickname":"V3SignInNickname","V3SignInTelebirr":"V3SignInTelebirr","V3Home":"V3Home","V3HomeFirst":"V3HomeFirst","DropDetail":"DropDetail","KitDetail":"KitDetail","DropDetailLive":"DropDetailLive","DropDetailGuest":"DropDetailGuest","DropDetailD":"DropDetailD","KitDetailD":"KitDetailD","DropDetailDLive":"DropDetailDLive","DropDetailDHow":"DropDetailDHow","DropDetailDFair":"DropDetailDFair","DropDetailM":"DropDetailM","KitDetailM":"KitDetailM","DropDetailMLive":"DropDetailMLive","KitDetailMGuest":"KitDetailMGuest","Drops":"Drops","DropsGuest":"DropsGuest","DropsKits":"DropsKits","DropsB":"DropsB","DropsBGuest":"DropsBGuest","DropsBScrolled":"DropsBScrolled","DropsBKits":"DropsBKits","WinnerDetail":"WinnerDetail","WinnerDetailGuest":"WinnerDetailGuest","How":"How","Fair":"Fair","V2Home":"V3Home","A2Home":"V3Home","A2bFirstVisit":"V3HomeFirst","V2HomeFirst":"V3HomeFirst","V3HomeFinal":"V3Home","V3Guest":"V3Slides","V3GuestMix":"V3Slides","V3GuestTap":"V3Slides","V3GuestWinner":"V3Slides","V3Next":"V3Slides","V3NextLaunch":"V3Slides","A1Welcome":"V3Slides","V3GuestFinal":"V3Slides","V2Auth":"V3SignIn","V2AuthPhone":"V3SignIn","V2AuthPhoneError":"V3SignIn","V2AuthCode":"V3SignInCode","V2AuthCodeError":"V3SignInCodeError","V2AuthCodeResend":"V3SignInCode","V2AuthProfile":"V3SignInNickname","V2Detail":"DropDetailM","A3Detail":"DropDetailM","V3DropDetail":"DropDetail","V3DropDetailMix":"DropDetailM","V2Drops":"DropsB","A6Drops":"DropsB","V3Drops":"DropsB","V2Result":"WinnerDetail","Result":"WinnerDetail","A8BidLog":"WinnerDetail","F3HowItWorks":"How","V2Story":"How","F4Fairness":"Fair"}; Object.keys(nav).forEach((k) => { if (FIN[k]) nav[k] = 'Fin' + FIN[k] + (en ? 'EN' : '') + '.dc.html'; }); }
+    if ((this.props.flow ?? '') === 'desk') { const DESK = {"V3Home":"Home","V3Slides":"Home","V3GuestFinal":"Home","V2Home":"Home","GuestHome":"HomeGuest","V2Drops":"Drops","A6Drops":"Drops","V3Drops":"Drops","V2Detail":"Detail","A3Detail":"Detail","V2DetailLow":"Detail","V2DetailJoined":"Detail","DetailKit":"DetailKit","DetailLive":"DetailLive","V2Winners":"Winners","A7Winners":"Winners","F3HowItWorks":"How","V2Story":"How","V2Practice":"How","A3bPrices":"How","F4Fairness":"Fair","F6Help":"Help","V3SignIn":"SignIn","V3SignInTelegram":"SignInTelegram","V3SignInCode":"SignInCode","V3SignInCodeError":"SignInCodeError","V3SignInNickname":"SignInNickname","V2Notifications":"Notifications","V2Join":"Join","V2JoinLive":"Join","V2JoinLow":"JoinTopup","V2Joined":"JoinDone","V2Waiting":"Waiting","V2Live":"Live","LiveRoom":"Live","V2LiveLeading":"LiveLeading","V2LiveFinal":"LiveFinal","V2Result":"WinnerDetail","A8BidLog":"WinnerDetail","Result":"Result","MyResult":"Result","D1Won":"ResultWon","V2MyDrops":"MyDrops","V2Wallet":"Wallet","F1Wallet":"Wallet","V2Transactions":"Wallet","B2Topup":"Wallet","V2Me":"Me","F2Settings":"Me","F5Limits":"Me","V2Share":"Detail"}; const DG = ["Home","Drops","Detail","Winners","WinnerDetail","How","Fair","Help"]; const g = (this.props.guest ?? 'no') === 'yes'; Object.keys(nav).forEach((k) => { if (DESK[k]) nav[k] = 'Desk' + DESK[k] + (g && DG.includes(DESK[k]) ? 'Guest' : '') + (en ? 'EN' : '') + '.dc.html'; }); }
+    let bal = 'ETB 85';
+    let balStyle = '';
+
+    const page = this.props.page ?? 'how';
+    const T = {"en": {"menu": ["How it works", "Fairness", "Help & support"], "menuL": "Help pages", "back": "Back", "howT": "How it works", "howSub": "A drop is a live countdown for a real prize. Every bid puts the clock back. When it reaches zero, the last person who bid wins.", "steps": [["Pay the entry fee to join", "Join before a drop starts or while it is live. The fee depends on the product (for example ETB 10 for a phone) and you see it before you join. Watching needs a paid entry too, and the fee is non-refundable."], ["Tap Bid to restart the clock", "Each bid costs a little more than your last, up to 10 bids. Bid prices depend on the product too. Example for a phone (ETB):"], ["The clock gets shorter", "Each bid restarts the clock. It starts at 1 minute, and as the drop goes on it restarts with less time:"], ["Last bid takes it home", "When the clock hits zero, the last bidder wins the product. Our team calls you to deliver it."]], "costT": "What a drop can cost you", "costTag": "Example: a phone drop", "costSub": "Every drop has its own entry fee, bid prices and maximum, shown on the drop's page before you join. In this phone drop: entry ETB 10, then each bid adds a little. Even after all 10 bids you stop at ETB 168.", "entryL": "Entry", "costEntry": "Entry fee", "costBids": "All 10 bids", "costMax": "Most this drop can cost you", "refund": "Fees aren't refunded, but if a drop is cancelled you get every birr back.", "practiceT": "Try it free first", "practiceB": "A 1-minute practice round with pretend money. Nothing to pay.", "practice": "Try a practice drop", "fairT": "Fairness", "fairSub": "DROP only works if you can trust it. These are the rules we hold ourselves to.", "pledge": "No house bidding", "pledgeBody": "DROP and its staff never bid in our own drops. No bots in real drops.", "decideT": "How the winner is decided", "decide": ["Our server keeps the clock, not your phone.", "The last bid that reaches us before zero wins.", "A bid that arrives late is never charged."], "recordT": "Every bid is on record", "recordB": "Every bid is saved with its time and can't be changed later. Anyone can open a drop's bid log.", "logs": [["Tecno Spark 30", "won by Hana_08 · yesterday"], ["Philips air fryer", "won by Yonas_12 · Dec 6"], ["Hisense 32\" TV", "cancelled · all refunded"]], "open": "Bid log", "experts": "For experts: today's verification code", "protectT": "Rules that protect you", "protect": [["A cap on what you spend", "Every drop has a maximum you can spend, shown before you join (for example ETB 168 for a phone). You can't go past it."], ["Limits you control", "Set a daily spend limit or take a break from your account."], ["Cancelled drop?", "Everyone gets every birr back to their DROP wallet."]], "nextFair": "Fairness ›", "nextHow": "How it works ›"}, "am": {"menu": ["እንዴት ይሰራል", "ፍትሃዊነት", "እገዛ እና ድጋፍ"], "menuL": "የእገዛ ገጾች", "back": "ተመለስ", "howT": "እንዴት ይሰራል", "howSub": "ጨረታ ለእውነተኛ ሽልማት የሚደረግ የቀጥታ ቆጠራ ነው። እያንዳንዱ ቢድ ሰዓቱን ይመልሳል። ዜሮ ሲደርስ በመጨረሻ የተጫረተው ሰው ያሸንፋል።", "steps": [["የመግቢያ ክፍያ ከፍለው ይቀላቀሉ", "ጨረታው ከመጀመሩ በፊት ወይም በቀጥታ ላይ እያለ ይቀላቀሉ። ክፍያው እንደ ዕቃው ይለያያል (ለምሳሌ ለስልክ ETB 10)፤ ከመቀላቀልዎ በፊት ያዩታል። ለመመልከትም መግቢያ ያስፈልጋል፤ ክፍያው አይመለስም።"], ["ሰዓቱን ለማስጀመር \"ይጫረቱ\"ን ይንኩ", "እያንዳንዱ ቢድ ከቀዳሚው ትንሽ ይጨምራል፤ እስከ 10 ቢድ። የቢድ ዋጋም እንደ ዕቃው ይለያያል። ለስልክ ምሳሌ (ETB)፦"], ["ሰዓቱ እያጠረ ይሄዳል", "እያንዳንዱ ቢድ ሰዓቱን እንደገና ያስጀምራል። በ1 ደቂቃ ይጀምራል፤ ጨረታው ሲቀጥል በአጭር ጊዜ እንደገና ይጀምራል፦"], ["የመጨረሻው ቢድ ይወስደዋል", "ሰዓቱ ዜሮ ሲደርስ የመጨረሻው ተጫራች ዕቃውን ያሸንፋል። ለማድረስ ቡድናችን ይደውልልዎታል።"]], "costT": "አንድ ጨረታ የሚያስወጣዎት", "costTag": "ምሳሌ፦ የስልክ ጨረታ", "costSub": "እያንዳንዱ ጨረታ የራሱ የመግቢያ ክፍያ፣ የቢድ ዋጋና ከፍተኛ ወጪ አለው፤ ከመቀላቀልዎ በፊት በጨረታው ገጽ ላይ ያዩታል። በዚህ የስልክ ጨረታ፦ መግቢያ ETB 10፣ ከዚያ እያንዳንዱ ቢድ ትንሽ ይጨምራል፤ 10ሩንም ቢዶች ቢጠቀሙ እንኳ ETB 168 ላይ ይቆማሉ።", "entryL": "መግቢያ", "costEntry": "የመግቢያ ክፍያ", "costBids": "10ሩም ቢዶች", "costMax": "ይህ ጨረታ ቢበዛ የሚያስወጣዎት", "refund": "ክፍያዎች አይመለሱም፤ ጨረታ ከተሰረዘ ግን ሙሉ ገንዘብዎ ይመለሳል።", "practiceT": "መጀመሪያ በነፃ ይሞክሩ", "practiceB": "በምናባዊ ገንዘብ የ1 ደቂቃ ልምምድ። ምንም አይከፍሉም።", "practice": "የልምምድ ጨረታ ይሞክሩ", "fairT": "ፍትሃዊነት", "fairSub": "DROP የሚሰራው ሊያምኑት ሲችሉ ብቻ ነው። ራሳችንን የምንይዝባቸው ደንቦች እነዚህ ናቸው።", "pledge": "ቤቱ አይጫረትም", "pledgeBody": "DROP እና ሰራተኞቹ በራሳችን ጨረታዎች ፈፅሞ አይጫረቱም። በእውነተኛ ጨረታዎች ቦት የለም።", "decideT": "አሸናፊው እንዴት ይወሰናል", "decide": ["ሰዓቱን የሚቆጥረው የእኛ አገልጋይ ነው፣ ስልክዎ አይደለም።", "ሰዓቱ ዜሮ ከመድረሱ በፊት የደረሰን የመጨረሻ ቢድ ያሸንፋል።", "ዘግይቶ የደረሰ ቢድ አይከፈልበትም።"], "recordT": "እያንዳንዱ ቢድ ተመዝግቧል", "recordB": "እያንዳንዱ ቢድ ከሰዓቱ ጋር ይመዘገባል፤ በኋላ ሊቀየር አይችልም። ማንኛውም ሰው የጨረታውን መዝገብ ማየት ይችላል።", "logs": [["Tecno Spark 30", "አሸናፊ Hana_08 · ትላንት"], ["Philips የአየር ጥብስ", "አሸናፊ Yonas_12 · ኅዳር 27"], ["Hisense 32\" ቲቪ", "ተሰርዟል · ሁሉም ተመልሷል"]], "open": "መዝገብ", "experts": "ለባለሙያዎች፦ የዛሬው ማረጋገጫ ኮድ", "protectT": "እርስዎን የሚጠብቁ ደንቦች", "protect": [["የወጪ ገደብ", "እያንዳንዱ ጨረታ ከመቀላቀልዎ በፊት የሚታይ ከፍተኛ ወጪ አለው (ለምሳሌ ለስልክ ETB 168)። ከዚያ ማለፍ አይችሉም።"], ["እርስዎ የሚቆጣጠሩት ገደብ", "የቀን የወጪ ገደብ ያስቀምጡ ወይም ከመለያዎ እረፍት ይውሰዱ።"], ["ጨረታው ከተሰረዘ?", "ለሁሉም ሰው እያንዳንዱ ብር ወደ DROP ዋሌቱ ይመለሳል።"]], "nextFair": "ፍትሃዊነት ›", "nextHow": "እንዴት ይሰራል ›"}}; const t = en ? T.en : T.am;
+
+    const LAD = [2, 3, 5, 8, 10, 15, 20, 25, 30, 40]; const CUM = [12, 15, 20, 28, 38, 53, 73, 98, 128, 168];
+    const steps = t.steps.map(([k, v], i) => ({ n: i + 1, k, v, isLadder: i === 1, isClock: i === 2 }));
+    const ladder = LAD.map((x) => ({ x: String(x) }));
+    const phases = ['1:00', '0:45', '0:30', '0:20', '0:10'].map((x, i) => ({ x, bar: 'height: 8px; border-radius: 4px; background: ' + ['#C9CBDA', '#C9CBDA', '#F2B33D', '#F27A1A', '#D62F33'][i] }));
+    const decide = t.decide.map((x, i) => ({ n: String(i + 1), x }));
+    const logs = t.logs.map(([name, meta]) => ({ name, meta }));
+    const protect = t.protect.map(([k, v]) => ({ k, v }));
+
+    const BAR = 'width: 100%; border-radius: 6px 6px 3px 3px; ';
+    const chart = [{ sum: '10', lab: t.entryL, bar: BAR + 'height: 6px; background: #C9CBDA', col: '#55557A' }].concat(LAD.map((b, i) => ({ sum: String(CUM[i]), lab: '+' + b,
+      bar: BAR + 'height: ' + Math.round(CUM[i] / 168 * 80) + 'px; background: ' + (i === 9 ? '#22DDB0' : '#C9CBDA'), col: i === 9 ? '#11793F' : '#1B1A3A' })));
+
+    steps.forEach((s, i) => { s.line = i === 0 ? '' : 'box-shadow: inset 0 1px 0 #EEF0F5'; });
+    protect.forEach((r, i) => { r.line = i === 0 ? '' : 'box-shadow: inset 0 1px 0 #EEF0F5'; });
+    const rootStyle = "width: 360px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A; height: " + (this.props.frame ? this.props.frame + 'px' : (page === 'fair' ? '1190px' : '1580px'));
+
+    return { bal, balStyle, t, nav, steps, ladder, phases, chart, decide, logs, protect, rootStyle, isHow: page !== 'fair', isFair: page === 'fair', title: page === 'fair' ? t.fairT : t.howT };
+  }
+}
+</script>
+</body>
+</html>
