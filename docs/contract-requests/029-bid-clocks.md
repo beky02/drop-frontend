@@ -1,5 +1,5 @@
 ---
-status: accepted # proposed → accepted → in-contract → synced; shape from drop-backend's PM (9 Dec 2026), B38 on the owner's go
+status: accepted # proposed → accepted → in-contract → synced; shape from drop-backend's PM (9 Dec 2026); the owner's go for B38 9 Dec 2026 ("Go")
 requested_by: F103
 contract_version: 0.13.45
 ---
