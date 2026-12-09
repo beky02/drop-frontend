@@ -1,13 +1,11 @@
 "use client";
 
-// The desktop skeletons' shared parts (F98): the shapes' classes and the slow note, for each desktop page's skeleton
-// (Home, All drops, the drop page). In those pages' first loads: the exported HTML draws them from 1024 px. The shell's
-// neutral bar imports the shapes from skeleton-shapes.ts, so routes without a page skeleton don't carry the note (F102).
+// The desktop skeletons' slow note (F98), for the skeletons of Home, All drops and the drop page. In those pages' first
+// loads: the exported HTML draws them from 1024 px. The shapes' classes are in skeleton-shapes.ts since F102: import them
+// from there, so a skeleton without the note (the shell's bar, Winners') doesn't bring its hook, timer and copy along.
 import { useT } from "@drop/i18n";
 import { useSlow } from "../../features/home/use-slow";
 import styles from "./skeleton.module.css";
-
-export { CARD, PAGE, SHAPE, WELL, WRAP } from "./skeleton-shapes";
 
 /**
  * The slow-network note (G1's, `states.loadingSlow`) at the right end of a heading row, where it moves nothing (plan D8).

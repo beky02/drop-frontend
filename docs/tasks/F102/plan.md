@@ -177,8 +177,10 @@ Before/after check: the cascade can change when CSS files are split. For each of
 ## Files
 - `apps/miniapp/next.config.ts`: `experimental.cssChunking` with the reason (D1; added to owns by the PM, 9 Dec).
 - `apps/miniapp/src/shell/desktop/skeleton-shapes.ts` (new): the shape class strings.
-- `apps/miniapp/src/shell/desktop/skeleton-parts.tsx`: re-exports them; keeps `SlowNote`.
+- `apps/miniapp/src/shell/desktop/skeleton-parts.tsx`: keeps only `SlowNote` (no re-export since review Q6).
 - `apps/miniapp/src/shell/desktop/bar-skeleton.tsx`: imports from `skeleton-shapes`.
+- `apps/miniapp/src/features/{home,drops,drop,winners}/desktop/*skeleton*.tsx`, `desktop-winners.tsx`: import the shapes from
+  `skeleton-shapes`, `SlowNote` from `skeleton-parts` (review Q6: Winners' first load no longer carries the note).
 - `apps/miniapp/src/lib/page-messages.ts`: `/drops` gets only the Home keys it reads (C).
 - `e2e/desktop-off-phone.spec.ts` (new): AC3.
 - `docs/tasks/F102/{plan,report}.md`, `spec.md` (status).
@@ -190,7 +192,7 @@ Before/after check: the cascade can change when CSS files are split. For each of
 | 1 (amended) | `pnpm size` on the live build, plus the per-route table in report.md | Before/after per route; no route grows; `/` and `/drop` ≥ 1.7 kB lighter, `/drops` ≥ 4 kB. |
 | 1 (C, copy) | `drops-screen.test.tsx`, `desktop-drops.test.tsx` (strict `PAGE_MESSAGES.drops`), `e2e/messages.spec.ts` › `/drops/` in en and am | A Home key `/drops` reads but the list leaves out fails them. Proven by dropping `howT` from the list: the desktop test must throw. |
 | 2 | `desktop-loading.spec.ts`, `desktop-home*.spec.ts`, `desktop-drops.spec.ts`, `desktop-detail.spec.ts`, `home.spec.ts`, `drops.spec.ts`, the drop page's phone spec | Pass unchanged; pixel diff of their screenshots before/after = 0 (or explained). |
-| 3 | `desktop-off-phone.spec.ts` › "360 px: <path> fetches no desktop chunk and no desktop CSS" (one per page), with "1440 px: each desktop part is its own chunk, found by its mark" so the check can't pass empty | Network bodies checked at 360. Proven by running it on main's build, where Winners' CSS sits in the shared file: it must fail there. |
+| 3 | `desktop-off-phone.spec.ts` › "360 px: <path> fetches no desktop chunk and no desktop CSS" (one per page), "every desktop page is opened here, at 1440 px and at 360 px" (against `DESKTOP_PAGES`), and the no-empty checks in `beforeAll` (each mark from the app's code found in a 1440 px chunk; review Q2, Q4) | Network bodies checked at 360. Proven by running it on main's build, where Winners' CSS sits in the shared file: it must fail there. |
 | 4 | `pnpm check-changed`, `pnpm vitest run` on the touched tests (`skeletons.test.tsx`), `pnpm build:mock`, the e2e above, `pnpm size` | The task gate. |
 
 ## Risks

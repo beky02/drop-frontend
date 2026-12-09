@@ -6,7 +6,8 @@
 // (the exported HTML) and as the chunk's holding; the chunk draws its sidebar and main parts while the lists load, so
 // nothing moves between moments. Shapes are hidden from screen readers; the slow note is the one polite line (plan D9).
 import { useT } from "@drop/i18n";
-import { CARD, PAGE, SHAPE, SlowNote, WELL, WRAP } from "../../../shell/desktop/skeleton-parts";
+import { SlowNote } from "../../../shell/desktop/skeleton-parts";
+import { CARD, PAGE, SHAPE, WELL, WRAP } from "../../../shell/desktop/skeleton-shapes";
 import styles from "./skeleton.module.css";
 
 /** The sidebar's filter and trust cards while the lists load (the third card, Your drops or Looking is free, is real). */

@@ -6,7 +6,8 @@
 // their reads are out (the hero's slides, the greeting, Next up's wide card, a section's card row), so nothing moves from
 // one moment to the next. Shapes are hidden from screen readers; the slow note is the one polite line (plan D9).
 import { useT } from "@drop/i18n";
-import { CARD, PAGE, SHAPE, SlowNote, WELL, WRAP } from "../../../shell/desktop/skeleton-parts";
+import { SlowNote } from "../../../shell/desktop/skeleton-parts";
+import { CARD, PAGE, SHAPE, WELL, WRAP } from "../../../shell/desktop/skeleton-shapes";
 import styles from "./skeleton.module.css";
 
 /** The guest hero's slides while their reads are out: the headline, its line and the poster stage (F93's 392 px). */

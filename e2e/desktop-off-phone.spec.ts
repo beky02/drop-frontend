@@ -1,5 +1,8 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { devices, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import type {} from "../packages/api/src/mocks/browser";
+import { DESKTOP_PAGES } from "../apps/miniapp/src/shell/desktop-pages";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { bridgeIs } from "./auth";
 import { codeOf } from "./codes";
@@ -13,6 +16,10 @@ import { expect, test } from "./fixtures";
 //   and the maps of the scripts that draw F98's skeletons. A map the phone's own scripts carry is that page's first-load
 //   CSS (its own skeleton, which F98's first paint needs) and is allowed. So another page's skeleton or a desktop part's
 //   stylesheet merged into a file every route loads (all of them before F102) fails this as surely as a fetched chunk.
+// The marks and the desktop pages come from the app's code, so a new desktop page fails here until it's opened below.
+
+// One worker for the file: the 1440 px collection runs once, and every test checks against it.
+test.describe.configure({ mode: "default" });
 
 /** A laptop's browser: no touch, a mouse, the window at 1440 × 900 (Desktop Chrome's agent; the project's browser). */
 const WIDE = { width: 1440, height: 900 };
@@ -25,21 +32,38 @@ const DESKTOP = {
   hasTouch: false,
 } as const;
 
-/** The JSX marks only the desktop parts' code carries (each is an attribute of one desktop part's root). */
-const MARKS = [
-  "data-desktop-bar",
-  "data-desktop-footer",
-  "data-desktop-home",
-  "data-desktop-drops",
-  "data-desktop-detail",
-  "data-desktop-winners",
-  "data-desktop-info",
-] as const;
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** Every `data-desktop-*` attribute the mini-app's code (not its tests) writes. */
+function marksInSource(): Set<string> {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return walk(path);
+      return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
+    });
+  const marks = new Set<string>();
+  for (const file of walk(join(ROOT, "apps/miniapp/src"))) {
+    for (const found of readFileSync(file, "utf8").matchAll(/data-desktop-[a-z-]+/g))
+      marks.add(found[0]);
+  }
+  return marks;
+}
+
+/** F98's skeletons' mark: in the first load of the page that draws one (its CSS is allowed there, nowhere else). */
+const SKELETON = "data-desktop-skeleton";
+
+/**
+ * The JSX marks only the desktop parts' code carries, each an attribute of one desktop part's root: every
+ * `data-desktop-*` in the app but the skeletons'. A new desktop part's mark joins on its own, and the check below fails
+ * until a page opened at 1440 px loads it.
+ */
+const MARKS = [...marksInSource()].filter((mark) => mark !== SKELETON);
 
 const LGTV = codeOf(FIXTURE_IDS.lgTv);
 
 /** Each desktop page, as a guest or the mock user, and the mark its desktop part shows at 1440 px. */
-const DESKTOP_PAGES = [
+const DESKTOP_VISITS = [
   { path: "/", guest: true, mark: "data-desktop-home" },
   { path: "/", guest: false, mark: "data-desktop-home" },
   { path: "/drops/", guest: false, mark: "data-desktop-drops" },
@@ -51,7 +75,7 @@ const DESKTOP_PAGES = [
 ] as const;
 
 /** The pages a phone opens here: every desktop page, and Me (no desktop layout: the shell's first load alone). */
-const PHONE_PAGES = [...DESKTOP_PAGES, { path: "/me/", guest: false, mark: null }] as const;
+const PHONE_PAGES = [...DESKTOP_VISITS, { path: "/me/", guest: false, mark: null }] as const;
 
 type Fetched = { url: string; body: string };
 
@@ -80,8 +104,11 @@ function mappedClasses(body: string): string[] {
   return names;
 }
 
-/** F98's skeletons' mark: in the first load of the page that draws one (its CSS is allowed there, nowhere else). */
-const SKELETON = "data-desktop-skeleton";
+/** A path as `DESKTOP_PAGES` keys it: no query, no trailing slash (as the shell's `keyOf`). */
+const keyOf = (path: string) => {
+  const bare = path.split("?")[0]!;
+  return bare === "/" ? bare : bare.replace(/\/+$/, "");
+};
 
 const isScript = (f: Fetched) => f.url.endsWith(".js");
 const isStylesheet = (f: Fetched) => f.url.endsWith(".css");
@@ -94,22 +121,25 @@ const carriesMark = (f: Fetched) => MARKS.some((mark) => f.body.includes(`"${mar
 async function desktopParts(browser: Browser, baseURL: string) {
   const scripts = new Map<string, string>();
   const classes = new Set<string>();
-  for (const { path, guest, mark } of DESKTOP_PAGES) {
+  for (const { path, guest, mark } of DESKTOP_VISITS) {
     const context = await browser.newContext({ ...DESKTOP, baseURL });
-    const fetched = await recordChunks(context);
-    const page = await context.newPage();
-    if (guest) await bridgeIs(page, "outside");
-    await page.goto(path);
-    await expect(page.locator(`[${mark}]`).first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("header[data-desktop-bar]")).toBeVisible();
-    await expect(page.locator("[data-desktop-footer]")).toBeVisible();
-    for (const f of fetched.filter(isScript)) {
-      if (carriesMark(f)) scripts.set(f.url, f.body);
-      if (carriesMark(f) || f.body.includes(`"${SKELETON}"`)) {
-        for (const name of mappedClasses(f.body)) classes.add(name);
+    try {
+      const fetched = await recordChunks(context);
+      const page = await context.newPage();
+      if (guest) await bridgeIs(page, "outside");
+      await page.goto(path);
+      await expect(page.locator(`[${mark}]`).first()).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator("header[data-desktop-bar]")).toBeVisible();
+      await expect(page.locator("[data-desktop-footer]")).toBeVisible();
+      for (const f of fetched.filter(isScript)) {
+        if (carriesMark(f)) scripts.set(f.url, f.body);
+        if (carriesMark(f) || f.body.includes(`"${SKELETON}"`)) {
+          for (const name of mappedClasses(f.body)) classes.add(name);
+        }
       }
+    } finally {
+      await context.close();
     }
-    await context.close();
   }
   return { scripts, classes };
 }
@@ -120,8 +150,10 @@ async function phoneLoad(page: Page, path: string, guest: boolean): Promise<Fetc
   if (guest) await bridgeIs(page, "outside");
   await page.goto(path);
   await expect(page.locator("main").first()).toBeVisible();
+  // `main` is in the exported HTML, so it only says the page is there. The chrome is decided at hydration, once the
+  // page's scripts have run, and a desktop chunk would be asked for right then. A check that something is never
+  // fetched has no element to wait for: the quiet network and one more second leave room for that moment.
   await page.waitForLoadState("networkidle");
-  // The desktop chunks would be asked for right after hydration: give the page a moment past the quiet network.
   await page.waitForTimeout(1_000);
   return fetched;
 }
@@ -134,20 +166,23 @@ test.beforeAll(async ({ browser }, testInfo) => {
   const found = await desktopParts(browser, String(testInfo.project.use.baseURL));
   desktopScripts = found.scripts;
   desktopClasses = found.classes;
-});
-
-test("1440 px: each desktop part is its own chunk, found by its mark (the check below isn't empty)", () => {
+  // The checks below can't pass empty (here, so every test fails, a filtered run too): each desktop part is its own
+  // chunk, found by its mark; the parts map their classes; the skeletons' classes come on top of the parts' own.
   const bodies = [...desktopScripts.values()];
   for (const mark of MARKS) {
     expect(
       bodies.some((body) => body.includes(`"${mark}"`)),
-      `a chunk carries ${mark}`,
+      `a chunk loaded at 1440 px carries ${mark}`,
     ).toBe(true);
   }
   const parts = new Set(bodies.flatMap(mappedClasses));
   expect(parts.size).toBeGreaterThan(20);
-  // The skeletons' classes come on top of the desktop parts' own.
   expect(desktopClasses.size).toBeGreaterThan(parts.size);
+});
+
+test("every desktop page is opened here, at 1440 px and at 360 px", () => {
+  const opened = new Set(DESKTOP_VISITS.map(({ path }) => keyOf(path)));
+  expect(Object.keys(DESKTOP_PAGES).filter((page) => !opened.has(page))).toEqual([]);
 });
 
 for (const { path, guest } of PHONE_PAGES) {

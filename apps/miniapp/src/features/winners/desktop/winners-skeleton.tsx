@@ -8,7 +8,7 @@
 // in a moment"), and the phone Winners shows none (plan D11).
 import { useT } from "@drop/i18n";
 import type { ReactNode } from "react";
-import { CARD, SHAPE, WELL, WRAP } from "../../../shell/desktop/skeleton-parts";
+import { CARD, SHAPE, WELL, WRAP } from "../../../shell/desktop/skeleton-shapes";
 import styles from "./skeleton.module.css";
 
 /** The page box under the top bar (the skeleton's and the page's: the same 40 px above the header). */
