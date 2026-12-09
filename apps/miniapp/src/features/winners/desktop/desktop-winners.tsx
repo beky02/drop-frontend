@@ -18,7 +18,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { GenericError } from "../../../components/generic-error";
 import { useOnline } from "../../../lib/use-online";
-import { SlowNote, WRAP } from "../../../shell/desktop/skeleton-parts";
+import { WRAP } from "../../../shell/desktop/skeleton-parts";
 import { ShellLink } from "../../../shell/shell-link";
 import { DeskWinnerCard } from "./desk-winner-card";
 import styles from "./desktop.module.css";
@@ -41,7 +41,7 @@ export function DesktopWinners({ api }: { api: ApiClient }) {
         <Banner tone="offline" text={states("offTitle")} />
       ) : null}
       <div className={WRAP}>
-        <WinnersHead aside={loading ? <SlowNote /> : null} />
+        <WinnersHead />
         <Body list={list} />
         {loading ? null : <Band />}
       </div>

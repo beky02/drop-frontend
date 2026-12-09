@@ -38,8 +38,7 @@ Decisions I make (the PM may overrule at merge; none is a money rule):
 - **D2 Reads.** The desktop page reads `winnersPagesQuery(api, "")`: the phone's no-search key, so both layouts share
   the cache and its 10 min lifetime. No new read, no new key, no invalidation.
 - **D3 Header.** Text block up to 620 px (title 40/48, 60 px line in Amharic as F94's title; line 17/26, text-2, 10 px
-  under it) and a right-hand slot, empty today: F100b puts the 3 number cards there (shown from 10 winners). While data
-  loads the slot holds F98's slow note. Cards start 28 px under the header (the board's header→chips gap; F100b puts the
+  under it) and a right-hand slot, empty today: F100b puts the 3 number cards there (shown from 10 winners). Cards start 28 px under the header (the board's header→chips gap; F100b puts the
   chips there and the cards 20 px under them).
 - **D4 Card.** A new desktop card in `features/winners/desktop/` at the board's sizes (170 px stage, 17/23 name,
   38 px avatar, 28 px gold chip), not F93's Home card (132 px stage, 32 px avatar; it lives in `features/home`, outside
@@ -64,6 +63,9 @@ Decisions I make (the PM may overrule at merge; none is a money rule):
   desktop Home card already ships it that way, so no new copy about money. Avatar colours are the kit's hash of the
   handle (the board paints its own; the kit Avatar is on every route).
 - **D10 No search on desktop** (no board; F99 also left it out). The phone keeps its search.
+- **D11 No slow-network note on Winners.** G1's only approved line is "Slow network? Drops will appear in a moment."
+  (`states.loadingSlow`), which names drops; the phone Winners shows none either. The header's slot stays empty while
+  loading. Owner ask: a Winners line if wanted.
 
 ## The lead's scope (9 Dec)
 READY TO PLAN yes; M (~1.75 h). Taken: BACKLOG F88 "Winners has no `<main>` landmark" (the phone page's outer box

@@ -294,6 +294,9 @@
 .bandBody:lang(am) {
   line-height: 23px;
 }
+.moreButton:lang(am) {
+  line-height: 24px;
+}
 .emptyLink:lang(am),
 .moreError:lang(am) {
   line-height: 23px;

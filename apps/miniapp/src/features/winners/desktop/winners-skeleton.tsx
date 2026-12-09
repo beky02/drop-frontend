@@ -4,10 +4,11 @@
 // sizes): the header (the real title and line: static copy) and 6 card skeletons, 3 across. In the first load, not the
 // desktop chunk: WinnersScreen draws it by CSS from 1024 px before the width is known (the exported HTML) and as the
 // chunk's holding; the chunk draws the same header and cards while the first page loads, so nothing moves between
-// moments. Shapes are hidden from screen readers; the slow note is the one polite line (F98 plan D9).
+// moments. Shapes are hidden from screen readers. No slow-network note: G1's only line names drops ("Drops will appear
+// in a moment"), and the phone Winners shows none (plan D11).
 import { useT } from "@drop/i18n";
 import type { ReactNode } from "react";
-import { CARD, SHAPE, SlowNote, WELL, WRAP } from "../../../shell/desktop/skeleton-parts";
+import { CARD, SHAPE, WELL, WRAP } from "../../../shell/desktop/skeleton-parts";
 import styles from "./skeleton.module.css";
 
 /** The page box under the top bar (the skeleton's and the page's: the same 40 px above the header). */
@@ -17,7 +18,7 @@ export const WINNERS_GRID = styles.grid;
 
 /**
  * The header row: "Winners" (40/48) and the board's line, up to 620 px; at its right `aside`, the slot F100b fills with
- * the 3 number cards (shown from 10 winners: the owner, 8 Dec), and today only the slow note while the first page loads.
+ * the 3 number cards (shown from 10 winners: the owner, 8 Dec). Empty until request 028's stats are synced.
  */
 export function WinnersHead({ aside }: { aside?: ReactNode }) {
   const t = useT("winners");
@@ -64,12 +65,12 @@ export function CardsSkeleton() {
   );
 }
 
-/** The whole page's shape: the header with the slow note in its slot, then the 6 cards. */
+/** The whole page's shape: the header, then the 6 cards. */
 export function WinnersSkeleton() {
   return (
     <div data-desktop-skeleton="winners" className={styles.page}>
       <main className={WRAP}>
-        <WinnersHead aside={<SlowNote />} />
+        <WinnersHead />
         <CardsSkeleton />
       </main>
     </div>

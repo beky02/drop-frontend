@@ -21,7 +21,7 @@ import { holdRequests } from "./welcome";
 // 1024 px, the phone page centred at 768, and another page keeping its column, in en and am, each ending in
 // checkScreen() at its width (the whole page). AC1 (the boards, every state), AC2 (768), AC3 (the sticky sidebar stops
 // before the footer), AC5 (side by side; 4 tiles across at 1440, 3 at 1100), AC6 (one strong button, no bell, no guest
-// clock), AC7 (the signed-in top bar on /drops; /winners keeps the column). F92's week (drops-week.ts) as the board's:
+// clock), AC7 (the signed-in top bar on /drops; Me keeps the column: /winners has its own desktop page since F100). F92's week (drops-week.ts) as the board's:
 // the Galaxy live and joined (4 bids, outbid), the TV tonight, a blender, a phone (joined) and two kits later.
 
 type Screen = { width: number; height: number };
@@ -369,17 +369,17 @@ for (const locale of LOCALES) {
       page,
     }, testInfo) => {
       await presetLocale(page, locale);
-      await page.goto("/winners/");
+      await page.goto("/me/");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(page.locator("header[data-desktop-bar]")).toHaveCount(0);
       await expect(page.locator("[data-shell=nav] > nav")).toBeVisible();
-      // /winners has no <main>: its banner spans the column.
+      // Its banner spans the column.
       const main = (await page.getByRole("banner").boundingBox())!;
       const left = (WIDE.width - 480) / 2;
       expect(Math.round(main.x)).toBeGreaterThanOrEqual(left);
       expect(Math.round(main.x + main.width)).toBeLessThanOrEqual(left + 480);
       await page.mouse.move(2, 2);
-      await checkScreen(page, testInfo, { name: "desk-winners-1440", locale, screen: WIDE });
+      await checkScreen(page, testInfo, { name: "desk-me-1440", locale, screen: WIDE });
     });
   });
 
