@@ -48,6 +48,25 @@
 - Screens: the table below. Docs: plan Files and AC → tests match the code.
 
 ## Automated gate
+Final `pnpm verify`:
+- **Attempts 1, 2 and 4** (pre-F98 branch) stopped in the mini-app unit tests on timing failures in files F99 doesn't
+  touch, each passing alone:
+  - 1: `desktop-home`, `practice-room`, `handle-sheet`, `join`, `kept-order`. Lane A's full Playwright run was running
+    at the same time; load average 32.
+  - 2: `handle-sheet`, `join`, each 3/3 alone.
+  - 4: `me-refetch`, 5/5 alone.
+- **Attempt 3:** every test passed; `prettier --check` failed on four files. The Tailwind plugin strips a leading space
+  in a class string; fixed in `302e7c6d`.
+- **Attempt 5** at `302e7c6d`: exit 0. Unit 2,701 passed; size every route < 300 (`/drops` 294.45); Playwright live 106
+  passed, static 1,297 passed + 1 flaky (`connection-screens.spec.ts` scenario 9 `conn-wait-moved-am`, not F99, passed
+  on retry), lowend 2 passed.
+- **After F98 merged into main** (`4e7d82d3`): main merged in (`fc98a74b`, no conflicts, both lanes' `DESKTOP_PAGES`
+  entries kept) and verify re-run. That run is **not valid**: the Mac slept during it (lid closed, on battery at 28%;
+  `pmset` shows maintenance sleeps and dark wakes). Static Playwright took 3.5 h: 1,280 passed, 63 flaky, 6 failed on
+  30 s timeouts (`live-demo.spec` ×4, `socket-lifetime.spec`, `home-hero.spec` `home-hero-nolive-en`), none in F99's
+  area. Unit tests and the live project passed before the stalls. **The merged branch still needs one `pnpm verify`
+  on an awake Mac** before the merge into main.
+
 Lean, before review:
 | Check | Result |
 |---|---|
