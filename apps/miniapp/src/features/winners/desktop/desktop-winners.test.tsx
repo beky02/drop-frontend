@@ -209,14 +209,8 @@ describe("Winners on desktop (F100)", () => {
   it("AC4: a card opens its drop's result (today's page)", async () => {
     await open();
     await waitFor(() => expect(cards()).toHaveLength(2));
-    expect(cardOf("Abel_77")).toHaveAttribute(
-      "href",
-      `/winner/?code=${mock.db.drops[LOST]!.code}`,
-    );
-    expect(cardOf("Selam_42")).toHaveAttribute(
-      "href",
-      `/winner/?code=${mock.db.drops[WON]!.code}`,
-    );
+    expect(cardOf("Abel_77")).toHaveAttribute("href", `/winner/?code=${mock.db.drops[LOST]!.code}`);
+    expect(cardOf("Selam_42")).toHaveAttribute("href", `/winner/?code=${mock.db.drops[WON]!.code}`);
   });
 
   it("AC3: Show more winners asks the next page by its cursor, then disappears on the last", async () => {

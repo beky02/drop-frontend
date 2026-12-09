@@ -132,12 +132,12 @@ the bid"); weight 800 only where §2.3 allows (amounts, the nickname as a V3 hea
 ## Acceptance criteria → tests
 | AC | test | proves |
 |---|---|---|
-| 1 | e2e/winner.spec.ts `winner-<state>-<locale>` + e2e/desktop-winner.spec.ts `desk-winner-*` (checkScreen) | every state at 360 and 1440/1280/1024, en + am, guest + signed in |
-| 2 | winner-view.test.ts "silence: closedAt − acceptedAt, rounded down"; winner.test.tsx "end row and line use the real silence" | N from the result's times |
-| 3 | e2e/winner.spec.ts "show all pages newest first, end row on top"; winner.test.tsx "Show all" | paging + order |
-| 4 | winner-view.test.ts "delivery"; winner.test.tsx "no dates, no We called", "cancelled card" | steps and cancelled |
-| 5 | winner.test.tsx "masks only when sent (winner, bidders)" | rule 9 |
-| 6 | e2e/winner.spec.ts "links open /winner/" from Winners, Home, Fairness; result-href.test.ts | every link |
+| 1 | e2e/winner.spec.ts `winner-<state>-<locale>` (won, guest, delivered, cancelled, pending, loading, notfound) and `winner-all-<locale>`; e2e/desktop-winner.spec.ts `desk-winner-<won\|guest>-<1440\|1280\|1024>-<locale>` and `desk-winner-<state>-1440-<locale>` (checkScreen) | every state at 360 and 1440/1280/1024, en + am, guest + signed in |
+| 2 | winner-view.test.ts "whole seconds, rounded down", "never negative; null when a time is missing…"; winner.test.tsx "AC2: the how-won line and the end row use closedAt − winningBid.acceptedAt, rounded down"; desktop "the table: … the wide end row on top" | N from the result's times |
+| 3 | e2e/winner.spec.ts "AC3: Show all pages the log newest first, the end row always on top"; winner.test.tsx "AC3: 6 rows newest first, the end row on top; Show all, then earlier pages…" | paging + order + each row's fee |
+| 4 | winner-view.test.ts "delivery: …", "cancelled (and an old POSTPONED result): …"; winner.test.tsx "AC4: Getting the prize is Won ✓ and On its way, no dates and no We called…", "a forfeited prize: Won ✓ only…", "AC4: a cancelled drop: Cancelled · all refunded…" | steps and cancelled |
+| 5 | winner.test.tsx "AC5: the winner's mask only when sent, else Verified · number hidden", "AC5: a bidder's mask only when sent…" | rule 9 |
+| 6 | e2e/winner.spec.ts "AC6: Winners' hero and rows open the Winner page", "AC6: Home's They tapped last opens the Winner page"; e2e/how-fairness.spec.ts (Fairness' 3 latest results open `/winner/?code=`); e2e/desktop-winners.spec.ts AC4; result-href.test.ts | every link |
 | 7 | `pnpm size` (live build) | < 300 kB every route |
 | 8 | the task gate commands in report.md | green |
 

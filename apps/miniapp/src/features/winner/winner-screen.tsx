@@ -117,7 +117,15 @@ function Loading() {
  * below, the phone page. The exported HTML and the first render are the phone's, hidden from 1024 px where the desktop
  * skeleton shows by CSS. The reads are held here, above the switch.
  */
-function WinnerScreen({ dropId, code, api }: { dropId: string; code: string | null; api: ApiClient }) {
+function WinnerScreen({
+  dropId,
+  code,
+  api,
+}: {
+  dropId: string;
+  code: string | null;
+  api: ApiClient;
+}) {
   const page = useWinnerPage(api, dropId, code);
   const failed = useDesktopFailed();
   const desktop = useDesktopLayout();
@@ -234,7 +242,9 @@ function PhoneBody({ page, state }: { page: WinnerPage; state: PageState }) {
       ) : (
         <>
           <Outcome state={state} result={result} />
-          {result.totalBids > 0 ? <LogCard page={page} drop={drop} result={result} view={view} /> : null}
+          {result.totalBids > 0 ? (
+            <LogCard page={page} drop={drop} result={result} view={view} />
+          ) : null}
           <Checks result={result} />
         </>
       )}
@@ -454,7 +464,9 @@ function LogCard({
                   winner={won && bid.handle === handle}
                 />
               ))
-            : [0, 1, 2].map((n) => <li key={n} aria-hidden="true" className={styles.rowSkeleton} />)}
+            : [0, 1, 2].map((n) => (
+                <li key={n} aria-hidden="true" className={styles.rowSkeleton} />
+              ))}
         </ol>
       )}
       <LogMore
@@ -508,7 +520,11 @@ function Checks({ result }: { result: Schemas["DropResult"] }) {
   const t = useT("winner");
   const checks = useChecks(result);
   return (
-    <section aria-labelledby="winner-checks" data-checks="" className={`${styles.card} ${styles.checks}`}>
+    <section
+      aria-labelledby="winner-checks"
+      data-checks=""
+      className={`${styles.card} ${styles.checks}`}
+    >
       <h2 id="winner-checks" className={styles.checksTitle}>
         {t("checksT")}
       </h2>
@@ -555,7 +571,9 @@ function MoreWinners({ page }: { page: WinnerPage }) {
                 className={`${styles.moreRow} focus-ring`}
               >
                 <span className={styles.morePic}>
-                  {photo ? <Photo src={photo} alt="" loading="lazy" className={styles.morePhoto} /> : null}
+                  {photo ? (
+                    <Photo src={photo} alt="" loading="lazy" className={styles.morePhoto} />
+                  ) : null}
                 </span>
                 <span className={styles.moreText}>
                   <b className={styles.moreName}>{winner.productName}</b>

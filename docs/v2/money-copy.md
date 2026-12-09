@@ -390,3 +390,16 @@ placeholders). `TODO(am-review)` still applies to the board's Amharic, as to eve
 | `fairness.rules.cap.k` · `rules.cap.v` | A cap on what you spend · Every drop has a maximum you can spend, shown before you join (for example {max} for a phone). You can't go past it. | የወጪ ገደብ · እያንዳንዱ ጨረታ ከመቀላቀልዎ በፊት የሚታይ ከፍተኛ ወጪ አለው (ለምሳሌ ለስልክ {max})። ከዚያ ማለፍ አይችሉም። | approved (the owner's board, 9 Dec 2026; copied by script) | `{max}` = `defaultDrop.maxSpendSantim` |
 | `fairness.rules.limits.k` · `rules.limits.v` | Limits you control · Set a daily spend limit or take a break from your account. | እርስዎ የሚቆጣጠሩት ገደብ · የቀን የወጪ ገደብ ያስቀምጡ ወይም ከመለያዎ እረፍት ይውሰዱ። | approved (the owner's board, 9 Dec 2026; copied by script) | shown only with `flags.saferPlay` (design-spec §2.10; off in phase 1) |
 | `fairness.rules.cancelled.k` · `rules.cancelled.v` | Cancelled drop? · Everyone gets every birr back to their DROP wallet. | ጨረታው ከተሰረዘ? · ለሁሉም ሰው እያንዳንዱ ብር ወደ DROP ዋሌቱ ይመለሳል። | approved (the owner's board, 9 Dec 2026; copied by script) | true under O1/O6: to the DROP wallet, never back to telebirr |
+
+## 17. The Winner page (F103)
+
+The owner's Winner detail boards (phone and desktop, 9 Dec 2026): the page's money lines, en and am copied from the
+message files by script. `TODO(am-review)` applies as to every new line. The tiles' amounts are the server's
+(`referencePriceSantim`, `winnerSpentSantim`), each row's fee the drop's `ladderSantim[bidNumber − 1]`; all through
+`formatEtb`.
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `winner.spentTile` | {handle} spent | {handle} ያወጣው | the owner's board (Winner detail, 9 Dec 2026; am with the generic ending, plan D3) | the gold tile's label over the server's `winnerSpentSantim` |
+| `winner.spentNote` | {entry} entry + {bids, plural, one {# bid} other {# bids}} ({fees}) | {entry} መግቢያ + {bids, plural, one {# ቢድ} other {# ቢዶች}} ({fees}) | the owner's board (Winner detail, 9 Dec 2026; copied by script) | shown only when `entryFeeSantim` + the first `winnerBidsUsed` ladder fees equal the server's spend (plan D5); `{fees}` joined with `winner.feeSep` |
+| `winner.cancelled` | Cancelled · all refunded | ተሰርዟል · ሁሉም ተመልሷል | approved: `fairness.logCancelled` capitalised (the owner's board, 9 Dec 2026) | a cancelled drop's card instead of the winner; the spec's "everyone refunded" is an ask (plan D3) |

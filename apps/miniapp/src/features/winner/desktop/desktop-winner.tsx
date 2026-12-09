@@ -509,7 +509,11 @@ function Checks({ result }: { result: Schemas["DropResult"] }) {
   const t = useT("winner");
   const checks = useChecks(result);
   return (
-    <aside aria-labelledby="winner-checks" data-checks="" className={`${styles.card} ${styles.checks}`}>
+    <aside
+      aria-labelledby="winner-checks"
+      data-checks=""
+      className={`${styles.card} ${styles.checks}`}
+    >
       <h2 id="winner-checks" className={styles.checksTitle}>
         {t("checksT")}
       </h2>
@@ -559,7 +563,11 @@ function MoreWinners({ page }: { page: WinnerPage }) {
                   {photo ? (
                     <Photo src={photo} alt="" loading="lazy" className={styles.morePhoto} />
                   ) : null}
-                  <DeliveredPill winner={winner} label={t("delivered")} className={styles.moreChip} />
+                  <DeliveredPill
+                    winner={winner}
+                    label={t("delivered")}
+                    className={styles.moreChip}
+                  />
                 </span>
                 <span className={styles.moreWho}>
                   <span className={styles.moreAvatar}>

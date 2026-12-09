@@ -14,7 +14,14 @@ import {
   type Schemas,
 } from "@drop/api";
 import { toEthiopian } from "@drop/core-ts";
-import { TIME_ZONE, useFormatDate, useFormatEtb, useFormatNumber, useLocale, useT } from "@drop/i18n";
+import {
+  TIME_ZONE,
+  useFormatDate,
+  useFormatEtb,
+  useFormatNumber,
+  useLocale,
+  useT,
+} from "@drop/i18n";
 import { noBreak } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -202,7 +209,8 @@ export function useTiles(drop: Schemas["DropDetail"], result: Schemas["DropResul
   const handle = result.winnerHandle ?? "";
   const tiles: { key: string; label: string; value: string; gold?: boolean }[] = [];
   const worth = drop.product.referencePriceSantim;
-  if (worth != null) tiles.push({ key: "worth", label: common("prizeWorth"), value: noBreak(etb(worth)) });
+  if (worth != null)
+    tiles.push({ key: "worth", label: common("prizeWorth"), value: noBreak(etb(worth)) });
   if (result.winnerSpentSantim != null) {
     tiles.push({
       key: "spent",

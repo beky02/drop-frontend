@@ -104,9 +104,7 @@ describe("the Winner page on the phone (F103)", () => {
     expect(text(winner.querySelector("[data-spent-note]"))).toBe(
       "ETB 20 entry + 6 bids (2, 3, 5, 8, 10, 15)",
     );
-    expect(text(document.querySelector("[data-prize] h2"))).toBe(
-      mock.db.drops[LOST]!.product.name,
-    );
+    expect(text(document.querySelector("[data-prize] h2"))).toBe(mock.db.drops[LOST]!.product.name);
   });
 
   it("AC2: the how-won line and the end row use closedAt − winningBid.acceptedAt, rounded down", async () => {
@@ -127,9 +125,14 @@ describe("the Winner page on the phone (F103)", () => {
     bidNumberOf(LOST, 411, 1); // a first bid: ETB 2
     await open(codeOf(LOST));
     await waitFor(() => expect(phoneRows()).toHaveLength(6));
-    expect(phoneRows().map((row) => row.getAttribute("data-seq"))).toEqual(
-      ["412", "411", "410", "409", "408", "407"],
-    );
+    expect(phoneRows().map((row) => row.getAttribute("data-seq"))).toEqual([
+      "412",
+      "411",
+      "410",
+      "409",
+      "408",
+      "407",
+    ]);
     expect(text(phoneRows()[0])).toMatch(/ETB 15$/);
     expect(text(phoneRows()[1])).toMatch(/ETB 2$/);
     expect(firstOfLog()).toHaveAttribute("data-end-row");
@@ -217,10 +220,7 @@ describe("the Winner page on the phone (F103)", () => {
       expect(link.getAttribute("href")).toMatch(/^\/winner\/\?code=DR-/);
       expect(link.getAttribute("href")).not.toContain(codeOf(LOST));
     }
-    expect(within(more).getByRole("link", { name: /^All/ })).toHaveAttribute(
-      "href",
-      "/winners/",
-    );
+    expect(within(more).getByRole("link", { name: /^All/ })).toHaveAttribute("href", "/winners/");
   });
 
   it("AC4: a cancelled drop: Cancelled · all refunded instead of the winner, with its log, no end row", async () => {
@@ -301,11 +301,11 @@ describe("the Winner page on desktop (F103)", () => {
     });
     URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = vi.fn();
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, "click")
-      .mockImplementation(function (this: HTMLAnchorElement) {
-        saved.push(this.download);
-      });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
     await open(codeOf(LOST));
     fireEvent.click(await screen.findByRole("button", { name: "Download CSV" }));
     await waitFor(() => expect(saved).toEqual([`${codeOf(LOST)}-bid-log.csv`]));

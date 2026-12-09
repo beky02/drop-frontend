@@ -71,7 +71,9 @@ for (const locale of LOCALES) {
 
     test(`winner-all-${locale}`, async ({ page }, testInfo) => {
       await openWinner(page, locale, "won");
-      await page.getByRole("button", { name: new RegExp(copy.winner.showAll.split("{")[0]!) }).click();
+      await page
+        .getByRole("button", { name: new RegExp(copy.winner.showAll.split("{")[0]!) })
+        .click();
       await expect(page.locator("[data-rows] > li[data-seq]")).toHaveCount(50);
       await page.getByRole("button", { name: copy.bidLog.more }).scrollIntoViewIfNeeded();
       await settle(page);
@@ -91,9 +93,9 @@ test.describe("the Winner page's log and links (F103)", () => {
     await expect(rows).toHaveCount(50);
     await page.getByRole("button", { name: MESSAGES.en.bidLog.more }).click();
     await expect(rows).toHaveCount(100);
-    const seqs = (await rows.evaluateAll((all) => all.map((li) => li.getAttribute("data-seq")))).map(
-      Number,
-    );
+    const seqs = (
+      await rows.evaluateAll((all) => all.map((li) => li.getAttribute("data-seq")))
+    ).map(Number);
     expect(seqs[0]).toBe(412);
     expect(seqs).toEqual([...seqs].sort((a, b) => b - a));
     expect(new Set(seqs).size).toBe(seqs.length);
