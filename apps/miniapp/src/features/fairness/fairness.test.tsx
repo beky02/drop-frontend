@@ -66,6 +66,11 @@ describe("I2 Fairness", () => {
   it("the pledge, the three steps, every bid on record linking to Winners", async () => {
     await open();
     expect(screen.getByRole("heading", { level: 1, name: "Fairness" })).toBeInTheDocument();
+    // F99: the phone page keeps its paper and hides from 1024 px (CSS, before the width is known): two classes.
+    expect(screen.getByRole("heading", { level: 1 }).closest(".min-h-dvh")).toHaveClass(
+      "bg-paper",
+      "lg:hidden",
+    );
     expect(screen.getByText("No house bidding")).toBeInTheDocument();
     expect(
       screen.getByText("DROP and its staff never bid in our own drops. No bots in real drops."),

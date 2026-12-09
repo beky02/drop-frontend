@@ -4,6 +4,7 @@
 // on record (→ Winners, where each drop opens its bid log), and, for experts, the daily verification code. A day's
 // code is published once the day is over in Addis (from 00:05 the next day, contract), so the page reads the latest day
 // that can be out, yesterday, and names it (the owner, 29 Nov 2026): found, not out yet, or failed. Public reads only.
+// From 1024 px the desktop page (F99, desktop-fairness.tsx) takes its place; below, this page is unchanged.
 import { dailyRootQuery, type ApiClient } from "@drop/api";
 import { useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
@@ -14,6 +15,8 @@ import { addisDay, useAddisDate } from "../../lib/addis-date";
 import { api as appApi } from "../../lib/api";
 import { ShellLink } from "../../shell/shell-link";
 import { BackLink } from "../../lib/back";
+import { InfoSwitch } from "../info-desktop/info-switch";
+import { LazyDesktopFairness } from "./desktop-fairness-lazy";
 
 export interface FairnessDeps {
   api?: ApiClient;
@@ -22,10 +25,20 @@ export interface FairnessDeps {
 const DAY_MS = 86_400_000;
 
 export function FairnessScreen({ api = appApi }: FairnessDeps) {
+  return (
+    <InfoSwitch
+      phone={(hidden) => <FairnessPhone api={api} hidden={hidden} />}
+      desktop={<LazyDesktopFairness api={api} />}
+    />
+  );
+}
+
+/** The phone page (I2, F34b), unchanged by F99; `hidden` from 1024 px, where the desktop page shows. */
+function FairnessPhone({ api, hidden }: { api: ApiClient; hidden: boolean }) {
   const t = useT("fairness");
   return (
     // The board: a paper page with three white cards (the pledge, the steps, the log with "For experts").
-    <div className="flex min-h-dvh flex-col bg-paper">
+    <div className={`flex min-h-dvh flex-col bg-paper ${hidden ? "lg:hidden" : ""}`}>
       <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-col gap-s-4 px-page-x pt-s-1 pb-s-7">
         <section className="flex items-start gap-s-5 rounded-v2-card bg-white px-s-7 py-s-6">

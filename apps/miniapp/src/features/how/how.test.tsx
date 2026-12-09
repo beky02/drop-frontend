@@ -68,6 +68,11 @@ describe("I1 How it works (F34 AC 4)", () => {
   it("the default drop's numbers: the entry, the ladder as chips, each phase's reset, every bid, the most", async () => {
     await open();
     expect(screen.getByRole("heading", { level: 1, name: "How it works" })).toBeInTheDocument();
+    // F99: the phone page keeps its white and hides from 1024 px (CSS, before the width is known): two classes.
+    expect(screen.getByRole("heading", { level: 1 }).closest(".min-h-dvh")).toHaveClass(
+      "bg-white",
+      "lg:hidden",
+    );
     const [one, two, three] = steps();
     expect(one).toHaveTextContent("Pay ETB 10 to join");
     expect(two).toHaveTextContent("Max 10 bids (ETB):");

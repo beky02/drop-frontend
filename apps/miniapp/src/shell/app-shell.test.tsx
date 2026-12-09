@@ -400,7 +400,7 @@ describe("AppShell (F24b)", () => {
   describe("the 480 px column from 600 px (F93 plan D14)", () => {
     const column = () => screen.getByText("the page").closest("[data-shell-page]")!.parentElement!;
 
-    it.each(["/me/", "/drop/live/", "/fairness/", "/winners/"])(
+    it.each(["/me/", "/drop/live/", "/practice/", "/winners/"])(
       "%s: the phone layout in the column, signed in; a tab route on paper, the others on white",
       async (path) => {
         await open(path);

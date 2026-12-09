@@ -41,6 +41,8 @@ type ReportSheetProps = {
   busy: boolean;
   error: unknown;
   sent: { caseId: string } | null;
+  /** On the desktop page (F99): the kit Sheet's centred pop-up from 1024 px (F95's join pop-up). */
+  modal?: boolean;
 };
 
 export function ReportSheet({
@@ -57,6 +59,7 @@ export function ReportSheet({
   busy,
   error,
   sent,
+  modal = false,
 }: ReportSheetProps) {
   const t = useT("help");
   const common = useT("common");
@@ -67,6 +70,7 @@ export function ReportSheet({
       <Sheet
         open={open}
         onClose={onClose}
+        modal={modal}
         title={t("sentTitle")}
         footer={
           <Button variant="primary" onClick={onClose}>
@@ -95,6 +99,7 @@ export function ReportSheet({
     <Sheet
       open={open}
       onClose={onClose}
+      modal={modal}
       title={t("formTitle")}
       footer={
         <div className="flex flex-col gap-s-4">

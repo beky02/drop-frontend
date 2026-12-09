@@ -4,30 +4,28 @@
 // (from a drop's "Problem with this drop?" row the URL carries `?code=`: the drop, its day and, once served, the bid
 // receipts), Chat with us (an `https:` chat link from `/config` only) and Call us (`tel:` from `/config`, once it
 // answers), and the questions themselves. The first answer's amounts are `/config`'s `defaultDrop` (rule 3, never a
-// literal). The report's send is `use-report.ts` (one key per report, the busy 503 resent with it).
-import {
-  dropByCodeQuery,
-  normalizeDropCode,
-  type ApiClient,
-  type SupportCaseBody,
-} from "@drop/api";
-import { useFormatEtb, useT } from "@drop/i18n";
+// literal). The report's send is `use-report.ts` (one key per report, the busy 503 resent with it). From 1024 px the
+// desktop page (F99, desktop-help.tsx) shows this page's report row, questions and sheet in the help pages' layout.
+import type { ApiClient, SupportCaseBody } from "@drop/api";
+import { useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { BackBar, Button, SearchField, Skeleton } from "@drop/ui/kit";
-import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useId, useState, type ReactNode } from "react";
 import { useConfig } from "../../config/use-config";
-import { useDefaultDrop } from "../../config/use-default-drop";
 import { addisDay, useAddisDate } from "../../lib/addis-date";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { helpHref } from "../../lib/links";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
-import { DEMO_MONEY, FAQ, FEES_ANSWER, LOST_PHONE, matchesQuery, type FaqIndex } from "./faq";
+import { useDesktopLayout } from "../../shell/use-desktop";
+import { InfoSwitch } from "../info-desktop/info-switch";
+import { LOST_PHONE, type FaqIndex } from "./faq";
+import { LazyDesktopHelp } from "./desktop-help-lazy";
 import { ReportSheet, type Category, type ReportForm } from "./report-sheet";
-import { chatHref, telHref } from "./support-links";
+import { chatHref, telegramHref, telHref } from "./support-links";
+import { useFaq } from "./use-faq";
 import { useReport } from "./use-report";
 import { useReportDrop, type ReportDrop } from "./use-report-drop";
 import { BackLink } from "../../lib/back";
@@ -90,69 +88,97 @@ export function HelpScreen({
 
   const chat = config.fromServer ? chatHref(config.support.chatUrl) : null;
   const call = config.fromServer ? telHref(config.support.phone) : null;
+  // The server's answer only (the fallback is phase 1's): a question never shows and then goes (review Q7).
+  const demoMoney = config.fromServer && config.money.demo;
+  const onLostPhone = signedIn ? () => openReport("ACCOUNT") : null;
+  // Whether the desktop page shows (F99): the report sheet is its centred pop-up there.
+  const desktop = useDesktopLayout();
+
+  const reportRow = (
+    <ReportRow
+      settled={settled}
+      signedIn={signedIn}
+      // A1 brings a visitor back here, with the drop (F33's `next`).
+      login={`/welcome/?next=${encodeURIComponent(helpHref(code))}`}
+      drop={report.drop}
+      pending={report.pending}
+      failed={report.failed}
+      onOpen={() => openReport()}
+    />
+  );
+  const sheet = signedIn ? (
+    <ReportSheet
+      open={sheetOpen}
+      onClose={close}
+      drop={report.drop}
+      dropPending={report.pending}
+      dropFailed={report.failed}
+      onDropRetry={report.retry}
+      dropRetrying={report.retrying}
+      form={form}
+      onForm={setForm}
+      onSend={submit}
+      busy={send.busy}
+      error={send.error}
+      sent={send.sent}
+      modal={desktop}
+    />
+  ) : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-paper">
-      <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
-      <main className="flex flex-1 flex-col gap-s-4 px-page-x pt-s-2 pb-s-8">
-        <SearchField
-          value={query}
-          onChange={setQuery}
-          placeholder={t("search")}
-          label={t("search")}
-        />
-        <ReportRow
-          settled={settled}
-          signedIn={signedIn}
-          // A1 brings a visitor back here, with the drop (F33's `next`).
-          login={`/welcome/?next=${encodeURIComponent(helpHref(code))}`}
-          drop={report.drop}
-          pending={report.pending}
-          failed={report.failed}
-          onOpen={() => openReport()}
-        />
-        {chat || call ? (
-          <div className={chat && call ? "grid grid-cols-2 gap-s-4" : "grid grid-cols-1"}>
-            {chat ? (
-              <Contact href={chat} icon={<ChatIcon />} external>
-                {t("chat")}
-              </Contact>
+    <InfoSwitch
+      phone={(hidden) => (
+        <div className={`flex min-h-dvh flex-col bg-paper ${hidden ? "lg:hidden" : ""}`}>
+          <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
+          <main className="flex flex-1 flex-col gap-s-4 px-page-x pt-s-2 pb-s-8">
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              placeholder={t("search")}
+              label={t("search")}
+            />
+            {reportRow}
+            {chat || call ? (
+              <div className={chat && call ? "grid grid-cols-2 gap-s-4" : "grid grid-cols-1"}>
+                {chat ? (
+                  <Contact href={chat} icon={<ChatIcon />} external>
+                    {t("chat")}
+                  </Contact>
+                ) : null}
+                {call ? (
+                  <Contact href={call} icon={<PhoneIcon />}>
+                    {t("call")}
+                  </Contact>
+                ) : null}
+              </div>
             ) : null}
-            {call ? (
-              <Contact href={call} icon={<PhoneIcon />}>
-                {t("call")}
-              </Contact>
-            ) : null}
-          </div>
-        ) : null}
-        <h2 className="mx-s-2 mt-s-2 text-caption font-bold text-text-3">{t("faqTitle")}</h2>
-        <Questions
-          api={api}
-          query={query}
-          // The server's answer only (the fallback is phase 1's): the question never shows and then goes (review Q7).
-          demoMoney={config.fromServer && config.money.demo}
-          onLostPhone={signedIn ? () => openReport("ACCOUNT") : null}
-          code={code}
-        />
-      </main>
-      {signedIn ? (
-        <ReportSheet
-          open={sheetOpen}
-          onClose={close}
-          drop={report.drop}
-          dropPending={report.pending}
-          dropFailed={report.failed}
-          onDropRetry={report.retry}
-          dropRetrying={report.retrying}
-          form={form}
-          onForm={setForm}
-          onSend={submit}
-          busy={send.busy}
-          error={send.error}
-          sent={send.sent}
-        />
-      ) : null}
-    </div>
+            <h2 className="mx-s-2 mt-s-2 text-caption font-bold text-text-3">{t("faqTitle")}</h2>
+            <Questions
+              api={api}
+              query={query}
+              demoMoney={demoMoney}
+              onLostPhone={onLostPhone}
+              code={code}
+            />
+          </main>
+          {sheet}
+        </div>
+      )}
+      desktop={
+        <>
+          <LazyDesktopHelp
+            api={api}
+            code={code}
+            demoMoney={demoMoney}
+            saferPlay={config.fromServer && config.flags.saferPlay}
+            telegram={config.fromServer ? telegramHref(config.support.chatUrl) : null}
+            report={reportRow}
+            onLostPhone={onLostPhone}
+          />
+          {sheet}
+        </>
+      }
+    />
   );
 }
 
@@ -285,36 +311,9 @@ function Questions({
   code: string | null;
 }) {
   const t = useT("help");
-  const etb = useFormatEtb();
-  const defaults = useDefaultDrop(api);
-  // The opened drop's own answer (`GET /drops/by-code`, the report row's same query and cache): only its figures, never
-  // the user's `/me` state or the session's, so a failed `/me` or a settling session can't change them (review Q1).
-  const normal = code ? normalizeDropCode(code) : null;
-  const opened = useQuery({ ...dropByCodeQuery(api, normal ?? ""), enabled: normal !== null });
-  // A code that names no drop (404 → null), or none: the default drop's figures. One that couldn't be read: none (no
-  // answer without its numbers), never another drop's in its place. While it is read the answer waits (no swap).
-  const noDrop = normal === null || (opened.isSuccess && opened.data === null);
-  const waiting = noDrop ? defaults.isPending : opened.isPending;
-  const figures = noDrop ? (defaults.data ?? null) : (opened.data ?? null);
+  const shown = useFaq({ api, query, demoMoney, code });
   const [open, setOpen] = useState<FaqIndex | null>(0);
   const idBase = useId();
-  const answerOf = (index: FaqIndex): string | null => {
-    if (index !== FEES_ANSWER) return t(`a.${index}`);
-    return !waiting && figures
-      ? t("a.0", {
-          entry: etb(figures.entryFeeSantim),
-          max: etb(figures.maxSpendSantim),
-        })
-      : null;
-  };
-  // The fees' answer needs its amounts: left out when they can't be read (no answer without its numbers).
-  const shown = FAQ.filter((index) => {
-    if (index === FEES_ANSWER && !figures && !waiting) return false;
-    // A free entry has no entry fee to explain (money review M1; design-spec §8.5).
-    if (index === FEES_ANSWER && !waiting && figures?.entryFeeSantim === 0) return false;
-    if (index === DEMO_MONEY && !demoMoney) return false;
-    return matchesQuery(query, t(`q.${index}`), answerOf(index) ?? "");
-  });
   if (shown.length === 0) {
     return (
       <p role="status" className="px-s-2 text-body-s text-text-3">
@@ -324,10 +323,9 @@ function Questions({
   }
   return (
     <ul className="rounded-v2-card bg-white px-s-7 inset-shadow-ring-1">
-      {shown.map((index, at) => {
+      {shown.map(({ index, question, answer }, at) => {
         const expanded = open === index;
         const answerId = `${idBase}-a${index}`;
-        const answer = answerOf(index);
         return (
           <li key={index} className={at < shown.length - 1 ? "border-b border-line-soft" : ""}>
             <h3>
@@ -338,7 +336,7 @@ function Questions({
                 onClick={() => setOpen(expanded ? null : index)}
                 className="flex min-h-13 w-full items-center justify-between gap-s-5 py-s-4 text-left text-body-s font-bold text-text focus-ring"
               >
-                {t(`q.${index}`)}
+                {question}
                 <ChevronDownIcon className={expanded ? "shrink-0 rotate-180" : "shrink-0"} />
               </button>
             </h3>

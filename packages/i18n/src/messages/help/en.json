@@ -53,5 +53,21 @@
   "eInvalid": "We couldn't send this report. Check your message and try again.",
   "eRate": "Too many reports for now. Try again in {time}.",
   "eBusy": "We're busy right now. Try again in a moment.",
-  "eNoAnswer": "We couldn't confirm your report was sent. Try again: it won't be sent twice."
+  "eNoAnswer": "We couldn't confirm your report was sent. Try again: it won't be sent twice.",
+  "desk": {
+    "menuL": "Help pages",
+    "menu": {
+      "how": "How it works",
+      "fair": "Fairness",
+      "help": "Help & support"
+    },
+    "title": "Help & support",
+    "intro": "Quick answers first.",
+    "introTelegram": "Still stuck? We answer on Telegram, every day 8 AM – 10 PM.",
+    "breakQ": "How do I take a break?",
+    "breakA": "Go to your account › My limits and choose how long.",
+    "contactT": "Talk to us on Telegram",
+    "contactB": "Send your drop code if it's about a drop.",
+    "contactCta": "Open Telegram"
+  }
 }
