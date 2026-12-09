@@ -5,6 +5,11 @@
  * shadows are the tokens (tokens.css); sizes the board's; 800 only where the board draws a headline or an amount at 800.
  */
 
+/* The page's <main> (with skeleton.module.css's page box): the Amharic rule at the end reads it. */
+.root {
+  display: block;
+}
+
 /* ——— Breadcrumb: "Winners › Tecno Spark 30" (F95's) ——— */
 
 .crumb {
@@ -163,17 +168,20 @@
   line-height: 22px;
   color: var(--c-text-3);
 }
-/* Four tiles across at 1440 (the board's); two by two under 1280, where four can't hold "ETB 16,500". */
+/*
+ * Four tiles across from 1280 (the board's); two by two below. Each column at least its amount's width (money stays on
+ * one line, "ETB 150,000" included), the rest shared.
+ */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
   gap: 10px;
   margin-top: 22px;
 }
 @media (width >= 80rem) {
   .tiles {
     grid-template-columns: none;
-    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-columns: minmax(min-content, 1fr);
     grid-auto-flow: column;
   }
 }
@@ -225,6 +233,10 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
+}
+/* The board's three columns hold two steps here (no "We called"): Delivery takes the spare room for its line. */
+.step:nth-child(2):last-child {
+  grid-column: span 2;
 }
 .dot {
   display: flex;
@@ -280,6 +292,7 @@
 }
 .shareIcon {
   display: inline-flex;
+  margin-inline-end: 8px;
 }
 .shareIcon svg {
   width: 18px;
@@ -503,6 +516,8 @@
 .moreAll {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
+  min-width: 48px;
   min-height: 48px;
   font-size: 14px;
   font-weight: 700;
@@ -605,19 +620,8 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.crumb:lang(am),
-.ended:lang(am),
-.whoLine:lang(am),
-.tileLabel:lang(am),
-.spentNote:lang(am),
-.logSub:lang(am),
-.howWon:lang(am),
-.check:lang(am),
-.outcomeBody:lang(am),
-.moreHandle:lang(am),
-.moreName:lang(am),
-.endText:lang(am),
-.moreFailed:lang(am) {
+/* Every line of the page, headings and table cells included (they set pixel line-heights above): last, so it wins. */
+.root:lang(am) * {
   line-height: 1.5;
 }
 .handle:lang(am),

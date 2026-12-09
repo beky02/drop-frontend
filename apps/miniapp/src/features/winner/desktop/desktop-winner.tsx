@@ -58,7 +58,7 @@ export function DesktopWinner({ page, api }: { page: WinnerPage; api: ApiClient 
   const state = pageState(page);
   const product = state.kind === "ready" ? state.drop.product.name : null;
   return (
-    <main data-desktop-winner="" className={WINNER_PAGE}>
+    <main data-desktop-winner="" className={`${WINNER_PAGE} ${styles.root}`}>
       <div className={WRAP}>
         <h1 className="sr-only">{t("title")}</h1>
         <p className={styles.crumb}>

@@ -61,6 +61,8 @@ const SKELETON = "data-desktop-skeleton";
 const MARKS = [...marksInSource()].filter((mark) => mark !== SKELETON);
 
 const LGTV = codeOf(FIXTURE_IDS.lgTv);
+/** A finished drop's Winner page (F103). */
+const LOST = codeOf(FIXTURE_IDS.lost);
 
 /** Each desktop page, as a guest or the mock user, and the mark its desktop part shows at 1440 px. */
 const DESKTOP_VISITS = [
@@ -69,6 +71,7 @@ const DESKTOP_VISITS = [
   { path: "/drops/", guest: false, mark: "data-desktop-drops" },
   { path: `/drop/?code=${LGTV}`, guest: false, mark: "data-desktop-detail" },
   { path: "/winners/", guest: false, mark: "data-desktop-winners" },
+  { path: `/winner/?code=${LOST}`, guest: false, mark: "data-desktop-winner" },
   { path: "/how-it-works/", guest: false, mark: "data-desktop-info" },
   { path: "/fairness/", guest: false, mark: "data-desktop-info" },
   { path: "/help/", guest: false, mark: "data-desktop-info" },

@@ -105,7 +105,8 @@ the bid"); weight 800 only where §2.3 allows (amounts, the nickname as a V3 hea
 
 ## Files
 - `app/winner/page.tsx` (new): the static route.
-- `src/features/winner/winner-screen.tsx`, `winner-view.ts`, `parts.tsx`, `share.ts` (new) + tests.
+- `src/features/winner/winner-screen.tsx`, `winner-view.ts`, `parts.tsx`, `winner.module.css` (new) + tests
+  (`winner-view.test.ts`, `winner.test.tsx`; Share lives in `parts.tsx`, no `share.ts`).
 - `src/features/winner/desktop/{desktop-winner.tsx, desktop-winner-lazy.tsx, winner-skeleton.tsx, desktop.module.css,
   skeleton.module.css}` (new) + test.
 - `packages/i18n/src/messages/winner/*` (new); `packages/i18n/src/{app-config,all-messages}.ts` (registration).
@@ -122,8 +123,11 @@ the bid"); weight 800 only where §2.3 allows (amounts, the nickname as a V3 hea
     `features/notifications/components/notification-row.tsx`, and their tests' expected hrefs;
   - `docs/v2/money-copy.md` §17 (the page's money lines);
   - e2e: `e2e/winner.spec.ts`, `e2e/desktop-winner.spec.ts` (new), `e2e/winner-states.ts` (new helper),
-    `e2e/desktop-off-phone.spec.ts` (the visit its coverage test requires), and any linked spec whose expected href
-    changes (winners, desktop-winners, home, how-fairness, drops).
+    `e2e/desktop-off-phone.spec.ts` (the visit its coverage test requires), and the linked specs whose expected href
+    changed: `desktop-winners`, `how-fairness`, `desktop-info`, `back` (Winners → Winner), `live-demo` (Home's winner
+    card), `live-backend.smoke.ts` (Fairness's hrefs);
+  - found while implementing: `packages/i18n/src/messages/placeholder/{en,am}.json` (the route row's `titleKey`,
+    "Winner" / the board's "አሸናፊ"); `src/routes.test.ts` (task ids have three digits from F100).
 
 ## Acceptance criteria → tests
 | AC | test | proves |

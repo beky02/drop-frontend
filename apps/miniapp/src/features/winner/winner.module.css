@@ -161,9 +161,10 @@
   line-height: 19px;
   color: var(--c-text-3);
 }
+/* Two columns, each at least its amount's width (money stays on one line, "ETB 150,000" included), the rest shared. */
 .tiles {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
   gap: 8px;
   margin-top: 16px;
 }
@@ -416,6 +417,8 @@
 .moreAll {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
+  min-width: 48px;
   min-height: 48px;
   padding: 0 2px;
   font-size: 13px;
@@ -530,15 +533,8 @@ li:last-child > .moreRow {
   font-size: 13px;
   line-height: 1.5;
 }
-:lang(am) .whoLine,
-:lang(am) .endRow,
-:lang(am) .check,
-:lang(am) .moreFailed,
-:lang(am) .howWon,
-:lang(am) .outcomeBody,
-:lang(am) .stepLabel,
-:lang(am) .rowHandle,
-:lang(am) .moreName {
+/* Every line of the page, headings included (they set pixel line-heights above): last, so it wins. */
+.phone:lang(am) * {
   line-height: 1.5;
 }
 :lang(am) .chip,

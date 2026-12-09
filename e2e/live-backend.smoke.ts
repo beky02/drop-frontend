@@ -3063,7 +3063,7 @@ test("F34b, F101: I1 How it works and I2 Fairness on drop-backend — every figu
     new Date(Date.now() - 86_400_000),
   );
   const served = await request.get(`${API}/public/hash/daily/${yesterday}`);
-  // F101: the latest results, read without the token; at most 3 rows, each linking to a served drop's bid log, or
+  // F101: the latest results, read without the token; at most 3 rows, each linking to a served drop's Winner page, or
   // See recent drops when none can be listed.
   const results = page.waitForResponse((r) => r.url() === `${API}/drops?status=results`);
   await page.goto("/fairness/");
@@ -3077,7 +3077,7 @@ test("F34b, F101: I1 How it works and I2 Fairness on drop-backend — every figu
   ).toBeVisible();
   const hrefs = await logs.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
   expect(hrefs.length).toBeLessThanOrEqual(3);
-  for (const href of hrefs) expect(codes).toContain(href!.replace("/drop/bids/?code=", ""));
+  for (const href of hrefs) expect(codes).toContain(href!.replace("/winner/?code=", "")); // F103
   await page.getByRole("button", { name: copy.fairness.experts }).click();
   if (served.status() === 200) {
     const { rootHash } = (await served.json()) as { rootHash: string };

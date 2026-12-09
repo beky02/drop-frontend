@@ -316,18 +316,18 @@ test.describe("Winners on desktop, behaviour at 1440 (F100 AC3, AC4)", () => {
     await expect(page.getByRole("button", { name: copy.winners.desk.more })).toHaveCount(0);
   });
 
-  test("AC4: a card opens its drop's result page", async ({ page }) => {
+  test("AC4: a card opens its drop's Winner page (F103)", async ({ page }) => {
     await open(page, "en", { rows: BOARD });
     await landed(page, "en", false, 6);
     const first = page.locator("[data-winner-card]").first();
-    await expect(first).toHaveAttribute("href", "/drop/result/?code=DR-10000");
+    await expect(first).toHaveAttribute("href", "/winner/?code=DR-10000");
     // Hover lifts the card (the board's `dk-lift`), under no reduced motion.
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const before = await box(first);
     await first.hover();
     await expect.poll(async () => Math.round((await box(first)).y)).toBe(Math.round(before.y) - 2);
     await first.click();
-    await expect(page).toHaveURL(/\/drop\/result\/\?code=DR-10000$/);
+    await expect(page).toHaveURL(/\/winner\/\?code=DR-10000$/);
   });
 });
 

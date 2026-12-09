@@ -191,7 +191,7 @@ for (const locale of LOCALES) {
         .getByRole("link", { name: copy.fairness.open });
       await expect(links).toHaveCount(3);
       for (const href of await links.evaluateAll((all) => all.map((a) => a.getAttribute("href"))))
-        expect(href).toMatch(/^\/drop\/bids\/\?code=DR-[A-Z0-9-]+$/);
+        expect(href).toMatch(/^\/winner\/\?code=DR-[A-Z0-9-]+$/); // F103: the Winner page
       const href = (await links.first().getAttribute("href"))!;
       await links.first().click();
       await expect(page).toHaveURL(new RegExp(`${href.replace(/[?]/g, "\\?")}$`));
