@@ -36,7 +36,9 @@ Decisions I make (the PM may overrule at merge; none is a money rule):
   the desktop skeleton by CSS (`hidden lg:block`). The phone page's markup is otherwise untouched (renamed
   `WinnersPhone`, internal).
 - **D2 Reads.** The desktop page reads `winnersPagesQuery(api, "")`: the phone's no-search key, so both layouts share
-  the cache and its 10 min lifetime. No new read, no new key, no invalidation.
+  the cache and its 10 min lifetime. No new read, no new key, no invalidation. (Review Q1: `WinnersScreen` observes it
+  above the layout switch and hands it to the desktop page, as All drops' `Layouts` does; owned by a layout, the read
+  sent while the exported phone page hydrated was cancelled when it unmounted and sent again by the desktop page.)
 - **D3 Header.** Text block up to 620 px (title 40/48, 60 px line in Amharic as F94's title; line 17/26, text-2, 10 px
   under it) and a right-hand slot, empty today: F100b puts the 3 number cards there (shown from 10 winners). Cards start 28 px under the header (the board's header→chips gap; F100b puts the
   chips there and the cards 20 px under them).
@@ -114,6 +116,10 @@ sets up its own data. README drift (F98/F99/F100 lines in Next up) is the PM's, 
   sign in) and goes; a desktop case for Winners, signed in and a guest.
 - `packages/i18n/src/messages/winners/{en,am}.json`: `desk.*` (D8).
 - `e2e/desktop-winners.spec.ts`: the screens, states and behaviour.
+- `e2e/desktop-drops.spec.ts` (inside owns): F94's AC7 used `/winners` as its page without the desktop chrome; Winners is
+  a desktop page now, so it opens Me (screen `desk-me-1440`; review S3).
+- `e2e/desktop-loading.spec.ts` (inside owns): Winners' settling and chunk moments, and no jump from the first paint
+  through the chunk's loading to the cards (review Q2).
 - `docs/tasks/F100/{plan,report}.md`, spec status.
 
 ## Acceptance criteria → tests
