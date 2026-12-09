@@ -1,7 +1,7 @@
 ---
 id: F102
 title: "Desktop code off the phone's first load: the top bar, footer and desktop layouts load only at 1024 px and wider (room under the 300 kB gate)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F100] # main 8ab9eeac: /drops 298.68, / 298.43 of 300 kB
 frames: [] # no visual change
