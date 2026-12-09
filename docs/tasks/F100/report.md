@@ -12,17 +12,32 @@
 - **Deliberately not done:** stats and chips (F100b); "Delivery booked" (the contract's `deliveryStatus` is only `DELIVERED` or null, request 022 B); search on desktop (the board has none); a slow-network line (the phone's names drops: owner ask).
 - **Risk:** the page's CSS (~1.2 kB gz) has been merged by Turbopack into the skeleton CSS every route loads (see Gaps). Every route is still under 300 kB.
 
-## Automated gate (lean, before review)
+## Automated gate
+Before review (the lean gate then in force): `pnpm check` PASS (2,736 miniapp unit + 431 scripts, golden, i18n, contract types, Prettier, static export), `pnpm build` PASS, `pnpm size` PASS, area e2e PASS.
+
+Final, after the review fixes and `git merge main` (72bd92e4), by the task gate the owner set on 9 Dec 2026 (small tests per task; the PM runs one full `pnpm verify` and the smoke on main before a push):
 | Check | Result | Command |
 |---|---|---|
-| typecheck, lint, unit (2,736 miniapp + 431 scripts), golden, i18n, contract types, Prettier, static export | PASS | `pnpm check` |
+| lint + typecheck on changed files | PASS (0 errors; 10 warnings, all in files outside the diff) | `pnpm check-changed` |
+| the touched Vitest files | PASS, 87/87 (4 files) | `npx vitest run src/features/winners src/shell/desktop-pages.test.ts src/shell/app-shell.test.tsx` |
+| mock build | PASS | `pnpm build:mock` |
+| area e2e + every spec the diff touches | PASS, 156/156: `desktop-winners` 27, `desktop-loading` (with Winners' cases), `desktop-drops`, `winners` | `npx playwright test e2e/desktop-winners.spec.ts e2e/desktop-loading.spec.ts e2e/desktop-drops.spec.ts e2e/winners.spec.ts --project=static` |
 | live build | PASS | `pnpm build` |
-| size-limit | PASS (all < 300 kB) | `pnpm size` |
-| area e2e | PASS: `desktop-winners` 29/29, `winners`, `desktop-drops` AC7 | `pnpm build:mock` + `npx playwright test --project=static …` |
+| size-limit | PASS, every route < 300 kB | `pnpm size` |
 
-Size-limit (kB gzipped, F99's main figures in brackets where they were recorded): `/` 298.36 (297.13) · `/drops` 298.6 (297.42) · `/drop` 296.92 (295.73) · `/drop/live` 294.39 · `/drop/wait` 293.1 · `/me` 291.91 · `/drop/result` 290.44 · `/practice/live` 288.72 · `/drop/joined` 288.32 · `/drop/bids` 287.13 · `/me/drops` 286.91 · `/winners` 284.56 · `/legal/terms` 284.51 · `/claim` 283.39 · `/help` 282.03 · `/claim/status` 282.29 · `/legal/privacy` 281.78 · `/how-it-works` 279.7 · `/me/notifications` 280.62 · `/claim/called` 280.55 · `/me/transactions` 280.28 · `/me/wallet` 279.52 · `/me/limits` 279.22 · `/practice` 278.16 · `/practice/quiz` 278.14 · `/practice/done` 277.84 · `/fairness` 276.22 · `/story` 276.09 · `/welcome` 275.36 · `/drop/joining` 272.44 · `/login/code` 269.77 · `/login` 269.75 · `/signup` 269.75.
+Size-limit, final (kB gzipped; F99's main figures in brackets where recorded): `/drops` 298.68 (297.42) · `/` 298.43 (297.13) · `/drop` 296.99 (295.73) · `/drop/live` 294.47 · `/drop/wait` 293.17 · `/me` 291.98 · `/drop/result` 290.52 · `/practice/live` 288.8 · `/drop/joined` 288.4 · `/drop/bids` 287.2 · `/me/drops` 286.99 · `/winners` 284.65 · `/legal/terms` 284.59 · `/claim` 283.47 · `/claim/status` 282.36 · `/help` 282.11 · `/legal/privacy` 281.86 · `/me/notifications` 280.7 · `/claim/called` 280.63 · `/me/transactions` 280.36 · `/how-it-works` 279.78 · `/me/wallet` 279.6 · `/me/limits` 279.3 · `/practice` 278.24 · `/practice/quiz` 278.22 · `/practice/done` 277.91 · `/fairness` 276.29 · `/story` 276.17 · `/welcome` 275.44 · `/drop/joining` 272.52 · `/login/code` 269.84 · `/signup` 269.83 · `/login` 269.82. Every route grew about 1.3 kB against F99 (see Gaps).
 
-The final `pnpm verify` summary goes below after the review fixes.
+## Acceptance criteria
+| AC | Status | Evidence |
+|---|---|---|
+| 1 Boards at 1440/1280/1024, guest + signed in, en + am, no stats or chips; `checkScreen()`; no Amharic clipping at 1024 | MET | e2e `desk-winners-{signed,guest}-{1440,1280,1024}-{en,am}` (12/12 PASS): the content box, three across 24 px apart, 170 px stages, row hairlines aligned, no `aria-pressed`, Winners current, one read, no overflow, no clipped box, `checkScreen` full page; design-match PASS |
+| 2 The mask only when sent, otherwise "Verified · number hidden" (unit) | MET | unit "AC2: the phone mask only when the API sends it…" PASS, mutation-proven; security-reviewer PASS |
+| 3 Show more by cursor, gone on the last (e2e) | MET | e2e "AC3: Show more winners loads the next page by its cursor…" PASS (`cursor=20`, 25 cards, button gone); unit "AC3…" PASS, mutation-proven |
+| 4 A card opens that drop's result page | MET | unit "AC4…" (hrefs `/drop/result/?code=…`) PASS, mutation-proven; e2e "AC4…" (href, hover lift, the click lands) PASS |
+| 5 Loading, empty, error at 1440; desktop-shaped first paint | MET | e2e `desk-winners-{loading,empty,error,offline,more}-1440-{en,am}` PASS; JS-off first paint PASS; `desktop-loading.spec.ts` Winners settling, chunk and no-jump cases at 1440 and 1024 PASS; unit loading/empty/error/offline tests PASS |
+| 6 768 and 360 unchanged | MET | e2e `desk-winners-768-{en,am}` PASS (hero, BottomNav, `lg:hidden`, 480 column centred); `e2e/winners.spec.ts` (360) PASS unchanged; unit "narrower than 1024…" PASS |
+| 7 Every route < 300 kB | MET | `pnpm size`: largest `/drops` 298.68 |
+| 8 `pnpm verify` green | MET by the task gate | the owner's 9 Dec process replaces the per-task full verify with the task gate above (all PASS); the PM runs one full `pnpm verify` and the smoke on main before a push |
 
 ## Tests proven
 Each mutation was applied by `scratchpad/mutate.py`, the test run with `-t`, then the source restored.

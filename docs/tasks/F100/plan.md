@@ -132,7 +132,7 @@ sets up its own data. README drift (F98/F99/F100 lines in Next up) is the PM's, 
 | 5 | e2e `desk-winners-{loading,empty,error,offline}-1440-*`, "first paint (JS off)" | the states at 1440; with JS off the desktop skeleton, no BottomNav, no 480 column |
 | 6 | e2e `desk-winners-768-*` + `e2e/winners.spec.ts` (360, unchanged) | 768: the 480 column with the BottomNav and the phone hero; 360 screens as before |
 | 7 | `pnpm size` | every route < 300 kB |
-| 8 | `pnpm verify` | green |
+| 8 | `pnpm verify` | green (since the owner's 9 Dec process: the task gate; one full verify on main before a push) |
 
 ## Risks
 - **Money:** display only; both amounts are the API's santim through `formatEtb()`. money-reviewer on the diff.
