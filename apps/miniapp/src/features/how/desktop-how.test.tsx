@@ -1,6 +1,6 @@
-// F99: How it works on desktop (AC2, AC3, AC4). Every number is `/config` `defaultDrop`'s: another ladder gives another
-// chart and another text version; the telebirr line follows `flags.topup`; the board's lines give way to the phone's
-// approved ones when the terms can't say them (plan D4); the side menu marks this page and links the other two.
+// How it works on desktop (F99's layout, F101's new mix; AC2 on desktop): the side menu and the article's title over the
+// phone's content in the desktop sizes. Every number is `/config` `defaultDrop`'s: another ladder gives another chart,
+// another box and another text version; no answer, no numbers.
 import { setupMockServer } from "@drop/api/mocks/node";
 import type { Locale } from "@drop/i18n";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -32,162 +32,90 @@ beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
-const ETB = (birr: number) => birr * 100;
-
 async function open(locale: Locale = "en", practiceReady = true) {
   const app = await openScreen(
     (deps) => <DesktopHow api={deps.api} practiceReady={practiceReady} />,
     { mocked: true, locale, copy: PAGE_MESSAGES.howItWorks },
   );
-  // The terms are in: the chart is drawn.
-  await screen.findByRole("heading", { level: 2, name: /cost you|ሊያስወጣዎት/ });
+  // The terms are in: the cost panel is drawn.
+  await screen.findByRole("heading", { level: 2 });
   return app;
 }
 
 const step = (n: number) => document.querySelector<HTMLElement>(`[data-step="${n}"]`)!;
 const bars = () => [...document.querySelectorAll<HTMLElement>("[data-chart] [data-bar]")];
 const values = () => bars().map((bar) => bar.querySelector("b")!.textContent);
-const labels = () => bars().map((bar) => bar.querySelector("span")!.textContent);
 const heights = () => bars().map((bar) => Number(bar.querySelector("svg")!.dataset.height));
+const numbers = () =>
+  [...document.querySelectorAll("[data-numbers] dd")].map((amount) => amount.textContent);
 const textVersion = () =>
   [...document.querySelectorAll("[data-chart-text] li")].map((li) => li.textContent);
 
-describe("How it works on desktop (F99)", () => {
-  it("the default drop's numbers: the steps, 11 bars with the running totals, the last one the most a drop costs", async () => {
+describe("How it works on desktop, the new mix (F101)", () => {
+  it("the board's article: the title and intro, the 4 steps, the cost panel in the desktop sizes", async () => {
     await open();
-    expect(screen.getByRole("heading", { level: 1, name: "How DROP works" })).toBeInTheDocument();
-    expect(step(1)).toHaveTextContent("Join for ETB 10");
-    expect(step(2)).toHaveTextContent(
-      "Each bid costs a little more than the last: ETB 2, then 3, 5, 8… Up to 10 bids per drop.",
-    );
-    // The HOT phase's reset and the last phase's (Last call, 0:10 on today's five), by kind.
-    expect(step(3)).toHaveTextContent(
-      "The clock goes back to 1:00 when it's hot, and to 0:10 in the final phase.",
-    );
-    // The phone's approved line, not the board's free delivery (plan D4).
-    expect(step(4)).toHaveTextContent("Last bid wins");
-    expect(step(4)).toHaveTextContent("Our team calls you to deliver it.");
-    expect(values()).toEqual([
-      "ETB 10",
-      "12",
-      "15",
-      "20",
-      "28",
-      "38",
-      "53",
-      "73",
-      "98",
-      "128",
-      "168",
-    ]);
-    expect(labels()).toEqual([
-      "Entry",
-      "+2",
-      "+3",
-      "+5",
-      "+8",
-      "+10",
-      "+15",
-      "+20",
-      "+25",
-      "+30",
-      "+40",
-    ]);
-    // In proportion to the last total (168 = 150 px), the shortest still drawn.
-    expect(heights()).toEqual([9, 11, 13, 18, 25, 34, 47, 65, 88, 114, 150]);
-    expect(bars().at(-1)!.querySelector("rect")).toHaveAttribute("data-last", "true");
-    // The last bar is every bid together, the same as the server's most a drop can cost.
-    const { entryFeeSantim, ladderSantim, maxSpendSantim } = mock.db.config.defaultDrop;
-    expect(entryFeeSantim + ladderSantim.reduce((a, b) => a + b, 0)).toBe(maxSpendSantim);
-    expect(screen.getByText(/Entry ETB 10, then each bid adds a little/)).toHaveTextContent(
-      "Entry ETB 10, then each bid adds a little. Even after all 10 bids you stop at ETB 168.",
-    );
+    expect(screen.getByRole("heading", { level: 1, name: "How it works" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "A drop is a live countdown for a real prize. Every bid puts the clock back. When it reaches zero, the last person who bid wins.",
+      ),
+    ).toBeInTheDocument();
+    expect(document.querySelector("[data-how]")).toHaveAttribute("data-how", "desk");
+    expect(step(1)).toHaveTextContent("(for example ETB 10 for a phone)");
+    expect(step(2).querySelectorAll("[data-chips] li")).toHaveLength(10);
+    expect(step(3).querySelectorAll("[data-phases] li")).toHaveLength(5);
+    expect(step(4)).toHaveTextContent("Last bid takes it home");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "What a drop can cost you" }),
+    ).toBeVisible();
+    expect(values()).toEqual(["10", "12", "15", "20", "28", "38", "53", "73", "98", "128", "168"]);
+    // In proportion to the most, 120 px on desktop; the entry at least 7 px.
+    expect(heights()).toEqual([7, 9, 11, 14, 20, 27, 38, 52, 70, 91, 120]);
+    expect(numbers()).toEqual(["ETB 10", "ETB 158", "ETB 168"]);
+    // The chart is drawn, not read: its text version says each bar.
     expect(textVersion()[0]).toBe("Entry: ETB 10");
-    expect(textVersion()[1]).toBe("Bid 1: ETB 2. Spent so far: ETB 12.");
     expect(textVersion().at(-1)).toBe("Bid 10: ETB 40. Spent so far: ETB 168.");
-    expect(document.querySelector("[data-chart]")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByRole("link", { name: "Start a free practice" })).toHaveAttribute(
+    expect(screen.getByText("Try it free first")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try a practice drop" })).toHaveAttribute(
       "href",
       "/practice/",
     );
+    // Phone only: the next page's link (the side menu does that here).
+    const article = document.querySelector("article")!;
+    expect(
+      within(article)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Try a practice drop"]);
   });
 
-  it("another ladder: the chart, its line and its text version follow (AC2)", async () => {
+  it("another ladder: the chart, the box and the text version follow (AC2)", async () => {
     mock.db.config.defaultDrop = {
       ...mock.db.config.defaultDrop,
-      entryFeeSantim: ETB(5),
-      ladderSantim: [ETB(1), ETB(2), ETB(4)],
-      maxSpendSantim: ETB(12),
+      entryFeeSantim: 500,
+      ladderSantim: [500, 1_000],
+      maxSpendSantim: 2_000,
     };
     await open();
-    expect(step(1)).toHaveTextContent("Join for ETB 5");
-    expect(step(2)).toHaveTextContent("ETB 1, then 2, 4… Up to 3 bids per drop.");
-    expect(values()).toEqual(["ETB 5", "6", "8", "12"]);
-    expect(labels()).toEqual(["Entry", "+1", "+2", "+4"]);
-    expect(heights()).toEqual([63, 75, 100, 150]);
-    expect(screen.getByText(/Even after all/)).toHaveTextContent(
-      "Entry ETB 5, then each bid adds a little. Even after all 3 bids you stop at ETB 12.",
-    );
+    expect(values()).toEqual(["5", "10", "20"]);
+    expect(heights()).toEqual([30, 60, 120]);
+    expect(numbers()).toEqual(["ETB 5", "ETB 15", "ETB 20"]);
     expect(textVersion()).toEqual([
       "Entry: ETB 5",
-      "Bid 1: ETB 1. Spent so far: ETB 6.",
-      "Bid 2: ETB 2. Spent so far: ETB 8.",
-      "Bid 3: ETB 4. Spent so far: ETB 12.",
+      "Bid 1: ETB 5. Spent so far: ETB 10.",
+      "Bid 2: ETB 10. Spent so far: ETB 20.",
     ]);
+    expect(step(2)).toHaveTextContent("up to 2 bids.");
   });
 
-  it("phase 1: no telebirr top-up in step 1 while `flags.topup` is off; the board's line once it's on (AC3)", async () => {
-    mock.db.config.flags = { ...mock.db.config.flags, topup: false };
-    const off = await open();
-    expect(step(1)).toHaveTextContent(
-      "Join before a drop starts or while it is live. Watching needs a paid entry too, and the fee is non-refundable.",
-    );
-    expect(document.body).not.toHaveTextContent(/telebirr/i);
-    off.view.unmount();
-
-    mock.db.config.flags = { ...mock.db.config.flags, topup: true };
-    await open();
-    expect(step(1)).toHaveTextContent(
-      "Pay the entry before it starts or while it's live. Paid from your DROP wallet; you top up with telebirr.",
-    );
-  });
-
-  it("terms the board's lines can't say: the phone's approved lines with the chips and the phase row", async () => {
-    mock.db.config.defaultDrop = {
-      ...mock.db.config.defaultDrop,
-      ladderSantim: [ETB(3)],
-      maxSpendSantim: ETB(13),
-      phases: [
-        { fromS: 0, resetS: 300, kind: "WARMUP" },
-        { fromS: 2700, resetS: 30, kind: "FINAL" },
-      ],
-    };
-    await open();
-    expect(step(2)).toHaveTextContent(
-      "Each bid costs a little more than your last. Max 1 bids (ETB):",
-    );
-    expect(
-      within(step(2))
-        .getAllByRole("listitem")
-        .map((chip) => chip.textContent),
-    ).toEqual(["3"]);
-    expect(step(3)).toHaveTextContent(
-      "Each bid resets the clock. As the drop goes on, it resets to less time:",
-    );
-    const phases = step(3).querySelectorAll("[data-kind]");
-    expect([...phases].map((phase) => phase.textContent)).toEqual(["5:00", "0:30"]);
-    expect(phases[1]!.querySelector("[data-red]")).not.toBeNull();
-    expect(phases[0]!.querySelector("[data-red]")).toBeNull();
-  });
-
-  it("in Amharic: the board's words, the list with the Ethiopic comma", async () => {
+  it("in Amharic: the board's words", async () => {
     await open("am");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("DROP እንዴት ይሰራል");
-    expect(step(2)).toHaveTextContent("ETB 2፣ ከዚያ 3፣ 5፣ 8… በአንድ ጨረታ እስከ 10 ቢዶች።");
-    expect(textVersion().at(-1)).toBe("ቢድ 10፦ ETB 40። እስካሁን ያወጡት፦ ETB 168።");
+    expect(screen.getByRole("heading", { level: 1, name: "እንዴት ይሰራል" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "አንድ ጨረታ የሚያስወጣዎት" })).toBeVisible();
+    expect(screen.getByText("ምሳሌ፦ የስልክ ጨረታ")).toBeInTheDocument();
   });
 
-  it("the side menu: this page current, the three pages linked (AC4)", async () => {
+  it("the side menu: this page current, the three pages linked", async () => {
     await open();
     const menu = screen.getByRole("navigation", { name: "Help pages" });
     const links = within(menu).getAllByRole("link");
@@ -198,14 +126,14 @@ describe("How it works on desktop (F99)", () => {
     ]);
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(links[1]).not.toHaveAttribute("aria-current");
-    expect(links[2]).not.toHaveAttribute("aria-current");
   });
 
   it("without `/practice` built, no practice card", async () => {
     await open("en", false);
-    expect(screen.queryByRole("link", { name: "Start a free practice" })).toBeNull();
+    expect(screen.queryByText("Try it free first")).toBeNull();
   });
-  describe("no terms (review Q3)", () => {
+
+  describe("no terms", () => {
     const openFailing = (options: Parameters<typeof openScreen>[1] = {}) =>
       openScreen((deps) => <DesktopHow api={deps.api} practiceReady />, {
         mocked: true,
@@ -221,7 +149,7 @@ describe("How it works on desktop (F99)", () => {
       expect(document.querySelector("[data-chart]")).toBeNull();
       expect(document.body).not.toHaveTextContent(/ETB/);
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-      await screen.findByRole("heading", { level: 2, name: /cost you/ });
+      await screen.findByRole("heading", { level: 2 });
       expect(bars()).toHaveLength(11);
     });
 
@@ -231,7 +159,6 @@ describe("How it works on desktop (F99)", () => {
       });
       expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "You're offline" })).toBeNull();
-      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
       expect(document.querySelector("[data-chart]")).toBeNull();
       expect(document.body).not.toHaveTextContent(/ETB/);
     });

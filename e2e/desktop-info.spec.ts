@@ -9,9 +9,10 @@ import { holdRequests } from "./welcome";
 // F99: the three help pages on desktop (the owner's boards "Desktop · How it works", "Desktop · Fairness" and
 // "Desktop · Help & support", guest and signed in) at 1440, 1280 and 1024 px in en and am, each ending in checkScreen()
 // at its width (AC1): the side menu beside the article under the top bar; How it works' loading state; the menu sticky on
-// scroll and moving between the pages (AC4); the FAQ by keyboard (AC4); the bid log link to the latest result (AC5);
-// hover and the pointer (plan D8); the phone pages in the 480 px column at 768 (AC6). The mock build's data: phase 1
-// (top-up and safer play off), the t.me support link, /winners' rows.
+// scroll and moving between the pages (AC4); the FAQ by keyboard (AC4); hover and the pointer (plan D8); the phone pages
+// in the 480 px column at 768 (AC6). F101: How it works and Fairness are the owner's new mix (the article up to 880 px;
+// Fairness's 3 latest results, each with its bid log, F101 AC4). The mock build's data: phase 1 (top-up and safer play
+// off: no Limits rule), the t.me support link, the results page's rows.
 
 type Screen = { width: number; height: number };
 const WIDE: Screen = { width: 1440, height: 900 };
@@ -51,8 +52,8 @@ async function reach(page: Page, locale: Locale, info: Info, guest: boolean) {
   if (info === "how") {
     await expect(page.locator("[data-chart] [data-bar]")).toHaveCount(11);
   } else if (info === "fair") {
-    await expect(page.locator("[data-rule]")).toHaveCount(5);
-    await expect(page.getByRole("link", { name: copy.fairness.desk.logCta })).toBeVisible();
+    await expect(page.locator("[data-recent-row]")).toHaveCount(3);
+    await expect(page.locator("[data-rule]")).toHaveCount(2);
   } else {
     await expect(page.locator("[data-faq] li")).toHaveCount(7);
     await expect(page.locator("[data-telegram]")).toBeVisible();
@@ -75,7 +76,7 @@ for (const locale of LOCALES) {
         for (const state of ["signed", "guest"] as const) {
           test(`desk-${info}-${state}-${screen.width}-${locale}`, async ({ page }, testInfo) => {
             await reach(page, locale, info, state === "guest");
-            // The content box: 1,200 px from 1280, 48 px each side below; the 280 px menu, 48 px, the article (≤ 820).
+            // The content box: 1,200 px from 1280, 48 px each side below; the 280 px menu, 48 px, the article (≤ 880).
             const wrap = await box(page, `[data-desktop-info="${info}"] > div`);
             expect(Math.round(wrap.width)).toBe(screen.width >= 1280 ? 1200 : screen.width - 96);
             expect(Math.round(wrap.x)).toBe(Math.round((screen.width - wrap.width) / 2));
@@ -83,7 +84,7 @@ for (const locale of LOCALES) {
             expect(Math.round(menu.width)).toBe(280);
             const article = await box(page, `[data-desktop-info="${info}"] article`);
             expect(Math.round(article.x)).toBe(Math.round(menu.x + 280 + 48));
-            expect(article.width).toBeLessThanOrEqual(820);
+            expect(article.width).toBeLessThanOrEqual(880);
             // Under the top bar; the footer 72 px after the article's last block (the board's margin; review D2).
             const bar = await box(page, "header[data-desktop-bar]");
             expect(menu.y).toBeGreaterThanOrEqual(bar.y + bar.height);
@@ -181,16 +182,22 @@ for (const locale of LOCALES) {
       await checkScreen(page, testInfo, { name: "desk-help-keyboard-1440", locale, screen: WIDE });
     });
 
-    test(`AC5: See a real bid log opens the latest result (${locale})`, async ({ page }) => {
+    test(`F101 AC4: each of the 3 latest results opens its bid log (${locale})`, async ({
+      page,
+    }) => {
       await reach(page, locale, "fair", true);
-      const link = page.getByRole("link", { name: copy.fairness.desk.logCta });
-      const href = (await link.getAttribute("href"))!;
-      expect(href).toMatch(/^\/drop\/result\/\?code=DR-[A-Z0-9-]+$/);
-      await link.click();
+      const links = page
+        .locator("[data-recent-row]")
+        .getByRole("link", { name: copy.fairness.open });
+      await expect(links).toHaveCount(3);
+      for (const href of await links.evaluateAll((all) => all.map((a) => a.getAttribute("href"))))
+        expect(href).toMatch(/^\/drop\/bids\/\?code=DR-[A-Z0-9-]+$/);
+      const href = (await links.first().getAttribute("href"))!;
+      await links.first().click();
       await expect(page).toHaveURL(new RegExp(`${href.replace(/[?]/g, "\\?")}$`));
     });
 
-    test(`plan D8: links underline on hover; everything clickable has the pointer (${locale})`, async ({
+    test(`plan D8: links underline on hover (the bid logs are underlined already: thicker); everything clickable has the pointer (${locale})`, async ({
       page,
     }) => {
       await reach(page, locale, "fair", false);
@@ -206,16 +213,19 @@ for (const locale of LOCALES) {
       expect(notPointer).toEqual([]);
       const underline = (selector: ReturnType<Page["locator"]>) =>
         selector.evaluate((el) => getComputedStyle(el).textDecorationLine);
+      const thickness = (selector: ReturnType<Page["locator"]>) =>
+        selector.evaluate((el) => getComputedStyle(el).textDecorationThickness);
       const menuLink = page
         .locator("[data-info-menu]")
         .getByRole("link", { name: copy.help.desk.menu.how });
-      const log = page.getByRole("link", { name: copy.fairness.desk.logCta });
+      const log = page.getByRole("link", { name: copy.fairness.open }).first();
       expect(await underline(menuLink)).toBe("none");
-      expect(await underline(log)).toBe("none");
+      expect(await underline(log)).toBe("underline");
+      expect(await thickness(log)).not.toBe("2px");
       await menuLink.hover();
       await expect.poll(() => underline(menuLink)).toBe("underline");
       await log.hover();
-      await expect.poll(() => underline(log)).toBe("underline");
+      await expect.poll(() => thickness(log)).toBe("2px");
     });
   });
 
@@ -229,15 +239,13 @@ for (const locale of LOCALES) {
         await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
         await expect(page.locator("[data-desktop-info]")).toHaveCount(0);
         await expect(page.locator("header[data-desktop-bar]")).toHaveCount(0);
-        // The phone page as before: its own background (white on How it works, paper on the others), hidden only from
-        // 1024 px; each its own class in the built page (review S1: a missing space ran them together).
+        // The phone page: the paper background (How it works too since F101's new mix), hidden only from 1024 px; each
+        // its own class in the built page (review S1: a missing space ran them together).
         const root = page
           .getByRole("heading", { level: 1 })
           .first()
           .locator("xpath=ancestor::div[contains(@class, 'min-h-dvh')][1]");
-        await expect(root).toHaveClass(
-          new RegExp(`(^| )${info === "how" ? "bg-white" : "bg-paper"}( |$)`),
-        );
+        await expect(root).toHaveClass(/(^| )bg-paper( |$)/);
         await expect(root).toHaveClass(/(^| )lg:hidden( |$)/);
         expect(await root.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
           "rgba(0, 0, 0, 0)",

@@ -76,6 +76,10 @@
   --c-facebook: #1877f2;
   --c-telegram-soft: #eef7fd; /* the help card's fill */
   --c-telegram-ink: #3d5566; /* its second line */
+  /* ---------- How it works, the new mix (F101, the owner's 9 Dec boards) ---------- */
+  --c-amber: #f2b33d; /* the 5-step clock bar's HOT step */
+  --c-orange: #f27a1a; /* its FINAL step */
+  --c-indigo-ink: #3b3dbf; /* "Example: a phone drop": the tag's text on indigo-tint */
 
   /* ---------- Typography ---------- */
   /* Deviation: the self-hosted Inter, then the phone's Ethiopic font (ADR-F07); the handoff loads both from Google. */

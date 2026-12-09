@@ -21,6 +21,11 @@ const keys = {
    * seconds), so the key is public (`false`); "joined" comes from the user's own `GET /me/drops` (F64).
    */
   drops: (tab: DropsTab) => ["drops", tab, false] as const,
+  /**
+   * The latest finished drops, the results tab's first page alone (F101: Fairness's "Every bid is on record"), read
+   * without a token (B31's shared answer), so the key is public.
+   */
+  recentResults: ["drops", "recent", false] as const,
   /** One drop's detail, with or without a session: what a join of that drop invalidates. */
   dropAll: (id: string) => ["drop", id] as const,
   /** `GET /drops/{dropId}`, read without a token for everyone (B31's shared answer); "joined" from the drop's `/me`. */
@@ -152,6 +157,28 @@ export function dropsQuery(api: ApiClient, tab: DropsTab) {
       const all: DropsPage = { items, nextCursor: unread };
       return all;
     },
+  });
+}
+
+/**
+ * The latest finished drops (F101, Fairness's "Every bid is on record"): the first page of `GET /drops?status=results`
+ * only (newest first: the contract's every final status, CANCELLED included), never the next ones; `dropsQuery` would
+ * read up to {@link MAX_DROP_PAGES} pages of a list that grows with every drop held. Without a token (`asSpectator`,
+ * B31's shared answer), fresh for {@link DROPS_STALE_MS}.
+ */
+export function recentResultsQuery(api: ApiClient) {
+  return queryOptions({
+    queryKey: keys.recentResults,
+    staleTime: DROPS_STALE_MS,
+    // The page as served, like every other entry under `["drops"]` (their readers walk `.items`; review Q1).
+    queryFn: ({ signal }): Promise<DropsPage> =>
+      unwrap(
+        api.GET("/drops", {
+          params: { query: { status: "results" } },
+          middleware: [asSpectator],
+          signal,
+        }),
+      ),
   });
 }
 

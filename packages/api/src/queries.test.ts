@@ -344,6 +344,8 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
       [queryKeys.drops("live"), false],
       [queryKeys.drops("results"), false],
     ],
+    // F101: the results tab's first page (Fairness), public as the lists are.
+    recentResults: [[queryKeys.recentResults, false]],
     drop: [[queryKeys.drop(id), false]],
     byCode: [[queryKeys.byCode("DR-7K2Q9"), false]],
     dropMe: [[queryKeys.dropMe(id), true]],

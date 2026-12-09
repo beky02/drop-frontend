@@ -1,6 +1,7 @@
 // The drops area's queries, one sample row each (F22b): test-kit.ts makes the abort and path tests from them.
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../client";
+import type { Schemas } from "../index";
 import { toProblem } from "../problem";
 import { dropCode } from "../mocks/areas/drops/fixtures";
 import { FIXTURE_IDS } from "../mocks/fixtures";
@@ -12,6 +13,7 @@ import { describeQueries } from "./test-kit";
 
 describeQueries("drops", drops, {
   dropsQuery: (api) => drops.dropsQuery(api, "live"),
+  recentResultsQuery: (api) => drops.recentResultsQuery(api),
   dropQuery: (api) => drops.dropQuery(api, FIXTURE_IDS.lgTv),
   resultQuery: (api) => drops.resultQuery(api, FIXTURE_IDS.lost, true),
   dropByCodeQuery: (api) => drops.dropByCodeQuery(api, dropCode(FIXTURE_IDS.galaxy)),
@@ -173,6 +175,59 @@ describe("dropsQuery reads every page (F25b; contract: pages of 20, the cursor w
     await run(drops.dropsQuery(api, "upcoming"));
     expect(seen).toHaveLength(2);
     expect(authorization).toEqual([null, null]);
+  });
+});
+
+describe("recentResultsQuery: the results tab's first page alone (F101)", () => {
+  // A results-tab item: `DropSummary`'s own keys (review C3), what `GET /drops` serves.
+  const detail = createMockApi().db.drops[FIXTURE_IDS.galaxy]!;
+  const SAMPLE: Schemas["DropSummary"] = {
+    id: detail.id,
+    code: detail.code,
+    status: "AWARDED",
+    startAt: detail.startAt,
+    postponedFromStartAt: null,
+    registrationOpensAt: detail.registrationOpensAt,
+    joinOpen: false,
+    deadlineAt: detail.deadlineAt ?? null,
+    product: {
+      name: detail.product.name,
+      image: detail.product.image,
+      category: detail.product.category,
+      kind: detail.product.kind,
+      items: [],
+      referencePriceSantim: detail.product.referencePriceSantim,
+    },
+    entryFeeSantim: detail.entryFeeSantim,
+    registeredCount: detail.registeredCount,
+    maxSpendSantim: detail.maxSpendSantim,
+    winnerHandle: "Selam_42",
+  };
+
+  it("one request, `status=results` and no cursor, without the token; the next page is never read", async () => {
+    const seen: string[] = [];
+    const authorization: (string | null)[] = [];
+    const fetch = vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      seen.push(url.search);
+      authorization.push(request.headers.get("Authorization"));
+      return Response.json({
+        items: ["a", "b"].map((id) => ({ ...SAMPLE, id })),
+        nextCursor: "results:20",
+      });
+    });
+    const api = createApiClient({
+      baseUrl: "https://api.drop.test/v1",
+      getToken: () => "t",
+      fetch,
+    });
+    const options = drops.recentResultsQuery(api);
+    const page = await options.queryFn!({ signal: new AbortController().signal } as never);
+    expect(page.items.map((item) => item.id)).toEqual(["a", "b"]);
+    expect(page.nextCursor).toBe("results:20");
+    expect(seen).toEqual(["?status=results"]);
+    expect(authorization).toEqual([null]);
+    expect(options.queryKey).toEqual(["drops", "recent", false]);
   });
 });
 

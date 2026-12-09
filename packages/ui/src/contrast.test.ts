@@ -101,6 +101,10 @@ const NOT_TEXT = [
   "telegram",
   "whatsapp",
   "facebook",
+  // F101: the clock bar's steps (shapes beside their times), and the example tag's text in its own test below.
+  "amber",
+  "orange",
+  "indigo-ink",
   ...[1, 2, 3, 4].flatMap((n) => [`avatar-${n}`, `avatar-${n}-fg`]),
 ];
 
@@ -168,6 +172,10 @@ describe("contrast (WCAG AA)", () => {
     expect(ratio("mint-ink", "mint")).toBeGreaterThanOrEqual(AA); // 4.57, at rest (the press is a moment)
     for (const text of ["text", "telegram-ink"])
       expect(ratio(text, "telegram-soft"), text).toBeGreaterThanOrEqual(AA);
+  });
+
+  it("the example tag's text passes AA on its fill (F101): indigo-ink on indigo-tint", () => {
+    expect(ratio("indigo-ink", "indigo-tint")).toBeGreaterThanOrEqual(AA);
   });
 
   it("muted-strong carries meaning on white and paper: icons and placeholder text at 4.5:1", () => {

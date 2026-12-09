@@ -1,0 +1,604 @@
+/*
+ * How it works, the new mix (F101; the boards "Final · How it works (new mix)" at 360 px and "Desktop · How it works"
+ * at 1440 px). The phone's sizes first; `.desk` (the desktop chunk's body, from 1024 px) the board's desktop sizes. In
+ * a module, not Tailwind utilities, so the stylesheet every route loads gets none of it (the 300 kB gate). Colours,
+ * radii and shadows are tokens; weight 800 only for the desktop headline (design-spec §2.3).
+ */
+
+/* ——— The phone page: the intro, the body, "Fairness ›" ——— */
+
+.phoneMain {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 16px 24px;
+}
+.intro {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--c-text-2);
+}
+.next {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-link);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ——— The steps: one card with hairlines (phone), 2 × 2 cards (desktop) ——— */
+
+.steps {
+  padding: 4px 16px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.step {
+  display: flex;
+  gap: 12px;
+  padding: 16px 0;
+}
+.step + .step {
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+.stepNo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-pill);
+  background: var(--c-indigo);
+  color: var(--c-white);
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 700;
+}
+.stepText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.stepTitle {
+  display: block;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.stepBody {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-text-2);
+}
+
+/* The ladder's fees, 30 × 28 chips that wrap */
+.chips {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 5px;
+  border-radius: var(--r-sm);
+  background: var(--c-paper);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The phases' resets: one column each, the bar coloured by kind (plan D4) */
+.phases {
+  margin-top: 10px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.phase {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.phaseBar {
+  display: block;
+  height: 8px;
+  margin-bottom: 6px;
+  border-radius: var(--r-xs);
+  background: var(--c-line-strong);
+}
+.phaseBar[data-tone="amber"] {
+  background: var(--c-amber);
+}
+.phaseBar[data-tone="orange"] {
+  background: var(--c-orange);
+}
+.phaseBar[data-tone="red"] {
+  background: var(--c-red);
+}
+
+/* ——— The cost card: the tag, the line, the chart, the numbers box, the refund line ——— */
+
+.cost {
+  padding: 16px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.costHead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.costTitle {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  background: var(--c-indigo-tint);
+  color: var(--c-indigo-ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+.costSub {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-2);
+}
+
+/* 120 px: the value, 4 px, the bar (80 px at most), 4 px, the label. The entry's column takes its label's width (the
+   Amharic one is wider than a bar; plan D10), the others share the rest. */
+.bars {
+  margin-top: 14px;
+  height: 120px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.bar {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.barValue {
+  font-size: 9px;
+  line-height: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.barValue[data-tone="entry"] {
+  color: var(--c-text-3);
+}
+.barValue[data-tone="last"] {
+  color: var(--c-green-text);
+}
+.barShape {
+  display: block;
+  width: 100%;
+}
+.barRect {
+  fill: var(--c-line-strong);
+}
+.barRect[data-last] {
+  fill: var(--c-mint);
+}
+.barLabel {
+  font-size: 9px;
+  line-height: 11px;
+  font-weight: 600;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+.numbers {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: var(--r-card);
+  background: var(--c-paper);
+}
+.numRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-text-2);
+}
+.numRow + .numRow {
+  margin-top: 8px;
+}
+.numAmount {
+  flex: none;
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.numRow[data-strong] {
+  margin-top: 10px;
+  padding-top: 10px;
+  box-shadow: inset 0 1px 0 var(--c-line);
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+.numRow[data-strong] .numAmount {
+  color: var(--c-green-text);
+}
+
+.refund {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+.refundIcon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--c-green-text);
+}
+
+/* ——— "Try it free first" ——— */
+
+.practice {
+  padding: 16px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-mint-soft);
+  box-shadow: inset 0 0 0 1px var(--c-mint-soft-line);
+}
+.practiceText {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-2);
+}
+.practiceTitle {
+  display: block;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+.practiceButton {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: var(--r-card);
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1.5px var(--c-indigo);
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ——— Loading (the loaded page's shape) and a failed read ——— */
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.skeleton {
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.skeletonSteps {
+  height: 560px;
+}
+.skeletonCost {
+  height: 420px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ——— Desktop (the board at 1440 px; from 1024 px): the steps 2 × 2, the cost panel, the practice row ——— */
+
+.desk {
+  margin-top: 28px;
+  gap: 24px;
+}
+.desk .steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.desk .step,
+.desk .step + .step {
+  gap: 16px;
+  padding: 22px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.desk .stepNo {
+  width: 36px;
+  height: 36px;
+  font-size: 16px;
+}
+.desk .stepTitle {
+  font-size: 18px;
+  line-height: 24px;
+}
+.desk .stepBody {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 23px;
+}
+.desk .chips {
+  margin-top: 12px;
+  gap: 6px;
+}
+.desk .chip {
+  min-width: 38px;
+  height: 32px;
+  padding: 0 6px;
+  font-size: 14px;
+}
+.desk .phases {
+  margin-top: 14px;
+  gap: 6px;
+}
+.desk .phase {
+  font-size: 13px;
+}
+.desk .phaseBar {
+  margin-bottom: 7px;
+}
+
+.desk .cost {
+  padding: 26px 28px;
+}
+.desk .costHead {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.desk .costTitle {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.desk .tag {
+  min-height: 28px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+.desk .costSub {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 23px;
+}
+/* The chart and the 300 px box side by side from 1280 px; under it the box goes under the chart (plan D11). */
+.desk .costRow {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.desk .bars {
+  margin-top: 0;
+  height: 170px;
+  gap: 8px;
+}
+.desk .bar {
+  gap: 5px;
+}
+.desk .barValue {
+  font-size: 12px;
+  line-height: 15px;
+}
+.desk .barLabel {
+  font-size: 11px;
+  line-height: 14px;
+}
+.desk .numbers {
+  margin-top: 0;
+  padding: 18px 20px;
+  border-radius: var(--r-lg);
+  box-shadow: var(--ring-1);
+}
+.desk .numRow {
+  font-size: 15px;
+  line-height: 22px;
+}
+.desk .numRow + .numRow {
+  margin-top: 10px;
+}
+.desk .numRow[data-strong] {
+  margin-top: 12px;
+  padding-top: 12px;
+  font-size: 16px;
+  line-height: 22px;
+}
+@media (width >= 80rem) {
+  .desk .costRow {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 32px;
+  }
+  .desk .bars {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .desk .numbers {
+    flex: none;
+    width: 340px;
+    box-sizing: border-box;
+  }
+  /* The phone's Ethiopic font is wider than the board's: room for "ይህ ጨረታ ቢበዛ የሚያስወጣዎት" on one line. */
+  .desk .numbers:lang(am) {
+    width: 380px;
+  }
+}
+.desk .refund {
+  margin-top: 16px;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.desk .refundIcon {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.desk .practice {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 28px;
+}
+.desk .practiceText {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 23px;
+}
+.desk .practiceTitle {
+  font-size: 20px;
+  line-height: 26px;
+}
+.desk .practiceButton {
+  flex: none;
+  margin-top: 0;
+  height: 52px;
+  font-size: 16px;
+}
+.desk .skeletonSteps {
+  height: 430px;
+}
+.desk .skeletonCost {
+  height: 340px;
+}
+
+/* Hover (F99 D8): links underline, the button's line darkens; everything clickable has the pointer. */
+.next:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.practiceButton {
+  cursor: pointer;
+  transition: box-shadow var(--m-fast) var(--m-ease);
+}
+.practiceButton:hover {
+  box-shadow: inset 0 0 0 2px var(--c-indigo);
+}
+
+/* ——— Amharic: at least 13 px at line-height 1.5 (rule 8); the boards' sizes are the English ones ——— */
+
+.intro:lang(am),
+.costSub:lang(am),
+.practiceText:lang(am) {
+  line-height: 23px;
+}
+.stepTitle:lang(am),
+.costTitle:lang(am) {
+  line-height: 24px;
+}
+.tag:lang(am),
+.refund:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
+}
+/* Only the entry's label is a word (the others are digits, the board's size): 13 px, its column a little wider on the
+   phone and desktop so it stays inside its column; every label the same height so the bars still line up. */
+.barLabel:lang(am) {
+  line-height: 20px;
+}
+.bar[data-entry] .barLabel:lang(am) {
+  font-size: 13px;
+}
+.bars:lang(am) .bar[data-entry] {
+  flex-grow: 2;
+}
+.numRow:lang(am),
+.next:lang(am) {
+  line-height: 23px;
+}
+.practiceTitle:lang(am),
+.practiceButton:lang(am) {
+  line-height: 24px;
+}
+.desk .stepTitle:lang(am) {
+  line-height: 27px;
+}
+.desk .stepBody:lang(am),
+.desk .costSub:lang(am),
+.desk .practiceText:lang(am),
+.desk .numRow:lang(am) {
+  line-height: 24px;
+}
+.desk .costTitle:lang(am) {
+  line-height: 36px;
+  letter-spacing: 0;
+}
+.desk .refund:lang(am) {
+  font-size: 14px;
+  line-height: 21px;
+}
+.desk .bars:lang(am) .bar[data-entry] {
+  flex-grow: 1.3;
+}
+.desk .practiceTitle:lang(am) {
+  line-height: 30px;
+}

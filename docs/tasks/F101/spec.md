@@ -1,14 +1,14 @@
 ---
 id: F101
 title: "How it works and Fairness, the new mix (the owner, 9 Dec 2026), phone and desktop: prices as a product example, the 5-step clock, recent bid logs"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F100] # main 8ab9eeac; F99's desktop help pages
 frames: ["Final · How it works (new mix)", "Final · Fairness (new mix)", "Desktop · How it works (guest, signed in)", "Desktop · Fairness (guest, signed in)"]
 touches_money: true # the example figures, the cost chart and numbers box, the cap rule
 touches_live: false
 touches_ui: true
-touches_api: false # /config defaultDrop, GET /drops?status=results (recent drops), /public/hash/daily/{date}: all served
+touches_api: true # /config defaultDrop, GET /drops?status=results (recent drops, a new first-page query), /public/hash/daily/{date}: all served
 touches_security: false
 owns:
   - docs/tasks/F101/**
