@@ -24,10 +24,10 @@ Settled by a higher source (no question needed):
   next page by `nextCursor`" wins. 20 cards first, 20 more per click.
 - **C3 Empty-state copy.** The handover's "First winners coming soon" has no Amharic anywhere in the repo (the
   designer's desktop strings zip isn't here; the board doesn't draw the state). Amharic is never made up (memory "Copy
-  Amharic literally"), so the state uses the owner's approved V3 lines for the same moment, copied literally into
-  `winners.desk`: "Our first winners will show here" / "የመጀመሪያ አሸናፊዎቻችን እዚህ ይታያሉ" (home.noWinT) with "Every win is
-  public, with the full bid log." (home.noWinB) and "See all drops ›" (drops.seeAll) to `/drops/`. Owner ask in the
-  report: swap in the designer's line when the strings arrive.
+  Amharic literally"), so the state uses the phone's approved line, as the spec says ("the phone Winners keys where
+  they match"; the lead's scope): `winners.empty` "No winners yet. The first one will show here." with "See all drops ›"
+  (drops.seeAll's approved en and am, copied literally into `winners.desk.seeAll`) to `/drops/`. Owner ask in the report:
+  the designer's line in both languages if wanted.
 
 Decisions I make (the PM may overrule at merge; none is a money rule):
 - **D1 Mount.** `WinnersScreen` becomes the layout switch (the drops pattern, F94 D7 + F98 D2): desktop-wide → the lazy
@@ -57,9 +57,20 @@ Decisions I make (the PM may overrule at merge; none is a money rule):
 - **D7 Shell.** `/winners` appended to `DESKTOP_PAGES` as `"everyone"`. The top bar already links Winners with
   `aria-current` (F94). `app-shell.test.tsx` (outside owns) used Winners as its example of a non-desktop tab in four
   tests; those move to Me (`/me/`), the one tab left without desktop chrome. Same kind of edit as F99's one token there.
-- **D8 Copy.** New keys in `winners.desk` (en + am): `sub`, `more`, `logT`, `logB`, `logCta`, `emptyT`, `emptyB`,
-  `seeAll`. Reused: `common.navWinners` (the h1), `common.prizeWorth`, `winners.delivered`, `result.wonFor`, the kit's
+- **D8 Copy.** New keys in `winners.desk` (en + am): `sub`, `more`, `logT`, `logB`, `logCta`, `seeAll`. Reused:
+  `common.navWinners` (the h1), `common.prizeWorth`, `winners.delivered`, `winners.empty`, `result.wonFor`, the kit's
   `MaskedPhone` ("Verified · number hidden"), `common.errorTitle`, `states.*`. No stats or chip strings (F100b).
+- **D9 The spent chip.** The board's bare gold "ETB 38", with the approved "Won for" as its screen-reader name: F93's
+  desktop Home card already ships it that way, so no new copy about money. Avatar colours are the kit's hash of the
+  handle (the board paints its own; the kit Avatar is on every route).
+- **D10 No search on desktop** (no board; F99 also left it out). The phone keeps its search.
+
+## The lead's scope (9 Dec)
+READY TO PLAN yes; M (~1.75 h). Taken: BACKLOG F88 "Winners has no `<main>` landmark" (the phone page's outer box
+becomes `<main>`; the desktop page is a `<main>`). Partly: F98's "error and offline at desktop width" (Winners only;
+row not ticked). Left: F97 Q3, F94 L4, F98 Q5 (the shell's `SlowNote` is used, no new `use-slow` importer), F95 D9 (the
+footer gap: the shell's spacing as today), F95 D6. The lead's notes on `e2e/winners.ts` (outside owns): the desktop spec
+sets up its own data. README drift (F98/F99/F100 lines in Next up) is the PM's, noted in the report.
 
 ## Design
 - **Contract → API:** `GET /winners` (cursor, pages of 20, `nextCursor` null on the last) → `winnersPagesQuery(api, "")`
@@ -96,8 +107,9 @@ Decisions I make (the PM may overrule at merge; none is a money rule):
 - `features/winners/desktop/desktop.module.css`: the page's styles (chunk only).
 - `features/winners/desktop/desktop-winners.test.tsx`: unit tests (card, paging, states, the switch).
 - `shell/desktop-pages.ts` + `desktop-pages.test.ts`: `/winners` appended (D7).
-- `shell/app-shell.test.tsx` (outside owns, D7): Winners → Me in the four non-desktop examples; one desktop case for
-  Winners.
+- `shell/app-shell.test.tsx` (outside owns, D7): Winners → Me in three non-desktop examples; the fourth ("a guest on
+  another tab keeps the column") has no tab left to test (Home, Drops and Winners are desktop pages, Me sends a guest to
+  sign in) and goes; a desktop case for Winners, signed in and a guest.
 - `packages/i18n/src/messages/winners/{en,am}.json`: `desk.*` (D8).
 - `e2e/desktop-winners.spec.ts`: the screens, states and behaviour.
 - `docs/tasks/F100/{plan,report}.md`, spec status.

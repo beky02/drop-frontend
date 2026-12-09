@@ -1,0 +1,284 @@
+// F100: Winners on desktop. From 1024 px WinnersScreen shows the owner's board in its own chunk (the header, the cards
+// three across, Show more by cursor, the "Check any win" band); narrower, the phone page; a failed chunk brings the phone
+// page back. On the app's real wiring against the shared mock server (winners.test.tsx's harness): the sample's two
+// winners, newest first (D2 lost: Abel_77, LG 55" TV worth ETB 150,000, spent ETB 63; D1 won: Selam_42, Galaxy A17 worth
+// ETB 33,000, spent ETB 15). Every state on screen in e2e/desktop-winners.spec.ts.
+import { FIXTURE_IDS } from "@drop/api/mocks";
+import { setupMockServer } from "@drop/api/mocks/node";
+import { TAP_LATCH_MS } from "@drop/ui";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAGE_MESSAGES } from "../../../lib/page-messages";
+import { resetDesktopFailure } from "../../../shell/desktop-pages";
+import { DESKTOP_QUERY } from "../../../shell/use-desktop";
+import { holdRequests, openScreen } from "../../../test/screen";
+import { WinnersScreen } from "../winners-screen";
+// The desktop chunk, loaded up front so a wide test finds it ready.
+import "./desktop-winners";
+
+/** While `on`, the desktop chunk throws as it renders: a chunk that failed (F94 plan D19). */
+const boom = vi.hoisted(() => ({ on: false }));
+vi.mock("./desktop-winners", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./desktop-winners")>();
+  function DesktopWinners(props: Parameters<typeof real.DesktopWinners>[0]) {
+    if (boom.on) throw new Error("the desktop chunk failed");
+    return <real.DesktopWinners {...props} />;
+  }
+  return { ...real, DesktopWinners };
+});
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/winners/",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
+    const attributes: Record<string, unknown> = { ...rest };
+    delete attributes.prefetch;
+    return (
+      <a href={href} {...attributes}>
+        {children}
+      </a>
+    );
+  },
+}));
+
+const mock = setupMockServer();
+beforeAll(() => mock.listen());
+afterEach(() => mock.reset());
+afterAll(() => mock.close());
+
+const { lost: LOST, won: WON } = FIXTURE_IDS;
+let wide = true;
+const native = window.matchMedia;
+beforeEach(() => {
+  wide = true;
+  boom.on = false;
+  window.matchMedia = ((media: string) => ({
+    get matches() {
+      return media === DESKTOP_QUERY && wide;
+    },
+    media,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+});
+afterEach(() => {
+  window.matchMedia = native;
+  resetDesktopFailure();
+});
+
+const text = (node: Element | null | undefined) =>
+  node?.textContent?.replace(/\u00a0/g, " ") ?? null;
+const winnerReads = () => mock.log.filter((entry) => entry.op === "GET /winners");
+const pastLatch = () => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50));
+const cards = () => [...document.querySelectorAll("[data-winner-card]")];
+const cardOf = (handle: string) => cards().find((card) => card.textContent?.includes(handle))!;
+
+function open(options: Parameters<typeof openScreen>[1] = {}) {
+  return openScreen((deps) => <WinnersScreen api={deps.api} />, {
+    copy: PAGE_MESSAGES.winners,
+    ...options,
+  });
+}
+
+/** 25 winners: the sample's two and 23 copies of D2, a minute apart (pages of 20). */
+function manyWinners() {
+  const lost = mock.db.results[LOST]!;
+  for (let i = 0; i < 23; i += 1) {
+    const id = `d0000000-0000-4000-8000-${String(900000000000 + i)}`;
+    mock.db.drops[id] = { ...mock.db.drops[LOST]!, id };
+    mock.db.results[id] = {
+      ...lost,
+      dropId: id,
+      closedAt: new Date(Date.parse(lost.closedAt!) - (i + 1) * 60_000).toISOString(),
+    };
+  }
+}
+
+describe("Winners on desktop (F100)", () => {
+  it("from 1024 px: the board's page (the h1 and line, the cards, the band); no phone hero, no stats, no chips", async () => {
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    const page = document.querySelector("[data-desktop-winners]")!;
+    expect(within(page as HTMLElement).getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Winners",
+    );
+    expect(page).toHaveTextContent(
+      "Real people, real prizes. Every bid of every drop is public, so you can check any win.",
+    );
+    // Newest first: Abel_77's LG TV, then Selam_42's Galaxy.
+    expect(cards()[0]).toHaveTextContent("Abel_77");
+    expect(cards()[1]).toHaveTextContent("Selam_42");
+    expect(document.querySelector("[data-hero]")).toBeNull();
+    // No stats row and no category chips until request 028 (F100b): no buttons but the page's own, no number cards.
+    expect(screen.queryByRole("button", { pressed: true })).toBeNull();
+    expect(page).not.toHaveTextContent("prizes won");
+    // The band → the desktop Fairness page.
+    const band = page.querySelector("[data-check-band]") as HTMLElement;
+    expect(within(band).getByRole("heading", { level: 2 })).toHaveTextContent("Check any win");
+    expect(band).toHaveTextContent(
+      "Open a result and see every bid, second by second. DROP never bids.",
+    );
+    expect(within(band).getByRole("link", { name: "How fairness works" })).toHaveAttribute(
+      "href",
+      "/fairness/",
+    );
+    expect(winnerReads().every((entry) => !entry.authenticated && !entry.query.q)).toBe(true);
+  });
+
+  it("narrower than 1024 px: the phone page, no desktop page", async () => {
+    wide = false;
+    await open();
+    await waitFor(() => expect(document.querySelector("[data-hero]")).not.toBeNull());
+    expect(document.querySelector("[data-desktop-winners]")).toBeNull();
+    expect(cards()).toHaveLength(0);
+    // Hidden from 1024 px (CSS) only while the desktop chunk can take its place.
+    expect(screen.getByRole("main")).toHaveClass("lg:hidden");
+  });
+
+  it("a desktop chunk that fails: the phone page at every width, shown from 1024 px too", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    boom.on = true;
+    await open();
+    await waitFor(() => expect(document.querySelector("[data-hero]")).not.toBeNull());
+    expect(document.querySelector("[data-desktop-winners]")).toBeNull();
+    expect(screen.getByRole("main")).not.toHaveClass("lg:hidden");
+  });
+
+  it("AC2: the phone mask only when the API sends it, otherwise Verified · number hidden", async () => {
+    mock.db.results[LOST]!.winnerPhoneMask = "+251 9•• ••• •21";
+    // Selam_42 is the mock user, who keeps their number hidden (showMaskedPhone off).
+    mock.db.me.preferences.showMaskedPhone = false;
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(cardOf("Abel_77")).toHaveTextContent("+251 9•• ••• •21");
+    expect(cardOf("Abel_77")).not.toHaveTextContent("Verified · number hidden");
+    expect(cardOf("Selam_42")).toHaveTextContent("Verified · number hidden");
+    expect(cardOf("Selam_42").textContent).not.toMatch(/\+251/);
+  });
+
+  it("the money as written: Prize worth from the API, the spent chip from winnerSpentSantim with Won for read out", async () => {
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(text(cardOf("Abel_77").querySelector("[data-prize-worth]"))).toBe(
+      "Prize worth ETB 150,000",
+    );
+    expect(text(cardOf("Abel_77").querySelector("[data-spent]"))).toBe("Won for ETB 63");
+    expect(text(cardOf("Selam_42").querySelector("[data-prize-worth]"))).toBe(
+      "Prize worth ETB 33,000",
+    );
+    expect(text(cardOf("Selam_42").querySelector("[data-spent]"))).toBe("Won for ETB 15");
+  });
+
+  it("no worth line when the API has no reference price", async () => {
+    mock.db.drops[LOST]!.product.referencePriceSantim = null;
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(cardOf("Abel_77").querySelector("[data-prize-worth]")).toBeNull();
+    expect(cardOf("Selam_42").querySelector("[data-prize-worth]")).not.toBeNull();
+  });
+
+  it("the Delivered chip only on a delivered prize (FULFILLED); never a Delivery booked", async () => {
+    mock.db.results[LOST]!.status = "FULFILLED";
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(text(cardOf("Abel_77").querySelector("[data-delivered]"))).toBe("Delivered");
+    expect(cardOf("Selam_42").querySelector("[data-delivered]")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/booked/i);
+  });
+
+  it("AC4: a card opens its drop's result (today's page)", async () => {
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(cardOf("Abel_77")).toHaveAttribute(
+      "href",
+      `/drop/result/?code=${mock.db.drops[LOST]!.code}`,
+    );
+    expect(cardOf("Selam_42")).toHaveAttribute(
+      "href",
+      `/drop/result/?code=${mock.db.drops[WON]!.code}`,
+    );
+  });
+
+  it("AC3: Show more winners asks the next page by its cursor, then disappears on the last", async () => {
+    manyWinners();
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(20));
+    await pastLatch();
+    fireEvent.click(screen.getByRole("button", { name: "Show more winners" }));
+    await waitFor(() => expect(cards()).toHaveLength(25));
+    expect(winnerReads().at(-1)!.query.cursor).toBe("20");
+    expect(screen.queryByRole("button", { name: "Show more winners" })).toBeNull();
+  });
+
+  it("no Show more with one page", async () => {
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(screen.queryByRole("button", { name: "Show more winners" })).toBeNull();
+  });
+
+  it("Show more that fails says so, and stays to try again", async () => {
+    manyWinners();
+    await open({ prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }) });
+    await waitFor(() => expect(cards()).toHaveLength(20));
+    mock.use("winners:NETWORK", { once: true });
+    await pastLatch();
+    fireEvent.click(screen.getByRole("button", { name: "Show more winners" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("button", { name: "Show more winners" })).toBeInTheDocument();
+    expect(cards()).toHaveLength(20);
+  });
+
+  it("loading: the header and 6 card skeletons, the band not yet; the cards once the page lands", async () => {
+    const gate = holdRequests("/winners");
+    await open({ delay: gate.delay });
+    const page = await waitFor(() => {
+      const node = document.querySelector("[data-desktop-winners]");
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    expect(page.querySelectorAll("[data-card-skeleton]")).toHaveLength(6);
+    expect(page.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(within(page as HTMLElement).getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Winners",
+    );
+    expect(page.querySelector("[data-check-band]")).toBeNull();
+    gate.release();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(page.querySelectorAll("[data-card-skeleton]")).toHaveLength(0);
+    expect(page.querySelector("[data-check-band]")).not.toBeNull();
+  });
+
+  it("no winners yet: the phone's line and a way to All drops; the band stays", async () => {
+    for (const result of Object.values(mock.db.results)) result.winnerHandle = null;
+    await open();
+    expect(
+      await screen.findByText("No winners yet. The first one will show here."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See all drops" })).toHaveAttribute("href", "/drops/");
+    expect(cards()).toHaveLength(0);
+    expect(document.querySelector("[data-check-band]")).not.toBeNull();
+  });
+
+  it("an error: the app's G-state with Try again, which reads again", async () => {
+    mock.use("winners:INTERNAL");
+    await open({ prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }) });
+    expect(
+      await screen.findByRole("heading", { name: "Something went wrong" }),
+    ).toBeInTheDocument();
+    expect(cards()).toHaveLength(0);
+    mock.reset();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(cards()).toHaveLength(2));
+  });
+
+  it("offline with nothing loaded: the offline G-state", async () => {
+    mock.use("winners:NETWORK");
+    await open({ prepare: (client) => client.setDefaultOptions({ queries: { retryDelay: 0 } }) });
+    expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+    expect(document.querySelector("[data-desktop-winners]")).not.toBeNull();
+  });
+});

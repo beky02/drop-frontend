@@ -10,5 +10,13 @@
   "search": "Search by prize or code",
   "noResults": "No winners match \"{q}\".",
   "empty": "No winners yet. The first one will show here.",
-  "delivered": "Delivered"
+  "delivered": "Delivered",
+  "desk": {
+    "sub": "Real people, real prizes. Every bid of every drop is public, so you can check any win.",
+    "more": "Show more winners",
+    "logT": "Check any win",
+    "logB": "Open a result and see every bid, second by second. DROP never bids.",
+    "logCta": "How fairness works",
+    "seeAll": "See all drops"
+  }
 }
