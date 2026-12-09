@@ -18,7 +18,7 @@ import { Banner, Button, EmptyState, TrophyIcon } from "@drop/ui/kit";
 import { useId } from "react";
 import { GenericError } from "../../../components/generic-error";
 import { useOnline } from "../../../lib/use-online";
-import { WRAP } from "../../../shell/desktop/skeleton-parts";
+import { WRAP } from "../../../shell/desktop/skeleton-shapes";
 import { ShellLink } from "../../../shell/shell-link";
 import type { WinnersList as List } from "../winners-screen";
 import { DeskWinnerCard } from "./desk-winner-card";

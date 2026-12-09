@@ -6,7 +6,8 @@
 // from 1024 px while the drop is read and before the width is known (the exported HTML), and as the chunk's holding.
 // Shapes are hidden from screen readers; the slow note is the one polite line (plan D9).
 import { useT } from "@drop/i18n";
-import { CARD, PAGE, SHAPE, SlowNote, WELL, WRAP } from "../../../shell/desktop/skeleton-parts";
+import { SlowNote } from "../../../shell/desktop/skeleton-parts";
+import { CARD, PAGE, SHAPE, WELL, WRAP } from "../../../shell/desktop/skeleton-shapes";
 import styles from "./skeleton.module.css";
 
 export function DetailSkeleton({ slow }: { slow?: boolean }) {
