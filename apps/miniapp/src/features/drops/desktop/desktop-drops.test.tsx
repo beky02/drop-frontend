@@ -392,7 +392,7 @@ describe("the main column (F94 scope 5, AC5–AC6)", () => {
     for (const card of cards)
       expect(within(card).getByRole("link")).toHaveAttribute(
         "href",
-        expect.stringMatching(/^\/drop\/result\/\?code=/),
+        expect.stringMatching(/^\/winner\/\?code=/),
       );
     // Each one's spent amount, the server's `winnerSpentSantim` (6,300 and 1,500 santim in the mock), read as "Won for".
     expect(within(cards[0]!).getByRole("link")).toHaveAccessibleName(

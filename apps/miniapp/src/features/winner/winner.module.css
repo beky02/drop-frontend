@@ -1,0 +1,549 @@
+/*
+ * The Winner page at 360 px (F103; the boards "Final · Winner detail", signed in and guest). In a module, not Tailwind
+ * utilities, so the stylesheet every route loads gets none of it (the 300 kB gate, F101's way). Colours, radii and
+ * shadows are tokens; 800 only where the V3 board draws a headline at 800 (design-spec §1.3). Amharic text is 13 px at
+ * least with a line-height of 1.5 (the `:lang(am)` rules at the end).
+ */
+
+/* ——— The page ——— */
+
+.phone {
+  min-height: 100%;
+  background: var(--c-paper);
+}
+/* The board's header sits on the paper, not on a white bar. */
+.phone > header {
+  background: var(--c-paper);
+}
+.iconButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  color: var(--c-indigo);
+}
+.iconButton svg {
+  width: 20px;
+  height: 20px;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 16px 24px;
+}
+
+.card {
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+
+/* ——— The prize ——— */
+
+.prize {
+  padding: 10px;
+}
+.stage {
+  position: relative;
+  display: block;
+  height: 210px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, var(--c-stage) 70%);
+}
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.chip {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--c-white);
+  box-shadow: 0 1px 4px rgba(27, 26, 58, 0.12);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.prizeText {
+  padding: 12px 6px 4px;
+}
+.prizeName {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.ended {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-text-3);
+}
+
+/* ——— Pending, cancelled, no winner ——— */
+
+.outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+}
+.outcomeTitle {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+}
+.outcomeBody {
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+/* ——— The winner ——— */
+
+.winner {
+  padding: 18px;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--c-yellow-strong);
+  color: var(--c-avatar-1-fg);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tagIcon {
+  width: 13px;
+  height: 13px;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  font-size: 24px;
+  font-weight: 800;
+}
+.whoText {
+  min-width: 0;
+}
+.handle {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.whoLine {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-3);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+/* Three tiles (a count or the prize worth not shown): the last one spans the row. */
+.tilesOdd > .tile:last-child {
+  grid-column: 1 / -1;
+}
+.tile {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--c-paper);
+  color: var(--c-text);
+}
+.tileGold {
+  background: var(--c-yellow-tint);
+  color: var(--c-yellow-text);
+}
+.tileLabel {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tileValue {
+  display: block;
+  margin-top: 2px;
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.spentNote {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-text-3);
+}
+.stepsTitle {
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 800;
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.dot svg {
+  width: 13px;
+  height: 13px;
+}
+.dotDone {
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+}
+.dotNext {
+  background: var(--c-white);
+  color: var(--c-indigo);
+  box-shadow: inset 0 0 0 2px var(--c-indigo);
+}
+.stepLabel {
+  flex: 1;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.stepValue {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-text-3);
+}
+.find {
+  display: flex;
+  flex-direction: column;
+  margin-top: 18px;
+}
+
+/* ——— The bid log ——— */
+
+.log {
+  padding: 16px;
+}
+.logTitle {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.logSub {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-text-3);
+}
+.howWon {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+.logState {
+  margin-top: 12px;
+}
+.rows {
+  margin-top: 12px;
+}
+.endRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--c-yellow-tint);
+  color: var(--c-yellow-text);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+}
+.endIcon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 6px;
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+}
+/* The board's #fffcf0: the yellow tint (--c-yellow-tint) at 35 % on the white card. */
+.rowWinner {
+  background: rgba(255, 246, 204, 0.35);
+}
+.rowMain {
+  flex: 1;
+  min-width: 0;
+}
+.rowHandle {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rowMeta {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.rowFee {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+.rowSkeleton {
+  height: 56px;
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+  background: linear-gradient(90deg, var(--c-paper), var(--c-line-soft), var(--c-paper));
+}
+.log > button {
+  width: 100%;
+  margin-top: 12px;
+}
+.moreFailed {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-red-text);
+}
+
+/* ——— Fairness checks ——— */
+
+.checks {
+  padding: 16px;
+}
+.checksTitle {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.check {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 19px;
+}
+.checkIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+}
+.checkIcon svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* ——— More winners ——— */
+
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.moreHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.moreTitle {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+}
+.moreAll {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-link);
+}
+.moreList {
+  overflow: hidden;
+}
+.moreRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 14px;
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+  color: var(--c-text);
+}
+li:last-child > .moreRow {
+  box-shadow: none;
+}
+.morePic {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, var(--c-stage) 72%);
+}
+.morePhoto {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.moreText {
+  flex: 1;
+  min-width: 0;
+}
+.moreName {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 700;
+}
+.moreHandle {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-text-3);
+}
+.spentChip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--c-yellow-tint);
+  color: var(--c-yellow-text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chipIcon {
+  width: 12px;
+  height: 12px;
+}
+
+/* ——— Loading ——— */
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.skeleton > .card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shape {
+  display: block;
+  border-radius: 8px;
+  background: var(--c-line-soft);
+}
+.lineL {
+  width: 70%;
+  height: 20px;
+}
+.lineS {
+  width: 40%;
+  height: 14px;
+}
+.block {
+  height: 120px;
+}
+
+/* ——— Amharic: 13 px at least, line-height 1.5 (design-spec §1.2) ——— */
+
+:lang(am) .chip,
+:lang(am) .ended,
+:lang(am) .tag,
+:lang(am) .tileLabel,
+:lang(am) .spentNote,
+:lang(am) .stepValue,
+:lang(am) .logSub,
+:lang(am) .rowMeta,
+:lang(am) .moreHandle,
+:lang(am) .spentChip,
+:lang(am) .moreAll {
+  font-size: 13px;
+  line-height: 1.5;
+}
+:lang(am) .whoLine,
+:lang(am) .endRow,
+:lang(am) .check,
+:lang(am) .moreFailed,
+:lang(am) .howWon,
+:lang(am) .outcomeBody,
+:lang(am) .stepLabel,
+:lang(am) .rowHandle,
+:lang(am) .moreName {
+  line-height: 1.5;
+}
+:lang(am) .chip,
+:lang(am) .tag,
+:lang(am) .spentChip {
+  height: auto;
+  min-height: 26px;
+}

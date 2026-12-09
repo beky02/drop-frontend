@@ -26,6 +26,7 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/fairness": "everyone",
       "/help": "everyone",
       "/winners": "everyone",
+      "/winner": "everyone",
     });
   });
 

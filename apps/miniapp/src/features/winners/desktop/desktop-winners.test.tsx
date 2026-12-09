@@ -211,11 +211,11 @@ describe("Winners on desktop (F100)", () => {
     await waitFor(() => expect(cards()).toHaveLength(2));
     expect(cardOf("Abel_77")).toHaveAttribute(
       "href",
-      `/drop/result/?code=${mock.db.drops[LOST]!.code}`,
+      `/winner/?code=${mock.db.drops[LOST]!.code}`,
     );
     expect(cardOf("Selam_42")).toHaveAttribute(
       "href",
-      `/drop/result/?code=${mock.db.drops[WON]!.code}`,
+      `/winner/?code=${mock.db.drops[WON]!.code}`,
     );
   });
 

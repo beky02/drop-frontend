@@ -120,7 +120,7 @@ describe("They tapped last (F26a AC6; F77)", () => {
     const section = await screen.findByRole("region", { name: "They tapped last" });
     const links = within(section).getAllByRole("link", { name: /Abel_77|Selam_42/ });
     // By its code (F41), never its id.
-    expect(links[0]!.getAttribute("href")).toMatch(/^\/drop\/result\/\?code=DR-[0-9A-Z]{5}$/);
+    expect(links[0]!.getAttribute("href")).toMatch(/^\/winner\/\?code=DR-[0-9A-Z]{5}$/);
     expect(links[0]!.getAttribute("href")).not.toContain(FIXTURE_IDS.lost);
     expect(links[1]).toHaveAccessibleName(/Won for ETB\s15/);
     expect(within(section).getByRole("link", { name: "See all" })).toHaveAttribute(

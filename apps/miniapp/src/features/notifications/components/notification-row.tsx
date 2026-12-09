@@ -11,6 +11,7 @@ import { noBreak } from "@drop/ui";
 import Link from "next/link";
 import { useCallback } from "react";
 import { dropHref, type DropPath } from "../../../lib/links";
+import { resultHref } from "../../../lib/result-href";
 import { NoticeIconTile, type NoticeIcon } from "./notification-icons";
 
 export type Notice = Schemas["Notification"];
@@ -98,7 +99,8 @@ export function useNoticeView(): (notice: Notice, nowMs: number) => NoticeView {
               title: t("winner", { handle: params.handle, product }),
               sub: t("winnerSub"),
             },
-            dropLink(notice, "/drop/result"),
+            // Everyone's public Winner page (F103), not the participant's own result screen.
+            resultHref({ code: notice.dropCode }),
           );
         case "DROP_CANCELLED":
           if (!product) return generic;

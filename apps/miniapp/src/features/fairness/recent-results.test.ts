@@ -60,13 +60,13 @@ describe("recentRows (F101 plan D6)", () => {
         name: SAMPLE.product.name,
         handle: "Hana_08",
         at: "2026-12-08T17:31:00Z",
-        href: `/drop/bids/?code=${won.code}`,
+        href: `/winner/?code=${won.code}`,
       },
       {
         kind: "cancelled",
         code: cancelled.code,
         name: SAMPLE.product.name,
-        href: `/drop/bids/?code=${cancelled.code}`,
+        href: `/winner/?code=${cancelled.code}`,
       },
       // No last join moment: its start.
       expect.objectContaining({ kind: "won", handle: "Yonas_12", at: "2026-12-06T16:00:00Z" }),

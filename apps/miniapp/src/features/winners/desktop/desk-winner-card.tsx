@@ -1,7 +1,7 @@
 "use client";
 
 // A winner on the desktop Winners page (F100 plan D4; the owner's board "Desktop · Winners", 1440 px): one link to that
-// drop's result (today's page: the owner, 8 Dec, "Phone result page"), the board's sizes (F93's Home card is smaller):
+// drop's Winner page (F103, `resultHref`), the board's sizes (F93's Home card is smaller):
 // - the 170 px stage with the prize's photo (`imageMedium`, else `image`) and the Delivered chip only when the server says
 //   DELIVERED (F50; the board's "Delivery booked" is never published: request 022 B, contract 0.13.30);
 // - the prize's name and "Prize worth ETB N" (`referencePriceSantim`, hidden when null);
@@ -11,7 +11,7 @@ import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { noBreak } from "@drop/ui";
 import { Avatar, MaskedPhone, Photo, safePhoto } from "@drop/ui/kit";
-import { dropHref } from "../../../lib/links";
+import { resultHref } from "../../../lib/result-href";
 import { ShellLink } from "../../../shell/shell-link";
 import { DeliveredPill } from "../delivered-pill";
 import styles from "./desktop.module.css";
@@ -39,7 +39,7 @@ export function DeskWinnerCard({ winner }: { winner: Schemas["Winner"] }) {
   const result = useT("result");
   const etb = useFormatEtb();
   const photo = safePhoto(winner.imageMedium ?? winner.image);
-  const href = dropHref("/drop/result", { id: winner.dropId, code: winner.code }) ?? "/winners/";
+  const href = resultHref(winner) ?? "/winners/";
   return (
     <ShellLink href={href} data-winner-card="" className={`${styles.card} focus-ring`}>
       <span className={styles.lead}>

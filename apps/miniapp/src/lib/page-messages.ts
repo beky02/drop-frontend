@@ -37,6 +37,7 @@ import { messages as story } from "@drop/i18n/messages/story";
 import { messages as result } from "@drop/i18n/messages/result";
 import { messages as resultStates } from "@drop/i18n/messages/resultStates";
 import { messages as bidLog } from "@drop/i18n/messages/bidLog";
+import { messages as winner } from "@drop/i18n/messages/winner";
 import { messages as winners } from "@drop/i18n/messages/winners";
 import { messages as settings } from "@drop/i18n/messages/settings";
 import { messages as share } from "@drop/i18n/messages/share";
@@ -116,6 +117,19 @@ export const PAGE_MESSAGES = {
   bids: { bidLog, fairness, home, detail, dropDetail },
   /** `/winners`: G3 (F31a): its lines, `fairness.showMore`/`bids`, `result.wonFor`. */
   winners: { winners, fairness, result },
+  /**
+   * `/winner`: a drop's public Winner page (F103): its lines, and the approved ones it reuses: How it was won's line and
+   * the not-decided-yet lines (`result`), no bids (`resultStates`), Load earlier bids (`bidLog`), a failed page
+   * (`fairness`), not found and the copy toasts (`detail`).
+   */
+  winner: {
+    winner,
+    result: only(result, ["howText", "pendingTitle", "pendingLive", "pendingScheduled", "wonFor"]),
+    resultStates: only(resultStates, ["noTitle"]),
+    bidLog: only(bidLog, ["more"]),
+    fairness: only(fairness, ["moreFailed"]),
+    detail: only(detail, ["notFound", "copied", "shareFailed"]),
+  },
   /** `/claim`, `/claim/called`, `/claim/status` (F32b): H4–H6, and G7's V1 state (`claim.editPhone`). */
   claim: { claimConfirm, claimCallBack, claimStatus, claim },
   /**

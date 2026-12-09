@@ -1,0 +1,91 @@
+/*
+ * The Winner page on desktop (F103; the owner's boards "Desktop · Winner detail" and "· guest", 1440 px, from 1024 px):
+ * the parts the first paint and the page share, in the first load so the exported HTML draws them before any JS (F98's
+ * pattern): the page box, the two rows of panels and the skeleton's shapes. The page's own stylesheet
+ * (desktop.module.css) stays in its lazy chunk. Sizes are the board's; colours, radii and shadows the tokens.
+ */
+
+/* The page under the shell's top bar: 24 px above the breadcrumb (the board's). */
+.page {
+  padding: 24px 0 8px;
+  background: var(--c-paper);
+  color: var(--c-text);
+}
+
+/* The prize and the winner, side by side: 560 and 608 px at 1440 (the board's), in proportion below. */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 560fr) minmax(0, 608fr);
+  gap: 32px;
+  align-items: stretch;
+  margin-top: 18px;
+}
+/* The bid log and the fairness side card (360 px; 300 px under 1280, so the table keeps its room). */
+.mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 32px;
+  align-items: start;
+  margin-top: 32px;
+}
+@media (width >= 80rem) {
+  .mid {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+/* ——— The skeleton's shapes ——— */
+
+.crumb {
+  width: 220px;
+  height: 16px;
+  margin-top: 2px;
+}
+.prize {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+.stage {
+  height: 360px;
+  border-radius: 18px;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+}
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 28px;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+}
+.lineL {
+  width: 60%;
+  height: 22px;
+}
+.lineM {
+  width: 45%;
+  height: 16px;
+}
+.lineS {
+  width: 30%;
+  height: 14px;
+}
+.block {
+  height: 240px;
+  border-radius: 16px;
+}
+.tiles {
+  height: 76px;
+  border-radius: 16px;
+}
