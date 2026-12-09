@@ -1,5 +1,5 @@
 ---
-status: accepted # proposed → accepted → in-contract → synced; shape from drop-backend's PM (8 Dec 2026); the owner's go for B37 8 Dec 2026
+status: in-contract # proposed → accepted → in-contract → synced; B37 merged in drop-backend local main 0e9f8c8 as 0.13.46 (9 Dec 2026); shape from drop-backend's PM (8 Dec 2026); the owner's go for B37 8 Dec 2026
 requested_by: F100
 contract_version: 0.13.45
 ---
