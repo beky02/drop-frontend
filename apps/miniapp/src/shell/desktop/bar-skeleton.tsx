@@ -4,7 +4,7 @@
 // so the exported HTML draws it; the chrome's chunk draws the same one until the session settles. Decorative: hidden from
 // screen readers (the page's own loading line speaks).
 import { DropLogo } from "../../features/auth/components/drop-logo";
-import { SHAPE } from "./skeleton-parts";
+import { SHAPE } from "./skeleton-shapes";
 import styles from "./skeleton.module.css";
 
 export function BarSkeleton({ lined, className }: { lined: boolean; className?: string }) {

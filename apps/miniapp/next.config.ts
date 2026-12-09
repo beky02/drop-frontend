@@ -38,6 +38,11 @@ export default function config(phase: string): NextConfig {
     trailingSlash: true,
     images: { unoptimized: true },
     reactStrictMode: true,
+    // F102: each route loads only the CSS it imports. Turbopack's default (`true`) merged every desktop page's skeleton
+    // and Winners' lazy desktop stylesheet into the one file every route loads: about 3.15 kB gzipped on each phone's
+    // first load. The cost-based grouping with a low request cost keeps a desktop page's CSS on its own route (one or
+    // two more stylesheet requests, fetched in parallel). Measured: every route 1.75–2.8 kB lighter (F102 report).
+    experimental: { cssChunking: { type: "graph", requestCost: 1000 } },
     transpilePackages: [
       "@drop/api",
       "@drop/core-ts",

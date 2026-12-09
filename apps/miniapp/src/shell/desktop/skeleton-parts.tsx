@@ -1,21 +1,13 @@
 "use client";
 
-// The desktop skeletons' shared parts (F98): the shapes' classes and the slow note, for the shell's neutral bar and each
-// desktop page's skeleton (Home, All drops, the drop page). In the first load: the exported HTML draws them from 1024 px.
+// The desktop skeletons' shared parts (F98): the shapes' classes and the slow note, for each desktop page's skeleton
+// (Home, All drops, the drop page). In those pages' first loads: the exported HTML draws them from 1024 px. The shell's
+// neutral bar imports the shapes from skeleton-shapes.ts, so routes without a page skeleton don't carry the note (F102).
 import { useT } from "@drop/i18n";
 import { useSlow } from "../../features/home/use-slow";
 import styles from "./skeleton.module.css";
 
-/** A grey bar: the pulse only under motion-safe (no shimmer under reduced motion: G1). */
-export const SHAPE = `${styles.shape} bg-line-soft motion-safe:animate-pulse`;
-/** A grey well (a picture's or a stage's place): the darker grey, as the kit's G1 card. */
-export const WELL = `${styles.shape} bg-line motion-safe:animate-pulse`;
-/** A white card around shapes. */
-export const CARD = styles.card;
-/** The pages' content box (1,200 px at most, 48 px each side under 1280). */
-export const WRAP = styles.wrap;
-/** The page under a skeleton. */
-export const PAGE = styles.page;
+export { CARD, PAGE, SHAPE, WELL, WRAP } from "./skeleton-shapes";
 
 /**
  * The slow-network note (G1's, `states.loadingSlow`) at the right end of a heading row, where it moves nothing (plan D8).
