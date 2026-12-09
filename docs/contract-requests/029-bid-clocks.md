@@ -1,5 +1,5 @@
 ---
-status: accepted # proposed → accepted → in-contract → synced; shape from drop-backend's PM (9 Dec 2026); the owner's go for B38 9 Dec 2026 ("Go")
+status: in-contract # proposed → accepted → in-contract → synced; shape from drop-backend's PM (9 Dec 2026); the owner's go for B38 9 Dec 2026 ("Go"); B38 merged in drop-backend local main 408b894 as 0.13.47 (10 Dec)
 requested_by: F103
 contract_version: 0.13.45
 ---
@@ -59,3 +59,15 @@ F103 shows the log without the Clock column. "Nobody bid in the N seconds after 
 - **"Bid log locked at":** `closedAt`, or `endedAt` for a cancelled drop.
 - **Players:** `registeredCount` (launch-mode rule).
 - **Recent finished drops:** `GET /drops?status=results` includes CANCELLED.
+
+## From drop-backend's changelog (0.13.47)
+- **`resetS` and `clockLeftMs` are required and nullable.** Show "—" for a null.
+  - `clockLeftMs` is null for every bid of a drop paused before 29 Nov, for bid 1 of the seed/dev drops the engine
+    didn't start, and for a broken record.
+  - No staging drop has a null today.
+- **`resetS`** is the clock right after the bid, in whole seconds rounded up. It's the phase's reset, except when the
+  bid didn't move the deadline (soon after a step down to a shorter reset, or soon after a resume): then it's the clock
+  as it stood. The clock after a bid = max(`clockLeftMs`, `resetS` × 1000).
+- `log.csv` and the hash chain are unchanged.
+- **Sync note:** a strict 0.13.46 validator refuses 0.13.47 bid-log answers. The mocks' bid rows need both members, and
+  staging must be redeployed before the app relies on them.
