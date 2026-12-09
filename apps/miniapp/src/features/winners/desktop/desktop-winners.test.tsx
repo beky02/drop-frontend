@@ -6,7 +6,7 @@
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { TAP_LATCH_MS } from "@drop/ui";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../../lib/page-messages";
@@ -52,17 +52,24 @@ afterAll(() => mock.close());
 
 const { lost: LOST, won: WON } = FIXTURE_IDS;
 let wide = true;
+const widthListeners = new Set<() => void>();
+/** The window crosses 1024 px: the media query tells its listeners. */
+const widen = () => {
+  wide = true;
+  act(() => widthListeners.forEach((listener) => listener()));
+};
 const native = window.matchMedia;
 beforeEach(() => {
   wide = true;
   boom.on = false;
+  widthListeners.clear();
   window.matchMedia = ((media: string) => ({
     get matches() {
       return media === DESKTOP_QUERY && wide;
     },
     media,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (_: string, listener: () => void) => widthListeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => widthListeners.delete(listener),
   })) as unknown as typeof window.matchMedia;
 });
 afterEach(() => {
@@ -173,6 +180,15 @@ describe("Winners on desktop (F100)", () => {
     expect(text(cardOf("Selam_42").querySelector("[data-spent]"))).toBe("Won for ETB 15");
   });
 
+  it("the money in Amharic: the same amounts behind the Amharic labels", async () => {
+    await open({ locale: "am" });
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(text(cardOf("Abel_77").querySelector("[data-prize-worth]"))).toBe(
+      "የሽልማቱ ዋጋ ETB 150,000",
+    );
+    expect(text(cardOf("Abel_77").querySelector("[data-spent]"))).toBe("ለማሸነፍ የወጣ ETB 63");
+  });
+
   it("no worth line when the API has no reference price", async () => {
     mock.db.drops[LOST]!.product.referencePriceSantim = null;
     await open();
@@ -273,6 +289,38 @@ describe("Winners on desktop (F100)", () => {
     mock.reset();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(cards()).toHaveLength(2));
+  });
+
+  it("one read when the width is learnt after the first render (the exported page hydrating on a laptop)", async () => {
+    wide = false;
+    const gate = holdRequests("/winners");
+    let sent = 0;
+    const delay = (path: string) => {
+      if (path === "/winners") sent += 1;
+      return gate.delay(path);
+    };
+    await open({ delay });
+    await waitFor(() => expect(sent).toBe(1));
+    widen();
+    await waitFor(() => expect(document.querySelector("[data-desktop-winners]")).not.toBeNull());
+    gate.release();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(sent).toBe(1);
+  });
+
+  it("offline over a loaded list: the offline banner, the cards stay", async () => {
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    Object.defineProperty(window.navigator, "onLine", { value: false, configurable: true });
+    try {
+      act(() => void window.dispatchEvent(new Event("offline")));
+      expect(await screen.findByText("You're offline")).toBeInTheDocument();
+      expect(cards()).toHaveLength(2);
+    } finally {
+      Object.defineProperty(window.navigator, "onLine", { value: true, configurable: true });
+      // TanStack's online manager heard "offline" too: back online, or the next test's reads wait.
+      act(() => void window.dispatchEvent(new Event("online")));
+    }
   });
 
   it("offline with nothing loaded: the offline G-state", async () => {

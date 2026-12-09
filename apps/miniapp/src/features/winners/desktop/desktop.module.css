@@ -1,16 +1,27 @@
 /*
  * Winners on desktop (F100; the owner's boards "Desktop · Winners" and "· guest", 1440 px, from 1024 px): the cards, Show
- * more, the "Check any win" band and the states. Loaded with the desktop chunk only, so the stylesheet every route loads
- * gets none of it (the 300 kB gate). The page box, the header and the grid are skeleton.module.css's (the first paint
- * draws them too). Colours, radii and shadows are the tokens (tokens.css); sizes the board's.
+ * more, the "Check any win" band and the states. Imported by the desktop chunk only (Turbopack's CSS chunking merges it
+ * into the shared skeleton CSS: F100 report, Gaps). The page box, the header and the grid are skeleton.module.css's (the
+ * first paint draws them too). Colours, radii and shadows are the tokens (tokens.css); sizes the board's.
  */
 
 /* ——— A winner card: one link, the 170 px stage over the name, the worth and the winner ——— */
 
+/*
+ * A row's cards share two rows of the grid, [the stage, name and worth] and [the winner], by subgrid: the hairlines of a
+ * row line up whatever wraps (a hidden number's two lines at 1024 px; review D1). The list item and the card both take
+ * the grid's rows; the card's own gap is 0, so its two parts meet in the grid's 24 px gap between them.
+ */
+.cell {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
 .card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
   overflow: hidden;
   border-radius: var(--r-card-v3);
   background: var(--c-white);
@@ -56,17 +67,14 @@
   left: 14px;
 }
 
-.body {
-  flex: 1;
+.lead {
   display: flex;
   flex-direction: column;
-  padding: 16px 18px 18px;
 }
-/* The name and worth take the room left, so the winner's row sits at the card's foot and a row's cards line up. */
 .top {
-  flex: 1;
   display: flex;
   flex-direction: column;
+  padding: 16px 18px 0;
 }
 .name {
   font-size: 17px;
@@ -82,11 +90,13 @@
 }
 
 /* Under a hairline: the avatar, the handle over the mask, the gold chip with what the winner spent. */
+/* At the top of its row: the hairline at the same height in every card of the row. */
 .who {
+  align-self: start;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 14px;
+  margin: 14px 18px 18px;
   padding-top: 14px;
   box-shadow: inset 0 1px 0 var(--c-line-soft);
 }

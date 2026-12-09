@@ -16,6 +16,8 @@ import { holdRequests } from "./welcome";
 // - the data loading (the page's reads held, past G1's 3 s): the same shapes drawn by the page, the slow note in its row.
 // With JS held back, a 1440 px page has no BottomNav and no phone column (AC2); the main blocks don't move when the
 // content lands (AC3, All drops and the drop page). 768 and 360 keep their screens (AC4: the other specs, unchanged).
+// Winners (F100): its settling and chunk moments, and no jump from the first paint to the cards; its data moment (no slow
+// note: plan D11) and its JS-off paint are in e2e/desktop-winners.spec.ts.
 
 type Screen = { width: number; height: number };
 const WIDTHS: Screen[] = [
@@ -40,6 +42,7 @@ const CHUNK = {
   home: "data-desktop-home",
   drops: "data-desktop-drops",
   drop: "data-desktop-detail",
+  winners: "data-desktop-winners",
   bar: "data-desktop-bar",
 } as const;
 
@@ -68,7 +71,12 @@ async function holdChunks(page: Page, marks: string[]) {
 }
 
 const LGTV = codeOf(FIXTURE_IDS.lgTv);
-const PATH = { home: "/", drops: "/drops/", drop: `/drop/?code=${LGTV}` } as const;
+const PATH = {
+  home: "/",
+  drops: "/drops/",
+  drop: `/drop/?code=${LGTV}`,
+  winners: "/winners/",
+} as const;
 type PageName = keyof typeof PATH;
 
 type Moment = "settling" | "chunk" | "data";
@@ -96,6 +104,18 @@ const CASES: Case[] = [
   { page: "drop", moment: "settling", signedIn: true, skeleton: '[data-desktop-skeleton="drop"]' },
   { page: "drop", moment: "chunk", signedIn: false, skeleton: '[data-desktop-skeleton="drop"]' },
   { page: "drop", moment: "data", signedIn: false, skeleton: '[data-desktop-skeleton="drop"]' },
+  {
+    page: "winners",
+    moment: "settling",
+    signedIn: true,
+    skeleton: '[data-desktop-skeleton="winners"]',
+  },
+  {
+    page: "winners",
+    moment: "chunk",
+    signedIn: false,
+    skeleton: '[data-desktop-skeleton="winners"]',
+  },
 ];
 
 const nameOf = ({ page, moment, signedIn }: Case) =>
@@ -106,6 +126,7 @@ const READ: Record<PageName, string> = {
   home: "/drops",
   drops: "/drops",
   drop: `/by-code/${LGTV}`,
+  winners: "/winners",
 };
 
 async function reach(page: Page, locale: Locale, c: Case) {
@@ -264,6 +285,42 @@ for (const screen of WIDTHS) {
         near(before.filters, after.filters);
         // The heading row's left and top (its h2 sits in the 40 px row: the row's width is the skeleton's own).
         near(before.heading.slice(0, 2), after.heading.slice(0, 2));
+        near(before.card, after.card);
+      }
+    });
+
+    test(`Winners: the title and the first card stay (${screen.width})`, async ({ page }) => {
+      await bridgeIs(page, "outside");
+      // The page's chunk and its read held: the first paint's skeleton (WinnersSkeleton, the chunk's holding).
+      const chunk = await holdChunks(page, [CHUNK.winners]);
+      const held = await holdRequests(page, READ.winners);
+      await page.goto(PATH.winners);
+      await chunk.held();
+      await held.held();
+      /** The blocks of a loading view: the skeleton's, then the chunk's own page while its read loads. */
+      const loading = async (root: Locator) => ({
+        title: await at(root.locator("h1")),
+        card: await at(root.locator("[data-card-skeleton]").first()),
+      });
+      const sk = page
+        .locator('[data-desktop-skeleton="winners"]')
+        .filter({ visible: true })
+        .first();
+      await expect(sk).toBeVisible();
+      const first = await loading(sk);
+      // The chunk lands, the read still out: the page's own loading parts.
+      chunk.release();
+      const desktop = page.locator(`[${CHUNK.winners}]`);
+      await expect(desktop.locator("[data-card-skeleton]").first()).toBeVisible();
+      const second = await loading(desktop);
+      await held.release();
+      await expect(desktop.locator("[data-winner-card]").first()).toBeVisible();
+      const after = {
+        title: await at(desktop.locator("h1")),
+        card: await at(desktop.locator("[data-winner-card]").first()),
+      };
+      for (const before of [first, second]) {
+        near(before.title, after.title);
         near(before.card, after.card);
       }
     });

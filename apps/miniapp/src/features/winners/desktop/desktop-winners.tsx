@@ -7,33 +7,27 @@
 // - the winner cards three across, one per `GET /winners` item, newest first (desk-winner-card.tsx);
 // - "Show more winners": the next page by `nextCursor` (pages of 20), gone on the last;
 // - the dark "Check any win" band → F99's desktop Fairness.
-// One read, the phone's: `winnersPagesQuery(api, "")` (the same key and 10 min lifetime, plan D2). States (plan D6):
+// One read, the phone's: `winnersPagesQuery(api, "")`, observed by WinnersScreen above the layout switch and handed in
+// (plan D2; review Q1: a read owned by a layout was cancelled and sent again when hydration swapped it). States (plan D6):
 // loading (the header and 6 card skeletons, as the first paint), no winners (the phone's line and All drops), the error
 // and offline G-states, the offline banner over a loaded list.
-import { toProblem, winnersPagesQuery, type ApiClient } from "@drop/api";
+import { toProblem } from "@drop/api";
 import { useT } from "@drop/i18n";
 import { States } from "@drop/ui";
 import { Banner, Button, EmptyState, TrophyIcon } from "@drop/ui/kit";
-import { useInfiniteQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { GenericError } from "../../../components/generic-error";
 import { useOnline } from "../../../lib/use-online";
 import { WRAP } from "../../../shell/desktop/skeleton-parts";
 import { ShellLink } from "../../../shell/shell-link";
+import type { WinnersList as List } from "../winners-screen";
 import { DeskWinnerCard } from "./desk-winner-card";
 import styles from "./desktop.module.css";
 import { CardsSkeleton, WINNERS_GRID, WINNERS_PAGE, WinnersHead } from "./winners-skeleton";
 
-/** The phone's read (plan D2): no search, the same key and lifetime, so both layouts share the cache. */
-function useWinnersPages(api: ApiClient) {
-  return useInfiniteQuery(winnersPagesQuery(api, ""));
-}
-type List = ReturnType<typeof useWinnersPages>;
-
-export function DesktopWinners({ api }: { api: ApiClient }) {
+export function DesktopWinners({ list }: { list: List }) {
   const states = useT("states");
   const online = useOnline();
-  const list = useWinnersPages(api);
   const loading = list.data === undefined && !list.isError;
   return (
     <main data-desktop-winners="" className={WINNERS_PAGE}>
@@ -81,7 +75,7 @@ function Body({ list }: { list: List }) {
     <>
       <ul data-winners-grid="" className={WINNERS_GRID}>
         {winners.map((winner) => (
-          <li key={winner.dropId}>
+          <li key={winner.dropId} className={styles.cell}>
             <DeskWinnerCard winner={winner} />
           </li>
         ))}

@@ -42,20 +42,20 @@ export function DeskWinnerCard({ winner }: { winner: Schemas["Winner"] }) {
   const href = dropHref("/drop/result", { id: winner.dropId, code: winner.code }) ?? "/winners/";
   return (
     <ShellLink href={href} data-winner-card="" className={`${styles.card} focus-ring`}>
-      <span className={styles.stage}>
-        {photo ? (
-          <Photo
-            src={photo}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className={styles.photo}
-          />
-        ) : null}
-        <DeliveredPill winner={winner} label={t("delivered")} className={styles.status} />
-      </span>
-      <span className={styles.body}>
+      <span className={styles.lead}>
+        <span className={styles.stage}>
+          {photo ? (
+            <Photo
+              src={photo}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className={styles.photo}
+            />
+          ) : null}
+          <DeliveredPill winner={winner} label={t("delivered")} className={styles.status} />
+        </span>
         <span className={styles.top}>
           <span className={styles.name}>{winner.productName}</span>
           {winner.referencePriceSantim !== null ? (
@@ -64,19 +64,19 @@ export function DeskWinnerCard({ winner }: { winner: Schemas["Winner"] }) {
             </span>
           ) : null}
         </span>
-        <span className={styles.who}>
-          <span className={styles.avatar}>
-            <Avatar nickname={winner.winnerHandle} size="lg" />
-          </span>
-          <span className={styles.person}>
-            <span className={styles.handle}>{winner.winnerHandle}</span>
-            <MaskedPhone phoneMask={winner.winnerPhoneMask} className={styles.mask} />
-          </span>
-          <span data-spent="" className={styles.chip}>
-            <CrownIcon />
-            <span className="sr-only">{result("wonFor")} </span>
-            {noBreak(etb(winner.winnerSpentSantim))}
-          </span>
+      </span>
+      <span className={styles.who}>
+        <span className={styles.avatar}>
+          <Avatar nickname={winner.winnerHandle} size="lg" />
+        </span>
+        <span className={styles.person}>
+          <span className={styles.handle}>{winner.winnerHandle}</span>
+          <MaskedPhone phoneMask={winner.winnerPhoneMask} className={styles.mask} />
+        </span>
+        <span data-spent="" className={styles.chip}>
+          <CrownIcon />
+          <span className="sr-only">{result("wonFor")} </span>
+          {noBreak(etb(winner.winnerSpentSantim))}
         </span>
       </span>
     </ShellLink>

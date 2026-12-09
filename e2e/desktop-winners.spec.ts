@@ -11,8 +11,9 @@ import { holdRequests } from "./welcome";
 // 1024 px in en and am, each ending in checkScreen() at its width (AC1): the header, the cards three across, the band,
 // no stats and no chips (F100b). At 1440: loading, no winners, the error and offline states, and many winners with Show
 // more (AC5); Show more by cursor (AC3); a card opening its result (AC4); the exported HTML's desktop shape with JS off
-// and no jump from the skeleton to the cards (AC5, F98's pattern); the phone Winners in the 480 px column at 768 (AC6;
-// 360 is e2e/winners.spec.ts, unchanged). The mock build's winners, set on its db while `/winners` is held.
+// (AC5, F98's pattern; the loading moments and no jump from the first paint to the cards: e2e/desktop-loading.spec.ts);
+// the phone Winners in the 480 px column at 768 (AC6; 360 is e2e/winners.spec.ts, unchanged). The mock build's winners,
+// set on its db while `/winners` is held.
 
 type Screen = { width: number; height: number };
 const WIDE: Screen = { width: 1440, height: 900 };
@@ -39,7 +40,10 @@ type Row = {
   prize: "tv" | "phone";
 };
 
-/** The board's six (handles, masks and spends as drawn), on the mock's two prizes; one keeps their number hidden. */
+/**
+ * The board's six (handles, masks and spends as drawn), on the mock's two prizes; one keeps their number hidden. The spends
+ * are the board's display figures, not the fee ladder's sums for `winnerBidsUsed` (the card shows no bid count; review M2).
+ */
 const BOARD: Row[] = [
   { handle: "Hana_08", mask: "+251 9•• ••• •21", spent: 38, delivered: false, prize: "phone" },
   { handle: "Yonas_12", mask: "+251 9•• ••• •33", spent: 73, delivered: true, prize: "tv" },
@@ -136,6 +140,8 @@ for (const locale of LOCALES) {
           const guest = state === "guest";
           await open(page, locale, { guest, rows: BOARD });
           await landed(page, locale, guest, 6);
+          // One read: the one sent while the exported phone page hydrated is the one shown (review Q1).
+          expect(await page.evaluate(() => window.__e2eHold?.held)).toBe(1);
           // The content box: 1,200 px from 1280, 48 px each side below, centred.
           const wrap = await box(page.locator("[data-desktop-winners] > div").last());
           expect(Math.round(wrap.width)).toBe(screen.width >= 1280 ? 1200 : screen.width - 96);
@@ -161,7 +167,16 @@ for (const locale of LOCALES) {
           expect(Math.round(b!.x - (a!.x + a!.width))).toBe(24);
           expect(Math.round(d!.x)).toBe(Math.round(a!.x));
           expect(Math.round(d!.y - (a!.y + a!.height))).toBe(24);
-          expect(Math.round((await box(cards.first().locator("> span").first())).height)).toBe(170);
+          expect(
+            Math.round((await box(cards.first().locator("> span > span").first())).height),
+          ).toBe(170);
+          // A row's hairlines line up, a hidden number's two lines included (Liya_31 at 1024; review D1).
+          const hairlines = await cards.evaluateAll((nodes) =>
+            nodes.map((node) => Math.round(node.lastElementChild!.getBoundingClientRect().top)),
+          );
+          for (let row = 0; row < hairlines.length; row += 3) {
+            expect(new Set(hairlines.slice(row, row + 3)).size).toBe(1);
+          }
           // The band under the cards, its link to Fairness.
           await expect(
             page.locator("[data-check-band]").getByRole("link", { name: copy.winners.desk.logCta }),
@@ -316,7 +331,7 @@ test.describe("Winners on desktop, behaviour at 1440 (F100 AC3, AC4)", () => {
   });
 });
 
-test.describe("Winners on desktop: the first paint and no jump (F100 AC5, F98's pattern)", () => {
+test.describe("Winners on desktop: the first paint (F100 AC5, F98's pattern)", () => {
   test.describe("JS held back at 1440", () => {
     test.use({ ...desktopAt(WIDE), ...screenUse("en"), javaScriptEnabled: false });
 
@@ -350,35 +365,4 @@ test.describe("Winners on desktop: the first paint and no jump (F100 AC5, F98's 
       });
     });
   });
-
-  for (const screen of [WIDE, WIDTHS[2]!]) {
-    test.describe(`at ${screen.width}`, () => {
-      test.use({ ...desktopAt(screen), ...screenUse("en") });
-
-      test(`the header and the first card stay when the cards land (${screen.width})`, async ({
-        page,
-      }) => {
-        await presetLocale(page, "en");
-        const held = await holdRequests(page, "/winners");
-        await page.goto("/winners/");
-        await held.held();
-        const skeleton = page.locator("[data-desktop-winners] [data-card-skeleton]").first();
-        await expect(skeleton).toBeVisible();
-        const title = page.locator("[data-desktop-winners] h1");
-        const [titleBefore, cardBefore] = [await box(title), await box(skeleton)];
-        await held.release();
-        const card = page.locator("[data-winner-card]").first();
-        await expect(card).toBeVisible();
-        const [titleAfter, cardAfter] = [await box(title), await box(card)];
-        for (const [before, after] of [
-          [titleBefore, titleAfter],
-          [cardBefore, cardAfter],
-        ] as const) {
-          expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
-          expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
-          expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(1);
-        }
-      });
-    });
-  }
 });
