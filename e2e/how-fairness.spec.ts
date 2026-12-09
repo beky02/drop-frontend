@@ -121,12 +121,12 @@ test.describe("Fairness's bid logs", () => {
     for (const [i, code] of codes.entries()) {
       await expect(rows.nth(i).getByRole("link", { name: copy.open })).toHaveAttribute(
         "href",
-        `/drop/bids/?code=${code}`,
+        `/winner/?code=${code}`, // F103: the Winner page, its log in it
       );
     }
-    // The lost drop's log: its bids, newest first.
+    // The lost drop's Winner page: its log, newest first.
     await rows.nth(1).getByRole("link", { name: copy.open }).click();
-    await expect(page).toHaveURL(new RegExp(`/drop/bids/\\?code=${codes[1]}$`));
+    await expect(page).toHaveURL(new RegExp(`/winner/\\?code=${codes[1]}$`));
     await expect(page.locator("li[data-seq]").first()).toBeVisible();
   });
 });

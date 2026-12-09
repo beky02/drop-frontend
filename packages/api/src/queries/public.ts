@@ -1,4 +1,4 @@
-// The `public` area's reads (`/public…`, F22a's path rule): the published fairness hashes.
+// The `public` area's reads (`/public…`, F22a's path rule): the published fairness hashes and a drop's log as a file.
 import { queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "../client";
 import { toProblem, unwrap } from "../problem";
@@ -39,4 +39,20 @@ export function dailyRootQuery(api: ApiClient, date: string) {
       }),
     staleTime: (query) => (query.state.data ? Infinity : 0),
   });
+}
+
+/**
+ * A finished drop's whole bid log as its CSV (`GET /public/drops/{dropId}/log.csv`; F103's Download CSV): the file's
+ * text, read when the user asks for it and never cached (a file to save, not state). 409 `INVALID_STATE` before the drop
+ * ends. Public: never sends a token.
+ */
+export function readLogCsv(api: ApiClient, dropId: string, signal?: AbortSignal): Promise<string> {
+  return unwrap(
+    api.GET("/public/drops/{dropId}/log.csv", {
+      params: { path: { dropId } },
+      parseAs: "text",
+      middleware: [asSpectator],
+      signal,
+    }),
+  );
 }

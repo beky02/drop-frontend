@@ -184,7 +184,7 @@ describe("the Drops tab, Version B (F92)", () => {
     expect(text(rows[0]!)).toMatch(/Won by \S+/);
     expect(within(rows[0]!).getByRole("link")).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/drop\/result\/\?code=DR-/),
+      expect.stringMatching(/^\/winner\/\?code=DR-/),
     );
     expect(within(ended).getByRole("link", { name: /All winners/ })).toHaveAttribute(
       "href",

@@ -500,7 +500,7 @@ test("the demo journey: Home → join → waiting room → live → result → H
   const winners = page.getByRole("region", { name: "They tapped last" });
   await expect(winners.getByRole("listitem").first()).toContainText("Galaxy A17");
   await winners.getByRole("listitem").first().getByRole("link").click();
-  await expect(page).toHaveURL(RESULT_URL);
+  await expect(page).toHaveURL(WINNER_URL); // F103: everyone's Winner page
   await expect(page.getByText("The result isn't in yet")).toHaveCount(0);
   expect((await live.state()).violations).toEqual([]);
 });
@@ -556,6 +556,8 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
 
 /** This drop's result, by its id or its own code (the V2 room links by code when the drop has one, F23b). */
 const RESULT_URL = new RegExp(`/drop/result/\\?(id=${LIVE_DROP}|code=${dropCode(LIVE_DROP)})(&|$)`);
+/** The drop's public Winner page (F103), where Home's winner card goes. */
+const WINNER_URL = new RegExp(`/winner/\\?code=${dropCode(LIVE_DROP)}(&|$)`);
 
 /** Home with the demo panel, in the test's own fake live scope (fresh). */
 async function openHome(page: Page, request: APIRequestContext, testInfo: TestInfo) {

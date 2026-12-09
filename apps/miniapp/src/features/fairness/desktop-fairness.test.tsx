@@ -91,7 +91,7 @@ describe("Fairness on desktop, the new mix (F101)", () => {
     const links = screen.getAllByRole("link", { name: "Bid log" });
     expect(links.map((link) => link.getAttribute("href"))).toEqual(
       [FIXTURE_IDS.cancelled, FIXTURE_IDS.lost, FIXTURE_IDS.won].map(
-        (id) => `/drop/bids/?code=${mock.db.drops[id]!.code}`,
+        (id) => `/winner/?code=${mock.db.drops[id]!.code}`,
       ),
     );
     expect(document.querySelector('[data-recent-row="cancelled"]')).toHaveTextContent(

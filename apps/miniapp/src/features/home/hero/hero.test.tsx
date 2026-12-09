@@ -602,7 +602,7 @@ describe("the poster slides (F85 AC1, plan D2–D12)", () => {
     });
     expect(shown().getByRole("heading")).toHaveTextContent("Won for ETB 38.");
     const link = shown().getByRole("link");
-    expect(link).toHaveAttribute("href", expect.stringContaining("/drop/result"));
+    expect(link).toHaveAttribute("href", expect.stringContaining("/winner/?code="));
     expect(link).toHaveTextContent("Winner · Hana_08");
     expect(link).toHaveTextContent("Tecno Spark 30 · worth ETB 16,500");
     // entryFeeSantim 1000 + the 5 bids' fees = winnerSpentSantim 3800; the max is /config's (25,000 santim), no literal.

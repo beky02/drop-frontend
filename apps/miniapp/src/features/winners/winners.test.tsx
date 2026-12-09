@@ -61,15 +61,13 @@ describe("G3 Winners (F31a AC4)", () => {
     expect(hero).toHaveTextContent("Verified · number hidden"); // no mask: Abel_77 didn't opt in
     expect(
       within(hero as HTMLElement).getByRole("link", { name: "See every bid" }),
-    ).toHaveAttribute("href", `/drop/bids/?code=${mock.db.drops[LOST]!.code}`);
+    ).toHaveAttribute("href", `/winner/?code=${mock.db.drops[LOST]!.code}`);
     const row = document.querySelector("[data-winner-row]")!;
     expect(row).toHaveTextContent("Selam_42");
     // The row's money as written (Galaxy A17: worth ETB 33,000; Selam_42 spent ETB 15 with 2 bids).
     expect(text(row.querySelector("[data-prize-worth]"))).toBe("Prize worth ETB 33,000");
     expect(text(row.querySelector("[data-row-spend]"))).toBe("Won for ETB 15 · Won with · 2 bids");
-    expect(
-      row.querySelector(`a[href="/drop/result/?code=${mock.db.drops[WON]!.code}"]`),
-    ).not.toBeNull();
+    expect(row.querySelector(`a[href="/winner/?code=${mock.db.drops[WON]!.code}"]`)).not.toBeNull();
     expect(winnerReads().every((entry) => !entry.authenticated)).toBe(true);
   });
 

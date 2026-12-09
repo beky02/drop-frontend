@@ -9,7 +9,7 @@ import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { Avatar, TrophyIcon } from "@drop/ui/kit";
 import { useId } from "react";
-import { dropHref } from "../../lib/links";
+import { resultHref } from "../../lib/result-href";
 import { ShellLink } from "../../shell/shell-link";
 import { useShowsCount } from "../home/launch-mode";
 
@@ -44,9 +44,7 @@ export function JustEnded({ winners }: { winners: readonly Schemas["Winner"][] }
         {rows.map((winner) => (
           <li key={winner.dropId} className="border-b border-line-soft last:border-b-0">
             <ShellLink
-              href={
-                dropHref("/drop/result", { id: winner.dropId, code: winner.code }) ?? "/winners/"
-              }
+              href={resultHref(winner) ?? "/winners/"}
               className="flex items-center gap-s-5 px-s-6 py-s-5 text-text focus-ring"
             >
               <span className="relative shrink-0">

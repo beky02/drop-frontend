@@ -29,6 +29,7 @@ from contract 0.13.0). Pages still accept `?id=<uuid>` until B19 makes `code` re
 | G3 Winners | V2Winners | `/winners` | F31 |
 | G4 Result | V2Result, D1Won, D3Cancelled, D4NoWinner | `/drop/result?code=` | F29 |
 | G5 Bid log | A8BidLog | `/drop/bids?code=` | F31 |
+| Winner detail | Final · Winner detail (signed in, guest), Desktop · Winner detail (+ guest) | `/winner?code=` (every public result and bid-log link: `lib/result-href.ts`) | F103 |
 | G6 Share sheet | V2Share | `?sheet=share` on `/drop` and `/drop/result` | F31 |
 | H0 Me | V2Me, V2MeStates, V2MeLanguage | `/me` (`?sheet=language`) | F30 |
 | H1 Wallet | V2Wallet | `/me/wallet` | F34 |

@@ -47,6 +47,7 @@ import type wait from "./messages/wait/en.json";
 import type waitingRoom from "./messages/waitingRoom/en.json";
 import type wallet from "./messages/wallet/en.json";
 import type welcome from "./messages/welcome/en.json";
+import type winner from "./messages/winner/en.json";
 import type winners from "./messages/winners/en.json";
 import type { Locale } from "./provider";
 
@@ -98,6 +99,7 @@ export type Messages = {
   waitingRoom: typeof waitingRoom;
   wallet: typeof wallet;
   welcome: typeof welcome;
+  winner: typeof winner;
   winners: typeof winners;
 };
 

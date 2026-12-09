@@ -21,7 +21,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { dropHref } from "../../../lib/links";
+import { resultHref } from "../../../lib/result-href";
 import { ShellLink } from "../../../shell/shell-link";
 import { detailHref } from "../../drops/drop-card-action";
 import { isRunning } from "../../drops/drops-filter";
@@ -577,9 +577,7 @@ function WinnerSlide({
       }
       line={<Line>{line}</Line>}
       stage={
-        <Stage
-          href={dropHref("/drop/result", { id: winner.dropId, code: winner.code }) ?? "/winners/"}
-        >
+        <Stage href={resultHref(winner) ?? "/winners/"}>
           <Picture src={src(winner.imageMedium, winner.image)} motion={motion} tilt />
           <span
             className="absolute inline-flex items-center rounded-pill bg-yellow-strong font-extrabold whitespace-nowrap text-text"

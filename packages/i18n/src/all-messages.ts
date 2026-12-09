@@ -48,6 +48,7 @@ import { messages as wait } from "./messages/wait";
 import { messages as waitingRoom } from "./messages/waitingRoom";
 import { messages as wallet } from "./messages/wallet";
 import { messages as welcome } from "./messages/welcome";
+import { messages as winner } from "./messages/winner";
 import { messages as winners } from "./messages/winners";
 import type { Locale } from "./provider";
 
@@ -99,5 +100,6 @@ export const ALL_NAMESPACES = {
   waitingRoom,
   wallet,
   welcome,
+  winner,
   winners,
 } satisfies { [K in keyof Messages]: Record<Locale, Messages[K]> };

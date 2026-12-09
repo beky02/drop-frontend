@@ -34,7 +34,7 @@ import { useEffect, useState } from "react";
 import { GenericError } from "../../components/generic-error";
 import { LazyBoundary } from "../../components/lazy-boundary";
 import { api as appApi } from "../../lib/api";
-import { dropHref } from "../../lib/links";
+import { resultHref } from "../../lib/result-href";
 import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
 import { ShellLink } from "../../shell/shell-link";
 import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
@@ -261,7 +261,7 @@ function WinnerHero({ winner }: { winner: Winner }) {
   const spend = useSpend(winner);
   const photo =
     httpsPhoto(winner.deliveryPhotoUrl) ?? safePhoto(winner.imageMedium ?? winner.image);
-  const bidsHref = inApp(dropHref("/drop/bids", { id: winner.dropId, code: winner.code }));
+  const bidsHref = inApp(resultHref(winner));
   return (
     <article data-hero className="flex flex-col gap-s-4 rounded-sheet bg-white p-s-4 shadow-float">
       <div className="relative flex h-50 items-center justify-center overflow-hidden rounded-v2-btn bg-line-soft">
@@ -346,8 +346,8 @@ function WinnerRow({ winner }: { winner: Winner }) {
   const now = useNow(60_000);
   const spend = useSpend(winner);
   const photo = safePhoto(winner.imageSmall ?? winner.image);
-  const resultHref = inApp(dropHref("/drop/result", { id: winner.dropId, code: winner.code }));
-  const bidsHref = inApp(dropHref("/drop/bids", { id: winner.dropId, code: winner.code }));
+  // Both the name and "See every bid ›" open the public Winner page (F103: its result and every bid).
+  const href = inApp(resultHref(winner));
   return (
     <li data-winner-row className="flex gap-s-4 rounded-v2-card bg-white p-2.5 shadow-card">
       <span className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-box bg-line-soft">
@@ -362,7 +362,7 @@ function WinnerRow({ winner }: { winner: Winner }) {
           ) : null}
         </span>
         <ShellLink
-          href={resultHref}
+          href={href}
           // A 48 px target (rule 10); the name itself truncates inside it.
           className="-my-s-3 flex min-h-12 min-w-0 items-center text-body-l font-bold text-text focus-ring"
         >
@@ -387,7 +387,7 @@ function WinnerRow({ winner }: { winner: Winner }) {
             {winner.code}
           </span>
           <ShellLink
-            href={bidsHref}
+            href={href}
             className="flex min-h-12 items-center text-caption font-bold whitespace-nowrap text-link focus-ring"
           >
             {t("cta")}

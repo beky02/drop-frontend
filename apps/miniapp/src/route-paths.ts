@@ -19,6 +19,7 @@ export const ROUTE_PATHS: ReadonlySet<string> = new Set([
   "/drop/joining",
   "/drop/joined",
   "/drop/bids",
+  "/winner",
   "/drops",
   "/winners",
   "/me",

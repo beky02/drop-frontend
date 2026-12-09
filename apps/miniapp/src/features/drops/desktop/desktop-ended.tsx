@@ -9,7 +9,7 @@ import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { Avatar, TrophyIcon } from "@drop/ui/kit";
 import { useId } from "react";
-import { dropHref } from "../../../lib/links";
+import { resultHref } from "../../../lib/result-href";
 import { ShellLink } from "../../../shell/shell-link";
 import { useShowsCount } from "../../home/launch-mode";
 import styles from "./desktop.module.css";
@@ -44,10 +44,7 @@ export function DesktopEnded({ winners }: { winners: readonly Schemas["Winner"][
         {rows.map((winner) => (
           <li key={winner.dropId} className="flex min-w-0">
             <ShellLink
-              href={
-                (dropHref("/drop/result", { id: winner.dropId, code: winner.code }) ??
-                  "/winners/") as `/${string}`
-              }
+              href={resultHref(winner) ?? "/winners/"}
               data-winner-card=""
               className={`${styles.endedCard} w-full focus-ring`}
             >

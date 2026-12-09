@@ -59,7 +59,7 @@ describe("routes.ts and docs/v2/routes.md stay in step", () => {
   it("each row names its boards and the task that builds it", () => {
     for (const route of ROUTES) {
       expect(route.frames.length, route.path).toBeGreaterThan(0);
-      expect(route.task, route.path).toMatch(/^F\d{2}[a-z]?$/);
+      expect(route.task, route.path).toMatch(/^F\d{2,3}[a-z]?$/); // F100 on: three digits
     }
   });
 

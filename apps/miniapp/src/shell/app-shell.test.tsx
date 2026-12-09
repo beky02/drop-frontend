@@ -12,7 +12,7 @@ import { writeJson } from "../state/storage";
 import { useToasts } from "../state/toasts";
 import { refuseNextRefresh } from "../test/app";
 import { holdRequests, openScreen } from "../test/screen";
-import { AppShell, COLUMN, DESKTOP_CHROME, tabFor } from "./app-shell";
+import { AppShell, COLUMN, DESKTOP_CHROME, navTabFor, tabFor } from "./app-shell";
 import { reportDesktopFailure, resetDesktopFailure } from "./desktop-pages";
 import { DESKTOP_QUERY } from "./use-desktop";
 // The desktop chrome's lazy chunk, loaded up front so a wide test finds it ready.
@@ -105,6 +105,16 @@ describe("tabFor", () => {
   });
 });
 
+describe("navTabFor (F103 plan D8)", () => {
+  it("a tab route's own tab; the Winner page shows Winners current; every other route none", () => {
+    expect(navTabFor("/drops/")).toBe("drops");
+    expect(navTabFor("/winner/")).toBe("winners");
+    expect(navTabFor("/winner")).toBe("winners");
+    for (const path of ["/drop/", "/drop/result/", "/winnerx/", "/me/wallet/", null])
+      expect(navTabFor(path)).toBeNull();
+  });
+});
+
 describe("AppShell (F24b)", () => {
   it.each([
     ["/", "Home"],
@@ -139,6 +149,18 @@ describe("AppShell (F24b)", () => {
     home.view.unmount();
     await open("/winners/");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Winners");
+  });
+
+  it("/winner/: no AppHeader (the page's own BackBar), the BottomNav with Winners current, on paper (F103 plan D8)", async () => {
+    await open("/winner/");
+    expect(header()).toHaveLength(0);
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(within(nav()[0]!).getByRole("link", { current: "page" })).toHaveAccessibleName(
+      "Winners",
+    );
+    const page = screen.getByText("the page").closest("[data-shell-page]")!;
+    expect(page.parentElement).toHaveClass("bg-paper");
+    expect(page).toHaveClass(...BOTTOM_NAV_SPACE.split(" "));
   });
 
   it("every other route: no AppHeader and no BottomNav (each screen places its own BackBar)", async () => {

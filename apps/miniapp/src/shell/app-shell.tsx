@@ -38,6 +38,12 @@ export const COLUMN =
 export const DESKTOP_CHROME =
   "lg:max-w-none lg:shadow-none lg:flex lg:min-h-dvh lg:flex-col lg:bg-paper";
 
+/**
+ * Inner pages with the BottomNav but their own BackBar and no AppHeader (F103 plan D8: the Winner page, Winners
+ * current, on paper as the boards draw it).
+ */
+const NAV_ONLY: Readonly<Record<string, NavTab>> = { "/winner": "winners" };
+
 /** Drops, Winners and Me are titled; Home shows the DROP wordmark (F24 Scope). */
 const TITLES = { drops: "navDrops", winners: "navWinners", me: "navMe" } as const;
 
@@ -46,6 +52,12 @@ export function tabFor(pathname: string | null): NavTab | null {
   if (!pathname) return null;
   const path = pathname === "/" ? pathname : pathname.replace(/\/+$/, "");
   return TABS[path] ?? null;
+}
+
+/** The tab the BottomNav shows as current on this path: a tab route's own, or a nav-only page's (NAV_ONLY), else `null`. */
+export function navTabFor(pathname: string | null): NavTab | null {
+  if (!pathname) return null;
+  return tabFor(pathname) ?? NAV_ONLY[pathname.replace(/\/+$/, "")] ?? null;
 }
 
 const ShellTitle = createContext(false);
@@ -84,14 +96,16 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
   const ownHeader = guestHome || tab === "drops";
   // The BottomNav on every tab route, signed in or not, from the first paint (F84, the owner, 5 Dec 2026: overrides the
   // V3 board and D6's nav half).
-  const nav = tab !== null;
+  const navTab = navTabFor(pathname);
+  const nav = navTab !== null;
   // The device's saved preferences, read once after mount: the exported HTML and the first render have the defaults.
   useEffect(() => useDevicePrefs.getState().hydrate(), []);
   return (
     <ShellTitle.Provider value={tab !== null && tab !== "home" && tab !== "drops"}>
-      {/* The page's own background in the column: paper on the tab routes, white elsewhere (as below 600 px). */}
+      {/* The page's own background in the column: paper on the tab routes and the nav-only pages, white elsewhere (as
+          below 600 px). */}
       <div
-        className={`${tab ? "min-h-dvh bg-paper" : "frame:bg-white"} ${COLUMN} ${chrome ? DESKTOP_CHROME : ""}`}
+        className={`${navTab ? "min-h-dvh bg-paper" : "frame:bg-white"} ${COLUMN} ${chrome ? DESKTOP_CHROME : ""}`}
       >
         {/* On a desktop page from 1024 px the top bar replaces it (F97: the signed-in Home's). */}
         {tab && !ownHeader ? <ShellHeader tab={tab} deps={deps} desktopHidden={chrome} /> : null}
@@ -117,7 +131,7 @@ export function AppShell({ children, ...deps }: { children: ReactNode } & ShellD
           {children}
         </div>
         {chrome && desktop ? <LazyDesktopFooter /> : null}
-        {nav ? <ShellNav tab={tab} desktopHidden={chrome} /> : null}
+        {navTab ? <ShellNav tab={navTab} desktopHidden={chrome} /> : null}
       </div>
       <ShellToasts />
       <SignInHost />

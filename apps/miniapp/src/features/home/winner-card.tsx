@@ -10,7 +10,7 @@ import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { Avatar, MaskedPhone, Photo, safePhoto } from "@drop/ui/kit";
 import { ShellLink } from "../../shell/shell-link";
-import { dropHref } from "../../lib/links";
+import { resultHref } from "../../lib/result-href";
 import { DeliveredPill } from "../winners/delivered-pill";
 import { GLOW_MINT } from "./card-parts";
 
@@ -44,7 +44,7 @@ export function WinnerCard({
   const common = useT("common");
   const etb = useFormatEtb();
   const photo = safePhoto(winner.imageMedium ?? winner.image);
-  const href = dropHref("/drop/result", { id: winner.dropId, code: winner.code }) ?? "/winners/";
+  const href = resultHref(winner) ?? "/winners/";
   return (
     <ShellLink
       href={href}

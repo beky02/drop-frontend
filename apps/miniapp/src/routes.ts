@@ -190,6 +190,21 @@ export const ROUTES = [
     needsDrop: true,
   },
   {
+    path: "/winner",
+    titleKey: "winner",
+    // The BackBar's h1 "Winner" in every state on the phone, the exported HTML's included; on desktop the page's sr-only
+    // h1 says the same (F103).
+    headingKey: "winner.title",
+    frames: [
+      "Final · Winner detail · signed in",
+      "Final · Winner detail · guest",
+      "Desktop · Winner detail (result + bid log)",
+      "Desktop · Winner detail · guest",
+    ],
+    task: "F103",
+    needsDrop: true,
+  },
+  {
     path: "/drops",
     titleKey: "drops",
     // The shell's AppHeader title (a tab screen), the exported HTML's included (F26b; F36).
