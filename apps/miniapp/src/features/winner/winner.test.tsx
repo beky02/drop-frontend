@@ -60,6 +60,10 @@ const found = (selector: string) =>
   });
 /** The log's list: its first item is the end row whenever there is a winner. */
 const firstOfLog = () => document.querySelector("[data-rows]")!.firstElementChild!;
+/** Sets a bid's `bidNumber` in the mock's log: a row's fee is the ladder's fee for it (ladder[bidNumber − 1]). */
+function bidNumberOf(dropId: string, seq: number, bidNumber: number) {
+  mock.db.bids[dropId]!.find((bid) => bid.seq === seq)!.bidNumber = bidNumber;
+}
 
 let wide = false;
 const native = window.matchMedia;
@@ -119,11 +123,15 @@ describe("the Winner page on the phone (F103)", () => {
   });
 
   it("AC3: 6 rows newest first, the end row on top; Show all, then earlier pages; the end row stays first", async () => {
+    bidNumberOf(LOST, 412, 6); // Abel_77's 6th bid: the ladder's 6th fee, ETB 15
+    bidNumberOf(LOST, 411, 1); // a first bid: ETB 2
     await open(codeOf(LOST));
     await waitFor(() => expect(phoneRows()).toHaveLength(6));
     expect(phoneRows().map((row) => row.getAttribute("data-seq"))).toEqual(
       ["412", "411", "410", "409", "408", "407"],
     );
+    expect(text(phoneRows()[0])).toMatch(/ETB 15$/);
+    expect(text(phoneRows()[1])).toMatch(/ETB 2$/);
     expect(firstOfLog()).toHaveAttribute("data-end-row");
     expect(phoneRows()[0]).toHaveAttribute("data-winner-row");
     fireEvent.click(screen.getByRole("button", { name: "Show all 412 bids" }));
@@ -265,6 +273,7 @@ describe("the Winner page on desktop (F103)", () => {
   });
 
   it("the table: # · Server time to the ms · Player · Bid, the wide end row on top, no Clock column", async () => {
+    bidNumberOf(LOST, 412, 6); // the ladder's 6th fee, ETB 15
     await open(codeOf(LOST));
     const table = await screen.findByRole("table");
     expect(within(table).getAllByRole("columnheader").map(text)).toEqual([
@@ -278,7 +287,7 @@ describe("the Winner page on desktop (F103)", () => {
       "0:00 · no new bid in 30 seconds · Abel_77 wins",
     );
     const first = table.querySelector('tr[data-seq="412"]')!;
-    expect(text(first)).toMatch(/^412\d{1,2}:\d{2}:\d{2}\.\d{3} [AP]MAAbel_77ETB 2$/);
+    expect(text(first)).toMatch(/^412\d{1,2}:\d{2}:\d{2}\.\d{3} [AP]MAAbel_77ETB 15$/);
     expect(document.querySelector("[data-desktop-winner]")).not.toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Winner");
   });
