@@ -63,8 +63,30 @@ function only<T extends Record<string, unknown>>(
 export const PAGE_MESSAGES = {
   /** `/`: V2 Home (F26a): its own lines, the cards' (`dropCard`), the no-drops end card (`drops`). */
   home: { home, dropCard, drops },
-  /** `/drops`: the Drops tab (F26b): its own lines, the cards' (`dropCard`), `home.joinFree` on a free card. */
-  drops: { drops, dropCard, home },
+  /**
+   * `/drops`: the Drops tab (F26b): its own lines, the cards' (`dropCard`), and of Home's only the lines its cards and
+   * desktop page read (F102: Home's whole namespace was most of the page's payload). The desktop page's chunk can't add
+   * Home's lines later, so its own are here too (`howT`, `wonFor`).
+   */
+  drops: {
+    drops,
+    dropCard,
+    home: only(home, [
+      "backLive",
+      "bidding",
+      "howT",
+      "joinFree",
+      "kits",
+      "liveClock",
+      "liveNow",
+      "mEnded",
+      "mIn",
+      "seeAll",
+      "wonFor",
+      "youreIn",
+      "yours",
+    ]),
+  },
   /** `/welcome`: A1 (`auth`, F33a) and the consent view (`welcome`). */
   welcome: { auth, welcome },
   /** `/login`, `/login/code`, `/signup`: A2–A4 (F33). */
