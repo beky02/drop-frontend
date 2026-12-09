@@ -27,11 +27,13 @@ Updated 8 Dec 2026, main `a3378749` (F97 merged, not pushed; origin `c13d023f`: 
 Contract **0.13.45** in local main; staging stays 0.13.44 until the owner's drop-backend redeploy. No admin
 ([F11](F11/spec.md)) work until the mini-app is finished.
 
-- **In flight:** [F98](F98/spec.md) — done, merging into local main (lane A, chain mode); [F99](F99/spec.md) —
-  verifying (lane B, own session).
+- **In flight:** [F100](F100/spec.md) — Winners on desktop (lane B, own session), stats and chips hidden until B37. F98
+  merged 4e7d82d3, F99 merged 65c0e0cb.
+- **Pushed (9 Dec):** origin main is `99da06de` on the owner's "Check and push": F97, F98, F99 (and the F100 spec). The full
+  smoke on 99da06de passed 46/46; every route is under 300 kB, but `/` 297.61 and `/drops` 297.33 leave ~2.4 kB.
 - **Next:** lane A has no ready task without your answer: the next desktop board, or a go for a desktop polish task (the
   shell's desktop chrome: F97 Q3, F94 L4, F95 D9, F98 Q5 in BACKLOG §4; M, ~1.5 h).
-- **Then:** F100 Winners (no spec yet; lane B after F99) once drop-backend's B37 lands; the next desktop page once its
+- **Then:** F100b (Winners' stats and chips) once drop-backend's B37 lands and the 0.13.46 sync is OK'd; the next desktop page once its
   board comes (live room, waiting room, result); F82 after B35; [F53](F53/spec.md) after the winner design.
 - **Alongside, own session:** none to add: lane B's [F99](F99/spec.md) already runs in its own session;
   [F12b](F12b/spec.md) needs your devices and a time.

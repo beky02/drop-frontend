@@ -23,7 +23,10 @@ The owner's standing rules for the chain (asked for on 25 Nov 2026; lanes added 
 - **Lane tasks run in worktrees.** A lane task gets its own session with its own worktree
   (`use_worktree: true`). This checkout stays on `main` and belongs to this session. This session is the only one
   that merges into `main` and edits `docs/tasks/README.md` and `BACKLOG.md`.
-- **A lane task doesn't merge itself.** When its final `pnpm verify` is green and no BLOCKER or MAJOR is open,
+- **Small tests per task, one full test on main** (the owner, 9 Dec 2026). Tasks never run the full `pnpm verify`.
+  Before every push, this session runs the full `pnpm verify` once and the full smoke on main, and pushes only
+  when both are green and the owner says so.
+- **A lane task doesn't merge itself.** When its task gate (small tests only, `/task` 3b) is green and no BLOCKER or MAJOR is open,
   it reports `<ID> done, ready to merge task/<branch> at <sha>`. This session then:
   1. merges it (`git merge --no-ff`, then `pnpm check` on `main`);
   2. sets the README row to `done`;
@@ -78,7 +81,7 @@ The owner's standing rules for the chain (asked for on 25 Nov 2026; lanes added 
      go on to step 4 when it ends.
 4. **When a task session reports.** A note is its report, not proof. Check `git log --oneline -3 main`
    and `node scripts/board.mjs`.
-   - A lane task is ready to merge: check its report (green final `pnpm verify`, no open BLOCKER or MAJOR),
+   - A lane task is ready to merge: check its report (a green task gate, no open BLOCKER or MAJOR),
      then merge it as the lane rules say. Then treat it as done and merged.
    - Done and merged: write one line to the owner (what was built, the merge commit, the fixes nobody
      re-reviewed). Then start the next round at step 1 for the lane that is free, unless the limit is
