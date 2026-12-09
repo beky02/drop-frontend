@@ -21,7 +21,7 @@
 - **Not done:** server-rendered skeletons (small gain, bigger change); `/`'s whole `drops` namespace (follow-up).
 
 ## Automated gate
-The task gate is the owner's small one (9 Dec 2026). Main hasn't moved since `3ec83970`, so there was nothing to merge.
+The task gate is the owner's small one (9 Dec 2026). The figures were measured against main `3ec83970`. Since then, main has gained only `38fa3d4b` (contract request 029, one docs line). It is merged into the branch, and no code changed.
 
 | Check | Result | Command / detail |
 |---|---|---|

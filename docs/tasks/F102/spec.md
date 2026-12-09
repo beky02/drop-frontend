@@ -9,7 +9,7 @@ touches_money: false
 touches_live: false
 touches_ui: true # the desktop chrome must look exactly as today
 touches_api: false
-touches_security: false
+touches_security: true # next.config.ts (the PM, 9 Dec)
 owns:
   - docs/tasks/F102/**
   - apps/miniapp/src/shell/** # the desktop top bar, footer and chrome decision
