@@ -138,6 +138,12 @@ How I checked it: a script listed every differing region in all 191 files.
 - The JS-off exported-HTML shots (`desktop-loading-nojs-*`) are test attachments, not compared, but their assertions
   passed: the skeleton, the bar, no BottomNav, no 480 px column, `main` 1200 px at x=120.
 
+## Deviations
+None from the amended spec. The spec's first AC1 (each phone route lighter by every desktop byte) was out of reach with
+F98's first paint kept. The PM amended it on 9 Dec (plan.md C1, spec Decided).
+
+`design-match` isn't on the panel: there's no frame and no visual change, and the pixel diff (Screens) is the proof.
+
 ## Self-review
 - **Server is right, money, clock, idempotency:** N/A. No data, money, clock or chargeable action is touched.
 - **New values:** the 13 picked Home keys. Each was checked against its readers: a script listed every `t("…")` that
@@ -165,3 +171,20 @@ How I checked it: a script listed every differing region in all 191 files.
   load again.
 - `/`'s payload still carries the whole `drops` namespace, and `/drop/wait`, `/drop/result` and `/drop/bids` still
   carry Home's whole namespace. These are follow-ups below; they're outside A + C.
+
+## Contract requests
+None.
+
+## Follow-ups
+For the PM's backlog, none blocking:
+- **`/`'s payload:** it carries the whole `drops` namespace. Picking the keys Home reads, as C did for `/drops`, would
+  free room on the heaviest route (296.67). S.
+- **`/drop/wait`, `/drop/result`, `/drop/bids`:** they carry Home's whole namespace. The same pick applies. S.
+- **Server-rendered skeletons:** the desktop skeletons' JS (about 0.15–0.6 kB a route) could leave the client bundle
+  if they rendered without client code. That changes how F98's first paint is built, so it's a larger change. M.
+- **The help pages' `desk` copy:** `/how-it-works`, `/fairness` and `/help` carry their desktop subtrees in the
+  payload. That's lane B's area, F101 is in it now. S.
+- **`sideEffects: false` for the app:** Turbopack keeps modules behind imports that are no longer used. The flag would
+  let it drop them, but every CSS import and global setup must be checked first. M.
+- **`experimental.cssChunking`:** check the option on each Next upgrade. The AC3 spec and `pnpm size` catch a change
+  in grouping.
