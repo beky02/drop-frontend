@@ -22,8 +22,8 @@ session, and its first message says so. In chain mode:
 - run as `auto`. Answers the owner gave up front in that message count as gate answers;
 - stop only for what stops even auto mode (below). When you stop, ask your question and end your turn: the
   project manager is told when your turn ends, not while a question dialog is open;
-- Phase 4 step 6 merges without asking when the final `pnpm verify` is green and no BLOCKER or MAJOR is
-  open. Otherwise, ask as usual;
+- Phase 4 step 6 merges without asking when the task gate (3b) is green and no BLOCKER or MAJOR is open.
+  Otherwise, ask as usual;
 - never start another task and never push. The project manager starts the next one;
 - the first sentence of your last message states the outcome: "<ID> done, merged into main `<sha>`.",
   "<ID> waiting for you: <the question>." or "<ID> blocked: <why>."
@@ -37,7 +37,7 @@ worktree, and its message says "lane mode". In lane mode, as well as chain mode:
   summary names it, so the PM can check the other lane;
 - skip Phase 4 step 3 (the lead's close-out) and step 6 (the merge). The PM does both after merging. Your
   last message starts "<ID> done, ready to merge `task/<branch>` at `<sha>`.";
-- before the final `pnpm verify`, merge `main` into your branch (`git merge main`). A conflict stops you:
+- before the task gate's final run, merge `main` into your branch (`git merge main`). A conflict stops you:
   say which files.
 
 You are the single agent that owns this task from plan to verified result. Work through the phases in
@@ -217,11 +217,22 @@ under "Self-review" in report.md.
 1. **Dev server.** Playwright may reuse a running `pnpm dev`, which may be the user's. Check it answers
    (`curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/`) before relying on it; never kill the
    user's server. If it's broken, say so and ask.
-2. **Before review (lean gate, `docs/v2/plan.md` §4):** run `pnpm check`, `pnpm build`, `pnpm size`, and
-   your area's e2e specs. All must pass. Fix and re-run until green (max 5 attempts; then stop and report
-   what fails and why). The full `pnpm verify` runs once, after the review fixes (3d). Record the size-limit
-   figures. The next task's `perf-budget` review compares against them. A route over 290 KB first load
-   stops the task: say so.
+2. **The task gate: small tests only** (the owner, 9 Dec 2026: "we should not run huge full tests. lets do
+   small tests and we will do one main test on the main branch"). A task never runs the full `pnpm verify`.
+   The PM runs one full `pnpm verify` and the full smoke on main before a push. The task gate is:
+   - `pnpm check-changed` (lint and typecheck on the changed files);
+   - the Vitest files the task added or touched (`pnpm vitest run <paths>`);
+   - one build: `pnpm build:mock` for the static e2e, or `pnpm build` where the area's specs need the live
+     build;
+   - the e2e specs for the task's area only, plus any spec file the diff touches
+     (`pnpm exec playwright test <files> --project=static`);
+   - `pnpm size` on that build. Every route must stay under 300 KB (CLAUDE.md rule 10); a route over it stops
+     the task: say so.
+
+   Run it before review, and fix and re-run until green (max 5 attempts; then stop and report what fails and
+   why). Record the size-limit figures, because the next task's `perf-budget` review compares against them.
+   A test that fails here outside your area and passes when run alone goes under Gaps as flaky, with its
+   first error. It doesn't block the merge.
 
 ### 3c. Review brief and panel
 
@@ -252,16 +263,16 @@ Choose the panel from the spec's frontmatter and the diff (`git diff --name-only
 
 Launch the chosen reviewers **in parallel in one message**. Give each: the task id, `docs/tasks/$0/spec.md`,
 `docs/tasks/$0/plan.md`, `docs/tasks/$0/report.md` (the brief) and the diff command
-`git diff main...HEAD`, and tell it: the gate has passed (don't re-run `pnpm check`, `pnpm verify`,
-builds or `pnpm screens`; single tests are fine); stay in your lane; aim to finish in about 25 tool calls.
+`git diff main...HEAD`, and tell it: the gate has passed (don't run `pnpm check`, `pnpm verify`, builds
+or `pnpm screens`; single tests are fine); stay in your lane; aim to finish in about 25 tool calls.
 They review; they don't edit.
 
 ### 3d. Triage and fix
 
 In `docs/tasks/$0/report.md`, under the brief:
 
-- **Automated gate**: each check with PASS/FAIL/WARN and the command; paste the final `pnpm verify`
-  summary and the size-limit figures.
+- **Automated gate**: each check of the task gate (3b) with PASS/FAIL/WARN and the command, the e2e files run
+  with their pass counts, and the size-limit figures.
 - **Acceptance criteria**: AC | status | evidence (test name + result, command + output excerpt, or
   screenshot file).
 - **Tests proven**: from Phase 2, test name, then what was broken to see it fail.
@@ -285,9 +296,9 @@ After fixes there is no full re-review:
 - Re-run a reviewer only for a BLOCKER it raised, and only on that finding: give it the finding id, the
   fix commit and the test, and ask it to confirm that finding alone. It does not review the diff again.
 - MINOR findings and notes never trigger a re-review.
-- Run `pnpm check` and `pnpm screens --grep "<frames the fixes touched>"` after fixes. Then, with `main`
-  merged into the branch, run the full `pnpm verify` once, before Phase 4 (max 5 attempts). A test that
-  passed only on retry goes under Gaps as flaky, with its first error.
+- Run `pnpm screens --grep "<frames the fixes touched>"` after fixes. Then, with `main` merged into the
+  branch, run the task gate (3b) once more before Phase 4 (max 5 attempts). No full `pnpm verify` (the
+  owner, 9 Dec 2026). A test that passed only on retry goes under Gaps as flaky, with its first error.
 
 Max 3 rounds; if a BLOCKER is still open after them, set `status: blocked` with the reason and stop.
 
@@ -306,7 +317,8 @@ Max 3 rounds; if a BLOCKER is still open after them, set `status: blocked` with 
 4. Final commit: `$0: verified` (it carries the board).
 5. Report to the user, briefly:
    - what was built (2–4 bullets) and the branch name;
-   - evidence: `pnpm verify` result, test count, golden rows, screens checked, bundle size vs budget;
+   - evidence: the task gate's results (the e2e files and counts), golden rows, screens checked, bundle size
+     vs budget;
    - review findings fixed vs. rejected vs. follow-up (counts), which verdicts ran on an earlier commit,
      and which fixes nobody re-reviewed;
    - **Next:** the lead's pick in one line (ID, what, size, why), with ALONGSIDE if it has one;
