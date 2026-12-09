@@ -138,6 +138,20 @@ How I checked it: a script listed every differing region in all 191 files.
 - The JS-off exported-HTML shots (`desktop-loading-nojs-*`) are test attachments, not compared, but their assertions
   passed: the skeleton, the bar, no BottomNav, no 480 px column, `main` 1200 px at x=120.
 
+## Self-review
+- **Server is right, money, clock, idempotency:** N/A. No data, money, clock or chargeable action is touched.
+- **New values:** the 13 picked Home keys. Each was checked against its readers: a script listed every `t("…")` that
+  `/drops`' import graph reads from `home`, and the two strict mounts throw on a missing one (Tests proven).
+- **Async tests:** the AC3 spec waits for `main`, then network idle, then 1 s more, so lazy chunks have a chance to load
+  before it checks. The 1440 test waits for each page's mark, the bar and the footer before collecting.
+- **Static export:** `cssChunking` is a build option, not a rewrite, redirect, header, middleware or server feature. The
+  build writes one HTML per route (33).
+- **Boundaries and privacy:** no imports across apps or packages changed; no phone numbers or storage touched.
+- **Copy:** none added or changed. `/drops` reads the same keys from a smaller payload; `messages.spec` passes in en and
+  am.
+- **Screens:** no visual change. The pixel diff covers every screenshot in the area run (Screens).
+- **Docs:** plan.md's Files list and AC→tests table match the code and the spec names.
+
 ## Review findings
 (filled below)
 
