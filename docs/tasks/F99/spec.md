@@ -1,7 +1,7 @@
 ---
 id: F99
 title: "How it works, Fairness and Help on desktop (the owner, 8 Dec 2026, lane B): a sticky side menu and an 820 px article, no new API"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [] # main 33484557 (F97 merged); lane A runs F98 (desktop loading) at the same time
 frames: ["Desktop · How it works (guest, signed in)", "Desktop · Fairness (guest, signed in)", "Desktop · Help & support (guest, signed in)"]

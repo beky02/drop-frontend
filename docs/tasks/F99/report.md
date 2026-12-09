@@ -64,8 +64,11 @@ Final `pnpm verify`:
   entries kept) and verify re-run. That run is **not valid**: the Mac slept during it (lid closed, on battery at 28%;
   `pmset` shows maintenance sleeps and dark wakes). Static Playwright took 3.5 h: 1,280 passed, 63 flaky, 6 failed on
   30 s timeouts (`live-demo.spec` ×4, `socket-lifetime.spec`, `home-hero.spec` `home-hero-nolive-en`), none in F99's
-  area. Unit tests and the live project passed before the stalls. **The merged branch still needs one `pnpm verify`
-  on an awake Mac** before the merge into main.
+  area.
+- **Final, on the merged branch** at `540d9c72` (9 Dec, Mac awake, `caffeinate -i`): **exit 0**. Unit 2,720 passed;
+  golden, i18n, contract types, Prettier, static-export check OK. Size every route < 300 kB: `/drops` 297.42 (main with
+  F98 297.14), `/` 297.13, `/drop` 295.73, `/drop/live` 293.21; `/help` 280.85, `/how-it-works` 278.52, `/fairness`
+  275.03. Playwright live 106, static 1,349, lowend 2 passed; no flakes.
 
 Lean, before review:
 | Check | Result |
@@ -85,7 +88,7 @@ Lean, before review:
 | 5 | PASS | `desktop-fairness.test.tsx` "See a real bid log opens the latest winner's public result (AC5)", "no winner yet: no bid log link (AC5)", "`/winners` can't be read: no link either"; e2e "AC5: See a real bid log opens the latest result" (the click lands on `/drop/result/?code=`) |
 | 6 | PASS | `e2e/info.spec.ts` untouched, 26 passed (the 360 screens); e2e "desk-{how,fair,help}-768-{en,am}": the phone page in the 480 px column, no desktop layout or bar; `help.test.tsx` 80 passed untouched |
 | 7 | PASS | `pnpm size`: every route < 300 kB; `/drops` 294.45 the largest; `/help` 278.04, `/how-it-works` 275.69, `/fairness` 272.28 |
-| 8 | PASS | the final `pnpm verify` (Automated gate) |
+| 8 | PASS | the final `pnpm verify` on the merged branch at `540d9c72`: exit 0, no flakes (Automated gate) |
 
 ## Tests proven
 | Test | What was broken |
