@@ -118,6 +118,9 @@
   --color-facebook: var(--c-facebook);
   --color-telegram-soft: var(--c-telegram-soft);
   --color-telegram-ink: var(--c-telegram-ink);
+  --color-amber: var(--c-amber);
+  --color-orange: var(--c-orange);
+  --color-indigo-ink: var(--c-indigo-ink);
 
   /* Type: the handoff's scale. Amharic line-heights follow tokens.css's [lang] blocks. */
   --text-clock-live: var(--t-clock-live);

@@ -101,6 +101,10 @@ const ADDITIONS: Record<string, string> = {
   "--c-facebook": "#1877f2",
   "--c-telegram-soft": "#eef7fd",
   "--c-telegram-ink": "#3d5566",
+  // How it works, the new mix (F101): the clock bar's HOT and FINAL steps, the example tag's text.
+  "--c-amber": "#f2b33d",
+  "--c-orange": "#f27a1a",
+  "--c-indigo-ink": "#3b3dbf",
   "--ring-soft": "inset 0 0 0 1.5px var(--c-mint-soft-line)",
   "--e-card-v3": "0 10px 30px rgba(27, 26, 58, 0.07)",
   "--e-nav-v3": "0 -1px 0 var(--c-line), 0 -8px 24px rgba(27, 26, 58, 0.05)", // V3 nav (F88): the flat bar's line and shadow
