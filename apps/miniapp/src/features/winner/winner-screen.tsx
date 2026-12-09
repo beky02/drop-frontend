@@ -37,6 +37,7 @@ import { LazyDesktopWinner } from "./desktop/desktop-winner-lazy";
 import { WinnerSkeleton } from "./desktop/winner-skeleton";
 import {
   CrownGlyph,
+  LogError,
   LogMore,
   TrophyGlyph,
   pageState,
@@ -51,7 +52,7 @@ import {
   type WinnerPage,
 } from "./parts";
 import styles from "./winner.module.css";
-import { moreWinners, silenceSeconds, type WinnerView } from "./winner-view";
+import { moreWinners, rowFee, silenceSeconds, type WinnerView } from "./winner-view";
 
 export interface WinnerDeps {
   api?: ApiClient;
@@ -445,7 +446,7 @@ function LogCard({
       ) : null}
       {log.isError && !log.data ? (
         <div className={styles.logState}>
-          <GenericError onRetry={() => void log.refetch()} busy={log.isFetching} />
+          <LogError page={page} />
         </div>
       ) : (
         <ol data-rows="" className={styles.rows}>
@@ -460,7 +461,7 @@ function LogCard({
                 <PhoneRow
                   key={bid.seq}
                   bid={bid}
-                  fee={drop.ladderSantim[bid.bidNumber - 1]}
+                  fee={rowFee(bid.bidNumber, drop.ladderSantim)}
                   winner={won && bid.handle === handle}
                 />
               ))

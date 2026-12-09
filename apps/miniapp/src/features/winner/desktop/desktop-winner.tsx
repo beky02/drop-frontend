@@ -10,7 +10,7 @@
 //   row always on top, Show all, Download CSV (the public log.csv); the fairness checks beside it;
 // - More winners: 3 cards and "All winners ›".
 // The reads are WinnerScreen's (parts.tsx `useWinnerPage`, above the layout switch), handed in.
-import { readLogCsv, type ApiClient, type Schemas } from "@drop/api";
+import { normalizeDropCode, readLogCsv, type ApiClient, type Schemas } from "@drop/api";
 import { useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
 import { CheckIcon, ShareIcon, States, noBreak } from "@drop/ui";
 import {
@@ -33,6 +33,7 @@ import { useToasts } from "../../../state/toasts";
 import { DeliveredPill } from "../../winners/delivered-pill";
 import {
   CrownGlyph,
+  LogError,
   LogMore,
   TrophyGlyph,
   pageState,
@@ -46,7 +47,7 @@ import {
   type PageState,
   type WinnerPage,
 } from "../parts";
-import { moreWinners, silenceSeconds, type WinnerView } from "../winner-view";
+import { moreWinners, rowFee, silenceSeconds, type WinnerView } from "../winner-view";
 import styles from "./desktop.module.css";
 import { WINNER_MID, WINNER_PAGE, WINNER_TOP, WinnerPanelsSkeleton } from "./winner-skeleton";
 
@@ -364,7 +365,8 @@ function LogPanel({
   const t = useT();
   const num = useFormatNumber();
   const { rows, all, showAll } = useShownRows(page);
-  const csv = useCsv(api, page.dropId, drop.code ?? page.code);
+  // The file's name only from a checked code (the API's, normalised, else the link's): DR-XXXXX-bid-log.csv (SEC1).
+  const csv = useCsv(api, page.dropId, normalizeDropCode(drop.code ?? "") ?? page.code);
   const { log } = page;
   const won = view.kind === "won" && result.winningBid !== null;
   const handle = result.winnerHandle ?? "";
@@ -384,7 +386,7 @@ function LogPanel({
       ) : null}
       {log.isError && !log.data ? (
         <div className={styles.logState}>
-          <GenericError onRetry={() => void log.refetch()} busy={log.isFetching} />
+          <LogError page={page} />
         </div>
       ) : (
         <div className={styles.tableBox}>
@@ -429,7 +431,7 @@ function LogPanel({
                       key={bid.seq}
                       bid={bid}
                       seq={num(bid.seq)}
-                      fee={drop.ladderSantim[bid.bidNumber - 1]}
+                      fee={rowFee(bid.bidNumber, drop.ladderSantim)}
                       winner={won && bid.handle === handle}
                     />
                   ))

@@ -57,9 +57,10 @@ Settled by the spec's "Decided", design-spec §2 and the contract (no stop neede
   (seeds the drop), `resultQuery(api, id, false)`, `bidPagesQuery(api, id, false, final)` only once the result is in
   and has bids, `winnersQuery(api)` (Home's first page, shared key) once the drop is known. No polling while settling
   (10k players): the result's own 30 s lifetime and a remount ask again.
-- **D10 Show all.** 6 rows from the first page (50); "Show all N bids" shows the page's rows and reads the next page if
-  any; then the existing "Load earlier bids" (`bidLog.more`) pages on. The end row stays first. Rows memoised by `seq`
-  (backlog F10b P3, new log only).
+- **D10 Show all.** 6 rows from the first page (50); "Show all N bids" shows the rows already read (no read); then the
+  existing "Load earlier bids" (`bidLog.more`) reads one earlier page per tap while fewer than `totalBids` rows are read
+  (no empty read after a last page of exactly 50, review Q7). The end row stays first. Rows memoised by `seq` (backlog
+  F10b P3, new log only).
 - **D11 Masks** (rule 9): the winner card's line shows `winnerPhoneMask` or "Verified · number hidden" (`MaskedPhone`);
   a bidder's mask shows only when its row sends one, with no "hidden" line per row (the boards draw none).
 - **D12 Links** through `resultHref`: Winners phone (result and "See every bid"), desktop card, Home's winner card and
@@ -94,14 +95,16 @@ the bid"); weight 800 only where §2.3 allows (amounts, the nickname as a V3 hea
 | Final · Winner detail · guest | same | won, guest | D2, signed out | winner-guest-{en,am} |
 | — | same | delivered (FULFILLED, chip) | db: D2 FULFILLED | winner-delivered-{en,am} |
 | — | same | shown all (page 1 + 2) | tap Show all, Load earlier | winner-all-{en,am} |
-| — | same | masks sent (winner + bidder) | db: winnerPhoneMask, mask rows | winner-masks-{en,am} |
+| — | same | Getting the prize in view (won, delivered) | scrolled to the steps | winner-{won,delivered}-steps-{en,am} |
 | — | /winner?code=D3 | cancelled | D3 | winner-cancelled-{en,am} |
-| — | /winner?code=D4 | no winner | D4 | winner-no-winner-{en,am} |
+| — | /winner?code=D4 | no winner | D4 | winner-nowinner-{en,am} |
 | — | /winner?code=galaxy | pending (live) | LIVE drop, result 409 | winner-pending-{en,am} |
 | — | held result | loading | holdRequests result | winner-loading-{en,am} |
-| — | result:INTERNAL / NETWORK | error / offline | mock scenarios | winner-error / winner-offline |
-| — | ?code=DR-ZZZZZ | not found | by-code 404 | winner-not-found-{en,am} |
-| Desktop · Winner detail (+ guest) | 1440 / 1280 / 1024 | won signed in, guest; cancelled; loading | desktopAt(width) | desk-winner-{state}-{width}-{en,am} |
+| — | result:FORBIDDEN / NETWORK | error / offline | mock scenarios | winner-error-{en,am} / winner-offline-{en,am} |
+| — | ?code=DR-ZZZZZ | not found | by-code 404 | winner-notfound-{en,am} |
+| Desktop · Winner detail (+ guest) | 1440 / 1280 / 1024 | won signed in, guest; at 1440 also delivered, cancelled, pending, loading | desktopAt(width) | desk-winner-{state}-{width}-{en,am} |
+
+Masks: the winner's mask shows in `winner-won` / `desk-winner-won` (sent) and "Verified · number hidden" in the guest shots (not sent); a bidder's mask is a unit test (AC5).
 
 ## Files
 - `app/winner/page.tsx` (new): the static route.

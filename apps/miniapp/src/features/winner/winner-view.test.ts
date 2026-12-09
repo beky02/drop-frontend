@@ -1,6 +1,13 @@
 import type { Schemas } from "@drop/api";
 import { describe, expect, it } from "vitest";
-import { lockedAt, moreWinners, silenceSeconds, spendLine, winnerView } from "./winner-view";
+import {
+  lockedAt,
+  moreWinners,
+  rowFee,
+  silenceSeconds,
+  spendLine,
+  winnerView,
+} from "./winner-view";
 
 type Result = Schemas["DropResult"];
 
@@ -17,7 +24,7 @@ const RESULT: Result = {
   winnerPhoneMask: null,
   closedAt: "2026-12-08T17:31:47.412Z",
   totalBids: 1146,
-  finalHash: null,
+  finalHash: "a".repeat(64),
   cancelReason: null,
   refundedSantim: null,
   mine: null,
@@ -96,6 +103,21 @@ describe("spendLine: the entry + bids line, only when it adds up to the server's
     expect(
       spendLine({ entryFeeSantim: 0, ladderSantim: LADDER, bidsUsed: 2, spentSantim: 500 }),
     ).toBeNull();
+  });
+});
+
+describe("rowFee: a log row's fee, core-ts feeFor", () => {
+  const LADDER = [200, 300, 500, 800, 1000, 1500, 2000, 2500, 3000, 4000];
+  it("the ladder's fee for the bidder's own bid number (1…K)", () => {
+    expect(rowFee(1, LADDER)).toBe(200);
+    expect(rowFee(6, LADDER)).toBe(1500);
+    expect(rowFee(10, LADDER)).toBe(4000);
+  });
+  it("no amount past the ladder, for a bad number or a ladder core-ts refuses (never a throw)", () => {
+    expect(rowFee(11, LADDER)).toBeUndefined();
+    expect(rowFee(0, LADDER)).toBeUndefined();
+    expect(rowFee(1.5, LADDER)).toBeUndefined();
+    expect(rowFee(1, [])).toBeUndefined();
   });
 });
 

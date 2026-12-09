@@ -2,6 +2,7 @@
 // the desktop chunk. Nothing here is worked out that the server doesn't say: the delivery from the result's status, the
 // silence from its two times, the entry + bids line only when it adds up to the server's spend.
 import type { Schemas } from "@drop/api";
+import { cumulativeSpend, feeFor } from "@drop/core-ts";
 
 type Result = Schemas["DropResult"];
 
@@ -81,9 +82,27 @@ export function spendLine({
 }): { entrySantim: number; feesSantim: number[] } | null {
   if (entryFeeSantim <= 0 || bidsUsed == null || spentSantim == null) return null;
   if (!Number.isInteger(bidsUsed) || bidsUsed < 1 || bidsUsed > ladderSantim.length) return null;
-  const feesSantim = ladderSantim.slice(0, bidsUsed);
-  const total = feesSantim.reduce((sum, fee) => sum + fee, entryFeeSantim);
-  return total === spentSantim ? { entrySantim: entryFeeSantim, feesSantim } : null;
+  let total: number;
+  try {
+    total = cumulativeSpend({ bidsUsed, entryFeeSantim, ladderSantim }); // core-ts: the golden fee ladder's maths
+  } catch {
+    return null; // a ladder core-ts refuses: no line rather than a broken page
+  }
+  return total === spentSantim
+    ? { entrySantim: entryFeeSantim, feesSantim: ladderSantim.slice(0, bidsUsed) }
+    : null;
+}
+
+/**
+ * A log row's fee: core-ts `feeFor` (the ladder's fee for the bidder's own bid number, 1…K). Undefined, no amount,
+ * for a number or ladder it refuses (never a throw in render).
+ */
+export function rowFee(bidNumber: number, ladderSantim: readonly number[]): number | undefined {
+  try {
+    return feeFor(bidNumber, ladderSantim) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** When the log was locked: `closedAt`, or `endedAt` for a cancelled drop (drop-backend's PM, 9 Dec); null if neither. */

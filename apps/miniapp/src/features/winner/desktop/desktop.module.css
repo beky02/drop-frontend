@@ -104,8 +104,13 @@
   min-width: 0;
   padding: 28px;
 }
+/* Pending, cancelled, no winner (no board): the text centred in the panel's height, the actions right under it. */
 .outcome {
+  justify-content: center;
   gap: 10px;
+}
+.outcome .actions {
+  margin-top: 0;
 }
 .outcomeTitle {
   font-size: 26px;
@@ -288,11 +293,15 @@
 .share {
   min-width: 160px;
   min-height: 56px;
+}
+/* The kit's Button wraps its children in one span: the icon and the label centred on one line in it. */
+.share > span:first-child {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
 }
 .shareIcon {
   display: inline-flex;
-  margin-inline-end: 8px;
 }
 .shareIcon svg {
   width: 18px;

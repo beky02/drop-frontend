@@ -54,6 +54,20 @@ for (const locale of LOCALES) {
           await expect(page.getByRole("heading", { name: copy.winner.cancelled })).toBeVisible();
         if (state === "pending")
           await expect(page.getByRole("heading", { name: copy.result.pendingTitle })).toBeVisible();
+        if (state === "nowinner") {
+          await expect(
+            page.getByRole("heading", { name: copy.resultStates.noTitle }),
+          ).toBeVisible();
+          await expect(page.locator("[data-winner-card], [data-log]")).toHaveCount(0);
+        }
+        if (state === "offline")
+          await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible({
+            timeout: 15_000,
+          });
+        if (state === "error")
+          await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible({
+            timeout: 15_000,
+          });
         if (state === "loading")
           await expect(page.locator("[data-winner-loading]")).toHaveAttribute("aria-busy", "true");
         if (state !== "loading") await settle(page);
@@ -66,6 +80,16 @@ for (const locale of LOCALES) {
           locale,
           fullPage: state === "won" || state === "guest",
         });
+        // Getting the prize in view (a full-page capture puts the fixed nav over it; design review D4).
+        if (state === "won" || state === "delivered") {
+          await page
+            .locator("[data-steps]")
+            .evaluate((steps) => steps.scrollIntoView({ block: "center" }));
+          await expect(page.locator("[data-delivery]")).toContainText(
+            state === "delivered" ? copy.winner.delivered : copy.winner.onItsWay,
+          );
+          await checkScreen(page, testInfo, { name: `winner-${state}-steps`, locale });
+        }
       });
     }
 

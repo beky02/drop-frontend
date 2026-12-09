@@ -15,7 +15,10 @@ export const WINNER_STATES = [
   "delivered",
   "cancelled",
   "pending",
+  "nowinner",
   "loading",
+  "offline",
+  "error",
   "notfound",
 ] as const;
 export type WinnerState = (typeof WINNER_STATES)[number];
@@ -23,14 +26,23 @@ export type WinnerState = (typeof WINNER_STATES)[number];
 /** The board's mask for the winner (the API sends one only when they opted in). */
 export const BOARD_MASK = "+251 9•• ••• •77";
 
-/** The drop each state opens: D2 (Abel_77 won), D3 cancelled, the live Galaxy A17 (no result yet). */
+/** The drop each state opens: D2 (Abel_77 won), D3 cancelled, D4 no winner, the live Galaxy A17 (no result yet). */
 const DROP: Record<Exclude<WinnerState, "notfound">, string> = {
   won: FIXTURE_IDS.lost,
   guest: FIXTURE_IDS.lost,
   delivered: FIXTURE_IDS.lost,
   cancelled: FIXTURE_IDS.cancelled,
   pending: FIXTURE_IDS.galaxy,
+  nowinner: FIXTURE_IDS.noWinner,
   loading: FIXTURE_IDS.lost,
+  offline: FIXTURE_IDS.lost,
+  error: FIXTURE_IDS.lost,
+};
+
+/** The mock scenario a state reads the result under: offline (the request never arrives), a refusal (Couldn't load). */
+const SCENARIO: Partial<Record<WinnerState, string>> = {
+  offline: "result:NETWORK",
+  error: "result:FORBIDDEN",
 };
 
 /** Applies a state to the mock's db (runs in the page). */
@@ -54,6 +66,15 @@ export async function openWinner(page: Page, locale: Locale, state: WinnerState)
     return;
   }
   const id = DROP[state];
+  const scenario = SCENARIO[state];
+  if (scenario) {
+    await page.addInitScript(
+      (name) => window.sessionStorage.setItem("drop.mocks", JSON.stringify([name])),
+      scenario,
+    );
+    await page.goto(`/winner/?code=${codeOf(id)}`);
+    return;
+  }
   const held = await holdRequests(page, "/result");
   await page.goto(`/winner/?code=${codeOf(id)}`);
   await held.held();

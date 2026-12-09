@@ -1,8 +1,11 @@
 // The Winner page (F103), on the app's real wiring (openScreen) against the shared mock server, phone and desktop.
 // Sample drops: D2 "lost" (Abel_77 won, 412 bids, entry ETB 20 + 6 bids = ETB 63, the silence 30 s), D1 "won" (Selam_42),
 // D3 cancelled (41 bids), the live Galaxy A17 (no result yet: 409).
+import { winnersQuery } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
+import { TAP_LATCH_MS } from "@drop/ui";
+import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +13,8 @@ import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { resetDesktopFailure } from "../../shell/desktop-pages";
 import { DESKTOP_QUERY } from "../../shell/use-desktop";
 import { openScreen } from "../../test/screen";
+import { refetchPendingOnMount } from "./parts";
+import { moreWinners } from "./winner-view";
 import { WinnerRoute } from "./winner-screen";
 import "./desktop/desktop-winner";
 
@@ -44,7 +49,13 @@ beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
-const { lost: LOST, won: WON, cancelled: CANCELLED, galaxy: LIVE } = FIXTURE_IDS;
+const {
+  lost: LOST,
+  won: WON,
+  cancelled: CANCELLED,
+  noWinner: NO_WINNER,
+  galaxy: LIVE,
+} = FIXTURE_IDS;
 const codeOf = (id: string) => mock.db.drops[id]!.code;
 const text = (node: Element | null | undefined) =>
   node?.textContent?.replaceAll(" ", " ").replaceAll(" ", " ") ?? null;
@@ -79,9 +90,18 @@ beforeEach(() => {
     removeEventListener: () => {},
   })) as unknown as typeof window.matchMedia;
 });
+// The globals a test stubs (the CSV's Blob URL, the clipboard), put back whatever the test's outcome (review Q6).
+const nativeUrl = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+const nativeClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 afterEach(() => {
   window.matchMedia = native;
+  URL.createObjectURL = nativeUrl.create;
+  URL.revokeObjectURL = nativeUrl.revoke;
+  if (nativeClipboard) Object.defineProperty(navigator, "clipboard", nativeClipboard);
+  else Reflect.deleteProperty(navigator, "clipboard");
+  vi.restoreAllMocks();
 });
+const noRetry = (client: QueryClient) => client.setDefaultOptions({ queries: { retry: false } });
 
 function open(code: string, options: Parameters<typeof openScreen>[1] = {}) {
   navigation.setUrl(`/winner/?code=${code}`);
@@ -210,16 +230,19 @@ describe("the Winner page on the phone (F103)", () => {
     expect(document.body).not.toHaveTextContent(/staff/i);
   });
 
-  it("More winners: up to 3 others (never this drop), each to its own Winner page", async () => {
-    await open(codeOf(LOST));
+  it("More winners: up to 3 others (never this drop), each to its own Winner page with that winner's spend", async () => {
+    mock.db.results[WON]!.winnerSpentSantim = 1_234_500; // Selam_42's spend as /winners sends it: ETB 12,345
+    const { client, api } = await open(codeOf(LOST));
     const more = await found("[data-more]");
     const links = Array.from(more.querySelectorAll("a[data-more-winner]"));
-    expect(links.length).toBeGreaterThan(0);
-    expect(links.length).toBeLessThanOrEqual(3);
-    for (const link of links) {
-      expect(link.getAttribute("href")).toMatch(/^\/winner\/\?code=DR-/);
-      expect(link.getAttribute("href")).not.toContain(codeOf(LOST));
-    }
+    const items = client.getQueryData(winnersQuery(api).queryKey)?.items;
+    const expected = moreWinners(items, LOST).map((winner) => `/winner/?code=${winner.code}`);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(expected);
+    expect(expected.join()).not.toContain(codeOf(LOST));
+    expect(text(more.querySelector(`a[href="/winner/?code=${codeOf(WON)}"]`))).toMatch(
+      /Selam_42Won for ETB 12,345$/,
+    );
     expect(within(more).getByRole("link", { name: /^All/ })).toHaveAttribute("href", "/winners/");
   });
 
@@ -247,11 +270,67 @@ describe("the Winner page on the phone (F103)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Winner");
   });
 
+  it("no winner (NO_WINNER): the prize, No bids were placed in the winner card's place, no log, the checks", async () => {
+    await open(codeOf(NO_WINNER));
+    const outcome = await screen.findByRole("heading", { name: "No bids were placed" });
+    expect(outcome.closest("[data-outcome]")).toHaveAttribute("data-outcome", "no-winner");
+    expect(document.querySelector("[data-winner-card]")).toBeNull();
+    expect(document.querySelector("[data-log]")).toBeNull();
+    expect(document.querySelector("[data-checks]")).not.toBeNull();
+    expect(logReads()).toHaveLength(0);
+  });
+
+  it("a refusal while reading (not the network): Something went wrong, and Try again reads again", async () => {
+    mock.use("result:FORBIDDEN", { once: true });
+    await open(codeOf(WON), { prepare: noRetry });
+    expect(
+      await screen.findByRole("heading", { name: "Something went wrong" }),
+    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Selam_42" })).toBeInTheDocument();
+  });
+
+  it("the log's first page offline: the offline state in the log card, and Try again shows the rows", async () => {
+    mock.use("bidLog:NETWORK", { once: true });
+    await open(codeOf(LOST), { prepare: noRetry });
+    const log = await found("[data-log]");
+    expect(await within(log).findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+    fireEvent.click(within(log).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(phoneRows()).toHaveLength(6));
+  });
+
+  it("an earlier page that fails: its line over Load earlier bids, which reads it again", async () => {
+    await open(codeOf(LOST), { prepare: noRetry });
+    await waitFor(() => expect(phoneRows()).toHaveLength(6));
+    fireEvent.click(screen.getByRole("button", { name: "Show all 412 bids" }));
+    mock.use("bidLog:NETWORK", { once: true });
+    fireEvent.click(screen.getByRole("button", { name: "Load earlier bids" }));
+    expect(await screen.findByText("We couldn't load more of the log.")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50)); // the kit's double-tap guard
+    fireEvent.click(screen.getByRole("button", { name: "Load earlier bids" }));
+    await waitFor(() => expect(phoneRows()).toHaveLength(100));
+  });
+
+  it("exactly one page of bids (50): Show all shows them all, no Load earlier and no empty read", async () => {
+    mock.db.bids[LOST] = mock.db.bids[LOST]!.slice(-50);
+    mock.db.results[LOST]!.totalBids = 50;
+    await open(codeOf(LOST));
+    await waitFor(() => expect(phoneRows()).toHaveLength(6));
+    fireEvent.click(screen.getByRole("button", { name: "Show all 50 bids" }));
+    expect(phoneRows()).toHaveLength(50);
+    expect(screen.queryByRole("button", { name: "Load earlier bids" })).toBeNull();
+    expect(logReads()).toHaveLength(1);
+  });
+
+  it("a result not in yet is asked again whenever the page opens; one that is in keeps its lifetime", () => {
+    expect(refetchPendingOnMount({ state: { data: null } })).toBe("always");
+    expect(refetchPendingOnMount({ state: { data: mock.db.results[LOST] } })).toBe(true);
+    expect(refetchPendingOnMount({ state: { data: undefined } })).toBe(true);
+  });
+
   it("offline while reading: the app's offline state, and Try again reads again", async () => {
     mock.use("result:NETWORK", { once: true });
-    await open(codeOf(WON), {
-      prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
-    });
+    await open(codeOf(WON), { prepare: noRetry });
     expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
     const retry = await screen.findByRole("button", { name: "Try again" });
     fireEvent.click(retry);
@@ -264,6 +343,9 @@ describe("the Winner page on the phone (F103)", () => {
     await waitFor(() => expect(phoneRows()).toHaveLength(6));
     expect(text(firstOfLog())).toBe("0:00 · Abel_77 አሸነፈ");
     expect(text(document.querySelector('[data-delivery="onItsWay"]'))).toBe("2ማድረስበመንገድ ላይ ነው");
+    expect(text(document.querySelector("[data-spent-note]"))).toBe(
+      "ETB 20 መግቢያ + 6 ቢዶች (2፣ 3፣ 5፣ 8፣ 10፣ 15)",
+    );
   });
 });
 
@@ -274,6 +356,9 @@ describe("the Winner page on desktop (F103)", () => {
 
   it("the table: # · Server time to the ms · Player · Bid, the wide end row on top, no Clock column", async () => {
     bidNumberOf(LOST, 412, 6); // the ladder's 6th fee, ETB 15
+    const result = mock.db.results[LOST]!;
+    // 10.9 s of silence: 10, never 11 (AC2 on desktop too).
+    result.closedAt = new Date(Date.parse(result.winningBid!.acceptedAt) + 10_900).toISOString();
     await open(codeOf(LOST));
     const table = await screen.findByRole("table");
     expect(within(table).getAllByRole("columnheader").map(text)).toEqual([
@@ -284,7 +369,7 @@ describe("the Winner page on desktop (F103)", () => {
     ]);
     await waitFor(() => expect(table.querySelectorAll("tr[data-seq]")).toHaveLength(6));
     expect(text(table.querySelector("tbody tr"))).toBe(
-      "0:00 · no new bid in 30 seconds · Abel_77 wins",
+      "0:00 · no new bid in 10 seconds · Abel_77 wins",
     );
     const first = table.querySelector('tr[data-seq="412"]')!;
     expect(text(first)).toMatch(/^412\d{1,2}:\d{2}:\d{2}\.\d{3} [AP]MAAbel_77ETB 15$/);
@@ -312,7 +397,14 @@ describe("the Winner page on desktop (F103)", () => {
     const reads = mock.log.filter((entry) => entry.op === "GET /public/drops/{dropId}/log.csv");
     expect(reads.map((entry) => entry.authenticated)).toEqual([false]);
     expect((await created[0]!.text()).startsWith("seq,handle,bid_number,accepted_at")).toBe(true);
-    click.mockRestore();
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("More winners: each card's chip is that winner's spend from /winners", async () => {
+    mock.db.results[WON]!.winnerSpentSantim = 1_234_500;
+    await open(codeOf(LOST));
+    const card = await found(`a[data-more-winner][href="/winner/?code=${codeOf(WON)}"]`);
+    expect(text(card)).toMatch(/Won for ETB 12,345$/);
   });
 
   it("Share copies the drop's link (Copy link's toast)", async () => {

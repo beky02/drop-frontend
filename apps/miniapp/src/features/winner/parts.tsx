@@ -22,10 +22,11 @@ import {
   useLocale,
   useT,
 } from "@drop/i18n";
-import { noBreak } from "@drop/ui";
+import { States, noBreak } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { addisDay } from "../../lib/addis-date";
 import { useShowsCount } from "../home/launch-mode";
@@ -44,7 +45,10 @@ export const FIRST_ROWS = 6;
  */
 export function useWinnerPage(api: ApiClient, dropId: string, code: string | null) {
   const drop = useQuery({ ...dropQuery(api, dropId), gcTime: FINAL_GC_MS });
-  const result = useQuery(resultQuery(api, dropId, false));
+  const result = useQuery({
+    ...resultQuery(api, dropId, false),
+    refetchOnMount: refetchPendingOnMount,
+  });
   // A result exists only for an ended drop: its log is public and final then.
   const over = result.data != null;
   const log = useInfiniteQuery({
@@ -55,6 +59,14 @@ export function useWinnerPage(api: ApiClient, dropId: string, code: string | nul
   return { dropId, code, drop, result, log, winners };
 }
 export type WinnerPage = ReturnType<typeof useWinnerPage>;
+
+/**
+ * A result not in yet (409 → null) is asked again whenever the page opens (F103 review Q1): one read per open, no
+ * polling; a result that is in follows its lifetime as usual.
+ */
+export function refetchPendingOnMount(query: { state: { data: unknown } }): boolean | "always" {
+  return query.state.data === null ? "always" : true;
+}
 
 export type PageState =
   | { kind: "loading" }
@@ -263,7 +275,9 @@ export function LogMore({
       </Button>
     );
   }
-  if (!log.hasNextPage) return null;
+  // Every bid read already (a last page of exactly 50): no "Load earlier" and no empty read (review Q7).
+  const read = log.data.pages.reduce((count, p) => count + p.items.length, 0);
+  if (!log.hasNextPage || read >= total) return null;
   return (
     <>
       {log.isFetchNextPageError ? (
@@ -330,5 +344,16 @@ export function CrownGlyph({ className }: { className?: string }) {
     >
       <path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" />
     </svg>
+  );
+}
+
+/** The log's first page failed: the app's offline state when the network is down, else Couldn't load (review Q2). */
+export function LogError({ page }: { page: WinnerPage }) {
+  const { log } = page;
+  const retry = () => void log.refetch();
+  return toProblem(log.error).code === "NETWORK" ? (
+    <States state="offline" onRetry={retry} retryBusy={log.isFetching} />
+  ) : (
+    <GenericError onRetry={retry} busy={log.isFetching} />
   );
 }
