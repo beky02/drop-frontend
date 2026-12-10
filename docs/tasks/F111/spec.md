@@ -1,7 +1,7 @@
 ---
 id: F111
 title: "Terms and Privacy, phone and desktop (the owner's final design, 10 Dec 2026): phone row 13, Desktop rows 1 and 5"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F109
 depends_on: [F109]
 frames: ["Final · Terms", "Final · Privacy", "Desktop · Terms", "Desktop · Privacy", "Desktop · Terms · guest", "Desktop · Privacy · guest"]
