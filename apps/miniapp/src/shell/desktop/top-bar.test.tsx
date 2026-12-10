@@ -236,6 +236,20 @@ describe("the desktop top bar signed in (F94 AC4)", () => {
     );
   });
 
+  it("in the waiting room Drops is its section, on a result My drops (aria-current true, F107 plan D14)", async () => {
+    where.path = "/drop/wait/";
+    const wait = await openScreen((deps) => <DesktopTopBar deps={deps} lined />);
+    await screen.findByRole("link", { name: /^Your account, / });
+    expect(nav().queryByRole("link", { current: "page" })).toBeNull();
+    expect(nav().getByRole("link", { current: true })).toHaveAccessibleName("Drops");
+    wait.view.unmount();
+    where.path = "/drop/result/";
+    await openScreen((deps) => <DesktopTopBar deps={deps} lined />);
+    await screen.findByRole("link", { name: /^Your account, / });
+    expect(nav().queryByRole("link", { current: "page" })).toBeNull();
+    expect(nav().getByRole("link", { current: true })).toHaveAccessibleName("My drops");
+  });
+
   it("the bell: its count in its name and the red dot while there are unread notices; none at 0", async () => {
     const { client } = await openScreen((deps) => <DesktopTopBar deps={deps} lined />);
     await screen.findByRole("link", { name: /^Your account, / });

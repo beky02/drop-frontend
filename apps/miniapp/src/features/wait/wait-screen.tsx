@@ -53,14 +53,20 @@ import { RoomBoundary } from "../live/room-boundary";
 import { useRestDue } from "../live/use-rest-due";
 import { useRoomUser } from "../live/use-room-user";
 import type { UserState } from "../live/user-state";
-import { GetReady, type CoverState } from "./components/get-ready";
+import { GetReady } from "./components/get-ready";
 import { StartBoxes, useToStart } from "./components/start-boxes";
+import { coverOf } from "./cover";
 import { waitLeaveFor } from "./leave-for";
-import { readiness } from "./readiness";
 import { useOnline } from "../../lib/use-online";
 import { WaitOffline } from "./wait-offline";
 import { BackLink } from "../../lib/back";
 import { DropLookupError } from "../../components/drop-lookup-error";
+import { LazyBoundary } from "../../components/lazy-boundary";
+import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
+import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
+import { DISPLAY_UNTIL_CONFIG } from "../drop/content";
+import { LazyDesktopWait } from "./desktop/desktop-wait-lazy";
+import { WaitSkeleton } from "./desktop/wait-skeleton";
 
 /** Phase 2's top-up from Get ready (`flags.topup`): never in the first load, never rendered in phase 1 (F07b P1). */
 const TopupSheet = lazy(() =>
@@ -347,11 +353,22 @@ function WaitGate({
  * the room) on the paper, never cut: the kit's BackBar truncates its 22 px title, and "መጠባበቂያ ክፍል" didn't fit beside a
  * four-digit balance (review D1). It wraps instead.
  */
-function Shell({ children, right }: { children: ReactNode; right?: ReactNode }) {
+function Shell({
+  children,
+  right,
+  desktopHidden = false,
+}: {
+  children: ReactNode;
+  right?: ReactNode;
+  /** Hidden from 1024 px, where the desktop page (or its skeleton) shows (F107). */
+  desktopHidden?: boolean;
+}) {
   const t = useT("waitingRoom");
   const common = useT("common");
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
+    <main
+      className={`mx-auto flex min-h-dvh max-w-md flex-col bg-paper ${desktopHidden ? "lg:hidden" : ""}`}
+    >
       <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-s-1 bg-paper pr-s-5 pl-s-1">
         <BackLink
           href={BACK}
@@ -373,15 +390,28 @@ function Gutter({ children }: { children: ReactNode }) {
   return <div className="px-page-x">{children}</div>;
 }
 
+/**
+ * The loading state: the phone's skeleton, and from 1024 px the desktop page's (CSS, before the width is known: F98's
+ * rule, desktop-shaped from the first paint; F107).
+ */
 function WaitLoading() {
+  const desktopLoading = useDesktopLoading();
+  const failed = useDesktopFailed();
   return (
-    <Shell>
-      <div aria-busy="true" className="flex flex-col gap-s-4 px-page-x pt-s-2">
-        <Skeleton className="h-23 rounded-v2-card" />
-        <Skeleton className="h-34 rounded-v2-card" />
-        <Skeleton className="h-60 rounded-v2-card" />
-      </div>
-    </Shell>
+    <>
+      <Shell desktopHidden={!failed}>
+        <div aria-busy="true" className="flex flex-col gap-s-4 px-page-x pt-s-2">
+          <Skeleton className="h-23 rounded-v2-card" />
+          <Skeleton className="h-34 rounded-v2-card" />
+          <Skeleton className="h-60 rounded-v2-card" />
+        </div>
+      </Shell>
+      {desktopLoading ? (
+        <div className="hidden lg:block">
+          <WaitSkeleton />
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -391,15 +421,30 @@ function WaitLoading() {
  */
 function Leaving({ toLive }: { toLive: boolean }) {
   const t = useT();
+  const desktopLoading = useDesktopLoading();
+  const failed = useDesktopFailed();
+  const title = toLive ? t("live.roomTitle") : t("waitingRoom.title");
   return (
-    <main aria-busy="true" className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
-      <h1 className="sr-only">{toLive ? t("live.roomTitle") : t("waitingRoom.title")}</h1>
-      <div className="h-14" />
-      <div className="flex flex-col gap-s-4 px-page-x pt-s-2">
-        <Skeleton className="h-23 rounded-v2-card" />
-        <Skeleton className="h-34 rounded-v2-card" />
-      </div>
-    </main>
+    <>
+      <main
+        aria-busy="true"
+        className={`mx-auto flex min-h-dvh max-w-md flex-col bg-paper ${failed ? "" : "lg:hidden"}`}
+      >
+        <h1 className="sr-only">{title}</h1>
+        <div className="h-14" />
+        <div className="flex flex-col gap-s-4 px-page-x pt-s-2">
+          <Skeleton className="h-23 rounded-v2-card" />
+          <Skeleton className="h-34 rounded-v2-card" />
+        </div>
+      </main>
+      {/* From 1024 px this page's desktop shape, never the phone's, until the next page draws its own (plan D16). */}
+      {desktopLoading ? (
+        <div className="hidden lg:block">
+          <h1 className="sr-only">{title}</h1>
+          <WaitSkeleton />
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -504,16 +549,19 @@ function WhenLine({
 function MovedBanner({
   startAt,
   serverOffsetMs,
+  bleed = true,
 }: {
   startAt: string;
   serverOffsetMs: number | null;
+  /** The phone's full-width banner (out of the page's gutter); the desktop page's sits in its column. */
+  bleed?: boolean;
 }) {
   const t = useT("waitingRoom");
   const dateLine = useDateLine();
   const now = useServerNow(serverOffsetMs);
   if (now === null) return null;
   return (
-    <div data-moved className="-mx-page-x">
+    <div data-moved className={bleed ? "-mx-page-x" : undefined}>
       <Banner tone="info" text={t("moved", { when: dateLine(startAt, now) })} />
     </div>
   );
@@ -545,24 +593,7 @@ function GetReadyFor({
   onTopUp: ((neededSantim: number) => void) | null;
 }) {
   const ladder = rules.ladderSantim;
-  const ready = user
-    ? readiness({
-        ladderSantim: ladder,
-        entryFeeSantim: rules.entryFeeSantim,
-        spentSantim: user.spentSantim,
-        bidsUsed: user.bidsUsed,
-        balanceSantim: user.balanceSantim,
-        maxBids,
-      })
-    : null;
-  // The server's numbers don't add up, or no bid is left to place: no line rather than a made-up one.
-  const cover: CoverState | null = user
-    ? ready && ready.total > 0
-      ? { kind: "known", ready }
-      : null
-    : userFailed
-      ? { kind: "failed", onRetry: onUserRetry, retrying: userRetrying }
-      : { kind: "checking" };
+  const cover = coverOf({ user, userFailed, onUserRetry, userRetrying, rules, maxBids });
   const topBid =
     ladder[Math.min(maxBids ?? ladder.length, ladder.length) - 1] ?? ladder.at(-1) ?? 0;
   return (
@@ -612,7 +643,11 @@ function WaitingRoom({
   const t = useT("waitingRoom");
   const router = useRouter();
   const { signedIn } = useSettledSession(session);
-  const { flags } = useConfig(api);
+  const config = useConfig(api);
+  const { flags } = config;
+  const display = (config.fromServer ? config.display : null) ?? DISPLAY_UNTIL_CONFIG;
+  const desktop = useDesktopLayout();
+  const failed = useDesktopFailed();
   const snapshot = live.snapshot;
   // The start: the socket's snapshot (it holds a move: the snapshot always wins, review L1), then a V2 postpone's new
   // one (lifecycle only: no snapshot), then REST's — a stale read never pulls a move back (D2).
@@ -645,8 +680,36 @@ function WaitingRoom({
   const low = user !== null && user.balanceSantim < (rules.ladderSantim[user.bidsUsed] ?? 0);
   const price = drop.product.referencePriceSantim;
 
-  return (
+  const onTopUp = flags.topup ? openTopup : null;
+  const notices = (
+    <>
+      {/* Home's place: under the app bar, before the prize (review D1). */}
+      <WaitOffline online={online} />
+      {moved ? (
+        <MovedBanner startAt={startAt} serverOffsetMs={live.serverOffsetMs} bleed={false} />
+      ) : null}
+    </>
+  );
+  const sheet =
+    flags.topup && sheetMounted ? (
+      <Suspense fallback={null}>
+        <TopupSheet
+          open={topupFor !== null}
+          onClose={() => setTopupFor(null)}
+          neededSantim={topupFor ?? undefined}
+          signedIn={signedIn}
+          onPaid={onPaid}
+          returnFocus={() =>
+            document.querySelector<HTMLElement>(desktop ? "#before-title" : "#get-ready")
+          }
+          deps={{ api, session, ...topup }}
+        />
+      </Suspense>
+    ) : null;
+  // The phone body (the boards at 360 px); `hidden` from 1024 px, where the desktop page shows.
+  const phone = (hidden: boolean) => (
     <Shell
+      desktopHidden={hidden}
       right={
         user ? (
           <WalletChip
@@ -698,7 +761,7 @@ function WaitingRoom({
             maxBids={maxBids}
             entryPaidSantim={entryPaidSantim}
             smsOn={smsOn}
-            onTopUp={flags.topup ? openTopup : null}
+            onTopUp={onTopUp}
           />
         </RoomBoundary>
       </div>
@@ -710,19 +773,45 @@ function WaitingRoom({
         }
         note={t("btnNote")}
       />
-      {flags.topup && sheetMounted ? (
-        <Suspense fallback={null}>
-          <TopupSheet
-            open={topupFor !== null}
-            onClose={() => setTopupFor(null)}
-            neededSantim={topupFor ?? undefined}
-            signedIn={signedIn}
-            onPaid={onPaid}
-            returnFocus={() => document.querySelector<HTMLElement>("#get-ready")}
-            deps={{ api, session, ...topup }}
-          />
-        </Suspense>
-      ) : null}
     </Shell>
+  );
+
+  // From 1024 px the desktop board (its own chunk; the phone body if it can't load), fed the values above: the gate, the
+  // socket and the reads stay here, so the chunk never delays the move to the live room (F107).
+  if (desktop) {
+    return (
+      <>
+        <LazyBoundary
+          fallback={phone(false)}
+          holding={<WaitSkeleton />}
+          onFail={reportDesktopFailure}
+        >
+          <LazyDesktopWait
+            drop={drop}
+            startAt={startAt}
+            count={count}
+            serverOffsetMs={live.serverOffsetMs}
+            stale={stale}
+            rules={rules}
+            maxBids={maxBids}
+            entryPaidSantim={entryPaidSantim}
+            user={user}
+            userFailed={userFailed}
+            onUserRetry={onUserRetry}
+            userRetrying={userRetrying}
+            onTopUp={onTopUp}
+            display={display}
+            notices={notices}
+          />
+        </LazyBoundary>
+        {sheet}
+      </>
+    );
+  }
+  return (
+    <>
+      {phone(!failed)}
+      {sheet}
+    </>
   );
 }

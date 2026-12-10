@@ -4,5 +4,22 @@
   "days": "{days, plural, other {# ቀን}}",
   "readyChecking": "ቀሪ ሂሳብዎን በማረጋገጥ ላይ…",
   "readyError": "ቀሪ ሂሳብዎን ማረጋገጥ አልቻልንም።",
-  "topup": "በtelebirr ይሙሉ"
+  "topup": "በtelebirr ይሙሉ",
+  "desk": {
+    "soundOn": "ድምፅ በርቷል",
+    "soundOff": "ድምፅ ጠፍቷል",
+    "players": "{people, plural, other {# ተጫዋቾች ገብተዋል}}",
+    "joinedHour": "{count, plural, other {ባለፈው ሰዓት # ተቀላቀሉ}}",
+    "keep": "ይህን ገጽ ክፍት ያድርጉ። ቀጥታ ሲጀምር የቢድ ቁልፉ እዚሁ ይታያል።",
+    "beforeT": "ከመጀመሩ በፊት",
+    "priceT": "ቢዶችዎ የሚያስወጡት",
+    "priceSub": "የመጀመሪያው ቢድ {firstBid} ነው፤ ከዚያ በየጊዜው ትንሽ ይጨምራል። ለዚህ ጨረታ ከ{maxSpend} አይበልጥም።",
+    "clockT": "ሰዓቱ እንዴት ይሰራል",
+    "phaseFirst": "መጀመሪያ፣ እያንዳንዱ ቢድ ሰዓቱን ወደ {time} ይመልሳል",
+    "phaseSecond": "ቆይቶ፣ ወደ {time}",
+    "phaseThen": "ከዚያ ወደ {time}",
+    "phaseLast": "መጨረሻ ላይ፣ ወደ {time}",
+    "practice": "እየጠበቁ ይለማመዱ",
+    "leave": "ከመጠባበቂያ ክፍሉ ይውጡ"
+  }
 }
