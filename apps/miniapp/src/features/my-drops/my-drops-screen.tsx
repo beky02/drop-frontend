@@ -40,7 +40,7 @@ import {
   useLiveCard,
   useLiveNumbers,
   useStartLine,
-  waitHref,
+  joinedHref,
   type ChipTone,
 } from "./parts";
 import type { ReadAt } from "./use-overdue";
@@ -208,7 +208,7 @@ function PhoneBody({ state, toFinished }: { state: MyDropsState; toFinished: boo
             <Section title="soonH">
               {state.upcoming.map((row) => (
                 <li key={row.dropId}>
-                  <UpcomingRow row={row} />
+                  <UpcomingRow row={row} readAt={state.readAt.get(row.dropId) ?? null} />
                 </li>
               ))}
             </Section>
@@ -378,15 +378,15 @@ export function PaidChip({ className = "" }: { className?: string }) {
 }
 
 /** An upcoming or moved row: the waiting room ("you're in"). The start line on the server's clock. */
-function UpcomingRow({ row }: { row: Row }) {
-  const start = useStartLine(row);
+function UpcomingRow({ row, readAt }: { row: Row; readAt: ReadAt | null }) {
+  const start = useStartLine(row, readAt);
   return (
     <ShellLink
-      href={waitHref(row)}
+      href={joinedHref(row)}
       data-upcoming=""
-      className="flex min-h-21 items-center gap-s-5 rounded-lg bg-white py-s-4 pr-s-5 pl-s-4 text-text shadow-card focus-ring"
+      className="flex min-h-21 items-center gap-s-5 rounded-lg bg-white p-s-5 text-text shadow-card focus-ring"
     >
-      <Thumb product={row.product} size="md" />
+      <Thumb product={row.product} size="lg" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-v2-body font-bold">{row.product.name}</span>
         <span

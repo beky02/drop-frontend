@@ -37,7 +37,7 @@ import {
   useLiveCard,
   useLiveNumbers,
   useStartLine,
-  waitHref,
+  joinedHref,
 } from "../parts";
 import type { ReadAt } from "../use-overdue";
 import styles from "./desktop.module.css";
@@ -108,7 +108,7 @@ function Body({ state, toFinished }: { state: MyDropsState; toFinished: boolean 
             <Section title="soonH">
               {state.upcoming.map((row) => (
                 <li key={row.dropId}>
-                  <UpcomingRow row={row} />
+                  <UpcomingRow row={row} readAt={state.readAt.get(row.dropId) ?? null} />
                 </li>
               ))}
             </Section>
@@ -199,11 +199,11 @@ function LiveRow({ row, readAt }: { row: Row; readAt: ReadAt | null }) {
 }
 
 /** An upcoming row: the whole row to the waiting room ("you're in"); ✓ Entry paid on the right. */
-function UpcomingRow({ row }: { row: Row }) {
-  const start = useStartLine(row);
+function UpcomingRow({ row, readAt }: { row: Row; readAt: ReadAt | null }) {
+  const start = useStartLine(row, readAt);
   return (
     <ShellLink
-      href={waitHref(row)}
+      href={joinedHref(row)}
       data-upcoming=""
       className={`${styles.card} ${styles.row} ${styles.lift} focus-ring`}
     >
@@ -281,9 +281,10 @@ function DailyLimit({ api, session }: { api: ApiClient; session: Session }) {
   });
   const limits = me.data?.limits;
   if (!limits) return null;
+  // Rounded down: a full bar only once the limit is reached, never with money left (money review M1).
   const share =
     limits.dailyLimitSantim > 0
-      ? Math.min(100, Math.round((limits.todaySpentSantim / limits.dailyLimitSantim) * 100))
+      ? Math.min(100, Math.floor((limits.todaySpentSantim / limits.dailyLimitSantim) * 100))
       : 0;
   return (
     <section data-daily-limit="" aria-label={t("limitT")} className={styles.limit}>
@@ -318,7 +319,7 @@ function TelegramCard({ href }: { href: string }) {
     >
       <span aria-hidden="true" className={styles.tgCircle}>
         <svg viewBox="0 0 24 24" className={styles.tgIcon}>
-          <path d="M21 4L3 11l6 2 2 6 3-4 4 3z" fill="#fff" />
+          <path d="M21 4L3 11l6 2 2 6 3-4 4 3z" fill="currentColor" />
         </svg>
       </span>
       <span className={styles.tgText}>

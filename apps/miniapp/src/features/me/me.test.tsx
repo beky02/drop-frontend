@@ -2,7 +2,7 @@
 // the server answers and showing the server's value, a failed save toasting (AC4), the language switching before its
 // save answers and keeping the choice on a failure (AC4), Play safe and Practice hidden (AC5), the smart button wired.
 import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
-import { isIdempotencyKey } from "@drop/api";
+import { isIdempotencyKey, queryKeys } from "@drop/api";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -575,8 +575,8 @@ describe("Me on the owner's row 11 (F104)", () => {
   });
 
   it("phase 1 (safer play off): no Play safe, no My limits, no Take a break; no telebirr words, no This month numbers (AC5)", async () => {
-    const { mock } = await openMe();
-    await waitFor(() => expect(mock.log.some((entry) => entry.op === "GET /config")).toBe(true));
+    const { client } = await openMe();
+    await waitFor(() => expect(client.getQueryData(queryKeys.config)).toBeDefined()); // /config's answer, applied
     expect(screen.queryByRole("heading", { name: "Play safe" })).toBeNull();
     expect(screen.queryByRole("link", { name: /My limits|Take a break/ })).toBeNull();
     expect(pageText()).not.toMatch(/telebirr/i);

@@ -8,6 +8,7 @@
 import type { ApiClient, Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { States, noBreak } from "@drop/ui";
+import { avatarInitial } from "@drop/ui/kit";
 import { GenericError } from "../../../components/generic-error";
 import { useConfig } from "../../../config/use-config";
 import type { Session } from "../../../lib/session";
@@ -82,15 +83,15 @@ function Body({
     <>
       {me ? <Strip me={me} api={api} onEdit={onEdit} /> : null}
       <div className={layout.cols}>
-        <div className={layout.col}>
+        <div data-me-col="" className={layout.col}>
           {me ? <PlayGroup me={me} /> : null}
           {me ? <MoneyGroup api={api} /> : null}
         </div>
-        <div className={layout.col}>
+        <div data-me-col="" className={layout.col}>
           {me ? <SafeGroup me={me} api={api} /> : null}
           <HelpGroup />
         </div>
-        <div className={layout.col}>
+        <div data-me-col="" className={layout.col}>
           <AccountGroup me={me} api={api} session={session} />
           <div className={styles.out}>
             {me ? <LogOut session={session} /> : null}
@@ -113,7 +114,7 @@ function Strip({ me, api, onEdit }: { me: Me; api: ApiClient; onEdit: () => void
       <div className={styles.row}>
         <div className={styles.who}>
           <span aria-hidden="true" className={styles.avatar}>
-            {me.handle.slice(0, 1).toUpperCase()}
+            {avatarInitial(me.handle)}
           </span>
           <div className={styles.whoText}>
             <div className={styles.nameRow}>

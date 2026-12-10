@@ -160,7 +160,7 @@ describe("My drops, active (F30b AC 3)", () => {
     );
   });
 
-  it("an upcoming row: Entry paid, to the waiting room; no tabs, no counts and no Reminder on (the owner; F104 one scroll)", async () => {
+  it('an upcoming row: Entry paid, to the drop page in its "you\'re in" state; no tabs, no counts and no Reminder on (the owner; F104 one scroll)', async () => {
     await open("tab=active", (mock) => {
       mock.db.myDrops[lgTv] = {
         registeredAt: new Date().toISOString(),
@@ -170,7 +170,7 @@ describe("My drops, active (F30b AC 3)", () => {
       };
     });
     const row = screen.getByRole("link", { name: /LG 55" TV/ });
-    expect(row).toHaveAttribute("href", expect.stringMatching(/^\/drop\/wait\/\?code=DR-/));
+    expect(row).toHaveAttribute("href", expect.stringMatching(/^\/drop\/\?code=DR-/));
     expect(within(row).getByText("Entry paid")).toBeInTheDocument();
     expect(screen.getByText("Upcoming · entry paid")).toBeInTheDocument(); // the owner, 28 Nov 2026
     expect(screen.queryByText("Reminder on")).toBeNull();
@@ -334,7 +334,7 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     // To the drop's result (its Winner page once it has one: resultHref, F104 plan D6).
     expect(within(lostCard).getByRole("link", { name: "See the result ›" })).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/(winner|drop\/result)\/\?code=DR-/),
+      expect.stringMatching(/^\/winner\/\?code=DR-/),
     );
     // The lost row: the winner is the row's leader; 1 bid, ETB 22 spent.
     expect(
@@ -933,9 +933,9 @@ describe("My drops on one scroll (F104)", () => {
     expect(claim).not.toHaveClass("bg-mint");
     const bid = within(card("Galaxy A17")).getByRole("link", { name: "Bid back · ETB 10" });
     expect(bid).toHaveClass("bg-mint");
-    expect(screen.getAllByRole("link").filter((link) => link.classList.contains("bg-mint"))).toEqual(
-      [bid],
-    );
+    expect(
+      screen.getAllByRole("link").filter((link) => link.classList.contains("bg-mint")),
+    ).toEqual([bid]);
   });
 
   it("?tab=finished (Home's and Me's links) scrolls to Finished once it is drawn; a plain visit doesn't scroll", async () => {
@@ -975,6 +975,32 @@ describe("My drops on one scroll (F104)", () => {
     });
     expect(row().textContent).toMatch(/Starts (?!in )/);
     expect(row().textContent).not.toMatch(/\d+:\d\d:\d\d/);
+  });
+
+  it("an upcoming row's countdown is the server's even with no live card (the phone 3 min slow): the read's clock (review L1)", async () => {
+    fake = createFakeLive({ serverOffsetMs: 180_000 }); // one server: its socket's clock too
+    await open(
+      "",
+      (mock) => {
+        delete mock.db.myDrops[galaxy]; // no Live now card: no pong offset on the page
+        mock.db.myDrops[lgTv] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: 2000,
+          bidsUsed: 0,
+          spentSantim: 2000,
+        };
+        // Two hours from the server's now (the phone's now + 3 min).
+        mock.db.drops[lgTv]!.startAt = new Date(Date.now() + 180_000 + 2 * 3_600_000).toISOString();
+      },
+      undefined,
+      true,
+      180_000,
+    );
+    expect(document.querySelector("[data-live-card]")).toBeNull();
+    const row = () => screen.getByRole("link", { name: /LG 55" TV/ });
+    expect(row().textContent).toMatch(/Starts in 2:00:00 · /);
+    await run(1_000);
+    expect(row().textContent).toMatch(/Starts in 1:59:59 · /);
   });
 
   it("one tab's first read fails: one error state for the page (no half list), and its Retry reads it again", async () => {

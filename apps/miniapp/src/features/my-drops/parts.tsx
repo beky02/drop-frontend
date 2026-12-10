@@ -5,9 +5,9 @@
 // unchanged: the followed drop's `you` over the row's numbers, the overdue rule ("result coming", never Bid back), the
 // ended card (See the result), nothing optimistic (rule 2), every amount the API's (rule 3).
 import { queryKeys, type Schemas } from "@drop/api";
-import { formatCountdown, serverNowMs } from "@drop/core-ts";
+import { formatCountdown, remainingMs, serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
-import { useNow } from "@drop/ui";
+import { useNow, useNowSelect } from "@drop/ui";
 import { Photo, safePhoto } from "@drop/ui/kit";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -38,7 +38,7 @@ export function useServerNow(intervalMs: number, fallbackMs: number): number {
 export const bare = (formatted: string) => formatted.replace(/^ETB\s/, "");
 
 const link = (
-  path: "/drop/live" | "/drop/result" | "/drop/wait" | "/claim" | "/claim/status",
+  path: "/drop" | "/drop/live" | "/drop/result" | "/claim" | "/claim/status",
   row: Row,
 ) => (cardHref(path, { id: row.dropId, code: row.code }) ?? "/me/drops/") as Href;
 
@@ -115,19 +115,39 @@ export function useLiveNumbers(mine: ReturnType<typeof useLiveCard>["mine"]) {
 }
 
 /**
- * An upcoming row's start line on the server's clock (the shared ticker): under a day away its countdown (core-ts) then
- * the date line, else "Starts Saturday, 8:00 PM"; a moved drop says it was moved, with its new time once (review D5).
+ * An upcoming row's start line on the server's clock: under a day away its countdown (core-ts `remainingMs` on the
+ * cards' pong offset, else the list read's `X-Server-Time`, as the overdue rule; never the phone's own clock, review L1)
+ * then the date line, else "Starts Saturday, 8:00 PM"; with no server clock yet, the date line alone (as the waiting
+ * room). The countdown reads the shared 250 ms ticker but re-renders its row only when its text changes (once a second
+ * under a day, never beyond it). A moved drop says it was moved, with its new time once (review D5).
  */
-export function useStartLine(row: Row): { text: string; moved: boolean } {
+export function useStartLine(row: Row, readAt: ReadAt | null): { text: string; moved: boolean } {
   const t = useT("myDrops");
   const dateLine = useDateLine();
   const startMs = Date.parse(row.startAt);
-  const now = useServerNow(1_000, startMs);
+  const pong = useServerOffset();
+  const offset =
+    pong ??
+    (readAt !== null && readAt.serverMs !== null ? readAt.serverMs - readAt.clientMs : null);
+  const minute = useNow(60_000);
+  const now =
+    minute === null
+      ? startMs
+      : serverNowMs({ clientNowMs: minute, serverOffsetMs: Math.round(offset ?? 0) });
   const when = dateLine(row.startAt, now);
+  const counting = !row.postponedFromStartAt && offset !== null;
+  const clock = useNowSelect(250, (clientNowMs) => {
+    if (!counting || clientNowMs === null) return null;
+    const left = remainingMs({
+      deadlineMs: startMs,
+      clientNowMs,
+      serverOffsetMs: Math.round(offset),
+    });
+    return left > 0 && left < COUNTDOWN_UNDER_MS ? formatCountdown(left) : null;
+  });
   if (row.postponedFromStartAt) return { text: t("moved", { when }), moved: true };
-  const left = startMs - now;
-  return left > 0 && left < COUNTDOWN_UNDER_MS
-    ? { text: t("startsIn", { clock: formatCountdown(Math.round(left)), when }), moved: false }
+  return clock !== null
+    ? { text: t("startsIn", { clock, when }), moved: false }
     : { text: t("startsOn", { when }), moved: false };
 }
 
@@ -216,8 +236,8 @@ export function useFinishedCard(row: Row) {
   return { chip, when: dateLine(at, now), line, action };
 }
 
-/** An upcoming row's waiting-room link. */
-export const waitHref = (row: Row) => link("/drop/wait", row);
+/** An upcoming row's link: the drop page in its "you're in" state (spec Scope; its Go to waiting room is one tap on). */
+export const joinedHref = (row: Row) => link("/drop", row);
 
 /** A product's photo: `imageSmall` when there is one, else the main image (request 021), only an `https:` one. */
 export function RowPhoto({

@@ -3,7 +3,7 @@
 // brings the phone page back. The same reads and card rules as the phone (my-drops.test.tsx covers them); here what
 // only the desktop page has: its layout, the Telegram card (only for a Telegram link from /config) and the Daily limit
 // card (only with safer play on: phase 1 hides limits, rule 12). Every state on screen in e2e/desktop-my-drops.spec.ts.
-import { type ApiClient } from "@drop/api";
+import { type ApiClient, queryKeys } from "@drop/api";
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, screen, within } from "@testing-library/react";
@@ -138,15 +138,17 @@ describe("My drops on desktop (F104)", () => {
       mock.db.config.support.chatUrl = "https://example.com/chat";
     });
     expect(page()).not.toBeNull();
+    expect(first.client.getQueryData(queryKeys.config)).toBeDefined(); // /config's answer, applied
     expect(document.querySelector("[data-telegram]")).toBeNull();
     first.view.unmount();
-    await open((mock) => {
+    const second = await open((mock) => {
       mock.db.config.support.chatUrl = null;
     });
+    expect(second.client.getQueryData(queryKeys.config)).toBeDefined(); // /config's answer, applied
     expect(document.querySelector("[data-telegram]")).toBeNull();
   });
 
-  it("safer play on: the Daily limit card from GET /me's limits (no other read), its bar and My limits", async () => {
+  it("safer play on: the Daily limit card from GET /me's limits (one GET /me, no wallet read), its bar and My limits", async () => {
     const { mock } = await open((mock) => {
       mock.db.config.flags.saferPlay = true;
     });
@@ -155,12 +157,22 @@ describe("My drops on desktop (F104)", () => {
     const spent = mock.db.myDrops[galaxy]!.spentSantim; // the mock's today: the Galaxy's spend
     expect(spent).toBe(2800);
     expect(text(card)).toContain("ETB 28 of ETB 300 used today");
-    expect(card.querySelector("[data-share]")).toHaveAttribute("data-share", "9"); // 28 of 300, rounded
+    expect(card.querySelector("[data-share]")).toHaveAttribute("data-share", "9"); // 28 of 300, rounded down
     expect(within(card).getByRole("link", { name: /My limits/ })).toHaveAttribute(
       "href",
       "/me/limits/",
     );
+    expect(mock.log.filter((entry) => entry.op === "GET /me")).toHaveLength(1);
     expect(mock.log.filter((entry) => entry.op === "GET /wallet")).toHaveLength(0);
+  });
+
+  it("the bar is full only at the limit: 99.5 % used draws 99 % (money review M1)", async () => {
+    await open((mock) => {
+      mock.db.config.flags.saferPlay = true;
+      mock.db.me.limits.dailyLimitSantim = 2814; // today's 2,800 santim is 99.50 % of it
+    });
+    const card = document.querySelector<HTMLElement>("[data-daily-limit]")!;
+    expect(card.querySelector("[data-share]")).toHaveAttribute("data-share", "99");
   });
 
   it("empty: the empty card and the open live drop's priced Join, under the real title", async () => {

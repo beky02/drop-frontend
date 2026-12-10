@@ -2,6 +2,7 @@
 // strip with the smart button on the right, three columns of groups); narrower, the phone page; a failed chunk brings
 // the phone page back. The groups and their rules are the phone's (me.test.tsx); here what only the desktop page has.
 // Every state on screen in e2e/desktop-me.spec.ts.
+import { queryKeys } from "@drop/api";
 import { createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -85,13 +86,14 @@ async function open(prepare: (mock: Mock) => void = () => {}) {
 const page = () => document.querySelector<HTMLElement>("[data-desktop-me]");
 /** The three columns' group titles, left to right. */
 const columns = () =>
-  [...page()!.querySelectorAll("main > div:last-child > div")].map((column) =>
+  [...page()!.querySelectorAll("[data-me-col]")].map((column) =>
     [...column.querySelectorAll("h2")].map((h) => h.textContent),
   );
 
 describe("Your account on desktop (F104)", () => {
   it("from 1024 px: the title, the profile strip, then Play and Money | Help | Account and Log out; no phone page", async () => {
-    await open();
+    const { client } = await open();
+    await waitFor(() => expect(client.getQueryData(queryKeys.config)).toBeDefined()); // /config's answer, applied
     const desk = page()!;
     expect(desk).not.toBeNull();
     expect(document.querySelector("[data-me-phone]")).toBeNull();

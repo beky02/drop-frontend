@@ -88,11 +88,14 @@
 }
 
 /* The tiles: Balance (or Demo money), Drops joined, Wins; each at least 110 px, the board's paper boxes. */
+/* The three tiles share the room between the profile and the smart button (the board's ~142 px each). */
 .tiles {
+  flex: 1 1 auto;
   display: flex;
   gap: 10px;
 }
 .tile {
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   justify-content: center;

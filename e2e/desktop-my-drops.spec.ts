@@ -131,6 +131,8 @@ for (const locale of LOCALES) {
               "finished",
               page.locator("[data-desktop-my-drops]"),
             );
+            // The full-page shot from the top: scrolled to Finished, the sticky bar would sit over the title.
+            await page.evaluate(() => window.scrollTo(0, 0));
           }
           if (name === "limit") {
             const limit = page.locator("[data-daily-limit]");

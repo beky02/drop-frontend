@@ -199,7 +199,7 @@ async function expectJoinRowFits(page: Page, joinPrefix: string) {
 
 /**
  * Every link on My drops goes where the spec's Decided list says (F104 AC6), in either layout under `root`: the live
- * card's Bid back to the live room, an upcoming row to the waiting room ("active"); Claim to the claim flow, See the
+ * card's Bid back to the live room, an upcoming row to the drop page ("you're in") ("active"); Claim to the claim flow, See the
  * result to the Winner page, a cancelled drop to its transactions ("finished"). Claim is the dark ink button (AC4).
  */
 export async function expectMyDropsLinks(
@@ -214,10 +214,7 @@ export async function expectMyDropsLinks(
       name: new RegExp(`^${copy.bidBack.split(" · ")[0]}`),
     });
     await expect(bid).toHaveAttribute("href", /^\/drop\/live\/\?/);
-    await expect(root.locator("[data-upcoming]").first()).toHaveAttribute(
-      "href",
-      /^\/drop\/wait\/\?/,
-    );
+    await expect(root.locator("[data-upcoming]").first()).toHaveAttribute("href", /^\/drop\/\?/);
     return;
   }
   const claim = root.getByRole("link", { name: copy.claim });
