@@ -192,6 +192,8 @@ async function phoneLoad(
   if (live) await liveRoomUp(page, scopeFor(testInfo));
   await page.goto(path);
   await expect(page.locator("main").first()).toBeVisible();
+  // The live room switches layouts only once its socket has answered: wait for the phone room itself (review Q3).
+  if (live) await expect(page.locator("button[data-state]")).toBeVisible({ timeout: 15_000 });
   // `main` is in the exported HTML, so it only says the page is there. The chrome is decided at hydration, once the
   // page's scripts have run, and a desktop chunk would be asked for right then. A check that something is never
   // fetched has no element to wait for: the quiet network and one more second leave room for that moment.

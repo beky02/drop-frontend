@@ -167,6 +167,11 @@ for (const locale of LOCALES) {
           await expect(page.locator('[data-leader="you"]')).toHaveCount(0);
           await expect(page.locator("[data-desktop-room]")).not.toContainText(copy.live.leading);
         }
+        if (state === "reconnecting" || state === "paused" || state === "ended") {
+          // A leading user whose room isn't live: the pill names them, never "You're leading" (review L1, F06f L1).
+          await expect(page.locator("[data-leader]")).toHaveAttribute("data-leader", "me");
+          await expect(page.locator("[data-leader]")).not.toContainText(copy.live.leading);
+        }
         if (state === "demo-low" && locale === "en") {
           // Phase 1 (rule 12): the demo line, nothing to top up, no telebirr.
           await expect(page.locator("[data-desktop-room]")).not.toContainText(/top.?up|telebirr/i);

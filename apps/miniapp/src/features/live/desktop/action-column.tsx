@@ -8,6 +8,7 @@
 import { useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
 import type { LiveDrop } from "@drop/live";
 import { LockIcon, noBreak } from "@drop/ui";
+import { isFinalPhase } from "@drop/ui/kit";
 import { formatCountdown } from "@drop/core-ts";
 import { useId, type ReactNode } from "react";
 import { GenericError } from "../../../components/generic-error";
@@ -111,7 +112,7 @@ function ToneBanner({ model }: { model: RoomModel }) {
       );
     case "leading": {
       // FINAL and LAST: the board's final banner, its seconds on the clock. Before: "If nobody bids before 0:00, you win."
-      const final = model.phaseKind === "FINAL" || model.phaseKind === "LAST";
+      const final = model.phaseKind !== null && isFinalPhase(model.phaseKind);
       if (final && model.resetS !== null)
         return <FinalLeadBanner live={model.live} over={model.over} resetS={model.resetS} />;
       return <Banner tone="leading" look="green" title={live("leading")} body={room("lLead")} />;

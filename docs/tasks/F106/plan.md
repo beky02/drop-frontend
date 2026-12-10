@@ -130,6 +130,8 @@ core-ts clock on the shared ticker).
 ## Files
 - `apps/miniapp/src/features/live/use-room.ts` (new): the room's decisions as one hook (moved from room-screen).
 - `apps/miniapp/src/features/live/room-screen.tsx`: `Room` = hook + layout switch; `PhoneRoom`; loading/shell on desktop.
+- `apps/miniapp/src/features/live/room-notices.tsx` (new): `RoomNotices` and `RoomAnnouncements` moved out of room-screen,
+  shared by both layouts.
 - `apps/miniapp/src/features/live/components/{bid-button,bid-bar,leader-block,phase-line,bid-feed}.tsx`: export the
   shared label/latch/hint/tone/phase/age helpers (behaviour unchanged).
 - `apps/miniapp/src/features/live/desktop/*` (new): the chunk, its parts, the skeleton, two CSS modules, a Vitest file.

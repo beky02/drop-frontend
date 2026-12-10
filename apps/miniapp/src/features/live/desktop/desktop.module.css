@@ -36,8 +36,14 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: 38% minmax(0, 1fr);
+  grid-template-columns: 28% minmax(0, 1fr);
   align-items: center;
+}
+/* The board's 38 % photo column from 1280 px; narrower below, so the phase pill keeps one line (review D2). */
+@media (width >= 80rem) {
+  .stageInner {
+    grid-template-columns: 38% minmax(0, 1fr);
+  }
 }
 .photo {
   display: flex;
@@ -93,13 +99,13 @@
   opacity: 0.6;
 }
 .phase {
-  display: inline-flex;
+  display: inline-block;
   box-sizing: border-box;
   max-width: 100%;
   min-height: 34px;
-  align-items: center;
-  justify-content: center;
   padding: 7px 14px;
+  text-align: center;
+  text-wrap: balance;
   border-radius: 17px;
   font-size: 14px;
   line-height: 20px;
@@ -131,7 +137,7 @@
   padding: 4px 18px 4px 6px;
   border-radius: 24px;
   background: var(--c-white);
-  box-shadow: 0 4px 14px rgba(27, 26, 58, 0.1);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--c-text) 10%, transparent);
   font-size: 17px;
   line-height: 24px;
   font-weight: 700;
@@ -143,7 +149,7 @@
 .leaderYou {
   box-shadow:
     inset 0 0 0 2px var(--c-mint),
-    0 4px 14px rgba(27, 26, 58, 0.1);
+    0 4px 14px color-mix(in srgb, var(--c-text) 10%, transparent);
 }
 
 /* ——— The product line under the stage ——— */
@@ -233,8 +239,14 @@
   font-size: 14px;
   line-height: 20px;
 }
+/* Amharic ages are longer ("ከ17 ሰከንድ በፊት"): tighter gaps and 13 px, so a "(እርስዎ)" name keeps one line (review D1). */
+.logRows:lang(am) {
+  column-gap: 20px;
+}
 .logRow:lang(am) {
-  line-height: 21px;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
 }
 .logName {
   min-width: 0;
@@ -270,6 +282,7 @@
 }
 .bannerT {
   display: block;
+  text-wrap: balance;
   font-size: 18px;
   line-height: 24px;
   font-weight: 700;
@@ -333,7 +346,7 @@
 .go {
   background: var(--c-mint);
   color: var(--c-text);
-  box-shadow: 0 8px 20px rgba(34, 221, 176, 0.35);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--c-mint) 35%, transparent);
 }
 .go:active {
   background: var(--c-mint-pressed);

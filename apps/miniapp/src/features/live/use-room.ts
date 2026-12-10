@@ -71,7 +71,7 @@ function useClockAtZero(live: LiveDrop): boolean {
 
 /**
  * The answers whose toast was pushed. The bid's mutation outlives the room (its cache, the page's life), so the mark
- * does too: a remount (Back and forward, G6, a hand-over, the layout switching at 1024 px) never pushes an answer again
+ * does too: a remount (Back and forward, G6, a hand-over) never pushes an answer again
  * (review M1/Q1/L2).
  */
 const toasted = new WeakSet<object>();
@@ -143,6 +143,11 @@ export interface RoomModel {
   myHandle: string | null;
   /** Who leads (null before the first bid). */
   leader: Leader | null;
+  /**
+   * "You're leading" may be said: the room's own leading tone (both server answers agree, the socket live, the drop
+   * running). A stale, stopped, paused or ended room keeps `leader.you` from the last `you` but never says it (F06f L1).
+   */
+  leadingShown: boolean;
   /** The user's balance (their `you`, else `GET /wallet` read here); null until either answers. */
   balance: number | null;
   /** The balance can't pay the next fee (the wallet chip's amber). */
@@ -346,6 +351,7 @@ export function useRoom({
     user,
     myHandle,
     leader,
+    leadingShown: player?.tone?.kind === "leading",
     balance,
     low,
     phaseKind,

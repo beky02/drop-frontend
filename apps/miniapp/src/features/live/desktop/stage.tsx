@@ -67,16 +67,34 @@ function PhasePill({ kind, resetS }: { kind: PhaseKind | null; resetS: number })
   );
 }
 
-function LeaderPill({ leader }: { leader: Leader }) {
+/**
+ * Who leads: "You're leading" with the mint ring only while the room says so (`leadingShown`: its leading tone); the
+ * user's own lead otherwise (stale, paused, ended, or their bid before their `you`) as the phone's "You · Selam_42".
+ */
+function LeaderPill({
+  leader,
+  myHandle,
+  leadingShown,
+}: {
+  leader: Leader;
+  myHandle: string | null;
+  leadingShown: boolean;
+}) {
   const live = useT("live");
+  const room = useT("liveRoom");
   const desk = useT("liveRoomEdgeCases");
+  const mine = leader.you || (myHandle !== null && leader.handle === myHandle);
+  const who = mine && leadingShown ? "you" : mine ? "me" : "other";
   return (
-    <p
-      data-leader={leader.you ? "you" : "other"}
-      className={`${styles.leader} ${leader.you ? styles.leaderYou : ""}`}
-    >
+    <p data-leader={who} className={`${styles.leader} ${who === "you" ? styles.leaderYou : ""}`}>
       <Avatar nickname={leader.handle} size="lg" decorative />
-      <span>{leader.you ? live("leading") : desk("leadOther", { handle: leader.handle })}</span>
+      <span>
+        {who === "you"
+          ? live("leading")
+          : who === "me"
+            ? room("meName", { handle: leader.handle })
+            : desk("leadOther", { handle: leader.handle })}
+      </span>
     </p>
   );
 }
@@ -110,7 +128,13 @@ export function Stage({ model }: { model: RoomModel }) {
               paused={snapshot.status === "PAUSED"}
             />
             {resetS !== null ? <PhasePill kind={phaseKind} resetS={resetS} /> : null}
-            {leader ? <LeaderPill leader={leader} /> : null}
+            {leader ? (
+              <LeaderPill
+                leader={leader}
+                myHandle={model.myHandle}
+                leadingShown={model.leadingShown}
+              />
+            ) : null}
           </div>
         </div>
       </div>

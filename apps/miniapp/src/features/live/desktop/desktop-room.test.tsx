@@ -15,10 +15,10 @@ import {
   type LiveStory,
 } from "@drop/live/testing";
 import { TAP_LATCH_MS } from "@drop/ui";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetDesktopFailure } from "../../../shell/desktop-pages";
+import { resetDesktopFailure, useDesktopFailed } from "../../../shell/desktop-pages";
 import { DESKTOP_QUERY } from "../../../shell/use-desktop";
 import { useToasts } from "../../../state/toasts";
 import { renderLiveRoom, serve } from "../../../test/live-room";
@@ -127,7 +127,15 @@ const spoken = (node: Element | null | undefined) => {
   for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
   return text(copy);
 };
+/** What a node shows: its text without the screen-reader-only parts (the room's announcements). */
+const shown = (node: Element | null | undefined) => {
+  if (!node) return null;
+  const copy = node.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll(".sr-only")) hidden.remove();
+  return text(copy);
+};
 const room = () => document.querySelector("[data-desktop-room]");
+const pill = () => document.querySelector("[data-leader]");
 const column = () => document.querySelector("[data-room-actions]") as HTMLElement;
 const bar = () => column().querySelector("button[data-state]") as HTMLButtonElement;
 const digits = () => document.querySelector("[data-digits]")?.textContent ?? null;
@@ -227,10 +235,14 @@ describe("the live room on desktop (F106)", () => {
     expect(column().querySelector('[data-tone="leading"]')).toBeNull();
     expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
 
-    act(() => {
-      fake.push(story.bid(3412, AT + 3));
-      fake.push(story.you(3412, AT + 3, LEADING));
-    });
+    // The user's own public bid before their `you`: the pill names them, still not "You're leading" (review L3).
+    act(() => fake.push(story.bid(3412, AT + 3)));
+    await run(0);
+    expect(pill()).toHaveAttribute("data-leader", "me");
+    expect(spoken(pill())).toBe("You · Selam_42");
+    expect(shown(room())).not.toMatch(/you're leading/i);
+
+    act(() => fake.push(story.you(3412, AT + 3, LEADING)));
     await run(0);
     expect(bar()).toHaveAttribute("data-state", "leading");
     expect(text(bar())).toBe("You're leadingNext bid: ETB 15, only if someone bids");
@@ -264,7 +276,7 @@ describe("the live room on desktop (F106)", () => {
   it("red only in FINAL and LAST: Hot's clock and phase plain, Final's red (AC 3; design-spec §2.5)", async () => {
     serve(fake, DROP, [story.snapshot(3411, AT), story.you(3411, AT, OUTBID)]);
     const opened = await open();
-    // Outbid in Hot: not red (the boards drew it red; §2.5 wins, plan D4).
+    // Outbid in Hot: not red (§2.5: red only in FINAL and LAST, as the board).
     expect(timer()).not.toHaveAttribute("data-final");
     expect(document.querySelector('[data-phase="HOT"]')).toBeInTheDocument();
     opened.view.unmount();
@@ -307,12 +319,13 @@ describe("the live room on desktop (F106)", () => {
         bidsUsed: 1,
         spentSantim: 1_300,
         nextBidNumber: 2,
-        nextFeeSantim: 700,
+        // Not the ladder's 700: the button's price is the server's next fee, never the ladder read here (review S2).
+        nextFeeSantim: 800,
         maxBids: 4,
       }),
     ]);
     await open();
-    expect(text(bar())).toBe("Bid · ETB 7Your 2nd bid of 4");
+    expect(text(bar())).toBe("Bid · ETB 8Your 2nd bid of 4");
     expect(text(column().querySelector('[data-tile="spent"]'))).toBe("SpentETB 13of ETB 51");
     expect(text(column().querySelector('[data-tile="left"]'))).toBe("Bids left3/ 4");
     expect(cells()).toEqual([
@@ -322,10 +335,7 @@ describe("the live room on desktop (F106)", () => {
       ["rest", "20"],
     ]);
     // The bar's share is Spent over the max, both the server's (display only).
-    expect(column().querySelector("[data-progress]")).toHaveAttribute(
-      "data-progress",
-      String(Math.round((1_300 * 100) / 5_100)),
-    );
+    expect(column().querySelector("[data-progress]")).toHaveAttribute("data-progress", "25");
   });
 
   it("phase 1: a low balance shows the demo line, no top-up and no telebirr anywhere (AC 5; rule 12)", async () => {
@@ -360,5 +370,58 @@ describe("the live room on desktop (F106)", () => {
     await run(50);
     expect(room()).toBeNull();
     expect(text(document.querySelector("button[data-state]"))).toBe("Bid back · ETB 10");
+    // Reported to the shell, which drops its desktop chrome for the visit (review Q2).
+    expect(renderHook(() => useDesktopFailed()).result.current).toBe(true);
+  });
+
+  it.each([
+    [
+      "the socket goes quiet",
+      () => [story.snapshot(3412, AT), story.you(3412, AT, LEADING)],
+      async () => {
+        act(() => fake.silence());
+        await run(3_100);
+      },
+      "off",
+    ],
+    [
+      "the drop is paused",
+      () => [
+        story.snapshot(3412, AT, { status: "PAUSED" }),
+        story.paused(3412, AT),
+        story.you(3412, AT, LEADING),
+      ],
+      async () => {},
+      "paused",
+    ],
+  ] as const)(
+    'while %s, the stage never says "You\'re leading": the pill names the user, no ring (review L1; F06f L1)',
+    async (_, messages, then, state) => {
+      serve(fake, DROP, [...messages()]);
+      await open();
+      await then();
+      expect(bar()).toHaveAttribute("data-state", state);
+      expect(pill()).toHaveAttribute("data-leader", "me");
+      expect(spoken(pill())).toBe("You · Selam_42");
+      expect(shown(room())).not.toMatch(/you're leading/i);
+    },
+  );
+
+  it("phase 2: short of the next fee, the desktop button tops up through the one sheet (review M2)", async () => {
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    mock.db.config.flags.topup = true; // phase 2
+    mock.db.wallet.balanceSantim = 400; // short of the next ETB 10 fee: the smallest chip, ETB 50
+    serve(fake, DROP, [
+      story.snapshot(3411, AT),
+      story.you(3411, AT, { ...OUTBID, balanceSantim: 400 }),
+    ]);
+    await open({ mock });
+    await run(3_000); // the wallet read after the first snapshot
+    expect(bar()).toHaveAttribute("data-state", "topup");
+    expect(text(bar())).toMatch(/^Top up ETB 50 to bid/);
+    act(() => fireEvent.click(bar()));
+    await run(50);
+    const sheet = screen.getByRole("dialog", { name: "Top up with telebirr" });
+    expect(text(sheet)).toContain("Pay ETB 50 with telebirr");
   });
 });
