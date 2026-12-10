@@ -38,14 +38,16 @@ Updated 10 Dec 2026, main `f424f33c` = origin (F104, F105 and the smoke's update
 - **In flight:** [F106](F106/spec.md) the live room on desktop (lane A) and [F107](F107/spec.md) the waiting room and the
   result on desktop (lane B), from the owner's Desktop row 4 (10 Dec). [F108](F108/spec.md) the notifications panel
   (row 3) goes to the first lane free.
-- **Next:** desktop boards for the pages that still have none: Claim (3 pages), Practice (4), Legal (2), first visit
-  (Welcome, Story), the bid log page and My limits (waits for safer play). Or a go for the desktop polish task (the
-  shell's desktop chrome: F97 Q3, F94 L4, F95 D9, F98 Q5 in BACKLOG §4; M, ~1.5 h).
+- **Next (the owner's final design, 10 Dec):** lane A: F106 → [F108](F108/spec.md) bell panel → [F110](F110/spec.md)
+  practice; lane B: F107 → [F109](F109/spec.md) claim → [F111](F111/spec.md) Terms and Privacy. Each starts in its own
+  session when its lane frees up. The final canvas also has My limits (row 12, Desktop row 5: goes with
+  [F06i](F06i/spec.md), safer play) and Joining · paying the entry after a top-up (goes with [F04g](F04g/spec.md),
+  phase 2). The pages already built changed only in where their links go.
 - **Then:** the next desktop page once its board comes; F82 after B35; [F53](F53/spec.md) after the winner design.
 - **Alongside, own session:** none; [F12b](F12b/spec.md) needs your devices and a time.
-- **Your asks:** desktop boards for Claim, Practice, Legal and first visit, or the polish go; F105's two
+- **Your asks:** the board's Terms and Privacy text (with legal); a Welcome/Story board or the polish go; F105's two
   top-up copy questions for F04g ("within 2 minutes" against the contract's no time bound; the limit line's wording); F103's copy ("everyone refunded", the Amharic endings, "On its
-  way"); F99's copy (free delivery wording, support hours, "final phase"); the One tap tile (BACKLOG §2); a time for
+  way"); F99's copy ("final phase"; the delivery wording and the 24-hour call are answered: the final boards' lines, the owner's "Yes, use it", 10 Dec); the One tap tile (BACKLOG §2); a time for
   F12b; the go for B35; staging's redeploy to 0.13.47.
 - **Waiting on others:** B35 (your go) and your Telegram bot → F82; your winner design → F53; Ethio Telecom's telebirr
   bridge names → F12b part B; request 014 → F04g; 015 → F06i.
@@ -549,6 +551,9 @@ Owner's notes:
 | [F106](F106/spec.md) | The live room on desktop (the owner, 10 Dec): outbid, leading, final phase (lane A) | Desktop · Live room ×3 | F105 | in_progress |
 | [F107](F107/spec.md) | The waiting room and the result on desktop, plus the kit's You're in pop-up (lane B) | Desktop · Waiting room, Result ×2, Join done (kit) | F105 | in_progress |
 | [F108](F108/spec.md) | The notifications panel under the desktop bell (the first lane free after F106/F107) | Desktop · Notifications panel | F106 | todo |
+| [F109](F109/spec.md) | Claim your prize, phone + desktop (the owner's final design, 10 Dec): row 12 / Desktop row 6 (lane B after F107) | Final/Desktop · Claim ×3 | F107 | todo |
+| [F110](F110/spec.md) | The practice drop, phone + desktop: row 13 / Desktop row 7; the starter drop stays parked (lane A after F108) | Final/Desktop · Practice ×4 | F108 | todo |
+| [F111](F111/spec.md) | Terms and Privacy, phone + desktop: one layout, today's text until legal approves the board's (lane B after F109) | Final/Desktop · Terms, Privacy | F109 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
