@@ -369,17 +369,17 @@ for (const locale of LOCALES) {
       page,
     }, testInfo) => {
       await presetLocale(page, locale);
-      await page.goto("/me/");
+      // Notifications (no desktop page; Me has had one since F104): its back bar, no desktop top bar.
+      await page.goto("/me/notifications/");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(page.locator("header[data-desktop-bar]")).toHaveCount(0);
-      await expect(page.locator("[data-shell=nav] > nav")).toBeVisible();
       // Its banner spans the column.
       const main = (await page.getByRole("banner").boundingBox())!;
       const left = (WIDE.width - 480) / 2;
       expect(Math.round(main.x)).toBeGreaterThanOrEqual(left);
       expect(Math.round(main.x + main.width)).toBeLessThanOrEqual(left + 480);
       await page.mouse.move(2, 2);
-      await checkScreen(page, testInfo, { name: "desk-me-1440", locale, screen: WIDE });
+      await checkScreen(page, testInfo, { name: "desk-notifications-1440", locale, screen: WIDE });
     });
   });
 

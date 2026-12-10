@@ -18,6 +18,11 @@
   font-weight: 800;
   letter-spacing: -0.8px;
 }
+/* Amharic at line-height 1.5 (rule 8): the board's size is the English one. */
+.title:lang(am) {
+  line-height: 60px;
+  letter-spacing: 0;
+}
 
 /* The profile strip: the board's white card, 24 px by 28 px inside. */
 .strip {
@@ -49,6 +54,10 @@
   width: 280px;
   height: 40px;
   margin: 4px 0;
+}
+/* Amharic's taller title line (60 px): the shape keeps its place under it. */
+.lineTitle:lang(am) {
+  margin: 10px 0;
 }
 .stripShape {
   height: 96px;

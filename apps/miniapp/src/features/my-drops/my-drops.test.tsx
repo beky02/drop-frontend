@@ -914,6 +914,30 @@ describe("My drops on one scroll (F104)", () => {
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 
+  it("Live now sits first; with no live drop the section isn't there (AC2)", async () => {
+    const first = await open("");
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Live now");
+    first.view.unmount();
+    await open("", (mock) => {
+      delete mock.db.myDrops[galaxy];
+    });
+    expect(screen.queryByRole("heading", { name: "Live now" })).toBeNull();
+    expect(document.querySelector("[data-live-card]")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Finished");
+  });
+
+  it("one strong button each: Claim is the dark ink button, Bid back the mint one (AC4)", async () => {
+    await open("");
+    const claim = within(done("Galaxy A17")).getByRole("link", { name: "Claim your prize" });
+    expect(claim).toHaveClass("bg-indigo", "text-white");
+    expect(claim).not.toHaveClass("bg-mint");
+    const bid = within(card("Galaxy A17")).getByRole("link", { name: "Bid back · ETB 10" });
+    expect(bid).toHaveClass("bg-mint");
+    expect(screen.getAllByRole("link").filter((link) => link.classList.contains("bg-mint"))).toEqual(
+      [bid],
+    );
+  });
+
   it("?tab=finished (Home's and Me's links) scrolls to Finished once it is drawn; a plain visit doesn't scroll", async () => {
     const scrolled: Element[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {

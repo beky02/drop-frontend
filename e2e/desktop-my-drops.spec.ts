@@ -35,7 +35,9 @@ async function landed(page: Page, locale: Locale) {
     "aria-current",
     "page",
   );
-  await expect(page.getByRole("navigation", { name: copy.common.navLabel })).toHaveCount(0);
+  // One Main landmark: the top bar's (the BottomNav shares its name, and is gone from 1024 px).
+  await expect(page.getByRole("navigation", { name: copy.common.navLabel })).toHaveCount(1);
+  await expect(page.locator("[data-shell=nav]")).toBeHidden();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.myDrops.title);
 }
 
@@ -109,7 +111,11 @@ for (const locale of LOCALES) {
       test(`desk-my-drops-${name}-1440-${locale}`, async ({ page, request }, testInfo) => {
         await reachMyDropsState(page, locale, state, { request, testInfo }, { saferPlay });
         if (state === "loading") {
-          await expect(page.locator("[data-desktop-skeleton=my-drops]")).toBeVisible();
+          // The page's own loading under its real title (the first-load skeleton gave way to the chunk).
+          await expect(
+            page.locator("[data-desktop-my-drops] [data-my-drops-loading]"),
+          ).toBeVisible();
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
           await page.mouse.move(2, 2);
         } else {
           await landed(page, locale);

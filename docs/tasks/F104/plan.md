@@ -26,9 +26,10 @@ None needs the owner: the spec's Decided section and CLAUDE.md settle them. Reco
   live drop", no price (spec: today's "back to the live drop" line; the approved `meSmartButton.outbid` copied into
   `myDrops.backLive`, en and am literally); any other state (no bid yet, bids used up, result coming) keeps today's
   "Enter live drop". The outbid line gets the board's ↑. PAUSED stays a Live now card (today's rule).
-- **D4 Upcoming start line** (board copy, new keys `startsIn`/`startsOn`): on the same calendar day (server now)
+- **D4 Upcoming start line** (board copy, new keys `startsIn`/`startsOn`): under 24 hours from the server-offset now
+  (as built: a countdown that never shows a day count; the plan first said "the same calendar day")
   "Starts in 5:14:30 · Today, 8:00 PM", the clock from core-ts `formatCountdown` on the server-offset now and the shared
-  ticker; any later day "Starts Saturday, 8:00 PM" (the app's date line). The board's "tonight" is the app's own "Today"
+  ticker; further out "Starts Saturday, 8:00 PM" (the app's date line). The board's "tonight" is the app's own "Today"
   date word (no time-of-day words exist). The moved line stays as today.
 - **D5 No Reminder on chip** (Decided). ✓ Entry paid gets the board's check.
 - **D6 Finished:** Claim is the kit's dark `strong` button (ink, AC4); a claimed prize shows today's soft "Prize status ›"
@@ -112,9 +113,11 @@ None needs the owner: the spec's Decided section and CLAUDE.md settle them. Reco
 - `apps/miniapp/src/features/my-drops/parts.tsx` (new) — per-card hooks and small shared bits (chips, thumbs, icons).
 - `apps/miniapp/src/features/my-drops/components/my-drops-tabs.tsx` — deleted.
 - `apps/miniapp/src/features/my-drops/desktop/*` (new) — the desktop page, its lazy loader, skeleton, CSS.
-- `apps/miniapp/src/features/my-drops/my-drops.test.tsx`, `my-drops-data.test.ts` (new), `desktop/desktop-my-drops.test.tsx` (new).
+- `apps/miniapp/src/features/my-drops/my-drops.test.tsx`, `desktop/desktop-my-drops.test.tsx` (new). (No separate
+  `my-drops-data.test.ts`: the page tests cover the data hook through the screen.)
 - `apps/miniapp/src/features/me/me-screen.tsx`, `me-groups.tsx` (new), `components/smart-button-link.tsx`,
-  `components/me-icons.tsx` (new icons), `desktop/*` (new), `me.test.tsx`, `desktop/desktop-me.test.tsx` (new).
+  `components/me-icons.tsx` (new icons), `components/profile-card.tsx` (exports `Verification` for the desktop strip),
+  `desktop/*` (new), `me.test.tsx`, `desktop/desktop-me.test.tsx` (new).
 - `packages/i18n/src/messages/myDrops/{en,am}.json`, `me/{en,am}.json` — the boards' strings.
 - `apps/miniapp/src/shell/desktop-pages.ts` (+2 entries), `desktop-pages.test.ts` if it lists pages.
 - `apps/miniapp/src/shell/desktop/top-bar.tsx`, `chrome.module.css`, `top-bar.test.tsx` — the avatar pill's current state.
@@ -123,6 +126,17 @@ None needs the owner: the spec's Decided section and CLAUDE.md settle them. Reco
   adds its two pages there too: a merge keeps both).
 - `e2e/my-drops.spec.ts`, `e2e/my-drops.ts`, `e2e/me.spec.ts`, `e2e/desktop-my-drops.spec.ts` (new),
   `e2e/desktop-me.spec.ts` (new).
+- **Also outside owns (found while building):**
+  - `e2e/me-states.ts` (new): Me's state helper moved out of `me.spec.ts` so `desktop-me.spec.ts` reaches the same
+    states (a spec can't import another spec). Lane B doesn't touch it.
+  - `apps/miniapp/src/shell/app-shell.test.tsx`: three tests used `/me` as "a page with no desktop layout"; they now
+    use `/me/notifications` (still phone-only after F105), plus one test for D8's phone bar on My drops.
+  - `e2e/desktop-drops.spec.ts`: its AC7 ("another page keeps the phone layout in its column") used `/me/` as the
+    page without a desktop layout; it now uses `/me/notifications/` (one test, renamed screenshot).
+  - `apps/miniapp/src/shell/desktop-pages.test.ts`: `/me` and `/me/drops` move from the phone-only list to a test of
+    their own.
+  - `e2e/live-backend.smoke.ts`: its F52 step waited for the old Finished tab; it now finds the Finished section (the
+    smoke itself isn't run here: the PM runs it on main).
 
 ## Acceptance criteria → tests
 

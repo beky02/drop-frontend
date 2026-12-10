@@ -122,9 +122,34 @@
   font-weight: 600;
   color: var(--c-amber-text);
 }
+/* Amharic at line-height 1.5 (rule 8); the board's sizes are the English ones. */
 .line:lang(am),
-.moved:lang(am) {
+.moved:lang(am),
+.outbid:lang(am),
+.stateLine:lang(am),
+.numbers:lang(am) {
   line-height: 21px;
+}
+.h2:lang(am) {
+  line-height: 36px;
+}
+.name:lang(am),
+.limitTitle:lang(am) {
+  line-height: 26px;
+}
+.liveName:lang(am) {
+  line-height: 27px;
+}
+.when:lang(am) {
+  line-height: 20px;
+}
+.tgTitle:lang(am) {
+  line-height: 23px;
+}
+/* The chips' 12 px is the board's English size: Amharic is never under 13 px (rule 8). */
+.chip:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
 }
 .chips {
   display: flex;
