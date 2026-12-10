@@ -40,8 +40,9 @@ Updated 10 Dec 2026, main `f424f33c` = origin (F104, F105 and the smoke's update
   owner's "Yes, merge it"; owner ask not raised: the bid log's fee per row needs `BidRow.bidNumber`) and
   [F107](F107/spec.md) the desktop waiting room and result (`58ad8408`, self-merged; the owner's delivery wording in; the
   kit pop-up split into [F107b](F107b/spec.md)). Their review fixes aren't re-reviewed.
-- **Next (the owner's final design, 10 Dec):** lane A: F106 → [F108](F108/spec.md) bell panel → [F110](F110/spec.md)
-  practice; lane B: F107 → [F109](F109/spec.md) claim → [F111](F111/spec.md) Terms and Privacy → [F107b](F107b/spec.md). Each starts in its own
+- **Next (the owner's final design, 10 Dec):** lane A: F106 → [F108](F108/spec.md) bell panel → [F107b](F107b/spec.md)
+  You're in pop-up → [F110](F110/spec.md) practice; lane B: F107 → [F109](F109/spec.md) claim → [F111](F111/spec.md)
+  Terms and Privacy. Each starts in its own
   session when its lane frees up. The final canvas also has My limits (row 12, Desktop row 5: goes with
   [F06i](F06i/spec.md), safer play) and Joining · paying the entry after a top-up (goes with [F04g](F04g/spec.md),
   phase 2). The pages already built changed only in where their links go.
@@ -556,7 +557,7 @@ Owner's notes:
 | [F109](F109/spec.md) | Claim your prize, phone + desktop (the owner's final design, 10 Dec): row 12 / Desktop row 6 (lane B after F107) | Final/Desktop · Claim ×3 | F107 | in_progress |
 | [F110](F110/spec.md) | The practice drop, phone + desktop: row 13 / Desktop row 7; the starter drop stays parked (lane A after F108) | Final/Desktop · Practice ×4 | F108 | todo |
 | [F111](F111/spec.md) | Terms and Privacy, phone + desktop: one layout, today's text until legal approves the board's (lane B after F109) | Final/Desktop · Terms, Privacy | F109 | todo |
-| [F107b](F107b/spec.md) | The desktop You're in pop-up (split from F107): DeskJoinDone + DeskJoinDoneKit; 3 open questions for the PM before its plan (lane B after F111) | Desktop · Join done, Join done (kit) | F107 | todo |
+| [F107b](F107b/spec.md) | The desktop You're in pop-up (split from F107; the owner saw the phone page after a join on staging) + the waiting room's clock before the first pong (lane A after F108) | Desktop · Join done, Join done (kit) | F108 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
