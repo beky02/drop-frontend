@@ -1,7 +1,7 @@
 ---
 id: F100b
 title: "Contract 0.13.47: Winners' stats row and category chips (request 028 / B37) and the bid log's clock column (request 029 / B38, F103b folded in)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F103] # main d989b2c5: F100's slots, F103's Winner page
 frames: ["Desktop · Winners", "Desktop · Winners · guest"]

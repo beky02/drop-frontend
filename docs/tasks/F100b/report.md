@@ -25,6 +25,8 @@ The task gate (the owner, 9 Dec 2026: small tests per task), on `06142fe2`:
 
 Size-limit (kB gzipped; F103's final in brackets): `/` 297.21 (296.92) · `/drop` 295.44 (295.14) · `/drops` 294.38 (294.08) · `/drop/live` 292.2 · `/drop/wait` 290.91 · `/me` 289.78 · `/drop/result` 288.27 · **`/winner` 287.31 (286.64)** · `/practice/live` 286.54 · `/drop/joined` 286.13 · `/drop/bids` 284.88 · `/me/drops` 283.72 · **`/winners` 283.56 (282.62)** · `/legal/terms` 282.56 · `/claim` 281.06 · `/how-it-works` 280.25 · `/claim/status` 280.09 · `/legal/privacy` 279.91 · `/help` 279.84 · `/me/notifications` 278.45 · `/claim/called` 278.35 · `/me/transactions` 278.08 · `/me/wallet` 277.34 · `/me/limits` 277.02 · `/fairness` 276.94 · `/practice` 275.95 · `/practice/quiz` 275.93 · `/practice/done` 275.62 · `/story` 273.9 · `/welcome` 273.16 · `/drop/joining` 270.33 · `/login/code` 267.57 · `/signup` 267.55 · `/login` 267.55. Every route +~0.3 kB: Turbopack's CSS chunking puts the lazy desktop Winners CSS (the stats and chips rules) in the shared skeleton CSS every route loads (F100's watch item).
 
+**Final, after the review fixes (`af48cc6e` and the nickname check commit) and `git merge main` (already up to date: main `57276ebc`):** `pnpm check-changed` 0 errors · touched Vitest files api 1,397/1,397, miniapp 93/93 (winner, winners: +2 chip-switch tests, +1 chips, +1 half-up mock test) · `pnpm build:mock` OK · the same 6 e2e files **185/185**, then winner + desktop-winner 46/46 after the nickname check's fix · `pnpm build` OK · `pnpm size` every route < 300 kB, the figures above ±0.01 kB.
+
 Not run here (the owner's rule): the full `pnpm verify` and the smoke; the PM runs both on main before a push. No smoke needed for this task's own flow (the mock and the contract cover it; drop-backend 0.13.47 serves both fields).
 
 ## Acceptance criteria
@@ -55,6 +57,30 @@ Each broken once, seen red, restored:
 | e2e desktop-winners "AC1 (F100b): the chips filter the cards and follow the URL" | `router.replace` dropped (the URL stays `/winners/`) |
 | e2e desktop-winners `desk-winners-signed-1440-en` (the spend chip and chip-button check) | the chip button given the card's `.chip` class again (`rgb(255, 246, 204)` fill) |
 | e2e winner `winner-won-en`, desktop-winner `desk-winner-won-1440-en` (the red row) | seq 410's 0.8 s not applied (no red row: 0 ≠ 1) |
+| e2e desktop-winner `desk-winner-{won,guest}-1024-{en,am}` (each nickname on one line; review D1) | the under-1280 column rules off (lines `[2,2,2,2,2,2]`); a first version counting client rects stayed green (a flex item has one rect), so it counts height over line height |
+| desktop-winners "from a chip with no winners to one not answered yet: the skeleton …" (review Q1) | the placeholder guard removed ("No winners yet" and See all drops shown) |
+| desktop-winners "from All to a chip not answered yet: All's cards dimmed and busy …" (review Q2) | `aria-busy` fixed at false. Dropping `!isPlaceholderData` from Show more stays green: TanStack v5's `hasNextPage` reads the new chip's own (empty) state, so that guard is belt and braces; the test pins the behaviour |
+| chips "absent filters (a server before 0.13.46 …): no row, whatever the URL" (review S2) | written red first against the old rule (All + the URL's chip) |
+| mock handlers "stats: the mean on an exact half rounds up …" (review M1) | `2 × remainder > n` (half down): 1580 ≠ 1581 |
+
+## Review findings
+Panel: spec PASS, quality PASS, design **FAIL → fixed**, money PASS, contract PASS. Fixed in `af48cc6e` and the nickname check's follow-up commit, **not re-reviewed** (each new test proven red → green):
+| ID | Sev | Finding | Outcome |
+|---|---|---|---|
+| D1 | MAJOR | Desktop Winner at 1024: the Clock column squeezed the player column, nicknames broke mid-word | fixed: under 1280 px columns 48/160/72/108 and 10 px cell sides (measured: Amharic time 136, clock 85, fee 49 px); e2e asserts one line per nickname at 1440/1280/1024 en + am |
+| Q1 | MINOR | An empty chip's answer as placeholder showed the page's "No winners yet" + See all drops while the next chip loaded | fixed: the skeleton; unit test |
+| Q2 | MINOR | No test for the moment between two chips | fixed: two unit tests (the nav mock re-renders) |
+| Q3, Q4 | MINOR | e2e counts passed on the dimmed placeholder | fixed: wait for `aria-busy="false"`, assert the content |
+| Q5–Q8 | NIT | Same-chip tap navigates; optional classes could print "undefined"; two `bidClock`s; runtime exhaustiveness object | fixed: no-op, required props + join, `bidClockMembers`, a type-only check |
+| S1, S3 | MINOR | Plan's key order and Files list behind the code | fixed |
+| S2 | MINOR | Absent `filters` with `?type=` showed a chip an old server ignores; null vs the contract's "All only" unrecorded | fixed: absent hides the row whatever the URL; both recorded in D5 |
+| M1, M3 | MINOR/NIT | No half-up tie test; float mean in the mock | fixed: tie test, integer half up |
+| M2 | MINOR | Fee and clock asserted as one blended string | fixed: asserted apart (it showed row 411's fee is ETB 2, not 20) |
+| C2 | MINOR | Contract suggests OTHER's label for unknown categories | kept (D6), recorded; never happens until a sync adds one |
+| C1 | MINOR | `e2e/live-build.spec.ts` and `features/home/winners-strip.test.tsx` stub `/winners` without `stats`/`filters` | follow-up (outside owns; the app reads absent as an old server) |
+| C3, C4 | NIT | "—" when only `clockLeftMs` is null; the test's red row doesn't chain | kept (D3); test-only |
+| D2 | MINOR | "→" renders from a fallback font (the Inter subset lacks U+2192), app-wide | follow-up |
+| D3 | NIT | The average shows santim ("ETB 51.67") where the board drew whole birr | kept: `formatEtb`'s rule (an owner ask below) |
 
 ## Self-review
 - **Server is right:** nothing chargeable; stats, chip counts and clocks are the server's numbers as sent, shown only once answered (skeleton while loading).
@@ -78,7 +104,7 @@ Each broken once, seen red, restored:
 | Desktop · Winners | Phones chosen, 1440 | `desk-winners-chip-1440-am` | `…-en` | yes |
 | Desktop · Winners | Kits from the URL, no winners, 1440 | `desk-winners-chip-empty-1440-am` | `…-en` | not on the board (D9): the line, All one tap away |
 | Winner (phone) | won: the clock under each fee, the red row | `winner-won-am` | `winner-won-en` | yes (F103 boards' Clock) |
-| Desk · Winner | won: the Clock column, the red row, 1440 / 1280 / 1024 | `desk-winner-won-{w}-am` | `…-en` | yes |
+| Desk · Winner | won: the Clock column, the red row, 1440 / 1280 / 1024 | `desk-winner-won-{w}-am` | `…-en` | yes (at 1024 after D1's fix: tighter columns, one-line names) |
 
 ## Deviations
 - **D8:** the stats show whole amounts through `formatEtb` ("ETB 1,098,000"), not the board's "4.1M": no compact money format exists, and money copy isn't invented (CLAUDE.md rule 3).
@@ -92,6 +118,15 @@ Each broken once, seen red, restored:
 - **Amharic for the new chip labels** (Game zones, Barber shops, Cafés, Juice bars, Tailoring, Kits) and the empty-chip line: native review (D7).
 - **Compact money** ("4.1M" on the board) would need an approved format in money-copy (D8).
 - The `queries.test.ts` row for `winnersPages` needed no change (the chip sits after the spectator mark it reads).
+
+- **Stubs behind the sync** (review C1): `e2e/live-build.spec.ts` and `features/home/winners-strip.test.tsx` answer `/winners` without `stats` / `filters` (now required); add `stats: null, filters: []` in a task that owns them.
+- **The "→" glyph** (review D2): Inter's loaded subset lacks U+2192, so the Clock's arrow (and the join sheet's) comes from a fallback font; an inline SVG or the glyph's range.
+- **A cold `/winners/?type=phone`** sends All's first page (observed above the layout switch, F100 Q1) and Phones' first page; fine at today's load, worth one look in the API-calls work.
+
+## Asks for the owner
+- The average spent shows santim when it isn't whole ("ETB 51.67"); the board drew "ETB 41". Keep `formatEtb`'s exact amount, or approve a whole-birr rounding for this label?
+- The total shows the whole amount ("ETB 1,098,000"), not "4.1M" (D8): a compact money format needs your copy.
+- Native review of the new Amharic chip labels (Game zones, Barber shops, Cafés, Juice bars, Tailoring, Kits) and "በዚህ ምድብ እስካሁን አሸናፊ የለም".
 
 ## Contract requests
 None. Requests 028 and 029 are `synced` (contracts 0.13.47, `21db8d1d`).
