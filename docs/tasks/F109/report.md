@@ -34,6 +34,12 @@ Size-limit on the review fixes (live build): every route < 300 kB; `/` 297.49, *
 286.60**, **`/claim/called` 283.80**, the rest as below (unchanged). `/claim` +0.83 over the first run: `noBreak` from
 `@drop/ui`'s root (review D2).
 
+**After `git merge main` with F108 in** (`0aad44a7`, no conflict: F108 doesn't touch the claim files or
+`desktop-pages.ts`): check-changed 0 errors; Vitest claim + shell 159/159; mock build; e2e claim + desktop-claim +
+desktop-off-phone 94/94; live build; size every route < 300 kB: `/` 297.50 · `/drop` 296.54 · `/drops` 295.82 ·
+`/drop/live` 295.23 · `/me` 293.81 · `/drop/wait` 293.65 · `/drop/result` 291.13 · `/me/drops` 287.90 · **`/claim` 286.53**
+· **`/claim/status` 286.49** · **`/claim/called` 283.81** · the rest below.
+
 The first run's size-limit (kB gzipped; F107's figures in brackets): `/` 297.49 (297.55) · `/drops` 295.80 · `/drop` 295.72 · `/drop/live`
 295.21 · `/me` 293.79 · `/drop/wait` 293.63 · `/drop/result` 291.11 · `/me/drops` 287.89 · `/winner` 287.56 ·
 `/practice/live` 286.93 · **`/claim` 286.48 (281.05)** · **`/claim/status` 286.44 (281.16)** · `/drop/joined` 286.40 ·
