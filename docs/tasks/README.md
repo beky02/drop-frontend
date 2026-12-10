@@ -27,15 +27,16 @@ Updated 10 Dec 2026, main `f68adea9` = origin (pushed on the owner's "Check and 
 (B37 + B38); staging stays 0.13.44 until the owner's drop-backend redeploy. No admin ([F11](F11/spec.md)) work until the
 mini-app is finished.
 
-- **In flight:** none. F100, F101, F102, F103 and F100b are merged and pushed.
+- **In flight:** [F104](F104/spec.md) My drops + Me (lane A) and [F105](F105/spec.md) Wallet + Transactions (lane B), the
+  owner's row-11/row-5 boards (10 Dec), each in its own session. After both merge, the PM runs the full verify and the
+  full smoke on main (the owner, 10 Dec). F100–F103 and F100b are merged and pushed.
 - **Pushed (10 Dec):** origin main is `f68adea9`: F100b (Winners' stats and chips, the bid log's Clock column, 0.13.47)
   on top of `57276ebc` (F100, F101, F102, F103, the small-tests process; pushed 09:40 from this Mac, not by the PM). The
   full verify on f68adea9 passed (static 1464, live 109, dev 2; the dev step re-run after the owner's stale `pnpm dev`
   was stopped on the owner's OK), and the full smoke passed 42 with 4 data skips (no B36 kit, no NO_WINNER drop on the first
   results page, no open poll, no claimed win: local drop-backend's data after its restart). Largest route `/` 297.21 kB
   of 300, `/drops` 294.38.
-- **Next:** lane A and lane B have no ready task without your answer: the next desktop board (My drops, waiting room,
-  live room, results, wallet, account), or a go for a desktop polish task (the shell's desktop chrome: F97 Q3, F94 L4,
+- **Next:** after F104 and F105, the next desktop board (waiting room, live room, results), or a go for a desktop polish task (the shell's desktop chrome: F97 Q3, F94 L4,
   F95 D9, F98 Q5 in BACKLOG §4; M, ~1.5 h).
 - **Then:** the next desktop page once its board comes; F82 after B35; [F53](F53/spec.md) after the winner design.
 - **Alongside, own session:** none; [F12b](F12b/spec.md) needs your devices and a time.
@@ -534,11 +535,13 @@ Owner's notes:
 | [F97](F97/spec.md) | The signed-in Home on desktop (the owner, 8 Dec: "Signed-in Home"): greeting, Next up, Starting soon, kits + vote, winners at 1024 px and wider (lane A) | Desktop · Home · Next up: outbid | F95 | done |
 | [F98](F98/spec.md) | Desktop loading states (the owner, 8 Dec: "the loadings … are for mobile only"): every desktop page loads in its desktop shape at 1024 px and wider (lane A) | — (skeletons mirror the desktop boards) | F97 | done |
 | [F99](F99/spec.md) | How it works, Fairness and Help on desktop (the owner, 8 Dec, lane B): sticky side menu + 820 px article, no new API (lane B) | Desktop · How it works / Fairness / Help | — | todo |
-| [F100](F100/spec.md) | Winners on desktop (the owner, 8 Dec, lane B): header, 3-across cards, more by cursor, the Check any win band; stats (owner: "From 10 winners") and chips hidden until B37 (request 028) → F100b (lane B) | Desktop · Winners | F99 | todo |
-| [F101](F101/spec.md) | How it works and Fairness, the new mix (the owner, 9 Dec), phone and desktop (lane B) | Final/Desktop · How it works, Fairness (new mix) | F100 | todo |
-| [F100b](F100b/spec.md) | Contract 0.13.47 (the owner: "Yes, sync 0.13.47", 10 Dec): Winners' stats + chips (028) and the bid log's clock column (029, F103b folded in) (lane B) | Desktop · Winners, Winner detail | F103 | todo |
-| [F102](F102/spec.md) | Desktop code off the phone's first load (room under the 300 kB gate; the PM's call) (lane A) | — | F100 | todo |
-| [F103](F103/spec.md) | The Winner detail page (the owner, 9 Dec), phone and desktop; the clock column after request 029 (B38) → F103b (lane A) | Final/Desktop · Winner detail | F102 | todo |
+| [F100](F100/spec.md) | Winners on desktop (the owner, 8 Dec, lane B): header, 3-across cards, more by cursor, the Check any win band; stats (owner: "From 10 winners") and chips hidden until B37 (request 028) → F100b (lane B) | Desktop · Winners | F99 | done |
+| [F101](F101/spec.md) | How it works and Fairness, the new mix (the owner, 9 Dec), phone and desktop (lane B) | Final/Desktop · How it works, Fairness (new mix) | F100 | done |
+| [F100b](F100b/spec.md) | Contract 0.13.47 (the owner: "Yes, sync 0.13.47", 10 Dec): Winners' stats + chips (028) and the bid log's clock column (029, F103b folded in) (lane B) | Desktop · Winners, Winner detail | F103 | done |
+| [F102](F102/spec.md) | Desktop code off the phone's first load (room under the 300 kB gate; the PM's call) (lane A) | — | F100 | done |
+| [F103](F103/spec.md) | The Winner detail page (the owner, 9 Dec), phone and desktop; the clock column after request 029 (B38) → F103b (lane A) | Final/Desktop · Winner detail | F102 | done |
+| [F104](F104/spec.md) | My drops and Me / Your account (the owner, 10 Dec), phone row 11 + desktop row 5 (lane A) | Final · My drops, Me; Desktop · My drops, Your account | F100b | todo |
+| [F105](F105/spec.md) | Wallet and Transactions (the owner, 10 Dec), phone row 11 + desktop row 5, one page on desktop (lane B) | Final · Wallet, Transactions; Desktop · Wallet | F100b | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |
