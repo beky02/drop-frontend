@@ -21,10 +21,11 @@ import {
   LegalBody,
   LegalTelegram,
   legalHref,
+  legalLook,
+  telegramLook,
   useLegalPage,
   useLegalTelegram,
   type LegalDoc,
-  type LegalLook,
   type LegalScreenProps,
   type LegalText,
 } from "./legal-body";
@@ -99,23 +100,6 @@ function LegalPhone({ doc, text, asked, api, hidden }: LegalScreenProps & { hidd
   );
 }
 
-/** The body in the phone's sizes (legal.module.css). */
-const LOOK: LegalLook = {
-  article: styles.article!,
-  title: styles.title!,
-  intro: styles.intro!,
-  updated: styles.updated!,
-  note: styles.note!,
-  card: styles.card!,
-  section: styles.section!,
-  heading: styles.heading!,
-  num: styles.num!,
-};
-
-const TELEGRAM = {
-  card: styles.tg!,
-  mark: styles.tgMark!,
-  text: styles.tgText!,
-  title: styles.tgTitle!,
-  cta: styles.tgCta!,
-};
+/** The body and the Telegram card in the phone's sizes (legal.module.css). */
+const LOOK = legalLook(styles);
+const TELEGRAM = telegramLook(styles);

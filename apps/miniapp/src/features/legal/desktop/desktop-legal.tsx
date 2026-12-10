@@ -11,9 +11,10 @@ import {
   LegalBody,
   LegalTelegram,
   legalHref,
+  legalLook,
+  telegramLook,
   useLegalPage,
   useLegalTelegram,
-  type LegalLook,
   type LegalScreenProps,
 } from "../legal-body";
 import styles from "./desktop-legal.module.css";
@@ -49,23 +50,6 @@ export function DesktopLegal({ doc, text, asked, api }: LegalScreenProps) {
   );
 }
 
-/** The body in the board's desktop sizes (desktop-legal.module.css). */
-const LOOK: LegalLook = {
-  article: styles.article!,
-  title: styles.title!,
-  intro: styles.intro!,
-  updated: styles.updated!,
-  note: styles.note!,
-  card: styles.card!,
-  section: styles.section!,
-  heading: styles.heading!,
-  num: styles.num!,
-};
-
-const TELEGRAM = {
-  card: styles.tg!,
-  mark: styles.tgMark!,
-  text: styles.tgText!,
-  title: styles.tgTitle!,
-  cta: styles.tgCta!,
-};
+/** The body and the Telegram card in the board's desktop sizes (desktop-legal.module.css). */
+const LOOK = legalLook(styles);
+const TELEGRAM = telegramLook(styles);

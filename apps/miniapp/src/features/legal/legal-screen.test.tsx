@@ -4,15 +4,16 @@
 // privacy", the Terms | Privacy switch, the text's title, the numbered sections in one card, the Telegram card.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { queryKeys } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, type Locale } from "@drop/i18n";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { PageCopy, rootCopy } from "../../test/copy";
 import { openScreen } from "../../test/screen";
-import { LegalBody, useLegalPage, type LegalLook } from "./legal-body";
+import { LegalBody, legalLook, useLegalPage, type LegalLook } from "./legal-body";
 import { LegalRoute, type LegalDoc, type LegalTexts } from "./legal-screen";
 import { LegalBlocks, lastUpdatedOf, parseLegal, splitLegal } from "./markdown";
 
@@ -123,7 +124,7 @@ const LOOK: LegalLook = {
 
 /** What a reader reads of the text, block by block (a heading, a paragraph, a list item, a table cell), not the labels. */
 const readText = (container: HTMLElement) =>
-  [...container.querySelectorAll("h1, h2, h3, p, li, th, td")]
+  [...container.querySelectorAll("h1, h2, h3, h4, p, li, th, td")]
     .filter((block) => !block.matches(".intro, .updated"))
     .map((block) => block.textContent ?? "")
     .join(" ")
@@ -163,17 +164,26 @@ describe("the drafts, word for word (F61 AC 2), in the boards' layout (F111)", (
       const markdown = draft(doc);
       const { container } = drawBody(doc, markdown);
       const source = blocksOf(markdown);
-      expect(container.querySelectorAll("h2, h3")).toHaveLength(source.heading);
+      expect(container.querySelectorAll("h2, h3, h4")).toHaveLength(source.heading);
       expect(container.querySelectorAll("section > p")).toHaveLength(source.paragraph);
       expect(container.querySelectorAll("[role=note]")).toHaveLength(source.quote);
       expect(container.querySelectorAll("table")).toHaveLength(source.table);
       expect(container.querySelectorAll("ul, ol")).toHaveLength(source.list);
       for (const block of container.querySelectorAll("p, li, th, td"))
         expect(block.textContent).not.toMatch(/^(#{1,6}\s|>|\|\s|[-*]\s|\d+\.\s)/);
-      for (const heading of container.querySelectorAll("h2, h3"))
+      for (const heading of container.querySelectorAll("h2, h3, h4"))
         expect(heading.textContent).not.toMatch(/^#/);
     },
   );
+
+  it("a `###` sub-heading in the final text is read and counted too (quality review Q2: h4 under the phone's h3)", () => {
+    const markdown = draft("terms").replace(/^(## 1\. .*)$/m, "$1\n\n### 1.1 A sub-heading\n");
+    expect(markdown).toContain("### 1.1 A sub-heading");
+    const { container } = drawBody("terms", markdown);
+    expect(container.querySelector("h4")).toHaveTextContent("1.1 A sub-heading");
+    expect(readText(container)).toBe(wordsOf(markdown));
+    expect(container.querySelectorAll("h2, h3, h4")).toHaveLength(blocksOf(markdown).heading);
+  });
 
   it("the text's title heads the page, the draft's own banner comes next as a note, then the card", () => {
     const { container } = drawBody("terms");
@@ -241,6 +251,26 @@ describe("the drafts, word for word (F61 AC 2), in the boards' layout (F111)", (
       "2",
     ]);
     expect(container.textContent).not.toContain("hidden");
+  });
+
+  it("a `###` is one level under the sections: h4 under the phone's h3, h3 under the desktop's h2", () => {
+    const blocks = parseLegal("## 1. Head\n\n### 1.1 Sub\n\ntext");
+    const classes = { heading: "heading", note: "note" };
+    const phone = render(<LegalBlocks blocks={blocks} tag="h3" classes={classes} />);
+    expect(phone.container.querySelector("h4")).toHaveTextContent("1.1 Sub");
+    phone.unmount();
+    const desktop = render(<LegalBlocks blocks={blocks} tag="h2" classes={classes} />);
+    expect(desktop.container.querySelector("h3")).toHaveTextContent("1.1 Sub");
+    expect(desktop.container.querySelector("h4")).toBeNull();
+  });
+
+  it("a layout's CSS module missing one of the body's classes throws (quality review Q3: no class vanishes quietly)", () => {
+    const all = Object.fromEntries(Object.keys(LOOK).map((key) => [key, `x-${key}`]));
+    expect(legalLook(all)).toEqual(
+      Object.fromEntries(Object.keys(LOOK).map((key) => [key, `x-${key}`])),
+    );
+    const withoutNum = Object.fromEntries(Object.entries(all).filter(([key]) => key !== "num"));
+    expect(() => legalLook(withoutNum)).toThrow("no .num");
   });
 
   it("a heading or a table right under a list ends it (no blank line between)", () => {
@@ -388,12 +418,14 @@ describe("the phone page (F61, F111)", () => {
     "no Telegram card without an https Telegram link (%s)",
     async (url) => {
       mock.db.config.support.chatUrl = url;
-      await open("terms", "");
+      const app = await open("terms", "");
+      // `/config` has answered (before it, no card is drawn either; quality review Q1). Then the page re-renders: the
+      // query tells its observers in a 0 ms task (TanStack's notifyManager), queued before this one, so this one runs
+      // after it, every time.
       await vi.waitFor(() =>
-        expect(mock.log.some((entry) => entry.op === "GET /config")).toBe(true),
+        expect(app.client.getQueryState(queryKeys.config)?.status).toBe("success"),
       );
-      // The answer is in: the app holds `/config`'s copy (the fallback has no chat either).
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
       expect(document.querySelector("[data-telegram]")).toBeNull();
     },
   );

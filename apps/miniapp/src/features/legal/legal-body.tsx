@@ -46,18 +46,56 @@ export function useLegalTelegram(api: ApiClient): string | null {
   return config.fromServer ? telegramHref(config.support.chatUrl) : null;
 }
 
+/** A CSS module's classes (`noUncheckedIndexedAccess`: any name may be missing). */
+type CssModule = Readonly<Record<string, string | undefined>>;
+
+/** Each look key → the class both layouts' CSS modules name it by. */
+const LOOK_CLASSES = {
+  article: "article",
+  title: "title",
+  intro: "intro",
+  updated: "updated",
+  note: "note",
+  card: "card",
+  section: "section",
+  heading: "heading",
+  num: "num",
+} as const;
+
+const TELEGRAM_CLASSES = {
+  card: "tg",
+  mark: "tgMark",
+  text: "tgText",
+  title: "tgTitle",
+  cta: "tgCta",
+} as const;
+
 /** The classes a layout draws the body with: its CSS module's. */
-export type LegalLook = {
-  article: string;
-  title: string;
-  intro: string;
-  updated: string;
-  note: string;
-  card: string;
-  section: string;
-  heading: string;
-  num: string;
-};
+export type LegalLook = Record<keyof typeof LOOK_CLASSES, string>;
+export type TelegramLook = Record<keyof typeof TELEGRAM_CLASSES, string>;
+
+/** `names`' classes from `styles`; a missing one throws outside production, so a renamed class can't vanish quietly. */
+function classesOf<K extends string>(
+  styles: CssModule,
+  names: Readonly<Record<K, string>>,
+): Record<K, string> {
+  const out = {} as Record<K, string>;
+  for (const key of Object.keys(names) as K[]) {
+    const value = styles[names[key]];
+    if (value === undefined && process.env.NODE_ENV !== "production") {
+      throw new Error(`legal: the CSS module has no .${names[key]}`);
+    }
+    out[key] = value ?? "";
+  }
+  return out;
+}
+
+/** The body's classes from a layout's CSS module (the phone's or the desktop's: the same names). */
+export const legalLook = (styles: CssModule): LegalLook => classesOf(styles, LOOK_CLASSES);
+
+/** The Telegram card's classes from a layout's CSS module. */
+export const telegramLook = (styles: CssModule): TelegramLook =>
+  classesOf(styles, TELEGRAM_CLASSES);
 
 /** A text, parsed once: its title (the preface's `#`), the rest of its preface, its sections and its date. */
 export type LegalPage = LegalDocument & { title: string | null; updated: string | null };
@@ -149,13 +187,7 @@ export function LegalBody({
 }
 
 /** "Questions? We're on Telegram. Chat with us ›": the support chat (`/config`'s Telegram link), in a new tab. */
-export function LegalTelegram({
-  href,
-  look,
-}: {
-  href: string;
-  look: { card: string; mark: string; text: string; title: string; cta: string };
-}) {
+export function LegalTelegram({ href, look }: { href: string; look: TelegramLook }) {
   const t = useT("auth");
   return (
     <a

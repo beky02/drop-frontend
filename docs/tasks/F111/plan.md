@@ -50,10 +50,12 @@ and the `## N. Title` sections become the board's numbered sections. The boards'
 No API change. `useConfig(api)` (the shared `/config` query, already read by the shell) for `support.chatUrl`.
 - `markdown.tsx`: `parseLegal` unchanged; new `splitLegal(blocks)` → `{ preface, sections }`, `lastUpdatedOf(preface)`;
   `LegalBlocks` renders blocks as plain HTML (classes from the layout), `Inline` exported.
-- `legal-body.tsx`: `LegalBody({ doc, lang, level, look, intro, updated })` — the article (`lang` = the text's): the
+- `legal-body.tsx`: `LegalBody({ doc, page, lang, level, look })` (`page` from `useLegalPage`: title, preface, sections,
+  `updated`) — the article (`lang` = the text's): the
   title (h1 desktop / h2 phone), the intro and Last updated (`lang` = the app's), the banner notes, the card (the
   preface's remaining blocks, then each section with its numbered heading, h2 desktop / h3 phone). `LegalTelegram`
-  (the card link). `useLegalPage(text)` parses once.
+  (the card link). `useLegalPage(text)` parses once. `legalLook(styles)` / `telegramLook(styles)` take each layout's
+  classes from its CSS module (one name list; a missing class throws outside production; review Q3).
 - `legal-screen.tsx`: `LegalRoute` (Suspense, `?lang`) → `LegalScreen` → `InfoSwitch(phone, LazyDesktopLegal)`.
 - `desktop/desktop-legal.tsx` (+ lazy): `main[data-desktop-legal]`, menu, article, Telegram card.
 - `shell/desktop-pages.ts`: `/legal/terms`, `/legal/privacy` for everyone.
@@ -82,7 +84,8 @@ No API change. `useConfig(api)` (the shared `/config` query, already read by the
 - `apps/miniapp/src/shell/desktop-pages.ts` — two entries (owned: append only).
 - **Outside owns** (named for the PM): `apps/miniapp/src/shell/desktop-pages.test.ts` (its list equality test),
   `apps/miniapp/src/routes.ts` (the two legal rows' `headingKey` → the new bar title, `frames`, `task`),
-  `e2e/desktop-off-phone.spec.ts` (two visits: every desktop page must be opened there). F110 touches the first and the
+  `e2e/desktop-off-phone.spec.ts` (two visits: every desktop page must be opened there), `docs/v2/routes.md` (the two
+  legal rows name the boards and F111, after review S2). F110 touches the first and the
   last: a small conflict, keep both sides.
 - `e2e/legal.spec.ts` — the new phone layout, the switch; `e2e/desktop-legal.spec.ts` (new).
 

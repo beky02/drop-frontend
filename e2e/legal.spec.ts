@@ -66,7 +66,8 @@ for (const locale of LOCALES) {
         const telegram = page.locator("[data-telegram]");
         await expect(telegram).toHaveAttribute("href", "https://t.me/drop_support_placeholder");
         await expect(telegram).toHaveAttribute("target", "_blank");
-        await checkScreen(page, testInfo, { name: `legal-${doc}`, locale });
+        // The whole page, so the Telegram card under the sections is in the PNG too (design review D2).
+        await checkScreen(page, testInfo, { name: `legal-${doc}`, locale, fullPage: true });
       });
 
       for (const [who, user] of [
