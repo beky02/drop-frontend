@@ -92,7 +92,8 @@ export function useMyDropsPage({ api, session }: MyDropsDeps): MyDropsState {
   const select = useSelectJoined(joined);
   const liveList = useQuery({ ...dropsQuery(api, "live"), enabled: settled, select });
 
-  if (!settled || (signedIn && (active.isPending || finished.isPending))) return { kind: "loading" };
+  if (!settled || (signedIn && (active.isPending || finished.isPending)))
+    return { kind: "loading" };
   const failed = [active, finished].filter(failedFirst);
   if (signedIn && failed.length > 0) {
     return {

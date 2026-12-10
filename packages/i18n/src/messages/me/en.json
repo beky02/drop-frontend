@@ -36,7 +36,6 @@
   "sWins": "{count, plural, one {Win} other {Wins}}",
   "verification": "Verified by SMS",
   "walletSub": "Balance {balance} · demo money",
-  "limitsSub": "Daily {limit} · breaks",
   "demo": "Demo money",
   "demoNote": "Demo money is for trying DROP. It isn't real money.",
   "saveFailed": "We couldn't save this. Check your connection and try again.",
@@ -50,5 +49,11 @@
   "nickBusy": "We're busy right now. Try again in a moment.",
   "nickSaved": "Nickname changed",
   "logout": "Log out",
-  "logoutSub": "Lost your phone? Help can log you out of every device."
+  "logoutSub": "Lost your phone? Help can log you out of every device.",
+  "howSub": "Steps, prices and the clock",
+  "walletTop": "Wallet & top up",
+  "limitsUsed": "Daily {limit} · {used} used today",
+  "break": "Take a break",
+  "breakSub": "Pause for 24 hours, 7 days or longer",
+  "prize": "Prize delivery"
 }

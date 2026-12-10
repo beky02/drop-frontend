@@ -54,7 +54,10 @@ for (const locale of LOCALES) {
     test.describe(`My drops on desktop at ${screen.width} in ${locale} (F104)`, () => {
       test.use({ ...desktopAt(screen), ...screenUse(locale) });
 
-      test(`desk-my-drops-active-${screen.width}-${locale}`, async ({ page, request }, testInfo) => {
+      test(`desk-my-drops-active-${screen.width}-${locale}`, async ({
+        page,
+        request,
+      }, testInfo) => {
         await reachMyDropsState(page, locale, "active", { request, testInfo });
         await landed(page, locale);
         const desk = page.locator("[data-desktop-my-drops]");
@@ -125,7 +128,9 @@ for (const locale of LOCALES) {
             );
           }
           if (name === "empty-live") {
-            await expect(page.getByRole("heading", { name: copy.myDrops.emptyTitle })).toBeVisible();
+            await expect(
+              page.getByRole("heading", { name: copy.myDrops.emptyTitle }),
+            ).toBeVisible();
             await expect(page.getByText(copy.myDrops.liveNowJoin)).toBeVisible();
           }
           await fits(page, WIDE);

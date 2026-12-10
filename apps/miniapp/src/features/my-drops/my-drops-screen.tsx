@@ -229,13 +229,7 @@ function PhoneBody({ state, toFinished }: { state: MyDropsState; toFinished: boo
   }
 }
 
-function Section({
-  title,
-  children,
-}: {
-  title: "liveH" | "soonH";
-  children: ReactNode;
-}) {
+function Section({ title, children }: { title: "liveH" | "soonH"; children: ReactNode }) {
   const t = useT("myDrops");
   return (
     <section aria-label={t(title)} className="flex flex-col">
@@ -312,7 +306,10 @@ export function LiveChip({ className = "" }: { className?: string }) {
     <span
       className={`inline-flex h-7 items-center gap-s-1 rounded-pill bg-red px-s-3 text-caption font-bold whitespace-nowrap text-white ${className}`}
     >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-white motion-safe:animate-pulse" />
+      <span
+        aria-hidden="true"
+        className="size-1.5 rounded-full bg-white motion-safe:animate-pulse"
+      />
       {common("statusLive")}
     </span>
   );

@@ -26,7 +26,9 @@ test.describe("My drops on one scroll (F104)", () => {
     const copy = MESSAGES.en;
     await reachMyDropsState(page, "en", "finished", { request, testInfo });
     await expect(page.getByRole("tab")).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 2, name: copy.myDrops.doneH })).toBeInViewport();
+    await expect(
+      page.getByRole("heading", { level: 2, name: copy.myDrops.doneH }),
+    ).toBeInViewport();
     await expect(page.getByText(copy.myDrops.wonChip)).toBeVisible();
     // The phone row 11: the BottomNav under its own back bar, Me current (the shell's NAV_ONLY).
     const nav = page.getByRole("navigation", { name: copy.common.navLabel });

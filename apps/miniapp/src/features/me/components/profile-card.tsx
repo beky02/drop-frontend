@@ -13,8 +13,11 @@ import { CheckIcon, PencilIcon } from "./me-icons";
 
 type Me = Schemas["Me"];
 
-/** How the account was proved: SMS (phase 1); telebirr KYC only once telebirr login is on (phase 2), else no line. */
-function Verification({ me, telebirrLogin }: { me: Me; telebirrLogin: boolean }) {
+/**
+ * How the account was proved: SMS (phase 1); telebirr KYC only once telebirr login is on (phase 2), else no line. Also
+ * the desktop strip's (F104).
+ */
+export function Verification({ me, telebirrLogin }: { me: Me; telebirrLogin: boolean }) {
   const t = useT("me");
   const text =
     me.verification === "SMS"

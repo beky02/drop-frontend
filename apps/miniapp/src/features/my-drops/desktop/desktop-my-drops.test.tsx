@@ -90,8 +90,7 @@ async function open(prepare: (mock: Mock) => void = () => {}, query = "") {
 }
 
 const page = () => document.querySelector<HTMLElement>("[data-desktop-my-drops]");
-const text = (node: Element | null | undefined) =>
-  node?.textContent?.replace(/ /g, " ") ?? null;
+const text = (node: Element | null | undefined) => node?.textContent?.replace(/ /g, " ") ?? null;
 
 describe("My drops on desktop (F104)", () => {
   it("from 1024 px: the board's page — the h1 and line, the sections as wide rows, each action on the right; no phone page", async () => {
@@ -102,10 +101,11 @@ describe("My drops on desktop (F104)", () => {
     expect(within(desk).getByRole("heading", { level: 1 })).toHaveTextContent("My drops");
     expect(within(desk).getByText("Everything you joined, live first.")).toBeInTheDocument();
     // The sample's sections (no upcoming row); phase 1 has no Daily limit card (safer play off).
-    expect(within(desk).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Live now",
-      "Finished",
-    ]);
+    expect(
+      within(desk)
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(["Live now", "Finished"]);
     const live = desk.querySelector<HTMLElement>("[data-live-card]")!;
     expect(within(live).getByText("Outbid by Meron_19")).toBeInTheDocument();
     expect(within(live).getByText("4 of 10 bids used")).toBeInTheDocument();

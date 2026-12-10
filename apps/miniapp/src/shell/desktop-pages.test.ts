@@ -74,8 +74,15 @@ describe("the desktop pages (F94 scope 2)", () => {
     expect(hasDesktopChrome("/", starting)).toBe(true);
   });
 
+  it("My drops and Me for everyone (F104; signed-in pages: the session gate keeps guests out), with or without the slash", () => {
+    for (const path of ["/me", "/me/", "/me/drops", "/me/drops/"]) {
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
+  });
+
   it("every other page keeps the phone column", () => {
-    for (const path of ["/me/", "/me/drops/", "/drop/live/", "/practice/"]) {
+    for (const path of ["/me/notifications/", "/me/limits/", "/drop/live/", "/practice/"]) {
       expect(hasDesktopChrome(path, guest)).toBe(false);
       expect(hasDesktopChrome(path, signedIn)).toBe(false);
     }

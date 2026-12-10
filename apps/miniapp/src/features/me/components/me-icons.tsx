@@ -66,6 +66,21 @@ export const ClockIcon = ({ size }: IconProps) => (
     <path d="M12 7v5l3 2" />
   </Line>
 );
+/** Take a break (the Play safe board's pause). */
+export const PauseIcon = ({ size }: IconProps) => (
+  <Line size={size}>
+    <path d="M9 5v14M15 5v14" />
+  </Line>
+);
+/** Prize delivery (the Account board's van). */
+export const TruckIcon = ({ size }: IconProps) => (
+  <Line size={size}>
+    <path d="M3 7h11v9H3z" />
+    <path d="M14 10h4l3 3v3h-7" />
+    <circle cx="7" cy="17.5" r="1.6" />
+    <circle cx="17" cy="17.5" r="1.6" />
+  </Line>
+);
 export const GlobeIcon = ({ size }: IconProps) => (
   <Line size={size}>
     <circle cx="12" cy="12" r="9" />

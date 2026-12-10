@@ -31,16 +31,16 @@ export const COUNTDOWN_UNDER_MS = 86_400_000;
 export function useServerNow(intervalMs: number, fallbackMs: number): number {
   const now = useNow(intervalMs);
   const offset = useServerOffset();
-  return now === null
-    ? fallbackMs
-    : serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 });
+  return now === null ? fallbackMs : serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 });
 }
 
 /** A bare amount ("168", no "ETB"): "Spent ETB 28 of 168" (money-copy `myDrops.spent`). */
 export const bare = (formatted: string) => formatted.replace(/^ETB\s/, "");
 
-const link = (path: "/drop/live" | "/drop/result" | "/drop/wait" | "/claim" | "/claim/status", row: Row) =>
-  (cardHref(path, { id: row.dropId, code: row.code }) ?? "/me/drops/") as Href;
+const link = (
+  path: "/drop/live" | "/drop/result" | "/drop/wait" | "/claim" | "/claim/status",
+  row: Row,
+) => (cardHref(path, { id: row.dropId, code: row.code }) ?? "/me/drops/") as Href;
 
 /** What a Live now card's button does. */
 export type LiveAction =
@@ -230,13 +230,7 @@ export function RowPhoto({
   const url = product.imageSmall ?? product.image;
   const photo = url ? safePhoto(url) : null;
   return photo ? (
-    <Photo
-      src={photo}
-      alt=""
-      decoding="async"
-      referrerPolicy="no-referrer"
-      className={className}
-    />
+    <Photo src={photo} alt="" decoding="async" referrerPolicy="no-referrer" className={className} />
   ) : null;
 }
 
