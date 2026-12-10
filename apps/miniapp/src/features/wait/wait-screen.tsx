@@ -440,8 +440,7 @@ function Leaving({ toLive }: { toLive: boolean }) {
       {/* From 1024 px this page's desktop shape, never the phone's, until the next page draws its own (plan D16). */}
       {desktopLoading ? (
         <div className="hidden lg:block">
-          <h1 className="sr-only">{title}</h1>
-          <WaitSkeleton />
+          <WaitSkeleton title={title} />
         </div>
       ) : null}
     </>

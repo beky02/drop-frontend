@@ -3,7 +3,9 @@
 // The desktop result's shape before its content (F107; F98's pattern; no loading board, the boards' blocks at their
 // sizes): the outcome card (the photo, the tag, the title, the tiles) and the aside's card and buttons. In the first
 // load, not the desktop chunk: the result draws it by CSS from 1024 px before the width is known (the exported HTML),
-// while its reads are on their way and as the chunk's holding. Shapes are hidden from screen readers.
+// while its reads are on their way and as the chunk's holding. Shapes are hidden from screen readers; the page's h1 is
+// there for them (F98's skeletons).
+import { useT } from "@drop/i18n";
 import { CARD, SHAPE, WELL, WRAP } from "../../../shell/desktop/skeleton-shapes";
 import styles from "./skeleton.module.css";
 
@@ -13,11 +15,15 @@ export const RESULT_BOX = {
   columns: styles.columns,
   main: styles.main,
   aside: styles.aside,
+  /** With `aside`: the didn't-win board's 360 px aside at every width. */
+  asideNarrow: styles.asideNarrow,
 } as const;
 
 export function ResultSkeleton() {
+  const t = useT("result");
   return (
     <div data-desktop-skeleton="result" aria-busy="true" className={styles.page}>
+      <h1 className="sr-only">{t("title")}</h1>
       <div aria-hidden="true" className={`${WRAP} ${styles.columns}`}>
         <div className={styles.main}>
           <div className={`${CARD} ${styles.outcome}`}>

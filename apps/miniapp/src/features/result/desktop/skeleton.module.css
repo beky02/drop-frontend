@@ -2,7 +2,8 @@
  * The desktop result's boxes and its loading shapes (F107; the owner's boards "Desktop · Result · you won" and "· didn't
  * win", 1440 px; F98's pattern). In the first load of /drop/result (the exported HTML draws the shapes from 1024 px
  * before any JS runs); the desktop chunk lays its page out in the same boxes, so nothing moves between the moments.
- * Sizes are the board's: the outcome card and a 420 px aside (360 px under 1280, so the card keeps its room at 1024).
+ * Sizes are the board's: the outcome card and a 472 px aside (the board's 420 px content + 26 px padding each side, as
+ * it renders; 360 px under 1280, so the card keeps its room at 1024).
  */
 
 /* The page under the top bar: the board's 40 px above the cards. */
@@ -31,7 +32,13 @@
 }
 @media (width >= 80rem) {
   .aside {
-    width: 420px;
+    width: 472px;
+  }
+}
+/* The didn't-win board's aside: its buttons, 360 px at every width. */
+@media (width >= 80rem) {
+  .asideNarrow {
+    width: 360px;
   }
 }
 

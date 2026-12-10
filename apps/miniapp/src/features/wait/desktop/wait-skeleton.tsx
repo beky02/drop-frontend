@@ -3,7 +3,9 @@
 // The desktop waiting room's shape before its content (F107; F98's pattern; no loading board, the board's blocks at their
 // sizes): the stage card with its stage, the name and the keep-open line, and the aside's three cards and its button. In
 // the first load, not the desktop chunk: the waiting room draws it by CSS from 1024 px before the width is known (the
-// exported HTML), as the chunk's holding and on the way to the live room. Shapes are hidden from screen readers.
+// exported HTML), as the chunk's holding and on the way to the live room. Shapes are hidden from screen readers; the
+// page's h1 is there for them (F98's skeletons).
+import { useT } from "@drop/i18n";
 import { CARD, SHAPE, WELL, WRAP } from "../../../shell/desktop/skeleton-shapes";
 import styles from "./skeleton.module.css";
 
@@ -26,9 +28,12 @@ function CardShape({ lines }: { lines: number }) {
   );
 }
 
-export function WaitSkeleton() {
+/** `title`: the page's h1 for screen readers (the waiting room's; the live room's on the way to it). */
+export function WaitSkeleton({ title }: { title?: string }) {
+  const t = useT("waitingRoom");
   return (
     <div data-desktop-skeleton="wait" aria-busy="true" className={styles.page}>
+      <h1 className="sr-only">{title ?? t("title")}</h1>
       <div aria-hidden="true" className={`${WRAP} ${styles.columns}`}>
         <div className={styles.main}>
           <div className={`${CARD} ${styles.stageCard}`}>

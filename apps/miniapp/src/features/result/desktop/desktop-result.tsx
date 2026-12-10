@@ -186,7 +186,6 @@ function Won({
     <div className={RESULT_BOX.columns}>
       <div className={RESULT_BOX.main}>
         <section data-won="" aria-labelledby="won-title" className={styles.wonCard}>
-          <span aria-hidden="true" className={styles.glow} />
           {photo ? <Photo src={photo} alt="" className={styles.wonPhoto} /> : null}
           <div className={styles.wonText}>
             <span className={styles.wonTag}>
@@ -363,7 +362,7 @@ function Lost({
             </div>
           </section>
         </div>
-        <div className={RESULT_BOX.aside}>
+        <div className={`${RESULT_BOX.aside} ${RESULT_BOX.asideNarrow}`}>
           <ShellLink href="/drops/" data-find="" className={`${styles.findButton} focus-ring`}>
             {w("find")}
           </ShellLink>

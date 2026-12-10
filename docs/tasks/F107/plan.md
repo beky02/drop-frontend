@@ -26,12 +26,16 @@ spend, the phases, what you spent and the balance.
   "We agree a delivery time and place" under it; 3 `claimCallBack.s3` "You show an ID with this name and receive the
   prize". No sub under 1 and 3 (the board's "Today, takes a minute." and the delivery lines are new promises). The button
   "Confirm delivery details" (board) opens the claim (`/claim?code=`) while AWARDED; once delivered or forfeited it is the
-  phone's "See prize status" (`claim.status`) to `/claim/status`.
+  phone's "See prize status" (`claim.status`) to `/claim/status`, and the steps are not drawn (they would describe a
+  claim that is over). The desktop chunk brings `claimConfirm` and `claimCallBack` itself (`WithMessages add`, F95's
+  way), so `page-messages.ts` is untouched.
 - **D2 The fee line under the won tiles** ("ETB 10 entry + 5 bids (2, 3, 5, 8, 10)", board copy): `DropResult.mine` has
   only `bidsUsed` and `spentSantim`. The fees are the drop's ladder's first `bidsUsed` entries, shown only when core-ts's
-  running total for them (`cumulativeSpend`, the waiting room's readiness rule, F29b M2) equals the server's
-  `spentSantim`; otherwise no line (never a made-up figure). A free entry drops the "ETB 0 entry +" part (the board's line
-  cut, no new words). Nothing is summed for display: "You spent" is `mine.spentSantim`.
+  running total for them (`cumulativeSpend`) equals the server's `spentSantim`; otherwise no line (never a made-up
+  figure). Built on F103's own rule and copy: `useSpentNote` / `spendLine` (features/winner) fed `mine`'s numbers, and
+  `winner.spentNote` / `feeSep`, so a free entry shows no line (F103's rule: no approved free line). Nothing is summed for
+  display: "You spent" is `mine.spentSantim`. (Implementation: my own `fee-line.ts` and `resultStates.desk.spentNote*` /
+  `feeSep` / `players` / `find` were dropped for the Winner page's identical ones.)
 - **D3 Didn't win:** "<handle> won <product>" and "<handle> made the last bid at 0:00 and spent ETB X in total." (only
   with `winnerSpentSantim`; without it no sub-line). Tiles: You spent (`mine.spentSantim`) and Your bids (`mine.bidsUsed`
   as a number: no `maxBids` is served on the result, so not the board's "5 of 10"). No "You led for" tile (not served:
@@ -60,17 +64,19 @@ spend, the phases, what you spent and the balance.
   (core-ts `formatCountdown`), the dot coloured by `kind` (HOT amber, FINAL orange, LAST red, others grey: design-spec
   §2.5 keyed on kind) and the board's words by position: first "at the start, each bid puts the clock back to …", last
   "at the end, back to …", second "later, back to …", the rest "then back to …". No phases → no card.
-- **D12 Sound on/off:** a pressed-state toggle over the stage (`aria-pressed`) bound to the device preference Me's
+- **D12 Sound on/off:** a switch over the stage (`role="switch"`, `aria-checked`) bound to the device preference Me's
   "Sound effects" writes (`useDevicePrefs.sound`: the live room's tones). "Sound off" am "ድምፅ ጠፍቷል" is not on the board
   (its "on" is): flagged for native review.
-- **D13 Practice while you wait** → `/practice/`; **Leave the waiting room** → `/me/drops/` (the phone's back target).
+- **D13 Practice while you wait** → `/practice/`; **Leave the waiting room** → `/drops/` (the board's link; Drops is the
+  page's section in the top bar).
 - **D14 The top bar:** Drops is the waiting room's section, My drops the result's (the boards): `SECTION_OF` in
   `shell/desktop/top-bar.tsx` (outside `owns`, two entries; lane A may add `/drop/live` beside them).
 - **D15 States on desktop:** loading = the desktop skeleton by CSS from the first paint and as the chunk's holding; the
   moved banner and the offline sign at the top of the stage column; the read errors, not found, no session and 4409 keep
   the phone's state in its column (the app's, as F103/F104); the result's cancelled, no-winner and pending states are the
-  phone's content in the two-column frame (photo card left, actions right); the support row stays under the actions
-  (a carry-over the board omits).
+  phone's content (its photo, the state and its button) in a card in the left column, the support row in the right; the
+  support row stays under the actions on won and lost too (a carry-over the board omits). Both desktop skeletons carry
+  the page's sr-only h1 (F98's skeletons do).
 - **D16 Leaving for the live room** on desktop shows this page's skeleton (not the phone's), with the live room's sr-only
   heading as today.
 - Copy rule: new en strings from the boards, am copied from the board files by script (never retyped); reused keys keep
@@ -97,10 +103,11 @@ No new API. Reads stay the phone's: `dropQuery`, `dropMeQuery`, `walletQuery`, `
 - **Shell:** `DESKTOP_PAGES` gains `/drop/wait` and `/drop/result` ("everyone"); the result's nav-only tab is unchanged
   (no BottomNav on these pages today).
 - **i18n:** new keys under `wait.desk.*` (only the wait page reads `wait`) and `resultStates.desk.*` (the result page;
-  `/winner` takes only `noTitle`); the result page also lists `claimConfirm.heading` and `claimCallBack.s1–s3` (`only()`)
-  and `winner` isn't needed. Keys: wait.desk {soundOn, soundOff, players, joinedHour, keep, beforeT, priceT, priceSub,
-  clockT, phaseFirst, phaseSecond, phaseThen, phaseLast, practice, leave}; resultStates.desk {wonTag, wonT, wonSub,
-  players, spentNote, spentNoteFree, nextT, confirm, share, log, lostT, lostSub, lostNote, nextDrops, find, lowT, lowB}.
+  `/winner` takes only `noTitle`). The result's desktop chunk adds its own copy with `WithMessages` (F95's way):
+  `claimConfirm`, `claimCallBack`, `winner` (players, spentNote, feeSep, find: the Winner page's approved lines), and F94
+  tile's `drops` and `dropCard`. Keys: wait.desk {soundOn, soundOff, players, joinedHour, keep, beforeT, priceT,
+  priceSub, clockT, phaseFirst, phaseSecond, phaseThen, phaseLast, practice, leave}; resultStates.desk {wonTag, wonT,
+  wonSub, nextT, confirm, share, log, lostT, lostSub, lostNote, nextDrops, lowT, lowB}.
 - **Money shown:** entry paid (`you`/MyDropState), balance and cover (`readiness` on the server's numbers), first fee,
   ladder chips and max spend (snapshot/REST), prize price and worth (`referencePriceSantim`), you spent
   (`mine.spentSantim`), winner spent (`winnerSpentSantim`), balance after (wallet), refund (`refundedSantim`); all
@@ -110,15 +117,21 @@ No new API. Reads stay the phone's: `dropQuery`, `dropMeQuery`, `walletQuery`, `
 | Frame | Route | State | How a test reaches it | Screenshot |
 | --- | --- | --- | --- | --- |
 | Desktop · Waiting room · 4 min to go | `/drop/wait?code=` | ready (TV, ETB 75 covers N of 10) | `openWait` (fake live: scheduled + you) at 1440 | `desk-wait-ready-{1440,1280,1024}-{en,am}` |
-| (state) | same | short (amber cover, demo-low) | `openWait` with a small balance | `desk-wait-short-1440-{en,am}` |
-| (state) | same | moved banner | `openWait` postponed messages | `desk-wait-moved-1440-{en,am}` |
-| (state) | same | loading (skeleton) | hold `/me` | `desk-wait-loading-1440-en` |
-| Desktop · Result · you won | `/drop/result?code=` | won, AWARDED | `reachResultState("won-claim")` at 1440 | `desk-result-won-{1440,1280,1024}-{en,am}` |
-| Desktop · Result · didn't win | same | lost with mine | `reachResultState("lost")` | `desk-result-lost-{1440,1280,1024}-{en,am}` |
-| (state) | same | cancelled (refund) | `cancelled` | `desk-result-cancelled-1440-{en,am}` |
-| (state) | same | no winner | `no-winner` | `desk-result-no-winner-1440-{en,am}` |
-| (state) | same | pending | `pending` | `desk-result-pending-1440-en` |
-| (state) | same | loading | `loading` | `desk-result-loading-1440-en` |
+| (state) | same | short (amber cover, no Top up in phase 1) | `openWait` default (ETB 75) | `desk-wait-short-1440-{en,am}` |
+| (state) | same | none covered (the demo line) | `openWait` with ETB 1 | `desk-wait-none-1440-{en,am}` |
+| (state) | same | top-ups on (phase 2): Top up › opens the sheet | `openWait({ topups: true })` | `desk-wait-topup-1440-{en,am}` |
+| (state) | same | days to go | `openWait({ startInMs: 2 d 5 h })` | `desk-wait-days-1440-{en,am}` |
+| (state) | same | moved banner | a `postponed` pushed | `desk-wait-moved-1440-{en,am}` |
+| (state) | same | offline (the sign, the clock dimmed) | offline + the socket dropped | `desk-wait-offline-1440-{en,am}` |
+| (state) | same | loading (skeleton) | the drop's read stalled | `desk-wait-loading-1440-{en,am}` |
+| Desktop · Result · you won | `/drop/result?code=` | won, AWARDED | the won fixture | `desk-result-won-{1440,1280,1024}-{en,am}` |
+| (state) | same | won, the prize delivered (See prize status, no steps) | FULFILLED set while the result is held | `desk-result-won-claimed-1440-{en,am}` |
+| Desktop · Result · didn't win | same | lost with mine | the lost fixture | `desk-result-lost-{1440,1280,1024}-{en,am}` |
+| (state) | same | lost with safer play on (Take it easy) | `/config` flags.saferPlay forced | `desk-result-lost-safer-1440-{en,am}` |
+| (state) | same | cancelled | the cancelled fixture | `desk-result-cancelled-1440-{en,am}` |
+| (state) | same | no winner | the no-winner fixture | `desk-result-no-winner-1440-{en,am}` |
+| (state) | same | pending | the live Galaxy | `desk-result-pending-1440-{en,am}` |
+| (state) | same | loading | the result's read held | `desk-result-loading-1440-{en,am}` |
 | phone 360 | both | every phone state | the existing `wait-room.spec`, `result.spec` | unchanged |
 
 ## Files
@@ -130,22 +143,24 @@ No new API. Reads stay the phone's: `dropQuery`, `dropMeQuery`, `walletQuery`, `
 - `apps/miniapp/src/features/result/result-screen.tsx` — the switch, desktop loading skeleton.
 - `apps/miniapp/src/features/result/desktop/desktop-result.tsx`, `desktop-result-lazy.tsx`, `desktop.module.css`.
 - `apps/miniapp/src/features/result/desktop/result-skeleton.tsx`, `skeleton.module.css`.
-- `apps/miniapp/src/features/result/desktop/fee-line.ts` (+ test) — D2's fees only when they add up.
 - `apps/miniapp/src/features/result/desktop/desktop-result.test.tsx` — unit tests.
+- `apps/miniapp/src/features/wait/cover.ts` — the cover state (`readiness`) shared by the phone's Get ready and the
+  desktop's Before it starts.
 - `apps/miniapp/src/shell/desktop-pages.ts` (+ `desktop-pages.test.ts`) — the two routes.
 - `packages/i18n/src/messages/wait/{en,am}.json`, `resultStates/{en,am}.json` — new strings.
 - `e2e/desktop-wait.spec.ts`, `e2e/desktop-result.spec.ts` — boards at 3 widths, en/am, states, links.
-- Outside `owns` (named for the PM): `apps/miniapp/src/shell/desktop/top-bar.tsx` (D14, two `SECTION_OF` entries);
-  `apps/miniapp/src/lib/page-messages.ts` (the result page's claim lines, D1); `e2e/desktop-off-phone.spec.ts` (the
-  result's visit, as F104/F105 added theirs); `docs/tasks/F107b/spec.md` (the split, S1).
+- Outside `owns` (named for the PM): `apps/miniapp/src/shell/desktop/top-bar.tsx` (+ `top-bar.test.tsx`; D14, two
+  `SECTION_OF` entries); `e2e/desktop-off-phone.spec.ts` (the two visits every desktop page needs, the waiting room
+  through `openWait`; lane A's F106 adds its live room the same way: keep both); `docs/tasks/F107b/spec.md` and its
+  moved boards (the split, S1). Not needed in the end: `page-messages.ts` (the chunk brings its copy).
 
 ## Acceptance criteria → tests
 | AC | Test | How |
 | --- | --- | --- |
 | 1 boards at 1440/1280/1024, en/am, checkScreen | `e2e/desktop-wait.spec.ts` `desk-wait-ready-{w}-{lang}`; `e2e/desktop-result.spec.ts` `desk-result-{won,lost}-{w}-{lang}` | full page at each width, checkScreen, copy and links asserted |
-| 2 clock | `desktop-wait.test.tsx` "the countdown is core-ts's on the server's offset"; `clock-steps.test.ts` | a pong offset moves the digits; rows from the drop's phases (5, 3, 1, kinds) |
-| 3 money | `desktop-wait.test.tsx` "max spend, the first fee and the ladder are the server's"; `desktop-result.test.tsx` "you spent, the winner's spend and the balance are the server's"; `fee-line.test.ts` | values from odd fixtures render via formatEtb; fee line hidden when it doesn't add up |
-| 4 phase 1 | `desktop-wait.test.tsx` "phase 1: no Top up, no reminder line"; `desktop-result.test.tsx` "Take it easy only with saferPlay" | flags off/on |
+| 2 clock | `desktop-wait.test.tsx` "from 1024 px the board: the countdown on the server's clock…", "How the clock works…"; `clock-steps.test.ts` | a pong offset moves the digits; rows from the drop's phases (5, 3, 1, kinds) |
+| 3 money | `desktop-wait.test.tsx` "the server's money: the entry paid, the cover line, the first fee, the most the drop can cost and the ladder"; `desktop-result.test.tsx` "the dark card: the server's prize worth, the user's own spend…", "no entry + bids line when the ladder doesn't add up…", "the winner and their spend, the user's own spend and bids, and the balance from the server's wallet" | the server's values through formatEtb; the fee line hidden when it doesn't add up |
+| 4 phase 1 | `desktop-wait.test.tsx` "phase 1: no Top up, no reminder line, nothing that charges…", "phase 2 (top-ups on)…"; `desktop-result.test.tsx` "the ways on… phase 1: no Take it easy", "with safer play on: Take it easy…" | flags off/on |
 | 5 phone unchanged | `e2e/wait-room.spec.ts`, `e2e/result.spec.ts` (+ unit `wait-room.test.tsx`, `result.test.tsx`) | stay green |
 | 6 < 300 kB | `pnpm size` | figures in report.md |
 | 7 gate | check-changed, Vitest files, build:mock, e2e (wait-room, result, desktop-wait, desktop-result, desktop-off-phone, desktop-loading), size | report.md |

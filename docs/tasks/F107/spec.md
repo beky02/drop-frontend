@@ -1,7 +1,7 @@
 ---
 id: F107
 title: "The waiting room and the result on desktop (the owner, 10 Dec 2026): Desktop row 4, plus the kit's You're in pop-up"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F105] # main f424f33c (pushed)
 frames: ["Desktop · Waiting room · 4 min to go", "Desktop · Result · you won", "Desktop · Result · didn't win", "Desktop · Join · you're in (kit)"]

@@ -54,13 +54,13 @@
 .sound {
   position: absolute;
   top: 9px;
-  right: 16px;
+  right: 5px;
   z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 48px;
-  padding: 0;
+  padding: 0 11px;
   border: 0;
   background: none;
   color: var(--c-text);
@@ -70,9 +70,10 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* The pill inside the button's box (nothing overflows it). */
 .sound::before {
   position: absolute;
-  inset: 7px -11px;
+  inset: 7px 0;
   z-index: -1;
   border-radius: 17px;
   background: var(--c-white);
@@ -370,7 +371,10 @@
 /* Amharic at line-height 1.5 (rule 8). */
 .counts:lang(am),
 .row:lang(am),
-.step:lang(am) {
+.step:lang(am),
+.startsLabel:lang(am),
+.cardTitle:lang(am),
+.days:lang(am) {
   line-height: 1.5;
 }
 .name:lang(am) {
