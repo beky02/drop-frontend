@@ -20,6 +20,9 @@ export function publicBid(
     acceptedAt: string;
     phoneMask: string | null;
     bidNumber?: number;
+    /** 0.13.47: the clock right after the bid (whole seconds) and the time left when it was accepted (ms). */
+    resetS?: number | null;
+    clockLeftMs?: number | null;
   },
 ): PublicBid {
   const bidNumber =
@@ -29,6 +32,8 @@ export function publicBid(
     handle: row.handle,
     bidNumber,
     acceptedAt: row.acceptedAt,
+    resetS: row.resetS ?? null,
+    clockLeftMs: row.clockLeftMs ?? null,
     prevHash: mockHash(row.seq - 1),
     hash: mockHash(row.seq),
     phoneMask: row.phoneMask,

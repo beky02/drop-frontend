@@ -154,6 +154,8 @@ describe("bid", () => {
         handle: "Selam_42",
         bidNumber: 5,
         acceptedAt: NOW.toISOString(),
+        resetS: null,
+        clockLeftMs: null,
         prevHash: mockHash(312),
         hash: mockHash(313),
         phoneMask: null,

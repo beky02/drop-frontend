@@ -109,6 +109,9 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
         return info.response(200).json({
           items: all.slice(from, to),
           nextCursor: to < all.length ? String(to) : null,
+          // 0.13.46 (B37): required members; F100b fills them on the first page.
+          stats: null,
+          filters: null,
         });
       }),
     ),
