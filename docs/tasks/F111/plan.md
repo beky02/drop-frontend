@@ -89,15 +89,17 @@ No API change. `useConfig(api)` (the shared `/config` query, already read by the
 ## Acceptance criteria → tests
 | AC | test | proves |
 |---|---|---|
-| 1 | e2e/legal.spec.ts `legal-<doc>-<locale>` (checkScreen 360); e2e/desktop-legal.spec.ts `desk-legal-<doc>-<who>-<w>-<locale>` (checkScreen 1440/1024, fullPage) | boards' layout, en + am, checkScreen passes |
-| 1 | legal-screen.test.tsx "the phone page: bar, switch, title, card, Telegram"; desktop-legal.test.tsx "the board's article" | structure and copy |
-| 1 | legal-screen.test.tsx F61 word-for-word + blocks (on LegalBody) | text unchanged in the new layout |
-| 2 | legal-screen.test.tsx "the switch links both pages, current marked, ?lang kept"; e2e legal.spec "the switch moves between the pages"; desktop-legal.spec "the side menu moves between the pages and to Help" | navigation without dynamic segments |
+| 1 | e2e/legal.spec.ts `legal-<doc>-<locale>: signed out, the draft at /config's URL` (checkScreen 360, the Telegram card); e2e/desktop-legal.spec.ts `desk-legal-<doc>-<signed\|guest>-<1440\|1024>-<locale>` (checkScreen, fullPage; menu 260, article ≤ 820, 72 px to the footer, no sideways scroll) | the boards' layout, en + am, checkScreen passes |
+| 1 | legal-screen.test.tsx "the text's title heads the page, the draft's own banner comes next as a note, then the card", "the card: the version line, then one section per `## N.` …", "the bar's h1 is the board's title …"; desktop-legal.test.tsx "the side menu beside the article: …" | structure and copy |
+| 1 | legal-screen.test.tsx F61 "the rendered text is the owner's file's, every word (the title first) …" and "every heading, paragraph, banner, table and list is its own block …" (on LegalBody) | the text unchanged in the new layout |
+| 2 | legal-screen.test.tsx "the switch: Terms and Privacy link both pages …", "the switch without ?lang …"; e2e legal.spec "the switch moves between the pages, keeping ?lang, and Back still leaves them"; desktop-legal.spec "the side menu moves between the pages and to Help & support …", "the menu keeps the text's language …"; desktop-legal.test.tsx "Privacy: Privacy current, … the menu keeping ?lang" | navigation by query-free static routes |
 | 3 | `pnpm size` | every route < 300 kB |
-| 4 | the gate | — |
-| D4 | legal-screen.test.tsx "Last updated only for a date" | scope 3 |
-| D6 | legal-screen.test.tsx "Telegram card only for a Telegram link" | hidden when null |
-| — | desktop-legal.spec "a guest stays on the page" (the lead's ask: `/legal` now has the desktop chrome) | the exemption holds |
+| 4 | the gate (report.md) | — |
+| D3 | legal-screen.test.tsx "Terms draws no intro …", "the article is in the text's language; the labels in the app's …" | the subtitle rule |
+| D4 | legal-screen.test.tsx "<line> → <date> (scope 3: drawn only for a date)", "a date in the text draws the board's line …", "today's drafts carry no date: no line drawn" | scope 3 |
+| D6 | legal-screen.test.tsx "the Telegram card: /config's Telegram chat …", "no Telegram card without an https Telegram link (…)" | hidden when null |
+| D1 | desktop-legal.test.tsx "narrower than 1024 px: the phone page …", "a failed desktop chunk: the phone page instead"; e2e desktop-off-phone.spec.ts (the legal visits) and desktop-legal.spec "Terms at 768 …" | the layout split, no desktop code on a phone |
+| — | desktop-legal.spec "a guest stays on the page, under the desktop chrome …" (the lead's ask) | the `/legal` exemption holds with the chrome |
 
 ## Risks
 - Size: the desktop chunk is lazy; phone CSS module on the legal routes only; `/` gains two list entries.
