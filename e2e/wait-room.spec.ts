@@ -129,5 +129,15 @@ for (const locale of LOCALES) {
         await checkScreen(page, testInfo, { name: `wait-${state}`, locale });
       });
     }
+
+    test(`wait-connecting-${locale}`, async ({ page, request }, testInfo) => {
+      // No socket yet (its ticket never answers), so no pong: Connecting… in the boxes' place (F107b, Answered 5).
+      await openWait(page, request, testInfo, locale, { stall: "/live/ticket" });
+      const boxes = page.locator("[data-start-boxes]");
+      await expect(boxes).toHaveAttribute("data-start-boxes", "placeholder");
+      await expect(boxes).toHaveText(MESSAGES[locale].wait.connecting);
+      await expect(page.locator("[data-box]")).toHaveCount(0);
+      await checkScreen(page, testInfo, { name: "wait-connecting", locale });
+    });
   });
 }

@@ -96,11 +96,12 @@ quiet "Connecting…" in the clock's place until the socket's first pong gives t
 Balance pending after a replay is a unit state (the answer's `mayBeReplay`), not a screenshot.
 
 ## Files
-- `features/join/joined-facts.ts` (new): the money hook. `joined-facts.test.tsx` (new): its rules.
+- `features/join/joined-facts.ts` (new): the money hook. Its rules are tested through its two users: `joined-popup.test.tsx`
+  (new) and `joined-screen.test.tsx` (existing, green), not a test file of its own.
 - `features/join/joined-screen.tsx`: uses the hook; desktop hand-off; loading by width; `Page` centred from 1024.
 - `features/join/joined-screen.test.tsx`: the hand-off; (backlog F12f) the refused-lookup test.
 - `features/join/desktop/joined-popup.tsx`, `joined-popup-lazy.tsx`, `joined-popup.test.tsx` (new).
-- `features/drop/drop-detail.tsx`: the sheet, goOn's desktop branch, D3. `drop-detail.test.tsx`: desktop goOn.
+- `features/drop/drop-detail.tsx`: the sheet, goOn's desktop branch, D3. (Its desktop goOn is tested in `joined-popup.test.tsx`, which mounts Detail.)
 - `shell/desktop-pages.ts` (+ its test): `/drop/joined`.
 - `features/wait/components/start-boxes.tsx`, `features/wait/desktop/desktop-wait.tsx`, `desktop.module.css`; tests in
   `wait-room.test.tsx`, `desktop-wait.test.tsx`.
@@ -113,8 +114,8 @@ Balance pending after a replay is a unit state (the answer's `mayBeReplay`), not
 | AC | test | proves |
 |---|---|---|
 | 1 boards at 1440/1280/1024, en/am | `e2e/desktop-join.spec.ts` "desktop-joined-*" (checkScreen) | layout, copy, both boards |
-| 2 money | `joined-facts.test.tsx`: answer's numbers; replay → wallet read; newer wallet wins; no answer → reads; `joined-popup.test.tsx`: nothing before the answer, failed read → Try again | the server's numbers only |
-| 3 one key; Esc/✕ → joined page | `desktop-join.spec.ts` "one key per Pay, Esc and ✕ close onto the joined page"; `drop-detail.test.tsx` desktop goOn | URL, joined panel, one POST key |
+| 2 money | `joined-popup.test.tsx`: Pay → the answer's numbers, no reads; replay → wallet read; reload → reads, pending chip; failed read → Try again; free entry; `joined-screen.test.tsx` (existing): the phone page on the same hook | the server's numbers only |
+| 3 one key; Esc/✕ → joined page | `desktop-join.spec.ts` "one key per Pay, Esc and ✕ close onto the joined page"; `joined-popup.test.tsx` Pay → `?sheet=joined` in place | URL, joined panel, one POST key |
 | 4 phone unchanged | `joined-screen.test.tsx` (existing, green), `join.test.tsx`, `e2e/detail.spec.ts` grep join, `desktop-detail.spec.ts` 360 sheet | phone flow |
 | 5 < 300 kB | `pnpm size` | gate |
 | 6 `/drop/joined` at desktop | `joined-screen.test.tsx` "hands over to the drop page at desktop width"; e2e reload case | Answered 4 |

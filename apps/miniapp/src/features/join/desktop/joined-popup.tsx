@@ -168,9 +168,10 @@ function JoinedPopup({
                 {t("desk.toWaiting")}
               </Button>
             )}
-            <Button href="/drops/" Link={Link} variant="quiet">
+            {/* The board's outlined button (52 px, 16 px type): taller than the kit's quiet one. */}
+            <Link href="/drops/" className={`${styles.back} focus-ring`}>
               {t("desk.back")}
-            </Button>
+            </Link>
           </div>
         </div>
       ) : (
