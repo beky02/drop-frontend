@@ -70,8 +70,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.state {
-  padding: 16px 20px;
+/* The page's states (shared, plan D14) at the panel's 20 px inset, without their page-sized space under them. */
+.state > :first-child {
+  padding: 24px 20px 16px;
 }
 .list {
   margin: 0;

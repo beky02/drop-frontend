@@ -10,13 +10,32 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { DesktopTopBar } from "../../../shell/desktop/top-bar";
 import { holdRequests, openScreen } from "../../../test/screen";
 
-const where = vi.hoisted(() => ({ path: "/drops/" }));
+// The page's path as a little store: `where.go(path)` re-renders what reads it, as a navigation does.
+const where = vi.hoisted(() => {
+  let path = "/drops/";
+  const listeners = new Set<() => void>();
+  return {
+    path: () => path,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    go(next: string) {
+      path = next;
+      for (const listener of listeners) listener();
+    },
+    reset: () => void (path = "/drops/"),
+  };
+});
 const push = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({
-  usePathname: () => where.path,
-  useRouter: () => ({ push, replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
-}));
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    usePathname: () => useSyncExternalStore(where.subscribe, where.path),
+    useRouter: () => ({ push, replace: vi.fn() }),
+    useSearchParams: () => new URLSearchParams(),
+  };
+});
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
     const attributes: Record<string, unknown> = { ...rest };
@@ -33,7 +52,7 @@ const mock = setupMockServer();
 beforeAll(() => mock.listen());
 afterEach(() => {
   mock.reset();
-  where.path = "/drops/";
+  where.reset();
   push.mockReset();
 });
 afterAll(() => mock.close());
@@ -115,6 +134,7 @@ describe("the desktop bell's notifications panel (F108)", () => {
     const wallet = screen.getByRole("link", { name: /^Wallet/ });
     fireEvent.pointerDown(wallet);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Not pulled back to the bell (that is Escape's): the press's own target takes it.
     expect(bell()).not.toHaveFocus();
     fireEvent.click(bell());
     const panel = await dialog();
@@ -143,14 +163,16 @@ describe("the desktop bell's notifications panel (F108)", () => {
     const page = await openBar();
     fireEvent.click(bell());
     const panel = await dialog();
-    const rows = await within(panel).findAllByRole("listitem");
-    const newestHref = within(rows[0]!).getByRole("link").getAttribute("href");
-    expect(newestHref).not.toBeNull();
+    await within(panel).findAllByRole("listitem");
+    // The newest notice loaded (the list's first row): the inbox's newest by `createdAt`.
+    const newest = [...mock.db.notifications].sort(
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    )[0]!;
     fireEvent.click(within(panel).getByRole("button", { name: "Mark all as read" }));
     await waitFor(() => expect(within(panel).queryAllByText("Unread")).toHaveLength(0));
     const marks = page.sent.filter((request) => request.path === `${INBOX}/read`);
     expect(marks).toHaveLength(1);
-    expect(JSON.parse(marks[0]!.body)).toEqual({ all: true, upTo: expect.any(String) });
+    expect(JSON.parse(marks[0]!.body)).toEqual({ all: true, upTo: newest.id });
     expect(marks[0]!.headers).toMatch(/idempotency-key: [0-9a-f-]{36}/i);
     // The inbox and `/me` read again after the write; the bell's name and dot follow `/me`'s answer.
     await waitFor(() => expect(bell()).toHaveAccessibleName("Notifications"));
@@ -168,9 +190,32 @@ describe("the desktop bell's notifications panel (F108)", () => {
 
   it("a click with a modifier key or the middle button follows the link to the page: no panel", async () => {
     await openBar();
-    fireEvent.click(bell(), { metaKey: true });
-    fireEvent.click(bell(), { ctrlKey: true });
-    fireEvent.click(bell(), { button: 1 });
+    // Each one on its own: the link's default not prevented (`fireEvent` answers false when it is), still closed.
+    for (const click of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { button: 1 }]) {
+      expect(fireEvent.click(bell(), click)).toBe(true);
+      expect(bell()).toHaveAttribute("aria-expanded", "false");
+    }
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a row opened in a new tab (a modifier key) leaves the panel open", async () => {
+    await openBar();
+    fireEvent.click(bell());
+    const panel = await dialog();
+    const rows = await within(panel).findAllByRole("listitem");
+    fireEvent.click(within(rows[0]!).getByRole("link"), { metaKey: true });
+    fireEvent.click(within(rows[1]!).getByRole("link"), { ctrlKey: true });
+    expect(screen.getByRole("dialog")).toBe(panel);
+    expect(bell()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("a new page closes it, and coming back (Back, Forward) doesn't open it again", async () => {
+    await openBar();
+    fireEvent.click(bell());
+    await dialog();
+    act(() => where.go("/winners/"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    act(() => where.go("/drops/"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(bell()).toHaveAttribute("aria-expanded", "false");
   });

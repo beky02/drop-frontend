@@ -76,7 +76,11 @@ function Panel({ id, deps: { api = appApi, session = appSession }, onClose }: Be
       </div>
     );
   } else if (items.length === 0) {
-    body = <InboxEmpty />;
+    body = (
+      <div className={styles.state}>
+        <InboxEmpty />
+      </div>
+    );
   } else {
     const nowMs = now ?? Date.parse(items[0]!.createdAt);
     body = (
@@ -91,7 +95,10 @@ function Panel({ id, deps: { api = appApi, session = appSession }, onClose }: Be
   }
 
   // A link followed inside the panel (a row, Find a drop, the settings) closes it, after the link's own click.
+  // A link followed here closes it; one opened in a new tab or window (a modifier key) leaves it open, as the bell does.
   const closeOnLink = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
     if (event.target instanceof Element && event.target.closest("a[href]")) onClose();
   };
 

@@ -54,7 +54,8 @@ No conflict needs the owner: the PM decided the contract and the copy (spec "Dec
 - **D8 Mark all as read:** the page's call and rule (`useMarkRead().markAll(newest loaded id)`), disabled with nothing
   unread, busy until the re-read lands; the panel stays open. A failed call shows the page's alert line.
 - **D9 One lazy chunk:** the panel, its copy (the `notifications` namespace through `WithMessages`, as the chrome brings
-  its own) and its CSS module load on the first opening. While the chunk loads, the panel's frame with skeleton rows
+  its own) load on the first opening; its CSS module comes with the chrome's lazy chunk (the frame shown while the panel
+  loads uses it), never in a route's first load. While the chunk loads, the panel's frame with skeleton rows
   (`aria-busy`). Its own styles in a CSS module only (no new Tailwind utility reaches the global stylesheet: `/` is at
   297.4 of 300 kB).
 - **D10 Position:** the board's: top 8 px under the bell's 48 px target (70 px from the page's top), the right edge
@@ -112,9 +113,12 @@ width (`e2e/desktop-notifications.spec.ts`):
 - `apps/miniapp/src/features/notifications/desktop/notice-age.ts` (+ `notice-age.test.ts`) — the short age.
 - `apps/miniapp/src/features/notifications/desktop/bell-panel.module.css` — the panel's styles.
 - `apps/miniapp/src/features/notifications/desktop/bell-panel.test.tsx` — the panel through the top bar.
+- `apps/miniapp/src/features/notifications/desktop/use-bell-panel.test.tsx` — the panel's chunk failing: closed, the page
+  opened (its own file: the failing module is mocked for the whole file).
 - `apps/miniapp/src/features/notifications/components/inbox-states.tsx` — loading, empty, error shared (D14).
 - `apps/miniapp/src/features/notifications/notifications-screen.tsx` — uses inbox-states.
-- `apps/miniapp/src/shell/desktop/top-bar.tsx` (+ `top-bar.test.tsx`, `chrome.module.css`) — the bell opens the panel.
+- `apps/miniapp/src/shell/desktop/top-bar.tsx` (+ `chrome.module.css`) — the bell opens the panel (tested through the
+  top bar in `bell-panel.test.tsx`; `top-bar.test.tsx`'s bell test still holds unchanged).
 - `packages/i18n/src/messages/notifications/{en,am}.json` — D11's keys.
 - `e2e/desktop-notifications.spec.ts` — the screens, keyboard and behaviour.
 - **Outside owns:** `e2e/api-calls.spec.ts` — AC3 names "the api-calls e2e": one journey (p) and its budget appended at
@@ -128,7 +132,7 @@ width (`e2e/desktop-notifications.spec.ts`):
 | 3 | `e2e/api-calls.spec.ts` › `(p) no inbox read before the panel opens; one on opening; none on opening again within its lifetime` | Home settled: 0 × GET /me/notifications; open: 1; close and open again within 2 min: 0 more. `bell-panel.test.tsx` › `AC3: no inbox read until the bell opens the panel; one on opening; none on opening again within its 2 min` (and never `/me`) |
 | 4 | `pnpm size` | every route < 300 kB; the panel behind `lazy()` (one chunk with its copy and CSS) |
 | 5 | the task gate | check-changed, the touched Vitest files, `pnpm build:mock`, e2e notifications, shell, api-calls, desktop-*, `pnpm size` |
-| scope | `bell-panel.test.tsx` › rows, Mark all as read (POST `{all, upTo}` with a key, then dots and count from the server), outside press, a row's link closes and marks read, modifier-click goes to the page, empty/loading/error; `notice-age.test.ts`; `e2e` › outside click, a row opens its page, Mark all as read, below 1024 the bell goes to the page | each Scope line |
+| scope | `bell-panel.test.tsx` › rows, Mark all as read (POST `{all, upTo}` with a key, then dots and count from the server), outside press, a row's link closes and marks read (a new-tab row leaves it open), modifier-click goes to the page, a new page closes it (and Back doesn't reopen it), empty/loading/error; `use-bell-panel.test.tsx` › the chunk failing opens the page; `notice-age.test.ts`; `e2e` › outside click, a row opens its page, Mark all as read, below 1024 the bell goes to the page | each Scope line |
 
 ## Risks
 - **Bundle (AC4):** `/` at 297.4 of 300 kB. The panel is lazy; its CSS a module; no new Tailwind utility in the shared

@@ -26,9 +26,9 @@ const Panel = lazy(() => import("./bell-panel").then((module) => ({ default: mod
 /** The inbox's page: the bell's href and the panel's fallback. */
 export const NOTIFICATIONS_PAGE = "/me/notifications/";
 
-export interface BellPanel {
+export interface BellPanelControls {
   /** The ref of the bell and its panel's box (`position: relative`): a press outside it closes the panel. */
-  wrap: (element: HTMLSpanElement | null) => void;
+  wrap: (element: HTMLDivElement | null) => void;
   /** The bell link's props: its click, and what it opens. */
   trigger: {
     onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
@@ -40,13 +40,15 @@ export interface BellPanel {
   panel: ReactNode;
 }
 
-export function useBellPanel(deps: ShellDeps): BellPanel {
+export function useBellPanel(deps: ShellDeps): BellPanelControls {
   const pathname = usePathname();
   const router = useRouter();
   const id = useId();
-  const [box, wrap] = useState<HTMLSpanElement | null>(null);
-  // The page it was opened on: open only while that page is shown, so a new page closes it with no effect.
+  const [box, wrap] = useState<HTMLDivElement | null>(null);
+  // The page it was opened on. A new page closes it, and coming back (Back, Forward) doesn't reopen it: reset while
+  // rendering, React's pattern for state that follows an input (no effect, no frame with the panel on the new page).
   const [openOn, setOpenOn] = useState<string | null>(null);
+  if (openOn !== null && openOn !== pathname) setOpenOn(null);
   const open = openOn !== null && openOn === pathname;
   const close = useCallback(() => setOpenOn(null), []);
 

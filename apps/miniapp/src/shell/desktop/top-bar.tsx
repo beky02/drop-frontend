@@ -185,7 +185,7 @@ function Account({ deps }: { deps: ShellDeps }) {
   const { wrap, trigger, panel } = useBellPanel(deps);
   return (
     <>
-      <span ref={wrap} className={styles.bellWrap}>
+      <div ref={wrap} className={styles.bellWrap}>
         <Link
           href={NOTIFICATIONS_PAGE}
           prefetch={false}
@@ -201,7 +201,7 @@ function Account({ deps }: { deps: ShellDeps }) {
           </span>
         </Link>
         {panel}
-      </span>
+      </div>
       <WalletChip
         balanceSantim={balanceSantim ?? 0}
         // Masked while it loads or when its read failed: never a made-up amount.
