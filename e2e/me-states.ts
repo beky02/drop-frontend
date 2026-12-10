@@ -180,6 +180,7 @@ export async function expectMeLinks(
       root.getByRole("link", { name: new RegExp(`^${escaped}`) }).first(),
     ).toHaveAttribute("href", href);
   }
-  await expect(root.locator('a[href="/me/wallet/"]')).toHaveCount(1);
+  // The balance tile and the Wallet row, both to the wallet.
+  await expect(root.locator('a[href="/me/wallet/"]')).toHaveCount(2);
   await expect(root.locator("[data-smart]")).toHaveAttribute("href", /^\/claim\/\?/);
 }

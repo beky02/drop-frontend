@@ -18,23 +18,30 @@ None needs the owner: the spec's Decided section and CLAUDE.md settle them. Reco
 - **D1 Row 11 replaces design-spec's tabbed G2** (the owner's 10 Dec boards; spec scope 1). `?tab=` stays readable:
   `?tab=finished` (Home's NextUp claim fallback, Me's My wins and Wins tile) scrolls to the Finished section once the
   page is drawn; `?tab=active` or none starts at the top (lead fix 1). The `MyDropsTabs` component goes.
-- **D2 Reads:** both tabs' first pages (two reads, as today's two tabs); each section's Show more pages its own tab
-  (`nextCursor`). Active's Show more sits under Upcoming. One error state for the page while either first page has
-  failed with nothing to show (offline or generic, as the app's); Try again re-reads the failed one.
+- **D2 Reads:** both tabs' first pages (two reads per open; main read one tab per visit, plus the active list from
+  Finished); each section's Show more pages its own tab (`nextCursor`). Active's Show more sits under Upcoming. One
+  error state for the page while either first page has failed with nothing to show (offline or generic, as the app's);
+  Try again re-reads the failed one. **Review L3, accepted:** when a drop the user is in closes or is cancelled, the live
+  store's existing re-read (a random 0–10 s, `lib/live.tsx`) now re-reads both lists, every loaded page of each, since
+  the row moves from Live now to Finished; it is one re-read per user on My drops at that moment, as before. Capping it
+  to the first page is a follow-up.
 - **D3 Live now card:** today's `rowState`, `useOverdue`, the followed drop's `you` and the ended card stay (lead fix 2).
   Outbid with a next fee → mint **Bid back · ETB N** (`nextFeeSantim`, or the room's `you`); leading → mint "Back to the
   live drop", no price (spec: today's "back to the live drop" line; the approved `meSmartButton.outbid` copied into
   `myDrops.backLive`, en and am literally); any other state (no bid yet, bids used up, result coming) keeps today's
   "Enter live drop". The outbid line gets the board's ↑. PAUSED stays a Live now card (today's rule).
-- **D4 Upcoming start line** (board copy, new keys `startsIn`/`startsOn`): under 24 hours from the server-offset now
+- **D4 Upcoming start line** (board copy, new keys `startsIn`/`startsOn`): under 24 hours from the server's now
   (as built: a countdown that never shows a day count; the plan first said "the same calendar day")
-  "Starts in 5:14:30 · Today, 8:00 PM", the clock from core-ts `formatCountdown` on the server-offset now and the shared
-  ticker; further out "Starts Saturday, 8:00 PM" (the app's date line). The board's "tonight" is the app's own "Today"
+  "Starts in 5:14:30 · Today, 8:00 PM", core-ts `remainingMs` + `formatCountdown` on the cards' pong offset, else the
+  list read's `X-Server-Time` (review L1: never the phone's own clock; with neither, the date line alone, as the waiting
+  room), on the shared 250 ms ticker through `useNowSelect` (the row re-renders only when its text changes); further out
+  "Starts Saturday, 8:00 PM" (the app's date line). An upcoming row opens the drop page in its "you're in" state (spec
+  Scope; review S1), not today's waiting-room link. The board's "tonight" is the app's own "Today"
   date word (no time-of-day words exist). The moved line stays as today.
 - **D5 No Reminder on chip** (Decided). ✓ Entry paid gets the board's check.
 - **D6 Finished:** Claim is the kit's dark `strong` button (ink, AC4); a claimed prize shows today's soft "Prize status ›"
-  (Decided: its claim state). Lost → soft See the result › (today's `/drop/result` → the result page; `resultHref` is the
-  public Winner page, and a player's own result is `/drop/result`, as today). Cancelled → soft **See it in
+  (Decided: its claim state). Lost → soft See the result › to `resultHref` (the public Winner page, as the spec's Scope
+  says; review S3: the plan first kept today's `/drop/result`). Cancelled → soft **See it in
   transactions ›** to `/me/transactions/?q=<drop code>` (Decided; B24). The F59 M3 rule stays: "Cancelled · refunded"
   and the "came back" line only when `refundedSantim > 0` (lead backlog row, already built in F66a; its tests stay).
   Won date: `deadlineAt ?? startAt` (no `endedAt` in 0.13.47; lead fix 5).
@@ -61,6 +68,10 @@ None needs the owner: the spec's Decided section and CLAUDE.md settle them. Reco
   ("Your account" / "መለያዎ", existing). Columns: Play + Money | Play safe (flag) + Help | Account + Log out. The sheets
   (language, nickname) open over it as today.
 - **D13 Verified line:** today's (`Me.verification`: "Verified by SMS"; telebirr's only with telebirr login).
+- **D14 My wins (review S2):** the Decided "count from `Me.stats.wins`" is the Wins tile (in the profile card and the
+  desktop strip), which opens My drops at Finished, as the My wins row does; the row keeps F30e's tested rule (the
+  yellow "1" and "1 prize to claim" only while a claim waits on the winner, as the board draws it). The PM can ask for
+  the row's badge to show `Me.stats.wins` instead (one line).
 - Assumption: no new money copy is needed beyond the boards' lines (Daily limit, My limits sub) — both on the boards in
   en and am, shown only with `flags.saferPlay` (off in phase 1).
 
@@ -143,7 +154,7 @@ None needs the owner: the spec's Decided section and CLAUDE.md settle them. Reco
 | AC | Test | How it proves it |
 |---|---|---|
 | 1 | `e2e/my-drops.spec.ts`, `me.spec.ts`, `desktop-my-drops.spec.ts`, `desktop-me.spec.ts` (`checkScreen` en/am, 360 and 1440/1280/1024) | every state drawn, axe + copy checks pass; PNGs compared with the boards |
-| 2 | `my-drops-data.test.ts` "live first, hidden with none"; `my-drops.test.tsx` "Live now first; none → no section"; existing clock tests (server offset) | order and hiding; the clock from core-ts with the offset |
+| 2 | `my-drops.test.tsx` "Live now sits first; with no live drop the section isn't there (AC2)", "an upcoming row's countdown is the server's even with no live card"; existing clock tests (server offset) | order and hiding; the clock from core-ts with the offset |
 | 3 | `my-drops.test.tsx` money tests (Bid back = row/`you` fee; spent of max; refund line) + "the amounts are the row's" | a changed server figure changes the screen; nothing summed |
 | 4 | `my-drops.test.tsx` "Claim is the dark strong button"; `me.test.tsx` "the smart button is mint in every state"; e2e class checks | the classes/data attributes |
 | 5 | `me.test.tsx` "Play safe/My limits only with saferPlay"; `desktop-my-drops.test.tsx` "no Daily limit card with saferPlay off, the card with it on"; "no Reminder on, no This month, no telebirr wording" | flags off/on |
