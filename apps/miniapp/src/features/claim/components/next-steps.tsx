@@ -27,7 +27,10 @@ export function NextSteps({ titled, className = "" }: { titled: boolean; classNa
       <ol className={styles.stepList}>
         {steps.map((step, index) => (
           <li key={index} className={styles.step}>
-            <span aria-hidden="true" className={`${styles.num} ${index === 0 ? styles.numFirst : ""}`}>
+            <span
+              aria-hidden="true"
+              className={`${styles.num} ${index === 0 ? styles.numFirst : ""}`}
+            >
               {index + 1}
             </span>
             <span className={styles.stepText}>

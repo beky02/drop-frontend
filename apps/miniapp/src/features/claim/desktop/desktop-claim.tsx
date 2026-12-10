@@ -43,7 +43,6 @@ import { CLAIM_BOX } from "./claim-skeleton";
 import type { DesktopClaimProps } from "./desktop-claim-lazy";
 import styles from "./desktop.module.css";
 
-
 export function DesktopClaim({ path, content }: DesktopClaimProps) {
   if ("state" in content) return <StatePage path={path}>{content.state}</StatePage>;
   const props = content.screen;
@@ -106,7 +105,11 @@ function useTitle(path: ClaimPath): string {
   const confirm = useT("claimConfirm");
   const called = useT("claimCallBack");
   const status = useT("claimStatus");
-  return path === "/claim" ? confirm("title") : path === "/claim/called" ? called("title") : status("title");
+  return path === "/claim"
+    ? confirm("title")
+    : path === "/claim/called"
+      ? called("title")
+      : status("title");
 }
 
 /** One of the gate's states, or G7 / forfeited: the heading, then the phone's state in one card (plan D9). */
@@ -131,7 +134,11 @@ function ConfirmPage(props: ClaimScreenProps) {
   return (
     <Page title={t("title")}>
       <div className={CLAIM_BOX.columns}>
-        <form noValidate onSubmit={form.submit} className={`${CLAIM_BOX.main} ${styles.card} ${styles.formCard}`}>
+        <form
+          noValidate
+          onSubmit={form.submit}
+          className={`${CLAIM_BOX.main} ${styles.card} ${styles.formCard}`}
+        >
           <h2 className={styles.h2}>{t("heading")}</h2>
           <p className={styles.sub}>{t("sub")}</p>
           <div className={styles.fields}>
@@ -221,7 +228,10 @@ function StepsList() {
       <ol className={styles.stepList}>
         {steps.map((step, index) => (
           <li key={index} className={styles.step}>
-            <span aria-hidden="true" className={`${styles.num} ${index === 0 ? styles.numFirst : ""}`}>
+            <span
+              aria-hidden="true"
+              className={`${styles.num} ${index === 0 ? styles.numFirst : ""}`}
+            >
               {index + 1}
             </span>
             <span className={styles.stepText}>
@@ -253,11 +263,16 @@ function CalledPage({ claim, drop, linkTo, api }: ClaimScreenProps) {
           <p className={styles.calledBody}>
             {t("body", { name: claim.recipientName ?? "", product: drop.product.name })}
           </p>
-          {claim.contactPhone ? <p className={styles.number}>{spaced(claim.contactPhone)}</p> : null}
+          {claim.contactPhone ? (
+            <p className={styles.number}>{spaced(claim.contactPhone)}</p>
+          ) : null}
           <ol aria-label={confirm("nextH")} className={styles.tiles}>
             {steps.map((step, index) => (
               <li key={index} className={styles.tile}>
-                <span aria-hidden="true" className={`${styles.num} ${index === 0 ? styles.numFirst : ""}`}>
+                <span
+                  aria-hidden="true"
+                  className={`${styles.num} ${index === 0 ? styles.numFirst : ""}`}
+                >
                   {index + 1}
                 </span>
                 <b className={styles.tileTitle}>{step.title}</b>
@@ -280,7 +295,10 @@ function CalledPage({ claim, drop, linkTo, api }: ClaimScreenProps) {
               </Button>
             </span>
             {claim.detailsEditable ? (
-              <ShellLink href={linkTo("/claim")} className={`${styles.ghost} ${styles.calledButton} focus-ring`}>
+              <ShellLink
+                href={linkTo("/claim")}
+                className={`${styles.ghost} ${styles.calledButton} focus-ring`}
+              >
                 {t("edit")}
               </ShellLink>
             ) : null}
@@ -320,7 +338,10 @@ function StatusPage({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
               {who ? <span className={styles.headWho}>{who}</span> : null}
             </span>
             {claim.detailsEditable ? (
-              <ShellLink href={linkTo("/claim")} className={`${styles.ghost} ${styles.headChange} focus-ring`}>
+              <ShellLink
+                href={linkTo("/claim")}
+                className={`${styles.ghost} ${styles.headChange} focus-ring`}
+              >
                 {t("edit")}
               </ShellLink>
             ) : null}

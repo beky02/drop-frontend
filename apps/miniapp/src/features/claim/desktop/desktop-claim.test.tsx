@@ -81,7 +81,11 @@ afterEach(() => {
 
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const page = () => document.querySelector<HTMLElement>("[data-desktop-claim]");
-const ROUTES = { "/claim": ConfirmRoute, "/claim/called": CalledRoute, "/claim/status": StatusRoute };
+const ROUTES = {
+  "/claim": ConfirmRoute,
+  "/claim/called": CalledRoute,
+  "/claim/status": StatusRoute,
+};
 
 async function open(path: keyof typeof ROUTES, prepare: (mock: MockApi) => void = () => {}) {
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
@@ -117,8 +121,13 @@ describe("/claim on desktop (Desktop · Claim)", () => {
     await open("/claim");
     const desk = page()!;
     expect(desk).not.toBeNull();
-    expect(within(desk).getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/me/");
-    expect(within(desk).getByRole("heading", { level: 1, name: "Claim your prize" })).toBeInTheDocument();
+    expect(within(desk).getByRole("link", { name: "Your account" })).toHaveAttribute(
+      "href",
+      "/me/",
+    );
+    expect(
+      within(desk).getByRole("heading", { level: 1, name: "Claim your prize" }),
+    ).toBeInTheDocument();
     expect(
       within(desk).getByRole("heading", { name: "Check your name and phone" }),
     ).toBeInTheDocument();
@@ -136,8 +145,7 @@ describe("/claim on desktop (Desktop · Claim)", () => {
   it("the form is the phone's: checked before sending, then one key for the tap, and H5 replaces the page", async () => {
     const claim = await open("/claim");
     const name = () => within(page()!).getByRole("textbox", { name: "Full name" });
-    const button = () =>
-      within(page()!).getByRole("button", { name: /^Confirm & request a call/ });
+    const button = () => within(page()!).getByRole("button", { name: /^Confirm & request a call/ });
     fireEvent.click(button());
     await run(600); // past the tap latch
     expect(name()).toHaveAccessibleDescription("Enter your full name as it is on your ID.");
@@ -175,7 +183,9 @@ describe("/claim/called on desktop (Desktop · Claim · we'll call you)", () => 
     await open("/claim/called", confirmed("DETAILS_CONFIRMED"));
     const desk = page()!;
     expect(within(desk).queryByRole("link", { name: "Your account" })).toBeNull();
-    expect(within(desk).getByRole("heading", { level: 1, name: "We'll call you" })).toBeInTheDocument();
+    expect(
+      within(desk).getByRole("heading", { level: 1, name: "We'll call you" }),
+    ).toBeInTheDocument();
     expect(desk.textContent).toMatch(/\+251\s912\s345\s142/);
     expect(within(desk).getByRole("list", { name: "What happens next" }).children).toHaveLength(3);
     expect(within(desk).getByRole("link", { name: "See prize status" })).toHaveAttribute(
@@ -193,8 +203,13 @@ describe("/claim/status on desktop (Desktop · Claim · prize status)", () => {
   it("the timeline beside the photo switch; the masked number only (rule 9: never the full number)", async () => {
     await open("/claim/status", confirmed("CALLING"));
     const desk = page()!;
-    expect(within(desk).getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/me/");
-    expect(within(desk).getByRole("heading", { level: 1, name: "Prize status" })).toBeInTheDocument();
+    expect(within(desk).getByRole("link", { name: "Your account" })).toHaveAttribute(
+      "href",
+      "/me/",
+    );
+    expect(
+      within(desk).getByRole("heading", { level: 1, name: "Prize status" }),
+    ).toBeInTheDocument();
     expect(within(desk).getByText("Selam Tesfaye · +251 9•• ••• 142")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/912\s?345\s?142/);
     const steps = within(desk).getAllByRole("listitem");
@@ -233,7 +248,9 @@ describe("/claim/status on desktop (Desktop · Claim · prize status)", () => {
       confirmed("UNREACHABLE", { attempts: 1, contactPhone: "+251711223389" }),
     );
     const desk = page()!;
-    expect(within(desk).getByRole("heading", { level: 1, name: "Prize status" })).toBeInTheDocument();
+    expect(
+      within(desk).getByRole("heading", { level: 1, name: "Prize status" }),
+    ).toBeInTheDocument();
     expect(within(desk).getByText(/We tried calling/)).toHaveTextContent("+251 7•• ••• 389");
     expect(within(desk).getByRole("button", { name: /Call me again/ })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/711\s?223\s?389/);

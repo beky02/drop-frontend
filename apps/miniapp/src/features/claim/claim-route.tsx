@@ -78,7 +78,11 @@ export function ClaimFrame({
       {path === "/claim/called" ? (
         <>
           <div className={styles.bar}>
-            <BackLink href={BACK} aria-label={common("back")} className={`${styles.back} focus-ring`}>
+            <BackLink
+              href={BACK}
+              aria-label={common("back")}
+              className={`${styles.back} focus-ring`}
+            >
               <ChevronLeftIcon />
             </BackLink>
           </div>

@@ -22,7 +22,10 @@ export function spaced(e164: string) {
 }
 
 /** The note under the steps: the board's line, then the number calls come from when `/config` sends one (plan D5). */
-export function useCalledNote(api: ClaimScreenProps["api"], strong: string | undefined): ReactNode[] {
+export function useCalledNote(
+  api: ClaimScreenProps["api"],
+  strong: string | undefined,
+): ReactNode[] {
   const t = useT("claimCallBack");
   const { support } = useConfig(api);
   const lines: ReactNode[] = [t("note")];
