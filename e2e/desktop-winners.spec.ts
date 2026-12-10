@@ -9,7 +9,7 @@ import { holdRequests } from "./welcome";
 
 // F100: Winners on desktop (the owner's boards "Desktop · Winners" and "Desktop · Winners · guest") at 1440, 1280 and
 // 1024 px in en and am, each ending in checkScreen() at its width (AC1): the header, the cards three across, the band,
-// no stats and no chips (F100b). At 1440: loading, no winners, the error and offline states, and many winners with Show
+// the chips and, from 10 winners, the stats row (F100b AC1). At 1440: loading, no winners, the error and offline states, and many winners with Show
 // more (AC5); Show more by cursor (AC3); a card opening its result (AC4); the exported HTML's desktop shape with JS off
 // (AC5, F98's pattern; the loading moments and no jump from the first paint to the cards: e2e/desktop-loading.spec.ts);
 // the phone Winners in the 480 px column at 768 (AC6; 360 is e2e/winners.spec.ts, unchanged). The mock build's winners,
@@ -59,6 +59,19 @@ const MANY: Row[] = Array.from({ length: 25 }, (_, i) => ({
   handle: `${BOARD[i % BOARD.length]!.handle.split("_")[0]}_${i + 10}`,
 }));
 
+/** 12 winners (the stats row shows from 10, F100b): the board's six twice, 6 phones and 6 TVs. */
+const STATS_ROWS: Row[] = Array.from({ length: 12 }, (_, i) => ({
+  ...BOARD[i % BOARD.length]!,
+  handle: `${BOARD[i % BOARD.length]!.handle.split("_")[0]}_${i + 40}`,
+}));
+
+/** 28 winners for paging within a chip (F100b AC3): 25 phones, 3 TVs among them (rows 4, 13 and 22). */
+const CHIP_ROWS: Row[] = Array.from({ length: 28 }, (_, i) => ({
+  ...BOARD[0]!,
+  handle: `Hana_${i + 60}`,
+  prize: i % 9 === 4 ? "tv" : "phone",
+}));
+
 /** Sets the mock's winners to `rows`, newest first (the sample's own two left out). Runs in the page. */
 function setWinners({ rows, ids }: { rows: Row[]; ids: typeof FIXTURE_IDS }) {
   const db = window.__dropMocks!.db;
@@ -82,10 +95,17 @@ function setWinners({ rows, ids }: { rows: Row[]; ids: typeof FIXTURE_IDS }) {
   });
 }
 
-type Setup = { guest?: boolean; rows?: Row[] | "none"; scenarios?: string[] };
+type Setup = { guest?: boolean; rows?: Row[] | "none"; scenarios?: string[]; path?: string };
 
-/** Opens `/winners/` in `locale` (the mock user, or a guest outside telebirr), with `rows` set while the read is held. */
-async function open(page: Page, locale: Locale, { guest = false, rows, scenarios }: Setup = {}) {
+/**
+ * Opens `path` (`/winners/`, or with a chip's `?type=`) in `locale` (the mock user, or a guest outside telebirr), with
+ * `rows` set while the read is held.
+ */
+async function open(
+  page: Page,
+  locale: Locale,
+  { guest = false, rows, scenarios, path = "/winners/" }: Setup = {},
+) {
   await presetLocale(page, locale);
   if (guest) await bridgeIs(page, "outside");
   if (scenarios) {
@@ -95,7 +115,7 @@ async function open(page: Page, locale: Locale, { guest = false, rows, scenarios
     );
   }
   const held = rows ? await holdRequests(page, "/winners") : null;
-  await page.goto("/winners/");
+  await page.goto(path);
   if (held && rows) {
     await held.held();
     await page.waitForFunction(() => window.__dropMocks?.ready === true);
@@ -146,10 +166,17 @@ for (const locale of LOCALES) {
           const wrap = await box(page.locator("[data-desktop-winners] > div").last());
           expect(Math.round(wrap.width)).toBe(screen.width >= 1280 ? 1200 : screen.width - 96);
           expect(Math.round(wrap.x)).toBe(Math.round((screen.width - wrap.width) / 2));
-          // The header: "Winners" and the board's line; no number cards, no chips (F100b).
+          // The header: "Winners" and the board's line; no number cards under 10 winners; the chips, All chosen, then
+          // the categories most first with their counts (F100b).
           await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.common.navWinners);
           await expect(page.getByText(copy.winners.desk.sub)).toBeVisible();
-          await expect(page.locator("[data-desktop-winners] [aria-pressed]")).toHaveCount(0);
+          await expect(page.locator("[data-stats]")).toHaveCount(0);
+          await expect(page.locator("[data-chips] [aria-pressed]")).toHaveText([
+            copy.winners.desk.chip.all,
+            `${copy.winners.desk.chip.phone} · 3`,
+            `${copy.winners.desk.chip.tv} · 3`,
+          ]);
+          await expect(page.locator('[data-chip="all"]')).toHaveAttribute("aria-pressed", "true");
           // Winners current in the top bar.
           await expect(
             page
@@ -177,6 +204,14 @@ for (const locale of LOCALES) {
           for (let row = 0; row < hairlines.length; row += 3) {
             expect(new Set(hairlines.slice(row, row + 3)).size).toBe(1);
           }
+          // The card's spend chip keeps its 28 px and a chip button has no fill of its own (two `.chip` rules in one
+          // module once merged, F100b).
+          expect(Math.round((await box(cards.first().locator("[data-spent]"))).height)).toBe(28);
+          expect(
+            await page
+              .locator('[data-chip="PHONE"]')
+              .evaluate((node) => getComputedStyle(node).backgroundColor),
+          ).toBe("rgba(0, 0, 0, 0)");
           // The band under the cards, its link to Fairness.
           await expect(
             page.locator("[data-check-band]").getByRole("link", { name: copy.winners.desk.logCta }),
@@ -204,6 +239,45 @@ for (const locale of LOCALES) {
           });
         });
       }
+
+      test(`desk-winners-stats-${screen.width}-${locale}`, async ({ page }, testInfo) => {
+        await open(page, locale, { rows: STATS_ROWS });
+        await landed(page, locale, false, 12);
+        // The stats row from 10 winners (F100b AC1): the server's three numbers, the money via formatEtb (12 prizes:
+        // 6 × ETB 33,000 + 6 × ETB 150,000; ETB 620 spent over 12, rounded half up to the santim).
+        const stats = page.locator("[data-stats]");
+        await expect(stats).toBeVisible();
+        await expect(stats.locator("[data-stat]")).toHaveCount(3);
+        await expect(stats.locator('[data-stat="won"] dd')).toHaveText("12");
+        await expect(stats.locator('[data-stat="value"] dd')).toHaveText(/^ETB\s1,098,000$/);
+        await expect(stats.locator('[data-stat="avg"] dd')).toHaveText(/^ETB\s51\.67$/);
+        await expect(page.locator("[data-chips] [aria-pressed]")).toHaveText([
+          copy.winners.desk.chip.all,
+          `${copy.winners.desk.chip.phone} · 6`,
+          `${copy.winners.desk.chip.tv} · 6`,
+        ]);
+        // The row beside the title, inside the content box, nothing clipped or wider than the window.
+        const wrap = await box(page.locator("[data-desktop-winners] > div").last());
+        const row = await box(stats);
+        expect(row.x).toBeGreaterThanOrEqual(wrap.x - 1);
+        expect(row.x + row.width).toBeLessThanOrEqual(wrap.x + wrap.width + 1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          screen.width,
+        );
+        const clipped = await page.locator("[data-stats] *, [data-chips] *").evaluateAll((nodes) =>
+          nodes
+            .filter((node): node is HTMLElement => node instanceof HTMLElement)
+            .filter((node) => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1)
+            .map((node) => node.textContent?.slice(0, 40)),
+        );
+        expect(clipped).toEqual([]);
+        await checkScreen(page, testInfo, {
+          name: `desk-winners-stats-${screen.width}`,
+          locale,
+          screen,
+          fullPage: true,
+        });
+      });
     });
   }
 
@@ -250,6 +324,39 @@ for (const locale of LOCALES) {
       await settle(page);
       await checkScreen(page, testInfo, {
         name: "desk-winners-empty-1440",
+        locale,
+        screen: WIDE,
+        fullPage: true,
+      });
+    });
+
+    test(`desk-winners-chip-1440-${locale}`, async ({ page }, testInfo) => {
+      await open(page, locale, { rows: BOARD });
+      await landed(page, locale, false, 6);
+      await page.locator('[data-chip="PHONE"]').click();
+      await expect(page).toHaveURL(/\/winners\/\?type=phone$/);
+      await expect(page.locator("[data-winner-card]")).toHaveCount(3);
+      await expect(page.locator('[data-chip="PHONE"]')).toHaveAttribute("aria-pressed", "true");
+      await settle(page);
+      await checkScreen(page, testInfo, {
+        name: "desk-winners-chip-1440",
+        locale,
+        screen: WIDE,
+        fullPage: true,
+      });
+    });
+
+    test(`desk-winners-chip-empty-1440-${locale}`, async ({ page }, testInfo) => {
+      // A chip from the URL with no winners (Kits): the chip shown chosen, its line, All one tap away (plan D5, D9).
+      await open(page, locale, { rows: BOARD, path: "/winners/?type=kit" });
+      await expect(page.locator("[data-empty-chip]")).toBeVisible();
+      await expect(page.locator("[data-empty-chip]")).toContainText(copy.winners.desk.emptyChip);
+      await expect(page.locator("[data-winner-card]")).toHaveCount(0);
+      await expect(page.locator('[data-chip="kit"]')).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("[data-check-band]")).toBeVisible();
+      await settle(page);
+      await checkScreen(page, testInfo, {
+        name: "desk-winners-chip-empty-1440",
         locale,
         screen: WIDE,
         fullPage: true,
@@ -314,6 +421,88 @@ test.describe("Winners on desktop, behaviour at 1440 (F100 AC3, AC4)", () => {
     await next;
     await expect(page.locator("[data-winner-card]")).toHaveCount(25);
     await expect(page.getByRole("button", { name: copy.winners.desk.more })).toHaveCount(0);
+  });
+
+  test("AC1 (F100b): the chips filter the cards and follow the URL", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.endsWith("/winners")) asked.push(request.url());
+    });
+    await open(page, "en", { rows: BOARD });
+    await landed(page, "en", false, 6);
+    // Phones: its filter asked for, the URL on ?type=phone, only phones (the Galaxy) shown.
+    await page.getByRole("button", { name: "Phones · 3" }).click();
+    await expect(page).toHaveURL(/\/winners\/\?type=phone$/);
+    await expect(page.locator("[data-winner-card]")).toHaveCount(3);
+    await expect(page.locator("[data-winner-card]")).toContainText([
+      "Galaxy A17",
+      "Galaxy A17",
+      "Galaxy A17",
+    ]);
+    expect(asked.some((url) => new URL(url).searchParams.get("category") === "PHONE")).toBe(true);
+    // TVs, then All again: the URL follows, no ?type= on All.
+    await page.getByRole("button", { name: "TVs · 3" }).click();
+    await expect(page).toHaveURL(/\/winners\/\?type=tv$/);
+    await expect(page.locator("[data-winner-card]")).toHaveCount(3);
+    await page.getByRole("button", { name: copy.winners.desk.chip.all }).click();
+    await expect(page).toHaveURL(/\/winners\/$/);
+    await expect(page.locator("[data-winner-card]")).toHaveCount(6);
+  });
+
+  test("AC1 (F100b): a chip's URL opens on that chip", async ({ page }) => {
+    // Its own page: `open`'s hold is an init script, so a reload in the same page would be held for good.
+    await open(page, "en", { rows: BOARD, path: "/winners/?type=tv" });
+    await expect(page.locator('[data-chip="TV"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("[data-winner-card]")).toHaveCount(3);
+    await expect(page.locator("[data-winner-card]")).toContainText([
+      'LG 55" TV',
+      'LG 55" TV',
+      'LG 55" TV',
+    ]);
+  });
+
+  test("AC3 (F100b): pages within a chip by its own cursor, never mixing", async ({ page }) => {
+    const asked: URL[] = [];
+    const refused: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.endsWith("/winners")) asked.push(url);
+    });
+    page.on("response", (response) => {
+      if (new URL(response.url()).pathname.endsWith("/winners") && response.status() !== 200) {
+        refused.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    await open(page, "en", { rows: CHIP_ROWS });
+    await landed(page, "en", false, 20);
+    const more = page.getByRole("button", { name: copy.winners.desk.more });
+    // Phones: 20, then Show more by Phones' own cursor, 25, no more.
+    await page.locator('[data-chip="PHONE"]').click();
+    await expect(page.locator("[data-winner-card]")).toHaveCount(20);
+    await more.click();
+    await expect(page.locator("[data-winner-card]")).toHaveCount(25);
+    await expect(more).toHaveCount(0);
+    // TVs: its three, one page.
+    await page.locator('[data-chip="TV"]').click();
+    await expect(page.locator("[data-winner-card]")).toHaveCount(3);
+    await expect(more).toHaveCount(0);
+    // All again: its first page kept, Show more by All's cursor, 28.
+    await page.locator('[data-chip="all"]').click();
+    await expect(page.locator("[data-winner-card]")).toHaveCount(20);
+    await more.click();
+    await expect(page.locator("[data-winner-card]")).toHaveCount(28);
+    // Every next page asked with its own chip's cursor; nothing refused (the mock answers a mix with 422, cursor).
+    const pages = asked
+      .filter((url) => url.searchParams.has("cursor"))
+      .map((url) => ({
+        chip: url.searchParams.get("kind") ?? url.searchParams.get("category") ?? "all",
+        cursor: url.searchParams.get("cursor")!.split("-")[0],
+      }));
+    expect(pages).toEqual([
+      { chip: "PHONE", cursor: "PHONE" },
+      { chip: "all", cursor: "all" },
+    ]);
+    expect(refused).toEqual([]);
   });
 
   test("AC4: a card opens its drop's Winner page (F103)", async ({ page }) => {

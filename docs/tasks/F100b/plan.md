@@ -27,7 +27,8 @@ the new members. Old servers (staging at 0.13.44) may omit them: nothing breaks,
   board; All drops' chips show counts too): "Phones · 58" in the kit's chip format. **All has no count** (the server
   sends none; a sum would be a client total, F100's rule).
 - **D5 The chip in the URL is always shown** (the changelog: filters may lag 10 s), without a count when `filters`
-  doesn't list it, in the place All drops keeps one (Kits after All, a category before Kits). `filters` null or absent
+  doesn't list it, at the end of the row (built: the list is the server's order, most first; the URL's chip that it
+  lacks is appended, so the other chips never move under the pointer). `filters` null or absent
   hides the row (spec 3), unless the URL names a chip: then All and that chip show, so the filter in force stays visible
   and undoable. A row that would hold All alone is hidden.
 - **D6 Unknown categories** (a later patch's value) are left out of the chips: the URL can't name them and two "Other"

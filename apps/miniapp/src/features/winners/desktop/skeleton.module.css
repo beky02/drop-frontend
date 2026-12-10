@@ -14,13 +14,16 @@
 
 /* ——— The header: the title and line (up to 620 px), and the slot at its right (F100b: the 3 number cards) ——— */
 
+/* The stats move under the title when the two don't fit side by side (1024 px; long amounts or Amharic, F100b). */
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 40px;
+  gap: 24px 40px;
 }
 .intro {
+  flex: 1 1 360px;
   min-width: 0;
   max-width: 620px;
 }

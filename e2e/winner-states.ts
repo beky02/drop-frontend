@@ -45,12 +45,28 @@ const SCENARIO: Partial<Record<WinnerState, string>> = {
   error: "result:FORBIDDEN",
 };
 
+/** The board's red row (F103 boards, request 029): seq 410 came with 0.8 s on the clock. */
+const RED_SEQ = 410;
+
 /** Applies a state to the mock's db (runs in the page). */
-function apply({ id, delivered, mask }: { id: string; delivered: boolean; mask: string | null }) {
-  const result = window.__dropMocks!.db.results[id];
+function apply({
+  id,
+  delivered,
+  mask,
+  red,
+}: {
+  id: string;
+  delivered: boolean;
+  mask: string | null;
+  red: number | null;
+}) {
+  const db = window.__dropMocks!.db;
+  const result = db.results[id];
   if (!result) return;
   if (delivered) result.status = "FULFILLED";
   result.winnerPhoneMask = mask;
+  const bid = red === null ? undefined : db.bids[id]?.find((row) => row.seq === red);
+  if (bid) bid.clockLeftMs = 800;
 }
 
 /**
@@ -84,6 +100,7 @@ export async function openWinner(page: Page, locale: Locale, state: WinnerState)
     id,
     delivered: state === "delivered",
     mask: state === "won" || state === "delivered" ? BOARD_MASK : null,
+    red: state === "won" ? RED_SEQ : null,
   });
   await held.release();
 }

@@ -8,8 +8,8 @@ import { BOARD_MASK, clippedIn, openWinner, settle, type WinnerState } from "./w
 
 // The Winner page on desktop (F103; the owner's boards "Desktop · Winner detail (result + bid log)" and "· guest") at
 // 1440, 1280 and 1024 px in en and am, signed in and guest, each ending in checkScreen() at its width (AC1): the
-// breadcrumb, the prize and winner panels, the table with no Clock column, the fairness card, More winners. At 1440 the
-// cancelled, pending and loading states, and Download CSV (the public log.csv saved as a file).
+// breadcrumb, the prize and winner panels, the table with its Clock column (F100b), the fairness card, More winners. At
+// 1440 the cancelled, pending and loading states, and Download CSV (the public log.csv saved as a file).
 
 type Screen = { width: number; height: number };
 const WIDE: Screen = { width: 1440, height: 900 };
@@ -65,10 +65,19 @@ for (const locale of LOCALES) {
           await expect(card.getByRole("heading", { name: "Abel_77" })).toBeVisible();
           if (guest) await expect(card).toContainText(copy.common.verifiedHidden);
           else await expect(card).toContainText(BOARD_MASK);
-          // The table: 4 columns (no Clock until request 029), the wide end row first, 6 rows.
+          // The table: 5 columns, Clock last (request 029), the wide end row first, 6 rows, each with its clock; the
+          // board's red row in `won` (seq 410, 0.8 s).
           const table = page.getByRole("table");
-          await expect(table.getByRole("columnheader")).toHaveCount(4);
+          await expect(table.getByRole("columnheader")).toHaveCount(5);
+          await expect(table.getByRole("columnheader").last()).toHaveText(copy.winner.colClock);
           await expect(table.locator("tr[data-seq]")).toHaveCount(6);
+          await expect(table.locator("tr[data-seq] [data-clock]")).toHaveCount(6);
+          await expect(table.locator('[data-clock="red"]')).toHaveCount(state === "won" ? 1 : 0);
+          if (state === "won") {
+            await expect(table.locator('tr[data-seq="410"] [data-clock]')).toHaveText(
+              /^0:01\u00a0→\u00a00:\d\d$/,
+            );
+          }
           await expect(table.locator("tbody tr").first()).toHaveAttribute("data-end-row", "");
           await expect(page.getByRole("button", { name: copy.winner.csv })).toBeVisible();
           await expect(page.locator("[data-checks] li")).toHaveCount(2);

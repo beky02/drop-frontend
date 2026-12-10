@@ -145,7 +145,7 @@ function Chips({
             aria-pressed={chosen}
             data-chip={cell.chip ?? "all"}
             onClick={() => onChoose(cell.chip)}
-            className={`${styles.chip} focus-ring`}
+            className={`${styles.chipButton} focus-ring`}
           >
             {/* One text, so the name reads as shown ("Phones · 58"). */}
             <span className={chosen ? `${styles.pill} ${styles.pillOn}` : styles.pill}>
