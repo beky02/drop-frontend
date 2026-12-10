@@ -23,26 +23,29 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 8 Dec 2026, main `a3378749` (F97 merged, not pushed; origin `c13d023f`: F94, F95, F96 pushed; smoke 46/46).
-Contract **0.13.45** in local main; staging stays 0.13.44 until the owner's drop-backend redeploy. No admin
-([F11](F11/spec.md)) work until the mini-app is finished.
+Updated 10 Dec 2026, main `f68adea9` = origin (pushed on the owner's "Check and push"). Contract **0.13.47** in main
+(B37 + B38); staging stays 0.13.44 until the owner's drop-backend redeploy. No admin ([F11](F11/spec.md)) work until the
+mini-app is finished.
 
-- **In flight:** [F100](F100/spec.md) — Winners on desktop (lane B, own session), stats and chips hidden until B37. F98
-  merged 4e7d82d3, F99 merged 65c0e0cb.
-- **Pushed (9 Dec):** origin main is `99da06de` on the owner's "Check and push": F97, F98, F99 (and the F100 spec). The full
-  smoke on 99da06de passed 46/46; every route is under 300 kB, but `/` 297.61 and `/drops` 297.33 leave ~2.4 kB.
-- **Next:** lane A has no ready task without your answer: the next desktop board, or a go for a desktop polish task (the
-  shell's desktop chrome: F97 Q3, F94 L4, F95 D9, F98 Q5 in BACKLOG §4; M, ~1.5 h).
-- **Then:** F100b (Winners' stats and chips) once drop-backend's B37 lands and the 0.13.46 sync is OK'd; the next desktop page once its
-  board comes (live room, waiting room, result); F82 after B35; [F53](F53/spec.md) after the winner design.
-- **Alongside, own session:** none to add: lane B's [F99](F99/spec.md) already runs in its own session;
-  [F12b](F12b/spec.md) needs your devices and a time.
-- **Your asks:** the next desktop board or the polish go; the drop page's slow note (F98 D6), F97's board-vs-phone copy,
-  the drop page's money copy, the One tap tile (BACKLOG §2); a time for F12b; the go for B35; staging's 0.13.45.
-- **Waiting on others:** drop-backend B37 (request 028) → F100; B35 (your go) and your Telegram bot → F82; your winner
-  design → F53; Ethio Telecom's telebirr bridge names → F12b part B; request 014 → F04g; 015 → F06i.
-- **Before real users:** the combined re-review of BACKLOG §1 (F90 through F98: F95's BLOCKER fix, F97's and F98's
-  MAJOR fixes), the native Amharic review, the real support link, the gap hunt's asks; a full smoke.
+- **In flight:** none. F100, F101, F102, F103 and F100b are merged and pushed.
+- **Pushed (10 Dec):** origin main is `f68adea9`: F100b (Winners' stats and chips, the bid log's Clock column, 0.13.47)
+  on top of `57276ebc` (F100, F101, F102, F103, the small-tests process; pushed 09:40 from this Mac, not by the PM). The
+  full verify on f68adea9 passed (static 1464, live 109, dev 2; the dev step re-run after the owner's stale `pnpm dev`
+  was stopped on the owner's OK), and the full smoke passed 42 with 4 data skips (no B36 kit, no NO_WINNER drop on the first
+  results page, no open poll, no claimed win: local drop-backend's data after its restart). Largest route `/` 297.21 kB
+  of 300, `/drops` 294.38.
+- **Next:** lane A and lane B have no ready task without your answer: the next desktop board (My drops, waiting room,
+  live room, results, wallet, account), or a go for a desktop polish task (the shell's desktop chrome: F97 Q3, F94 L4,
+  F95 D9, F98 Q5 in BACKLOG §4; M, ~1.5 h).
+- **Then:** the next desktop page once its board comes; F82 after B35; [F53](F53/spec.md) after the winner design.
+- **Alongside, own session:** none; [F12b](F12b/spec.md) needs your devices and a time.
+- **Your asks:** the next desktop board or the polish go; F103's copy ("everyone refunded", the Amharic endings, "On its
+  way"); F99's copy (free delivery wording, support hours, "final phase"); the One tap tile (BACKLOG §2); a time for
+  F12b; the go for B35; staging's redeploy to 0.13.47.
+- **Waiting on others:** B35 (your go) and your Telegram bot → F82; your winner design → F53; Ethio Telecom's telebirr
+  bridge names → F12b part B; request 014 → F04g; 015 → F06i.
+- **Before real users:** the combined re-review of BACKLOG §1 (F90 through F103's review fixes), the native Amharic
+  review, the real support link, the gap hunt's asks; a full smoke with every step run (no data skips).
 - **Deferred:** [F04g](F04g/spec.md) phase 2 top-ups (the unrouted V1 Detail goes with it); [F06i](F06i/spec.md) with
   safer play; [F04f](F04f/spec.md) folded; [F11](F11/spec.md) until the mini-app is finished (the owner, 29 Nov 2026).
 
