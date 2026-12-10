@@ -38,5 +38,11 @@
     "other": "የ{product} ሽልማትዎ ተዘምኗል"
   },
   "withTime": "{line} · {time}",
-  "tabCount": "{label} · {count}"
+  "tabCount": "{label} · {count}",
+  "panel": {
+    "markAll": "ሁሉንም እንደተነበበ ምልክት አድርግ",
+    "settings": "የማሳወቂያ ቅንብሮች",
+    "ageMin": "{n} ደቂቃ",
+    "ageHour": "{n} ሰዓት"
+  }
 }

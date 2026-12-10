@@ -5,21 +5,26 @@
 // then the nav pills, the current page's pill white:
 // - a guest: Home · Drops · Winners · How it works · Fairness, the language button (to the other language) and the dark
 //   Sign in, which opens the sign-in modal over this page (D4: `/drops?type=kit` stays where it is);
-// - signed in: Home · Drops · Winners · My drops, the bell (the red dot while there are unread notices), the wallet pill
-//   (the phone header's WalletChip and rules, `+` only with `flags.topup`) and the avatar with the nickname, to Me
-//   (current on Me: F104).
+// - signed in: Home · Drops · Winners · My drops, the bell (the red dot while there are unread notices; a click opens the
+//   notifications panel under it, F108), the wallet pill (the phone header's WalletChip and rules, `+` only with
+//   `flags.topup`) and the avatar with the nickname, to Me (current on Me: F104).
 // Drops carries the red dot while the live list the app holds has a drop live (the BottomNav's source, never a read).
 // Before the session settles, the neutral bar (F98 plan D5: grey pills, neither a guest's links and Sign in nor a
 // player's). On the guest Home the bar is transparent until the page scrolls (F93);
 // elsewhere it keeps its hairline (`lined`, D6: the Drops board).
 import { useLocale, useT } from "@drop/i18n";
 import { Avatar, UserIcon, WalletChip } from "@drop/ui/kit";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useConfig } from "../../config/use-config";
 import { DropLogo } from "../../features/auth/components/drop-logo";
 import { openSignIn } from "../../features/auth/sign-in-url";
 import { useChangeLocale } from "../../features/locale/use-change-locale";
+import {
+  NOTIFICATIONS_PAGE,
+  useBellPanel,
+} from "../../features/notifications/desktop/use-bell-panel";
 import { session as appSession } from "../../lib/api";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../shell-link";
@@ -176,18 +181,27 @@ function Account({ deps }: { deps: ShellDeps }) {
   // The cached `/config` only (a page every player opens needn't read it again): `+` while top-ups are on.
   const { flags } = useConfig(deps.api, { readOnMount: false });
   const count = unread !== undefined && unread > 0 ? unread : 0;
+  // The bell opens the notifications panel under it; still a link to the page (F108 plan D5).
+  const { wrap, trigger, panel } = useBellPanel(deps);
   return (
     <>
-      <ShellLink
-        href="/me/notifications/"
-        aria-label={common("bell", { count })}
-        className={`${styles.bell} focus-ring`}
-      >
-        <span className={styles.bellCircle}>
-          <BellGlyph />
-          {count > 0 ? <span aria-hidden="true" data-unread="" className={styles.unread} /> : null}
-        </span>
-      </ShellLink>
+      <div ref={wrap} className={styles.bellWrap}>
+        <Link
+          href={NOTIFICATIONS_PAGE}
+          prefetch={false}
+          aria-label={common("bell", { count })}
+          {...trigger}
+          className={`${styles.bell} focus-ring`}
+        >
+          <span className={styles.bellCircle}>
+            <BellGlyph />
+            {count > 0 ? (
+              <span aria-hidden="true" data-unread="" className={styles.unread} />
+            ) : null}
+          </span>
+        </Link>
+        {panel}
+      </div>
       <WalletChip
         balanceSantim={balanceSantim ?? 0}
         // Masked while it loads or when its read failed: never a made-up amount.

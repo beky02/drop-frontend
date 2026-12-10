@@ -38,5 +38,11 @@
     "other": "Your {product} prize was updated"
   },
   "withTime": "{line} · {time}",
-  "tabCount": "{label} · {count}"
+  "tabCount": "{label} · {count}",
+  "panel": {
+    "markAll": "Mark all as read",
+    "settings": "Notification settings",
+    "ageMin": "{n} min",
+    "ageHour": "{n} h"
+  }
 }

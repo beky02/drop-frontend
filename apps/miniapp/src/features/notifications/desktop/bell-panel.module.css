@@ -1,0 +1,204 @@
+/*
+ * The desktop bell's notifications panel (F108; the owner's board "Desktop · Notifications panel (bell)"). Only in the
+ * desktop chunks (the chrome's for the frame while the panel loads, the panel's own), never in the stylesheet every route
+ * loads (the 300 kB gate). Colours, radii and type are the tokens; sizes the board's. Amharic lines at 1.5 and at least
+ * 13 px (rule 8, plan D4).
+ */
+
+/* Under the bell's 48 px target, 8 px down (70 px from the top at the board's 76 px bar); the right edge 116 px past the
+   bell circle's (the wrap is the circle's 42 px: the target's -3 px margins), over the wallet pill (plan D10). */
+.panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -116px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 420px;
+  max-height: calc(100dvh - 86px);
+  overflow: hidden;
+  border-radius: var(--r-sheet);
+  background: var(--c-white);
+  box-shadow:
+    0 20px 56px rgba(16, 17, 42, 0.22),
+    0 0 0 1px var(--c-line);
+  color: var(--c-text);
+  text-align: start;
+}
+.panel:focus {
+  outline: none;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* The board's 56 px header: Mark all as read's 48 px target, its text 20 px from the edge (8 px its own). */
+  padding: 4px 12px 4px 20px;
+  min-height: 56px;
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+}
+.title {
+  margin: 0;
+  font-size: var(--t-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-bold);
+}
+/* The board's 13 px bold link over the kit's link button (its 48 px target kept). */
+.markAll {
+  font-size: var(--t-caption);
+  line-height: var(--lh-caption);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+}
+
+.alert {
+  margin: 0;
+  padding: 10px 20px;
+  font-size: var(--t-caption);
+  font-weight: var(--fw-semibold);
+  color: var(--c-red-text);
+  text-align: center;
+}
+
+/* The list (or a state) scrolls between the header and the settings link (plan D7). */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The page's states (shared, plan D14) at the panel's 20 px inset, without their page-sized space under them. */
+.state > :first-child {
+  padding: 24px 20px 16px;
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 20px;
+  background: var(--c-white);
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+  color: var(--c-text);
+  text-decoration: none;
+  transition: background-color var(--m-fast) var(--m-ease);
+}
+/* Unread: the board's barely-there tint (#FBFCFE), with the red dot. */
+.unread {
+  background: color-mix(in srgb, var(--c-paper) 40%, var(--c-white));
+}
+a.row:hover {
+  background: var(--c-paper);
+}
+
+.tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+}
+.red {
+  background: var(--c-red-tint);
+  color: var(--c-red-text);
+}
+.mint {
+  background: var(--c-mint-soft);
+  color: var(--c-link);
+}
+.green {
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+}
+.gold {
+  background: var(--c-yellow-tint);
+  color: var(--c-yellow-text);
+}
+.indigo {
+  background: var(--c-indigo-tint);
+  color: var(--c-indigo-ink);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+.rowTitle {
+  display: block;
+  font-size: var(--t-body-s);
+  line-height: 19px;
+  font-weight: var(--fw-bold);
+  overflow-wrap: anywhere;
+}
+.sub {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--t-caption);
+  line-height: var(--lh-caption);
+  color: var(--c-text-3);
+  overflow-wrap: anywhere;
+}
+
+/* The age, and the unread dot under it. The board's #8C8BA8 is under 4.5:1 on white: the stronger muted (plan D3). */
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: var(--t-micro);
+  line-height: var(--lh-micro);
+  color: var(--c-muted-strong);
+  white-space: nowrap;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--c-red);
+}
+
+.settings {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 0 20px;
+  font-size: var(--t-body-s);
+  line-height: var(--lh-body-s);
+  font-weight: var(--fw-bold);
+  color: var(--c-link);
+  text-decoration: none;
+}
+.settings:hover {
+  text-decoration: underline;
+}
+
+/* Amharic: 13 px at least, every line at 1.5 (rule 8). */
+.panel:lang(am) .title {
+  line-height: 27px;
+}
+.panel:lang(am) .markAll,
+.panel:lang(am) .alert,
+.panel:lang(am) .sub {
+  line-height: 20px;
+}
+.panel:lang(am) .rowTitle,
+.panel:lang(am) .settings {
+  line-height: 21px;
+}
+.panel:lang(am) .side {
+  font-size: var(--t-caption);
+  line-height: 20px;
+}
