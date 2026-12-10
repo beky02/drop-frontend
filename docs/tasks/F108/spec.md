@@ -1,7 +1,7 @@
 ---
 id: F108
 title: "The notifications panel under the desktop bell (the owner, 10 Dec 2026): Desktop row 3"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # or whichever lane frees first after F106/F107
 depends_on: [F106] # after either F106 or F107 merges; it touches the shared top bar
 frames: ["Desktop · Notifications panel (bell)"]
