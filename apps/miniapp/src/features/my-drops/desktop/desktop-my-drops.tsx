@@ -17,7 +17,7 @@ import { useSettledSession } from "../../../lib/use-settled-session";
 import { WRAP } from "../../../shell/desktop/skeleton-shapes";
 import { ShellLink } from "../../../shell/shell-link";
 import { LiveClockText } from "../../drops/live-clock";
-import { chatHref } from "../../help/support-links";
+import { telegramHref } from "../../help/support-links";
 import {
   CHIP_TONE,
   EmptyCard,
@@ -44,9 +44,6 @@ import styles from "./desktop.module.css";
 import { MY_DROPS_LAYOUT as layout, MyDropsListSkeleton } from "./my-drops-skeleton";
 
 type Row = Schemas["MyDropRow"];
-
-/** The help card says Telegram, and the contract only says a URL: the card only for a Telegram link (as the drop page). */
-const isTelegram = (url: string) => ["t.me", "telegram.me"].includes(new URL(url).hostname);
 
 export function DesktopMyDrops({
   state,
@@ -258,8 +255,8 @@ function FinishedRow({ row }: { row: Row }) {
 /** The sticky side column: Daily limit (safer play only) and the Telegram help card (when `/config` has one). */
 function Side({ api, session }: { api: ApiClient; session: Session }) {
   const config = useConfig(api);
-  const chat = config.fromServer ? chatHref(config.support.chatUrl) : null;
-  const telegram = chat !== null && isTelegram(chat) ? chat : null;
+  // The card says Telegram, and the contract only says a URL: the card only for a Telegram link (the shared rule).
+  const telegram = config.fromServer ? telegramHref(config.support.chatUrl) : null;
   if (!config.flags.saferPlay && telegram === null) return null;
   return (
     <div className={layout.aside}>
