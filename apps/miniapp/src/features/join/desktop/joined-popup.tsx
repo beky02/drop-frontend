@@ -11,7 +11,7 @@
 import { toProblem, type ApiClient, type Schemas } from "@drop/api";
 import { serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
-import { CheckIcon, useNow } from "@drop/ui";
+import { CheckIcon, States, useNowSelect } from "@drop/ui";
 import { Button, CloseIcon, Skeleton } from "@drop/ui/kit";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -168,8 +168,9 @@ function JoinedPopup({
                 {t("desk.toWaiting")}
               </Button>
             )}
-            {/* The board's outlined button (52 px, 16 px type): taller than the kit's quiet one. */}
-            <Link href="/drops/" className={`${styles.back} focus-ring`}>
+            {/* The board's outlined button (52 px, 16 px type): taller than the kit's quiet one. It replaces the
+                pop-up's entry as the waiting room link does, so Back from the drops lands on the drop page (review Q3). */}
+            <Link href="/drops/" replace className={`${styles.back} focus-ring`}>
               {t("desk.back")}
             </Link>
           </div>
@@ -180,7 +181,14 @@ function JoinedPopup({
           <h2 id={titleId} tabIndex={-1} className="sr-only">
             {detail("title")}
           </h2>
-          {failure !== null && failure !== "NOT_FOUND" && failure !== "VALIDATION" ? (
+          {failure === "NETWORK" ? (
+            // The phone page's G3 (review Q2): offline, with Try again.
+            <States
+              state="offline"
+              onRetry={() => void mine.refetch()}
+              retryBusy={mine.isFetching}
+            />
+          ) : failure !== null && failure !== "NOT_FOUND" && failure !== "VALIDATION" ? (
             <GenericError onRetry={() => void mine.refetch()} busy={mine.isFetching} />
           ) : (
             <div aria-busy="true" data-testid="joined-loading" className={styles.loading}>
@@ -194,7 +202,8 @@ function JoinedPopup({
   );
 }
 
-/** "<name> · <when>": the product and its start on the server's clock (the phone page's date line). */
+/** "<name> · <when>": the product and its start on the server's clock (the phone page's date line). Re-renders only
+ * when the words change (the shared ticker's selector), not every second. */
 function WhenLine({
   drop,
   serverOffsetMs,
@@ -203,12 +212,17 @@ function WhenLine({
   serverOffsetMs: number | null;
 }) {
   const dateLine = useDateLine();
-  const now = useNow(1000);
-  const server =
-    now === null ? null : serverNowMs({ clientNowMs: now, serverOffsetMs: serverOffsetMs ?? 0 });
+  const when = useNowSelect(1000, (now) =>
+    dateLine(
+      drop.startAt,
+      now === null
+        ? Date.parse(drop.startAt)
+        : serverNowMs({ clientNowMs: now, serverOffsetMs: serverOffsetMs ?? 0 }),
+    ),
+  );
   return (
     <p className={styles.when}>
-      {drop.product.name} · {dateLine(drop.startAt, server ?? Date.parse(drop.startAt))}
+      {drop.product.name} · {when}
     </p>
   );
 }
@@ -224,11 +238,19 @@ function Reminder({
   serverOffsetMs: number | null;
 }) {
   const t = useT("join");
-  const now = useNow(1000);
-  const server =
-    now === null || serverOffsetMs === null
-      ? null
-      : serverNowMs({ clientNowMs: now, serverOffsetMs });
-  if (smsReminders !== true || !remindsBeforeStart(true, startAt, server)) return null;
+  // Flips once (15 minutes before the start), so it re-renders then, not every second.
+  const reminds = useNowSelect(
+    1000,
+    (now) =>
+      smsReminders === true &&
+      remindsBeforeStart(
+        true,
+        startAt,
+        now === null || serverOffsetMs === null
+          ? null
+          : serverNowMs({ clientNowMs: now, serverOffsetMs }),
+      ),
+  );
+  if (!reminds) return null;
   return <p className={styles.remind}>{t("joined.doneSub")}</p>;
 }

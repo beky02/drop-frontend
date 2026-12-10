@@ -183,15 +183,14 @@ function Detail({
   /**
    * The server said the user is in (the 201, or the re-read that confirmed an unconfirmed join) and this page stays (the
    * desktop pop-up's "You're in!" step, F107b): the drop is drawn joined from that answer, without a read (F57c D1: the
-   * answer stands in; the join marked the drop's reads stale for their next reader).
+   * answer stands in; the join marked the drop's reads stale for their next reader). At any width once said (review
+   * Q1, M1, L2): a window narrowed below 1024 px after the 201 never offers Join again.
    */
   const [inByServer, setInByServer] = useState(false);
   const drop = useMemo(
     () =>
-      desktop && inByServer && readDrop.isRegistered !== true
-        ? { ...readDrop, isRegistered: true }
-        : readDrop,
-    [desktop, inByServer, readDrop],
+      inByServer && readDrop.isRegistered !== true ? { ...readDrop, isRegistered: true } : readDrop,
+    [inByServer, readDrop],
   );
   const sheet: Sheet = SHEETS.find((name) => name === params.get("sheet")) ?? null;
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });

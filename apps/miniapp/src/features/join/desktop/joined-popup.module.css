@@ -26,7 +26,8 @@
   height: 18px;
 }
 .body {
-  padding: 16px 12px 4px;
+  /* With the dialog's own 10/20/20: the board's 40 px above the check and 32 px below the last button. */
+  padding: 22px 12px 12px;
 }
 .head {
   text-align: center;
@@ -40,7 +41,7 @@
   justify-content: center;
   border-radius: 36px;
   background: var(--c-mint);
-  color: #10112a;
+  color: var(--c-indigo);
 }
 .checkIcon {
   width: 34px;
@@ -73,7 +74,7 @@
   margin: 16px 0 0;
   padding: 0 11px;
   align-items: center;
-  gap: 6px;
+  gap: 4px; /* one space's width either side of the dot, as the board's one string */
   border-radius: 14px;
   background: var(--c-paper);
   color: var(--c-text-2);
@@ -105,7 +106,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 16px;
-  background: #fff;
+  background: var(--c-white);
   box-shadow: inset 0 0 0 1.5px var(--c-line);
   color: var(--c-text);
   font-size: 16px;

@@ -396,7 +396,8 @@ describe("C5 — the waiting room from the server's state", () => {
   });
 
   it("before the first pong: a quiet Connecting… in the boxes' place, then the digits on the server's clock (F107b, Answered 5)", async () => {
-    world();
+    world(-90_000); // the server's clock is 90 s behind this phone's
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     fake.refuse(60_000);
     await open();
     const boxes = () => document.querySelector("[data-start-boxes]");
@@ -406,7 +407,15 @@ describe("C5 — the waiting room from the server's state", () => {
     expect(document.querySelector("[data-box]")).toBeNull(); // no empty boxes, no "––"
     // The socket comes in: its first pong gives the server's clock.
     await run(70_000);
-    expect(digits()).toMatch(/^\d+:\d\d(:\d\d)?$/);
+    expect(digits()).toBe(
+      formatCountdown(
+        remainingMs({
+          deadlineMs: story.startedAtMs,
+          clientNowMs: Date.now(),
+          serverOffsetMs: -90_000,
+        }),
+      ),
+    );
     expect(boxes()).not.toHaveTextContent("Connecting…");
     expect(boxes()).toHaveAttribute("role", "timer");
   });

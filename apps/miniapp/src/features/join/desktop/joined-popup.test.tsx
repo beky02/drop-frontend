@@ -6,7 +6,7 @@
 import { createMockApi, FIXTURE_IDS, dropCode } from "@drop/api/mocks";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -240,10 +240,9 @@ describe("F107b — You're in on desktop: the pop-up's last step over the drop p
     const toWait = within(dialog()!).getByRole("link", { name: "Go to the waiting room" });
     expect(toWait).toHaveAttribute("href", `/drop/wait/?code=${code}`);
     expect(toWait).toHaveAttribute("data-replace", "");
-    expect(within(dialog()!).getByRole("link", { name: "Back to drops" })).toHaveAttribute(
-      "href",
-      "/drops/",
-    );
+    const back = within(dialog()!).getByRole("link", { name: "Back to drops" });
+    expect(back).toHaveAttribute("href", "/drops/");
+    expect(back).toHaveAttribute("data-replace", ""); // Back from the drops: the drop page, no pop-up (review Q3)
   });
 
   it("✕ closes onto the drop page, which shows the joined state (its waiting room link, no Join)", async () => {
@@ -329,10 +328,24 @@ describe("F107b — You're in on desktop: the pop-up's last step over the drop p
     await run(8000);
     expect(done()).toBeInTheDocument();
     expect(screen.queryByTestId("balance-pending")).toBeNull();
+    expect(chip()).not.toMatch(/balance ETB/); // no cached or guessed balance next to Try again (review Q7, N1)
     restore();
     fireEvent.click(within(dialog()!).getByRole("button", { name: "Try again" }));
     await run(300);
     expect(chip()).toBe("Paid ETB 10·balance ETB 75");
+  });
+
+  it("a reload offline (GET /drops/{id}/me can't be reached): the phone page's offline state with Try again, never You're in!", async () => {
+    await open(`code=${code}&sheet=joined`, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.handlers.unshift(mock.scenario("myDrop:NETWORK"));
+      },
+    });
+    await run(8000);
+    expect(done()).toBeNull();
+    expect(within(dialog()!).getByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+    expect(within(dialog()!).getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("a free entry reads Entry · Free", async () => {
@@ -374,9 +387,108 @@ describe("F107b — You're in on desktop: the pop-up's last step over the drop p
     expect(within(dialog()!).queryByText(/The drop starts/)).toBeNull();
   });
 
+  it("alerts on but 15 minutes or less to the start: no SMS line (no SMS for a join after T−15)", async () => {
+    await open(`code=${code}&sheet=joined`, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.me.preferences.smsReminders = true;
+        mock.db.drops[lgTv]!.startAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      },
+    });
+    expect(done()).toBeInTheDocument();
+    expect(within(dialog()!).queryByText(/We'll text you/)).toBeNull();
+  });
+
+  it("before the first pong no SMS line (never on this computer's clock), then the line once the server's clock is known", async () => {
+    fake.refuse(60_000);
+    await open(`code=${code}&sheet=joined`, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.me.preferences.smsReminders = true;
+      },
+    });
+    expect(done()).toBeInTheDocument();
+    expect(within(dialog()!).queryByText(/We'll text you/)).toBeNull();
+    await run(70_000);
+    expect(
+      within(dialog()!).getByText("We'll text you 15 minutes before it starts."),
+    ).toBeInTheDocument();
+  });
+
+  it("the drop starts while it is open: the socket's start replaces it with the room, once (the phone page's rule)", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    await open(`code=${code}&sheet=joined`, { prepare: (mock) => joinedIn(mock, lgTv) });
+    expect(done()).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+    fake.push(story.started()); // the drop's read still says SCHEDULED
+    await run(1000);
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.replace).toHaveBeenCalledWith(`/drop/live/?code=${code}`);
+  });
+
+  it("the drop is cancelled while it is open: it closes onto the drop page, which has the end", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    await open(`code=${code}&sheet=joined`, { prepare: (mock) => joinedIn(mock, lgTv) });
+    expect(done()).toBeInTheDocument();
+    fake.push(story.cancelled(0, -599));
+    await run(1000);
+    expect(done()).toBeNull();
+    expect(dialog()).toBeNull();
+    expect(sheetOf()).toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("narrowed below 1024 px after the 201: the page stays joined, never Join again (the server said in)", async () => {
+    const page = await open(`code=${code}&sheet=join`);
+    await pay();
+    expect(done()).toBeInTheDocument();
+    // The phone layout's re-reads of the stale drop fail (a weak link): the page must not fall back to the old read.
+    for (const name of [
+      "dropByCode:NETWORK",
+      "drop:NETWORK",
+      "myDrop:NETWORK",
+      "myDrops:NETWORK",
+    ] as const)
+      page.mock.handlers.unshift(page.mock.scenario(name));
+    fireEvent.click(within(dialog()!).getByRole("button", { name: "Close" }));
+    await run(300);
+    wide = false; // this file's matchMedia stub has no change events: Detail's next tick reads the new width
+    await run(1500);
+    expect(screen.queryByTestId("panel")).toBeNull(); // the phone layout
+    expect(screen.queryByRole("button", { name: /^Join/ })).toBeNull();
+    expect(joins(page.mock)).toHaveLength(1);
+  });
+
+  it("a live drop's join is unchanged (Answered 3): the room with the 201's amount in the toast, never ?sheet=joined", async () => {
+    const { galaxy } = FIXTURE_IDS;
+    const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2200_000 });
+    serve(fake, galaxy, [story.lobby(100, 2200)]);
+    const page = await open(`code=${dropCode(galaxy)}&sheet=join`, {
+      prepare: (mock) => {
+        delete mock.db.myDrops[galaxy];
+      },
+    });
+    fireEvent.click(within(dialog()!).getByRole("button", { name: /^Pay ETB \d+ & enter$/ }));
+    await run(500);
+    expect(joins(page.mock)).toHaveLength(1);
+    // The join sheet's own entry is replaced (F58), as at phone width.
+    expect(router.replace).toHaveBeenCalledWith(`/drop/live/?code=${dropCode(galaxy)}`);
+    expect(useToasts.getState().toasts).toEqual([
+      expect.objectContaining({
+        title: "You're in.",
+        body: expect.stringMatching(/^Entry ETB \d+ paid\./),
+      }),
+    ]);
+    expect(sheetOf()).not.toBe("joined");
+    expect(done()).toBeNull();
+  });
+
   it("below 1024 px ?sheet=joined draws nothing (the phone's You're in is its own page)", async () => {
     wide = false;
     await open(`code=${code}&sheet=joined`, { prepare: (mock) => joinedIn(mock, lgTv) });
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument(); // the phone's drop page is drawn (review Q8)
     expect(dialog()).toBeNull();
     expect(done()).toBeNull();
   });

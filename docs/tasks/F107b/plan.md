@@ -91,7 +91,7 @@ quiet "Connecting…" in the clock's place until the socket's first pong gives t
 | … | same | reload / `/drop/joined` at 1440 | goto `/drop/joined/?code=` signed in, joined | `desktop-joined-reload-1440-en` |
 | … | same | free entry | MSW entry 0 | `desktop-joined-free-1440-en` |
 | … | same | balance read failed | reload path, `/wallet` 500 | `desktop-joined-balance-failed-1440-en` |
-| Waiting room (desktop) | `/drop/wait` | before the first pong | fake WS holds pong (or no socket) | `desktop-wait-connecting-1440-{en,am}` |
+| Waiting room (desktop) | `/drop/wait` | before the first pong | fake WS holds pong (or no socket) | `desk-wait-connecting-1440-{en,am}` |
 | Waiting room (phone) | `/drop/wait` | before the first pong | same at 360 | `wait-connecting-{en,am}` |
 Balance pending after a replay is a unit state (the answer's `mayBeReplay`), not a screenshot.
 
