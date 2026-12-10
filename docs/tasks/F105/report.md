@@ -22,6 +22,34 @@
   shell files. **Decisions:** auto-approved plan D1–D17. **Not done:** the top-up card, example line and top-up footer
   (F04g; the footer's "within 2 minutes" conflicts with the contract), the limit line (safer play).
 
+## Automated gate
+The task gate (the owner, 9 Dec 2026: small tests per task), on `30307df5`:
+| Check | Result | Command |
+|---|---|---|
+| lint + typecheck on changed files | PASS (0 errors; 10 warnings, all in files outside the diff) | `pnpm check-changed` |
+| the touched Vitest files | PASS 121/121: wallet 15 + desktop-wallet 16, transactions 31, ledger-groups 9, app-shell, desktop-pages | `pnpm exec vitest run src/features/wallet src/features/transactions src/shell/app-shell.test.tsx src/shell/desktop-pages.test.ts` (in apps/miniapp) |
+| i18n key check | PASS (48 namespaces) | `node scripts/check-i18n.mjs` |
+| Prettier on the diff | PASS | `pnpm exec prettier --check …` |
+| mock build | PASS | `pnpm build:mock -- --concurrency=2` |
+| e2e | PASS: wallet 35/35, desktop-wallet 28/28, desktop-off-phone + back (in the 104-test run with them) | `pnpm exec playwright test e2e/wallet.spec.ts e2e/desktop-wallet.spec.ts e2e/desktop-off-phone.spec.ts e2e/back.spec.ts --project=static --workers=2` |
+| live build | PASS | `pnpm build -- --concurrency=2` |
+| size-limit | PASS, every route < 300 kB | `pnpm size` |
+
+Size-limit (kB gzipped; F100b's final, main's, in brackets): `/` 298.23 (297.21) · `/drop` 296.44 (295.44) · `/drops`
+295.39 (294.38) · `/drop/live` 293.21 · `/drop/wait` 291.93 · `/me` 290.79 · `/drop/result` 289.28 · `/winner` 288.33 ·
+`/practice/live` 287.55 · `/drop/joined` 287.13 · `/drop/bids` 285.89 · **`/me/wallet` 285.44 (277.34)** ·
+**`/me/transactions` 284.87 (278.08)** · `/me/drops` 284.73 · `/winners` 284.57 · `/legal/terms` 283.71 ·
+`/claim/status` 282.18 · `/claim` 282.07 · `/how-it-works` 281.26 · `/legal/privacy` 281.06 · `/help` 280.85 ·
+`/me/notifications` 279.46 · `/claim/called` 279.36 · `/me/limits` 278.03 · `/fairness` 277.95 · `/practice` 276.96 ·
+`/practice/quiz` 276.94 · `/practice/done` 276.63 · `/story` 274.91 · `/welcome` 274.17 · `/drop/joining` 271.33 ·
+`/login/code` 268.57 · `/signup` 268.56 · `/login` 268.55 (267.55).
+- **Every route +~1.0 kB (watch item):** compared with main's live build file by file, `/`'s first load holds no wallet
+  code or CSS; Turbopack regrouped two shared shell chunks (12.1 + 12.0 kB) into three (8.0 + 9.5 + 7.6 kB) once the two
+  wallet routes import the desktop switch the other desktop pages use (LazyBoundary, use-desktop, desktop-pages,
+  skeleton shapes). `/` keeps 1.77 kB of headroom; F104 adds two more desktop routes, so the PM's size run on main after
+  both merges is the one to watch (the owner, 7 Dec: no trims just to fit).
+- `/me/wallet` +8.1 and `/me/transactions` +6.8: the shared ledger parts, both pages' CSS modules and the skeleton.
+
 ## Tests proven
 Each broken once, seen red, restored (a script patched the source, ran the one test, restored it; 18/18 red):
 | Test | What was broken |

@@ -1,7 +1,7 @@
 ---
 id: F105
 title: "Wallet and Transactions (the owner, 10 Dec 2026): phone row 11 and desktop row 5 (one page, Transactions as its right panel)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F100b] # main f68adea9 (pushed)
 frames: ["Final · Wallet & top up", "Final · Transactions", "Desktop · Wallet & top up"]
