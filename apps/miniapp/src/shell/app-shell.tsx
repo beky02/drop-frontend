@@ -40,11 +40,14 @@ export const DESKTOP_CHROME =
 
 /**
  * Inner pages with the BottomNav but their own BackBar and no AppHeader (F103 plan D8: the Winner page, Winners
- * current, on paper as the boards draw it; F104: My drops, Me current, the owner's row 11).
+ * current, on paper as the boards draw it; F104: My drops, Me current, the owner's row 11; F105: Wallet and
+ * Transactions, Me current, as the row-11 boards draw them).
  */
 const NAV_ONLY: Readonly<Record<string, NavTab>> = {
   "/winner": "winners",
   "/me/drops": "me",
+  "/me/wallet": "me",
+  "/me/transactions": "me",
 };
 
 /** Drops, Winners and Me are titled; Home shows the DROP wordmark (F24 Scope). */

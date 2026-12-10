@@ -6,9 +6,7 @@
   "seeAll": "ሁሉም",
   "balance": "ቀሪ ሂሳብ",
   "credit": "+{amount}",
-  "topup": "በtelebirr ይሙሉ",
   "demo": "የሙከራ ገንዘብ",
   "demoNote": "የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም።",
-  "demoLow": "የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ።",
-  "verification": "በSMS የተረጋገጠ"
+  "demoLow": "የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ።"
 }

@@ -110,8 +110,11 @@ describe("navTabFor (F103 plan D8)", () => {
     expect(navTabFor("/drops/")).toBe("drops");
     expect(navTabFor("/winner/")).toBe("winners");
     expect(navTabFor("/winner")).toBe("winners");
-    for (const path of ["/drop/", "/drop/result/", "/winnerx/", "/me/wallet/", null])
+    for (const path of ["/drop/", "/drop/result/", "/winnerx/", "/me/limits/", null])
       expect(navTabFor(path)).toBeNull();
+    // F105: Wallet and Transactions, with Me current (the row-11 boards).
+    for (const path of ["/me/wallet/", "/me/wallet", "/me/transactions/", "/me/transactions"])
+      expect(navTabFor(path)).toBe("me");
   });
 });
 
@@ -164,7 +167,7 @@ describe("AppShell (F24b)", () => {
   });
 
   it("every other route: no AppHeader and no BottomNav (each screen places its own BackBar)", async () => {
-    for (const path of ["/drop/", "/me/wallet/", "/settings/how/"]) {
+    for (const path of ["/drop/", "/me/limits/", "/settings/how/"]) {
       const { view } = await open(path);
       expect(header()).toHaveLength(0);
       expect(nav()).toHaveLength(0);
