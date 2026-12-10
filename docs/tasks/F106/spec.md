@@ -1,7 +1,7 @@
 ---
 id: F106
 title: "The live room on desktop (the owner, 10 Dec 2026): Desktop row 4, outbid, leading and the final phase, from 1024 px"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F105] # main f424f33c (pushed)
 frames: ["Desktop · Live room · outbid", "Desktop · Live room · you're leading", "Desktop · Live room · final phase"]
