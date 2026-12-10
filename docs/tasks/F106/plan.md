@@ -114,7 +114,7 @@ core-ts clock on the shared ticker).
 |---|---|---|---|---|
 | DkLive outbid | /drop/live | outbid (Hot, bid 5 at ETB 10) | `reachLiveState(…, "outbid")` at desktop size | desk-live-outbid-{1440,1280,1024}-{en,am} |
 | DkLive leading | /drop/live | leading (Hot) | `reachLiveState(…, "leading")` | desk-live-leading-{w}-{l} |
-| DkLive final | /drop/live | final + leading | new desktop helper: FINAL_AT snapshot with the user leading | desk-live-final-{w}-{l} |
+| DkLive final | /drop/live | final + leading | the spec's `finalLeading`: FINAL_AT snapshot (20 s left) with the user leading | desk-live-final-{w}-{l} |
 | (phone's) | /drop/live | final + outbid | `reachLiveState(…, "final")` | desk-live-final-outbid-1440-{l} |
 | (phone's) | /drop/live | joined | `"joined"` | desk-live-joined-1440-{l} |
 | (phone's) | /drop/live | placing (locked) | `"placing"` | desk-live-placing-1440-{l} |
@@ -137,7 +137,8 @@ core-ts clock on the shared ticker).
 - `apps/miniapp/src/shell/desktop-pages.ts`: `"/drop/live": "everyone"`.
 - Outside owns (D18): `shell/desktop-pages.test.ts`, `shell/app-shell.test.tsx`, `shell/desktop/top-bar.tsx`,
   `e2e/desktop-off-phone.spec.ts`, `docs/v2/money-copy.md`.
-- `e2e/desktop-live.spec.ts` (new) + `e2e/live-room.ts` (a final + leading state for desktop).
+- `e2e/desktop-live.spec.ts` (new), with its own final + leading helper (on `openRoom`; `e2e/live-room.ts` stays as it is,
+  outside owns).
 
 ## Acceptance criteria → tests
 | AC | test | proves |

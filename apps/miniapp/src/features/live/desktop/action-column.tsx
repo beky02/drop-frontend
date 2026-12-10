@@ -174,8 +174,9 @@ function DeskBidButton({
       className={`${styles.bid} ${LOOKS[look]} focus-ring`}
     >
       <span className={styles.bidLabel}>
-        {/* The spinners only (placing, checking, syncing): the board's leading button has no tick. */}
-        {icon && look !== "leading" ? <span aria-hidden="true">{icon}</span> : null}
+        {/* The spinners only (placing, checking, syncing), already aria-hidden and unwrapped (a wrapper's box is
+            outgrown by the turning icon): the board's leading button has no tick. */}
+        {icon && look !== "leading" ? icon : null}
         <span>{button.state === "back" ? live("bid", { fee: fee(button.feeSantim) }) : label}</span>
       </span>
       {sub ? <span className={styles.bidSub}>{sub}</span> : null}
