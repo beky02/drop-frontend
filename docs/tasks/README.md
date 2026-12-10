@@ -533,7 +533,7 @@ Owner's notes:
 | [F99](F99/spec.md) | How it works, Fairness and Help on desktop (the owner, 8 Dec, lane B): sticky side menu + 820 px article, no new API (lane B) | Desktop · How it works / Fairness / Help | — | todo |
 | [F100](F100/spec.md) | Winners on desktop (the owner, 8 Dec, lane B): header, 3-across cards, more by cursor, the Check any win band; stats (owner: "From 10 winners") and chips hidden until B37 (request 028) → F100b (lane B) | Desktop · Winners | F99 | todo |
 | [F101](F101/spec.md) | How it works and Fairness, the new mix (the owner, 9 Dec), phone and desktop (lane B) | Final/Desktop · How it works, Fairness (new mix) | F100 | todo |
-| [F100b](F100b/spec.md) | Winners' stats row and category chips (request 028 / B37, contract 0.13.46; the owner's "Yes, sync it", 9 Dec) (lane B, after F101) | Desktop · Winners | F101 | todo |
+| [F100b](F100b/spec.md) | Contract 0.13.47 (the owner: "Yes, sync 0.13.47", 10 Dec): Winners' stats + chips (028) and the bid log's clock column (029, F103b folded in) (lane B) | Desktop · Winners, Winner detail | F103 | todo |
 | [F102](F102/spec.md) | Desktop code off the phone's first load (room under the 300 kB gate; the PM's call) (lane A) | — | F100 | todo |
 | [F103](F103/spec.md) | The Winner detail page (the owner, 9 Dec), phone and desktop; the clock column after request 029 (B38) → F103b (lane A) | Final/Desktop · Winner detail | F102 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
