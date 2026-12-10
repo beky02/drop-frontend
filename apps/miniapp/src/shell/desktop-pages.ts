@@ -5,7 +5,8 @@
 // drop's Winner page; F104 My drops and Me, signed-in pages: the session gate keeps guests out; F105 Wallet, one page
 // on both of its routes; F106 the live room, paid players only: the room sends anyone else away; F107 the waiting
 // room and the result; F109 the three claim pages, the winner's only: the gate tells anyone else "only the
-// winner"; F107b `/drop/joined`, which hands over to the drop page's "You're in!" pop-up there).
+// winner"; F107b `/drop/joined`, which hands over to the drop page's "You're in!" pop-up there; F111 Terms and
+// Privacy, open to anyone).
 import { useSyncExternalStore } from "react";
 
 /** Who gets a page's desktop chrome: everyone, or guests only (none since F97; kept for a page designed for guests). */

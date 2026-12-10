@@ -134,7 +134,10 @@ export function LegalBody({
                     <span className={look.num}>{section.n}</span>{" "}
                   </>
                 )}
-                <Inline text={section.title} />
+                {/* One flex item, whatever marks the title carries. */}
+                <span>
+                  <Inline text={section.title} />
+                </span>
               </Heading>
               <LegalBlocks blocks={section.blocks} tag={tag} classes={classes} />
             </section>

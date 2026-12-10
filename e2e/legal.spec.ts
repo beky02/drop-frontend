@@ -18,6 +18,9 @@ import {
 // review" banner, never its source comments (not even in the page source), and is reached from the links on Welcome,
 // log in and Me. Sign up shows log in's linked line under its checkbox since F70 (signup-screen.test.tsx). AC 2 (the
 // text word for word) is features/legal/legal-screen.test.tsx's.
+// F111 (the owner's final boards, phone row 13): the bar "Terms & privacy", the Terms | Privacy switch (it replaces the
+// entry: Back still goes where the user came from), the text's title, the numbered sections in one card and the
+// Telegram card (the mock's t.me link). The desktop pages are e2e/desktop-legal.spec.ts's.
 
 const DOCS = [
   { doc: "terms", heading: "DROP Terms of Use" },
@@ -28,15 +31,22 @@ type Doc = (typeof DOCS)[number]["doc"];
 const BANNER = /^DRAFT for legal review, 3 Dec 2026\. Not legal advice\./;
 const urlOf = (doc: Doc, lang: Locale) => `/legal/${doc}?lang=${lang}`;
 
-/** The page shows `doc`'s draft, at its own URL (no redirect), its bar in `locale`. */
+/** The page shows `doc`'s draft, at its own URL (no redirect), its bar and switch in `locale`. */
 async function showsDraft(page: Page, doc: Doc, locale: Locale) {
   const { heading } = DOCS.find((one) => one.doc === doc)!;
+  const copy = MESSAGES[locale].auth;
   await expect(page).toHaveURL(new RegExp(`/legal/${doc}/?\\?lang=${locale}$`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES[locale].auth[doc]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.legalPage.title);
+  const current = page
+    .getByRole("navigation", { name: copy.legalPage.title })
+    .locator('[aria-current="page"]');
+  await expect(current).toHaveText(copy[doc]);
   const article = page.locator("article");
   await expect(article).toHaveAttribute("lang", "en"); // the English draft in both languages, for now
-  await expect(article.getByRole("note").first()).toHaveText(BANNER);
+  // The text's own title heads the page (h2: the bar holds the h1), its banner under it.
   await expect(article.getByRole("heading", { level: 2 })).toHaveText(heading);
+  await expect(article.getByRole("note").first()).toHaveText(BANNER);
+  await expect(article.locator("[data-legal-card] h3").first()).toHaveText(/^1\. /);
   await expect(article).not.toContainText("src:");
 }
 
@@ -52,6 +62,10 @@ for (const locale of LOCALES) {
         await page.goto(urlOf(doc, locale));
         await showsDraft(page, doc, locale);
         await page.waitForFunction(() => window.__dropMocks?.ready === true);
+        // `/config` has answered: its Telegram chat (the mock's t.me link), in a new tab.
+        const telegram = page.locator("[data-telegram]");
+        await expect(telegram).toHaveAttribute("href", "https://t.me/drop_support_placeholder");
+        await expect(telegram).toHaveAttribute("target", "_blank");
         await checkScreen(page, testInfo, { name: `legal-${doc}`, locale });
       });
 
@@ -96,10 +110,28 @@ test("?lang picks the text while the bar keeps the app's language", async ({ pag
   await presetLocale(page, "en", SIGNED_OUT);
   await page.goto(urlOf("privacy", "am"));
   await expect(page).toHaveURL(/\/legal\/privacy\/?\?lang=am$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.auth.privacy);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    MESSAGES.en.auth.legalPage.title,
+  );
   await expect(page.locator("article").getByRole("heading", { level: 2 })).toHaveText(
     "DROP Privacy Notice",
   );
+});
+
+test("the switch moves between the pages, keeping ?lang, and Back still leaves them (F111 AC 2)", async ({
+  page,
+}) => {
+  await presetLocale(page, "en", SIGNED_OUT);
+  await page.goto(urlOf("terms", "en"));
+  await showsDraft(page, "terms", "en");
+  const nav = page.getByRole("navigation", { name: MESSAGES.en.auth.legalPage.title });
+  await nav.getByRole("link", { name: MESSAGES.en.auth.privacy }).click();
+  await showsDraft(page, "privacy", "en");
+  await nav.getByRole("link", { name: MESSAGES.en.auth.terms }).click();
+  await showsDraft(page, "terms", "en");
+  // The switch replaced the entry each time: Back goes to the page's fallback (the visit started here), not to Privacy.
+  await page.getByRole("link", { name: MESSAGES.en.common.back }).click();
+  await expect(page).toHaveURL(SHEET_ON_HOME);
 });
 
 /** The Terms and Privacy links on a screen point at the pages, in its language, and each one opens. */
