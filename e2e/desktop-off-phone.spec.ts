@@ -120,6 +120,9 @@ const DESKTOP_VISITS: readonly Visit[] = [
   { path: "/practice/quiz/", guest: true, mark: "data-desktop-practice" },
   { path: "/practice/live/", guest: false, mark: "data-desktop-practice" },
   { path: "/practice/done/", guest: true, mark: "data-desktop-practice" },
+  // F111: Terms and Privacy, open to anyone.
+  { path: "/legal/terms/", guest: true, mark: "data-desktop-legal" },
+  { path: "/legal/privacy/", guest: false, mark: "data-desktop-legal" },
 ];
 
 /** The live room's socket in `scope`: every `sub` of the drop gets a leading user's room (no demo panel). */

@@ -17,7 +17,7 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103), My drops and Me (F104), Wallet (F105), the live room (F106), the waiting room and the result (F107), You're in (F107b), the four practice pages (F110), each for everyone", () => {
+  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103), My drops and Me (F104), Wallet (F105), the live room (F106), the waiting room and the result (F107), You're in (F107b), the four practice pages (F110), Terms and Privacy (F111), each for everyone", () => {
     expect(DESKTOP_PAGES).toEqual({
       "/": "everyone",
       "/drops": "everyone",
@@ -42,7 +42,17 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/practice/quiz": "everyone",
       "/practice/live": "everyone",
       "/practice/done": "everyone",
+      "/legal/terms": "everyone",
+      "/legal/privacy": "everyone",
     });
+  });
+
+  it("Terms and Privacy for everyone (F111), guest or signed in, with or without the slash, settled or not", () => {
+    for (const path of ["/legal/terms", "/legal/terms/", "/legal/privacy", "/legal/privacy/"]) {
+      expect(hasDesktopChrome(path, guest)).toBe(true);
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
   });
 
   it("the three claim pages for everyone (F109), with or without the slash, settled or not", () => {

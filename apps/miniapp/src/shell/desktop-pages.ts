@@ -6,7 +6,7 @@
 // on both of its routes; F106 the live room, paid players only: the room sends anyone else away; F107 the waiting
 // room and the result; F109 the three claim pages, the winner's only: the gate tells anyone else "only the
 // winner"; F107b `/drop/joined`, which hands over to the drop page's "You're in!" pop-up there; F110 the four practice
-// pages: the two lessons, the free round and Done).
+// pages: the two lessons, the free round and Done; F111 Terms and Privacy, open to anyone).
 import { useSyncExternalStore } from "react";
 
 /** Who gets a page's desktop chrome: everyone, or guests only (none since F97; kept for a page designed for guests). */
@@ -36,6 +36,8 @@ export const DESKTOP_PAGES: Readonly<Record<string, Who>> = {
   "/practice/quiz": "everyone",
   "/practice/live": "everyone",
   "/practice/done": "everyone",
+  "/legal/terms": "everyone",
+  "/legal/privacy": "everyone",
 };
 
 /** A path as the list keys it: the static export writes `/drops/`, so a trailing slash doesn't count (as `tabFor`). */

@@ -66,5 +66,13 @@
     "chip1": "መመዝገብ ነፃ",
     "chip2": "በtelebirr ይክፈሉ",
     "chip3": "ሁሉም ቢድ ግልጽ"
+  },
+  "legalPage": {
+    "title": "ደንቦችና ግላዊነት",
+    "privacyIntro": "ስለእርስዎ ምን እንደምንይዝ፣ ለምን፣ እና ማን እንደሚያየው።",
+    "updated": "መጨረሻ የተሻሻለው፦ {date}",
+    "help": "እገዛ እና ድጋፍ",
+    "contactT": "ጥያቄ አለዎት? በTelegram እንገኛለን።",
+    "contactCta": "ያነጋግሩን"
   }
 }

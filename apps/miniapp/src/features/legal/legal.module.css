@@ -1,0 +1,228 @@
+/*
+ * Terms and Privacy on the phone (F111, the owner's final board "Final · Terms / Privacy", 360 px): the switch, the
+ * text's title, the numbered sections in one card and the Telegram card. Loaded by the legal routes only. Colours, radii
+ * and shadows are the tokens (tokens.css); sizes the board's. The text inside the article is the owner's draft, in its
+ * own language (`lang`); the labels follow the app's (`:lang(am)` line-heights ≥ 1.5, CLAUDE.md rule 8).
+ */
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 var(--page-x) 24px;
+}
+
+/* ——— The switch: two links on the grey track, the current one a raised white pill (48 px: rule 10; the board's 44) ——— */
+
+.switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 24px;
+  background: var(--c-line-soft);
+}
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 24px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text-3);
+}
+.tab[aria-current="page"] {
+  color: var(--c-text);
+  font-weight: 800;
+}
+.tab[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 20px;
+  background: var(--c-white);
+  box-shadow: 0 1px 4px rgba(27, 26, 58, 0.12);
+}
+.tabLabel {
+  position: relative;
+}
+.tab:lang(am) {
+  line-height: 21px;
+}
+
+/* ——— The article: the title, the intro, the banner, the card ——— */
+
+.article {
+  display: flex;
+  flex-direction: column;
+}
+.title {
+  margin-top: 4px;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 800;
+  color: var(--c-text);
+}
+.intro {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+.updated {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.intro:lang(am) {
+  line-height: 21px;
+}
+.updated:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* The draft's own banner (F61): amber, above the card. */
+.note {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--r-card);
+  background: var(--c-amber-tint);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-amber-text);
+}
+.note + .note {
+  margin-top: 8px;
+}
+.note p + p {
+  margin-top: 8px;
+}
+
+.card {
+  margin-top: 14px;
+  padding: 4px 16px;
+  border-radius: 22px;
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.section {
+  padding: 14px 0;
+}
+.section + .section {
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+/* The number before the title: muted-strong for contrast at 15 px (plan D9; the board's #8C8BA8 is 3.3:1 on white). */
+.heading {
+  display: flex;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+.num {
+  flex: none;
+  color: var(--c-muted-strong);
+}
+.section > * + * {
+  margin-top: 8px;
+}
+.section > .heading + * {
+  margin-top: 6px;
+}
+.card p,
+.card li {
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-text-2);
+}
+.card ul,
+.card ol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline-start: 20px;
+}
+.card ul {
+  list-style: disc;
+}
+.card ol {
+  list-style: decimal;
+}
+.card strong {
+  font-weight: 700;
+  color: var(--c-text);
+}
+.card code,
+.note code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.95em;
+}
+.card [data-legal-table] {
+  overflow-x: auto;
+}
+.card table {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+  border-collapse: collapse;
+}
+.card th,
+.card td {
+  padding: 4px 6px;
+  border: 1px solid var(--c-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+/* ——— The Telegram card: the whole card is the link ——— */
+
+.tg {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--c-telegram-soft);
+  color: var(--c-text);
+}
+.tgMark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: var(--c-telegram);
+  color: var(--c-white);
+}
+.tgMark svg {
+  width: 20px;
+  height: 20px;
+}
+.tgText {
+  flex: 1;
+  min-width: 0;
+}
+.tgTitle {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 700;
+}
+.tgCta {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--c-link);
+}
+.tgTitle:lang(am) {
+  line-height: 21px;
+}
+.tgCta:lang(am) {
+  line-height: 20px;
+}
