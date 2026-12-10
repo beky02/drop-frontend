@@ -817,4 +817,11 @@ describe("F109: the owner's final boards (row 12)", () => {
       "Only your nickname and the photo. You can change this later.",
     );
   });
+
+  it("H6 past the call: its step loses the 'within 24 hours' line (plan D8)", async () => {
+    await open("/claim/status", confirmed("DELIVERY_AGREED"));
+    const steps = screen.getAllByRole("listitem");
+    expect(steps[2]).toHaveAttribute("aria-current", "step");
+    expect(steps[1]).not.toHaveTextContent("Within 24 hours");
+  });
 });

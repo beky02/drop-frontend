@@ -227,12 +227,14 @@ describe("/claim/status on desktop (Desktop · Claim · prize status)", () => {
   });
 
   it("G7 in the desktop frame: the heading, the phone's state in a card, the number masked", async () => {
+    // One attempt: G7's line names the number it called (two attempts say "you twice", no number).
     await open(
       "/claim/status",
-      confirmed("UNREACHABLE", { attempts: 2, contactPhone: "+251711223389" }),
+      confirmed("UNREACHABLE", { attempts: 1, contactPhone: "+251711223389" }),
     );
     const desk = page()!;
     expect(within(desk).getByRole("heading", { level: 1, name: "Prize status" })).toBeInTheDocument();
+    expect(within(desk).getByText(/We tried calling/)).toHaveTextContent("+251 7•• ••• 389");
     expect(within(desk).getByRole("button", { name: /Call me again/ })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/711\s?223\s?389/);
   });
