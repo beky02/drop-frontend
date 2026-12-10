@@ -1,0 +1,134 @@
+/*
+ * The desktop Wallet page's boxes and its loading shapes (F105; the owner's board "Desktop · Wallet", 1440 px; F98's
+ * pattern). In the first load of /me/wallet and /me/transactions (the exported HTML draws the shapes from 1024 px before
+ * any JS runs), and the desktop chunk lays its page out in the same boxes, so nothing moves between the moments. Sizes
+ * are the board's; the aside is 440 px from 1280 px and 364 px below (the handover's figure: plan D7).
+ */
+
+/* The page under the top bar: the board's 40 px above the title. */
+.page {
+  padding: 40px 0 72px;
+}
+
+/* "Wallet": 40/48. The shape takes its box. */
+.title {
+  margin: 0;
+  height: 48px;
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  color: var(--c-text);
+}
+/* 4 + 40 + 4: the title's 48 px line. */
+.titleShape {
+  width: 180px;
+  height: 40px;
+  margin: 4px 0;
+}
+
+/* The two columns, 32 px apart, 24 px under the title. */
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+  margin-top: 24px;
+}
+.aside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 16px;
+  width: 364px;
+}
+@media (width >= 80rem) {
+  .aside {
+    width: 440px;
+  }
+}
+/* The Transactions panel: the white card, the board's 24/28 padding. */
+.panel {
+  min-width: 0;
+  flex: 1;
+  box-sizing: border-box;
+  padding: 24px 28px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+
+/* ——— Shapes ——— */
+
+/* The dark balance card's place (its 28 px radius, the label, the 54 px amount and a line). */
+.balanceShape {
+  height: 148px;
+  border-radius: 28px;
+}
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.lineTitle {
+  width: 140px;
+  height: 20px;
+}
+.searchShape {
+  width: 300px;
+  max-width: 50%;
+  height: 44px;
+  margin-left: auto;
+  border-radius: 14px;
+}
+.chips {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+.chip {
+  width: 72px;
+  height: 36px;
+}
+.chip:nth-child(2) {
+  width: 96px;
+}
+.chip:nth-child(3) {
+  width: 60px;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: 24px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 60px;
+}
+.tile {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+.lines {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+.lineL {
+  width: 60%;
+  height: 14px;
+}
+.lineS {
+  width: 36%;
+  height: 12px;
+}
+.amountShape {
+  flex: none;
+  width: 64px;
+  height: 14px;
+}

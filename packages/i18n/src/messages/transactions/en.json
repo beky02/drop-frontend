@@ -22,5 +22,7 @@
   "withRef": "{time} · {ref}",
   "credit": "+{amount}",
   "debit": "−{amount}",
-  "dayHeading": "{weekday}, {day} {month}"
+  "dayHeading": "{weekday}, {day} {month}",
+  "refundNote": "Cancelled drops are refunded here, every birr.",
+  "topup": "Top up"
 }

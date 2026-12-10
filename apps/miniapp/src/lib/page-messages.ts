@@ -141,8 +141,11 @@ export const PAGE_MESSAGES = {
   myDrops: { myDrops },
   /** `/me/wallet`: H1 (F34a), its Recent rows through H2's (`transactions`). */
   wallet: { wallet, transactions },
-  /** `/me/transactions`: H2 (F34a; its approved money lines are copied into `transactions`). */
-  transactions: { transactions },
+  /**
+   * `/me/transactions`: H2 (F34a; its approved money lines are copied into `transactions`), and from 1024 px the desktop
+   * Wallet page with its balance card (`wallet`, F105).
+   */
+  transactions: { transactions, wallet },
   /** `/me/notifications`: the inbox (F32a; its reused lines are copied into `notifications`). */
   notifications: { notifications },
   /** `/me/limits` (F34b, while `flags.saferPlay` is on): today's screen, its sheets (`settings`), `LimitBar`. */

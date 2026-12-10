@@ -1,8 +1,9 @@
-// H2's history as a story (F34a plan D6, D7): the ledger's rows, newest first, split into Addis days, with each drop's
-// runs folded. Pure: no React, no clock (the screen decides "Today" and "Yesterday" from the day keys).
-// - Consecutive BID_DEBIT rows of one drop on one day (two or more) fold into "Bids #lo–hi": their total, the newest
-//   one's time, and their references ("DRP-XXXXX-B01, B02"; "DRP-XXXXX-B01…B03" for more). A row of another drop
-//   between them breaks the fold.
+// H2's history as a story (F34a plan D6, D7; F105 plan D1): the ledger's rows, newest first, split into Addis days, with
+// each drop's runs folded. Pure: no React, no clock (the screen decides "Today" and "Yesterday" from the day keys).
+// - Consecutive BID_DEBIT rows of one drop in the same clock minute (two or more; the owner's row-11 board: "Bids #1–2"
+//   at 7:53, then Bid #3 at 7:56 and Bid #4 at 7:58 on their own) fold into "Bids #lo–hi": their total, the newest one's
+//   time, and their references ("DRP-XXXXX-B01, B02"; "DRP-XXXXX-B01…B03" for more). A row of another drop between them,
+//   or the next minute, breaks the fold. Addis is a whole number of hours from UTC, so its minutes are UTC's.
 // - Consecutive DROP_CANCEL_REFUND and ENTRY_FEE_REFUND rows of one drop on one day fold into one refund, "entry + N
 //   bids", only when the entry refund is in the run: their total and how many bids came back. Bid refunds without it (a
 //   search by bid reference, a page cut, a free drop) stay single rows, so the line never claims an entry (review S2).
@@ -59,10 +60,13 @@ const CANCEL_REFUNDS: ReadonlySet<LedgerItem["type"]> = new Set([
   "ENTRY_FEE_REFUND",
 ]);
 
-/** The kind of run a row can join: one drop's bids, or one drop's cancel refunds; else none. */
+/** The clock minute of an instant, as a number (the same in Addis as in UTC: a whole-hour offset). */
+const minuteOf = (iso: string) => Math.floor(Date.parse(iso) / 60_000);
+
+/** The kind of run a row can join: one drop's bids in one minute, or one drop's cancel refunds; else none. */
 function runOf(entry: LedgerItem): string | null {
   if (!entry.dropCode) return null;
-  if (entry.type === "BID_DEBIT") return `bid:${entry.dropCode}`;
+  if (entry.type === "BID_DEBIT") return `bid:${entry.dropCode}:${minuteOf(entry.createdAt)}`;
   if (CANCEL_REFUNDS.has(entry.type)) return `refund:${entry.dropCode}`;
   return null;
 }

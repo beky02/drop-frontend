@@ -1,7 +1,8 @@
-// F34a AC 1: H1 Wallet on the app's wiring and the mock. The balance is the API's santim formatted once; "Hide balance"
-// masks it and survives a reload (the device-prefs store's storage); with `flags.topup` off there is no preset, top-up
-// button or PIN line; a waiting top-up is never added to the balance. The own mask, with "Verified by SMS" only when
-// `Me.verification` says SMS; Recent shows the newest 3 rows, folded as on H2. Signed out, no balance is drawn.
+// F34a AC 1, F105 AC 4–5: H1 Wallet on the app's wiring and the mock, at phone width (the row-11 board). The balance is
+// the API's santim formatted once; "Hide balance" masks it and survives a reload (the device-prefs store's storage); with
+// `flags.topup` off there is no top-up card, button, PIN line or telebirr wording, and no limit line in any phase (F105
+// plan D3); a waiting top-up is never added to the balance. No own-number row (F105 plan D2). Recent shows the newest 3
+// rows, folded as on H2, or the empty card. Signed out, no balance is drawn.
 import { createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { createMockTelebirr } from "@drop/telebirr/mock";
@@ -66,6 +67,16 @@ async function open(prepare: (mock: Mock) => void = () => {}, { signedOut = fals
 
 const balance = () => screen.getByText(/^ETB (85|•••)$/);
 
+/** The live drop's bids #1 and #2 moved into one minute (20 s apart), as the board's "Bids #1–2" at 7:53. */
+function bidsInOneMinute(mock: Mock) {
+  const bid = (n: number) =>
+    mock.db.ledger.find(
+      (row) => row.type === "BID_DEBIT" && row.labelOf.kind === "bid" && row.labelOf.n === n &&
+        row.dropId === mock.db.ledger[0]!.dropId,
+    )!;
+  bid(2).createdAt = new Date(Date.parse(bid(1).createdAt) + 20_000).toISOString();
+}
+
 describe("H1 Wallet (F34a AC 1)", () => {
   it("the balance is the API's, formatted once, labelled demo money with its note", async () => {
     await open();
@@ -109,12 +120,31 @@ describe("H1 Wallet (F34a AC 1)", () => {
     );
   });
 
-  it("with flags.topup off: no preset, no top-up button, no PIN line", async () => {
+  it("with flags.topup off: no top-up card, preset, button, PIN line or telebirr wording (F105 AC 5)", async () => {
     await open();
+    expect(screen.getByText("ETB 85")).toBeInTheDocument();
     expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByText(/How much to top up/)).toBeNull();
     expect(screen.queryByRole("button", { name: /top up/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /top up/i })).toBeNull();
     expect(screen.queryByText(/PIN/)).toBeNull();
+    expect(screen.queryByText(/e\.g\. a phone drop/)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/telebirr/i);
+  });
+
+  it("no limit line with flags.saferPlay off, and none with it on: not built in this task (F105 AC 5, plan D3)", async () => {
+    // The mock's wallet carries today's spend and the daily limit; neither is drawn.
+    const off = await open((mock) => {
+      mock.db.config.flags.saferPlay = false;
+    });
+    expect(screen.getByText("ETB 85")).toBeInTheDocument();
+    expect(screen.queryByText(/Daily limit|used today|My limits/)).toBeNull();
+    off.view.unmount();
+    await open((mock) => {
+      mock.db.config.flags.saferPlay = true;
+    });
+    expect(screen.getByText("ETB 85")).toBeInTheDocument();
+    expect(screen.queryByText(/Daily limit|used today|My limits/)).toBeNull();
   });
 
   it("no withdraw: nothing ever sends money back out (06-acceptance §6; O1)", async () => {
@@ -140,27 +170,13 @@ describe("H1 Wallet (F34a AC 1)", () => {
     expect(screen.queryByText("ETB 135")).toBeNull();
   });
 
-  it("the own masked number with Verified by SMS, never a full number", async () => {
-    await open();
-    expect(screen.getByText("Verified by SMS")).toBeInTheDocument();
-    expect(document.body.textContent).toMatch(/\+251\s9••\s•••\s142/);
-    expect(document.body.textContent).not.toMatch(/912\s?345\s?142/);
-  });
-
-  it("Verified by SMS only when Me.verification says SMS (as Me's card): a telebirr account has no line", async () => {
-    // A telebirr account (phase 2's login) isn't SMS-proved: its own line stays hidden while that login is off.
-    await open((mock) => {
-      mock.db.me.verification = "TELEBIRR_KYC";
-    });
-    expect(document.body.textContent).toMatch(/\+251\s9••\s•••\s142/);
-    expect(screen.queryByText("Verified by SMS")).toBeNull();
-  });
-
-  it("the own number's mask, never the 2-digit one others may see (0.13.26, rule 9; F30e)", async () => {
+  it("no own-number row: the new board shows the number only in the top-up card (F105 plan D2)", async () => {
     const page = await open();
+    expect(screen.getByText("ETB 85")).toBeInTheDocument();
     const text = (document.body.textContent ?? "").replaceAll("\u00a0", " ");
-    expect(text).toContain(page.mock.db.me.phoneMaskedOwn);
-    expect(text).not.toContain(page.mock.db.me.phoneMasked);
+    expect(text).not.toContain(page.mock.db.me.phoneMaskedOwn);
+    expect(text).not.toMatch(/\+251/);
+    expect(screen.queryByText("Verified by SMS")).toBeNull();
   });
 
   it("signed out: no balance at all, never an ETB 0 the server didn't send", async () => {
@@ -187,17 +203,34 @@ describe("H1 Wallet (F34a AC 1)", () => {
     expect(document.body.textContent).not.toMatch(/\+251/);
   });
 
-  it("Recent: the newest 3 rows, folded as on H2, and See all opens the history", async () => {
-    await open();
+  it("Recent: the newest 3 rows, folded as on H2 (bids in one minute), and See all opens the history", async () => {
+    await open(bidsInOneMinute);
     const recent = screen.getByRole("heading", { name: "Recent" }).closest("section")!;
     const rows = within(recent).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
-    // The live Galaxy A17's four bids fold into one row.
-    expect(rows[0]).toHaveTextContent("Bids #1–4 · Galaxy A17");
+    // The live Galaxy A17's bids #4 and #3 a few minutes apart, then #1 and #2 in one minute, folded (the board's story).
+    expect(rows.map((row) => row.querySelector("span > span")?.textContent)).toEqual([
+      "Bid #4 · Galaxy A17",
+      "Bid #3 · Galaxy A17",
+      "Bids #1–2 · Galaxy A17",
+    ]);
+    expect(rows[2]).toHaveTextContent("−ETB 5");
     expect(within(recent).getByRole("link", { name: "See all ›" })).toHaveAttribute(
       "href",
       "/me/transactions/",
     );
+  });
+
+  it("Recent with no history: the empty card with phase 1's line, no See all (F105 plan D10)", async () => {
+    await open((mock) => {
+      mock.db.ledger.length = 0;
+    });
+    await run(500);
+    const recent = screen.getByRole("heading", { name: "Recent" }).closest("section")!;
+    expect(within(recent).getByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(within(recent).getByText("Entry fees, bids and refunds will show up here.")).toBeInTheDocument();
+    expect(within(recent).queryByRole("link", { name: "See all ›" })).toBeNull();
+    expect(within(recent).queryAllByRole("listitem")).toHaveLength(0);
   });
 
   it("demo balance used up (money.demoLow) when it can't cover the cheapest open drop: Me's rule (F34b)", async () => {

@@ -1,23 +1,21 @@
 "use client";
 
-// One line of the history (V2Wallet, V2Transactions; F34a): its icon by group, the app's own title (the approved row
-// lines; the server's `label` for an adjustment or a top-up), the time and the reference, and the amount: spend
-// "−ETB 8" in text colour, a credit "+ETB 100" in green, from the API's santim formatted once (rule 3); zero has no sign.
-// A fold (a drop's bids, or a cancelled drop's refunds) is a button that opens into its single rows (plan D6). The
-// reference never breaks inside itself, so it reads (and can be typed into the search) whole.
+// One line of the history (F34a; restyled to the owner's row-11 boards and DkWallet's panel by F105): its 36 px tile by
+// group (the board's hand tap for a bid, the ticket for an entry, the green plus and circular arrow for money in), the
+// app's own title (the approved row lines; the server's `label` for an adjustment or a top-up), the time and the
+// reference, and the amount: spend "−ETB 8" in ink, a credit "+ETB 100" in green, from the API's santim formatted once
+// (rule 3); zero has no sign. A fold (a drop's bids in one minute, or a cancelled drop's refunds) is a button that opens
+// into its single rows (F34a plan D6). The reference never breaks inside itself, so it reads (and can be typed into the
+// search) whole. `layout`: the phone's rows (a long title ends in "…" after two lines: F105 plan D9) or the desktop
+// panel's (full names).
 import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { useId, useState, type ReactNode } from "react";
 import type { LedgerItem, LedgerRow } from "../ledger-groups";
+import styles from "./ledger-row.module.css";
 
 type Icon = "top" | "entry" | "bid" | "refund" | "other";
+export type RowLayout = "phone" | "desk";
 
-const TILE: Record<Icon, string> = {
-  top: "bg-green-tint text-green-text",
-  entry: "bg-indigo-tint text-text",
-  bid: "bg-line-soft text-text-2",
-  refund: "bg-green-tint text-green-text",
-  other: "bg-line-soft text-text-2",
-};
 const PATHS: Record<Icon, ReactNode> = {
   top: <path d="M12 5v14M5 12h14" />,
   entry: (
@@ -26,11 +24,12 @@ const PATHS: Record<Icon, ReactNode> = {
       <path d="M14 7v10" strokeDasharray="2 2.5" />
     </>
   ),
-  // The board's coins.
+  // The board's hand tap.
   bid: (
     <>
-      <circle cx="9" cy="9" r="5" />
-      <path d="M15.5 9.5a5 5 0 1 1-6 6" />
+      <path d="M9 11V5a2 2 0 0 1 4 0v6" />
+      <path d="M13 9a2 2 0 0 1 4 0v3" />
+      <path d="M17 11a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3l-3-5a2 2 0 0 1 3-2l2 2" />
     </>
   ),
   refund: (
@@ -42,26 +41,20 @@ const PATHS: Record<Icon, ReactNode> = {
   other: <path d="M5 12h14" />,
 };
 
-const iconOf = (entry: LedgerItem): Icon =>
-  entry.group === "TOPUP"
-    ? "top"
-    : entry.group === "ENTRY"
-      ? "entry"
-      : entry.group === "BID"
-        ? "bid"
-        : entry.group === "REFUND"
-          ? "refund"
-          : "other";
+const ICON_OF: Record<LedgerItem["group"], Icon> = {
+  TOPUP: "top",
+  ENTRY: "entry",
+  BID: "bid",
+  REFUND: "refund",
+  OTHER: "other",
+};
 
 function Tile({ icon }: { icon: Icon }) {
   return (
-    <span
-      aria-hidden="true"
-      className={`flex size-9 shrink-0 items-center justify-center rounded-md ${TILE[icon]}`}
-    >
+    <span aria-hidden="true" data-tile={icon} className={`${styles.tile} ${styles[icon]}`}>
       <svg
-        width={16}
-        height={16}
+        width={17}
+        height={17}
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -75,7 +68,7 @@ function Tile({ icon }: { icon: Icon }) {
   );
 }
 
-/** A single entry's title (plan D4): the approved line for its type, the server's `label` where there is none. */
+/** A single entry's title (F34a plan D4): the approved line for its type, the server's `label` where there is none. */
 export function useEntryTitle() {
   const t = useT("transactions");
   return (entry: LedgerItem): string => {
@@ -113,7 +106,7 @@ export function useSignedEtb() {
 }
 
 /** A marker the sub-line's message carries in place of the reference, so the reference can be drawn unbroken. */
-const REF = "\uE000";
+const REF = "";
 
 /** "11:06 PM · DRP-0M5R0-B01…B04": the message's order, with the reference in one unbreakable piece. */
 function SubLine({ time, reference }: { time: string; reference: string }) {
@@ -122,7 +115,7 @@ function SubLine({ time, reference }: { time: string; reference: string }) {
   return (
     <>
       {before}
-      <span className="whitespace-nowrap">{reference}</span>
+      <span className={styles.ref}>{reference}</span>
       {after}
     </>
   );
@@ -143,30 +136,37 @@ function Line({
   return (
     <>
       <Tile icon={icon} />
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block text-body-s font-bold break-words text-text">{title}</span>
-        <span className="block text-caption break-words text-text-3">{sub}</span>
+      <span className={styles.words}>
+        <span className={styles.title}>{title}</span>
+        <span className={styles.sub}>{sub}</span>
       </span>
-      <span
-        className={`shrink-0 text-body-s font-bold tabular-nums ${santim > 0 ? "text-green-text" : "text-text"}`}
-      >
+      <span className={santim > 0 ? `${styles.amount} ${styles.credit}` : styles.amount}>
         {signed(santim)}
       </span>
     </>
   );
 }
 
-// The board's 60 px row (design-match D4).
-const ROW = "flex min-h-15 w-full items-center gap-s-5 px-s-6 py-s-4";
+const rowClass = (layout: RowLayout, nested = false) =>
+  [styles.row, layout === "desk" ? styles.desk : "", nested ? styles.nested : ""]
+    .filter(Boolean)
+    .join(" ");
 
-function SingleRow({ entry, nested = false }: { entry: LedgerItem; nested?: boolean }) {
+function SingleRow({
+  entry,
+  layout,
+  nested = false,
+}: {
+  entry: LedgerItem;
+  layout: RowLayout;
+  nested?: boolean;
+}) {
   const formatDate = useFormatDate();
   const title = useEntryTitle();
   return (
-    // Opened, a fold's rows stay inside the day's white card, indented under a divider (design-match D1).
-    <div className={`${ROW} ${nested ? "border-t border-line-soft pl-s-10" : ""}`}>
+    <div className={rowClass(layout, nested)}>
       <Line
-        icon={iconOf(entry)}
+        icon={ICON_OF[entry.group]}
         title={title(entry)}
         sub={<SubLine time={formatDate(entry.createdAt, "clock")} reference={entry.reference} />}
         santim={entry.amountSantim}
@@ -176,12 +176,12 @@ function SingleRow({ entry, nested = false }: { entry: LedgerItem; nested?: bool
 }
 
 /** One row of the list: a single entry, or a fold that opens into its entries. */
-export function LedgerRowView({ row }: { row: LedgerRow }) {
+export function LedgerRowView({ row, layout = "phone" }: { row: LedgerRow; layout?: RowLayout }) {
   const t = useT("transactions");
   const formatDate = useFormatDate();
   const [open, setOpen] = useState(false);
   const id = useId();
-  if (row.kind === "single") return <SingleRow entry={row.entry} />;
+  if (row.kind === "single") return <SingleRow entry={row.entry} layout={layout} />;
   const time = formatDate(row.createdAt, "clock");
   const title =
     row.kind === "bids"
@@ -200,7 +200,7 @@ export function LedgerRowView({ row }: { row: LedgerRow }) {
         aria-expanded={open}
         aria-controls={`${id}-rows`}
         onClick={() => setOpen((value) => !value)}
-        className={`${ROW} focus-ring`}
+        className={`${rowClass(layout)} focus-ring`}
       >
         <Line
           icon={row.kind === "bids" ? "bid" : "refund"}
@@ -211,7 +211,9 @@ export function LedgerRowView({ row }: { row: LedgerRow }) {
       </button>
       <div id={`${id}-rows`} hidden={!open}>
         {open
-          ? row.entries.map((entry) => <SingleRow key={entry.id} entry={entry} nested />)
+          ? row.entries.map((entry) => (
+              <SingleRow key={entry.id} entry={entry} layout={layout} nested />
+            ))
           : null}
       </div>
     </>

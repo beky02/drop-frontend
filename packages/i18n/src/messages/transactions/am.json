@@ -22,5 +22,7 @@
   "withRef": "{time} · {ref}",
   "credit": "+{amount}",
   "debit": "−{amount}",
-  "dayHeading": "{weekday}፣ {month} {day}"
+  "dayHeading": "{weekday}፣ {month} {day}",
+  "refundNote": "የተሰረዙ ጨረታዎች ገንዘብ እያንዳንዱ ብር እዚህ ይመለሳል።",
+  "topup": "ሙላ"
 }

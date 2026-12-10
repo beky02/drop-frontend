@@ -1,0 +1,66 @@
+/*
+ * H2 Transactions at phone width (F105; the owner's row-11 board, V3Wallet `page="transactions"`): the balance strip with
+ * its ink "+ Top up" (phase 2 only). The search, the chips and the days are the kit's and ledger-parts'. A CSS module
+ * (plan D11). Amharic at 13 px or more, line-height 1.5 (rule 8).
+ */
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  min-height: 64px;
+  box-sizing: border-box;
+  border-radius: 22px;
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.walletIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--c-text-3);
+}
+.figure {
+  min-width: 0;
+  flex: 1;
+}
+.label {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.label:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
+}
+.amount {
+  display: block;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+/* "+ Top up": a 48 px target around the board's 40 px ink pill. */
+.topup {
+  display: flex;
+  flex: none;
+  min-height: 48px;
+  align-items: center;
+  border-radius: 999px;
+  text-decoration: none;
+}
+.topupPill {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: var(--c-indigo);
+  color: var(--c-white);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}

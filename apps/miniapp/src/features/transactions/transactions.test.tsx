@@ -1,9 +1,11 @@
-// F34a AC 3: H2 Transactions on the app's wiring and the mock. A chip sets `?group=`, the search sets `?q=` after the
-// debounce; both reach the request and live in the URL, so Back keeps them. An adjustment reads its `label`. Text the
-// contract can't take, or a 422 on a search, reads "no results"; a 422 on "Show more" keeps the rows. The folds open
-// into their rows; days read Today, Yesterday, then the date (the Ethiopian one in am). The balance follows "Hide
-// balance"; a Top-ups link shows everything while top-ups are hidden (phase 1).
-import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
+// F34a AC 3, F105 AC 2–5: H2 Transactions on the app's wiring and the mock, at phone width (the row-11 board). A chip
+// sets `?group=`, the search sets `?q=` after the debounce; both reach the request and live in the URL, so Back keeps
+// them, and My drops' `?q=DR-…` link fills the search. An adjustment reads its `label`. Text the contract can't take, or
+// a 422 on a search, reads "no results"; a 422 on "Show more" keeps the rows. The folds (bids of one drop in one minute,
+// a cancelled drop's refunds) open into their rows; days read Today, Yesterday, then the date (the Ethiopian one in am),
+// in Addis time. The balance follows "Hide balance"; phase 1 has no Top-ups chip (a Top-ups link shows everything), no
+// "+ Top up" and no top-up footer.
+import { FIXTURE_IDS, createMockApi, dropCode } from "@drop/api/mocks";
 import type { Locale } from "@drop/i18n";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
@@ -67,6 +69,20 @@ async function open(query = "", prepare: (mock: Mock) => void = () => {}, locale
 }
 
 const ledgerReads = (mock: Mock) => mock.log.filter((entry) => entry.op === "GET /wallet/ledger");
+
+/** The live drop's bids #1 and #2 moved into one minute (20 s apart), as the board's "Bids #1–2" at 7:53. */
+function bidsInOneMinute(mock: Mock) {
+  const live = mock.db.ledger[0]!.dropId;
+  const bid = (n: number) =>
+    mock.db.ledger.find(
+      (row) =>
+        row.type === "BID_DEBIT" &&
+        row.dropId === live &&
+        row.labelOf.kind === "bid" &&
+        row.labelOf.n === n,
+    )!;
+  bid(2).createdAt = new Date(Date.parse(bid(1).createdAt) + 20_000).toISOString();
+}
 const chip = (name: string) => screen.getByRole("button", { name });
 
 type Row = Mock["db"]["ledger"][number];
@@ -149,6 +165,17 @@ describe("H2 filters and search (F34a AC 3)", () => {
     expect(ledgerReads(page.mock).at(-1)!.query).toEqual({ q: "DRP" });
   });
 
+  it("My drops' cancelled card links ?q=DR-…: the search holds the code and only its drop's rows come back (F105 AC 2)", async () => {
+    // The live drop's code, as `DropSummary.code` names it.
+    const code = dropCode(FIXTURE_IDS.galaxy);
+    const page = await open(new URLSearchParams({ q: code }).toString());
+    expect(screen.getByRole("searchbox", { name: "Search by reference" })).toHaveValue(code);
+    expect(ledgerReads(page.mock).at(-1)!.query).toEqual({ q: code });
+    const refs = screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(refs.length).toBeGreaterThan(0);
+    for (const ref of refs) expect(ref).toContain(`DRP-${code.slice(3)}`);
+  });
+
   it("text the contract can't take is never sent: no results", async () => {
     const page = await open("q=%233");
     expect(screen.getByRole("heading", { name: "No transactions match." })).toBeInTheDocument();
@@ -162,6 +189,22 @@ describe("H2 filters and search (F34a AC 3)", () => {
     expect(screen.getByRole("heading", { name: "No transactions match." })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(ledgerReads(refused.mock)).toHaveLength(1);
+  });
+
+  it("phase 1: no Top-ups chip, no + Top up, no top-up footer; with flags.topup on, the chip and + Top up to Wallet (F105 AC 5)", async () => {
+    const off = await open();
+    expect(screen.getByText("ETB 85")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Top-ups" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Top up/ })).toBeNull();
+    expect(screen.queryByText(/within 2 minutes|Chat with us/)).toBeNull();
+    off.view.unmount();
+    await open("", (mock) => {
+      mock.db.config.flags.topup = true;
+    });
+    expect(chip("Top-ups")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Top up" })).toHaveAttribute("href", "/me/wallet/");
+    // The footer's 2-minute promise waits for F04g (plan D4).
+    expect(screen.queryByText(/within 2 minutes|Chat with us/)).toBeNull();
   });
 
   it("a chip with nothing in it says no results, never the first-time empty state", async () => {
@@ -198,17 +241,53 @@ describe("H2 pages (F34a AC 3)", () => {
 });
 
 describe("H2 rows (F34a AC 2, 3)", () => {
-  it("days read Today and Yesterday, newest first; a drop's bids fold and open into their rows", async () => {
-    await open("", (mock) => addRows(mock, cancelRefunds()));
+  it("days read Today and Yesterday, newest first; bids of one drop in one minute fold and open into their rows", async () => {
+    await open("", (mock) => {
+      addRows(mock, cancelRefunds());
+      bidsInOneMinute(mock);
+    });
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Today", "Yesterday", "Thu, 26 Nov", "Wed, 25 Nov", "Tue, 24 Nov"]);
-    const fold = screen.getByRole("button", { name: /Bids #1–4 · Galaxy A17/ });
+    // Bids #4 and #3, minutes apart, stay single rows (F105 plan D1).
+    expect(screen.getByText("Bid #4 · Galaxy A17")).toBeInTheDocument();
+    expect(screen.getByText("Bid #3 · Galaxy A17")).toBeInTheDocument();
+    const fold = screen.getByRole("button", { name: /Bids #1–2 · Galaxy A17/ });
     expect(fold).toHaveAttribute("aria-expanded", "false");
-    expect(fold).toHaveTextContent("−ETB 18");
+    // ETB 2 + ETB 3, the rows' santim summed; their references, the second by its suffix.
+    expect(fold).toHaveTextContent("−ETB 5");
+    expect(fold).toHaveTextContent(/DRP-[0-9A-Z]{5}-B01, B02/);
     fireEvent.click(fold);
     expect(fold).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Bid #1 · Galaxy A17")).toBeInTheDocument();
-    expect(screen.getByText("Bid #4 · Galaxy A17")).toBeInTheDocument();
+    const opened = document.getElementById(fold.getAttribute("aria-controls")!)!;
+    expect(Array.from(opened.children).map((row) => row.querySelector("span > span")?.textContent)).toEqual([
+      "Bid #2 · Galaxy A17",
+      "Bid #1 · Galaxy A17",
+    ]);
+  });
+
+  it("Today is Addis's day, not the phone's: at 00:30 in Addis, 22:00 the evening before is Yesterday (F105 AC 3)", async () => {
+    // The pinned clock: 21:30Z on 28 Nov is 00:30 on 29 Nov in Addis. A UTC day would put both rows on the 28th.
+    vi.setSystemTime(Date.UTC(2026, 10, 28, 21, 30, 0));
+    await open("", (mock) => {
+      mock.db.ledger.length = 0;
+      const row = (id: string, createdAt: string): Row => ({
+        id,
+        type: "TOPUP_CREDIT",
+        amountSantim: 100,
+        balanceAfterSantim: 100,
+        createdAt,
+        dropId: null,
+        labelOf: { kind: "topup" },
+      });
+      addRows(mock, [
+        row("e0000000-0000-4000-8000-0000000e0001", "2026-11-28T21:10:00.000Z"),
+        row("e0000000-0000-4000-8000-0000000e0002", "2026-11-28T19:00:00.000Z"),
+      ]);
+    });
+    const days = screen.getAllByRole("heading", { level: 2 });
+    expect(days.map((h) => h.textContent)).toEqual(["Today", "Yesterday"]);
+    expect(within(days[0]!.closest("section")!).getByText(/12:10/)).toBeInTheDocument();
+    expect(within(days[1]!.closest("section")!).getByText(/10:00/)).toBeInTheDocument();
   });
 
   it("each row's line: the entry fee, a top-up's label, the time and the reference; credits in green with +", async () => {
