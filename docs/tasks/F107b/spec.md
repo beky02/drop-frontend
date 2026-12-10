@@ -1,12 +1,12 @@
 ---
 id: F107b
 title: "The desktop You're in pop-up (split from F107, 10 Dec 2026): F95's DeskJoinDone and the kit's DeskJoinDoneKit boards"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # next after F108 (the owner saw the phone page after a join on staging)
 depends_on: [F107, F108]
 frames: ["Desktop · Join · you're in", "Desktop · Join · you're in (kit)"]
 touches_money: true # the entry paid and the balance after, from the join answer (or a fresh read after a replay)
-touches_live: false
+touches_live: true # Answered 5: the waiting room's clock before the first pong
 touches_ui: true
 touches_api: false
 touches_security: false
@@ -18,6 +18,10 @@ owns:
   - "apps/miniapp/src/shell/desktop-pages.ts: `/drop/joined` only, if Answered 4 needs it"
   - "packages/i18n/src/messages/join/**: new strings from the boards"
   - e2e/desktop-join*.spec.ts
+  - "packages/i18n/src/messages/wait/**: `wait.connecting` (Answered 5; the lead's scope)"
+  - "apps/miniapp/src/features/wait/wait-room.test.tsx, e2e/wait-room.spec.ts, e2e/desktop-wait.spec.ts: the Connecting… state"
+  - "apps/miniapp/src/lib/page-messages.ts: `/drop` lists `join.joined` and `join.desk` (plan)"
+  - "e2e/desktop-detail.spec.ts: AC8's URL after Pay (plan)"
 ---
 # F107b — The desktop You're in pop-up
 
@@ -63,3 +67,8 @@ in lane A, after F108.
 3. One idempotency key per tap, unchanged; Escape and ✕ close to the drop page, which shows the joined state.
 4. Below 1024 px the sheet and `/drop/joined` are unchanged (their e2e specs stay green).
 5. Every route stays under the 300 kB gate.
+6. (Answered 4, the lead's scope) At 1024 px and wider `/drop/joined?code=` replaces to `/drop?code=…&sheet=joined`; after a
+   reload the chip shows the entry from `GET /drops/{id}/me` and a fresh `GET /wallet` read; nothing of the phone page
+   draws before the replace (unit test + e2e reload case).
+7. (Answered 5) While the server offset is unknown, the desktop clock box and the phone's start boxes show "Connecting…",
+   never device time; digits replace it on the first pong (unit tests + screens).
