@@ -31,6 +31,8 @@ export const DESKTOP_PAGES: Readonly<Record<string, Who>> = {
   "/claim/called": "everyone",
   "/claim/status": "everyone",
   "/drop/joined": "everyone",
+  "/legal/terms": "everyone",
+  "/legal/privacy": "everyone",
 };
 
 /** A path as the list keys it: the static export writes `/drops/`, so a trailing slash doesn't count (as `tabFor`). */

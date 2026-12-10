@@ -66,5 +66,13 @@
     "chip1": "Free to sign up",
     "chip2": "Pay with telebirr",
     "chip3": "Every bid public"
+  },
+  "legalPage": {
+    "title": "Terms & privacy",
+    "privacyIntro": "What we keep about you, why, and who sees it.",
+    "updated": "Last updated: {date}",
+    "help": "Help & support",
+    "contactT": "Questions? We're on Telegram.",
+    "contactCta": "Chat with us"
   }
 }

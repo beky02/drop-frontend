@@ -1,6 +1,8 @@
 // The legal drafts' markdown (F61): exactly the parts the owner's files use — headings, paragraphs, the `>` banner,
 // `-` and `1.` lists, a `|` table, `**bold**` and `` `code` `` — rendered as React text. HTML comments (the drafts'
 // sources) are dropped, never shown, and nothing from the text is ever injected as HTML. The words are never changed.
+// F111: the blocks split into the preface (the banner, the title, the version line) and the numbered `## N. Title`
+// sections the owner's boards draw in one card; each layout styles them through its own CSS module.
 import type { ReactNode } from "react";
 
 export type LegalBlock =
@@ -110,7 +112,7 @@ export function parseLegal(markdown: string): LegalBlock[] {
 }
 
 /** `**bold**` and `` `code` `` inside a line; everything else as it is. */
-function Inline({ text }: { text: string }) {
+export function Inline({ text }: { text: string }) {
   const parts: ReactNode[] = [];
   const pattern = /\*\*([^*]+)\*\*|`([^`]+)`/g;
   let last = 0;
@@ -122,9 +124,7 @@ function Inline({ text }: { text: string }) {
           <Inline text={match[1]} />
         </strong>
       ) : (
-        <code key={match.index} className="font-mono text-[0.95em]">
-          {match[2]}
-        </code>
+        <code key={match.index}>{match[2]}</code>
       ),
     );
     last = match.index + match[0].length;
@@ -133,40 +133,82 @@ function Inline({ text }: { text: string }) {
   return <>{parts}</>;
 }
 
-/** The drafts' blocks, styled for reading at 360 px. */
-export function LegalText({ blocks }: { blocks: LegalBlock[] }) {
+/** A `## N. Title` section: its number as the text writes it ("1."), its title, and its blocks. */
+export type LegalSection = { n: string | null; title: string; blocks: LegalBlock[] };
+
+/** A text split for the boards' layout: what comes before the first `##` (its preface), then its sections. */
+export type LegalDocument = { preface: LegalBlock[]; sections: LegalSection[] };
+
+const SECTION_NUMBER = /^(\d+\.)\s+(.+)$/;
+
+/** The blocks as the preface and the sections (each `##` heading starts one; a `###` stays inside its section). */
+export function splitLegal(blocks: LegalBlock[]): LegalDocument {
+  const preface: LegalBlock[] = [];
+  const sections: LegalSection[] = [];
+  for (const block of blocks) {
+    if (block.kind === "heading" && block.level === 2) {
+      const numbered = SECTION_NUMBER.exec(block.text);
+      sections.push(
+        numbered
+          ? { n: numbered[1]!, title: numbered[2]!, blocks: [] }
+          : { n: null, title: block.text, blocks: [] },
+      );
+    } else (sections.at(-1)?.blocks ?? preface).push(block);
+  }
+  return { preface, sections };
+}
+
+const LAST_UPDATED = /Last updated:\s*([^·]+?)\s*(?:·|$)/;
+
+/**
+ * The preface's "Last updated:" date, for the boards' line under the intro (F111 scope 3), or null: none, or still a
+ * placeholder (`[OWNER: date]`) rather than a date.
+ */
+export function lastUpdatedOf(preface: LegalBlock[]): string | null {
+  for (const block of preface) {
+    if (block.kind !== "paragraph") continue;
+    const value = LAST_UPDATED.exec(block.text)?.[1];
+    if (value !== undefined) return /[[\]]/.test(value) || !/\d/.test(value) ? null : value;
+  }
+  return null;
+}
+
+/**
+ * Blocks as structure, the words unchanged. A heading is `tag` (a `###`, one level deeper); every other block is plain
+ * HTML its layout's CSS module styles under the card (`note`: the banner's class).
+ */
+export function LegalBlocks({
+  blocks,
+  tag,
+  classes,
+}: {
+  blocks: LegalBlock[];
+  tag: "h2" | "h3";
+  classes: { heading: string; note: string };
+}) {
   return (
     <>
       {blocks.map((block, index) => {
         switch (block.kind) {
           case "heading": {
-            const Tag = block.level === 1 ? "h2" : "h3"; // the page's h1 is its bar's title
+            const Tag = block.level === 3 ? (tag === "h2" ? "h3" : "h4") : tag;
             return (
-              <Tag
-                key={index}
-                className={
-                  block.level === 1 ? "mt-s-7 text-h2 text-text" : "mt-s-6 text-h3 text-text"
-                }
-              >
+              <Tag key={index} className={classes.heading}>
                 <Inline text={block.text} />
               </Tag>
             );
           }
           case "paragraph":
             return (
-              <p key={index} className="mt-s-4 text-v2-para text-text-2">
+              <p key={index}>
                 <Inline text={block.text} />
               </p>
             );
           case "quote":
             return (
-              <div
-                key={index}
-                role="note"
-                className="mt-s-5 rounded-v2-card bg-amber-tint px-s-6 py-s-5 text-body-s text-amber-text"
-              >
+              <div key={index} role="note" className={classes.note}>
                 {block.paragraphs.map((paragraph, at) => (
-                  <p key={at} className={at === 0 ? undefined : "mt-s-3"}>
+                  <p key={at}>
                     <Inline text={paragraph} />
                   </p>
                 ))}
@@ -175,10 +217,7 @@ export function LegalText({ blocks }: { blocks: LegalBlock[] }) {
           case "list": {
             const List = block.ordered ? "ol" : "ul";
             return (
-              <List
-                key={index}
-                className={`mt-s-4 flex flex-col gap-s-2 ps-s-6 text-v2-para text-text-2 ${block.ordered ? "list-decimal" : "list-disc"}`}
-              >
+              <List key={index}>
                 {block.items.map((item, at) => (
                   <li key={at} value={item.n}>
                     <Inline text={item.text} />
@@ -189,16 +228,12 @@ export function LegalText({ blocks }: { blocks: LegalBlock[] }) {
           }
           case "table":
             return (
-              <div key={index} className="mt-s-4 overflow-x-auto">
-                <table className="text-body-s text-text-2">
+              <div key={index} data-legal-table="">
+                <table>
                   <thead>
                     <tr>
                       {block.head.map((cell, at) => (
-                        <th
-                          key={at}
-                          scope="col"
-                          className="border border-line px-s-2 py-s-1 text-start align-top"
-                        >
+                        <th key={at} scope="col">
                           <Inline text={cell} />
                         </th>
                       ))}
@@ -208,7 +243,7 @@ export function LegalText({ blocks }: { blocks: LegalBlock[] }) {
                     {block.rows.map((row, at) => (
                       <tr key={at}>
                         {row.map((cell, c) => (
-                          <td key={c} className="border border-line px-s-2 py-s-1 align-top">
+                          <td key={c}>
                             <Inline text={cell} />
                           </td>
                         ))}
