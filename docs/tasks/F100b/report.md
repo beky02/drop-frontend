@@ -19,7 +19,7 @@ The task gate (the owner, 9 Dec 2026: small tests per task), on `06142fe2`:
 | the touched Vitest files | PASS: api 1,396/1,396 (winners handlers, fixtures, store, queries/winners, queries, contract: every mock answer against 0.13.47), miniapp 78/78 (bid-clock, winner, chips, desktop-winners, winners) | `pnpm exec vitest run <files>` per package |
 | i18n key check, Prettier on the diff | PASS | `node scripts/check-i18n.mjs`, `prettier --check` |
 | mock build | PASS | `pnpm build:mock` |
-| the area e2e | PASS **185/185**, no flakes: desktop-winners 42, winners, winner, desktop-winner, desktop-loading, bid-log | `pnpm exec playwright test <those 6 files> --project=static` |
+| the area e2e | PASS **185/185**, no flakes: desktop-winners 40, winners 18, winner 25, desktop-winner 21, desktop-loading 61, bid-log 20 | `pnpm exec playwright test <those 6 files> --project=static` |
 | live build | PASS | `pnpm build` |
 | size-limit | PASS, every route < 300 kB | `pnpm size` |
 
