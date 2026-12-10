@@ -128,15 +128,15 @@ describe("F107 — the result on desktop: you won", () => {
     expect(page()!.querySelector('[data-tile="players"]')).toBeNull();
   });
 
-  it("What happens now: the phone's approved claim steps; Confirm delivery details opens the claim; every bid on the Winner page", async () => {
+  it("What happens now: the phone's first claim step, the board's call and delivery lines (the owner's answer, 10 Dec); Confirm delivery details opens the claim; every bid on the Winner page", async () => {
     const { mock } = await open(WON);
     const code = mock.db.drops[WON]!.code!;
     const next = page()!.querySelector<HTMLElement>("[data-next]")!;
     expect(within(next).getByRole("heading", { name: "What happens now" })).toBeInTheDocument();
     expect([...next.querySelectorAll("ol li")].map((step) => text(step))).toEqual([
       "1Check your name and phone",
-      "2We call youWe agree a delivery time and place",
-      "3You show an ID with this name and receive the prize",
+      "2We call you within 24 hoursTo agree on the address and time.",
+      "3Free deliveryIn Addis Ababa. Outside Addis by courier, also free.",
     ]);
     expect(within(next).getByRole("link", { name: "Confirm delivery details" })).toHaveAttribute(
       "href",

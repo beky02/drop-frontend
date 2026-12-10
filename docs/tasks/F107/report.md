@@ -11,7 +11,8 @@
   the ladder), How the clock works (`clock-steps.ts`), Practice and Leave.
 - **Result:** `result/result-screen.tsx` keeps its reads and view and switches to `result/desktop/desktop-result.tsx`
   (lazy; holding `result-skeleton.tsx`). Won: the dark card (worth, you spent, players, F103's entry + bids line),
-  What happens now (the phone's approved claim lines, D1), share, every bid. Didn't win: the winner and their spend, your
+  What happens now (the phone's first claim step, then the board's call and delivery lines: the owner's "Yes, use it",
+  D1), share, every bid. Didn't win: the winner and their spend, your
   spend and bids, the balance line, Find your next drop, every bid, Take it easy (safer play only), Your next chance.
   Cancelled, no winner and pending: the phone's content in the two-column frame.
 - **Outside owns:** `shell/desktop/top-bar.tsx` (+ test: `SECTION_OF` for the two routes, D14), `e2e/desktop-off-phone.spec.ts` (two visits),
@@ -77,7 +78,7 @@ Each broken once, seen red, restored (`breakit.py` patched the source, ran the o
 | desktop-result.test "the dark card…" | You spent tile = `spentSantim − entryFeeSantim` |
 | desktop-result.test "no entry + bids line when the ladder doesn't add up…" | the note fed a fixed 1500 spend |
 | desktop-result.test "launch mode hides a small player count" | Players shown for any count > 0 |
-| desktop-result.test "What happens now…" | step 2 without `claimCallBack.s2` |
+| desktop-result.test "What happens now…" | step 2 without `claimCallBack.s2` (the first version); after the owner's wording: step 3 without its sub `desk.deliveryB` |
 | desktop-result.test "once delivered…" | the button always to `/claim` |
 | desktop-result.test "the winner and their spend…" | balance shown as balance − spent; the lost view drawing Won (each red) |
 | desktop-result.test "no winner's spend line without the server's figure" | `!== undefined` instead of `!= null` |
@@ -95,7 +96,7 @@ files in `e2e/screenshots/` (not committed).
 | Board | States | Matches? |
 |---|---|---|
 | DeskWaiting (Desktop · Waiting room) | `desk-wait-ready-{1440,1280,1024}`; at 1440: short, none, topup (phase 2: Top up › opens the sheet), days, moved, offline, loading | Yes in phase 1: no Reminder row, no Top up › (flags). The clock steps are the mock drop's own phases (5:00 · 3:00 · 1:00 · 0:30 · 0:10), not the board's sample; the photo is the mock's placeholder |
-| DeskResultWon (Desktop · Result · you won) | `desk-result-won-{1440,1280,1024}`; at 1440: won-claimed (See prize status, no steps) | Yes, but What happens now keeps the phone's approved claim lines (D1, the owner's open copy question); the support row under the card (a carry-over) |
+| DeskResultWon (Desktop · Result · you won) | `desk-result-won-{1440,1280,1024}`; at 1440: won-claimed (See prize status, no steps) | Yes: What happens now has the board's call and delivery lines (the owner's answer, D1); step 1 the phone's line without the board's sub; the support row under the card (a carry-over) |
 | DeskResult (Desktop · Result · didn't win) | `desk-result-lost-{1440,1280,1024}`; at 1440: lost-safer (Take it easy) | Yes, without "You led for" and with Your bids as a number (D3); Take it easy only with safer play on; Your next chance shows the mock's one other scheduled drop (4 across with more) |
 | (no board: D15) | at 1440: cancelled, no-winner, pending, loading | The phone's content in a card on the left, the support row on the right; loading the desktop skeleton |
 
@@ -127,8 +128,11 @@ PENDING
 ## Deviations from the design
 - **No Reminder row, no Top up ›** on the waiting room in phase 1 (spec; `flags.topup` off). Top up › appears with
   top-ups on (`desk-wait-topup-*`).
-- **What happens now** keeps the phone's approved claim lines (the owner's open copy question, spec Decided; plan D1), not
-  the board's "Today, takes a minute." / "within 24 hours" / "Free delivery" lines.
+- **What happens now:** steps 2 and 3 are the board's ("We call you within 24 hours" / "To agree on the address and
+  time.", "Free delivery" / "In Addis Ababa. Outside Addis by courier, also free."): the owner's answer to F99's question,
+  10 Dec 2026 ("Yes, use it", relayed by the PM). Step 1 stays the phone's approved "Check your name and phone" without
+  the board's "Today, takes a minute." (not delivery wording; the PM: nothing else changes). PM call if step 1 should
+  follow the board too.
 - **Didn't win:** no "You led for" tile and "Your bids" as a number (neither the lead time nor `maxBids` is on the
   result; plan D3). The cards in Your next chance are F94's `WeekTile` without bells (the owner's standing call).
 - **The support row** (Problem with this drop?) stays under the actions on every result (a carry-over the board omits).

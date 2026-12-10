@@ -119,7 +119,10 @@ for (const locale of LOCALES) {
         await expect(p.locator('[data-tile="spent"] dd')).toHaveText("ETB 15");
         await expect(p.locator("[data-spent-note]")).toBeVisible();
         const next = p.locator("[data-next]");
+        // The board's call and delivery lines (the owner's "Yes, use it", 10 Dec 2026).
         await expect(next.locator("ol li")).toHaveCount(3);
+        await expect(next.locator("ol li").nth(1)).toContainText(copy.resultStates.desk.callT);
+        await expect(next.locator("ol li").nth(2)).toContainText(copy.resultStates.desk.deliveryB);
         await expect(
           next.getByRole("link", { name: copy.resultStates.desk.confirm }),
         ).toHaveAttribute("href", `/claim/?code=${code}`);

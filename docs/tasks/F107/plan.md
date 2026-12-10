@@ -21,14 +21,16 @@ spend, the phases, what you spent and the balance.
   also changes the button (See my drops, not the waiting room) and adds a reminder promise. F107b's spec
   (`docs/tasks/F107b/spec.md`) carries those questions; the PM adds its board row. With the pages alone the lead sizes
   F107 at ~3.5 h.
-- **D1 What happens now (won):** the phone's approved claim lines, as the spec's Decided says (F99's delivery copy is
-  open): 1 `claimConfirm.heading` "Check your name and phone"; 2 `claimCallBack.s1` "We call you" with `claimCallBack.s2`
-  "We agree a delivery time and place" under it; 3 `claimCallBack.s3` "You show an ID with this name and receive the
-  prize". No sub under 1 and 3 (the board's "Today, takes a minute." and the delivery lines are new promises). The button
-  "Confirm delivery details" (board) opens the claim (`/claim?code=`) while AWARDED; once delivered or forfeited it is the
-  phone's "See prize status" (`claim.status`) to `/claim/status`, and the steps are not drawn (they would describe a
-  claim that is over). The desktop chunk brings `claimConfirm` and `claimCallBack` itself (`WithMessages add`, F95's
-  way), so `page-messages.ts` is untouched.
+- **D1 What happens now (won):** the owner's answer to F99's copy question (10 Dec 2026, relayed by the PM: the PM asked
+  "Use the final boards' delivery wording on the result and claim pages?", the owner said "Yes, use it"), replacing the
+  spec's Decided line that kept the phone's claim steps. 1 the phone's `claimConfirm.heading` "Check your name and phone"
+  (no sub: the board's step 1 isn't delivery wording, and the PM said nothing else changes); 2 the board's "We call you
+  within 24 hours" / "To agree on the address and time."; 3 the board's "Free delivery" / "In Addis Ababa. Outside Addis
+  by courier, also free." (`resultStates.desk.callT/callB/deliveryT/deliveryB`, en and am copied by script from
+  DkResult.dc.html and compared character by character). The button "Confirm delivery details" (board) opens the claim
+  (`/claim?code=`) while AWARDED; once delivered or forfeited it is the phone's "See prize status" (`claim.status`) to
+  `/claim/status`, and the steps are not drawn (they would describe a claim that is over). The desktop chunk brings
+  `claimConfirm` itself (`WithMessages add`, F95's way), so `page-messages.ts` is untouched.
 - **D2 The fee line under the won tiles** ("ETB 10 entry + 5 bids (2, 3, 5, 8, 10)", board copy): `DropResult.mine` has
   only `bidsUsed` and `spentSantim`. The fees are the drop's ladder's first `bidsUsed` entries, shown only when core-ts's
   running total for them (`cumulativeSpend`) equals the server's `spentSantim`; otherwise no line (never a made-up
@@ -104,10 +106,11 @@ No new API. Reads stay the phone's: `dropQuery`, `dropMeQuery`, `walletQuery`, `
   (no BottomNav on these pages today).
 - **i18n:** new keys under `wait.desk.*` (only the wait page reads `wait`) and `resultStates.desk.*` (the result page;
   `/winner` takes only `noTitle`). The result's desktop chunk adds its own copy with `WithMessages` (F95's way):
-  `claimConfirm`, `claimCallBack`, `winner` (players, spentNote, feeSep, find: the Winner page's approved lines), and F94
+  `claimConfirm`, `winner` (players, spentNote, feeSep, find: the Winner page's approved lines), and F94
   tile's `drops` and `dropCard`. Keys: wait.desk {soundOn, soundOff, players, joinedHour, keep, beforeT, priceT,
   priceSub, clockT, phaseFirst, phaseSecond, phaseThen, phaseLast, practice, leave}; resultStates.desk {wonTag, wonT,
-  wonSub, nextT, confirm, share, log, lostT, lostSub, lostNote, nextDrops, lowT, lowB}.
+  wonSub, nextT, callT, callB, deliveryT, deliveryB, confirm, share, log, lostT, lostSub, lostNote, nextDrops, lowT,
+  lowB}.
 - **Money shown:** entry paid (`you`/MyDropState), balance and cover (`readiness` on the server's numbers), first fee,
   ladder chips and max spend (snapshot/REST), prize price and worth (`referencePriceSantim`), you spent
   (`mine.spentSantim`), winner spent (`winnerSpentSantim`), balance after (wallet), refund (`refundedSantim`); all

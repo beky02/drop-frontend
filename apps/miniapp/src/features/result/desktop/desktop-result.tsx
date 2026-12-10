@@ -20,7 +20,6 @@ import {
   type Schemas,
 } from "@drop/api";
 import { WithMessages, useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
-import { messages as claimCallBack } from "@drop/i18n/messages/claimCallBack";
 import { messages as claimConfirm } from "@drop/i18n/messages/claimConfirm";
 import { messages as dropCard } from "@drop/i18n/messages/dropCard";
 import { messages as drops } from "@drop/i18n/messages/drops";
@@ -45,7 +44,7 @@ import { RESULT_BOX } from "./result-skeleton";
 import styles from "./desktop.module.css";
 
 /** The chunk's own copy: the claim steps it reuses (plan D1), the Winner page's lines (D2, D6) and F94's tile's. */
-const COPY = { claimConfirm, claimCallBack, winner, drops, dropCard };
+const COPY = { claimConfirm, winner, drops, dropCard };
 
 /** Your next chance shows at most this many tiles (4 across from 1200 px, 3 below: plan D5). */
 const NEXT = 4;
@@ -222,15 +221,17 @@ function Won({
   );
 }
 
-/** What happens now: the phone's approved claim steps (plan D1; the delivery lines are the owner's open question). */
+/**
+ * What happens now: the phone's approved first claim step, then the board's call and delivery lines (plan D1: the
+ * owner's "Yes, use it" to F99's delivery wording, 10 Dec 2026).
+ */
 function ClaimSteps() {
   const states = useT("resultStates");
   const confirm = useT("claimConfirm");
-  const callBack = useT("claimCallBack");
   const steps: [string, string | null][] = [
     [confirm("heading"), null],
-    [callBack("s1"), callBack("s2")],
-    [callBack("s3"), null],
+    [states("desk.callT"), states("desk.callB")],
+    [states("desk.deliveryT"), states("desk.deliveryB")],
   ];
   return (
     <>
