@@ -26,13 +26,7 @@ import type { Session } from "../../../lib/session";
 import { useSettledSession } from "../../../lib/use-settled-session";
 import { WRAP } from "../../../shell/desktop/skeleton-shapes";
 import { useDevicePrefs } from "../../../state/device-prefs";
-import {
-  Days,
-  EmptyLedger,
-  NoResults,
-  SearchBox,
-  ShowMore,
-} from "../../transactions/ledger-parts";
+import { Days, EmptyLedger, NoResults, SearchBox, ShowMore } from "../../transactions/ledger-parts";
 import { groupOf, useLedger, viewHref } from "../../transactions/use-ledger";
 import { useBalanceText } from "../balance-text";
 import { useDemoLow } from "../use-demo-low";
@@ -81,12 +75,12 @@ export function DesktopWallet({
     );
   }
   return (
-    <div data-desktop-wallet="" className={WALLET_BOX.page}>
+    <main data-desktop-wallet="" className={WALLET_BOX.page}>
       <div className={WRAP}>
         <h1 className={WALLET_BOX.title}>{t("title")}</h1>
         {content}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -198,9 +192,7 @@ function Panel({
         <FilterChips
           options={chips}
           value={group ?? "ALL"}
-          onChange={(value) =>
-            router.replace(viewHref(base, groupOf(value), q), { scroll: false })
-          }
+          onChange={(value) => router.replace(viewHref(base, groupOf(value), q), { scroll: false })}
           label={t("filter")}
         />
       </div>

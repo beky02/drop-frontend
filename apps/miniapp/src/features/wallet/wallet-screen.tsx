@@ -113,7 +113,7 @@ function WalletPhone({
     );
   }
   return (
-    <div className={`flex min-h-dvh flex-col bg-paper ${hidden ? "lg:hidden" : ""}`}>
+    <div className={`flex flex-col bg-paper ${hidden ? "lg:hidden" : ""}`}>
       <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-col gap-s-5 px-page-x pt-s-2 pb-s-10">{body}</main>
     </div>

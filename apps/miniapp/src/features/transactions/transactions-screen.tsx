@@ -75,7 +75,7 @@ function FromUrl({ api = appApi, session = appSession }: TransactionsDeps) {
 function Frame({ hidden = false, children }: { hidden?: boolean; children: ReactNode }) {
   const t = useT("transactions");
   return (
-    <div className={`flex min-h-dvh flex-col bg-paper ${hidden ? "lg:hidden" : ""}`}>
+    <div className={`flex flex-col bg-paper ${hidden ? "lg:hidden" : ""}`}>
       <BackBar title={t("title")} backTo="/me/wallet/" Link={BackLink} />
       <main className="flex flex-col gap-s-5 px-page-x pt-s-2 pb-s-10">{children}</main>
     </div>
@@ -137,9 +137,7 @@ function TransactionsScreen({
       <FilterChips
         options={chips}
         value={group ?? "ALL"}
-        onChange={(value) =>
-          router.replace(viewHref(BASE, groupOf(value), q), { scroll: false })
-        }
+        onChange={(value) => router.replace(viewHref(BASE, groupOf(value), q), { scroll: false })}
         label={t("filter")}
         className="-mx-page-x px-page-x"
       />

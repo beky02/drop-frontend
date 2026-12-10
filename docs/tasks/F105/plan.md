@@ -33,6 +33,9 @@ read: `/wallet`, `/wallet/ledger` (`group`, `q`), `/config`, and the drop lists 
 - **D8 one desktop page on both routes.** Chips and search live in the URL of the route it's on (`usePathname`, replaced,
   never pushed, no scroll). `/me/transactions` focuses the search box once on desktop; the phone never autofocuses.
 - **D9 titles:** the phone truncates the title and the sub line with "…" (the board); desktop wraps (full names).
+  *Revised while implementing:* checkScreen fails any cut-off text, ellipsis included (06-acceptance §8, F39), so a phone
+  title clamps at two lines instead of one with "…", and the sub line (time · reference) wraps where it must. A deviation in
+  report.md.
 - **D10 empty states** have no frame: a local card in My drops' empty pattern (mint circle, receipt icon) with the
   approved `transactions.emptyTitle` and `emptyBodyDemo`/`emptyBody`, no CTA (no new copy). Used by Recent and by the
   empty ledger (phone and desktop).
@@ -51,6 +54,10 @@ read: `/wallet`, `/wallet/ledger` (`group`, `q`), `/config`, and the drop lists 
 - **D16 files outside `owns`:** `apps/miniapp/src/lib/page-messages.ts` (D15, one line); `e2e/desktop-off-phone.spec.ts`
   (its coverage test fails until each `DESKTOP_PAGES` entry is opened: two visits); `shell/desktop-pages.test.ts` (the
   list's exact-equality test). Lane A edits the same three; on a conflict keep both sides.
+- **D17 the phone's bottom bar (added while implementing):** both row-11 boards draw the BottomNav with Me current under
+  Wallet and Transactions (the page keeps its own BackBar). Done the F103 way: `"/me/wallet"` and `"/me/transactions"`
+  join `NAV_ONLY` in `apps/miniapp/src/shell/app-shell.tsx` (+ its test; outside owns). F104 adds `"/me/drops"` to the
+  same object (its status note invites this): on a conflict keep every line.
 - **Backlog rows taken:** F34b's chip end padding in Amharic at 360 px (the chips are restyled; checked in the screens);
   F98's error/offline at desktop width (this page); F10 D3's refund ledger label (ticks once the refund row matches).
 
@@ -104,8 +111,15 @@ read: `/wallet`, `/wallet/ledger` (`group`, `q`), `/config`, and the drop lists 
 - `…/wallet/desktop/{desktop-wallet,desktop-wallet-lazy,wallet-skeleton}.tsx`, `desktop.module.css`,
   `skeleton.module.css`, `desktop-wallet.test.tsx`: the desktop page.
 - `packages/i18n/src/messages/transactions/{en,am}.json`: D15.
+- `packages/i18n/src/messages/wallet/{en,am}.json`: `wallet.topup` and `wallet.verification` removed (only the old
+  own-number row read them, D2; the i18n check fails a key no code reads; the top-up sheet has its own copy).
+- `…/wallet/wallet-icons.tsx`: the eye and the History list icon (the feature's own: kit icons land on every route).
+- `…/transactions/ledger-parts.tsx` + `ledger-parts.module.css`: the search, day groups, empty, no results and Show more
+  both layouts draw.
 - `apps/miniapp/src/shell/desktop-pages.ts` (+ `.test.ts`): two entries.
 - `apps/miniapp/src/lib/page-messages.ts`: `wallet` on `/me/transactions` (outside owns, D16).
+- `apps/miniapp/src/shell/app-shell.tsx` (+ `app-shell.test.tsx`): Wallet and Transactions in `NAV_ONLY` (outside owns,
+  D17).
 - `e2e/wallet.spec.ts`: the new states; `e2e/desktop-wallet.spec.ts` (new); `e2e/desktop-off-phone.spec.ts` (outside
   owns, D16).
 
@@ -115,9 +129,9 @@ read: `/wallet`, `/wallet/ledger` (`group`, `q`), `/config`, and the drop lists 
 | 1 | e2e/wallet.spec.ts `wallet-*`, `transactions-*` (checkScreen, en/am, 360) | phone boards in phase 1 |
 | 1 | e2e/desktop-wallet.spec.ts `desk-wallet-{1440,1280,1024}-*` | desktop board, three widths |
 | 2 | transactions.test.tsx "a chip sets ?group=…", "the search reaches the URL…", "text the contract can't take…", "a server 422…" | `group`/`q` sent, cursor rules, no request for bad text |
-| 2 | transactions.test.tsx "a ?q= deep link fills the search"; desktop-wallet.test.tsx "chips and search stay on /me/wallet/"; e2e `transactions-deeplink-*` | deep links (unit + e2e) |
-| 3 | ledger-groups.test.ts "days split in Addis time"; transactions.test.tsx "pinned clock: Today, Yesterday, then the weekday" | Addis day groups |
-| 4 | ledger-groups.test.ts "bids of one drop in the same minute fold…", "a minute apart stay single rows"; transactions.test.tsx signs/zero/fold totals | signs, totals, fold |
+| 2 | transactions.test.tsx "My drops' cancelled card links ?q=DR-…"; desktop-wallet.test.tsx "a chip stays on the route's own URL", "the search reaches the route's URL…"; e2e `transactions-code-*`, desktop "a chip and the search replace the route's own URL" | deep links (unit + e2e) |
+| 3 | transactions.test.tsx "Today is Addis's day, not the phone's", "days read Today and Yesterday…", "in am, a day past Yesterday reads the Ethiopian month" | Addis day groups |
+| 4 | ledger-groups.test.ts "the board's story", "the same minute is the clock's"; transactions.test.tsx "…bids of one drop in one minute fold…", zero/credit tests; wallet.test.tsx "Recent: the newest 3 rows…" | signs, totals, fold |
 | 5 | wallet.test.tsx / transactions.test.tsx / desktop-wallet.test.tsx "phase 1: no top-up card, + Top up, Top-ups chip, footer, telebirr wording"; "no limit line with saferPlay off" | phase 1 flags |
 | 6 | `pnpm size` | every route < 300 kB |
 | 7 | the gate (report) | green |

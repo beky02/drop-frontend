@@ -75,10 +75,10 @@ export function WalletColumnsSkeleton() {
 export function WalletSkeleton() {
   return (
     <div data-desktop-skeleton="wallet" aria-busy="true" className={styles.page}>
-      <div className={WRAP}>
+      <main className={WRAP}>
         <span aria-hidden="true" className={`${SHAPE} ${styles.titleShape}`} />
         <WalletColumnsSkeleton />
-      </div>
+      </main>
     </div>
   );
 }

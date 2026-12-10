@@ -20,11 +20,21 @@
   letter-spacing: -0.8px;
   color: var(--c-text);
 }
-/* 4 + 40 + 4: the title's 48 px line. */
+/* Amharic at line-height 1.5 (rule 8), as Winners' title. */
+.title:lang(am) {
+  height: 60px;
+  line-height: 60px;
+  letter-spacing: 0;
+}
+
+/* 4 + 40 + 4: the title's 48 px line (10 + 40 + 10: its 60 px one in Amharic). */
 .titleShape {
   width: 180px;
   height: 40px;
   margin: 4px 0;
+}
+.titleShape:lang(am) {
+  margin: 10px 0;
 }
 
 /* The two columns, 32 px apart, 24 px under the title. */

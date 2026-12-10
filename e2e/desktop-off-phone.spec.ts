@@ -75,6 +75,8 @@ const DESKTOP_VISITS = [
   { path: "/how-it-works/", guest: false, mark: "data-desktop-info" },
   { path: "/fairness/", guest: false, mark: "data-desktop-info" },
   { path: "/help/", guest: false, mark: "data-desktop-info" },
+  { path: "/me/wallet/", guest: false, mark: "data-desktop-wallet" },
+  { path: "/me/transactions/", guest: false, mark: "data-desktop-wallet" },
 ] as const;
 
 /** The pages a phone opens here: every desktop page, and Me (no desktop layout: the shell's first load alone). */

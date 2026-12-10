@@ -2,17 +2,21 @@ import { expect, type Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import { createSample } from "../packages/api/src/mocks/areas/sample";
 import { cancelledDropLedger } from "../packages/api/src/mocks/areas/wallet/fixtures";
+import { dropCode } from "../packages/api/src/mocks/areas/drops/fixtures";
+import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { checkScreen } from "./check-screen";
 import { addisNoon } from "./clock";
 import { screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// H1 Wallet and H2 Transactions (F34a AC 4): every state in en and am at 360×800, each ending in checkScreen(), in a
-// mock build. The mock is set while every request is held, then released. The sample's ledger (ETB 85) gets a cancelled
-// drop's story added (it nets to zero) where a refund is drawn: Selam_42 didn't play the sample's cancelled drop.
+// H1 Wallet and H2 Transactions (F34a AC 4; restyled to the owner's row-11 boards by F105, AC 1–5): every state in en
+// and am at 360×800, each ending in checkScreen(), in a mock build. The mock is set while every request is held, then
+// released. The sample's ledger (ETB 85) gets a cancelled drop's story added (it nets to zero) where a refund is drawn:
+// Selam_42 didn't play the sample's cancelled drop. A fold of bids needs them in one minute (F105 plan D1): the live
+// drop's bids #1 and #2 are put in one minute where one is drawn. The desktop Wallet page: e2e/desktop-wallet.spec.ts.
 
-const WALLET = ["demo", "hidden", "demolow", "loading", "error", "offline"] as const;
+const WALLET = ["demo", "hidden", "demolow", "empty", "loading", "error", "offline"] as const;
 const HISTORY = [
   "all",
   "open",
@@ -20,6 +24,7 @@ const HISTORY = [
   "bid",
   "refund",
   "search",
+  "code",
   "none",
   "empty",
   "offline",
@@ -71,6 +76,13 @@ async function reachWallet(page: Page, locale: Locale, state: WalletState) {
       const topup = db.ledger.find((row) => row.type === "TOPUP_CREDIT");
       if (topup) Object.assign(topup, { type: "TEST_CREDIT", labelOf: { kind: "demo" } });
     });
+  // No history yet (F105 plan D10): Recent's empty card, over the sign-up's demo money left whole.
+  if (state === "empty")
+    await page.evaluate(() => {
+      window.__dropMocks!.db.ledger.length = 0;
+    });
+  // Recent's third row is the board's fold "Bids #1–2" (two bids in one minute).
+  if (state === "demo") await page.evaluate(bidsInOneMinute, FIXTURE_IDS.galaxy);
   await held.release();
   if (state === "offline") {
     await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible();
@@ -81,11 +93,38 @@ async function reachWallet(page: Page, locale: Locale, state: WalletState) {
     return;
   }
   await expect(page.getByRole("heading", { name: copy.wallet.recent })).toBeVisible();
+  if (state === "empty") {
+    await expect(page.getByRole("heading", { name: copy.transactions.emptyTitle })).toBeVisible();
+    return;
+  }
+  // Recent's rows (the BottomNav's tabs are list items too).
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(3);
+  if (state === "demo")
+    await expect(
+      page.getByRole("main").getByRole("button", { expanded: false }).filter({ hasText: "#1–2" }),
+    ).toBeVisible();
   if (state === "demolow") await expect(page.getByText(copy.wallet.demoLow)).toBeVisible();
   await expect(page.getByRole("button", { name: copy.wallet.hide })).toHaveAttribute(
     "aria-pressed",
     state === "hidden" ? "true" : "false",
   );
+}
+
+/** Puts the live drop's bids #1 and #2 in one clock minute: one fold (F105 plan D1). Runs in the page. */
+function bidsInOneMinute(dropId: string) {
+  const db = window.__dropMocks!.db;
+  const bid = (n: number) =>
+    db.ledger.find(
+      (row) =>
+        row.type === "BID_DEBIT" &&
+        row.dropId === dropId &&
+        row.labelOf.kind === "bid" &&
+        row.labelOf.n === n,
+    )!;
+  // Both inside bid #1's clock minute, 30 s apart, whatever second the fixture's clock is at.
+  const minute = Math.floor(Date.parse(bid(1).createdAt) / 60_000) * 60_000;
+  bid(1).createdAt = new Date(minute + 5_000).toISOString();
+  bid(2).createdAt = new Date(minute + 35_000).toISOString();
 }
 
 /** Noon today in Addis: the hour H2's folds are shown at (shared with back.spec.ts since F96). */
@@ -107,9 +146,12 @@ async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
           ? "?group=REFUND"
           : state === "search"
             ? "?q=DRP"
-            : state === "none"
-              ? "?q=ZZZ"
-              : "";
+            : // My drops' cancelled card links its drop's code (F105 AC 2): the live drop's here.
+              state === "code"
+              ? `?q=${dropCode(FIXTURE_IDS.galaxy)}`
+              : state === "none"
+                ? "?q=ZZZ"
+                : "";
   const held = await holdRequests(page, "");
   await page.goto(`/me/transactions/${query}`);
   await held.held();
@@ -130,6 +172,7 @@ async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
     },
     { rows, empty: state === "empty" },
   );
+  if (state !== "empty") await page.evaluate(bidsInOneMinute, FIXTURE_IDS.galaxy);
   await held.release();
   if (state === "offline") {
     await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible();
@@ -143,12 +186,16 @@ async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
     await expect(page.getByRole("heading", { name: copy.transactions.noResults })).toBeVisible();
     return;
   }
-  await expect(page.getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("main").getByRole("listitem").first()).toBeVisible();
   if (state === "open") {
-    const fold = page.getByRole("button", { expanded: false }).filter({ hasText: "#1–4" }).first();
+    const fold = page.getByRole("button", { expanded: false }).filter({ hasText: "#1–2" }).first();
     await fold.click();
     await expect(page.getByRole("button", { expanded: true }).first()).toBeVisible();
   }
+  if (state === "code")
+    await expect(page.getByRole("searchbox", { name: copy.transactions.search })).toHaveValue(
+      dropCode(FIXTURE_IDS.galaxy),
+    );
 }
 
 for (const locale of LOCALES) {

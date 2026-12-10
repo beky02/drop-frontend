@@ -67,14 +67,20 @@ async function open(prepare: (mock: Mock) => void = () => {}, { signedOut = fals
 
 const balance = () => screen.getByText(/^ETB (85|•••)$/);
 
-/** The live drop's bids #1 and #2 moved into one minute (20 s apart), as the board's "Bids #1–2" at 7:53. */
+/** The live drop's bids #1 and #2 moved into one minute (30 s apart), as the board's "Bids #1–2" at 7:53. */
 function bidsInOneMinute(mock: Mock) {
   const bid = (n: number) =>
     mock.db.ledger.find(
-      (row) => row.type === "BID_DEBIT" && row.labelOf.kind === "bid" && row.labelOf.n === n &&
+      (row) =>
+        row.type === "BID_DEBIT" &&
+        row.labelOf.kind === "bid" &&
+        row.labelOf.n === n &&
         row.dropId === mock.db.ledger[0]!.dropId,
     )!;
-  bid(2).createdAt = new Date(Date.parse(bid(1).createdAt) + 20_000).toISOString();
+  // Both inside bid #1's clock minute, 30 s apart, whatever second the fixture's clock is at.
+  const minute = Math.floor(Date.parse(bid(1).createdAt) / 60_000) * 60_000;
+  bid(1).createdAt = new Date(minute + 5_000).toISOString();
+  bid(2).createdAt = new Date(minute + 35_000).toISOString();
 }
 
 describe("H1 Wallet (F34a AC 1)", () => {
@@ -227,8 +233,12 @@ describe("H1 Wallet (F34a AC 1)", () => {
     });
     await run(500);
     const recent = screen.getByRole("heading", { name: "Recent" }).closest("section")!;
-    expect(within(recent).getByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
-    expect(within(recent).getByText("Entry fees, bids and refunds will show up here.")).toBeInTheDocument();
+    expect(
+      within(recent).getByRole("heading", { name: "No transactions yet" }),
+    ).toBeInTheDocument();
+    expect(
+      within(recent).getByText("Entry fees, bids and refunds will show up here."),
+    ).toBeInTheDocument();
     expect(within(recent).queryByRole("link", { name: "See all ›" })).toBeNull();
     expect(within(recent).queryAllByRole("listitem")).toHaveLength(0);
   });

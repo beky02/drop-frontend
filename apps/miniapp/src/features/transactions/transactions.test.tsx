@@ -70,7 +70,7 @@ async function open(query = "", prepare: (mock: Mock) => void = () => {}, locale
 
 const ledgerReads = (mock: Mock) => mock.log.filter((entry) => entry.op === "GET /wallet/ledger");
 
-/** The live drop's bids #1 and #2 moved into one minute (20 s apart), as the board's "Bids #1–2" at 7:53. */
+/** The live drop's bids #1 and #2 moved into one minute (30 s apart), as the board's "Bids #1–2" at 7:53. */
 function bidsInOneMinute(mock: Mock) {
   const live = mock.db.ledger[0]!.dropId;
   const bid = (n: number) =>
@@ -81,7 +81,10 @@ function bidsInOneMinute(mock: Mock) {
         row.labelOf.kind === "bid" &&
         row.labelOf.n === n,
     )!;
-  bid(2).createdAt = new Date(Date.parse(bid(1).createdAt) + 20_000).toISOString();
+  // Both inside bid #1's clock minute, 30 s apart, whatever second the fixture's clock is at.
+  const minute = Math.floor(Date.parse(bid(1).createdAt) / 60_000) * 60_000;
+  bid(1).createdAt = new Date(minute + 5_000).toISOString();
+  bid(2).createdAt = new Date(minute + 35_000).toISOString();
 }
 const chip = (name: string) => screen.getByRole("button", { name });
 
@@ -259,10 +262,9 @@ describe("H2 rows (F34a AC 2, 3)", () => {
     fireEvent.click(fold);
     expect(fold).toHaveAttribute("aria-expanded", "true");
     const opened = document.getElementById(fold.getAttribute("aria-controls")!)!;
-    expect(Array.from(opened.children).map((row) => row.querySelector("span > span")?.textContent)).toEqual([
-      "Bid #2 · Galaxy A17",
-      "Bid #1 · Galaxy A17",
-    ]);
+    expect(
+      Array.from(opened.children).map((row) => row.querySelector("span > span")?.textContent),
+    ).toEqual(["Bid #2 · Galaxy A17", "Bid #1 · Galaxy A17"]);
   });
 
   it("Today is Addis's day, not the phone's: at 00:30 in Addis, 22:00 the evening before is Yesterday (F105 AC 3)", async () => {

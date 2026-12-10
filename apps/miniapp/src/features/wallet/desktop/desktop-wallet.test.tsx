@@ -124,8 +124,12 @@ describe("Wallet on desktop (F105)", () => {
     expect(
       screen.getByText("Demo money is for trying DROP. It isn't real money."),
     ).toBeInTheDocument();
-    expect(within(panel()).getByRole("heading", { level: 2, name: "Transactions" })).toBeInTheDocument();
-    expect(within(panel()).getByRole("searchbox", { name: "Search by reference" })).toBeInTheDocument();
+    expect(
+      within(panel()).getByRole("heading", { level: 2, name: "Transactions" }),
+    ).toBeInTheDocument();
+    expect(
+      within(panel()).getByRole("searchbox", { name: "Search by reference" }),
+    ).toBeInTheDocument();
     const chips = within(screen.getByRole("group", { name: "Filter transactions" }));
     expect(chips.getAllByRole("button").map((chip) => chip.textContent)).toEqual([
       "All",
@@ -140,7 +144,7 @@ describe("Wallet on desktop (F105)", () => {
     // No phone page beside it: no History pill, no Recent, no Back.
     expect(screen.queryByRole("link", { name: /History/ })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Recent" })).toBeNull();
-    expect(screen.queryByRole("main")).toBeNull();
+    expect(screen.getByRole("main")).toBe(page());
   });
 
   it("narrower than 1024 px: the phone page, hidden from 1024 px by CSS; no desktop page", async () => {
@@ -172,7 +176,9 @@ describe("Wallet on desktop (F105)", () => {
     nav.params = new URLSearchParams();
     await openWallet();
     await rowsLanded();
-    expect(within(panel()).getByRole("searchbox", { name: "Search by reference" })).not.toHaveFocus();
+    expect(
+      within(panel()).getByRole("searchbox", { name: "Search by reference" }),
+    ).not.toHaveFocus();
   });
 
   it("a chip stays on the route's own URL (replaced): /me/wallet/?group=BID; the read carries it", async () => {
@@ -185,7 +191,10 @@ describe("Wallet on desktop (F105)", () => {
   it("with ?group= on /me/transactions the chip is on, the read carries it, a new chip keeps the route", async () => {
     await openTransactions("group=ENTRY");
     await rowsLanded();
-    expect(screen.getByRole("button", { name: "Entry fees" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Entry fees" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(ledgerReads().at(-1)!.query).toEqual({ group: "ENTRY" });
     fireEvent.click(screen.getByRole("button", { name: "Refunds" }));
     expect(nav.replace).toHaveBeenCalledWith("/me/transactions/?group=REFUND", { scroll: false });
@@ -211,7 +220,9 @@ describe("Wallet on desktop (F105)", () => {
     expect(screen.queryByRole("button", { name: "Top-ups" })).toBeNull();
     expect(screen.queryByRole("link", { name: /top up/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /top up/i })).toBeNull();
-    expect(screen.queryByText(/How much to top up|e\.g\. a phone drop|within 2 minutes|Chat with us/)).toBeNull();
+    expect(
+      screen.queryByText(/How much to top up|e\.g\. a phone drop|within 2 minutes|Chat with us/),
+    ).toBeNull();
     // The rows' own "Top-up · telebirr" labels are history; nothing else names telebirr.
     const words = (page()!.textContent ?? "").replaceAll("Top-up · telebirr", "");
     expect(words).not.toMatch(/telebirr/i);
@@ -279,8 +290,12 @@ describe("Wallet on desktop (F105)", () => {
     mock.db.ledger.length = 0;
     await openWallet();
     await waitFor(() => expect(document.querySelector("[data-wallet-panel]")).not.toBeNull());
-    expect(await within(panel()).findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
-    expect(within(panel()).getByText("Entry fees, bids and refunds will show up here.")).toBeInTheDocument();
+    expect(
+      await within(panel()).findByRole("heading", { name: "No transactions yet" }),
+    ).toBeInTheDocument();
+    expect(
+      within(panel()).getByText("Entry fees, bids and refunds will show up here."),
+    ).toBeInTheDocument();
     expect(panel()).toHaveTextContent("Cancelled drops are refunded here, every birr.");
   });
 
@@ -288,7 +303,9 @@ describe("Wallet on desktop (F105)", () => {
     nav.params = new URLSearchParams("group=REFUND");
     await openWallet();
     await waitFor(() => expect(document.querySelector("[data-wallet-panel]")).not.toBeNull());
-    expect(await within(panel()).findByRole("heading", { name: "No transactions match." })).toBeInTheDocument();
+    expect(
+      await within(panel()).findByRole("heading", { name: "No transactions match." }),
+    ).toBeInTheDocument();
     expect(within(panel()).queryByText("No transactions yet")).toBeNull();
   });
 
