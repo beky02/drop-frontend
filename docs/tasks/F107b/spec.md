@@ -2,8 +2,8 @@
 id: F107b
 title: "The desktop You're in pop-up (split from F107, 10 Dec 2026): F95's DeskJoinDone and the kit's DeskJoinDoneKit boards"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
-lane: B
-depends_on: [F107]
+lane: A # next after F108 (the owner saw the phone page after a join on staging)
+depends_on: [F107, F108]
 frames: ["Desktop · Join · you're in", "Desktop · Join · you're in (kit)"]
 touches_money: true # the entry paid and the balance after, from the join answer (or a fresh read after a replay)
 touches_live: false
@@ -14,6 +14,8 @@ owns:
   - docs/tasks/F107b/**
   - apps/miniapp/src/features/join/**
   - apps/miniapp/src/features/drop/drop-detail.tsx # goOn: where a desktop join lands
+  - "apps/miniapp/src/features/wait/desktop/** and features/wait/components/start-boxes.tsx: the countdown before the first pong (Answered 5)"
+  - "apps/miniapp/src/shell/desktop-pages.ts: `/drop/joined` only, if Answered 4 needs it"
   - "packages/i18n/src/messages/join/**: new strings from the boards"
   - e2e/desktop-join*.spec.ts
 ---
@@ -37,15 +39,22 @@ At 1024 px and wider a successful join shows the boards' "You're in!" step in th
 the title, "<name> · <when>", today's reminder line, the chip "Paid ETB X · balance ETB Y" (the join answer's numbers),
 the primary button and "Back to drops". Below 1024 px nothing changes (the sheet, then `/drop/joined`).
 
-## Open questions for the PM / owner (answer before the plan)
-1. **The kit board's button** is "See my drops" (to My drops); F95's single-product board's is "Go to the waiting room".
-   Is the difference about kits, or about a drop that starts days away? Or one button for every drop?
-2. **The reminder line**: the boards promise "We'll remind you 10 minutes before it starts." Today's page promises an
-   SMS only while drop alerts are on (and only for a join more than 15 minutes before the start). Keep today's lines
-   (F107's spec said so)?
-3. **Live joins** land in the room with the toast today: unchanged?
-4. `/drop/joined` on desktop (a reload, a direct link): keep the phone page in the column, or draw the pop-up over an
-   empty desktop page?
+## Answered (the PM, 10 Dec 2026, after the owner saw the phone page on staging after a join)
+The owner, on staging at 1440 px: "still after sucessful join the i can see the mobile version". So this task goes next
+in lane A, after F108.
+1. **One button for every drop:** primary **Go to the waiting room** (today's phone page and F95's board), secondary
+   **Back to drops**. The kit board's "See my drops" is the designer's variant, not a rule.
+2. **The reminder line:** keep today's lines (an SMS only while drop alerts are on, and only for a join more than
+   15 minutes before the start). No new "10 minutes before" promise.
+3. **Live joins:** unchanged (into the room with the toast).
+4. **`/drop/joined` at 1024 px and wider** (a reload, a direct link): never the phone page. Open the drop page
+   (`/drop?code=…`) in its joined state with the "You're in!" pop-up over it. With no join answer after a reload, the chip
+   shows the paid entry and a fresh balance read (today's replay rule), never a guessed number.
+5. **Also in this task: the waiting room's countdown before the first pong.** On staging the desktop waiting room drew a
+   giant "–:––" and "Checking your balance…" until the socket's first pong arrived, which looks broken. While the
+   offset is unknown, the desktop clock box (and the phone's start boxes, if they do the same) shows a quiet
+   "Connecting…" state in the board's clock box instead of the huge dashes. Still never device time (rule 4). Owns
+   `apps/miniapp/src/features/wait/desktop/**` and `features/wait/components/start-boxes.tsx` for this.
 
 ## Acceptance criteria (draft)
 1. Both boards matched at 1440, 1280 and 1024 px, en and am; `checkScreen()` passes.
