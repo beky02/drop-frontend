@@ -1,0 +1,91 @@
+/*
+ * The desktop waiting room's boxes and its loading shapes (F107; the owner's board "Desktop · Waiting room · 4 min to
+ * go", 1440 px; F98's pattern). In the first load of /drop/wait (the exported HTML draws the shapes from 1024 px before
+ * any JS runs); the desktop chunk lays its page out in the same boxes, so nothing moves between the moments. Sizes are
+ * the board's: the stage column and a 420 px aside (360 px under 1280, so the stage keeps its room at 1024).
+ */
+
+/* The page under the top bar: the board's 32 px above the cards. */
+.page {
+  padding: 32px 0 8px;
+}
+
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+.main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+}
+.aside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 16px;
+  width: 360px;
+}
+@media (width >= 80rem) {
+  .aside {
+    width: 420px;
+  }
+}
+
+/* ——— Shapes ——— */
+
+.stageCard {
+  padding: 16px;
+}
+.stage {
+  height: 380px;
+  border-radius: 20px;
+}
+.info {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 12px 12px;
+}
+.lines {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+}
+.lineL {
+  width: 60%;
+  height: 20px;
+}
+.lineM {
+  width: 45%;
+  height: 14px;
+}
+.lineS {
+  width: 30%;
+  height: 14px;
+}
+.price {
+  flex: none;
+  width: 140px;
+  height: 26px;
+}
+.keep {
+  height: 50px;
+  margin: 8px 12px 6px;
+  border-radius: 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+}
+.button {
+  height: 52px;
+  border-radius: 16px;
+}

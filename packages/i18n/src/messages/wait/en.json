@@ -4,5 +4,22 @@
   "days": "{days, plural, one {# day} other {# days}}",
   "readyChecking": "Checking your balance…",
   "readyError": "We couldn't check your balance.",
-  "topup": "Top up with telebirr"
+  "topup": "Top up with telebirr",
+  "desk": {
+    "soundOn": "Sound on",
+    "soundOff": "Sound off",
+    "players": "{people, plural, one {# player is in} other {# players are in}}",
+    "joinedHour": "{count, plural, other {# joined in the last hour}}",
+    "keep": "Keep this tab open. When it goes live, the bid button appears right here.",
+    "beforeT": "Before it starts",
+    "priceT": "What your bids cost",
+    "priceSub": "Your first bid is {firstBid}, then a little more each time. Never more than {maxSpend} for this drop.",
+    "clockT": "How the clock works",
+    "phaseFirst": "at the start, each bid puts the clock back to {time}",
+    "phaseSecond": "later, back to {time}",
+    "phaseThen": "then back to {time}",
+    "phaseLast": "at the end, back to {time}",
+    "practice": "Practice while you wait",
+    "leave": "Leave the waiting room"
+  }
 }

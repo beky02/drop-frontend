@@ -48,6 +48,11 @@ import { bidSpendSantim, resultView, type ResultView } from "./result-view";
 import { BackLink } from "../../lib/back";
 import { isFreeEntry } from "../join/entry-label";
 import { DropLookupError } from "../../components/drop-lookup-error";
+import { LazyBoundary } from "../../components/lazy-boundary";
+import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
+import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
+import { LazyDesktopResult } from "./desktop/desktop-result-lazy";
+import { ResultSkeleton } from "./desktop/result-skeleton";
 
 export interface ResultDeps {
   api?: ApiClient;
@@ -84,7 +89,7 @@ const inApp = (href: string | null): `/${string}` =>
 /** `/drop/result?code=`, an old `?id=` sent on to it (F41; static export: read with `useSearchParams` inside `<Suspense>`). */
 export function ResultRoute(deps: ResultDeps) {
   return (
-    <Suspense fallback={<ResultShell>{<ResultLoading />}</ResultShell>}>
+    <Suspense fallback={<ResultLoadingPage />}>
       <ResultFromUrl {...deps} />
     </Suspense>
   );
@@ -92,13 +97,7 @@ export function ResultRoute(deps: ResultDeps) {
 
 function ResultFromUrl({ api = appApi, session = appSession }: ResultDeps) {
   const drop = useDropId(api);
-  if (drop.kind === "resolving") {
-    return (
-      <ResultShell>
-        <ResultLoading />
-      </ResultShell>
-    );
-  }
+  if (drop.kind === "resolving") return <ResultLoadingPage />;
   if (drop.kind === "error") {
     return (
       <ResultShell>
@@ -114,21 +113,66 @@ function ResultShell({
   children,
   right,
   announce,
+  desktopHidden = false,
 }: {
   children: ReactNode;
   right?: ReactNode;
   /** The decided outcome's headline, read once it lands: the region is there from the loading state on (F08a). */
   announce?: string;
+  /** Hidden from 1024 px, where the desktop page (or its skeleton) shows (F107). */
+  desktopHidden?: boolean;
 }) {
   const t = useT("result");
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
+    <main
+      className={`mx-auto flex min-h-dvh max-w-md flex-col bg-paper ${desktopHidden ? "lg:hidden" : ""}`}
+    >
       <BackBar title={t("title")} backTo="/me/drops/" right={right} Link={BackLink} />
       <p data-outcome aria-live="polite" className="sr-only">
         {announce ?? ""}
       </p>
       <div className="flex flex-col gap-s-6 px-page-x pt-s-4 pb-s-9">{children}</div>
     </main>
+  );
+}
+
+/**
+ * The phone page from 360 px, hidden from 1024 px where the desktop page shows (F107); while `loading`, the desktop
+ * page's skeleton beside it (CSS, before the width is known: F98's rule, desktop-shaped from the first paint). After a
+ * desktop chunk failed, the phone page at every width. One component for the loading and the decided page, so the
+ * outcome's live region in the shell stays the same node when the outcome lands (F08a).
+ */
+function ResultPage({
+  children,
+  announce,
+  loading = false,
+}: {
+  children: ReactNode;
+  announce?: string;
+  loading?: boolean;
+}) {
+  const desktopLoading = useDesktopLoading();
+  const failed = useDesktopFailed();
+  return (
+    <>
+      <ResultShell announce={announce} desktopHidden={!failed}>
+        {children}
+      </ResultShell>
+      {loading && desktopLoading ? (
+        <div className="hidden lg:block">
+          <ResultSkeleton />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The loading state (the route's first paint, the code's lookup, the reads). */
+function ResultLoadingPage() {
+  return (
+    <ResultPage loading>
+      <ResultLoading />
+    </ResultPage>
   );
 }
 
@@ -163,6 +207,7 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
   const queryClient = useQueryClient();
   const t = useT("result");
   const states = useT("resultStates");
+  const desktop = useDesktopLayout();
   const dropOptions = dropQuery(api, dropId);
   const resultOptions = resultQuery(api, dropId, signedIn);
   /** When this screen first asked again, and its jitter (picked once, so the interval stays steady: review L5). */
@@ -198,10 +243,12 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
   const result = useQuery({ ...resultOptions, enabled: settled, refetchInterval: askAgainIn });
   const view =
     result.data !== undefined && drop.data ? resultView(result.data, drop.data.status) : null;
-  // The last beats (public): only the lost view tells them, and only with a winning bid (review Q4).
+  // The last beats (public): only the phone's lost view tells them, and only with a winning bid (review Q4). The desktop
+  // board doesn't show them, so it doesn't read them (F107 review Q1: no read at the shared end moment it won't use);
+  // after a failed desktop chunk `desktop` is false and the phone page reads them.
   const latest = useQuery({
     ...latestBidsQuery(api, dropId),
-    enabled: settled && view?.kind === "lost" && Boolean(result.data?.winningBid),
+    enabled: settled && !desktop && view?.kind === "lost" && Boolean(result.data?.winningBid),
   });
 
   const failed = result.isError ? result.error : drop.isError ? drop.error : null;
@@ -227,9 +274,9 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
       );
     }
     return (
-      <ResultShell>
+      <ResultPage loading>
         <ResultLoading />
-      </ResultShell>
+      </ResultPage>
     );
   }
   const announce =
@@ -242,17 +289,65 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
           : view.kind === "noWinner"
             ? states("noTitle")
             : undefined; // pending says so in its own status region
+  const outcome = (
+    <Outcome
+      view={view}
+      drop={drop.data}
+      result={result.data}
+      latest={latest.data?.items ?? null}
+      api={api}
+      session={session}
+    />
+  );
+  // From 1024 px the desktop boards (their own chunk; the phone page if it can't load), fed what this screen read: the
+  // reads, their polling and the decided view stay here (F107).
+  if (desktop) {
+    return (
+      <LazyBoundary
+        fallback={<ResultShell announce={announce}>{outcome}</ResultShell>}
+        holding={<ResultSkeleton />}
+        onFail={reportDesktopFailure}
+      >
+        <LazyDesktopResult
+          view={view}
+          drop={drop.data}
+          result={result.data}
+          api={api}
+          session={session}
+          announce={announce}
+          support={drop.data.code ? <ResultSupport code={drop.data.code} /> : null}
+          phoneBody={
+            view.kind === "won" || view.kind === "lost" ? null : (
+              <Outcome
+                view={view}
+                drop={drop.data}
+                result={result.data}
+                latest={null}
+                api={api}
+                session={session}
+                bare
+              />
+            )
+          }
+        />
+      </LazyBoundary>
+    );
+  }
+  return <ResultPage announce={announce}>{outcome}</ResultPage>;
+}
+
+/** The support row (the drop's code, Help naming it: I5, F34c), under the outcome; none without a code. */
+function ResultSupport({ code }: { code: string | null }) {
+  const router = useRouter();
+  const t = useT("result");
+  if (!code) return null;
   return (
-    <ResultShell announce={announce}>
-      <Outcome
-        view={view}
-        drop={drop.data}
-        result={result.data}
-        latest={latest.data?.items ?? null}
-        api={api}
-        session={session}
-      />
-    </ResultShell>
+    <SupportRow
+      code={code}
+      sub={t("problemSub", { code })}
+      helpHref={helpHref(code)}
+      navigate={(href) => router.push(href)}
+    />
   );
 }
 
@@ -263,24 +358,16 @@ function Outcome({
   latest,
   api,
   session,
+  bare = false,
 }: {
   view: ResultView;
   drop: Schemas["DropDetail"];
   result: Schemas["DropResult"] | null;
   latest: readonly Schemas["PublicBid"][] | null;
+  /** Without the support row: the desktop page draws it in its aside (F107 plan D15). */
+  bare?: boolean;
 } & Deps) {
-  const router = useRouter();
-  const t = useT("result");
-  const code = drop.code ?? null;
-  const support = code ? (
-    <SupportRow
-      code={code}
-      sub={t("problemSub", { code })}
-      // Help names the drop the report is about (I5, F34c).
-      helpHref={helpHref(code)}
-      navigate={(href) => router.push(href)}
-    />
-  ) : null;
+  const support = bare ? null : <ResultSupport code={drop.code ?? null} />;
   switch (view.kind) {
     case "pending":
       return <PendingBody view={view} />;

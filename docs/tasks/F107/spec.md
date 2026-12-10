@@ -1,7 +1,7 @@
 ---
 id: F107
 title: "The waiting room and the result on desktop (the owner, 10 Dec 2026): Desktop row 4, plus the kit's You're in pop-up"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B
 depends_on: [F105] # main f424f33c (pushed)
 frames: ["Desktop · Waiting room · 4 min to go", "Desktop · Result · you won", "Desktop · Result · didn't win", "Desktop · Join · you're in (kit)"]
@@ -102,3 +102,5 @@ matches the kit board. Below 1024 px nothing changes.
 - **Reviewers:** spec-verifier, quality-reviewer, design-match, money-reviewer and live-clock-reviewer.
 - **The Mac is short on memory:** Playwright `--workers=2`, turbo `--concurrency=2`. Lane A runs F106 at the same time.
 - Lane B. Merge yourself into local main when the task gate is green (never push).
+- **Split (10 Dec 2026, plan S1):** scope 3, the kit's You're in pop-up, is F107b (`docs/tasks/F107b/spec.md`, its boards
+  moved there): F95 built no done step inside the pop-up, so it needs its own task with the join's money rules.

@@ -57,12 +57,14 @@ const pathOf = (href: string) => (href === "/" ? href : href.replace(/\/+$/, "")
 
 /**
  * The section a page belongs to in the top bar (F95 plan D14: a drop's page is Drops'; F103: a Winner page Winners';
- * F106: the live room Drops').
+ * F106: the live room Drops'; F107 plan D14: the waiting room Drops', a result My drops').
  */
 const SECTION_OF: Readonly<Record<string, string>> = {
   "/drop": "/drops",
   "/winner": "/winners",
   "/drop/live": "/drops",
+  "/drop/wait": "/drops",
+  "/drop/result": "/me/drops",
 };
 
 /**
