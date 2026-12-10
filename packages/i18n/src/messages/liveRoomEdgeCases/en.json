@@ -1,1 +1,19 @@
-{}
+{
+  "leadOther": "{handle} is leading",
+  "bidding": "{count, number} bidding · {bids, plural, one {# bid} other {# bids}} so far",
+  "logT": "Bid log",
+  "logSub": "Every bid, live. Public after the drop.",
+  "outT": "You were outbid by {handle}",
+  "outB": "Bid back before the clock runs out.",
+  "finT": "Final phase · you're leading",
+  "finB": "{seconds, plural, one {# second left.} other {# seconds left.}} Any new bid puts the clock back to {time}.",
+  "nth": "Your {n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} bid of {maxBids}",
+  "leadNext": "Next bid: {fee}, only if someone bids",
+  "spentL": "Spent",
+  "of": "of {max}",
+  "leftL": "Bids left",
+  "leftOf": "/ {maxBids}",
+  "ladderL": "Your bids",
+  "charge": "Each bid is charged right away and can't be undone.",
+  "leave": "Leave the live room"
+}

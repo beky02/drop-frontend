@@ -1,0 +1,523 @@
+/*
+ * The live room on desktop (F106: the owner's boards "Desktop · Live room · outbid / you're leading / final phase",
+ * 1440 px, from 1024 px). Loaded with the desktop chunk only, so the stylesheet every route loads gets none of it (the
+ * 300 kB gate); the boxes are skeleton.module.css's (in the first load). Colours, radii and shadows are the tokens;
+ * sizes the board's. Amharic lines at line-height 1.5 or more (rule 8), and no Amharic under 13 px.
+ */
+
+/* ——— The room's notices (Reconnecting…, paused, ended, the phase banner) above the columns ——— */
+
+.notices > div:not(:empty) {
+  margin-bottom: 16px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+/* While the clock isn't live: the columns greyed (the phone's `grayscale`). */
+.off {
+  filter: grayscale(1);
+}
+
+/* ——— The stage: white at the clock fading to the stage grey; pink in the final phase (FINAL and LAST only) ——— */
+
+.hot {
+  background: radial-gradient(circle at 60% 40%, var(--c-white) 0%, var(--c-stage) 75%);
+}
+.final {
+  background: radial-gradient(circle at 60% 40%, var(--c-white) 0%, var(--c-red-tint) 75%);
+}
+.live {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 1;
+}
+.stageInner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 38% minmax(0, 1fr);
+  align-items: center;
+}
+.photo {
+  display: flex;
+  box-sizing: border-box;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 12px 24px 28px;
+}
+.photo img {
+  max-width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+.clockCol {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px 0 8px;
+  text-align: center;
+}
+.clockLabel {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text-3);
+}
+.clockLabel:lang(am) {
+  line-height: 23px;
+}
+.digits {
+  margin: 0;
+  font-size: 104px;
+  line-height: 110px;
+  font-weight: 800;
+  letter-spacing: -3px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+@media (width >= 80rem) {
+  .digits {
+    font-size: 136px;
+    line-height: 140px;
+    letter-spacing: -4px;
+  }
+}
+.digitsFinal {
+  color: var(--c-red);
+}
+.digits[data-stale] {
+  opacity: 0.6;
+}
+.phase {
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  border-radius: 17px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  background: var(--c-white);
+  color: var(--c-text-2);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+.phase:lang(am) {
+  line-height: 21px;
+}
+.phaseFinal {
+  background: var(--c-red-tint);
+  color: var(--c-red-text);
+  box-shadow: none;
+}
+/* The kind isn't known (a neutral phase): the reset clause alone, its first letter capital (a style: no new copy). */
+.phase:not([data-phase])::first-letter {
+  text-transform: uppercase;
+}
+.leader {
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  padding: 4px 18px 4px 6px;
+  border-radius: 24px;
+  background: var(--c-white);
+  box-shadow: 0 4px 14px rgba(27, 26, 58, 0.1);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.leader:lang(am) {
+  line-height: 26px;
+}
+.leaderYou {
+  box-shadow:
+    inset 0 0 0 2px var(--c-mint),
+    0 4px 14px rgba(27, 26, 58, 0.1);
+}
+
+/* ——— The product line under the stage ——— */
+
+.productLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 16px 8px 4px;
+}
+.productText {
+  min-width: 0;
+}
+.name {
+  display: block;
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.name:lang(am) {
+  line-height: 33px;
+}
+.worth {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-3);
+}
+.bidding {
+  flex: none;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.worth:lang(am),
+.bidding:lang(am) {
+  line-height: 21px;
+}
+
+/* ——— The bid log card ——— */
+
+.logHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.logT {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.logT:lang(am) {
+  line-height: 27px;
+}
+.logSub {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.logSub:lang(am) {
+  line-height: 20px;
+}
+/* Six rows, newest first, row-wise across two columns where both fit (plan D2): one column below that. */
+.logRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: 32px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.logRow {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+.logRow:lang(am) {
+  line-height: 21px;
+}
+.logName {
+  min-width: 0;
+  flex: 1;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* The user's own rows: the handle and "(you)" in the link green (the board's mint text). */
+.logMe {
+  color: var(--c-link);
+}
+.logYou {
+  white-space: nowrap;
+}
+.logSeq {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.logAgo {
+  flex: none;
+  min-width: 36px;
+  text-align: right;
+  color: var(--c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ——— The action column ——— */
+
+.banner {
+  padding: 16px 18px;
+  border-radius: 18px;
+}
+.bannerT {
+  display: block;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.bannerT:lang(am) {
+  line-height: 27px;
+}
+.bannerB {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.bannerB:lang(am) {
+  line-height: 21px;
+}
+.red {
+  background: var(--c-red-tint);
+  color: var(--c-red-text);
+}
+.green {
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+}
+.amber {
+  background: var(--c-amber-tint);
+  color: var(--c-amber-text);
+}
+.info {
+  background: var(--c-indigo-tint);
+  color: var(--c-text);
+}
+.plain {
+  background: var(--c-paper);
+  color: var(--c-text-2);
+}
+/* The button and what follows sit 18 px under the banner (or at the top when there is none). */
+.banner + .bid,
+.banner + .failed {
+  margin-top: 18px;
+}
+
+/* The bid button: 84 px, 22 px corners, the price on its first line (rule 7), its second line under it. */
+.bid {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 84px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 22px;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.go {
+  background: var(--c-mint);
+  color: var(--c-text);
+  box-shadow: 0 8px 20px rgba(34, 221, 176, 0.35);
+}
+.go:active {
+  background: var(--c-mint-pressed);
+}
+.busy {
+  background: var(--c-mint);
+  color: var(--c-text);
+  cursor: default;
+}
+.leading {
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+  box-shadow: inset 0 0 0 1.5px var(--c-mint-soft-line);
+  cursor: default;
+}
+.offLook {
+  background: var(--c-disabled-bg);
+  color: var(--c-disabled-text);
+  cursor: default;
+}
+.bidLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+}
+.bidLabel:lang(am) {
+  line-height: 39px;
+}
+.bidSub {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.bidSub:lang(am) {
+  line-height: 20px;
+}
+.go .bidSub {
+  opacity: 0.8;
+}
+.failed {
+  margin-top: 0;
+}
+
+/* Spent and Bids left: two paper tiles. */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 20px;
+}
+.tile {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--c-paper);
+}
+.tileL {
+  display: block;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+.tileL:lang(am) {
+  line-height: 20px;
+}
+.tileV {
+  display: block;
+  margin-top: 2px;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tileS {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.tileS:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
+}
+/* A value the server hasn't sent yet: its place, never a made-up number. */
+.tileGap {
+  display: block;
+  width: 64px;
+  height: 22px;
+  margin: 5px 0 1px;
+  border-radius: 999px;
+  background: var(--c-line-soft);
+}
+.progress {
+  height: 8px;
+  margin-top: 12px;
+  border-radius: 4px;
+  background: var(--c-line-soft);
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  background: var(--c-mint);
+}
+
+/* Your bids: the ladder as a grid, five a row. */
+.ladderL {
+  margin: 18px 0 0;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+.ladderL:lang(am) {
+  line-height: 20px;
+}
+.ladder {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cell {
+  display: flex;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.paid {
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+}
+.next {
+  background: var(--c-white);
+  color: var(--c-text);
+  box-shadow: inset 0 0 0 2px var(--c-text);
+}
+.rest {
+  background: var(--c-paper);
+  color: var(--c-text-3);
+}
+
+/* "Each bid is charged right away and can't be undone." with the lock, then Leave the live room. */
+.charge {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.charge:lang(am) {
+  line-height: 20px;
+}
+.lock {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+}
+/* Drawn as text 18 px under the note, a 48 px target around it. */
+.leave {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+  border-radius: var(--r-sm);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text-3);
+  text-decoration: none;
+}
+.leave:lang(am) {
+  line-height: 21px;
+}

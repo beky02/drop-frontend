@@ -24,12 +24,16 @@ type Row = FeedRow;
 /** How many rows the room shows (the board's three). */
 export const FEED_ROWS = 3;
 
-/** The newest `FEED_ROWS` bids, newest first (the snapshot keeps them oldest first, as the server sends them). */
-export function latestBids<R extends Row>(rows: readonly R[]): R[] {
-  return [...rows].sort((a, b) => b.seq - a.seq).slice(0, FEED_ROWS);
+/**
+ * The newest `count` bids (the phone's `FEED_ROWS`; the desktop log's six, F106), newest first (the snapshot keeps them
+ * oldest first, as the server sends them).
+ */
+export function latestBids<R extends Row>(rows: readonly R[], count = FEED_ROWS): R[] {
+  return [...rows].sort((a, b) => b.seq - a.seq).slice(0, count);
 }
 
-function Age({ at, serverOffsetMs }: { at: string; serverOffsetMs: number }) {
+/** How long ago a bid was, on the server's clock and the shared ticker (shared with the desktop log, F106). */
+export function Age({ at, serverOffsetMs }: { at: string; serverOffsetMs: number }) {
   const t = useT("live");
   const now = useNow(1000);
   if (now === null) return null;

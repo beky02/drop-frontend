@@ -30,18 +30,32 @@ export function phaseKindOf(
   return snapshot?.phases[index]?.kind ?? dropPhases?.[index]?.kind ?? null;
 }
 
-/** "Hot · each bid puts the clock back to 1:00"; red for FINAL and LAST ("Last call"). */
-export function PhaseLine({ kind, resetS }: { kind: PhaseKind | null; resetS: number }) {
+/**
+ * "Hot · each bid puts the clock back to 1:00" (the phase's word only when its kind is known; else the clause alone,
+ * capitalised by the style), and whether it is red (FINAL and LAST only). Shared with the desktop room's pill (F106).
+ */
+export function usePhaseText(
+  kind: PhaseKind | null,
+  resetS: number,
+): { text: string; red: boolean } {
   const common = useT("common");
   const t = useT("liveRoom");
   const clause = t("resets", { time: formatCountdown(resetS * 1000) });
-  const red = kind !== null && isFinalPhase(kind);
+  return {
+    text: kind ? `${common(WORDS[kind])} · ${clause}` : clause,
+    red: kind !== null && isFinalPhase(kind),
+  };
+}
+
+/** "Hot · each bid puts the clock back to 1:00"; red for FINAL and LAST ("Last call"). */
+export function PhaseLine({ kind, resetS }: { kind: PhaseKind | null; resetS: number }) {
+  const { text, red } = usePhaseText(kind, resetS);
   return (
     <p
       data-phase={kind ?? undefined}
       className={`text-center text-caption font-semibold ${red ? "text-red-text" : "text-text-3"} ${kind ? "" : "first-letter:uppercase"}`}
     >
-      {kind ? `${common(WORDS[kind])} · ${clause}` : clause}
+      {text}
     </p>
   );
 }

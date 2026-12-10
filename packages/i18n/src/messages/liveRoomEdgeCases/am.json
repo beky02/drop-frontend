@@ -1,1 +1,19 @@
-{}
+{
+  "leadOther": "{handle} እየመራ ነው",
+  "bidding": "{count, number} እየተጫረቱ · እስካሁን {bids, plural, other {# ቢዶች}}",
+  "logT": "የቢድ መዝገብ",
+  "logSub": "እያንዳንዱ ቢድ፣ በቀጥታ። ከጨረታው በኋላ ለሁሉም ይታያል።",
+  "outT": "በ{handle} ተበልጠዋል",
+  "outB": "ሰዓቱ ከማለቁ በፊት መልሰው ይጫረቱ።",
+  "finT": "የመጨረሻ ምዕራፍ · እርስዎ እየመሩ ነው",
+  "finB": "{seconds, plural, other {# ሰከንድ ቀርቷል።}} ማንኛውም አዲስ ቢድ ሰዓቱን ወደ {time} ይመልሳል።",
+  "nth": "ከ{maxBids} ቢዶች {n, selectordinal, other {#ኛው}}",
+  "leadNext": "ቀጣዩ ቢድ፦ {fee}፣ ሌላ ሰው ከጫረተ ብቻ",
+  "spentL": "ያወጡት",
+  "of": "ከ{max}",
+  "leftL": "የቀሩ ቢዶች",
+  "leftOf": "/ {maxBids}",
+  "ladderL": "ቢዶችዎ",
+  "charge": "እያንዳንዱ ቢድ ወዲያውኑ ይከፈላል፤ መመለስ አይቻልም።",
+  "leave": "ከቀጥታ ክፍሉ ይውጡ"
+}
