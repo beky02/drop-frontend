@@ -1,14 +1,17 @@
 {
   "title": "My drops",
-  "tabActive": "Active",
-  "tabDone": "Finished",
+  "sub": "Everything you joined, live first.",
+  "doneH": "Finished",
   "liveH": "Live now",
   "outbid": "Outbid by {handle}",
   "used": "{used} of {max} bids used",
   "spent": "Spent {spent} of {maxSpend}",
   "bidBack": "Bid back · {fee}",
   "enterLive": "Enter live drop",
+  "backLive": "Back to the live drop",
   "paid": "Entry paid",
+  "startsIn": "Starts in {clock} · {when}",
+  "startsOn": "Starts {when}",
   "moved": "Moved to {when} · your entry carries over and isn't refunded",
   "claim": "Claim your prize",
   "prizeStatus": "Prize status",
@@ -33,5 +36,10 @@
   "noWinnerChip": "No winner",
   "forfeitLine": "You made {bids, plural, one {# bid} other {# bids}} · spent {spent}",
   "more": "Show more",
-  "resultComing": "Drop ended · result coming"
+  "resultComing": "Drop ended · result coming",
+  "helpT": "Question about a drop?",
+  "helpB": "We're on Telegram. Send us the drop code.",
+  "limitT": "Daily limit",
+  "limitB": "{used} of {limit} used today",
+  "myLimits": "My limits"
 }

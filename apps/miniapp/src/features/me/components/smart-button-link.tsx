@@ -1,8 +1,8 @@
 "use client";
 
 // The smart button as drawn (V2Me §1.2, V2MeStates; boards.md §2): a two-line link with an icon circle and a chevron.
-// Claim is yellow-accented (design-spec §2.17: the winners colour), live outbid mint, phase 1's demo low and find a
-// drop indigo (the board's 3 and 4). The outbid button follows its drop (F26's slots and clock: the time left comes
+// Mint in every state (F104 AC4, the owner's row 11 and desktop row 5: Me's one strong button), whichever step it is:
+// claim, back to the live drop, phase 1's demo low, find a drop. `data-smart` names the step. The outbid button follows its drop (F26's slots and clock: the time left comes
 // from the socket with the server's offset, never a REST snapshot) and, once the socket says the user leads again or
 // the drop has ended, reads My drops again so the button moves on by the server's word.
 import { queryKeys } from "@drop/api";
@@ -17,7 +17,8 @@ import { useCardClock, useFollowedDrop } from "../../drops/live-clock";
 import type { SmartButton } from "../smart-button";
 import { ArrowUpIcon, ChatIcon, ChevronIcon, DropIcon, TrophyIcon } from "./me-icons";
 
-type Tone = "claim" | "mint" | "indigo";
+/** Which step the button is (the owner's phase-1 order: claim → back to the live drop → demo low → find a drop). */
+type Step = SmartButton["kind"];
 
 /**
  * A drop that is over, by its status as well as by an end event: a snapshot after a reconnect can already be ended
@@ -32,35 +33,32 @@ const ENDED_STATUSES: ReadonlySet<string> = new Set([
   "POSTPONED",
 ]);
 
-const TONES: Record<Tone, { box: string; circle: string }> = {
-  claim: { box: "bg-yellow-tint text-yellow-text", circle: "bg-yellow-text/15" },
-  mint: { box: "bg-mint text-text", circle: "bg-text/12" },
-  indigo: { box: "bg-indigo text-white", circle: "bg-white/16" },
-};
+/** Where the button sits: under the stats on the phone card; the desktop strip places it on the right (its class). */
+type Place = { className?: string | undefined };
 
 function Shape({
   href,
-  tone,
+  step,
   icon,
   title,
   sub,
+  className = "mt-s-5 min-h-16",
 }: {
   href: string;
-  tone: Tone;
+  step: Step;
   icon: ReactNode;
   title: string;
   sub: string;
-}) {
-  const look = TONES[tone];
+} & Place) {
   return (
     <ShellLink
       href={href}
-      data-smart={tone}
-      className={`mt-s-5 flex min-h-16 items-center gap-s-5 rounded-v2-card px-s-5 py-s-4 focus-ring ${look.box}`}
+      data-smart={step}
+      className={`flex items-center gap-s-5 rounded-v2-card bg-mint px-s-5 py-s-4 text-text focus-ring active:bg-mint-pressed ${className}`}
     >
       <span
         aria-hidden="true"
-        className={`flex size-10 shrink-0 items-center justify-center rounded-pill ${look.circle}`}
+        className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-text/12"
       >
         {icon}
       </span>
@@ -77,11 +75,12 @@ function OutbidButton({
   dropId,
   code,
   productName,
+  className,
 }: {
   dropId: string;
   code: string;
   productName: string;
-}) {
+} & Place) {
   const t = useT("meSmartButton");
   const queryClient = useQueryClient();
   const { ref, live, followed } = useFollowedDrop(dropId);
@@ -97,7 +96,8 @@ function OutbidButton({
     <div ref={ref}>
       <Shape
         href={dropHref("/drop/live", { id: dropId, code }) ?? "/drops/"}
-        tone="mint"
+        step="outbid"
+        className={className}
         icon={<ArrowUpIcon size={20} />}
         title={t("outbid")}
         sub={t("outbidSub", {
@@ -136,14 +136,18 @@ function useClaimLine(button: Extract<SmartButton, { kind: "claim" }>) {
   }
 }
 
-function ClaimButton({ button }: { button: Extract<SmartButton, { kind: "claim" }> }) {
+function ClaimButton({
+  button,
+  className,
+}: { button: Extract<SmartButton, { kind: "claim" }> } & Place) {
   const { title, sub } = useClaimLine(button);
   return (
     <Shape
       href={
         dropHref("/claim", { id: button.dropId, code: button.code }) ?? "/me/drops/?tab=finished"
       }
-      tone="claim"
+      step="claim"
+      className={className}
       icon={<TrophyIcon size={20} />}
       title={title}
       sub={sub}
@@ -151,21 +155,27 @@ function ClaimButton({ button }: { button: Extract<SmartButton, { kind: "claim" 
   );
 }
 
-export function SmartButtonLink({ button }: { button: SmartButton }) {
+export function SmartButtonLink({ button, className }: { button: SmartButton } & Place) {
   const t = useT("meSmartButton");
   const etb = useFormatEtb();
   switch (button.kind) {
     case "claim":
-      return <ClaimButton button={button} />;
+      return <ClaimButton button={button} className={className} />;
     case "outbid":
       return (
-        <OutbidButton dropId={button.dropId} code={button.code} productName={button.productName} />
+        <OutbidButton
+          dropId={button.dropId}
+          code={button.code}
+          productName={button.productName}
+          className={className}
+        />
       );
     case "demoLow":
       return (
         <Shape
           href="/help/"
-          tone="indigo"
+          step="demoLow"
+          className={className}
           icon={<ChatIcon size={20} />}
           title={t("demoLow")}
           sub={t("demoLowSub")}
@@ -175,7 +185,8 @@ export function SmartButtonLink({ button }: { button: SmartButton }) {
       return (
         <Shape
           href="/drops/"
-          tone="indigo"
+          step="find"
+          className={className}
           icon={<DropIcon size={20} />}
           title={t("find")}
           sub={t("findSub", { balance: noBreak(etb(button.balanceSantim)) })}

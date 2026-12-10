@@ -1,0 +1,171 @@
+/*
+ * Your account on desktop (F104; the owner's board "Desktop · Your account", 1440 px, from 1024 px): the profile strip's
+ * parts and the Log out column. Imported by the desktop chunk only. The page box, the title, the strip's card and the
+ * columns are skeleton.module.css's (the first paint draws them too). Colours, radii and shadows are the tokens; sizes
+ * the board's.
+ */
+
+/* Who | the three tiles | the smart button, in one row; the button goes under them when the strip is too narrow. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+.avatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--r-pill);
+  background: var(--c-mint);
+  color: var(--c-text);
+  font-size: 30px;
+  font-weight: 800;
+}
+.whoText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+/* The 34 px pen circle inside a 48 px target. */
+.pen {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: -7px 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: var(--r-pill);
+  color: var(--c-text);
+  cursor: pointer;
+}
+.penCircle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-pill);
+  background: var(--c-paper);
+}
+.pen:hover .penCircle {
+  background: var(--c-line-soft);
+}
+.phone {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tiles: Balance (or Demo money), Drops joined, Wins; each at least 110 px, the board's paper boxes. */
+/* The three tiles share the room between the profile and the smart button (the board's ~142 px each). */
+.tiles {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 10px;
+}
+.tile {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 110px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--c-paper);
+  color: var(--c-text);
+  text-decoration: none;
+}
+.tile:hover {
+  background: var(--c-line-soft);
+}
+.tileValue {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tileLabel {
+  font-size: 13px;
+  line-height: 19.5px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+/* The smart button on the right: 360 px, 68 px tall, radius 18 (the board's); full width under the rest when narrow. */
+.smart {
+  flex: none;
+  width: 360px;
+  min-height: 68px;
+  margin-left: auto;
+  border-radius: 18px;
+}
+@container (width < 1080px) {
+  .smart {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+.demoNote {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: var(--c-text-3);
+}
+
+/* Log out under Account, its note and the footer line (the board's column end). */
+.out {
+  display: flex;
+  flex-direction: column;
+  /* Log out's own 14 px margin and the column's 24 px gap, down to the board's 20 px under Account. */
+  margin-top: -18px;
+}
+
+.state {
+  margin-top: 24px;
+  max-width: 560px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  padding: 24px;
+}
+
+/* Amharic at line-height 1.5 (rule 8); the board's sizes are the English ones. */
+.tileValue:lang(am) {
+  line-height: 30px;
+}
+.phone:lang(am) {
+  line-height: 21px;
+}

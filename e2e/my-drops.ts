@@ -48,7 +48,14 @@ async function scriptSocket(page: Page, ctx: Ctx, joined: boolean, overdue = fal
   ]);
 }
 
-export async function reachMyDropsState(page: Page, locale: Locale, state: MyDropsState, ctx: Ctx) {
+/** `saferPlay`: `/config`'s flag on (the desktop page's Daily limit card, F104; phase 1 has it off). */
+export async function reachMyDropsState(
+  page: Page,
+  locale: Locale,
+  state: MyDropsState,
+  ctx: Ctx,
+  { saferPlay = false }: { saferPlay?: boolean } = {},
+) {
   const copy = MESSAGES[locale].myDrops;
   const finished =
     state === "finished" ||
@@ -68,13 +75,15 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
   await page.goto(`/me/drops/?tab=${finished ? "finished" : "active"}`);
   await held.held();
   if (state === "loading") {
-    await expect(page.locator("[aria-busy=true]").first()).toBeVisible();
+    // The visible one: from 1024 px the phone's skeleton is hidden and the desktop's shows (F104).
+    await expect(page.locator("[aria-busy=true]:visible").first()).toBeVisible();
     return;
   }
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
   await page.evaluate(
-    ({ state, ids }) => {
+    ({ state, ids, saferPlay }) => {
       const db = window.__dropMocks!.db;
+      if (saferPlay) db.config.flags.saferPlay = true;
       const join = (id: string, bidsUsed = 0) => {
         const drop = db.drops[id]!;
         db.myDrops[id] = {
@@ -117,7 +126,7 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
       }
       if (state === "empty") db.drops[ids.galaxy]!.joinOpen = false;
     },
-    { state, ids: { galaxy, lgTv, won, cancelled, noWinner } },
+    { state, ids: { galaxy, lgTv, won, cancelled, noWinner }, saferPlay },
   );
   await held.release();
   if (state === "offline") {
@@ -186,4 +195,42 @@ async function expectJoinRowFits(page: Page, joinPrefix: string) {
   expect(overlaps(joinBox, metaBox), "the join button covers the clock line").toBe(false);
   const cut = await name.evaluate((node) => node.scrollWidth > node.clientWidth);
   expect(cut, "the product name is cut short").toBe(false);
+}
+
+/**
+ * Every link on My drops goes where the spec's Decided list says (F104 AC6), in either layout under `root`: the live
+ * card's Bid back to the live room, an upcoming row to the drop page ("you're in") ("active"); Claim to the claim flow, See the
+ * result to the Winner page, a cancelled drop to its transactions ("finished"). Claim is the dark ink button (AC4).
+ */
+export async function expectMyDropsLinks(
+  page: Page,
+  locale: Locale,
+  state: "active" | "finished",
+  root = page.locator("main").first(),
+) {
+  const copy = MESSAGES[locale].myDrops;
+  if (state === "active") {
+    const bid = root.locator("[data-live-card]").getByRole("link", {
+      name: new RegExp(`^${copy.bidBack.split(" · ")[0]}`),
+    });
+    await expect(bid).toHaveAttribute("href", /^\/drop\/live\/\?/);
+    await expect(root.locator("[data-upcoming]").first()).toHaveAttribute("href", /^\/drop\/\?/);
+    return;
+  }
+  const claim = root.getByRole("link", { name: copy.claim });
+  await expect(claim).toHaveAttribute("href", /^\/claim\/\?/);
+  // Dark ink with white text: never the mint of a bid (one strong button per screen).
+  const [r, g, b] = (
+    await claim.evaluate((el) => getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number))
+  ).slice(0, 3) as [number, number, number];
+  expect(r + g + b).toBeLessThan(200);
+  await expect(claim).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(root.getByRole("link", { name: copy.seeResult }).first()).toHaveAttribute(
+    "href",
+    /^\/winner\/\?code=/,
+  );
+  await expect(root.getByRole("link", { name: copy.seeTx }).first()).toHaveAttribute(
+    "href",
+    /^\/me\/transactions\/\?q=/,
+  );
 }

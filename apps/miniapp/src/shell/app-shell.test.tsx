@@ -425,7 +425,7 @@ describe("AppShell (F24b)", () => {
   describe("the 480 px column from 600 px (F93 plan D14)", () => {
     const column = () => screen.getByText("the page").closest("[data-shell-page]")!.parentElement!;
 
-    it.each(["/me/", "/drop/live/", "/practice/"])(
+    it.each(["/me/notifications/", "/drop/live/", "/practice/"])(
       "%s: the phone layout in the column, signed in; a tab route on paper, the others on white",
       async (path) => {
         await open(path);
@@ -448,10 +448,22 @@ describe("AppShell (F24b)", () => {
       expect(screen.getByText("the page").parentElement).toHaveClass(BOTTOM_NAV_SPACE, "lg:pb-0");
     });
 
-    it("another tab's header (Me, signed in) stays at every width", async () => {
+    it("Me signed in (F104): the desktop page from 1024 px, the phone header and BottomNav hidden there", async () => {
       await open("/me/");
       await screen.findByText("the page");
-      expect(document.querySelector("[data-shell=header]")).not.toHaveClass("lg:hidden");
+      expect(column()).toHaveClass(...DESKTOP_CHROME.split(" "));
+      expect(document.querySelector("[data-shell=header]")).toHaveClass("lg:hidden");
+      expect(document.querySelector("[data-shell=nav]")).toHaveClass("lg:hidden");
+    });
+
+    it("My drops (F104, the owner's row 11): its own back bar and no AppHeader, the BottomNav with Me current, hidden from 1024 px (the desktop page)", async () => {
+      await open("/me/drops/");
+      await screen.findByText("the page");
+      expect(header()).toHaveLength(0);
+      expect(nav()).toHaveLength(1);
+      expect(within(nav()[0]!).getByRole("link", { current: "page" })).toHaveAccessibleName("Me");
+      expect(document.querySelector("[data-shell=nav]")).toHaveClass("lg:hidden");
+      expect(column()).toHaveClass(...DESKTOP_CHROME.split(" "));
     });
 
     it("a settled guest on Home: no column and no BottomNav from 1024 px (the desktop page), the nav kept in the page", async () => {
@@ -530,12 +542,12 @@ describe("AppShell (F24b)", () => {
       expect(screen.getAllByRole("banner")).toHaveLength(1);
     });
 
-    it("the guest Home: the bar without its hairline; signed in on Me: no desktop chrome", async () => {
+    it("the guest Home: the bar without its hairline; signed in on Notifications (no desktop page): no desktop chrome", async () => {
       const guest = await open("/", { bridge: createTelebirrBridge(undefined) });
       await waitFor(() => expect(bar()).not.toBeNull());
       expect(bar()).not.toHaveAttribute("data-lined");
       guest.view.unmount();
-      const signedIn = await open("/me/");
+      const signedIn = await open("/me/notifications/");
       await screen.findByText("the page");
       expect(bar()).toBeNull();
       expect(footer()).toBeNull();

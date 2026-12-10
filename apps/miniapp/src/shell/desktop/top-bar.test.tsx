@@ -213,6 +213,29 @@ describe("the desktop top bar signed in (F94 AC4)", () => {
     expect(screen.queryByRole("button", { name: /^Language/ })).toBeNull();
   });
 
+  it("on Your account (/me) the avatar pill is the current page; My drops on /me/drops (F104)", async () => {
+    where.path = "/drops/";
+    const away = await openScreen((deps) => <DesktopTopBar deps={deps} lined />);
+    expect(await screen.findByRole("link", { name: /^Your account, / })).not.toHaveAttribute(
+      "aria-current",
+    );
+    away.view.unmount();
+    where.path = "/me/";
+    const onMe = await openScreen((deps) => <DesktopTopBar deps={deps} lined />);
+    expect(await screen.findByRole("link", { name: /^Your account, / })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(nav().queryByRole("link", { current: "page" })).toBeNull();
+    onMe.view.unmount();
+    where.path = "/me/drops/";
+    await openScreen((deps) => <DesktopTopBar deps={deps} lined />);
+    expect(nav().getByRole("link", { current: "page" })).toHaveAccessibleName("My drops");
+    expect(await screen.findByRole("link", { name: /^Your account, / })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
   it("the bell: its count in its name and the red dot while there are unread notices; none at 0", async () => {
     const { client } = await openScreen((deps) => <DesktopTopBar deps={deps} lined />);
     await screen.findByRole("link", { name: /^Your account, / });

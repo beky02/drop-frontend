@@ -193,6 +193,11 @@
   background: var(--c-white);
   box-shadow: var(--ring-1);
 }
+/* On Your account (`/me`) the pill is the current page's: the board's 1.5 px ink ring (F104). */
+.me[aria-current] .mePill,
+.me[aria-current]:hover .mePill {
+  box-shadow: inset 0 0 0 1.5px var(--c-indigo);
+}
 .meIcon {
   display: inline-flex;
   align-items: center;

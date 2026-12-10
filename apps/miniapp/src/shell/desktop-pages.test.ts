@@ -17,7 +17,7 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103) and Wallet (F105), each for everyone", () => {
+  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103), My drops and Me (F104) and Wallet (F105), each for everyone", () => {
     expect(DESKTOP_PAGES).toEqual({
       "/": "everyone",
       "/drops": "everyone",
@@ -27,6 +27,8 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/help": "everyone",
       "/winners": "everyone",
       "/winner": "everyone",
+      "/me/drops": "everyone",
+      "/me": "everyone",
       "/me/wallet": "everyone",
       "/me/transactions": "everyone",
     });
@@ -82,8 +84,15 @@ describe("the desktop pages (F94 scope 2)", () => {
     expect(hasDesktopChrome("/", starting)).toBe(true);
   });
 
+  it("My drops and Me for everyone (F104; signed-in pages: the session gate keeps guests out), with or without the slash", () => {
+    for (const path of ["/me", "/me/", "/me/drops", "/me/drops/"]) {
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
+  });
+
   it("every other page keeps the phone column", () => {
-    for (const path of ["/me/", "/me/drops/", "/drop/live/", "/practice/"]) {
+    for (const path of ["/me/notifications/", "/me/limits/", "/drop/live/", "/practice/"]) {
       expect(hasDesktopChrome(path, guest)).toBe(false);
       expect(hasDesktopChrome(path, signedIn)).toBe(false);
     }

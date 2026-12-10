@@ -1,0 +1,70 @@
+/*
+ * Your account on desktop (F104; the owner's board "Desktop · Your account", 1440 px, from 1024 px): the parts the first
+ * paint and the page share, in the first load so the exported HTML draws them before any JS (F98's pattern): the page
+ * box, the title, the profile strip's card and the three columns, and the skeleton's shapes. The page's own stylesheet
+ * (desktop.module.css) stays in its lazy chunk. Sizes are the board's; colours, radii and shadows the tokens.
+ */
+
+/* The page under the shell's top bar: 40 px above the title (the board's); the footer brings its own gap below. */
+.page {
+  padding: 40px 0 8px;
+  background: var(--c-paper);
+  color: var(--c-text);
+}
+.title {
+  margin: 0;
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+/* Amharic at line-height 1.5 (rule 8): the board's size is the English one. */
+.title:lang(am) {
+  line-height: 60px;
+  letter-spacing: 0;
+}
+
+/* The profile strip: the board's white card, 24 px by 28 px inside. */
+.strip {
+  margin-top: 24px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  padding: 24px 28px;
+  container-type: inline-size;
+}
+
+/* Play + Money | Play safe + Help | Account + Log out: three columns, 24 px apart, 28 px under the strip. */
+.cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+  margin-top: 28px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* ——— The skeleton's shapes ——— */
+.lineTitle {
+  width: 280px;
+  height: 40px;
+  margin: 4px 0;
+}
+/* Amharic's taller title line (60 px): the shape keeps its place under it. */
+.lineTitle:lang(am) {
+  margin: 10px 0;
+}
+.stripShape {
+  height: 96px;
+}
+.groupShape {
+  height: 220px;
+}
+.groupShapeShort {
+  height: 150px;
+}

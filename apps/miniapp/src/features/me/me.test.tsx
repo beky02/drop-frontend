@@ -2,7 +2,7 @@
 // the server answers and showing the server's value, a failed save toasting (AC4), the language switching before its
 // save answers and keeping the choice on a failure (AC4), Play safe and Practice hidden (AC5), the smart button wired.
 import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
-import { isIdempotencyKey } from "@drop/api";
+import { isIdempotencyKey, queryKeys } from "@drop/api";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -503,5 +503,93 @@ describe("Me, review fixes (F30a)", () => {
     expect(screen.queryByRole("button", { name: "Log out" })).toBeNull();
     const ops = mock.log.map((entry) => entry.op);
     for (const op of ["GET /me", "GET /wallet", "GET /me/drops"]) expect(ops).not.toContain(op);
+  });
+});
+
+describe("Me on the owner's row 11 (F104)", () => {
+  const noClaim = (m: Mock) => {
+    for (const id of Object.keys(m.db.claims)) delete m.db.claims[id];
+  };
+  const STEPS = [
+    ["claim", () => {}, /^Claim your prize/],
+    ["outbid", noClaim, /^Back to the live drop/],
+    [
+      "demoLow",
+      (m: Mock) => {
+        noClaim(m);
+        for (const id of Object.keys(m.db.myDrops)) delete m.db.myDrops[id];
+        m.db.wallet.balanceSantim = 0;
+      },
+      /^Demo balance used up/,
+    ],
+    [
+      "find",
+      (m: Mock) => {
+        noClaim(m);
+        for (const id of Object.keys(m.db.myDrops)) delete m.db.myDrops[id];
+      },
+      /^Find a drop/,
+    ],
+  ] as const;
+  it.each(STEPS)(
+    "the smart button is mint at every step (AC4: Me's one strong button): %s",
+    async (step, prepare, name) => {
+      await openMe({ prepare });
+      const button = await screen.findByRole("link", { name });
+      expect(button).toHaveAttribute("data-smart", step);
+      expect(button).toHaveClass("bg-mint");
+      expect(button.className).not.toMatch(/bg-yellow|bg-indigo/);
+    },
+  );
+
+  it("Help's How it works says what it covers (the board's sub)", async () => {
+    await openMe();
+    expect(rowText(/^How it works/)).toBe("How it worksSteps, prices and the clock");
+  });
+
+  it("the wallet row: Wallet in phase 1; Wallet & top up only while top-ups are on", async () => {
+    const off = await openMe();
+    expect(screen.getByRole("link", { name: /^Wallet/ })).toHaveAttribute("href", "/me/wallet/");
+    expect(screen.queryByText("Wallet & top up")).toBeNull();
+    off.view.unmount();
+    await openMe({ prepare: (m) => void (m.db.config.flags.topup = true) });
+    expect(await screen.findByText("Wallet & top up")).toBeInTheDocument(); // once /config has answered
+  });
+
+  it("safer play on: My limits with the day's limit and today's spend (Me.limits), and Take a break, both to the limits page", async () => {
+    const { mock } = await openMe({ prepare: (m) => void (m.db.config.flags.saferPlay = true) });
+    const group = (await screen.findByRole("heading", { name: "Play safe" })).parentElement!;
+    const { dailyLimitSantim, todaySpentSantim } = mock.db.me.limits;
+    expect([dailyLimitSantim, todaySpentSantim]).toEqual([30000, 2800]); // the server's, never added up here
+    expect(rowText(/^My limits/)).toBe("My limitsDaily ETB 300 · ETB 28 used today");
+    expect(within(group).getByRole("link", { name: /^My limits/ })).toHaveAttribute(
+      "href",
+      "/me/limits/",
+    );
+    expect(rowText(/^Take a break/)).toBe("Take a breakPause for 24 hours, 7 days or longer");
+    expect(within(group).getByRole("link", { name: /^Take a break/ })).toHaveAttribute(
+      "href",
+      "/me/limits/",
+    );
+    expect(screen.queryByText(/Reality check/)).toBeNull(); // no page or setting for it in 0.13.47
+  });
+
+  it("phase 1 (safer play off): no Play safe, no My limits, no Take a break; no telebirr words, no This month numbers (AC5)", async () => {
+    const { client } = await openMe();
+    await waitFor(() => expect(client.getQueryData(queryKeys.config)).toBeDefined()); // /config's answer, applied
+    expect(screen.queryByRole("heading", { name: "Play safe" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /My limits|Take a break/ })).toBeNull();
+    expect(pageText()).not.toMatch(/telebirr/i);
+    expect(pageText()).not.toMatch(/this month/i);
+  });
+
+  it("Prize delivery while a claim is open: the claim flow, the prize as its sub; none without a claim", async () => {
+    const { mock, view } = await openMe();
+    const row = screen.getByRole("link", { name: /^Prize delivery/ });
+    expect(row).toHaveAttribute("href", `/claim/?code=${codeOf(WON)}`);
+    expect(row).toHaveTextContent(mock.db.drops[WON]!.product.name);
+    view.unmount();
+    await openMe({ prepare: noClaim });
+    expect(screen.queryByRole("link", { name: /^Prize delivery/ })).toBeNull();
   });
 });

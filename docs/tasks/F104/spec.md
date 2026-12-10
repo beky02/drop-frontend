@@ -1,7 +1,7 @@
 ---
 id: F104
 title: "My drops and Me / Your account (the owner, 10 Dec 2026): phone row 11 (flat bar, one scroll, no tabs) and desktop row 5"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F100b] # main f68adea9 (pushed)
 frames: ["Final · My drops", "Final · My drops · empty (one screen)", "Final · Me", "Desktop · My drops", "Desktop · Your account · limits"]
