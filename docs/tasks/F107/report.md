@@ -21,10 +21,40 @@
   **Not done:** the kit pop-up (F107b), the Reminder row, "You led for", "5 of 10" bids (not served).
 
 ## Automated gate
-PENDING
+The task gate (the owner, 9 Dec 2026: small tests per task) on `4e0b3e1e` (main at `35706b8e`, F106 not on it yet):
+| Check | Result | Command |
+|---|---|---|
+| lint + typecheck on changed files | PASS (0 errors; 9 warnings, all in files outside the diff) | `pnpm check-changed` |
+| the touched Vitest files | PASS 160/160 (11 files: wait, result, desktop-pages, top-bar) | `pnpm vitest run src/features/wait src/features/result src/shell/desktop-pages.test.ts src/shell/desktop/top-bar.test.tsx` (in apps/miniapp) |
+| i18n key check | PASS (48 namespaces; the one TODO(am) is admin's, on main) | `node scripts/check-i18n.mjs` |
+| Prettier on the diff | PASS | `npx prettier --check …` |
+| mock build | PASS | `pnpm build:mock` |
+| e2e | PASS: desktop-wait + desktop-result 44/44, desktop-off-phone 16/16 (60/60 on the final build); wait-room, result, desktop-loading, desktop-detail all green in the area run (208 passed; its one red was the off-phone spec without my two routes, fixed above) | `pnpm exec playwright test e2e/desktop-wait.spec.ts e2e/desktop-result.spec.ts e2e/desktop-off-phone.spec.ts e2e/wait-room.spec.ts e2e/result.spec.ts e2e/desktop-loading.spec.ts e2e/desktop-detail.spec.ts --project=static --workers=2` |
+| live build | PASS | `pnpm build -- --concurrency=2` |
+| size-limit | PASS, every route < 300 kB | `pnpm size` |
+
+Size-limit (kB gzipped; F104/F105's on main in brackets where known): `/` 297.21 (298.16) · `/drops` 295.52 · `/drop`
+295.44 · `/me` 293.39 (294.34) · **`/drop/wait` 293.35 (291.93)** · `/drop/live` 292.20 · **`/drop/result` 290.65
+(289.28)** · `/me/drops` 287.61 (288.56) · `/winner` 287.27 · `/practice/live` 286.53 · `/drop/joined` 286.12 ·
+`/drop/bids` 284.88 · `/me/wallet` 284.56 · `/me/transactions` 283.90 · `/winners` 283.55 · `/legal/terms` 282.56 ·
+`/claim/status` 281.16 · `/claim` 281.05 · `/how-it-works` 280.24 · `/legal/privacy` 279.90 · `/help` 279.83 ·
+`/me/notifications` 278.45 · `/claim/called` 278.35 · `/me/limits` 277.02 · `/fairness` 276.94 · `/practice` 275.94 ·
+`/practice/quiz` 275.92 · `/practice/done` 275.61 · `/story` 273.89 · `/welcome` 273.15 · `/drop/joining` 270.32 ·
+`/login/code` 267.56 · `/login` 267.54 · `/signup` 267.54.
+- `/drop/wait` +1.4 and `/drop/result` +1.4: each page's skeleton (its shapes and CSS module) and the switch; the boards
+  are lazy chunks. Every other route about −1 kB: Turbopack regrouped the shared shell chunks (no F107 code in `/`).
+  Lane A's F106 adds `/drop/live`'s desktop on top: the PM's run on main after both merges is the one to watch.
 
 ## Acceptance criteria
-PENDING
+| AC | Status | Evidence |
+|---|---|---|
+| 1 Boards matched at 1440/1280/1024, en + am, `checkScreen` | PASS for the waiting room, won and didn't win; the kit pop-up split into F107b (S1) | `e2e/desktop-wait.spec.ts` `desk-wait-ready-{1440,1280,1024}-{en,am}` + 7 states at 1440; `e2e/desktop-result.spec.ts` `desk-result-{won,lost}-{1440,1280,1024}-{en,am}` + 6 states at 1440 (44/44); deviations below |
+| 2 Clock: core-ts with the server offset; the reset steps from the API | PASS | desktop-wait.test "from 1024 px the board: the countdown on the server's clock…" (offset −90 s → 5:16:00), "How the clock works…"; clock-steps.test (3) |
+| 3 Money: max spend, the ladder, You spent, the balance after are the API's via formatEtb; nothing summed | PASS | desktop-wait.test "the server's money…"; desktop-result.test "the dark card…", "no entry + bids line when the ladder doesn't add up…", "the winner and their spend… the balance from the server's wallet" |
+| 4 Phase 1: no Top up ›, no Reminder, no Take it easy without saferPlay, no telebirr wording | PASS | desktop-wait.test "phase 1: no Top up, no reminder line…", "phase 2 (top-ups on)…"; desktop-result.test "the ways on… phase 1: no Take it easy", "with safer play on…"; e2e `desk-wait-*` (no Top up, no sms row) and `desk-wait-topup-*` |
+| 5 Below 1024 px both phone pages unchanged | PASS | `e2e/wait-room.spec.ts`, `e2e/result.spec.ts` green in the area run; desktop-wait.test / desktop-result.test "narrower than 1024 px…"; the off-phone spec: at 360 neither page fetches a desktop chunk or desktop CSS |
+| 6 Every route < 300 kB | PASS | `pnpm size`: largest `/` 297.21 |
+| 7 The task gate green, small tests only | PASS | the gate table above |
 
 ## Tests proven
 Each broken once, seen red, restored (`breakit.py` patched the source, ran the one Vitest file, restored it):
@@ -60,7 +90,14 @@ Each broken once, seen red, restored (`breakit.py` patched the source, ran the o
 | desktop-result.test "a desktop chunk that fails…" | the phone page kept `lg:hidden` after the failure |
 
 ## Screens
-PENDING
+Every state in en and am, `checkScreen` passing (overflow, cut-off text, 48 px targets, Amharic ≥ 13 px / 1.5, axe);
+files in `e2e/screenshots/` (not committed).
+| Board | States | Matches? |
+|---|---|---|
+| DeskWaiting (Desktop · Waiting room) | `desk-wait-ready-{1440,1280,1024}`; at 1440: short, none, topup (phase 2: Top up › opens the sheet), days, moved, offline, loading | Yes in phase 1: no Reminder row, no Top up › (flags). The clock steps are the mock drop's own phases (5:00 · 3:00 · 1:00 · 0:30 · 0:10), not the board's sample; the photo is the mock's placeholder |
+| DeskResultWon (Desktop · Result · you won) | `desk-result-won-{1440,1280,1024}`; at 1440: won-claimed (See prize status, no steps) | Yes, but What happens now keeps the phone's approved claim lines (D1, the owner's open copy question); the support row under the card (a carry-over) |
+| DeskResult (Desktop · Result · didn't win) | `desk-result-lost-{1440,1280,1024}`; at 1440: lost-safer (Take it easy) | Yes, without "You led for" and with Your bids as a number (D3); Take it easy only with safer play on; Your next chance shows the mock's one other scheduled drop (4 across with more) |
+| (no board: D15) | at 1440: cancelled, no-winner, pending, loading | The phone's content in a card on the left, the support row on the right; loading the desktop skeleton |
 
 ## Self-review
 - **Server is right:** nothing new charges; every figure is a server answer (the snapshot / REST drop, `you`, the result,
