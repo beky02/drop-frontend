@@ -11,7 +11,8 @@ import type { RoomButton } from "../room-state";
 
 type Biddable = Extract<RoomButton, { state: "ready" | "back" }>;
 
-type Look = "go" | "busy" | "leading" | "off";
+/** How the button looks in a state (each layout draws its own colours). */
+export type Look = "go" | "busy" | "leading" | "off";
 
 const LOOKS: Record<Look, string> = {
   go: "bg-mint text-text active:bg-mint-pressed",
@@ -20,7 +21,8 @@ const LOOKS: Record<Look, string> = {
   off: "bg-disabled-bg text-disabled-text",
 };
 
-function useLabel(
+/** The button's words, look and icon in every state (shared with the desktop room's button, F106). */
+export function useBidLabel(
   button: RoomButton,
   bidLabel: string | undefined,
 ): { label: string; look: Look; icon: ReactNode } {
@@ -75,6 +77,29 @@ function useLabel(
   }
 }
 
+/**
+ * What a tap does in the button's state (shared with the desktop room's button, F106): only `ready` / `back` bid, and
+ * phase 2's top-up opens; a second tap within the latch does nothing.
+ */
+export function useBidTap(
+  button: RoomButton,
+  onBid: (button: Biddable) => void,
+  onTopup: ((amountSantim: number) => void) | undefined,
+) {
+  const lastTap = useRef(0);
+  const biddable = button.state === "ready" || button.state === "back";
+  const topup = button.state === "topup" && "amountSantim" in button && onTopup !== undefined;
+  const busy = button.state === "sending" || button.state === "checking";
+  const tap = () => {
+    const now = Date.now();
+    if (now - lastTap.current < TAP_LATCH_MS) return;
+    lastTap.current = now;
+    if (biddable) onBid(button);
+    else if (topup && "amountSantim" in button) onTopup?.(button.amountSantim);
+  };
+  return { tap, biddable, topup, busy };
+}
+
 export function BidButton({
   button,
   onBid,
@@ -87,18 +112,8 @@ export function BidButton({
   /** The label of a bid that costs nothing (practice: "Bid · practice"), in place of the fee's. */
   bidLabel?: string;
 }) {
-  const { label, look, icon } = useLabel(button, bidLabel);
-  const lastTap = useRef(0);
-  const biddable = button.state === "ready" || button.state === "back";
-  const topup = button.state === "topup" && "amountSantim" in button && onTopup !== undefined;
-  const busy = button.state === "sending" || button.state === "checking";
-  const tap = () => {
-    const now = Date.now();
-    if (now - lastTap.current < TAP_LATCH_MS) return;
-    lastTap.current = now;
-    if (biddable) onBid(button);
-    else if (topup && "amountSantim" in button) onTopup(button.amountSantim);
-  };
+  const { label, look, icon } = useBidLabel(button, bidLabel);
+  const { tap, biddable, topup, busy } = useBidTap(button, onBid, onTopup);
   return (
     <button
       type="button"

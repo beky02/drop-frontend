@@ -414,3 +414,18 @@ figure, contract 0.13.46); the row shows only when the first page's `stats` isn'
 |---|---|---|---|---|
 | `winners.desk.stats.value` | in prizes | የሽልማት ዋጋ | the owner's board (Desktop · Winners, 8 Dec 2026; copied by script) | the server's `stats.totalPrizeValueSantim` (AWARDED + FULFILLED, null prices left out) |
 | `winners.desk.stats.avg` | average spent by a winner | አንድ አሸናፊ በአማካይ ያወጣው | the owner's board (Desktop · Winners, 8 Dec 2026; copied by script) | the server's `stats.averageSpentSantim` (the mean `winnerSpentSantim`, entry included) |
+
+## 19. The live room on desktop (F106)
+
+The owner's Desktop row 4 boards (outbid, leading, final phase): the action column's money lines, en and am copied from
+the message files by script. Every figure is the server's (`you`, the snapshot) through `formatEtb`; nothing is summed
+on the page. The ladder grid's amounts are the snapshot's `ladderSantim` without "ETB" (the phone's spend line's way).
+`TODO(am-review)` applies.
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `liveRoomEdgeCases.nth` | Your {n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} bid of {maxBids} | ከ{maxBids} ቢዶች {n, selectordinal, other {#ኛው}} | the owner's board (Desktop · Live room, 10 Dec 2026; copied by script) | the bid button's second line while outbid or before the first bid: `nextBidNumber` and the drop's most bids (the server's); the first line is the approved `live.bid` with `nextFeeSantim` (plan D6) |
+| `liveRoomEdgeCases.leadNext` | Next bid: {fee}, only if someone bids | ቀጣዩ ቢድ፦ {fee}፣ ሌላ ሰው ከጫረተ ብቻ | the owner's board (Desktop · Live room, 10 Dec 2026; copied by script) | the bid button's second line while leading: the server's `you.nextFeeSantim` through `formatEtb`; nothing when it is null (plan D10) |
+| `liveRoomEdgeCases.spentL` | Spent | ያወጡት | the owner's board (Desktop · Live room, 10 Dec 2026; copied by script) | the Spent tile's label over the server's `you.spentSantim` (entry included), through `formatEtb` |
+| `liveRoomEdgeCases.of` | of {max} | ከ{max} | the owner's board (Desktop · Live room, 10 Dec 2026; copied by script) | under Spent: the snapshot's `maxSpendSantim` (the most this drop can cost, rule 7), through `formatEtb` |
+| `liveRoomEdgeCases.charge` | Each bid is charged right away and can't be undone. | እያንዳንዱ ቢድ ወዲያውኑ ይከፈላል፤ መመለስ አይቻልም። | the owner's board (Desktop · Live room, 10 Dec 2026; copied by script) | the action column's note under the ladder, with the lock icon |

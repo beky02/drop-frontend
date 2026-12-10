@@ -42,8 +42,11 @@ export function lookOf(tone: RoomTone | null): Look {
   }
 }
 
-/** The tone's words; null for a line that has no approved copy (phase 2's top-up line: money-copy §3, hidden). */
-function useToneText(tone: RoomTone): string | null {
+/**
+ * The tone's words; null for a line that has no approved copy (phase 2's top-up line: money-copy §3, hidden). Shared
+ * with the desktop room's banner (F106).
+ */
+export function useToneText(tone: RoomTone): string | null {
   const t = useT("liveRoom");
   const live = useT("live");
   const etb = useFormatEtb();

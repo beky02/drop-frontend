@@ -3,7 +3,8 @@
 // here (F95 added `/drop`, the drop and business-kit page; F97 made Home everyone's, with the signed-in Home's board;
 // F99 the three help pages, How it works, Fairness and Help & support, with their side menu; F100 Winners; F103 a
 // drop's Winner page; F104 My drops and Me, signed-in pages: the session gate keeps guests out; F105 Wallet, one page
-// on both of its routes; F107 the waiting room and the result).
+// on both of its routes; F106 the live room, paid players only: the room sends anyone else away; F107 the waiting
+// room and the result).
 import { useSyncExternalStore } from "react";
 
 /** Who gets a page's desktop chrome: everyone, or guests only (none since F97; kept for a page designed for guests). */
@@ -22,6 +23,7 @@ export const DESKTOP_PAGES: Readonly<Record<string, Who>> = {
   "/me": "everyone",
   "/me/wallet": "everyone",
   "/me/transactions": "everyone",
+  "/drop/live": "everyone",
   "/drop/wait": "everyone",
   "/drop/result": "everyone",
 };

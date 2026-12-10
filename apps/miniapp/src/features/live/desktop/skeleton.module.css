@@ -1,0 +1,127 @@
+/*
+ * The desktop live room's boxes and its loading shapes (F106; the owner's boards "Desktop · Live room", 1440 px; F98's
+ * pattern). In the first load of /drop/live (the exported HTML draws the shapes from 1024 px before any JS runs), and
+ * the desktop chunk lays its room out in the same boxes, so nothing moves between the moments. Sizes are the board's:
+ * from 1280 px the 420 px action column (468 with its padding); below, 380 px (plan D14).
+ */
+
+/* The page under the top bar: the board's 32 px above the cards. */
+.page {
+  padding: 32px 0 72px;
+}
+
+/* The two columns, 32 px apart. */
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+.main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* The white cards: the board's 24 px radius and the card shadow. */
+.card {
+  box-sizing: border-box;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.stageCard {
+  padding: 16px;
+}
+.logCard {
+  padding: 20px 24px;
+}
+.aside {
+  flex: none;
+  width: 380px;
+  padding: 24px;
+}
+@media (width >= 80rem) {
+  .aside {
+    width: 468px;
+  }
+}
+
+/* The stage: 360 px, 20 px corners. */
+.stage {
+  position: relative;
+  height: 360px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+/* ——— Shapes ——— */
+
+.stageShape {
+  height: 360px;
+  border-radius: 20px;
+}
+.nameShape {
+  width: 55%;
+  height: 22px;
+  margin: 19px 8px 0;
+}
+.lineShape {
+  width: 30%;
+  height: 14px;
+  margin: 10px 8px 6px;
+}
+.logTitle {
+  width: 120px;
+  height: 18px;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+}
+.dot {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.rowLine {
+  width: 40%;
+  height: 14px;
+}
+.banner {
+  height: 80px;
+  border-radius: 18px;
+}
+.button {
+  height: 84px;
+  margin-top: 18px;
+  border-radius: 22px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 20px;
+}
+.tile {
+  height: 96px;
+  border-radius: 16px;
+}
+.ladder {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 26px;
+}
+.cell {
+  height: 36px;
+  border-radius: 10px;
+}

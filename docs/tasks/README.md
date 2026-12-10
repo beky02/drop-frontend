@@ -35,9 +35,10 @@ Updated 10 Dec 2026, main `f424f33c` = origin (F104, F105 and the smoke's update
   - **smoke:** 43 passed, 3 data skips (no B36 kit, no open poll, no DELIVERED in dev). F34a's step needed F105's layout
     (no own-number row on Wallet, "Demo money" inside the Balance label, the folded "Bids #…" row a button, the bottom
     bar's list items): the PM's smoke commit.
-- **In flight:** [F106](F106/spec.md) the live room on desktop (lane A) and [F107](F107/spec.md) the waiting room and the
-  result on desktop (lane B), from the owner's Desktop row 4 (10 Dec). [F108](F108/spec.md) the notifications panel
-  (row 3) goes to the first lane free.
+- **In flight:** [F108](F108/spec.md) the bell's notifications panel (lane A) and [F107](F107/spec.md) the waiting room and
+  the result on desktop (lane B). [F106](F106/spec.md) the live room on desktop is merged (main `81127f4d`, by the PM on
+  the owner's "Yes, merge it"; not pushed; its review fixes not re-reviewed; owner ask not raised: the bid log's fee per
+  row needs `BidRow.bidNumber`).
 - **Next (the owner's final design, 10 Dec):** lane A: F106 → [F108](F108/spec.md) bell panel → [F110](F110/spec.md)
   practice; lane B: F107 → [F109](F109/spec.md) claim → [F111](F111/spec.md) Terms and Privacy. Each starts in its own
   session when its lane frees up. The final canvas also has My limits (row 12, Desktop row 5: goes with
@@ -548,9 +549,9 @@ Owner's notes:
 | [F103](F103/spec.md) | The Winner detail page (the owner, 9 Dec), phone and desktop; the clock column after request 029 (B38) → F103b (lane A) | Final/Desktop · Winner detail | F102 | done |
 | [F104](F104/spec.md) | My drops and Me / Your account (the owner, 10 Dec), phone row 11 + desktop row 5 (lane A) | Final · My drops, Me; Desktop · My drops, Your account | F100b | done |
 | [F105](F105/spec.md) | Wallet and Transactions (the owner, 10 Dec), phone row 11 + desktop row 5, one page on desktop (lane B) | Final · Wallet, Transactions; Desktop · Wallet | F100b | done |
-| [F106](F106/spec.md) | The live room on desktop (the owner, 10 Dec): outbid, leading, final phase (lane A) | Desktop · Live room ×3 | F105 | in_progress |
+| [F106](F106/spec.md) | The live room on desktop (the owner, 10 Dec): outbid, leading, final phase (lane A) | Desktop · Live room ×3 | F105 | done |
 | [F107](F107/spec.md) | The waiting room and the result on desktop, plus the kit's You're in pop-up (lane B) | Desktop · Waiting room, Result ×2, Join done (kit) | F105 | in_progress |
-| [F108](F108/spec.md) | The notifications panel under the desktop bell (the first lane free after F106/F107) | Desktop · Notifications panel | F106 | todo |
+| [F108](F108/spec.md) | The notifications panel under the desktop bell (the first lane free after F106/F107) | Desktop · Notifications panel | F106 | in_progress |
 | [F109](F109/spec.md) | Claim your prize, phone + desktop (the owner's final design, 10 Dec): row 12 / Desktop row 6 (lane B after F107) | Final/Desktop · Claim ×3 | F107 | todo |
 | [F110](F110/spec.md) | The practice drop, phone + desktop: row 13 / Desktop row 7; the starter drop stays parked (lane A after F108) | Final/Desktop · Practice ×4 | F108 | todo |
 | [F111](F111/spec.md) | Terms and Privacy, phone + desktop: one layout, today's text until legal approves the board's (lane B after F109) | Final/Desktop · Terms, Privacy | F109 | todo |
