@@ -16,7 +16,6 @@
   "entryL": "Entry",
   "costEntry": "Entry fee",
   "costBids": "All {maxBids} bids",
-  "costMax": "Most a drop can cost you",
   "costMaxThis": "Most this drop can cost you",
   "refund": "Fees aren't refunded, but if a drop is cancelled you get every birr back.",
   "srEntry": "Entry: {total}",

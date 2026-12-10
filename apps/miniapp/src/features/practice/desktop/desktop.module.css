@@ -1,0 +1,684 @@
+/*
+ * The desktop practice pages (F110; the owner's Desktop row 7 boards, 1440 px; from 1024 px), in their lazy chunk. The
+ * pages' boxes (the step row, the columns, the asides) are skeleton.module.css's (in the first load: nothing moves when
+ * the content replaces the shapes). Colours, radii and shadows are the tokens (#EEF0FF/#2E2F7A → indigo-tint/indigo:
+ * plan D9); sizes the boards'. State colours (a picked person, the clock in FINAL, the button's looks, the outcomes'
+ * marks) stay the utilities the phone uses: this sheet never sets them. Amharic text stays ≥ 13 px at line-height ≥ 1.5
+ * (CLAUDE.md rule 8).
+ */
+
+/* ——— The step row: ← Back, the bars, Skip ——— */
+
+/* Drawn as text, a 48 px target around it. */
+.back,
+.leave {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  border-radius: var(--r-sm);
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  text-decoration: none;
+}
+.leave {
+  color: var(--c-text-3);
+  font-size: 14px;
+}
+.back:lang(am),
+.leave:lang(am) {
+  line-height: 23px;
+}
+.backIcon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.bar {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--c-line);
+}
+.barOn {
+  background: var(--c-indigo);
+}
+.skip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: var(--r-sm);
+  color: var(--c-text-3);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  text-decoration: none;
+}
+.skip:lang(am) {
+  line-height: 23px;
+}
+/* Done keeps Skip's room, hidden (the board's `visibility: hidden`). */
+.keepRoom {
+  visibility: hidden;
+}
+
+/* ——— Cards ——— */
+
+.card {
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.listCard {
+  padding: 8px 22px;
+}
+
+/* ——— A lesson's title column ——— */
+
+.kicker {
+  margin: 0;
+  color: var(--c-link);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+.kicker:lang(am) {
+  letter-spacing: 0;
+  line-height: 20px;
+}
+.lessonTitle {
+  margin: 10px 0 0;
+  color: var(--c-text);
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 52px;
+}
+.lessonTitle:lang(am) {
+  font-size: 40px;
+  letter-spacing: 0;
+  line-height: 60px;
+}
+.lessonTitle:focus {
+  outline: none;
+}
+.lessonSub {
+  margin: 10px 0 0;
+  color: var(--c-text-3);
+  font-size: 18px;
+  line-height: 26px;
+}
+.lessonSub:lang(am) {
+  line-height: 27px;
+}
+.note {
+  display: flex;
+  gap: 12px;
+  margin: 28px 0 0;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--c-indigo-tint);
+  color: var(--c-indigo);
+  font-size: 15px;
+  line-height: 22px;
+}
+.note:lang(am) {
+  line-height: 23px;
+}
+.noteIcon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+/* The quiz's answer (its colours and icon are the phone's Answer). */
+.answer {
+  margin: 28px 0 0;
+  padding: 16px 18px;
+  border-radius: 18px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 23px;
+}
+.answer:lang(am) {
+  line-height: 24px;
+}
+.cta {
+  margin-top: 24px;
+}
+
+/* ——— The scripted round ——— */
+
+.roundHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 0;
+  color: var(--c-text-3);
+  font-size: 14px;
+  line-height: 20px;
+}
+.roundHead:lang(am) {
+  line-height: 21px;
+}
+.headIcon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.beat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+.beatClock {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 60px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 16px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-text);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.beatClockEnd {
+  background: var(--c-red);
+  box-shadow: none;
+  color: var(--c-white);
+}
+/* A person's face: their palette colour from the utilities (avatarColour), or the dash on grey. */
+.face {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  font-weight: 800;
+}
+.faceNobody {
+  background: var(--c-line-strong);
+  color: var(--c-text);
+}
+.beatFace {
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+}
+.beatText {
+  min-width: 0;
+  flex: 1;
+  color: var(--c-text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 23px;
+}
+.beatText:lang(am) {
+  line-height: 26px;
+}
+.beatTo {
+  flex: none;
+  color: var(--c-text-3);
+  font-size: 14px;
+}
+
+/* ——— The watch step's outcomes ——— */
+
+.outcome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  color: var(--c-text-2);
+  font-size: 16px;
+  line-height: 24px;
+}
+.outcome + .outcome {
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+.outcomeWon {
+  color: var(--c-text);
+  font-weight: 800;
+}
+.outcomeMark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-pill);
+}
+
+/* ——— The quiz's three people ——— */
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 140px;
+  border-radius: 18px;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.choiceFace {
+  width: 52px;
+  height: 52px;
+  font-size: 22px;
+}
+.choiceName {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+/* ——— Done ——— */
+
+.doneHead {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.doneMark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  border-radius: var(--r-pill);
+  background: var(--c-indigo);
+  color: var(--c-mint);
+}
+/* A bot's win: the clock on paper (plan D4). */
+.doneMarkLost {
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-text-2);
+}
+.doneIcon {
+  width: 36px;
+  height: 36px;
+}
+.doneText {
+  min-width: 0;
+}
+.doneTitle {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  line-height: 48px;
+}
+.doneTitle:lang(am) {
+  font-size: 36px;
+  letter-spacing: 0;
+  line-height: 54px;
+}
+.doneTitle:focus {
+  outline: none;
+}
+.doneLine {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 17px;
+  line-height: 25px;
+}
+.doneLine:lang(am) {
+  line-height: 26px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 21px;
+  white-space: nowrap;
+}
+.doneButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.seeDrops {
+  width: 320px;
+  max-width: 100%;
+}
+.again {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 220px;
+  min-height: 52px;
+  padding: 0 24px;
+  border-radius: 16px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1.5px var(--c-line);
+  color: var(--c-text);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+  text-decoration: none;
+}
+.realTitle {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 27px;
+}
+.fact {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--c-text-2);
+  font-size: 15px;
+  line-height: 22px;
+}
+.fact:lang(am) {
+  line-height: 23px;
+}
+.factDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-indigo);
+}
+
+/* ——— The free round: the stage card ——— */
+
+.roomHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 24px;
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+}
+.thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+.roomName {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.pName {
+  color: var(--c-text);
+  font-size: 20px;
+  line-height: 26px;
+}
+.pName:lang(am) {
+  font-size: 18px;
+  line-height: 27px;
+}
+.pWho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-text-3);
+  font-size: 14px;
+  line-height: 21px;
+}
+.pChip {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 12px;
+}
+/* "PRACTICE" in Amharic: 13 px at 1.5 (rule 8), in its pill. */
+.pChip:lang(am) {
+  height: auto;
+  font-size: 13px;
+  line-height: 20px;
+}
+.band {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 24px;
+  background: var(--c-indigo-tint);
+  color: var(--c-indigo);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.band:lang(am) {
+  line-height: 23px;
+}
+.bandIcon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.stage {
+  padding: 36px 24px 32px;
+  text-align: center;
+}
+/* The clock's pill (its colours, pink in FINAL and LAST, are ClockFace's). */
+.clock {
+  height: 150px;
+  padding: 0 56px;
+  font-size: 120px;
+  letter-spacing: -4px;
+  line-height: 1;
+}
+.phase {
+  margin: 14px 0 0;
+  font-size: 17px;
+  line-height: 24px;
+}
+.phase:lang(am) {
+  line-height: 26px;
+}
+.leader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 520px;
+  margin: 24px auto 0;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--c-paper);
+  text-align: left;
+}
+.leaderMark {
+  width: 48px;
+  height: 48px;
+  font-size: 18px;
+}
+.leaderText {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.leaderLabel {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 20px;
+}
+.leaderName {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+.leaderHandle {
+  color: var(--c-text);
+  font-size: 18px;
+  line-height: 27px;
+}
+.leaderLine {
+  flex: none;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 20px;
+}
+.count {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.countN {
+  color: var(--c-text);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  line-height: 28px;
+}
+.countL {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* ——— The free round: the bid card ——— */
+
+.bidCard {
+  padding: 24px;
+  text-align: center;
+}
+/* The free button (its looks are PracticeBidButton's). */
+.bid {
+  min-height: 84px;
+  padding: 0 24px;
+  border-radius: 22px;
+  font-size: 22px;
+  line-height: 28px;
+}
+.bid:lang(am) {
+  font-size: 20px;
+  line-height: 30px;
+}
+.oneBid {
+  margin: 14px 0 0;
+  color: var(--c-text-2);
+  font-size: 15px;
+  line-height: 22px;
+}
+.left {
+  margin: 4px 0 0;
+  color: var(--c-text-3);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 21px;
+}
+.free {
+  margin: 14px 0 0;
+  padding-top: 14px;
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 20px;
+}
+.oneBid:lang(am) {
+  line-height: 23px;
+}
+
+/* ——— The free round: Last bids ——— */
+
+.lastCard {
+  padding: 18px 16px;
+}
+.lastTitle {
+  margin: 0;
+  padding: 0 8px 8px;
+  color: var(--c-text-3);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 21px;
+}
+.lastRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: 14px;
+}
+.lastMark {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+.lastWho {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.lastName {
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 22px;
+}
+.lastName:lang(am) {
+  line-height: 23px;
+}
+.lastLine {
+  overflow: hidden;
+  color: var(--c-text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lastWhen {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--c-text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+.lastSeq {
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 22px;
+}

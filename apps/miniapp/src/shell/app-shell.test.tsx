@@ -426,7 +426,7 @@ describe("AppShell (F24b)", () => {
     const column = () => screen.getByText("the page").closest("[data-shell-page]")!.parentElement!;
 
     // Pages with no desktop board yet (F107b put `/drop/joined` on the desktop list: its pop-up over the drop page).
-    it.each(["/me/notifications/", "/drop/bids/", "/practice/"])(
+    it.each(["/me/notifications/", "/drop/bids/", "/story/"])(
       "%s: the phone layout in the column, signed in; a tab route on paper, the others on white",
       async (path) => {
         await open(path);

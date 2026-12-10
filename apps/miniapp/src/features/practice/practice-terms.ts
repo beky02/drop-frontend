@@ -39,8 +39,8 @@ export function startOf(phases: readonly Phase[]): number {
 }
 
 /**
- * `/config`'s default drop for the practice result's real-drop rows (the owner, 29 Nov 2026): only an answer the app
- * already holds — the observer is disabled, so it never asks — else null and no rows. Amounts never come from the
+ * `/config`'s default drop as the app already holds it (the owner, 29 Nov 2026; the story's phases since F110 dropped
+ * the practice result's rows): the observer is disabled, so it never asks; else null. Amounts never come from the
  * bundled terms above.
  */
 export function useHeldDefaultDrop(): AppConfig["defaultDrop"] | null {

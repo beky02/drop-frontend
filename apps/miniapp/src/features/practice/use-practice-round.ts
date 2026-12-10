@@ -6,6 +6,7 @@ import { createPracticeRound, type PracticeRound, type PracticeState } from "@dr
 import { useNow } from "@drop/ui";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useReducer, useState } from "react";
+import type { RoundResult } from "./practice-result";
 import { practiceTerms, startOf } from "./practice-terms";
 
 /** A new round's seed and bot count (3–6), at random. */
@@ -16,13 +17,32 @@ interface Made {
   round: PracticeRound;
   maxBids: number;
   botCount: number;
+  /** When Start was tapped (null for the intro's round, not yet started): Done's "1 minute" (F110). */
+  startedAtMs: number | null;
 }
 
 function newRound(client: QueryClient, seed: number): Made {
   const { phases, maxBids } = practiceTerms(client);
   const botCount = 3 + (seed % 4);
   const round = createPracticeRound({ phases, maxBids, startAtS: startOf(phases), botCount, seed });
-  return { round, maxBids, botCount };
+  return { round, maxBids, botCount, startedAtMs: null };
+}
+
+/**
+ * A finished round's figures for Done (F110 plan D3): won, your bids (the winning one is your last), and from Start to
+ * 0:00 on the engine's own clock (its deadline when it ended), never a second timer. Null while it runs.
+ */
+export function resultOf(
+  made: Pick<Made, "round" | "maxBids" | "startedAtMs">,
+): RoundResult | null {
+  const { state } = made.round;
+  if (state.status !== "ended" || state.deadlineMs === null || made.startedAtMs === null)
+    return null;
+  return {
+    won: state.won === true,
+    bids: made.maxBids - state.myBidsLeft,
+    seconds: Math.max(0, Math.round((state.deadlineMs - made.startedAtMs) / 1000)),
+  };
 }
 
 export interface PracticeView {
@@ -35,11 +55,11 @@ export interface PracticeView {
   /** The round's ladder length, as it was made. */
   maxBids: number;
   botCount: number;
+  /** Once the round has ended: its figures for Done; null while it runs. */
+  result: RoundResult | null;
   /** A new round on a new seed, started at once. */
   start: () => void;
   bid: () => void;
-  /** The same as `start`, from the result. */
-  again: () => void;
 }
 
 export function usePracticeRound(seed: () => number = randomSeed): PracticeView {
@@ -56,11 +76,12 @@ export function usePracticeRound(seed: () => number = randomSeed): PracticeView 
   const at = round.state.atMs;
   const now = tick === null ? null : at === null ? tick : Math.max(tick, at);
 
-  /** A new round on a new seed, started at once (Start practice, and Practice again). */
+  /** A new round on a new seed, started at once (Start practice; Done's Practice again opens a new page's intro). */
   const start = useCallback(() => {
     const fresh = newRound(client, seed());
-    fresh.round.start(Date.now());
-    setCurrent(fresh);
+    const now = Date.now();
+    fresh.round.start(now);
+    setCurrent({ ...fresh, startedAtMs: now });
   }, [client, seed]);
   const bid = useCallback(() => {
     round.bid(Date.now());
@@ -72,8 +93,8 @@ export function usePracticeRound(seed: () => number = randomSeed): PracticeView 
     now,
     maxBids: current.maxBids,
     botCount: current.botCount,
+    result: resultOf(current),
     start,
     bid,
-    again: start,
   };
 }
