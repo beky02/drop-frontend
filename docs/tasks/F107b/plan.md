@@ -58,7 +58,8 @@ quiet "Connecting…" in the clock's place until the socket's first pong gives t
   the user's numbers still loading (wait/cover.ts), not the clock.
 - **Spec fixes made** (lead): `touches_live: true`; owns + `packages/i18n/src/messages/wait/**`, wait tests/e2e; ACs 6–7.
 - **Files outside the original owns**: `features/auth/components/sign-in-dialog.tsx` is imported, not changed;
-  `apps/miniapp/src/lib/page-messages.ts` (`/drop` gains `join.joined` + `join.desk`); `e2e/desktop-detail.spec.ts` (AC8's
+  `apps/miniapp/src/lib/page-messages.ts` (`/drop` gains `join.joined` + `join.desk`); `apps/miniapp/src/shell/desktop-pages.test.ts`
+  (the `/drop/joined` cases beside the one line in `desktop-pages.ts`); `e2e/desktop-detail.spec.ts` (AC8's
   one line expected `/drop/joined/` after Pay; now `?sheet=joined`).
 
 ## Design

@@ -49,6 +49,15 @@ The task gate (the owner, 9 Dec 2026: small tests per task), on `763f8b52`; `mai
 | live build | PASS | `pnpm build -- --concurrency=2` |
 | size-limit | PASS, every route < 300 kB | `pnpm size` |
 
+**Final run after the review fixes** (`89ab3581` + the desktop-off-phone visit; `main` still `b9cfeadf`, nothing to merge):
+check-changed PASS (0 errors, the same 9 warnings outside the diff); Vitest join + wait + drop 633/633; miniapp
+typecheck PASS; Prettier PASS; live build PASS; size PASS, unchanged (`/` 297.61, `/drops` 295.93, `/drop/live` 295.34,
+`/drop` 295.22, `/drop/wait` 293.88, `/me` 293.79, `/drop/result` 291.23, `/drop/joined` 290.08, the rest ≤ 288.01); mock
+build PASS; e2e desktop-join, desktop-wait, wait-room, desktop-detail, detail, back, connection-screens,
+desktop-off-phone: 238/240, then the two reds handled: desktop-off-phone's "every desktop page is opened here" (mine:
+`/drop/joined` is a desktop page now; a visit added, the file 18/18) and desktop-detail's `desktop-join-sheet-360-en`
+(the sheet's bottom at 799 px, not 800, under load: 3/3 alone with `--repeat-each=3`; flaky, see Gaps).
+
 Size-limit (kB gzipped; F108's on main in brackets): `/` 297.61 (297.57) · `/drops` 295.92 (295.88) · `/drop/live` 295.33
 (295.29) · `/drop` 295.22 (295.80) · `/drop/wait` 293.88 (293.71) · `/me` 293.79 (293.75) · `/drop/result` 291.23 ·
 **`/drop/joined` 290.08 (286.12 at F107)** · `/me/drops` 288.01 · `/winner` 287.67 · `/practice/live` 287.05 · `/drop/bids`
@@ -99,8 +108,84 @@ Each test went green, then the behaviour it guards was broken once and the test 
 | joined-popup.test "the SMS line only with drop alerts on and more than 15 minutes to the start" | `Reminder` returning null |
 | joined-popup.test "a balance read that fails offers Try again, never a guessed number" | Try again's onClick a no-op |
 | joined-screen.test "From 1024 px…: replaces itself with /drop?code=…&sheet=joined: no phone page, no reads…" | the desktop `ToDropPage` line removed |
+| *After the review (89ab3581):* | |
+| joined-popup.test "the drop starts while it is open: the socket's start replaces it with the room, once" (L1, Q5) | the RUNNING way returning null |
+| joined-popup.test "the drop is cancelled while it is open: it closes onto the drop page" (L1, Q5) | the final `"close"` way returning null |
+| joined-popup.test "alerts on but 15 minutes or less to the start: no SMS line" (L1) | the reminder ignoring `remindsBeforeStart` |
+| joined-popup.test "before the first pong no SMS line…, then the line…" (L1) | the same |
+| joined-popup.test "a live drop's join is unchanged (Answered 3)…" (S4) | goOn's `drop.status !== "LIVE"` guard removed |
+| joined-popup.test "a reload offline…: the phone page's offline state with Try again" (Q2) | the NETWORK branch never taken (GenericError) |
+| joined-popup.test "Pay → …" Back to drops `data-replace` (Q3) | `replace` removed from the link |
+| joined-popup.test "a balance read that fails…" `chip` has no balance (Q7, N1) | the balance drawn while failed |
+| wait-room.test "before the first pong…" exact digits on a −90 s offset (L3) | `useToStart` given offset 0 after the pong |
+| joined-popup.test "narrowed below 1024 px after the 201: the page stays joined…" (Q1, M1, L2) | **not proven**: stays green with `desktop &&` back in the memo. After the switch the phone layout already draws joined from its own re-read (I couldn't isolate it within the time box), so the fix is kept as defence and the test as a behaviour guard. |
+
+## Review findings
+Panel of six, all on `9d78dd4a`: spec-verifier PASS, quality-reviewer PASS, design-match PASS, money-reviewer PASS,
+perf-budget PASS, live-clock-reviewer FAIL on one MAJOR (missing tests only; it traced the code as right). Fixes in
+`89ab3581`; **the fixes were not re-reviewed** (the owner's rule: one review pass).
+| ID | Sev | Finding | Outcome |
+|---|---|---|---|
+| L1 / Q5 | MAJOR / MINOR | no test for the drop starting or ending while the pop-up is open, the SMS line at ≤ 15 min, or before the first pong | fixed: four tests (proven above) |
+| Q1 / M1 / L2 | MINOR | the joined state from the 201 held only at desktop width: a window narrowed after the join could offer Join again | fixed: `desktop &&` dropped from the memo (test not proven red, above) |
+| Q2 | MINOR | a network failure on the reload read showed the generic error, not the phone's offline state | fixed: `States state="offline"`; test |
+| Q3 | MINOR | Back to drops pushed, so Back from /drops reopened You're in | fixed: replaces, like the waiting room link; test |
+| S4 | MINOR | no desktop test for Answered 3 (live joins unchanged) | fixed: test (a replace on the sheet's entry, F58, plus the toast) |
+| L3 | MINOR | the phone's digits after the pong checked by pattern, not exact | fixed: exact on a −90 s offset |
+| Q7 / N1, Q8 | MINOR, NIT | weak assertions in the failed-balance and phone-width tests | fixed |
+| D1, D2, D6, D8 | MINOR, NIT | padding 34/24 vs the board's 40/32; raw hex; chip gap; a screenshot name in the plan | fixed: `.body` 22/12/12, `--c-indigo`/`--c-white`, gap 4 px, plan |
+| P4, P5 | NIT | the reminder and date line re-rendered every second | fixed: `useNowSelect` |
+| S2 | MINOR | AC4's phone e2e specs not in the gate run | fixed: detail, back, connection-screens and desktop-off-phone added to the final run |
+| S3, D3, D5 | MINOR, NIT | money copy (`join.desk.paid`/`balance`) not in money-copy.md; "Try again" alone in the chip; "Entry · Free · balance" double dot | for the PM (copy calls), below |
+| D4 | MINOR | the phone's locked button still says "Starts in –:––" before the pong | follow-up (Answered 5 named the clock and boxes only) |
+| S1, S5 | MINOR, NIT | README row; `desktop-pages.test.ts` not named outside owns | README is the PM's (lane mode); S5 recorded below |
+| Q4, Q6, Q9 | MINOR, NIT | the ways-on rules copied from the phone page; SignInDialog borrowed from auth; HandOverLink twice | follow-ups (refactors outside this task's need) |
+| P1, P2, P3, P6, P7 | MINOR, NIT | phones carry the desktop skeleton on /drop/joined (~1.5–2 kB); the hand-off waits for the code lookup; Detail's 1 Hz render re-renders the open pop-up; the pop-up chunk loads for guests; `/drop` sends all `join.joined` keys | accepted / follow-ups (inside the gate; the owner's "no trims just to fit") |
+| L4–L7 | NIT | date line on device time before the pong (as the phone page and Detail); the SMS line drops at T−15 while open (as the phone); goOn decides on the tap-time status; an unparseable startAt stays Connecting… | accepted (match the phone page; the contract guarantees a date) |
 
 ## Gaps
 - The phone waiting room's locked bottom button still reads "Starts in –:––" before the first pong (Answered 5 named the
   big clock and the start boxes only); not device time. A follow-up if the PM wants it to say Connecting… too.
 - F12f's refused-lookup backlog row (lead's scope) left: not specific enough to act on here.
+- Flaky under load: `e2e/desktop-detail.spec.ts` "desktop-join-sheet-360-en" read the sheet's bottom at 799 px (first
+  error: `Expected: 800, Received: 799` at line 608) in a 240-test run; 3/3 alone. The sheet's slide-in measured a frame
+  early; not in this diff.
+- Not run: the full `pnpm verify` and the smoke (the PM's on main before a push).
+
+## What changed
+- From 1024 px a pay join of an upcoming drop shows "You're in!" as the pop-up's last step over the drop page
+  (`?sheet=joined`), with the board's chip, Go to the waiting room and Back to drops; the page behind is joined.
+- `/drop/joined` at desktop width hands over to it; without a code (V1 `?id=` only) it stays the phone page, centred.
+- The phone and desktop You're in share one money hook (`useJoinedFacts`).
+- The waiting room says "Connecting…" until the first pong (desktop clock, phone start boxes).
+
+## Deviations
+- Pop-up centred vertically (the board pins it at 96 px from the top; F95's join step is centred).
+- Today's SMS line, only when it applies, instead of the board's "10 minutes before" (Answered 2); no line otherwise.
+- "Go to the waiting room" / "Back to drops" on the kit board too (Answered 1; the kit board says See my drops).
+- ✕: a 40 px circle inside a 48 px hit area; Amharic line-heights raised to ≥ 1.5; radius 24 and the overlay token (the
+  dialog's), not the board's 28 / 0.55.
+- Primary button keeps the kit's type (the board's 17/800 is a little heavier), as every other primary.
+
+## Contract requests
+None.
+
+## Follow-ups (for the PM's backlog)
+- The phone waiting room's locked button: "Connecting…" instead of "Starts in –:––" before the first pong (D4).
+- Share the ways-on rules between the phone page and the pop-up (`joinedWayOn` in joined-facts.ts, Q4); move
+  `SignInDialog` to `src/components/` as a shared desktop dialog (Q6); one `HandOverLink` (Q9).
+- Phones carry the desktop skeleton on `/drop/joined` (~1.5–2 kB, P1); the hand-off could replace from the URL's code
+  without waiting for the lookup (P2); mount the pop-up chunk only when signed in (P6); `/drop` could send only the three
+  `join.joined` keys the pop-up reads (P7).
+
+## For the PM
+- money-copy.md: record `join.desk.paid` ("Paid {entry}" / "{entry} ተከፍሏል") and `join.desk.balance` ("balance {balance}"
+  / "ሂሳብ {balance}") as the board's lines ("Desktop · Join · you're in", copied by script), S3.
+- Copy calls (yours): the failed balance reads "Paid ETB 10 · Try again" (design D3 suggests "balance · Try again"); a
+  free entry reads "Entry · Free · balance ETB 85" (two dots; D5 suggests "Free entry · balance ETB 85").
+- Native review: `wait.connecting` am "በመገናኘት ላይ…".
+- README: the F107b row (lane mode: I didn't edit it).
+- Files outside the original owns (all in the plan): `lib/page-messages.ts`, `shell/desktop-pages.test.ts`,
+  `e2e/desktop-detail.spec.ts`; `features/auth/components/sign-in-dialog.tsx` imported, not changed.
+- Expect a one-line conflict in `shell/desktop-pages.ts` (+ test) with F109: keep both lines.
+- F12f's refused-lookup backlog row left (not specific enough here).

@@ -1,7 +1,7 @@
 ---
 id: F107b
 title: "The desktop You're in pop-up (split from F107, 10 Dec 2026): F95's DeskJoinDone and the kit's DeskJoinDoneKit boards"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # next after F108 (the owner saw the phone page after a join on staging)
 depends_on: [F107, F108]
 frames: ["Desktop · Join · you're in", "Desktop · Join · you're in (kit)"]
