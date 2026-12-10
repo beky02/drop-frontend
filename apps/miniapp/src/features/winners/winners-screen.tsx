@@ -53,14 +53,14 @@ export const SEARCH_DEBOUNCE_MS = 300;
 type Winner = Schemas["Winner"];
 
 /**
- * The first page and its cursor, no search: the desktop page's read and the phone's when nothing is typed (one key, one
- * 10 min lifetime, plan D2). WinnersScreen observes it above the layout switch, so the read sent while the exported phone
- * page hydrates is the one the desktop page shows (review Q1: owned by a layout, it was cancelled and sent again).
+ * The first page and its cursor, no search, no chip: the desktop page's All and the phone's read when nothing is typed
+ * (one key, one 10 min lifetime, plan D2). WinnersScreen observes it above the layout switch, so the read sent while the
+ * exported phone page hydrates is the one the desktop page shows (review Q1: owned by a layout, it was cancelled and
+ * sent again).
  */
 export function useWinnersPages(api: ApiClient) {
   return useInfiniteQuery(winnersPagesQuery(api, ""));
 }
-export type WinnersList = ReturnType<typeof useWinnersPages>;
 
 const inApp = (href: string | null): `/${string}` =>
   href !== null && href.startsWith("/") ? (href as `/${string}`) : "/winners/";
@@ -104,7 +104,9 @@ export function WinnersScreen({ api = appApi }: WinnersDeps) {
   const failed = useDesktopFailed();
   const desktop = useDesktopLayout();
   const desktopLoading = useDesktopLoading();
-  const list = useWinnersPages(api);
+  // All's first page, observed above the switch (F100 review Q1): the read the hydrating phone page sends is the one the
+  // desktop page shows for All, never cancelled and sent again. A chip's read is the desktop chunk's (F100b).
+  useWinnersPages(api);
   if (desktop) {
     return (
       <LazyBoundary
@@ -112,7 +114,7 @@ export function WinnersScreen({ api = appApi }: WinnersDeps) {
         holding={<WinnersSkeleton />}
         onFail={reportDesktopFailure}
       >
-        <LazyDesktopWinners list={list} />
+        <LazyDesktopWinners api={api} />
       </LazyBoundary>
     );
   }

@@ -44,6 +44,39 @@
   gap: 12px;
 }
 
+/*
+ * ——— The chips (F100b): 48 px targets with the board's 40 px pills, so a pill's top is the board's 28 px under the
+ * header and the cards the board's 20 px under it. The first paint draws the row's shapes, so the cards don't move when
+ * the first page's chips land. ———
+ */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 24px;
+}
+.chips + .grid {
+  margin-top: 16px;
+}
+.chipShape {
+  height: 40px;
+  margin-block: 4px;
+  border-radius: var(--r-pill);
+}
+.w56 {
+  width: 56px;
+}
+.w64 {
+  width: 64px;
+}
+.w76 {
+  width: 76px;
+}
+.w92 {
+  width: 92px;
+}
+
 /* ——— The cards: three across, 24 px apart, 28 px under the header (the board's gap to the next block) ——— */
 
 .grid {

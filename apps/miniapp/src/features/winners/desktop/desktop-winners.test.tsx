@@ -28,10 +28,12 @@ vi.mock("./desktop-winners", async (importOriginal) => {
   return { ...real, DesktopWinners };
 });
 
+/** The URL's query (`?type=` for a chip, F100b) and the router's replace, which a chip tap calls. */
+const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/winners/",
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: nav.replace, prefetch: vi.fn() }),
+  useSearchParams: () => nav.params,
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
@@ -62,6 +64,8 @@ const native = window.matchMedia;
 beforeEach(() => {
   wide = true;
   boom.on = false;
+  nav.params = new URLSearchParams();
+  nav.replace.mockReset();
   widthListeners.clear();
   window.matchMedia = ((media: string) => ({
     get matches() {
@@ -92,9 +96,9 @@ function open(options: Parameters<typeof openScreen>[1] = {}) {
 }
 
 /** 25 winners: the sample's two and 23 copies of D2, a minute apart (pages of 20). */
-function manyWinners() {
+function manyWinners(copies = 23) {
   const lost = mock.db.results[LOST]!;
-  for (let i = 0; i < 23; i += 1) {
+  for (let i = 0; i < copies; i += 1) {
     const id = `d0000000-0000-4000-8000-${String(900000000000 + i)}`;
     mock.db.drops[id] = { ...mock.db.drops[LOST]!, id };
     mock.db.results[id] = {
@@ -106,7 +110,7 @@ function manyWinners() {
 }
 
 describe("Winners on desktop (F100)", () => {
-  it("from 1024 px: the board's page (the h1 and line, the cards, the band); no phone hero, no stats, no chips", async () => {
+  it("from 1024 px: the board's page (the h1 and line, the chips, the cards, the band); no phone hero, no stats below 10", async () => {
     await open();
     await waitFor(() => expect(cards()).toHaveLength(2));
     const page = document.querySelector("[data-desktop-winners]")!;
@@ -120,9 +124,12 @@ describe("Winners on desktop (F100)", () => {
     expect(cards()[0]).toHaveTextContent("Abel_77");
     expect(cards()[1]).toHaveTextContent("Selam_42");
     expect(document.querySelector("[data-hero]")).toBeNull();
-    // No stats row and no category chips until request 028 (F100b): no buttons but the page's own, no number cards.
-    expect(screen.queryByRole("button", { pressed: true })).toBeNull();
+    // F100b: two winners, so no number cards (the server's null below 10); the chips from `filters`, All chosen.
+    expect(page.querySelector("[data-stats]")).toBeNull();
     expect(page).not.toHaveTextContent("prizes won");
+    const chips = within(screen.getByRole("group", { name: "Filter winners" }));
+    expect(chips.getAllByRole("button").map(text)).toEqual(["All", "Phones · 1", "TVs · 1"]);
+    expect(chips.getByRole("button", { pressed: true })).toHaveTextContent("All");
     // The band → the desktop Fairness page.
     const band = page.querySelector("[data-check-band]") as HTMLElement;
     expect(within(band).getByRole("heading", { level: 2 })).toHaveTextContent("Check any win");
@@ -322,5 +329,159 @@ describe("Winners on desktop (F100)", () => {
     await open({ prepare: (client) => client.setDefaultOptions({ queries: { retryDelay: 0 } }) });
     expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
     expect(document.querySelector("[data-desktop-winners]")).not.toBeNull();
+  });
+});
+
+/**
+ * Changes every `/winners` answer's `stats` and `filters`: "absent" takes them out (a server before 0.13.46, staging until
+ * its redeploy), "null" nulls them (a first page the server couldn't count in time).
+ */
+function answerWithout(
+  api: Parameters<Parameters<typeof openScreen>[0]>[0]["api"],
+  how: "absent" | "null",
+) {
+  api.use({
+    async onResponse({ request, response }) {
+      if (!new URL(request.url).pathname.endsWith("/winners")) return undefined;
+      const body = (await response.clone().json()) as Record<string, unknown>;
+      if (how === "absent") {
+        delete body.stats;
+        delete body.filters;
+      } else {
+        body.stats = null;
+        body.filters = null;
+      }
+      return new Response(JSON.stringify(body), {
+        status: response.status,
+        headers: response.headers,
+      });
+    },
+  });
+}
+
+describe("Winners' stats and chips on desktop (F100b, contract 0.13.46)", () => {
+  const stats = () => document.querySelector("[data-stats]");
+  const statText = (key: string) => text(document.querySelector(`[data-stat="${key}"]`));
+  const chipGroup = () => screen.queryByRole("group", { name: "Filter winners" });
+
+  it("the stats row from 10 winners: prizes won, in prizes, the average a winner spent, the server's figures via formatEtb", async () => {
+    manyWinners(8); // 10: the sample's two and 8 copies of D2 (LG TV, ETB 150,000, spent ETB 63)
+    await open();
+    await waitFor(() => expect(stats()).not.toBeNull());
+    // Each label (dt) before its value (dd) in the reading order; the value drawn on top (CSS).
+    expect(statText("won")).toBe("prizes won10");
+    // 9 × ETB 150,000 + ETB 33,000; (9 × 6300 + 1500) / 10 = 5820 santim.
+    expect(statText("value")).toBe("in prizesETB 1,383,000");
+    expect(statText("avg")).toBe("average spent by a winnerETB 58.20");
+    // In the header, beside the title (the board's slot).
+    expect(stats()!.closest("[data-desktop-winners]")).not.toBeNull();
+  });
+
+  it("the stats and chips stay after Show more: the first page's (a later page carries both as null)", async () => {
+    manyWinners(23);
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(20));
+    expect(statText("won")).toBe("prizes won25");
+    await pastLatch();
+    fireEvent.click(screen.getByRole("button", { name: "Show more winners" }));
+    await waitFor(() => expect(cards()).toHaveLength(25));
+    expect(statText("won")).toBe("prizes won25");
+    expect(within(chipGroup()!).getAllByRole("button").map(text)).toEqual([
+      "All",
+      "TVs · 24",
+      "Phones · 1",
+    ]);
+  });
+
+  it("9 winners: no stats row (the server's null); the chips stay", async () => {
+    manyWinners(7);
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(9));
+    expect(stats()).toBeNull();
+    expect(chipGroup()).not.toBeNull();
+  });
+
+  for (const how of ["null", "absent"] as const) {
+    it(`AC2: stats and filters ${how} (${how === "null" ? "a count that didn't finish in time" : "a server before 0.13.46"}): no row, no chips, the cards`, async () => {
+      manyWinners(8); // 10 winners: the mock's own answer has both
+      await openScreen(
+        (deps) => {
+          answerWithout(deps.api, how);
+          return <WinnersScreen api={deps.api} />;
+        },
+        { copy: PAGE_MESSAGES.winners },
+      );
+      await waitFor(() => expect(cards()).toHaveLength(10));
+      expect(stats()).toBeNull();
+      expect(chipGroup()).toBeNull();
+      expect(screen.queryByRole("button", { pressed: true })).toBeNull();
+    });
+  }
+
+  it("filters null with a chip in the URL: All and that chip, so the filter in force can be undone", async () => {
+    nav.params = new URLSearchParams("type=tv");
+    await openScreen(
+      (deps) => {
+        answerWithout(deps.api, "null");
+        return <WinnersScreen api={deps.api} />;
+      },
+      { copy: PAGE_MESSAGES.winners },
+    );
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    expect(within(chipGroup()!).getAllByRole("button").map(text)).toEqual(["All", "TVs"]);
+  });
+
+  it("a chip in the URL is read with its filter and shown chosen; another chip's tap replaces ?type=, All clears it", async () => {
+    nav.params = new URLSearchParams("type=tv");
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    expect(cards()[0]).toHaveTextContent("Abel_77"); // the LG TV only
+    const tvRead = winnerReads().find((entry) => entry.query.category === "TV");
+    expect(tvRead).toBeDefined();
+    expect(tvRead!.query.kind).toBeUndefined();
+    const chips = within(chipGroup()!);
+    expect(chips.getByRole("button", { pressed: true })).toHaveTextContent("TVs · 1");
+    fireEvent.click(chips.getByRole("button", { name: "Phones · 1" }));
+    expect(nav.replace).toHaveBeenLastCalledWith("/winners/?type=phone", { scroll: false });
+    fireEvent.click(chips.getByRole("button", { name: "All" }));
+    expect(nav.replace).toHaveBeenLastCalledWith("/winners/", { scroll: false });
+  });
+
+  it("the Kits chip reads kind=kit; a chip with no winners says so, All in the row", async () => {
+    nav.params = new URLSearchParams("type=kit");
+    await open();
+    expect(await screen.findByText("No winners in this category yet")).toBeInTheDocument();
+    expect(winnerReads().some((entry) => entry.query.kind === "kit" && !entry.query.category)).toBe(
+      true,
+    );
+    const chips = within(chipGroup()!);
+    // Not in `filters` yet: kept at the end, without a count.
+    expect(chips.getAllByRole("button").map(text)).toEqual([
+      "All",
+      "Phones · 1",
+      "TVs · 1",
+      "Kits",
+    ]);
+    expect(chips.getByRole("button", { pressed: true })).toHaveTextContent("Kits");
+  });
+
+  it("AC3: Show more within a chip sends that chip's own cursor with its filter, never another's", async () => {
+    manyWinners(23);
+    nav.params = new URLSearchParams("type=tv");
+    await open();
+    await waitFor(() => expect(cards()).toHaveLength(20));
+    await pastLatch();
+    fireEvent.click(screen.getByRole("button", { name: "Show more winners" }));
+    await waitFor(() => expect(cards()).toHaveLength(24)); // D2 and its 23 copies
+    const last = winnerReads().at(-1)!;
+    expect([last.query.category, last.query.cursor]).toEqual(["TV", "TV-20"]);
+    // Every read: a cursor only with the chip it came from.
+    for (const entry of winnerReads()) {
+      if (entry.query.cursor) {
+        expect(entry.query.cursor.split("-")[0]).toBe(
+          entry.query.category ?? entry.query.kind ?? "all",
+        );
+      }
+    }
   });
 });

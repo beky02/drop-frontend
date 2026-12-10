@@ -15,10 +15,12 @@ import styles from "./skeleton.module.css";
 export const WINNERS_PAGE = styles.page;
 /** The cards' grid: three across, 24 px apart (the skeleton's and the page's list). */
 export const WINNERS_GRID = styles.grid;
+/** The chips' row (F100b), right above the grid (the skeleton's and the page's). */
+export const WINNERS_CHIPS = styles.chips;
 
 /**
- * The header row: "Winners" (40/48) and the board's line, up to 620 px; at its right `aside`, the slot F100b fills with
- * the 3 number cards (shown from 10 winners: the owner, 8 Dec). Empty until request 028's stats are synced.
+ * The header row: "Winners" (40/48) and the board's line, up to 620 px; at its right `aside`, the 3 number cards when
+ * the first page's `stats` isn't null (F100b: the server's threshold is the owner's "From 10 winners").
  */
 export function WinnersHead({ aside }: { aside?: ReactNode }) {
   const t = useT("winners");
@@ -54,6 +56,25 @@ function CardSkeleton() {
   );
 }
 
+/** The chips' shapes (All and three more, the board's widths) while the first page loads (F100b). */
+export function ChipsSkeleton() {
+  return (
+    <div aria-hidden="true" data-chips-skeleton="" className={styles.chips}>
+      {[56, 92, 64, 76].map((width) => (
+        <span key={width} className={`${SHAPE} ${styles.chipShape} ${WIDTH[width]}`} />
+      ))}
+    </div>
+  );
+}
+
+/** The chip shapes' widths (no inline styles in the exported HTML: CSP). */
+const WIDTH: Record<number, string | undefined> = {
+  56: styles.w56,
+  92: styles.w92,
+  64: styles.w64,
+  76: styles.w76,
+};
+
 /** The 6 cards while the first page loads (the handover: "loading shows 6 skeleton cards"). */
 export function CardsSkeleton() {
   return (
@@ -71,6 +92,7 @@ export function WinnersSkeleton() {
     <div data-desktop-skeleton="winners" className={styles.page}>
       <main className={WRAP}>
         <WinnersHead />
+        <ChipsSkeleton />
         <CardsSkeleton />
       </main>
     </div>

@@ -17,6 +17,27 @@
     "logT": "Check any win",
     "logB": "Open a result and see every bid, second by second. DROP never bids.",
     "logCta": "How fairness works",
-    "seeAll": "See all drops"
+    "seeAll": "See all drops",
+    "chipsLabel": "Filter winners",
+    "chip": {
+      "all": "All",
+      "phone": "Phones",
+      "tv": "TVs",
+      "appliance": "Home",
+      "kit": "Kits",
+      "airtime": "Airtime",
+      "other": "Other",
+      "gaming": "Game zones",
+      "barber": "Barber shops",
+      "cafe": "Cafés",
+      "juice": "Juice bars",
+      "tailoring": "Tailoring"
+    },
+    "stats": {
+      "won": "prizes won",
+      "value": "in prizes",
+      "avg": "average spent by a winner"
+    },
+    "emptyChip": "No winners in this category yet"
   }
 }
