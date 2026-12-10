@@ -1,18 +1,22 @@
 {
   "title": "Claim your prize",
-  "yourPrize": "Your prize",
   "heading": "Check your name and phone",
-  "sub": "Our team will call this number to arrange delivery. You can change both.",
+  "sub": "Our team calls this number to arrange delivery. You can change both.",
   "nameLabel": "Full name",
   "phoneLabel": "Phone number",
   "phoneHelp": "We only use it to call you about this prize.",
   "cta": "Confirm & request a call",
-  "nameHelp": "Must match the ID you show when you receive the prize. We check it then.",
+  "nameHelp": "Must match your ID and your telebirr account. We check it when you get the prize.",
   "nameHelpKyc": "From your telebirr account. It must match the ID you show when you receive the prize, so it can't be changed.",
   "nameRequired": "Enter your full name as it is on your ID.",
   "nameRule": "Use {min}–{max} letters, spaces and . ' - only, starting with a letter.",
   "nameLocked": "This name comes from your telebirr account and can't be changed.",
   "phoneInvalid": "Enter an Ethiopian mobile number, like 0912 345 678.",
   "saveFailed": "We couldn't save this. Please try again.",
-  "offline": "You're offline. Check your mobile data or Wi-Fi, then try again."
+  "offline": "You're offline. Check your mobile data or Wi-Fi, then try again.",
+  "won": "YOU WON",
+  "wonLine": "Won on {date} · {bids, plural, one {# bid} other {# bids}} · spent {spent}",
+  "later": "Not now",
+  "nextH": "What happens next",
+  "crumb": "Your account"
 }

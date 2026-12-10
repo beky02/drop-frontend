@@ -34,7 +34,17 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/drop/live": "everyone",
       "/drop/wait": "everyone",
       "/drop/result": "everyone",
+      "/claim": "everyone",
+      "/claim/called": "everyone",
+      "/claim/status": "everyone",
     });
+  });
+
+  it("the three claim pages for everyone (F109), with or without the slash, settled or not", () => {
+    for (const path of ["/claim", "/claim/", "/claim/called", "/claim/called/", "/claim/status/"]) {
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
   });
 
   it("the waiting room and the result for everyone (F107), with or without the slash, settled or not", () => {

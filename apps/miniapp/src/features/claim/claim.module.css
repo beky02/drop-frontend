@@ -1,0 +1,520 @@
+/*
+ * The claim's phone pages (F109; the owner's final row 12, "Final · Claim your prize", "· we'll call you", "· prize
+ * status", 360 px). In the claim routes' own stylesheet, not new utilities: nothing here reaches another route's first
+ * load. Colours, radii and shadows are the tokens; sizes the boards'. Amharic body text stays ≥ 13 px at line-height
+ * ≥ 1.5 (CLAUDE.md rule 8): the boards' 12 px lines are 13 px in Amharic, and every line-height is 1.5 there.
+ */
+
+/* ——— The page ——— */
+
+/* The three boards sit on paper. */
+.page {
+  background: var(--c-paper);
+}
+
+/* The page's column: the boards' 16 px gutter, 14 px between the blocks (prize status: 12 px). */
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 16px 24px;
+}
+.bodyTight {
+  gap: 12px;
+}
+
+/* A white card: the boards' 22 px radius and soft shadow. */
+.card {
+  border-radius: 22px;
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+
+/* ——— The prize card ——— */
+
+.prize {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+.tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, var(--c-stage) 72%);
+}
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.prizeText {
+  min-width: 0;
+  flex: 1;
+}
+.won {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--c-yellow-strong);
+  color: var(--c-indigo);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.won:lang(am) {
+  font-size: 13px;
+}
+.wonIcon {
+  width: 13px;
+  height: 13px;
+}
+.prizeName {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+.won + .prizeName {
+  margin-top: 4px;
+}
+.prizeLine {
+  display: block;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.prizeLine:lang(am) {
+  line-height: 20px;
+}
+
+/* ——— Check your name and phone ——— */
+
+.heading {
+  margin: 6px 0 0;
+  color: var(--c-text);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 26px;
+}
+.heading:lang(am) {
+  line-height: 30px;
+}
+.sub {
+  margin: 4px 0 0;
+  color: var(--c-text-3);
+  font-size: 14px;
+  line-height: 20px;
+}
+.sub:lang(am) {
+  line-height: 21px;
+}
+.phoneLabel {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pencil {
+  display: inline-flex;
+  padding-right: 6px;
+  color: var(--c-text-3);
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+/* Not now: the boards' quiet link, a 48 px target. */
+.later {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 16px;
+  color: var(--c-text-3);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* ——— What happens next ——— */
+
+.steps {
+  padding: 6px 16px;
+}
+.stepsTitle {
+  margin: 0;
+  padding: 10px 0 2px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+.stepList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+}
+.step + .step {
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+.num {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1.5px var(--c-handle);
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 800;
+}
+.numFirst {
+  background: var(--c-indigo);
+  box-shadow: none;
+  color: var(--c-white);
+}
+.stepText {
+  min-width: 0;
+  flex: 1;
+}
+.stepTitle {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
+}
+.stepTitle:lang(am) {
+  line-height: 21px;
+}
+.stepLine {
+  display: block;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.stepLine:lang(am) {
+  line-height: 20px;
+}
+
+/* ——— We'll call you ——— */
+
+/* The way back (the board's arrow, no title: the page's h1 is under the picture). */
+.bar {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 16px 0 4px;
+}
+.back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  color: var(--c-indigo);
+}
+.called {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 20px 24px;
+  text-align: center;
+}
+.callIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 38px;
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+}
+.calledTitle {
+  margin: 18px 0 0;
+  color: var(--c-text);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 32px;
+}
+.calledTitle:lang(am) {
+  line-height: 39px;
+}
+.calledBody {
+  margin: 8px 0 0;
+  color: var(--c-text-2);
+  font-size: 15px;
+  line-height: 22px;
+}
+.calledBody:lang(am) {
+  line-height: 23px;
+}
+.number {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  margin-top: 14px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-text);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.calledSteps {
+  align-self: stretch;
+  margin-top: 18px;
+  text-align: left;
+}
+.note {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 19px;
+  text-align: left;
+}
+.note:lang(am) {
+  line-height: 20px;
+}
+.noteIcon {
+  flex: none;
+  margin-top: 2px;
+}
+.noteText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.noteStrong {
+  color: var(--c-text);
+}
+.calledActions {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 2px;
+  margin-top: 22px;
+}
+.change {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 16px;
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* ——— Prize status ——— */
+
+.timeline {
+  margin: 0;
+  padding: 18px 16px 6px;
+  list-style: none;
+}
+.row {
+  display: flex;
+  gap: 14px;
+}
+.rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+}
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 2px var(--c-handle);
+}
+.markDone {
+  background: var(--c-green-text);
+  box-shadow: none;
+  color: var(--c-white);
+}
+.markNow {
+  box-shadow: inset 0 0 0 2px var(--c-indigo);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--c-indigo);
+}
+/* The rail between two steps: the boards' 34 px, longer when a step's text wraps. */
+.line {
+  flex: 1;
+  width: 2px;
+  min-height: 34px;
+  margin: 4px 0;
+  background: var(--c-line);
+}
+.lineDone {
+  background: var(--c-green-text);
+}
+.rowText {
+  min-width: 0;
+  flex: 1;
+  padding: 3px 0 12px;
+}
+.rowTitle {
+  display: block;
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.rowTitle:lang(am) {
+  line-height: 23px;
+}
+/* A step not reached yet: the boards' muted ink, one shade darker for the text contrast (WCAG 1.4.3). */
+.rowTitleNext {
+  color: var(--c-muted-strong);
+  font-weight: 600;
+}
+.rowLine {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.rowLine:lang(am) {
+  line-height: 20px;
+}
+
+/* The delivery-photo switch's card. */
+.photoCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+}
+.photoRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.photoText {
+  min-width: 0;
+  flex: 1;
+}
+.photoTitle {
+  display: block;
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
+}
+.photoTitle:lang(am) {
+  line-height: 21px;
+}
+.photoSub {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 17px;
+}
+.photoSub:lang(am) {
+  font-size: 13px;
+  line-height: 20px;
+}
+.soon {
+  flex: none;
+  color: var(--c-text-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* The switch: a 48 px target around the boards' 52 × 30 track. Off is the muted grey, not the boards' paler one: the
+   track keeps 3:1 against the card (WCAG 1.4.11). */
+.switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 48px;
+  border-radius: 999px;
+}
+.track {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 52px;
+  height: 30px;
+  padding: 3px;
+  border-radius: 15px;
+  background: var(--c-muted);
+  transition: background-color 150ms ease;
+}
+.trackOn {
+  justify-content: flex-end;
+  background: var(--c-indigo);
+}
+.trackBusy {
+  opacity: 0.6;
+}
+.knob {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--c-white);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--c-indigo) 20%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    transition: none;
+  }
+}
+.failed {
+  margin: 0;
+  color: var(--c-red-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.statusActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+.statusActionsOne {
+  grid-template-columns: 1fr;
+}

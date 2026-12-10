@@ -1,11 +1,11 @@
 ---
 id: F109
 title: "Claim your prize, phone and desktop (the owner's final design, 10 Dec 2026): phone row 12 and Desktop row 6"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: B # after F107
 depends_on: [F107]
 frames: ["Final · Claim your prize · check name and phone", "Final · Claim · we'll call you", "Final · Claim · prize status", "Desktop · Claim ×3"]
-touches_money: false
+touches_money: true # the won line shows the server's spend (the lead's scope fix 3)
 touches_live: false
 touches_ui: true
 touches_api: false # the claim reads and writes as today (`/me/claims…`), the photo consent, /me, /config
