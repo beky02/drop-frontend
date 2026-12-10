@@ -188,6 +188,18 @@ describe("the desktop bell's notifications panel (F108)", () => {
     expect(screen.getByRole("dialog")).toBe(panel);
   });
 
+  it("Mark all as read refused: the page's line in an alert, the dots left as the server has them, still open", async () => {
+    mock.use("notificationsRead:FORBIDDEN");
+    await openBar();
+    fireEvent.click(bell());
+    const panel = await dialog();
+    await within(panel).findAllByRole("listitem");
+    fireEvent.click(within(panel).getByRole("button", { name: "Mark all as read" }));
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(within(panel).getAllByText("Unread")).toHaveLength(2);
+    expect(screen.getByRole("dialog")).toBe(panel);
+  });
+
   it("a click with a modifier key or the middle button follows the link to the page: no panel", async () => {
     await openBar();
     // Each one on its own: the link's default not prevented (`fireEvent` answers false when it is), still closed.
