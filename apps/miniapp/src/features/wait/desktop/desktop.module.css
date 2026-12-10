@@ -1,0 +1,384 @@
+/*
+ * The waiting room on desktop (F107; the owner's board "Desktop · Waiting room · 4 min to go", 1440 px, from 1024 px):
+ * the stage card and the aside's cards. Imported by the desktop chunk only; the page box and the columns are
+ * skeleton.module.css's (the first paint draws them too). Colours, radii and shadows are the tokens; sizes the board's.
+ */
+
+/* ——— The stage card ——— */
+
+.stageCard {
+  padding: 16px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.stage {
+  position: relative;
+  height: 380px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, var(--c-white) 0%, var(--c-stage) 72%);
+}
+/* The board's art box: 168 px tall from 26 px (clear of the clock block, the days line too), at most 240 px wide (clear
+   of the two pills at 1024). */
+.photo {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  width: auto;
+  max-width: min(60%, 240px);
+  height: 168px;
+  object-fit: contain;
+  transform: translateX(-50%);
+}
+.inChip {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 15px;
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chipCheck {
+  width: 14px;
+  height: 14px;
+}
+/* The board's 34 px pill in a 48 px target (rule 10). */
+.sound {
+  position: absolute;
+  top: 9px;
+  right: 16px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 11px;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* The pill inside the button's box (nothing overflows it). */
+.sound::before {
+  position: absolute;
+  inset: 7px 0;
+  z-index: -1;
+  border-radius: 17px;
+  background: var(--c-white);
+  box-shadow: var(--e-1);
+  content: "";
+}
+.sound:hover::before {
+  box-shadow: var(--e-float);
+}
+.speaker {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.startsIn {
+  position: absolute;
+  right: 0;
+  bottom: 22px;
+  left: 0;
+  text-align: center;
+}
+.startsLabel {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text-3);
+}
+.clockBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.days {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 800;
+  color: var(--c-text);
+}
+.clock {
+  font-size: 96px;
+  line-height: 100px;
+  font-weight: 800;
+  letter-spacing: -2px;
+  color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+}
+/* h:mm:ss: smaller, so the hours fit the stage at 1024. */
+.clockLong {
+  font-size: 72px;
+  line-height: 100px;
+}
+/* Offline or the socket quiet (F43b's way): the caption colour and a lighter weight, never opacity (AA contrast). */
+.stale {
+  font-weight: 500;
+  color: var(--c-text-3);
+}
+.infoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 12px 8px;
+}
+.names {
+  min-width: 0;
+}
+.name {
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+.counts {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-3);
+}
+.price {
+  flex: none;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  color: var(--c-green-text);
+  white-space: nowrap;
+}
+.keep {
+  margin: 8px 12px 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--c-paper);
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--c-text-2);
+}
+
+/* ——— The aside's cards ——— */
+
+.card {
+  padding: 22px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.cardTitle {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--c-text);
+  outline: none;
+}
+.cardSub {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-text-2);
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--c-text);
+}
+.rowText {
+  min-width: 0;
+  flex: 1;
+}
+.dot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ok {
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+}
+.warn {
+  background: var(--c-amber-tint);
+  color: var(--c-amber-text);
+}
+.info {
+  background: var(--c-indigo-tint);
+}
+.dotCheck {
+  width: 13px;
+  height: 13px;
+}
+.demoLow {
+  padding: 4px 0 0 34px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-amber-text);
+}
+.topUp {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin: 0 0 -12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-link);
+  cursor: pointer;
+}
+.topUp:hover {
+  text-decoration: underline;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--c-paper);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.stepDot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+}
+.grey {
+  background: var(--c-line-strong);
+}
+.amber {
+  background: var(--c-amber);
+}
+.red {
+  background: var(--c-red);
+}
+.stepTime {
+  flex: none;
+  width: 48px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+.stepText {
+  min-width: 0;
+  color: var(--c-text-3);
+}
+
+/* ——— Practice and Leave ——— */
+
+.practice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--c-mint-soft);
+  box-shadow: inset 0 0 0 1.5px var(--c-mint-soft-line);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-link);
+  text-decoration: none;
+}
+.practice:hover {
+  box-shadow:
+    inset 0 0 0 1.5px var(--c-mint-soft-line),
+    var(--e-1);
+}
+.play {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+.leave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-text-3);
+  text-decoration: none;
+}
+.leave:hover {
+  text-decoration: underline;
+}
+
+/* Amharic at line-height 1.5 (rule 8). */
+.counts:lang(am),
+.row:lang(am),
+.step:lang(am),
+.startsLabel:lang(am),
+.cardTitle:lang(am),
+.days:lang(am) {
+  line-height: 1.5;
+}
+.name:lang(am) {
+  line-height: 36px;
+}
+.keep:lang(am) {
+  line-height: 1.5;
+}

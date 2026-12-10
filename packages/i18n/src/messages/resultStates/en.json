@@ -15,5 +15,24 @@
   "noTitle": "No bids were placed",
   "noBody": "No bids were placed, so there's no winner. Entry fees aren't refunded.",
   "lostSummaryFree": "{bids, plural, one {# bid} other {# bids}} ({bidSpend}). {totalBids} bids in total. Every bid is in the public log.",
-  "free": "Free"
+  "free": "Free",
+  "desk": {
+    "wonTag": "YOU WON",
+    "wonT": "{product} is yours",
+    "wonSub": "You made the last bid when the clock hit 0:00.",
+    "nextT": "What happens now",
+    "callT": "We call you within 24 hours",
+    "callB": "To agree on the address and time.",
+    "deliveryT": "Free delivery",
+    "deliveryB": "In Addis Ababa. Outside Addis by courier, also free.",
+    "confirm": "Confirm delivery details",
+    "share": "Share your win",
+    "log": "See every bid of this drop",
+    "lostT": "{handle} won {product}",
+    "lostSub": "{handle} made the last bid at 0:00 and spent {spent} in total.",
+    "lostNote": "Nothing else is charged. Your balance is {balance}.",
+    "nextDrops": "Your next chance",
+    "lowT": "Take it easy",
+    "lowB": "Set a daily limit or take a break any time in your account."
+  }
 }

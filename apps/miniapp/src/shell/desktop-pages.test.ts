@@ -17,7 +17,7 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103), My drops and Me (F104), Wallet (F105) and the live room (F106), each for everyone", () => {
+  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103), My drops and Me (F104), Wallet (F105), the live room (F106), the waiting room and the result (F107), each for everyone", () => {
     expect(DESKTOP_PAGES).toEqual({
       "/": "everyone",
       "/drops": "everyone",
@@ -32,7 +32,16 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/me/wallet": "everyone",
       "/me/transactions": "everyone",
       "/drop/live": "everyone",
+      "/drop/wait": "everyone",
+      "/drop/result": "everyone",
     });
+  });
+
+  it("the waiting room and the result for everyone (F107), with or without the slash, settled or not", () => {
+    for (const path of ["/drop/wait", "/drop/wait/", "/drop/result", "/drop/result/"]) {
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
   });
 
   it("Wallet on both of its routes (F105), with or without the slash; not Me's other pages", () => {
@@ -60,7 +69,7 @@ describe("the desktop pages (F94 scope 2)", () => {
     expect(hasDesktopChrome("/settings/help/", signedIn)).toBe(false);
   });
 
-  it("/drop for everyone (F95); of its sub-pages only the live room (F106), not You're in", () => {
+  it("/drop for everyone (F95); of its sub-pages the live room (F106), the waiting room and the result (F107), not You're in", () => {
     for (const path of ["/drop", "/drop/"]) {
       expect(hasDesktopChrome(path, guest)).toBe(true);
       expect(hasDesktopChrome(path, signedIn)).toBe(true);

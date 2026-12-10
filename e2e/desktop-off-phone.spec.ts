@@ -16,6 +16,7 @@ import { codeOf } from "./codes";
 import { expect, test } from "./fixtures";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { AT, LEADING_YOU, LIVE_DROP } from "./live-room";
+import { openWait } from "./wait-room";
 
 // F102 AC3: a phone downloads no desktop-only code. At 360 × 800 each desktop page, and a page without a desktop layout
 // (Me), fetches no script chunk of a desktop part and no stylesheet holding desktop CSS it doesn't need:
@@ -73,8 +74,15 @@ const LGTV = codeOf(FIXTURE_IDS.lgTv);
 /** A finished drop's Winner page (F103). */
 const LOST = codeOf(FIXTURE_IDS.lost);
 
-/** A desktop page opened here; `live`: it needs its socket (the fake live server's room) to draw its layout. */
-type Visit = { path: string; guest: boolean; mark: string; live?: boolean };
+/** A won drop's result (F107). */
+const WON = codeOf(FIXTURE_IDS.won);
+
+/**
+ * A desktop page opened here. `live`: it needs its socket (the fake live server's room) to draw its layout (F106).
+ * `wait`: the waiting room, which needs the user joined in the TV and its socket's scheduled room (`openWait` sets both
+ * and opens it, F107).
+ */
+type Visit = { path: string; guest: boolean; mark: string; live?: boolean; wait?: boolean };
 
 /** Each desktop page, as a guest or the mock user, and the mark its desktop part shows at 1440 px. */
 const DESKTOP_VISITS: readonly Visit[] = [
@@ -98,6 +106,9 @@ const DESKTOP_VISITS: readonly Visit[] = [
     mark: "data-desktop-room",
     live: true,
   },
+  // F107: the waiting room (joined, before the start) and a result (won).
+  { path: `/drop/wait/?code=${LGTV}`, guest: false, mark: "data-desktop-wait", wait: true },
+  { path: `/drop/result/?code=${WON}`, guest: false, mark: "data-desktop-result" },
 ];
 
 /** The live room's socket in `scope`: every `sub` of the drop gets a leading user's room (no demo panel). */
@@ -108,6 +119,21 @@ async function liveRoomUp(page: Page, scope: string) {
   await live.reset();
   const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - AT * 1000 });
   await live.reply(LIVE_DROP, [story.snapshot(3412, AT), story.you(3412, AT, LEADING_YOU)]);
+}
+
+/**
+ * Opens `visit`: the live room once its socket's room is set in `liveScope`, the waiting room its own way (`openWait`),
+ * any other page by its path.
+ */
+async function open(
+  page: Page,
+  { path, live, wait }: Visit,
+  testInfo: TestInfo,
+  liveScope: string,
+) {
+  if (live) await liveRoomUp(page, liveScope);
+  if (wait) await openWait(page, page.context().request, testInfo, "en");
+  else await page.goto(path);
 }
 
 /** The pages a phone opens here: every desktop page (Me among them since F104). */
@@ -157,14 +183,14 @@ const carriesMark = (f: Fetched) => MARKS.some((mark) => f.body.includes(`"${mar
 async function desktopParts(browser: Browser, baseURL: string, testInfo: TestInfo) {
   const scripts = new Map<string, string>();
   const classes = new Set<string>();
-  for (const { path, guest, mark, live } of DESKTOP_VISITS) {
+  for (const visit of DESKTOP_VISITS) {
+    const { guest, mark } = visit;
     const context = await browser.newContext({ ...DESKTOP, baseURL });
     try {
       const fetched = await recordChunks(context);
       const page = await context.newPage();
       if (guest) await bridgeIs(page, "outside");
-      if (live) await liveRoomUp(page, `${scopeFor(testInfo).slice(0, 58)}-desk`);
-      await page.goto(path);
+      await open(page, visit, testInfo, `${scopeFor(testInfo).slice(0, 58)}-desk`);
       await expect(page.locator(`[${mark}]`).first()).toBeVisible({ timeout: 15_000 });
       await expect(page.locator("header[data-desktop-bar]")).toBeVisible();
       await expect(page.locator("[data-desktop-footer]")).toBeVisible();
@@ -182,18 +208,13 @@ async function desktopParts(browser: Browser, baseURL: string, testInfo: TestInf
 }
 
 /** What a phone fetches for `path`, once the page is up and the network is quiet (a lazy chunk would have gone out). */
-async function phoneLoad(
-  page: Page,
-  { path, guest, live }: Visit,
-  testInfo: TestInfo,
-): Promise<Fetched[]> {
+async function phoneLoad(page: Page, visit: Visit, testInfo: TestInfo): Promise<Fetched[]> {
   const fetched = await recordChunks(page.context());
-  if (guest) await bridgeIs(page, "outside");
-  if (live) await liveRoomUp(page, scopeFor(testInfo));
-  await page.goto(path);
+  if (visit.guest) await bridgeIs(page, "outside");
+  await open(page, visit, testInfo, scopeFor(testInfo));
   await expect(page.locator("main").first()).toBeVisible();
   // The live room switches layouts only once its socket has answered: wait for the phone room itself (review Q3).
-  if (live) await expect(page.locator("button[data-state]")).toBeVisible({ timeout: 15_000 });
+  if (visit.live) await expect(page.locator("button[data-state]")).toBeVisible({ timeout: 15_000 });
   // `main` is in the exported HTML, so it only says the page is there. The chrome is decided at hydration, once the
   // page's scripts have run, and a desktop chunk would be asked for right then. A check that something is never
   // fetched has no element to wait for: the quiet network and one more second leave room for that moment.

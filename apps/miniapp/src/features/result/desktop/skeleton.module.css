@@ -1,0 +1,105 @@
+/*
+ * The desktop result's boxes and its loading shapes (F107; the owner's boards "Desktop · Result · you won" and "· didn't
+ * win", 1440 px; F98's pattern). In the first load of /drop/result (the exported HTML draws the shapes from 1024 px
+ * before any JS runs); the desktop chunk lays its page out in the same boxes, so nothing moves between the moments.
+ * Sizes are the board's: the outcome card and a 472 px aside (the board's 420 px content + 26 px padding each side, as
+ * it renders; 360 px under 1280, so the card keeps its room at 1024).
+ */
+
+/* The page under the top bar: the board's 40 px above the cards. */
+.page {
+  padding: 40px 0 8px;
+}
+
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+.main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+}
+.aside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 12px;
+  width: 360px;
+}
+@media (width >= 80rem) {
+  .aside {
+    width: 472px;
+  }
+}
+/* The didn't-win board's aside: its buttons, 360 px at every width. */
+@media (width >= 80rem) {
+  .asideNarrow {
+    width: 360px;
+  }
+}
+
+/* ——— Shapes ——— */
+
+.outcome {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 32px;
+}
+.photo {
+  flex: none;
+  width: 220px;
+  height: 200px;
+  border-radius: 20px;
+}
+.text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+}
+.tag {
+  width: 110px;
+  height: 28px;
+  border-radius: 14px;
+}
+.title {
+  width: 80%;
+  height: 36px;
+}
+.lineL {
+  width: 70%;
+  height: 16px;
+}
+.lineM {
+  width: 45%;
+  height: 14px;
+}
+.lineS {
+  width: 30%;
+  height: 14px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.tile {
+  height: 72px;
+  border-radius: 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px;
+}
+.button {
+  height: 56px;
+  border-radius: 18px;
+}
