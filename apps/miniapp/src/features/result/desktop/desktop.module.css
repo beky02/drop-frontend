@@ -1,0 +1,438 @@
+/*
+ * The result on desktop (F107; the owner's boards "Desktop · Result · you won" and "· didn't win", 1440 px, from
+ * 1024 px): the won card, the lost card, the aside's card and buttons, and Your next chance. Imported by the desktop
+ * chunk only; the page box and the columns are skeleton.module.css's (the first paint draws them too). Colours, radii
+ * and shadows are the tokens; sizes the boards'.
+ */
+
+.card {
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+
+/* ——— Won: the dark card ——— */
+
+.wonCard {
+  position: relative;
+  overflow: hidden;
+  padding: 36px;
+  border-radius: 28px;
+  background: var(--c-indigo);
+  color: var(--c-white);
+}
+.glow {
+  position: absolute;
+  top: -60px;
+  right: -60px;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--c-mint) 35%, transparent) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+.wonPhoto {
+  position: absolute;
+  top: 33px;
+  right: 28px;
+  width: auto;
+  max-width: 200px;
+  height: 160px;
+  object-fit: contain;
+}
+/* The text keeps clear of the photo (the board's 440 px). */
+.wonText {
+  position: relative;
+  max-width: min(440px, calc(100% - 210px));
+}
+.wonTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--c-yellow-strong);
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wonTitle {
+  margin: 16px 0 0;
+  font-size: 44px;
+  line-height: 50px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  overflow-wrap: anywhere;
+}
+.wonSub {
+  margin: 10px 0 0;
+  font-size: 17px;
+  line-height: 25px;
+  color: var(--c-line-strong);
+}
+.wonTiles {
+  position: relative;
+  margin: 32px 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 620px;
+}
+.wonTile {
+  padding: 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--c-white) 8%, transparent);
+}
+.wonTileLabel {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-line-strong);
+}
+.wonTileValue {
+  margin: 4px 0 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.wonNote {
+  position: relative;
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-line-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ——— The aside's card: What happens now and the claim ——— */
+
+.nextCard {
+  display: flex;
+  flex-direction: column;
+  padding: 26px;
+}
+.cardTitle {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  margin-top: 16px;
+  display: flex;
+  gap: 12px;
+}
+.stepNumber {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--c-paper);
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 800;
+}
+.stepFirst {
+  background: var(--c-mint);
+  color: var(--c-text);
+}
+.stepText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+}
+.stepTitle {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--c-text);
+}
+.stepSub {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.confirm {
+  margin-top: 22px;
+  min-height: 56px;
+}
+/* With no steps above (the prize delivered or not claimed in time), the status button opens the card. */
+.nextCard > .confirm:first-child {
+  margin-top: 0;
+}
+.shareButton {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1.5px var(--c-line);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.shareButton:hover {
+  box-shadow: inset 0 0 0 1.5px var(--c-line-strong);
+}
+.shareIcon {
+  display: inline-flex;
+}
+.shareIcon svg {
+  width: 17px;
+  height: 17px;
+}
+/* The board's 14 px link, in a 48 px target (rule 10). */
+.textLink {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  color: var(--c-link);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.textLink:hover {
+  text-decoration: underline;
+}
+
+/* ——— Didn't win: the card ——— */
+
+.lostCard {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 32px;
+}
+.lostStage {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 220px;
+  height: 200px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, var(--c-stage) 70%);
+}
+.lostPhoto {
+  width: auto;
+  max-width: 180px;
+  height: 144px;
+  object-fit: contain;
+}
+.lostText {
+  min-width: 0;
+  flex: 1;
+}
+.endedTag {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--c-paper);
+  color: var(--c-text-3);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.lostTitle {
+  margin: 12px 0 0;
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+.lostSub {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--c-text-2);
+}
+.tiles {
+  margin: 18px 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.tile {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--c-paper);
+}
+.tileLabel {
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+.tileValue {
+  margin: 2px 0 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+}
+.lostNote {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--c-green-text);
+}
+
+/* ——— Didn't win: the aside ——— */
+
+.findButton,
+.logButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 16px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.findButton {
+  min-height: 56px;
+  background: var(--c-mint-soft);
+  box-shadow: inset 0 0 0 1.5px var(--c-mint-soft-line);
+  color: var(--c-link);
+}
+.logButton {
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1.5px var(--c-line);
+  color: var(--c-text);
+}
+.findButton:hover,
+.logButton:hover {
+  box-shadow: var(--e-float);
+}
+.easy {
+  margin-top: 6px;
+  display: block;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: var(--c-indigo-tint);
+  color: var(--c-text);
+  text-decoration: none;
+}
+.easyTitle {
+  display: block;
+  font-size: 15px;
+  line-height: 20px;
+}
+.easyBody {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-2);
+}
+
+/* ——— Cancelled, no winner, not decided yet: the phone's content in the left column ——— */
+
+.stateCard {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 32px;
+}
+
+/* ——— Your next chance: F94's week tiles, 4 across from 1200 px, 3 below (plan D5) ——— */
+
+.chance {
+  margin-top: 48px;
+}
+.chanceTitle {
+  margin: 0;
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  color: var(--c-text);
+}
+.chanceTiles {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (width >= 75rem) {
+  .chanceTiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* Three tiles from 1024 to 1199 px: the fourth waits for the wider window. */
+@media (width < 75rem) {
+  .chanceTiles > :nth-child(4) {
+    display: none;
+  }
+}
+.chanceTile {
+  display: flex;
+  min-width: 0;
+}
+
+/* ——— Amharic: at least 13 px at line-height 1.5 (rule 8); the boards' sizes are the English ones ——— */
+
+.wonSub:lang(am),
+.lostSub:lang(am) {
+  line-height: 1.5;
+}
+.wonTileLabel:lang(am),
+.wonNote:lang(am),
+.tileLabel:lang(am),
+.stepSub:lang(am),
+.easyBody:lang(am),
+.wonTag:lang(am),
+.endedTag:lang(am) {
+  line-height: 20px;
+}
+.stepTitle:lang(am),
+.easyTitle:lang(am) {
+  line-height: 23px;
+}
+.lostNote:lang(am),
+.textLink:lang(am) {
+  line-height: 21px;
+}
+.wonTitle:lang(am) {
+  line-height: 1.25;
+}
+.lostTitle:lang(am) {
+  line-height: 1.3;
+}

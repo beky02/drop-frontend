@@ -38,7 +38,12 @@ describe("clockSteps (F107 AC2: the reset steps from the drop's own phases)", ()
     expect(clockSteps([{ resetS: 30, kind: "FINAL" }])).toEqual([
       { time: "0:30", word: "phaseFirst", tone: "orange" },
     ]);
-    expect(clockSteps([{ resetS: 60, kind: null }, { resetS: 10, kind: null }])).toEqual([
+    expect(
+      clockSteps([
+        { resetS: 60, kind: null },
+        { resetS: 10, kind: null },
+      ]),
+    ).toEqual([
       { time: "1:00", word: "phaseFirst", tone: "grey" },
       { time: "0:10", word: "phaseLast", tone: "grey" },
     ]);
