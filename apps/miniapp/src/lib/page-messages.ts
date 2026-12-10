@@ -98,8 +98,9 @@ export const PAGE_MESSAGES = {
    */
   drop: {
     dropDetail,
-    // C2 and the join toast read only these (F90): C4's `joined` and V1's A4 lines stay with their pages.
-    join: only(join, ["sheet", "errorBody", "failed", "limitFallback"]),
+    // C2 and the join toast read only these (F90), and from 1024 px the pop-up's "You're in!" step (`joined`, `desk`;
+    // F107b): V1's A4 lines stay with their pages.
+    join: only(join, ["sheet", "errorBody", "failed", "limitFallback", "joined", "desk"]),
     detail: only(detail, ["title", "notFound", "copied", "shareFailed"]),
   },
   /** `/drop/joined`: C4 You're in (F27c, `join.joined`), the sr-only title, not-found and the share toasts (`detail`). */

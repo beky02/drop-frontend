@@ -1,0 +1,113 @@
+/* The desktop join pop-up's "You're in!" step (F107b; the owner's DkJoin board, step "done"): sizes from the board. The
+   dialog and its panel are SignInDialog's (480 px from 1024, rounded, rising in), the join step's own. */
+.close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  width: 48px; /* the hit area (rule 10); the board's 40 px circle inside */
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  color: var(--c-text);
+}
+.closeDot {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: var(--c-paper);
+}
+.closeIcon {
+  width: 18px;
+  height: 18px;
+}
+.body {
+  padding: 16px 12px 4px;
+}
+.head {
+  text-align: center;
+}
+.check {
+  display: flex;
+  width: 72px;
+  height: 72px;
+  margin: 8px auto 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 36px;
+  background: var(--c-mint);
+  color: #10112a;
+}
+.checkIcon {
+  width: 34px;
+  height: 34px;
+}
+.title {
+  margin: 18px 0 0;
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 800;
+  color: var(--c-text);
+  outline: none;
+}
+.when {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.remind {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--c-text-3);
+}
+.chip {
+  display: inline-flex;
+  min-height: 28px;
+  margin: 16px 0 0;
+  padding: 0 11px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 14px;
+  background: var(--c-paper);
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pending {
+  display: inline-block;
+  width: 64px;
+}
+.retry {
+  min-height: 28px;
+  padding: 0 4px;
+  font-size: 13px;
+}
+.actions {
+  display: flex;
+  margin-top: 24px;
+  flex-direction: column;
+  gap: 10px;
+}
+.loading {
+  padding: 40px 0 8px;
+}
+/* Amharic body text ≥ 13 px at line-height ≥ 1.5 (CLAUDE.md rule 8). */
+:lang(am) .when {
+  line-height: 24px;
+}
+:lang(am) .remind {
+  line-height: 23px;
+}
+:lang(am) .chip {
+  line-height: 20px;
+}

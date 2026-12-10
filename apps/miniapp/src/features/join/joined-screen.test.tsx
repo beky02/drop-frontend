@@ -15,6 +15,7 @@ import { DOUBLE_TAP_MS, forgetPayTap, markPayTap } from "./pay-tap";
 import { dropHref } from "../../lib/links";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom, serve } from "../../test/live-room";
+import { DESKTOP_QUERY } from "../../shell/use-desktop";
 import { JoinedRoute } from "./joined-screen";
 import { joinMutationKey, type JoinAnswer } from "./use-join";
 
@@ -163,6 +164,34 @@ const joinedHere = (client: QueryClient, id: string, answer: Partial<JoinAnswer>
       submittedAt: Date.now(),
     },
   );
+
+describe("From 1024 px: the drop page's pop-up in this page's place (F107b, Answered 4)", () => {
+  const native = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((media: string) => ({
+      matches: media === DESKTOP_QUERY,
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = native;
+  });
+
+  it("replaces itself with /drop?code=…&sheet=joined: no phone page, no reads of its own (the drop page reads)", async () => {
+    const page = await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith(`/drop/?code=${dropCode(lgTv)}&sheet=joined`);
+    expect(title()).toBeNull();
+    expect(screen.queryByRole("link", { name: "Go to waiting room" })).toBeNull();
+    expect(
+      page.mock.log.filter(
+        (entry) => entry.op === "GET /drops/{dropId}/me" || entry.op === "GET /wallet",
+      ),
+    ).toEqual([]);
+  });
+});
 
 describe("You're in after this page load's join (F57c D2)", () => {
   const reads = (mock: Mock) =>

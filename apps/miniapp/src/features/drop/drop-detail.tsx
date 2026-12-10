@@ -69,6 +69,7 @@ import { LazyBoundary } from "../../components/lazy-boundary";
 import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
 import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
 import { LazyDesktopDetail } from "./desktop/desktop-detail-lazy";
+import { LazyJoinedPopup } from "../join/desktop/joined-popup-lazy";
 import { DetailSkeleton } from "./desktop/detail-skeleton";
 import { useSlow } from "../home/use-slow";
 
@@ -77,8 +78,9 @@ export interface DropDetailDeps {
   session?: Session;
 }
 
-type Sheet = "join" | "prices" | "share" | null;
-const SHEETS: readonly NonNullable<Sheet>[] = ["join", "prices", "share"];
+/** Detail's sheets; `joined` is the desktop join pop-up's "You're in!" step (F107b), drawn from 1024 px only. */
+type Sheet = "join" | "prices" | "share" | "joined" | null;
+const SHEETS: readonly NonNullable<Sheet>[] = ["join", "prices", "share", "joined"];
 
 /** The route: the drop from the URL (`?code=`; an old `?id=` link is sent on to it, F41), read inside `<Suspense>` (static export). */
 export function DropDetailRoute(deps: DropDetailDeps) {
@@ -159,7 +161,7 @@ function DropDetailScreen({ id, api, session }: { id: string; api: ApiClient; se
 }
 
 function Detail({
-  drop,
+  drop: readDrop,
   readAt,
   signedIn,
   api,
@@ -176,6 +178,21 @@ function Detail({
   const etb = useFormatEtb();
   const router = useRouter();
   const params = useSearchParams();
+  // From 1024 px (F95 plan D1): the desktop body, in its own chunk (below).
+  const desktop = useDesktopLayout();
+  /**
+   * The server said the user is in (the 201, or the re-read that confirmed an unconfirmed join) and this page stays (the
+   * desktop pop-up's "You're in!" step, F107b): the drop is drawn joined from that answer, without a read (F57c D1: the
+   * answer stands in; the join marked the drop's reads stale for their next reader).
+   */
+  const [inByServer, setInByServer] = useState(false);
+  const drop = useMemo(
+    () =>
+      desktop && inByServer && readDrop.isRegistered !== true
+        ? { ...readDrop, isRegistered: true }
+        : readDrop,
+    [desktop, inByServer, readDrop],
+  );
   const sheet: Sheet = SHEETS.find((name) => name === params.get("sheet")) ?? null;
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
@@ -268,7 +285,6 @@ function Detail({
   const bar = detailBar(drop, barContext);
   // From 1024 px (F95 plan D1): the desktop body, in its own chunk, from the same values; a guest's panel shows the
   // button a member would see (plan D3), which opens sign-in. A desktop chunk that failed on this visit: the phone page.
-  const desktop = useDesktopLayout();
   const desktopFailed = useDesktopFailed();
   const desktopLoading = useDesktopLoading();
   const asMember =
@@ -283,7 +299,10 @@ function Detail({
   /** The balance the last Pay was tapped on: what the held sheet keeps showing, not the wallet's re-read (review M1). */
   const [paidFrom, setPaidFrom] = useState<number | null>(null);
   const joinable = goingOn || bar.kind === "join" || bar.kind === "joinLive" || bar.kind === "low";
-  /** The sheet the page draws (`?sheet=join` on a drop you can't join, or share without a link, draws none). */
+  /**
+   * The sheet the page draws (`?sheet=join` on a drop you can't join, or share without a link, draws none; You're in only
+   * on desktop: the phone's is its own page, F107b).
+   */
   const drawn: Sheet =
     sheet === "join"
       ? joinable
@@ -293,7 +312,11 @@ function Detail({
         ? shareLink
           ? sheet
           : null
-        : sheet;
+        : sheet === "joined"
+          ? desktop
+            ? sheet
+            : null
+          : sheet;
   // Whatever closed the sheet (✕, the backdrop, Escape, phone Back: a Back never calls onClose), an unconfirmed join no
   // longer goes on by itself and its refusal goes with it (review Q6; F58). The URL's sheet, not the drawn one: a join
   // the re-read confirms stops drawing the sheet (the drop is joined) and must still go on. Adjusted as the page renders,
@@ -316,6 +339,8 @@ function Detail({
       setUnconfirmed(false);
       setRefusal(null);
     }
+    // The pop-up's "You're in!" step has the page now (F107b): the hold after the 201 ends, so the panel isn't left busy.
+    if (sheet === "joined") setGoingOn(false);
   }
   // A sheet that arrived in the URL (a card's Join link, the room's, a reload, a link opened first) is stacked over
   // Detail without it, so phone Back closes it (F58). A tick later, after this commit's own effects (Next's history
@@ -368,10 +393,17 @@ function Detail({
   /**
    * After the server said the user is in: a live drop's room with the join toast, else You're in (C4, F27c). On the join
    * sheet's own entry it is replaced, so Back from there lands on Detail without the sheet, never a second Detail (F40,
-   * F58); an answer that comes after a Back closed the sheet goes on from Detail (a push, as before).
+   * F58); an answer that comes after a Back closed the sheet goes on from Detail (a push, as before). From 1024 px an
+   * upcoming drop's You're in is the pop-up's own step over this page (F107b): the join sheet's entry becomes
+   * `?sheet=joined` (`pushSheet` switches in place; a push after a close), and the drop shows joined behind it.
    */
   const goOn = (entryPaidSantim: number) => {
     setGoingOn(true);
+    if (desktop && drop.status !== "LIVE") {
+      setInByServer(true);
+      pushSheet("joined");
+      return;
+    }
     const target = drop.status === "LIVE" ? links.live : links.joined;
     if (drop.status === "LIVE")
       push({
@@ -567,6 +599,18 @@ function Detail({
           sharer={signedIn ? (me.data?.handle ?? null) : null}
           serverOffsetMs={live.serverOffsetMs}
           modal={desktop}
+        />
+      ) : null}
+      {desktop ? (
+        <LazyJoinedPopup
+          open={showing === "joined"}
+          onClose={() => setSheet(null)}
+          drop={drop}
+          status={live.status ?? drop.status}
+          serverOffsetMs={live.serverOffsetMs}
+          smsReminders={me.data ? me.data.preferences.smsReminders : me.isError ? false : null}
+          signedIn={signedIn}
+          api={api}
         />
       ) : null}
       {joinable ? (

@@ -76,5 +76,11 @@
     "other": "See other drops",
     "invite": "Invite a friend",
     "entryFreeL": "Entry"
+  },
+  "desk": {
+    "toWaiting": "Go to the waiting room",
+    "back": "Back to drops",
+    "paid": "Paid {entry}",
+    "balance": "balance {balance}"
   }
 }
