@@ -122,7 +122,8 @@ starter drop stays parked: its card isn't drawn; today's next step ("See real dr
   routes' `frames` named after the final boards: documentation only); `e2e/desktop-off-phone.spec.ts` (the four
   practice visits: its "every desktop page is opened here" test requires them; F111 appends to the same list: merged,
   both kept); `packages/i18n/src/messages/howItWorks/{en,am}.json` (`costMax` removed: only the old practice Done read
-  it, and the i18n check fails on an unused key).
+  it, and the i18n check fails on an unused key); `docs/v2/routes.md` (the two practice rows' boards and Done's query,
+  as F111 did for its rows).
 - **Added while building:** the room's end prefetches Done's page data as the round opens (`router.prefetch`), so the
   end lands a round trip sooner; Done's code still loads at the end, like any link, so the e2e plays the round offline
   and comes back online for its last stretch. The six scripted people take fixed avatar-palette colours
