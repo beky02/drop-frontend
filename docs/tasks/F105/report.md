@@ -23,26 +23,27 @@
   (F04g; the footer's "within 2 minutes" conflicts with the contract), the limit line (safer play).
 
 ## Automated gate
-The task gate (the owner, 9 Dec 2026: small tests per task), on `30307df5`:
+The task gate (the owner, 9 Dec 2026: small tests per task), first on `30307df5`, re-run after the review fixes on
+`deb25216` (main unchanged at `72b63db4`, so `git merge main` was a no-op):
 | Check | Result | Command |
 |---|---|---|
 | lint + typecheck on changed files | PASS (0 errors; 10 warnings, all in files outside the diff) | `pnpm check-changed` |
-| the touched Vitest files | PASS 121/121 (wallet, desktop-wallet, transactions, ledger-groups, app-shell, desktop-pages) | `pnpm exec vitest run src/features/wallet src/features/transactions src/shell/app-shell.test.tsx src/shell/desktop-pages.test.ts` (in apps/miniapp) |
+| the touched Vitest files | PASS 123/123 (wallet, desktop-wallet, transactions, ledger-groups, app-shell, desktop-pages) | `pnpm exec vitest run src/features/wallet src/features/transactions src/shell/app-shell.test.tsx src/shell/desktop-pages.test.ts` (in apps/miniapp) |
 | i18n key check | PASS (48 namespaces) | `node scripts/check-i18n.mjs` |
 | Prettier on the diff | PASS | `pnpm exec prettier --check …` |
 | mock build | PASS | `pnpm build:mock -- --concurrency=2` |
-| e2e | PASS: wallet 35/35, desktop-wallet 28/28, desktop-off-phone + back (in the 104-test run with them) | `pnpm exec playwright test e2e/wallet.spec.ts e2e/desktop-wallet.spec.ts e2e/desktop-off-phone.spec.ts e2e/back.spec.ts --project=static --workers=2` |
+| e2e | PASS 110/110: wallet 35/35, desktop-wallet 28/28, desktop-off-phone + back (and a one-off probe of the am chip strip's end inset, review D2: the last pill ends at 343.6 of 360 px when scrolled to the end; deleted) | `pnpm exec playwright test e2e/wallet.spec.ts e2e/desktop-wallet.spec.ts e2e/desktop-off-phone.spec.ts e2e/back.spec.ts --project=static --workers=2` |
 | live build | PASS | `pnpm build -- --concurrency=2` |
 | size-limit | PASS, every route < 300 kB | `pnpm size` |
 
 Size-limit (kB gzipped; F100b's final, main's, in brackets): `/` 298.23 (297.21) · `/drop` 296.44 (295.44) · `/drops`
 295.39 (294.38) · `/drop/live` 293.21 · `/drop/wait` 291.93 · `/me` 290.79 · `/drop/result` 289.28 · `/winner` 288.33 ·
-`/practice/live` 287.55 · `/drop/joined` 287.13 · `/drop/bids` 285.89 · **`/me/wallet` 285.44 (277.34)** ·
-**`/me/transactions` 284.87 (278.08)** · `/me/drops` 284.73 · `/winners` 284.57 · `/legal/terms` 283.71 ·
+`/practice/live` 287.55 · `/drop/joined` 287.13 · `/drop/bids` 285.89 · **`/me/wallet` 285.57 (277.34)** ·
+**`/me/transactions` 284.92 (278.08)** · `/me/drops` 284.73 · `/winners` 284.57 · `/legal/terms` 283.71 ·
 `/claim/status` 282.18 · `/claim` 282.07 · `/how-it-works` 281.26 · `/legal/privacy` 281.06 · `/help` 280.85 ·
-`/me/notifications` 279.46 · `/claim/called` 279.36 · `/me/limits` 278.03 · `/fairness` 277.95 · `/practice` 276.96 ·
+`/me/notifications` 279.46 · `/claim/called` 279.37 · `/me/limits` 278.03 · `/fairness` 277.95 · `/practice` 276.96 ·
 `/practice/quiz` 276.94 · `/practice/done` 276.63 · `/story` 274.91 · `/welcome` 274.17 · `/drop/joining` 271.33 ·
-`/login/code` 268.57 · `/signup` 268.56 · `/login` 268.55 (267.55).
+`/login/code` 268.57 · `/signup` 268.56 · `/login` 268.55 (267.55). On `deb25216`: the same figures within ±0.13 kB (`/` 298.23).
 - **Every route +~1.0 kB (watch item):** compared with main's live build file by file, `/`'s first load holds no wallet
   code or CSS; Turbopack regrouped two shared shell chunks (12.1 + 12.0 kB) into three (8.0 + 9.5 + 7.6 kB) once the two
   wallet routes import the desktop switch the other desktop pages use (LazyBoundary, use-desktop, desktop-pages,
@@ -117,7 +118,7 @@ security-reviewer): **all PASS, no BLOCKER, no MAJOR.** Fixed on the review-fix 
 | S4 no Deviations or Follow-ups in the report | MINOR | fixed: the sections below |
 | D1 the desktop page's own error state stretched its button across 1200 px | MINOR | fixed: `.pageState` (480 px, centred); screens re-taken |
 | M2 the desktop demo-low line not tested hidden with top-ups on | NIT | fixed: the same test, second half |
-| D2 the Amharic chip strip's last chip flush with the edge at rest | MINOR | checked in the gate (below); the row keeps the page inset at its scroll end |
+| D2 the Amharic chip strip's last chip flush with the edge at rest | MINOR | no change: at rest the strip overflows (376 of 360 px, the scroll cue); scrolled to the end the last pill stops 16.4 px from the edge (probe in the gate). BACKLOG's F34b chip-padding row can close |
 | D3 Amharic sub lines wrap (ጥዋት/ከሰዓት are longer than "PM") | MINOR | kept: D9 allows the wrap (Deviations) |
 | Q3 Recent shows nothing when the ledger read fails | MINOR | not fixed: main's behaviour (F34a G3); History opens Transactions, which has the state. Follow-up |
 | SEC2 Hide balance untested on the desktop card and the strip | NIT | already covered: desktop-wallet "Hide balance masks the card's figure…", transactions' strip test |
