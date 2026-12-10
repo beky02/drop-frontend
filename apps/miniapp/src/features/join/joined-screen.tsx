@@ -87,12 +87,15 @@ function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
   const desktop = useDesktopLayout();
   const widthUnknown = useDesktopLoading() && !desktop;
   switch (drop.kind) {
-    case "id":
-      if (desktop) return <ToDropPage id={drop.id} code={drop.code} />;
+    case "id": {
+      // No code to link with (F41: no `?id=` links): this page stays, in the phone column centred at 480 px.
+      const handOver = desktop ? dropHref("/drop", { code: drop.code }, { sheet: "joined" }) : null;
+      if (handOver !== null) return <ToDropPage target={handOver} />;
       if (widthUnknown) return <JoinedLoading />;
       return (
         <JoinedScreen key={drop.id} id={drop.id} code={drop.code} api={api} session={session} />
       );
+    }
     case "resolving":
       return <JoinedLoading />;
     case "error":
@@ -112,11 +115,8 @@ function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
  * (`?sheet=joined`), in this page's place. The drop page's pop-up reads what this page would (the join's answer, else
  * `GET /drops/{id}/me` and `GET /wallet` answered there), never a guessed number.
  */
-function ToDropPage({ id, code }: { id: string; code: string | null }) {
+function ToDropPage({ target }: { target: string }) {
   const router = useRouter();
-  const target =
-    dropHref("/drop", { code }, { sheet: "joined" }) ??
-    `/drop/?${new URLSearchParams({ id, sheet: "joined" })}`;
   useEffect(() => {
     router.replace(target);
   }, [router, target]);
