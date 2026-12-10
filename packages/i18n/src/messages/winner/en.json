@@ -23,6 +23,7 @@
   "colTime": "Server time",
   "colPlayer": "Player",
   "colBid": "Bid",
+  "colClock": "Clock",
   "checksT": "Fairness checks",
   "checkStamped": "Every bid timestamped by our server",
   "checkLocked": "Bid log locked at {time}",

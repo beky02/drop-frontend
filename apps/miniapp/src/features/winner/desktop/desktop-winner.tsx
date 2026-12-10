@@ -6,7 +6,7 @@
 // - the prize panel (the photo, the Delivered chip only when delivered, the name, the ended line) beside the winner
 //   panel (the WINNER chip, the avatar, the handle, the mask only when sent, the 4 tiles, the entry + bids line, Getting
 //   the prize with no dates, Find your next drop and Share), or the cancelled / no-winner / pending card in its place;
-// - the bid log as a table (# · Server time to the ms · Player · Bid; no Clock column until request 029, F103b), the end
+// - the bid log as a table (# · Server time to the ms · Player · Bid · Clock, the last from 0.13.47: F100b), the end
 //   row always on top, Show all, Download CSV (the public log.csv); the fairness checks beside it;
 // - More winners: 3 cards and "All winners ›".
 // The reads are WinnerScreen's (parts.tsx `useWinnerPage`, above the layout switch), handed in.
@@ -32,6 +32,7 @@ import { ShellLink } from "../../../shell/shell-link";
 import { useToasts } from "../../../state/toasts";
 import { DeliveredPill } from "../../winners/delivered-pill";
 import {
+  BidClock,
   CrownGlyph,
   LogError,
   LogMore,
@@ -47,6 +48,7 @@ import {
   type PageState,
   type WinnerPage,
 } from "../parts";
+import { logHasClocks } from "../bid-clock";
 import { moreWinners, rowFee, silenceSeconds, type WinnerView } from "../winner-view";
 import styles from "./desktop.module.css";
 import { WINNER_MID, WINNER_PAGE, WINNER_TOP, WinnerPanelsSkeleton } from "./winner-skeleton";
@@ -371,6 +373,10 @@ function LogPanel({
   const won = view.kind === "won" && result.winningBid !== null;
   const handle = result.winnerHandle ?? "";
   const seconds = silenceSeconds(result.closedAt, result.winningBid?.acceptedAt);
+  // The Clock column (F100b, request 029), unless the server is older than 0.13.47 (no members: plan D3).
+  // While the first page loads the column is drawn (no shift when 0.13.47's rows land).
+  const clocks = !page.log.data || logHasClocks(rows);
+  const span = clocks ? 5 : 4;
   return (
     <section aria-labelledby="winner-log" data-log="" className={`${styles.card} ${styles.log}`}>
       <div className={styles.logHead}>
@@ -396,6 +402,7 @@ function LogPanel({
               <col className={styles.colTime} />
               <col />
               <col className={styles.colBid} />
+              {clocks ? <col className={styles.colClock} /> : null}
             </colgroup>
             <thead>
               <tr>
@@ -403,12 +410,13 @@ function LogPanel({
                 <th scope="col">{t("winner.colTime")}</th>
                 <th scope="col">{t("winner.colPlayer")}</th>
                 <th scope="col">{t("winner.colBid")}</th>
+                {clocks ? <th scope="col">{t("winner.colClock")}</th> : null}
               </tr>
             </thead>
             <tbody>
               {won && seconds !== null ? (
                 <tr data-end-row="" className={styles.endRow}>
-                  <td colSpan={4}>
+                  <td colSpan={span}>
                     <span className={styles.endText}>
                       <TrophyGlyph className={styles.endIcon} />
                       {t("winner.endRowWide", { seconds, handle })}
@@ -417,7 +425,7 @@ function LogPanel({
                 </tr>
               ) : won ? (
                 <tr data-end-row="" className={styles.endRow}>
-                  <td colSpan={4}>
+                  <td colSpan={span}>
                     <span className={styles.endText}>
                       <TrophyGlyph className={styles.endIcon} />
                       {t("winner.endRow", { handle })}
@@ -433,11 +441,12 @@ function LogPanel({
                       seq={num(bid.seq)}
                       fee={rowFee(bid.bidNumber, drop.ladderSantim)}
                       winner={won && bid.handle === handle}
+                      clocks={clocks}
                     />
                   ))
                 : [0, 1, 2].map((n) => (
                     <tr key={n} aria-hidden="true" className={styles.rowSkeleton}>
-                      <td colSpan={4} />
+                      <td colSpan={span} />
                     </tr>
                   ))}
             </tbody>
@@ -469,17 +478,22 @@ function LogPanel({
   );
 }
 
-/** A row of the table: the bid's number in the log, its server time to the ms, the player (mask only if sent), the fee. */
+/**
+ * A row of the table: the bid's number in the log, its server time to the ms, the player (mask only if sent), the fee,
+ * and its clock when the log carries clocks (request 029: "0:03 → 0:10", red at 0:01 or less, "—" when unknown).
+ */
 const DeskRow = memo(function DeskRow({
   bid,
   seq,
   fee,
   winner,
+  clocks,
 }: {
   bid: Schemas["PublicBid"];
   seq: string;
   fee: number | undefined;
   winner: boolean;
+  clocks: boolean;
 }) {
   const etb = useFormatEtb();
   const msTime = useMsTime();
@@ -503,6 +517,11 @@ const DeskRow = memo(function DeskRow({
         </span>
       </td>
       <td className={styles.fee}>{fee === undefined ? "—" : noBreak(etb(fee))}</td>
+      {clocks ? (
+        <td>
+          <BidClock bid={bid} className={styles.clock} redClassName={styles.clockRed} />
+        </td>
+      ) : null}
     </tr>
   );
 });

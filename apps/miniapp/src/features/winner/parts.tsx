@@ -32,6 +32,7 @@ import { addisDay } from "../../lib/addis-date";
 import { useShowsCount } from "../home/launch-mode";
 import { useToasts } from "../../state/toasts";
 import { copyDropLink, dropShareUrl } from "../share/share-link";
+import { bidClock } from "./bid-clock";
 import { lockedAt, spendLine, winnerView, type WinnerView } from "./winner-view";
 
 /** Rows shown before "Show all" (the boards' 6). */
@@ -344,6 +345,30 @@ export function CrownGlyph({ className }: { className?: string }) {
     >
       <path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" />
     </svg>
+  );
+}
+
+/**
+ * A bid's clock (F100b, request 029), the phone row's line and the desktop table's cell: "0:03 → 0:10", in `redClassName`
+ * at 0:01 or less; "—" when the server can't say (either member null).
+ */
+export function BidClock({
+  bid,
+  className,
+  redClassName,
+}: {
+  bid: Schemas["PublicBid"];
+  className?: string;
+  redClassName?: string;
+}) {
+  const clock = bidClock(bid);
+  return (
+    <span
+      data-clock={clock ? (clock.red ? "red" : "") : "none"}
+      className={clock?.red ? `${className} ${redClassName}` : className}
+    >
+      {clock ? noBreak(`${clock.left} → ${clock.after}`) : "—"}
+    </span>
   );
 }
 
