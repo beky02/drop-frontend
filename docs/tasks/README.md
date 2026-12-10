@@ -23,11 +23,11 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 10 Dec 2026, local main has F104 and F105 (`e00e88f4`) plus the smoke's update; origin is `f68adea9`. Contract
+Updated 10 Dec 2026, main `f424f33c` = origin (F104, F105 and the smoke's update; pushed on the owner's "Yes, push"). Contract
 **0.13.47** in main (B37 + B38); staging stays 0.13.44 until the owner's drop-backend redeploy. No admin
 ([F11](F11/spec.md)) work until the mini-app is finished.
 
-- **Merged, not pushed (10 Dec):** [F104](F104/spec.md) My drops + Me and [F105](F105/spec.md) Wallet + Transactions, the
+- **Pushed (10 Dec):** [F104](F104/spec.md) My drops + Me and [F105](F105/spec.md) Wallet + Transactions, the
   owner's row-11 phone and row-5 desktop boards. The PM's full check on `e00e88f4`:
   - **verify:** check, both builds and size passed (largest `/` 298.16 kB of 300); live 109; static 1459, then the 78 that
     failed when the Mac's hotspot dropped mid-run (every one a reconnect or a second page showing "You're offline")
@@ -35,15 +35,15 @@ Updated 10 Dec 2026, local main has F104 and F105 (`e00e88f4`) plus the smoke's 
   - **smoke:** 43 passed, 3 data skips (no B36 kit, no open poll, no DELIVERED in dev). F34a's step needed F105's layout
     (no own-number row on Wallet, "Demo money" inside the Balance label, the folded "Bids #…" row a button, the bottom
     bar's list items): the PM's smoke commit.
-  - **The push waits for the owner's OK.**
-- **Next:** desktop versions of the 22 pages that still show the phone layout centred at 480 px, as their boards come
-  (the owner's list, 10 Dec): the drop journey (Joining, You're in, Waiting room, Live room, Result, Bid log), the claim
-  (Claim, We'll call you, Claim status), Notifications, then sign-in and first visit, Practice, Legal; My limits waits for
-  safer play. Or a go for the desktop polish task (the shell's desktop chrome: F97 Q3, F94 L4, F95 D9, F98 Q5 in BACKLOG
-  §4; M, ~1.5 h).
+- **In flight:** [F106](F106/spec.md) the live room on desktop (lane A) and [F107](F107/spec.md) the waiting room and the
+  result on desktop (lane B), from the owner's Desktop row 4 (10 Dec). [F108](F108/spec.md) the notifications panel
+  (row 3) goes to the first lane free.
+- **Next:** desktop boards for the pages that still have none: Claim (3 pages), Practice (4), Legal (2), first visit
+  (Welcome, Story), the bid log page and My limits (waits for safer play). Or a go for the desktop polish task (the
+  shell's desktop chrome: F97 Q3, F94 L4, F95 D9, F98 Q5 in BACKLOG §4; M, ~1.5 h).
 - **Then:** the next desktop page once its board comes; F82 after B35; [F53](F53/spec.md) after the winner design.
 - **Alongside, own session:** none; [F12b](F12b/spec.md) needs your devices and a time.
-- **Your asks:** the push of F104 + F105; the next desktop boards (the drop journey first) or the polish go; F105's two
+- **Your asks:** desktop boards for Claim, Practice, Legal and first visit, or the polish go; F105's two
   top-up copy questions for F04g ("within 2 minutes" against the contract's no time bound; the limit line's wording); F103's copy ("everyone refunded", the Amharic endings, "On its
   way"); F99's copy (free delivery wording, support hours, "final phase"); the One tap tile (BACKLOG §2); a time for
   F12b; the go for B35; staging's redeploy to 0.13.47.
@@ -546,6 +546,9 @@ Owner's notes:
 | [F103](F103/spec.md) | The Winner detail page (the owner, 9 Dec), phone and desktop; the clock column after request 029 (B38) → F103b (lane A) | Final/Desktop · Winner detail | F102 | done |
 | [F104](F104/spec.md) | My drops and Me / Your account (the owner, 10 Dec), phone row 11 + desktop row 5 (lane A) | Final · My drops, Me; Desktop · My drops, Your account | F100b | done |
 | [F105](F105/spec.md) | Wallet and Transactions (the owner, 10 Dec), phone row 11 + desktop row 5, one page on desktop (lane B) | Final · Wallet, Transactions; Desktop · Wallet | F100b | done |
+| [F106](F106/spec.md) | The live room on desktop (the owner, 10 Dec): outbid, leading, final phase (lane A) | Desktop · Live room ×3 | F105 | in_progress |
+| [F107](F107/spec.md) | The waiting room and the result on desktop, plus the kit's You're in pop-up (lane B) | Desktop · Waiting room, Result ×2, Join done (kit) | F105 | in_progress |
+| [F108](F108/spec.md) | The notifications panel under the desktop bell (the first lane free after F106/F107) | Desktop · Notifications panel | F106 | todo |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
 | [F48b](F48b/spec.md) | Sign-in waits in minutes (the owner's call): "Try again in 40 minutes", never a clock (lane A, after F47b) | V2Auth | F47b, F48 | done |

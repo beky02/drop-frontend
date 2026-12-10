@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>Desktop · Result (won / lost)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes v3sBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.v3s-blink{animation:v3sBlink 1.2s ease-in-out infinite}
+.dk-lift{transition:transform .15s ease,box-shadow .15s ease}.dk-lift:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(27,26,58,0.12)!important}
+@keyframes dkSpin{to{transform:rotate(360deg)}}.dk-spin{animation:dkSpin 1s linear infinite}
+@media (prefers-reduced-motion: reduce){.v3s-blink,.dk-spin{animation:none}.dk-lift{transition:none}}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <!-- Top bar: logo · places · (guest) language + Sign in / (signed in) bell, wallet, account -->
+  <div style="position: relative; z-index: 5; height: 76px; padding: 0 120px; display: flex; align-items: center; gap: 36px; background: #F5F6FA; box-shadow: inset 0 -1px 0 #E9EBF2">
+    <a href="{{nav.V3Home}}" aria-label="DROP" style="text-decoration: none; color: #1B1A3A"><div style="display: flex; align-items: center; gap: 8px">
+        <div style="width: 34px; height: 34px; border-radius: 11px; background: #1B1A3A; display: flex; align-items: center; justify-content: center">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s7 7.4 7 12.5a7 7 0 0 1-14 0c0-5.1 7-12.5 7-12.5z" fill="#22DDB0"/><path d="M12 11v4.5l2.5 1.5" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <span style="font-size: 19px; font-weight: 700; letter-spacing: 1px">DROP</span>
+      </div></a>
+    <nav aria-label="{{cm.navL}}" style="display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700">
+      <a href="{{nav.V3Home}}" aria-current="{{tb.homeC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.home}}">{{cm.home}}</a><a href="{{nav.V2Drops}}" aria-current="{{tb.dropsC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.drops}}">{{cm.drops}}<span aria-hidden="true" class="v3s-blink" style="flex: none; width: 7px; height: 7px; border-radius: 4px; background: #D62F33"></span></a><a href="{{nav.V2Winners}}" aria-current="{{tb.winnersC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.winners}}">{{cm.winners}}</a>
+      <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}"><a href="{{nav.F3HowItWorks}}" aria-current="{{tb.howC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.how}}">{{cm.how}}</a><a href="{{nav.F4Fairness}}" aria-current="{{tb.fairC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.fair}}">{{cm.fair}}</a></sc-if>
+      <sc-if value="{{notGuest}}" hint-placeholder-val="{{ true }}"><a href="{{nav.V2MyDrops}}" aria-current="{{tb.mineC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.mine}}">{{cm.mine}}</a></sc-if>
+    </nav>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px">
+      <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}"><span role="button" aria-label="{{cm.langL}}" style="height: 36px; padding: 0 10px; border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>{{cm.langShort}}</span>
+      <a href="{{nav.V3SignIn}}" style="height: 42px; padding: 0 20px; border-radius: 21px; background: #1B1A3A; color: #FFFFFF; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none">{{cm.signIn}}</a></sc-if>
+      <sc-if value="{{notGuest}}" hint-placeholder-val="{{ true }}"><a href="{{nav.V2Notifications}}" aria-label="{{cm.bell}}" style="position: relative; width: 42px; height: 42px; border-radius: 21px; background: {{tb.bellBg}}; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span style="position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 4px; background: #D62F33; box-shadow: 0 0 0 2px #FFFFFF"></span></a>
+      <a href="{{nav.V2Wallet}}" aria-label="{{cm.wallet}}" style="height: 42px; padding: 0 5px 0 14px; border-radius: 21px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 15px; font-weight: 800; color: #1B1A3A; text-decoration: none">{{cm.bal}}<span style="width: 32px; height: 32px; border-radius: 16px; background: #22DDB0; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></a>
+      <a href="{{nav.V2Me}}" aria-label="{{cm.me}}" style="height: 42px; padding: 0 12px 0 5px; border-radius: 21px; {{tb.me}}; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #1B1A3A; text-decoration: none"><span style="width: 32px; height: 32px; border-radius: 16px; background: #22DDB0; color: #10112A; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">S</span>{{cm.nick}}</a></sc-if>
+    </div>
+  </div>
+
+  <div style="padding: 40px 120px 0">
+    <sc-if value="{{won}}" hint-placeholder-val="{{ true }}"><div style="display: flex; gap: 32px; align-items: flex-start">
+      <div style="flex: 1; min-width: 0; border-radius: 28px; background: #1B1A3A; color: #FFFFFF; padding: 36px; position: relative; overflow: hidden">
+        <div aria-hidden="true" style="position: absolute; right: -60px; top: -60px; width: 360px; height: 360px; border-radius: 50%; background: radial-gradient(circle, rgba(34,221,176,0.35) 0%, rgba(34,221,176,0) 70%)"></div>
+        <div style="position: absolute; right: 28px; top: 28px; width: 200px; height: 170px"><svg width="200" height="160" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 0px; top: 5px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></div>
+        <span style="height: 28px; padding: 0 11px; border-radius: 14px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: #FFE55C; color: #10112A"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 21h8M9 17h6"/></svg>{{t.wonTag}}</span>
+        <h1 style="margin: 16px 0 0; max-width: 440px; font-size: 44px; line-height: 50px; font-weight: 800; letter-spacing: -1px">{{t.wonT}}</h1>
+        <p style="margin: 10px 0 0; max-width: 440px; font-size: 17px; line-height: 25px; color: #C9CBDA">{{t.wonSub}}</p>
+        <div style="margin-top: 32px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 620px"><sc-for list="{{tiles}}" as="x" hint-placeholder-count="3"><div style="border-radius: 18px; background: rgba(255,255,255,0.08); padding: 16px"><span style="font-size: 13px; color: #C9CBDA">{{x.k}}</span><b style="display: block; margin-top: 4px; font-size: 24px">{{x.v}}</b></div></sc-for></div>
+        <div style="margin-top: 10px; font-size: 13px; color: #C9CBDA">{{t.spentNote}}</div>
+      </div>
+      <aside style="flex: none; width: 420px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 26px">
+        <b style="font-size: 20px">{{t.nextT}}</b>
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="3"><div style="margin-top: 16px; display: flex; gap: 12px"><span style="flex: none; width: 32px; height: 32px; border-radius: 16px; {{s.st}}; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{s.n}}</span><span><b style="display: block; font-size: 15px; line-height: 20px">{{s.k}}</b><span style="font-size: 13px; line-height: 18px; color: #55557A">{{s.v}}</span></span></div></sc-for>
+        <a href="{{nav.V2Me}}" style="margin-top: 22px; height: 56px; border-radius: 18px; background: #22DDB0; color: #1B1A3A; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">{{t.confirm}}</a>
+        <a href="{{nav.V2Share}}" style="margin-top: 10px; height: 52px; border-radius: 16px; background: #FFFFFF; color: #1B1A3A; box-shadow: inset 0 0 0 1.5px #E3E5EE; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>{{t.share}}</a>
+        <a href="{{nav.F4Fairness}}" style="display: block; margin-top: 14px; text-align: center; font-size: 14px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.log}}</a>
+      </aside>
+    </div></sc-if>
+    <sc-if value="{{lost}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; gap: 32px; align-items: flex-start">
+        <div style="flex: 1; min-width: 0; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 32px; display: flex; gap: 28px; align-items: center">
+          <div style="flex: none; position: relative; width: 220px; height: 200px; border-radius: 20px; background: radial-gradient(circle at 50% 58%, #FFFFFF 0%, #EAF0F7 70%)"><svg width="180" height="144" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 20px; top: 28px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></div>
+          <div style="flex: 1; min-width: 0">
+            <span style="height: 28px; padding: 0 11px; border-radius: 14px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: #F5F6FA; color: #55557A">{{t.lostTag}}</span>
+            <h1 style="margin: 12px 0 0; font-size: 36px; line-height: 44px; font-weight: 800; letter-spacing: -0.6px">{{t.lostT}}</h1>
+            <p style="margin: 8px 0 0; font-size: 16px; line-height: 24px; color: #3D3D5C">{{t.lostSub}}</p>
+            <div style="margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px"><sc-for list="{{ltiles}}" as="x" hint-placeholder-count="3"><div style="border-radius: 16px; background: #F5F6FA; padding: 14px"><span style="font-size: 13px; line-height: 17px; font-weight: 600; color: #55557A">{{x.k}}</span><b style="display: block; margin-top: 2px; font-size: 20px">{{x.v}}</b></div></sc-for></div>
+            <div style="margin-top: 12px; font-size: 14px; color: #11793F; font-weight: 600">{{t.lostNote}}</div>
+          </div>
+        </div>
+        <aside style="flex: none; width: 360px; display: flex; flex-direction: column; gap: 12px">
+          <a href="{{nav.V2Drops}}" style="height: 52px; border-radius: 16px; background: #E8FBF5; color: #067A5C; box-shadow: inset 0 0 0 1.5px #A7EAD8; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; height: 56px">{{t.find}}</a>
+          <a href="{{nav.F4Fairness}}" style="height: 52px; border-radius: 16px; background: #FFFFFF; color: #1B1A3A; box-shadow: inset 0 0 0 1.5px #E3E5EE; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">{{t.log}}</a>
+          <a href="{{nav.V2Me}}" style="margin-top: 6px; border-radius: 20px; background: #EEF0FF; padding: 16px 18px; color: #1B1A3A; text-decoration: none; display: block"><b style="display: block; font-size: 15px">{{t.lowT}}</b><span style="font-size: 13px; line-height: 19px; color: #3D3D5C">{{t.lowB}}</span></a>
+        </aside>
+      </div>
+      <div style="margin-top: 48px"><h2 style="margin: 0; font-size: 26px; line-height: 34px; font-weight: 800; letter-spacing: -0.4px">{{t.nextDrops}}</h2></div>
+      <div style="margin-top: 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px"><sc-for list="{{nextList}}" as="q" hint-placeholder-count="4"><article style="position: relative; min-width: 0; border-radius: 20px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08)">
+        <a href="{{q.detailHref}}" aria-label="{{q.name}}" style="display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding: 8px 8px 12px; color: #1B1A3A; text-decoration: none">
+          <span style="display: block; position: relative; height: 116px; border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 62%, #FFFFFF 0%, #EAF0F7 72%)">
+          <sc-if value="{{q.isPhone}}" hint-placeholder-val="{{ false }}"><svg width="98" height="78" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 50%; top: 12px; margin-left: -49px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></sc-if>
+        <sc-if value="{{q.isTv}}" hint-placeholder-val="{{ true }}"><svg width="108" height="76" viewBox="0 0 200 140" aria-hidden="true" style="position: absolute; left: 50%; top: 12px; margin-left: -54px"><rect x="18" y="8" width="164" height="98" rx="6" fill="#1B1A3A"/><rect x="24" y="14" width="152" height="86" rx="3" fill="#4C6FFF"/><path d="M24 68 C 60 38, 100 93, 176 50 V100 H24z" fill="#9DB4FF"/><path d="M24 84 C 70 68, 110 102, 176 78 V100 H24z" fill="#C7D3FF"/><path d="M88 106 L80 126 M112 106 L120 126" stroke="#1B1A3A" stroke-width="5" stroke-linecap="round"/><rect x="66" y="124" width="68" height="6" rx="3" fill="#1B1A3A"/></svg></sc-if>
+        <sc-if value="{{q.isBlender}}" hint-placeholder-val="{{ false }}"><svg width="70" height="70" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 50%; top: 14px; margin-left: -35px"><rect x="36" y="8" width="48" height="10" rx="4" fill="#1B1A3A"/><path d="M38 20 h44 l-6 56 h-32z" fill="#CFE3EC"/><path d="M42 46 h36 l-3 30 h-30z" fill="#9DB4FF"/><path d="M82 28 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-12" fill="none" stroke="#1B1A3A" stroke-width="5"/><path d="M40 78 h40 l6 30 h-52z" fill="#1B1A3A"/><circle cx="60" cy="94" r="5" fill="#FFFFFF"/></svg></sc-if>
+        <sc-if value="{{q.isFryer}}" hint-placeholder-val="{{ false }}"><svg width="70" height="70" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 50%; top: 14px; margin-left: -35px"><path d="M28 22 Q28 12 38 12 H82 Q92 12 92 22 V100 Q92 108 84 108 H36 Q28 108 28 100z" fill="#2C2B57"/><rect x="40" y="22" width="40" height="10" rx="5" fill="#9DB4FF"/><rect x="36" y="44" width="48" height="50" rx="10" fill="#10112A"/><rect x="54" y="60" width="12" height="22" rx="4" fill="#C4C3DE"/></svg></sc-if>
+        <sc-if value="{{q.isGame}}" hint-placeholder-val="{{ false }}"><svg width="112" height="76" viewBox="0 0 220 150" aria-hidden="true" style="position: absolute; left: 50%; top: 12px; margin-left: -56px"><rect x="16" y="12" width="132" height="82" rx="6" fill="#1B1A3A"/><rect x="21" y="17" width="122" height="72" rx="3" fill="#4C6FFF"/><path d="M21 62 C 50 40, 90 84, 143 52 V89 H21z" fill="#9DB4FF"/><path d="M21 76 C 60 64, 100 92, 143 72 V89 H21z" fill="#C7D3FF"/><rect x="74" y="94" width="16" height="10" fill="#1B1A3A"/><rect x="58" y="103" width="48" height="5" rx="2.5" fill="#1B1A3A"/><rect x="156" y="16" width="38" height="112" rx="14" fill="#FFFFFF" stroke="#C9CBDA" stroke-width="2"/><rect x="170" y="22" width="10" height="100" rx="5" fill="#1B1A3A"/><path d="M78 118 h56 a16 16 0 0 1 15 21 l-2 5 a8 8 0 0 1 -13 2 l-8 -8 h-40 l-8 8 a8 8 0 0 1 -13 -2 l-2 -5 a16 16 0 0 1 15 -21z" fill="#2C2B57"/><circle cx="90" cy="128" r="4" fill="#9DB4FF"/><circle cx="122" cy="125" r="3" fill="#22DDB0"/><circle cx="129" cy="131" r="3" fill="#9DB4FF"/></svg></sc-if>
+        <sc-if value="{{q.isBarber}}" hint-placeholder-val="{{ false }}"><svg width="92" height="74" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 50%; top: 12px; margin-left: -46px"><ellipse cx="62" cy="58" rx="34" ry="44" fill="#E3E9F2" stroke="#9DB4FF" stroke-width="5"/><rect x="88" y="22" width="44" height="12" rx="6" fill="#1B1A3A"/><path d="M84 34 h52 l-4 50 h-44z" fill="#2C2B57"/><rect x="74" y="84" width="72" height="18" rx="9" fill="#1B1A3A"/><rect x="70" y="72" width="12" height="26" rx="6" fill="#1B1A3A"/><rect x="138" y="72" width="12" height="26" rx="6" fill="#1B1A3A"/><rect x="104" y="102" width="12" height="34" fill="#B9CCDA"/><ellipse cx="110" cy="140" rx="34" ry="8" fill="#2C2B57"/><rect x="160" y="70" width="18" height="52" rx="8" fill="#4C6FFF"/><rect x="162" y="62" width="14" height="10" rx="2" fill="#C7D3FF"/><circle cx="169" cy="96" r="3" fill="#FFFFFF"/></svg></sc-if>
+            <span style="position: absolute; left: 7px; bottom: 7px; max-width: calc(100% - 14px); height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 11px; background: #1B1A3A; color: #FFFFFF; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; overflow: hidden">{{q.dayChip}}</span>
+          </span>
+          <sc-if value="{{q.isKit}}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; margin-top: 8px; height: 20px; padding: 0 7px; border-radius: 10px; background: #E3F7EC; color: #11793F; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center">{{LC.kit}}</span></sc-if>
+          <b style="margin-top: 6px; min-height: 36px; font-size: 14px; line-height: 18px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{q.name}}</b>
+          <span style="margin-top: 3px; font-size: 16px; line-height: 20px; font-weight: 800; white-space: nowrap">ETB {{q.prize}}</span>
+          <span style="margin-top: 3px; font-size: 12px; line-height: 16px; color: #55557A; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{q.meta}}</span>
+        </a>
+        <sc-if value="{{q.showBell}}" hint-placeholder-val="{{ true }}"><a href="{{q.remindHref}}" aria-label="{{LC.remind}}" style="position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><span style="width: 32px; height: 32px; border-radius: 16px; background: #FFFFFF; box-shadow: 0 2px 8px rgba(27,26,58,0.12); display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span></a></sc-if>
+        <sc-if value="{{q.joined}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{LC.youreIn}}" style="position: absolute; right: 14px; top: 14px; width: 28px; height: 28px; border-radius: 14px; background: #E3F7EC; color: #11793F; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span></sc-if>
+      </article></sc-for></div>
+    </sc-if>
+  </div>
+  <!-- Footer -->
+  <div style="margin-top: 72px; padding: 28px 120px 40px; box-shadow: inset 0 1px 0 #E3E5EE; text-align: center; font-size: 13px; line-height: 20px; color: #55557A">
+    <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-weight: 700">
+      <a href="{{nav.F3HowItWorks}}" style="color: #067A5C; text-decoration: none">{{cm.how}}</a>
+      <a href="{{nav.F4Fairness}}" style="color: #067A5C; text-decoration: none">{{cm.fair}}</a>
+      <a href="{{nav.F6Help}}" style="color: #067A5C; text-decoration: none">{{cm.help}}</a>
+      <a href="{{nav.F6Help}}" style="color: #067A5C; text-decoration: none">{{cm.terms}}</a>
+      <a href="{{nav.F6Help}}" style="color: #067A5C; text-decoration: none">{{cm.privacy}}</a>
+    </div>
+    <div style="margin-top: 8px">{{cm.foot}}</div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"outcome":{"editor":"enum","options":["won","lost"],"default":"won"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"frame":{"editor":"number","default":0},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => ({ LiveRoom: 'C5OutbidEN', Result: 'D2LostEN', States: 'G1LoadingEN' })[k] || k + 'EN';
+    const nav = {};
+    ['V3Home', 'GuestHome', 'V2Drops', 'V2Winners', 'V2MyDrops', 'F3HowItWorks', 'F4Fairness', 'F6Help', 'V3SignIn', 'V2Notifications', 'V2Wallet', 'V2Me', 'V2Detail', 'V2DetailJoined', 'V2Join', 'V2JoinLive', 'V2Waiting', 'V2Result', 'DetailLive', 'DetailKit', 'V2Share'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    if ((this.props.flow ?? '') === 'final') { const FIN = {"V3Slides":"V3Slides","V3SignIn":"V3SignIn","V3SignInTelegram":"V3SignInTelegram","V3SignInCode":"V3SignInCode","V3SignInCodeError":"V3SignInCodeError","V3SignInNickname":"V3SignInNickname","V3SignInTelebirr":"V3SignInTelebirr","V3Home":"V3Home","V3HomeFirst":"V3HomeFirst","DropDetail":"DropDetail","KitDetail":"KitDetail","DropDetailLive":"DropDetailLive","DropDetailGuest":"DropDetailGuest","DropDetailD":"DropDetailD","KitDetailD":"KitDetailD","DropDetailDLive":"DropDetailDLive","DropDetailDHow":"DropDetailDHow","DropDetailDFair":"DropDetailDFair","DropDetailM":"DropDetailM","KitDetailM":"KitDetailM","DropDetailMLive":"DropDetailMLive","KitDetailMGuest":"KitDetailMGuest","Drops":"Drops","DropsGuest":"DropsGuest","DropsKits":"DropsKits","DropsB":"DropsB","DropsBGuest":"DropsBGuest","DropsBScrolled":"DropsBScrolled","DropsBKits":"DropsBKits","WinnerDetail":"WinnerDetail","WinnerDetailGuest":"WinnerDetailGuest","How":"How","Fair":"Fair","MyDrops":"MyDrops","MyDropsEmpty":"MyDropsEmpty","Wallet":"Wallet","Transactions":"Transactions","Me":"Me","V2Home":"V3Home","A2Home":"V3Home","A2bFirstVisit":"V3HomeFirst","V2HomeFirst":"V3HomeFirst","V3HomeFinal":"V3Home","V3Guest":"V3Slides","V3GuestMix":"V3Slides","V3GuestTap":"V3Slides","V3GuestWinner":"V3Slides","V3Next":"V3Slides","V3NextLaunch":"V3Slides","A1Welcome":"V3Slides","V3GuestFinal":"V3Slides","V2Auth":"V3SignIn","V2AuthPhone":"V3SignIn","V2AuthPhoneError":"V3SignIn","V2AuthCode":"V3SignInCode","V2AuthCodeError":"V3SignInCodeError","V2AuthCodeResend":"V3SignInCode","V2AuthProfile":"V3SignInNickname","V2Detail":"DropDetailM","A3Detail":"DropDetailM","V3DropDetail":"DropDetail","V3DropDetailMix":"DropDetailM","V2Drops":"DropsB","A6Drops":"DropsB","V3Drops":"DropsB","V2Result":"WinnerDetail","Result":"WinnerDetail","A8BidLog":"WinnerDetail","F3HowItWorks":"How","V2Story":"How","F4Fairness":"Fair","V2MyDrops":"MyDrops","V2MyDropsFinished":"MyDrops","V2Wallet":"Wallet","F1Wallet":"Wallet","B2Topup":"Wallet","V2Transactions":"Transactions","V2Me":"Me"}; Object.keys(nav).forEach((k) => { if (FIN[k]) nav[k] = 'Fin' + FIN[k] + (en ? 'EN' : '') + '.dc.html'; }); }
+    if ((this.props.flow ?? '') === 'desk') { const DESK = {"V3Home":"Home","V3Slides":"Home","V3GuestFinal":"Home","V2Home":"Home","GuestHome":"HomeGuest","V2Drops":"Drops","A6Drops":"Drops","V3Drops":"Drops","V2Detail":"Detail","A3Detail":"Detail","V2DetailLow":"Detail","V2DetailJoined":"Detail","DetailKit":"DetailKit","DetailLive":"DetailLive","V2Winners":"Winners","A7Winners":"Winners","F3HowItWorks":"How","V2Story":"How","V2Practice":"How","A3bPrices":"How","F4Fairness":"Fair","F6Help":"Help","V3SignIn":"SignIn","V3SignInTelegram":"SignInTelegram","V3SignInCode":"SignInCode","V3SignInCodeError":"SignInCodeError","V3SignInNickname":"SignInNickname","V2Notifications":"Notifications","V2Join":"Join","V2JoinLive":"Join","V2JoinLow":"JoinTopup","V2Joined":"JoinDone","JoinedKit":"JoinDoneKit","E1Confirm":"Me","V2MyDropsFinished":"MyDrops","F7RealityCheck":"Me","V2MeLanguage":"Me","B3Telebirr":"Wallet","V2Waiting":"Waiting","V2Live":"Live","LiveRoom":"Live","V2LiveLeading":"LiveLeading","V2LiveFinal":"LiveFinal","V2Result":"WinnerDetail","A8BidLog":"WinnerDetail","Result":"Result","MyResult":"Result","D1Won":"ResultWon","V2MyDrops":"MyDrops","V2Wallet":"Wallet","F1Wallet":"Wallet","V2Transactions":"Wallet","B2Topup":"Wallet","V2Me":"Me","F2Settings":"Me","F5Limits":"Me","V2Share":"Detail"}; const DG = ["Home","Drops","Detail","Winners","WinnerDetail","How","Fair","Help"]; const g = (this.props.guest ?? 'no') === 'yes'; Object.keys(nav).forEach((k) => { if (DESK[k]) nav[k] = 'Desk' + DESK[k] + (g && DG.includes(DESK[k]) ? 'Guest' : '') + (en ? 'EN' : '') + '.dc.html'; }); }
+    let bal = 'ETB 85';
+    let balStyle = '';
+    const HMAP = {"won": 900, "lost": 1010};
+    const cm = en ? {"navL": "Main", "home": "Home", "drops": "Drops", "winners": "Winners", "mine": "My drops", "how": "How it works", "fair": "Fairness", "help": "Help", "terms": "Terms", "privacy": "Privacy", "signIn": "Sign in", "langShort": "አማ", "langL": "Language", "bell": "Notifications, 2 new", "wallet": "Wallet, top up", "me": "Your account", "nick": "Selam_42", "bal": "ETB 85", "foot": "18+ only. DROP never asks for your telebirr PIN.", "seeAll": "See all"} : {"navL": "ዋና", "home": "መነሻ", "drops": "ጨረታዎች", "winners": "አሸናፊዎች", "mine": "የእኔ ጨረታዎች", "how": "እንዴት ይሰራል", "fair": "ፍትሃዊነት", "help": "እገዛ", "terms": "ደንቦች", "privacy": "ግላዊነት", "signIn": "ይግቡ", "langShort": "EN", "langL": "ቋንቋ", "bell": "ማሳወቂያዎች፣ 2 አዲስ", "wallet": "ዋሌት፣ ይሙሉ", "me": "መለያዎ", "nick": "Selam_42", "bal": "ETB 85", "foot": "ለ18+ ብቻ። DROP የtelebirr ፒንዎን በጭራሽ አይጠይቅም።", "seeAll": "ሁሉም"};
+    const guest = false;
+    const won = (this.props.outcome ?? 'won') === 'won';
+    const active = 'mine'; const vkey = won ? 'won' : 'lost';
+    const T = {"en": {"wonTag": "YOU WON", "wonT": "Samsung Galaxy A17 is yours", "wonSub": "You made the last bid when the clock hit 0:00.", "tiles": [["Prize worth", "ETB 35,000"], ["You spent", "ETB 38"], ["Players", "1,284"]], "spentNote": "ETB 10 entry + 5 bids (2, 3, 5, 8, 10)", "nextT": "What happens now", "steps": [["Confirm your name and phone", "Today, takes a minute."], ["We call you within 24 hours", "To agree on the address and time."], ["Free delivery", "In Addis Ababa. Outside Addis by courier, also free."]], "confirm": "Confirm delivery details", "share": "Share your win", "log": "See every bid of this drop ›", "lostTag": "DROP ENDED", "lostT": "Meron_19 won Samsung Galaxy A17", "lostSub": "Meron_19 made the last bid at 0:00 and spent ETB 53 in total.", "ltiles": [["You spent", "ETB 38"], ["Your bids", "5 of 10"], ["You led for", "41 seconds"]], "lostNote": "Nothing else is charged. Your balance is ETB 47.", "nextDrops": "Your next chance", "find": "Find your next drop", "lowT": "Take it easy", "lowB": "Set a daily limit or take a break any time in your account."}, "am": {"wonTag": "አሸንፈዋል", "wonT": "Samsung Galaxy A17 የእርስዎ ነው", "wonSub": "ሰዓቱ 0:00 ሲደርስ የመጨረሻውን ቢድ ያደረጉት እርስዎ ነዎት።", "tiles": [["የሽልማቱ ዋጋ", "ETB 35,000"], ["ያወጡት", "ETB 38"], ["ተጫዋቾች", "1,284"]], "spentNote": "ETB 10 መግቢያ + 5 ቢዶች (2፣ 3፣ 5፣ 8፣ 10)", "nextT": "አሁን ምን ይሆናል", "steps": [["ስምና ስልክዎን ያረጋግጡ", "ዛሬ፣ አንድ ደቂቃ ይወስዳል።"], ["በ24 ሰዓት ውስጥ እንደውላለን", "አድራሻና ሰዓት ለመስማማት።"], ["ነፃ ማድረስ", "በአዲስ አበባ። ከአዲስ አበባ ውጭ በኩሪየር፣ እሱም ነፃ።"]], "confirm": "የማድረሻ መረጃን ያረጋግጡ", "share": "ድልዎን ያጋሩ", "log": "የዚህን ጨረታ ሁሉንም ቢዶች ይመልከቱ ›", "lostTag": "ጨረታው ተጠናቋል", "lostT": "Meron_19 Samsung Galaxy A17ን አሸነፈ", "lostSub": "Meron_19 በ0:00 የመጨረሻውን ቢድ አድርጎ በጠቅላላ ETB 53 አወጣ።", "ltiles": [["ያወጡት", "ETB 38"], ["ቢዶችዎ", "ከ10 5"], ["የመሩበት ጊዜ", "41 ሰከንድ"]], "lostNote": "ሌላ ምንም አይከፈልም። ሂሳብዎ ETB 47 ነው።", "nextDrops": "የሚቀጥለው እድልዎ", "find": "ቀጣዩን ጨረታ ያግኙ", "lowT": "ቀስ ብለው", "lowB": "በመለያዎ ውስጥ በማንኛውም ጊዜ የቀን ገደብ ያስቀምጡ ወይም እረፍት ይውሰዱ።"}}; const t = en ? T.en : T.am;
+    const LC = en ? { startsIn: 'Starts in', prize: 'Prize worth', players: 'players', join: 'Join · ETB 10', joinShort: 'Join', inSoon: "You're in · waiting room", youreIn: "You're in", remind: 'Remind me', kit: 'Business kit', upcoming: 'UPCOMING', units: ['days', 'hrs', 'min', 'sec'] }
+      : { startsIn: 'ለመጀመር', prize: 'የሽልማቱ ዋጋ', players: 'ተሳታፊ', join: 'ይቀላቀሉ · ETB 10', joinShort: 'ይቀላቀሉ', inSoon: 'ገብተዋል · መጠባበቂያ ክፍል', youreIn: 'ገብተዋል', remind: 'አስታውሱኝ', kit: 'የንግድ ኪት', upcoming: 'የሚመጣ', units: ['ቀን', 'ሰዓት', 'ደቂቃ', 'ሰከንድ'] };
+    const D3 = {
+      lgtv: { kind: 'tv', name: 'LG 55" Smart TV, 4K', prize: '85,000', players: '2,140', when: en ? 'Tonight, 8:00 PM' : 'ዛሬ 8:00 PM', short: en ? 'Tonight' : 'ዛሬ', start: ['00', '05', '14', '30'] },
+      blender: { kind: 'blender', name: 'Philips blender, 2 L', prize: '9,500', players: '640', when: en ? 'Tomorrow, 7:30 PM' : 'ነገ 7:30 PM', short: en ? 'Tomorrow' : 'ነገ', start: ['01', '04', '44', '30'] },
+      tecno: { kind: 'phone', name: 'Tecno Spark 40, 128 GB', prize: '18,000', players: '1,120', when: en ? 'Sat, 8:00 PM' : 'ቅዳሜ 8:00 PM', short: en ? 'Sat' : 'ቅዳሜ', start: ['03', '05', '14', '30'] },
+      game: { kind: 'game', kit: true, name: en ? 'Game zone kit' : 'የጌም ዞን ኪት', prize: '230,000', players: '3,410', when: en ? 'Sun, 8:00 PM' : 'እሁድ 8:00 PM', short: en ? 'Sun' : 'እሁድ', start: ['04', '05', '14', '30'],
+        items: en ? ['2× 43" Smart TV', '2× PlayStation 5', '4 controllers'] : ['2× 43" ስማርት ቲቪ', '2× PlayStation 5', '4 መቆጣጠሪያዎች'] },
+      barber: { kind: 'barber', kit: true, name: en ? 'Barber shop kit' : 'የፀጉር ቤት ኪት', prize: '120,000', players: '1,980', when: en ? 'Tue, 8:00 PM' : 'ማክሰኞ 8:00 PM', short: en ? 'Tue' : 'ማክሰኞ', start: ['06', '05', '14', '30'],
+        items: en ? ['2 barber chairs', '2 clipper sets', 'Mirror + dryer'] : ['2 የፀጉር ወንበሮች', '2 የማሽን ስብስቦች', 'መስታወት + ማድረቂያ'] }
+    };
+    const CTA3 = 'margin-top: 10px; height: 48px; border-radius: 16px; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none; ';
+    const card3 = (id, o) => {
+      const d = D3[id]; const joined = !!(o && o.joined); const guest = !!(o && o.guest);
+      return { name: d.name, prize: d.prize, players: d.players + ' ' + LC.players, when: d.when, isKit: !!d.kit, items: (d.items || []).map((x) => ({ x })),
+        isPhone: d.kind === 'phone', isTv: d.kind === 'tv', isBlender: d.kind === 'blender', isFryer: d.kind === 'fryer', isGame: d.kind === 'game', isBarber: d.kind === 'barber',
+        whenShort: d.short, meta: d.kit ? d.items.join(' · ') : d.players + ' ' + LC.players + ' · ' + d.when, box3: (d.start[0] !== '00' ? [0, 1, 2] : [1, 2, 3]).map((i) => ({ v: d.start[i], u: LC.units[i] })), notKit: !d.kit, joined, notJoined: !joined, boxes: d.start.map((v, i) => ({ v, u: LC.units[i] })),
+        detailHref: joined ? nav.V2DetailJoined : nav.V2Detail, remindHref: guest ? nav.V3SignIn : nav.V2Detail,
+        ctaHref: guest ? nav.V3SignIn : (joined ? nav.V2Waiting : nav.V2Join), cta: joined ? LC.inSoon : LC.join,
+        ctaStyle: CTA3 + (joined ? 'background: #E3F7EC; color: #11793F' : 'background: #22DDB0; color: #1B1A3A') };
+    };
+    const AVS = ['background: #F27A1A; color: #10112A', 'background: #4C6FFF; color: #FFFFFF', 'background: #8C5CF5; color: #FFFFFF'];
+    const WST = 'height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; ';
+    const winners3 = [
+      ['phone', 'Tecno Spark 30, 256 GB', '16,500', 'H', 'Hana_08', '•21', 'ETB 38', 0],
+      ['fryer', 'Philips air fryer, 4.1 L', '11,000', 'Y', 'Yonas_12', '•33', 'ETB 73', 1],
+      ['tv', 'Hisense 43" Smart TV', '38,000', 'L', 'Liya_31', '•56', 'ETB 20', 1]
+    ].map(([kind, product, worth, initial, handle, last, spentAmt, delivered], i) => ({ product, initial, handle, spentAmt, phone: '+251 9•• ••• ' + last,
+      prizeLine: (en ? 'Prize worth ETB ' : 'የሽልማቱ ዋጋ ETB ') + worth,
+      status: delivered ? (en ? 'Delivered' : 'ደርሷል') : (en ? 'Delivery booked' : 'ማድረስ ተይዟል'),
+      statusStyle: WST + (delivered ? 'background: #E3F7EC; color: #11793F' : 'background: #FFFFFF; color: #1B1A3A; box-shadow: 0 1px 4px rgba(27,26,58,0.12)'),
+      avatar: 'flex: none; width: 36px; height: 36px; border-radius: 18px; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; ' + AVS[i],
+      isPhone: kind === 'phone', isTv: kind === 'tv', isBlender: kind === 'blender', isFryer: kind === 'fryer', isGame: false, isBarber: false }));
+    LC.maxSpend = en ? 'Max spend ETB 168' : 'ቢበዛ ወጪ ETB 168';
+    LC.liveClock = en ? 'Live clock' : 'የቀጥታ ሰዓት';
+    const SOFT = 'background: #E8FBF5; color: #067A5C; box-shadow: inset 0 0 0 1.5px #A7EAD8';
+    const UP = 'height: 24px; padding: 0 9px; border-radius: 12px; background: #1B1A3A; color: #FFFFFF; font-size: 12px; font-weight: 700; letter-spacing: 0.3px; display: inline-flex; align-items: center; gap: 5px';
+    const prep = (cd) => Object.assign(cd, { ctaStyle: guest ? CTA3 + SOFT : cd.ctaStyle, showPlayers: true, isSoon: true, isLive: false, status: LC.upcoming, statusStyle: UP,
+      showBell: cd.notJoined, clock: '', phase: '', detailHref: cd.joined ? nav.V2DetailJoined : nav.V2Detail, remindHref: guest ? nav.V3SignIn : nav.V2Detail });
+    const card = (id, o) => prep(card3(id, Object.assign({ guest }, o || {})));
+    const liveCard = (strong) => Object.assign(card('tecno'), { name: 'Samsung Galaxy A17', prize: '35,000', players: en ? '1,284 bidding' : '1,284 እየተጫረቱ',
+      when: en ? 'Live now · started 7:30 PM' : 'አሁን ቀጥታ · 7:30 PM ጀመረ', isSoon: false, isLive: true, status: en ? 'LIVE' : 'ቀጥታ', statusStyle: UP.replace('#1B1A3A', '#D62F33'),
+      showBell: false, clock: '0:47', phase: en ? 'Hot · back to 1:00' : 'ሞቃት · ወደ 1:00', detailHref: nav.DetailLive,
+      cta: en ? 'Join live · ETB 10' : 'ቀጥታውን ይቀላቀሉ · ETB 10', ctaHref: guest ? nav.V3SignIn : nav.V2JoinLive,
+      ctaStyle: CTA3 + (guest || !strong ? SOFT : 'background: #22DDB0; color: #1B1A3A') });
+    const DAYS = en ? ['Tomorrow · 7:30 PM', 'Sat · 8:00 PM', 'Sun · 8:00 PM', 'Tue · 8:00 PM'] : ['ነገ · 7:30 PM', 'ቅዳሜ · 8:00 PM', 'እሁድ · 8:00 PM', 'ማክሰኞ · 8:00 PM'];
+    const KITSHORT = en ? ['2 TVs · 2 PS5 · 4 controllers', '2 chairs · 2 clipper sets · mirror + dryer'] : ['2 ቲቪ · 2 PS5 · 4 መቆጣጠሪያ', '2 ወንበር · 2 ማሽን · መስታወት + ማድረቂያ'];
+    const tiles = () => [card('blender'), card('tecno', { joined: !guest }), card('game'), card('barber')].map((cd, i) => Object.assign(cd, {
+      dayChip: DAYS[i], meta: cd.isKit ? KITSHORT[i - 2] : cd.players }));
+
+    const steps = t.steps.map(([k, v], i) => ({ n: i + 1, k, v, st: i === 0 ? 'background: #22DDB0; color: #10112A' : 'background: #F5F6FA; color: #1B1A3A' }));
+    const TBON = 'color: #1B1A3A; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE', TBOFF = 'color: #55557A';
+    const tbk = ['home', 'drops', 'winners', 'mine', 'how', 'fair'];
+    const tb = {}; tbk.forEach((k) => { tb[k] = k === active ? TBON : TBOFF; tb[k + 'C'] = k === active ? 'page' : 'false'; });
+    tb.me = active === 'me' ? 'background: #FFFFFF; box-shadow: inset 0 0 0 1.5px #1B1A3A' : 'background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE';
+    tb.bellBg = active === 'bell' ? '#E8FBF5' : '#FFFFFF';
+    const rootStyle = 'width: 1440px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, \'Noto Sans Ethiopic\', system-ui, sans-serif; color: #1B1A3A; height: ' + (this.props.frame ? this.props.frame : (HMAP[vkey] || 1600)) + 'px';
+
+    return { bal, balStyle, cm, tb, nav, rootStyle, guest, notGuest: !guest, t, LC, won, lost: !won, steps, nextList: tiles(), tiles: t.tiles.map(([k, v]) => ({ k, v })), ltiles: t.ltiles.map(([k, v]) => ({ k, v })) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>Desktop · Waiting room</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes v3sBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.v3s-blink{animation:v3sBlink 1.2s ease-in-out infinite}
+.dk-lift{transition:transform .15s ease,box-shadow .15s ease}.dk-lift:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(27,26,58,0.12)!important}
+@keyframes dkSpin{to{transform:rotate(360deg)}}.dk-spin{animation:dkSpin 1s linear infinite}
+@media (prefers-reduced-motion: reduce){.v3s-blink,.dk-spin{animation:none}.dk-lift{transition:none}}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <!-- Top bar: logo · places · (guest) language + Sign in / (signed in) bell, wallet, account -->
+  <div style="position: relative; z-index: 5; height: 76px; padding: 0 120px; display: flex; align-items: center; gap: 36px; background: #F5F6FA; box-shadow: inset 0 -1px 0 #E9EBF2">
+    <a href="{{nav.V3Home}}" aria-label="DROP" style="text-decoration: none; color: #1B1A3A"><div style="display: flex; align-items: center; gap: 8px">
+        <div style="width: 34px; height: 34px; border-radius: 11px; background: #1B1A3A; display: flex; align-items: center; justify-content: center">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s7 7.4 7 12.5a7 7 0 0 1-14 0c0-5.1 7-12.5 7-12.5z" fill="#22DDB0"/><path d="M12 11v4.5l2.5 1.5" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <span style="font-size: 19px; font-weight: 700; letter-spacing: 1px">DROP</span>
+      </div></a>
+    <nav aria-label="{{cm.navL}}" style="display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700">
+      <a href="{{nav.V3Home}}" aria-current="{{tb.homeC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.home}}">{{cm.home}}</a><a href="{{nav.V2Drops}}" aria-current="{{tb.dropsC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.drops}}">{{cm.drops}}<span aria-hidden="true" class="v3s-blink" style="flex: none; width: 7px; height: 7px; border-radius: 4px; background: #D62F33"></span></a><a href="{{nav.V2Winners}}" aria-current="{{tb.winnersC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.winners}}">{{cm.winners}}</a>
+      <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}"><a href="{{nav.F3HowItWorks}}" aria-current="{{tb.howC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.how}}">{{cm.how}}</a><a href="{{nav.F4Fairness}}" aria-current="{{tb.fairC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.fair}}">{{cm.fair}}</a></sc-if>
+      <sc-if value="{{notGuest}}" hint-placeholder-val="{{ true }}"><a href="{{nav.V2MyDrops}}" aria-current="{{tb.mineC}}" style="height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; {{tb.mine}}">{{cm.mine}}</a></sc-if>
+    </nav>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px">
+      <sc-if value="{{guest}}" hint-placeholder-val="{{ false }}"><span role="button" aria-label="{{cm.langL}}" style="height: 36px; padding: 0 10px; border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>{{cm.langShort}}</span>
+      <a href="{{nav.V3SignIn}}" style="height: 42px; padding: 0 20px; border-radius: 21px; background: #1B1A3A; color: #FFFFFF; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none">{{cm.signIn}}</a></sc-if>
+      <sc-if value="{{notGuest}}" hint-placeholder-val="{{ true }}"><a href="{{nav.V2Notifications}}" aria-label="{{cm.bell}}" style="position: relative; width: 42px; height: 42px; border-radius: 21px; background: {{tb.bellBg}}; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span style="position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 4px; background: #D62F33; box-shadow: 0 0 0 2px #FFFFFF"></span></a>
+      <a href="{{nav.V2Wallet}}" aria-label="{{cm.wallet}}" style="height: 42px; padding: 0 5px 0 14px; border-radius: 21px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 15px; font-weight: 800; color: #1B1A3A; text-decoration: none">{{cm.bal}}<span style="width: 32px; height: 32px; border-radius: 16px; background: #22DDB0; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></a>
+      <a href="{{nav.V2Me}}" aria-label="{{cm.me}}" style="height: 42px; padding: 0 12px 0 5px; border-radius: 21px; {{tb.me}}; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #1B1A3A; text-decoration: none"><span style="width: 32px; height: 32px; border-radius: 16px; background: #22DDB0; color: #10112A; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">S</span>{{cm.nick}}</a></sc-if>
+    </div>
+  </div>
+
+  <div style="padding: 32px 120px 0; display: flex; gap: 32px; align-items: flex-start">
+    <main style="flex: 1; min-width: 0; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 16px">
+      <div style="position: relative; height: 380px; border-radius: 20px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #FFFFFF 0%, #E6EDF6 72%)">
+        <svg width="230" height="168" viewBox="12 8 140 102" aria-hidden="true" style="position: absolute; left: 0px; top: 26px; left: 50%; margin-left: -115px"><rect x="16" y="12" width="132" height="82" rx="6" fill="#1B1A3A"/><rect x="21" y="17" width="122" height="72" rx="3" fill="#4C6FFF"/><path d="M21 62 C 50 40, 90 84, 143 52 V89 H21z" fill="#9DB4FF"/><path d="M21 76 C 60 64, 100 92, 143 72 V89 H21z" fill="#C7D3FF"/><rect x="74" y="94" width="16" height="10" fill="#1B1A3A"/><rect x="58" y="103" width="48" height="5" rx="2.5" fill="#1B1A3A"/><rect x="156" y="16" width="38" height="112" rx="14" fill="#FFFFFF" stroke="#C9CBDA" stroke-width="2"/><rect x="170" y="22" width="10" height="100" rx="5" fill="#1B1A3A"/><path d="M78 118 h56 a16 16 0 0 1 15 21 l-2 5 a8 8 0 0 1 -13 2 l-8 -8 h-40 l-8 8 a8 8 0 0 1 -13 -2 l-2 -5 a16 16 0 0 1 15 -21z" fill="#2C2B57"/><circle cx="90" cy="128" r="4" fill="#9DB4FF"/><circle cx="122" cy="125" r="3" fill="#22DDB0"/><circle cx="129" cy="131" r="3" fill="#9DB4FF"/></svg>
+        <span style="position: absolute; left: 16px; top: 16px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 30px; background: #E3F7EC; color: #11793F"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{t.inChip}}</span>
+        <span role="button" style="position: absolute; right: 16px; top: 16px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 34px; background: #FFFFFF; color: #1B1A3A; box-shadow: 0 2px 8px rgba(27,26,58,0.12)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>{{t.sound}}</span>
+        <div style="position: absolute; left: 0; right: 0; bottom: 22px; text-align: center">
+          <div style="font-size: 15px; font-weight: 700; color: #55557A">{{t.startsIn}}</div>
+          <div style="font-size: 96px; line-height: 100px; font-weight: 800; letter-spacing: -2px; font-variant-numeric: tabular-nums">4:12</div>
+        </div>
+      </div>
+      <div style="padding: 20px 12px 8px; display: flex; align-items: center; justify-content: space-between; gap: 20px">
+        <div><b style="display: block; font-size: 24px; line-height: 30px">{{t.name}}</b><span style="font-size: 14px; color: #55557A">{{t.players}}</span></div>
+        <b style="font-size: 28px; color: #11793F; white-space: nowrap">ETB 85,000</b>
+      </div>
+      <div style="margin: 8px 12px 6px; border-radius: 16px; background: #F5F6FA; padding: 14px 16px; font-size: 15px; color: #3D3D5C">{{t.keep}}</div>
+    </main>
+    <aside style="flex: none; width: 420px; display: flex; flex-direction: column; gap: 16px">
+      <div style="border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 22px">
+        <b style="font-size: 18px">{{t.beforeT}}</b>
+        <sc-for list="{{checks}}" as="c" hint-placeholder-count="3"><div style="margin-top: 12px; display: flex; align-items: center; gap: 10px; font-size: 15px"><span style="flex: none; width: 24px; height: 24px; border-radius: 12px; background: #E3F7EC; color: #11793F; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>{{c.k}}</div></sc-for>
+        <a href="{{nav.V2Wallet}}" style="display: inline-block; margin-top: 12px; font-size: 14px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.topup}} ›</a>
+      </div>
+      <div style="border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 22px">
+        <b style="font-size: 18px">{{t.priceT}}</b><p style="margin: 6px 0 0; font-size: 14px; line-height: 21px; color: #3D3D5C">{{t.priceSub}}</p>
+        <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ladder}}" as="l" hint-placeholder-count="10"><span style="height: 28px; padding: 0 11px; border-radius: 14px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: #F5F6FA; color: #1B1A3A">{{l.x}}</span></sc-for></div>
+      </div>
+      <div style="border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 22px">
+        <b style="font-size: 18px">{{t.clockT}}</b>
+        <sc-for list="{{phases}}" as="p" hint-placeholder-count="5"><div style="margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="{{p.dot}}"></span><b style="flex: none; width: 48px; font-variant-numeric: tabular-nums">{{p.k}}</b><span style="color: #55557A">{{p.v}}</span></div></sc-for>
+      </div>
+      <a href="{{nav.F3HowItWorks}}" style="height: 52px; border-radius: 16px; background: #E8FBF5; color: #067A5C; box-shadow: inset 0 0 0 1.5px #A7EAD8; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#067A5C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="fill: #067A5C"><path d="M8 5.5v13l11-6.5z"/></svg>{{t.practice}}</a>
+      <a href="{{nav.V2Drops}}" style="text-align: center; font-size: 14px; font-weight: 700; color: #55557A; text-decoration: none">{{t.leave}}</a>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"frame":{"editor":"number","default":0},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => ({ LiveRoom: 'C5OutbidEN', Result: 'D2LostEN', States: 'G1LoadingEN' })[k] || k + 'EN';
+    const nav = {};
+    ['V3Home', 'GuestHome', 'V2Drops', 'V2Winners', 'V2MyDrops', 'F3HowItWorks', 'F4Fairness', 'F6Help', 'V3SignIn', 'V2Notifications', 'V2Wallet', 'V2Me', 'V2Detail', 'V2DetailJoined', 'V2Join', 'V2JoinLive', 'V2Waiting', 'V2Result', 'DetailLive', 'DetailKit'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    if ((this.props.flow ?? '') === 'final') { const FIN = {"V3Slides":"V3Slides","V3SignIn":"V3SignIn","V3SignInTelegram":"V3SignInTelegram","V3SignInCode":"V3SignInCode","V3SignInCodeError":"V3SignInCodeError","V3SignInNickname":"V3SignInNickname","V3SignInTelebirr":"V3SignInTelebirr","V3Home":"V3Home","V3HomeFirst":"V3HomeFirst","DropDetail":"DropDetail","KitDetail":"KitDetail","DropDetailLive":"DropDetailLive","DropDetailGuest":"DropDetailGuest","DropDetailD":"DropDetailD","KitDetailD":"KitDetailD","DropDetailDLive":"DropDetailDLive","DropDetailDHow":"DropDetailDHow","DropDetailDFair":"DropDetailDFair","DropDetailM":"DropDetailM","KitDetailM":"KitDetailM","DropDetailMLive":"DropDetailMLive","KitDetailMGuest":"KitDetailMGuest","Drops":"Drops","DropsGuest":"DropsGuest","DropsKits":"DropsKits","DropsB":"DropsB","DropsBGuest":"DropsBGuest","DropsBScrolled":"DropsBScrolled","DropsBKits":"DropsBKits","WinnerDetail":"WinnerDetail","WinnerDetailGuest":"WinnerDetailGuest","How":"How","Fair":"Fair","MyDrops":"MyDrops","MyDropsEmpty":"MyDropsEmpty","Wallet":"Wallet","Transactions":"Transactions","Me":"Me","V2Home":"V3Home","A2Home":"V3Home","A2bFirstVisit":"V3HomeFirst","V2HomeFirst":"V3HomeFirst","V3HomeFinal":"V3Home","V3Guest":"V3Slides","V3GuestMix":"V3Slides","V3GuestTap":"V3Slides","V3GuestWinner":"V3Slides","V3Next":"V3Slides","V3NextLaunch":"V3Slides","A1Welcome":"V3Slides","V3GuestFinal":"V3Slides","V2Auth":"V3SignIn","V2AuthPhone":"V3SignIn","V2AuthPhoneError":"V3SignIn","V2AuthCode":"V3SignInCode","V2AuthCodeError":"V3SignInCodeError","V2AuthCodeResend":"V3SignInCode","V2AuthProfile":"V3SignInNickname","V2Detail":"DropDetailM","A3Detail":"DropDetailM","V3DropDetail":"DropDetail","V3DropDetailMix":"DropDetailM","V2Drops":"DropsB","A6Drops":"DropsB","V3Drops":"DropsB","V2Result":"WinnerDetail","Result":"WinnerDetail","A8BidLog":"WinnerDetail","F3HowItWorks":"How","V2Story":"How","F4Fairness":"Fair","V2MyDrops":"MyDrops","V2MyDropsFinished":"MyDrops","V2Wallet":"Wallet","F1Wallet":"Wallet","B2Topup":"Wallet","V2Transactions":"Transactions","V2Me":"Me"}; Object.keys(nav).forEach((k) => { if (FIN[k]) nav[k] = 'Fin' + FIN[k] + (en ? 'EN' : '') + '.dc.html'; }); }
+    if ((this.props.flow ?? '') === 'desk') { const DESK = {"V3Home":"Home","V3Slides":"Home","V3GuestFinal":"Home","V2Home":"Home","GuestHome":"HomeGuest","V2Drops":"Drops","A6Drops":"Drops","V3Drops":"Drops","V2Detail":"Detail","A3Detail":"Detail","V2DetailLow":"Detail","V2DetailJoined":"Detail","DetailKit":"DetailKit","DetailLive":"DetailLive","V2Winners":"Winners","A7Winners":"Winners","F3HowItWorks":"How","V2Story":"How","V2Practice":"How","A3bPrices":"How","F4Fairness":"Fair","F6Help":"Help","V3SignIn":"SignIn","V3SignInTelegram":"SignInTelegram","V3SignInCode":"SignInCode","V3SignInCodeError":"SignInCodeError","V3SignInNickname":"SignInNickname","V2Notifications":"Notifications","V2Join":"Join","V2JoinLive":"Join","V2JoinLow":"JoinTopup","V2Joined":"JoinDone","JoinedKit":"JoinDoneKit","E1Confirm":"Me","V2MyDropsFinished":"MyDrops","F7RealityCheck":"Me","V2MeLanguage":"Me","B3Telebirr":"Wallet","V2Waiting":"Waiting","V2Live":"Live","LiveRoom":"Live","V2LiveLeading":"LiveLeading","V2LiveFinal":"LiveFinal","V2Result":"WinnerDetail","A8BidLog":"WinnerDetail","Result":"Result","MyResult":"Result","D1Won":"ResultWon","V2MyDrops":"MyDrops","V2Wallet":"Wallet","F1Wallet":"Wallet","V2Transactions":"Wallet","B2Topup":"Wallet","V2Me":"Me","F2Settings":"Me","F5Limits":"Me","V2Share":"Detail"}; const DG = ["Home","Drops","Detail","Winners","WinnerDetail","How","Fair","Help"]; const g = (this.props.guest ?? 'no') === 'yes'; Object.keys(nav).forEach((k) => { if (DESK[k]) nav[k] = 'Desk' + DESK[k] + (g && DG.includes(DESK[k]) ? 'Guest' : '') + (en ? 'EN' : '') + '.dc.html'; }); }
+    let bal = 'ETB 85';
+    let balStyle = '';
+    const HMAP = {"all": 900};
+    const cm = en ? {"navL": "Main", "home": "Home", "drops": "Drops", "winners": "Winners", "mine": "My drops", "how": "How it works", "fair": "Fairness", "help": "Help", "terms": "Terms", "privacy": "Privacy", "signIn": "Sign in", "langShort": "አማ", "langL": "Language", "bell": "Notifications, 2 new", "wallet": "Wallet, top up", "me": "Your account", "nick": "Selam_42", "bal": "ETB 85", "foot": "18+ only. DROP never asks for your telebirr PIN.", "seeAll": "See all"} : {"navL": "ዋና", "home": "መነሻ", "drops": "ጨረታዎች", "winners": "አሸናፊዎች", "mine": "የእኔ ጨረታዎች", "how": "እንዴት ይሰራል", "fair": "ፍትሃዊነት", "help": "እገዛ", "terms": "ደንቦች", "privacy": "ግላዊነት", "signIn": "ይግቡ", "langShort": "EN", "langL": "ቋንቋ", "bell": "ማሳወቂያዎች፣ 2 አዲስ", "wallet": "ዋሌት፣ ይሙሉ", "me": "መለያዎ", "nick": "Selam_42", "bal": "ETB 85", "foot": "ለ18+ ብቻ። DROP የtelebirr ፒንዎን በጭራሽ አይጠይቅም።", "seeAll": "ሁሉም"};
+    const guest = false;
+    const active = 'drops'; const vkey = 'all';
+    const T = {"en": {"inChip": "You're in", "name": "LG 55\" Smart TV, 4K", "startsIn": "Starts in", "players": "2,140 players are in · 318 joined in the last hour", "sound": "Sound on", "keep": "Keep this tab open. When it goes live, the bid button appears right here.", "beforeT": "Before it starts", "checks": [["Entry paid · ETB 10", true], ["Your ETB 85 covers 7 of your 10 bids", true], ["Reminder on · 10 min before", true]], "topup": "Top up", "priceT": "What your bids cost", "priceSub": "Your first bid is ETB 2, then a little more each time. Never more than ETB 168 for this drop.", "clockT": "How the clock works", "phases": [["1:00", "at the start, each bid puts the clock back to 1:00"], ["0:45", "later, back to 0:45"], ["0:30", "then back to 0:30"], ["0:20", "then back to 0:20"], ["0:10", "at the end, back to 0:10"]], "practice": "Practice while you wait", "leave": "Leave the waiting room"}, "am": {"inChip": "ገብተዋል", "name": "LG 55\" ስማርት ቲቪ፣ 4K", "startsIn": "ለመጀመር", "players": "2,140 ተጫዋቾች ገብተዋል · ባለፈው ሰዓት 318 ተቀላቀሉ", "sound": "ድምፅ በርቷል", "keep": "ይህን ገጽ ክፍት ያድርጉ። ቀጥታ ሲጀምር የቢድ ቁልፉ እዚሁ ይታያል።", "beforeT": "ከመጀመሩ በፊት", "checks": [["መግቢያ ተከፍሏል · ETB 10", true], ["ያለዎት ETB 85 ከ10 ቢዶችዎ 7ቱን ይሸፍናል", true], ["ማስታወሻ በርቷል · 10 ደቂቃ በፊት", true]], "topup": "ገንዘብ ያስገቡ", "priceT": "ቢዶችዎ የሚያስወጡት", "priceSub": "የመጀመሪያው ቢድ ETB 2 ነው፤ ከዚያ በየጊዜው ትንሽ ይጨምራል። ለዚህ ጨረታ ከETB 168 አይበልጥም።", "clockT": "ሰዓቱ እንዴት ይሰራል", "phases": [["1:00", "መጀመሪያ፣ እያንዳንዱ ቢድ ሰዓቱን ወደ 1:00 ይመልሳል"], ["0:45", "ቆይቶ፣ ወደ 0:45"], ["0:30", "ከዚያ ወደ 0:30"], ["0:20", "ከዚያ ወደ 0:20"], ["0:10", "መጨረሻ ላይ፣ ወደ 0:10"]], "practice": "እየጠበቁ ይለማመዱ", "leave": "ከመጠባበቂያ ክፍሉ ይውጡ"}}; const t = en ? T.en : T.am;
+    const PC = ['#C9CBDA', '#C9CBDA', '#F2B33D', '#F27A1A', '#D62F33'];
+    const phases = t.phases.map(([k, v], i) => ({ k, v, dot: 'flex: none; width: 10px; height: 10px; border-radius: 5px; background: ' + PC[i] }));
+    const checks = t.checks.map(([k]) => ({ k }));
+    const ladder = [2, 3, 5, 8, 10, 15, 20, 25, 30, 40].map((b) => ({ x: 'ETB ' + b }));
+    const TBON = 'color: #1B1A3A; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE', TBOFF = 'color: #55557A';
+    const tbk = ['home', 'drops', 'winners', 'mine', 'how', 'fair'];
+    const tb = {}; tbk.forEach((k) => { tb[k] = k === active ? TBON : TBOFF; tb[k + 'C'] = k === active ? 'page' : 'false'; });
+    tb.me = active === 'me' ? 'background: #FFFFFF; box-shadow: inset 0 0 0 1.5px #1B1A3A' : 'background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE';
+    tb.bellBg = active === 'bell' ? '#E8FBF5' : '#FFFFFF';
+    const rootStyle = 'width: 1440px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, \'Noto Sans Ethiopic\', system-ui, sans-serif; color: #1B1A3A; height: ' + (this.props.frame ? this.props.frame : (HMAP[vkey] || 1600)) + 'px';
+
+    return { bal, balStyle, cm, tb, nav, rootStyle, guest, notGuest: !guest, t, phases, checks, ladder };
+  }
+}
+</script>
+</body>
+</html>
