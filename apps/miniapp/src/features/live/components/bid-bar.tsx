@@ -18,9 +18,10 @@ type Biddable = Extract<RoomButton, { state: "ready" | "back" }>;
 export const PULSE_MS = 10_000;
 
 /** The amount alone, for a line that writes "of 168" after an amount that says ETB (money-copy §3's spend line). */
-const amountOnly = (formatted: string) => formatted.replace(/^ETB\s/, "");
+export const amountOnly = (formatted: string) => formatted.replace(/^ETB\s/, "");
 
-function Hint({ hint }: { hint: RoomHint }) {
+/** The line under the button in words (shared with the desktop room's button, F106: its second line). */
+export function useHintText(hint: RoomHint): string {
   const t = useT("liveRoom");
   const live = useT("live");
   const formatEtb = useFormatEtb();
@@ -55,6 +56,11 @@ function Hint({ hint }: { hint: RoomHint }) {
       text = live("hintTopup");
       break;
   }
+  return text;
+}
+
+function Hint({ hint }: { hint: RoomHint }) {
+  const text = useHintText(hint);
   return <p className="text-center text-micro text-text-3 tabular-nums">{text}</p>;
 }
 
@@ -74,7 +80,7 @@ function SpendLine({ spend }: { spend: RoomSpend }) {
 }
 
 /** Safer play's today line: amber from 80 % of the daily limit, red at it (V1's C11 colours). */
-function TodayLine({ today }: { today: RoomToday }) {
+export function TodayLine({ today }: { today: RoomToday }) {
   const live = useT("live");
   const formatEtb = useFormatEtb();
   return (

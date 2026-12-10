@@ -1,12 +1,21 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { devices, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import {
+  devices,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 import { DESKTOP_PAGES } from "../apps/miniapp/src/shell/desktop-pages";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
+import { liveStory } from "../packages/live/src/testing/index";
 import { bridgeIs } from "./auth";
 import { codeOf } from "./codes";
 import { expect, test } from "./fixtures";
+import { fakeLive, scopeFor, useLiveScope } from "./live";
+import { AT, LEADING_YOU, LIVE_DROP } from "./live-room";
 
 // F102 AC3: a phone downloads no desktop-only code. At 360 × 800 each desktop page, and a page without a desktop layout
 // (Me), fetches no script chunk of a desktop part and no stylesheet holding desktop CSS it doesn't need:
@@ -64,8 +73,11 @@ const LGTV = codeOf(FIXTURE_IDS.lgTv);
 /** A finished drop's Winner page (F103). */
 const LOST = codeOf(FIXTURE_IDS.lost);
 
+/** A desktop page opened here; `live`: it needs its socket (the fake live server's room) to draw its layout. */
+type Visit = { path: string; guest: boolean; mark: string; live?: boolean };
+
 /** Each desktop page, as a guest or the mock user, and the mark its desktop part shows at 1440 px. */
-const DESKTOP_VISITS = [
+const DESKTOP_VISITS: readonly Visit[] = [
   { path: "/", guest: true, mark: "data-desktop-home" },
   { path: "/", guest: false, mark: "data-desktop-home" },
   { path: "/drops/", guest: false, mark: "data-desktop-drops" },
@@ -79,7 +91,24 @@ const DESKTOP_VISITS = [
   { path: "/help/", guest: false, mark: "data-desktop-info" },
   { path: "/me/wallet/", guest: false, mark: "data-desktop-wallet" },
   { path: "/me/transactions/", guest: false, mark: "data-desktop-wallet" },
-] as const;
+  // F106: the live room, the user leading (the fake live server answers its `sub`).
+  {
+    path: `/drop/live/?code=${codeOf(LIVE_DROP)}`,
+    guest: false,
+    mark: "data-desktop-room",
+    live: true,
+  },
+];
+
+/** The live room's socket in `scope`: every `sub` of the drop gets a leading user's room (no demo panel). */
+async function liveRoomUp(page: Page, scope: string) {
+  await page.addInitScript(() => window.sessionStorage.setItem("drop.mocks.demo", "off"));
+  await useLiveScope(page, scope);
+  const live = fakeLive(page.context().request, scope);
+  await live.reset();
+  const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - AT * 1000 });
+  await live.reply(LIVE_DROP, [story.snapshot(3412, AT), story.you(3412, AT, LEADING_YOU)]);
+}
 
 /** The pages a phone opens here: every desktop page (Me among them since F104). */
 const PHONE_PAGES = DESKTOP_VISITS;
@@ -125,15 +154,16 @@ const carriesMark = (f: Fetched) => MARKS.some((mark) => f.body.includes(`"${mar
  * Opens each desktop page at 1440 px until its desktop part and the top bar show: the desktop parts' scripts, and every
  * desktop class name (the parts' maps and the skeleton-drawing scripts').
  */
-async function desktopParts(browser: Browser, baseURL: string) {
+async function desktopParts(browser: Browser, baseURL: string, testInfo: TestInfo) {
   const scripts = new Map<string, string>();
   const classes = new Set<string>();
-  for (const { path, guest, mark } of DESKTOP_VISITS) {
+  for (const { path, guest, mark, live } of DESKTOP_VISITS) {
     const context = await browser.newContext({ ...DESKTOP, baseURL });
     try {
       const fetched = await recordChunks(context);
       const page = await context.newPage();
       if (guest) await bridgeIs(page, "outside");
+      if (live) await liveRoomUp(page, `${scopeFor(testInfo).slice(0, 58)}-desk`);
       await page.goto(path);
       await expect(page.locator(`[${mark}]`).first()).toBeVisible({ timeout: 15_000 });
       await expect(page.locator("header[data-desktop-bar]")).toBeVisible();
@@ -152,11 +182,18 @@ async function desktopParts(browser: Browser, baseURL: string) {
 }
 
 /** What a phone fetches for `path`, once the page is up and the network is quiet (a lazy chunk would have gone out). */
-async function phoneLoad(page: Page, path: string, guest: boolean): Promise<Fetched[]> {
+async function phoneLoad(
+  page: Page,
+  { path, guest, live }: Visit,
+  testInfo: TestInfo,
+): Promise<Fetched[]> {
   const fetched = await recordChunks(page.context());
   if (guest) await bridgeIs(page, "outside");
+  if (live) await liveRoomUp(page, scopeFor(testInfo));
   await page.goto(path);
   await expect(page.locator("main").first()).toBeVisible();
+  // The live room switches layouts only once its socket has answered: wait for the phone room itself (review Q3).
+  if (live) await expect(page.locator("button[data-state]")).toBeVisible({ timeout: 15_000 });
   // `main` is in the exported HTML, so it only says the page is there. The chrome is decided at hydration, once the
   // page's scripts have run, and a desktop chunk would be asked for right then. A check that something is never
   // fetched has no element to wait for: the quiet network and one more second leave room for that moment.
@@ -170,7 +207,7 @@ let desktopClasses: Set<string>;
 
 test.beforeAll(async ({ browser }, testInfo) => {
   testInfo.setTimeout(120_000);
-  const found = await desktopParts(browser, String(testInfo.project.use.baseURL));
+  const found = await desktopParts(browser, String(testInfo.project.use.baseURL), testInfo);
   desktopScripts = found.scripts;
   desktopClasses = found.classes;
   // The checks below can't pass empty (here, so every test fails, a filtered run too): each desktop part is its own
@@ -192,11 +229,12 @@ test("every desktop page is opened here, at 1440 px and at 360 px", () => {
   expect(Object.keys(DESKTOP_PAGES).filter((page) => !opened.has(page))).toEqual([]);
 });
 
-for (const { path, guest } of PHONE_PAGES) {
+for (const visit of PHONE_PAGES) {
+  const { path, guest } = visit;
   test(`360 px: ${path}${guest ? " (guest)" : ""} fetches no desktop chunk and no desktop CSS`, async ({
     page,
-  }) => {
-    const fetched = await phoneLoad(page, path, guest);
+  }, testInfo) => {
+    const fetched = await phoneLoad(page, visit, testInfo);
     const scripts = fetched.filter(isScript);
     const stylesheets = fetched.filter(isStylesheet);
     expect(scripts.length).toBeGreaterThan(0);

@@ -50,8 +50,15 @@ export function useScrolled(): [scrolled: boolean, mark: (element: HTMLElement |
 /** A path without its trailing slash (the static export writes `/drops/`). */
 const pathOf = (href: string) => (href === "/" ? href : href.replace(/\/+$/, ""));
 
-/** The section a page belongs to in the top bar (F95 plan D14: a drop's page is Drops'; F103: a Winner page Winners'). */
-const SECTION_OF: Readonly<Record<string, string>> = { "/drop": "/drops", "/winner": "/winners" };
+/**
+ * The section a page belongs to in the top bar (F95 plan D14: a drop's page is Drops'; F103: a Winner page Winners';
+ * F106: the live room Drops').
+ */
+const SECTION_OF: Readonly<Record<string, string>> = {
+  "/drop": "/drops",
+  "/winner": "/winners",
+  "/drop/live": "/drops",
+};
 
 /**
  * The link's `aria-current`: "page" on its own page; on a page of its section (SECTION_OF) "true" (the boards), its
