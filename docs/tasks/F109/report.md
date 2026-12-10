@@ -23,14 +23,18 @@ The task gate (the owner, 9 Dec 2026: small tests per task).
 | Check | Result | Command |
 |---|---|---|
 | lint + typecheck on changed files | PASS (0 errors; 9 warnings, all in files outside the diff) | `pnpm check-changed` |
-| the touched Vitest files | PASS 76/76 (claim, claim/desktop, shell/desktop-pages) | `pnpm vitest run src/features/claim src/shell/desktop-pages.test.ts` (in apps/miniapp) |
+| the touched Vitest files | PASS 77/77 after the review fixes (76/76 before; claim, claim/desktop, shell/desktop-pages) | `pnpm vitest run src/features/claim src/shell/desktop-pages.test.ts` (in apps/miniapp) |
 | i18n key check | PASS (48 namespaces) | `node scripts/check-i18n.mjs` |
 | mock build | PASS | `pnpm build:mock` |
-| e2e | PASS: claim 38/38, desktop-off-phone 20/20 (first run, with desktop-claim 23/36); desktop-claim 36/36 after the fixes (the exact YOU WON match, the aside's mark, the 48 px Change, the am Telegram title, the 856 px card) | `pnpm exec playwright test e2e/claim.spec.ts e2e/desktop-claim.spec.ts e2e/desktop-off-phone.spec.ts --project=static --workers=2` |
+| e2e | PASS 94/94 on the review fixes (`c5af9676`, main merged): claim 38, desktop-claim 36, desktop-off-phone 20. The first run had desktop-claim 23/36, fixed before review (the exact YOU WON match, the aside's mark, the 48 px Change, the am Telegram title, the 856 px card) | `pnpm exec playwright test e2e/claim.spec.ts e2e/desktop-claim.spec.ts e2e/desktop-off-phone.spec.ts --project=static --workers=2` |
 | live build | PASS | `pnpm build -- --concurrency=2` |
 | size-limit | PASS, every route < 300 kB | `pnpm size` |
 
-Size-limit (kB gzipped; F107's figures in brackets): `/` 297.49 (297.55) · `/drops` 295.80 · `/drop` 295.72 · `/drop/live`
+Size-limit on the review fixes (live build): every route < 300 kB; `/` 297.49, **`/claim` 287.31**, **`/claim/status`
+286.60**, **`/claim/called` 283.80**, the rest as below (unchanged). `/claim` +0.83 over the first run: `noBreak` from
+`@drop/ui`'s root (review D2).
+
+The first run's size-limit (kB gzipped; F107's figures in brackets): `/` 297.49 (297.55) · `/drops` 295.80 · `/drop` 295.72 · `/drop/live`
 295.21 · `/me` 293.79 · `/drop/wait` 293.63 · `/drop/result` 291.11 · `/me/drops` 287.89 · `/winner` 287.56 ·
 `/practice/live` 286.93 · **`/claim` 286.48 (281.05)** · **`/claim/status` 286.44 (281.16)** · `/drop/joined` 286.40 ·
 `/drop/bids` 285.16 · `/me/wallet` 284.84 · `/me/transactions` 284.18 · `/winners` 283.83 · **`/claim/called` 283.52
@@ -61,6 +65,7 @@ Each new test, then what was broken to see it fail (restored after):
   `config.support.chatUrl` without `telegramHref`.
 - claim.test "H6 past the call: its step loses the 'within 24 hours' line (plan D8)": c2's line at every step.
 - desktop-claim.test "the form is the phone's…": the desktop form's submit only prevented the default.
+- claim.test "H4's prize card…" (the no-break space, review D2): the amount without `noBreak`.
 - desktop-claim.test "a failed desktop chunk: the phone page, at every width": the failure not reported and no
   fallback. (A null fallback alone stays green: the shell's `useDesktopLayout()` turns false once the failure is
   reported and the phone path draws the page, so the fallback covers one render.)
@@ -103,10 +108,36 @@ Each new test, then what was broken to see it fail (restored after):
 - The am line-heights are raised to 1.5 where the board's are tighter (rule 8).
 - The phone field stays the kit's (+251 prefix, clear button) where the board draws one text with a pencil: D10.
 - "Calls come from" stays under the note when `/config` sends a number: D5.
+- Desktop's name field and the kit phone field side by side differ by 4 px in height (D10, design review D3).
+- The number pill on H5 uses the app's grouping "+251 912 345 142" (the board writes "+251 91 234 5142"; design D4).
 - The avatar pill isn't drawn current on the claim pages: D11 (top-bar.tsx is F108's).
 
 ## Findings
-(the reviewers' findings and their fixes, below)
+Panel of five on `47a84e1a` (main merged in at `bb0ddf55`, docs only): **spec-verifier PASS, quality-reviewer PASS,
+design-match PASS, security-reviewer PASS, money-reviewer PASS.** No BLOCKER or MAJOR. MINORs and what became of them
+(fixed in `F109: review fixes`; the fixes **were not re-reviewed**):
+| # | Finding | Outcome |
+|---|---|---|
+| M1 / Q5 | The won-line tests didn't pin an amount; the fixture's `mine` spend equals the winner's | Fixed: the phone test sets `mine` to 4 bids / 2,800 santim (≠ the winner's) and asserts "4 bids · spent ETB 28"; desktop asserts "spent ETB 15" |
+| S1 / Q5 | "No Telegram card without a chat link" didn't test a null link | Fixed: `it.each` over null and another site's link |
+| D2 | The am won line broke "ETB / 15" across lines | Fixed: the amount through `noBreak` (a test asserts the no-break space; proven by removing it) |
+| D1 | Phone status's Change was the kit's dark-ring `secondary` (the board: a light ring) | Fixed: the kit's `quiet` variant (the light ring), as desktop |
+| D5 | A raw rgba on the switch's knob shadow | Fixed: `color-mix` on `--c-indigo` |
+| Q4 | `useWonLine`'s `enabled` never passed | Fixed: removed |
+| Q6 | A hard-coded `aria-labelledby` id | Fixed: `useId()` |
+| Q7 (part) | claim-route's header said the award is read every 30 s | Fixed: "when the page opens, never on an interval (F57b)" |
+| S3 | plan.md listed `claim-view.test.ts` (not changed) | Fixed |
+| Q1 / M3 | Crossing 1024 px (a resize or zoom) remounts the form: the typed text and an open claim key are lost | Accepted: the claim isn't chargeable (a second key re-sends the same details as an edit), and only a desktop resize reaches it; the award re-read recovers the page. Follow-up: lift `useConfirmForm` above the layout switch |
+| Q2 | Fields, steps, H5 body and prize card markup copied between the layouts | Follow-up: `ClaimFields({ form, look })` / `NextSteps({ look })` like `TimelineSteps` |
+| Q3 | `styles as TimelineLook` casts a whole CSS module | Follow-up: explicit look objects (all 12 classes exist in both modules today) |
+| Q7 (rest) | `PencilMark`, the icons, `spaced`, `useCalledNote` live in the phone page modules, so the desktop chunk imports them | Follow-up: move them into `components/` |
+| D3 | Desktop's name field (55 px) and the kit phone field (59 px) side by side aren't level | Deviation (D10, the kit's PhoneField) |
+| D4 | The number pill groups "+251 912 345 142" (the board "+251 91 234 5142") | Deviation: the app's own grouping (E2's, F66a QA3) |
+| S2 | README's F109 row says in_progress | For the PM (lane mode) |
+| S4 | AC2 names `Me.phoneMaskedOwn`; the page masks the claim's own number | Recorded (plan D2): the PM accepts or rewords AC2 |
+| S5 | The name help and step 3 say "telebirr account" to phase 1's phone accounts | Owner ask (as drawn; "the rest as drawn") |
+| S6 | `/claim/called`'s back arrow replaces the owner's 3 Dec "Close goes Home" | Owner ask (the newer board draws the arrow; plan D6) |
+| M2 | money-copy.md lacks the won line and the delivery lines | For the PM (outside owns) |
 
 ## Gaps
 - No real-backend smoke (no API, live or money-write change: the reads and writes are unchanged).
@@ -118,4 +149,7 @@ None.
 - The avatar pill ring on `/claim*` (top bar `SECTION_OF`), after F108 merges (D11).
 - money-copy.md: the won line (`claimConfirm.wonLine`) and the boards' delivery lines (`claimCallBack.s1–s3b`,
   `claimStatus.c2b`) for the PM to record.
-- Owner asks: the name help says "and your telebirr account" in phase 1 (phone login), as drawn; the won line wording.
+- Lift the confirm form above the layout switch (review Q1/M3); share the fields and steps markup through `look` props
+  (Q2); explicit look objects (Q3); move the shared icons and helpers into `components/` (Q7).
+- Owner asks: the name help and step 3 say "telebirr account" in phase 1 (phone login), as drawn (S5); `/claim/called`'s
+  back arrow in place of "Close goes Home" (S6); the won line wording.
