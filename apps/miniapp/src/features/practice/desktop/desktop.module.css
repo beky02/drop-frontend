@@ -382,7 +382,6 @@
   padding: 0 24px;
   border-radius: 16px;
   background: var(--c-white);
-  box-shadow: inset 0 0 0 1.5px var(--c-line);
   color: var(--c-text);
   font-size: 16px;
   font-weight: 700;
@@ -422,7 +421,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 10px 24px;
+  padding: 18px 24px;
   box-shadow: inset 0 -1px 0 var(--c-line-soft);
 }
 .thumb {
@@ -510,7 +509,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  max-width: 520px;
+  /* The board's 520 px of content and its 18 px sides (its boxes are content-box). */
+  max-width: 556px;
   margin: 24px auto 0;
   padding: 14px 18px;
   border-radius: 18px;

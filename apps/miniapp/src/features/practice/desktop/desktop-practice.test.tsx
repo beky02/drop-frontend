@@ -29,12 +29,11 @@ vi.mock("./desktop-practice", async (importOriginal) => {
   return { ...real, DesktopPractice };
 });
 
-let search = new URLSearchParams();
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({
   usePathname: () => "/practice/",
   useRouter: () => ({ push: vi.fn(), replace, back: vi.fn(), prefetch: vi.fn() }),
-  useSearchParams: () => search,
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
@@ -68,7 +67,6 @@ beforeEach(() => {
   boom.on = false;
   wide = true;
   listeners.clear();
-  search = new URLSearchParams();
   replace.mockReset();
   window.matchMedia = ((media: string) => ({
     get matches() {
@@ -157,14 +155,11 @@ describe("a lesson from 1024 px", () => {
 });
 
 describe("Done from 1024 px", () => {
-  it("the heading with the round's chips and the two buttons beside In a real drop; no starter card", async () => {
-    search = new URLSearchParams("r=won&bids=6&s=72");
+  it("opened bare: the heading alone (no chips) with the two buttons beside In a real drop; no Skip, no starter card", async () => {
     await openStep("done");
     expect(await screen.findByRole("heading", { level: 1, name: "You've got it!" })).toBeVisible();
     expect(page()).not.toBeNull();
-    expect(screen.getByText("You won the practice round with your 6th bid.")).toBeInTheDocument();
-    for (const chip of ["6 bids", "ETB 0", "1 minute"])
-      expect(screen.getByText(chip)).toBeInTheDocument();
+    expect(screen.queryByText(/You won the practice round/)).toBeNull();
     expect(screen.getByRole("link", { name: "See real drops" })).toHaveAttribute("href", "/drops/");
     expect(screen.getByRole("link", { name: "Practice again" })).toHaveAttribute(
       "href",
@@ -173,23 +168,35 @@ describe("Done from 1024 px", () => {
     const real = screen.getByRole("region", { name: "In a real drop" });
     expect(within(real).getAllByRole("listitem")).toHaveLength(4);
     expect(screen.queryByRole("link", { name: "Skip" })).toBeNull();
-    expect(document.body.textContent).not.toMatch(/starter|ETB [1-9]/i);
+    expect(document.body.textContent).not.toMatch(/starter|ETB/i);
   });
 });
 
 describe("the free round from 1024 px", () => {
-  it("signed in: the stage card, the bid card's lines, Last bids with your own row and mask; the end replaces to Done", async () => {
+  const openRoom = async (seed: number) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await openScreen(
-      (deps) => <PracticeRoom seed={() => 2} api={deps.api} session={deps.session} />,
+      (deps) => <PracticeRoom seed={() => seed} api={deps.api} session={deps.session} />,
       { copy: PAGE_MESSAGES.practiceLive },
     );
     await screen.findByRole("dialog", { name: "Practice drop" });
     expect(page()).not.toBeNull();
-    expect(screen.getByText("Practice round · Samsung Galaxy A17")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Leave" })).toHaveAttribute("href", "/practice/quiz/");
+  };
+  const start = async () => {
     fireEvent.click(screen.getByRole("button", { name: "Start practice" }));
     await act(() => vi.advanceTimersByTimeAsync(1000));
+  };
+
+  it("signed in: the stage card labelled practice, the bid card's lines, Last bids with your own row and mask; at the end Done in place, then Practice again", async () => {
+    await openRoom(2);
+    expect(screen.getByText("Practice round · Samsung Galaxy A17")).toBeInTheDocument();
+    expect(screen.getByText("PRACTICE")).toBeInTheDocument();
+    expect(screen.getByText("Practice drop · no money, no prize")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Leave" })).toHaveAttribute("href", "/practice/quiz/");
+    // Who's in it once the round starts (the intro's round has its own bots).
+    expect(screen.queryByText(/practice bots/)).toBeNull();
+    await start();
+    expect(screen.getByText(/^You \+ \d practice bots$/)).toBeInTheDocument();
     expect(screen.getByRole("timer", { name: "Time left" })).toHaveTextContent("0:30");
     expect(screen.getByText("One tap, one bid. Nothing is charged.")).toBeInTheDocument();
     expect(screen.getByText("10 of 10 practice bids left · nothing charged")).toBeInTheDocument();
@@ -202,8 +209,34 @@ describe("the free round from 1024 px", () => {
     expect(document.querySelector("[data-leader]")).toHaveAttribute("data-leader", "you");
     expect(document.body.textContent).not.toMatch(/ETB|\+?251\s?9\d{8}/);
     await act(() => vi.advanceTimersByTimeAsync(31_000));
-    expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace.mock.calls[0]![0]).toMatch(/^\/practice\/done\/\?r=won&bids=1&s=\d+$/);
+    // Done in the desktop page, in place: no page change, the heading focused, the round's chips.
+    const heading = screen.getByRole("heading", { level: 1, name: "You've got it!" });
+    expect(heading).toHaveFocus();
+    expect(page()).not.toBeNull();
+    expect(screen.getByText("You won the practice round with your 1st bid.")).toBeInTheDocument();
+    for (const chip of ["1 bid", "ETB 0"]) expect(screen.getByText(chip)).toBeInTheDocument();
+    expect(screen.getByText(/^3\d seconds$/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "In a real drop" })).getAllByRole("listitem"),
+    ).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: /Bid · practice|You're leading/ })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("link", { name: "Practice again" }));
+    expect(screen.getByRole("dialog", { name: "Practice drop" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "You've got it!" })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("outbid (seed 3): the bot labelled practice bot as the leader and in Last bids", async () => {
+    await openRoom(3);
+    await start();
+    fireEvent.click(screen.getByRole("button", { name: "Bid · practice (free)" }));
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    const leader = document.querySelector<HTMLElement>("[data-leader]")!;
+    expect(leader).toHaveAttribute("data-leader", "bot");
+    expect(within(leader).getByText(/practice bot/)).toBeInTheDocument();
+    const last = screen.getByRole("region", { name: "Last bids" });
+    expect(within(last).getAllByText("practice bot").length).toBeGreaterThan(0);
   });
 });
 

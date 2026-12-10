@@ -8,7 +8,7 @@ import { useReducedMotion } from "@drop/ui";
 import { useState, type RefObject } from "react";
 import { PEOPLE, WINNER } from "./lesson-data";
 
-export interface Pick {
+export interface QuizPick {
   picked: (typeof PEOPLE)[number] | null;
   /** The pick is the winner. */
   right: boolean;
@@ -23,9 +23,9 @@ const SHAKE: Keyframe[] = [
 ];
 
 /** `group`: the choices' group, which a wrong pick shakes (the layout on screen holds it). */
-export function usePick(group: RefObject<HTMLDivElement | null>): Pick {
+export function usePick(group: RefObject<HTMLDivElement | null>): QuizPick {
   const reduced = useReducedMotion();
-  const [picked, setPicked] = useState<Pick["picked"]>(null);
+  const [picked, setPicked] = useState<QuizPick["picked"]>(null);
   const choose = (name: (typeof PEOPLE)[number]) => {
     setPicked(name);
     if (name !== WINNER && !reduced) {

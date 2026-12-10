@@ -4,27 +4,24 @@
 // 1024 px): the practice engine on the shared ticker against labelled bots. The header (the round's thumbnail, its name,
 // PRACTICE, who's in it), "Practice drop · no money, no prize", who leads, the last bids, and the bottom bar: the clock,
 // the phase line, "One tap, one bid. Nothing is charged.", the bids left, the free bid button, "Practice bids are free
-// and don't count." No money state at all; nothing is sent (rule 6). The intro (A5Intro) starts the round; its end
-// replaces this page with Done and the round's figures (plan D3).
+// and don't count." No money state at all; nothing is sent (rule 6). The intro (A5Intro) starts the round; at its end
+// the page draws Done in place (plan D3, F35's way: no page change, so the round plays offline to its end).
 import type { ApiClient } from "@drop/api";
 import { useT } from "@drop/i18n";
 import { CheckIcon } from "@drop/ui";
 import { Banner, Button, Sheet } from "@drop/ui/kit";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { LazyBoundary } from "../../components/lazy-boundary";
+import { useEffect } from "react";
 import { BackLink } from "../../lib/back";
 import type { Session } from "../../lib/session";
-import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
 import { ShellLink } from "../../shell/shell-link";
-import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
 import { Age } from "../live/components/bid-feed";
-import { LazyDesktopPractice } from "./desktop/desktop-practice-lazy";
-import { PracticeSkeleton } from "./desktop/practice-skeleton";
-import { PATH } from "./lesson-data";
+import { PracticeLayout } from "./desktop/desktop-practice-lazy";
+import { PhoneDone, type DoneModel } from "./done-parts";
+import { PATH, lessonTermsOf } from "./lesson-data";
 import { markPracticeDone } from "./practice-done";
 import { ArrowLeftIcon } from "./practice-icons";
-import { resultHref } from "./practice-result";
+import { useHeldDefaultDrop } from "./practice-terms";
 import {
   ClockFace,
   Mark,
@@ -54,54 +51,29 @@ export function PracticeRoom({
   const view = usePracticeRound(seed);
   const me = usePracticeMe({ ...(api ? { api } : {}), ...(session ? { session } : {}) });
   const model = useRoomModel(view, me);
-  const router = useRouter();
-  // Done's page data, fetched as the round opens (the round itself sends nothing: rule 6), so its end lands on Done a
-  // round trip sooner on a slow network. Its code still loads at the end: Done is a page change, like any link.
+  // Done's "In a real drop" from `/config` as the app already holds it (never a request: the round sends nothing).
+  const terms = lessonTermsOf(useHeldDefaultDrop());
+  // The round is over: Home's Get started ticks its practice step (F36), and Done shows in place.
+  const ended = view.result !== null;
   useEffect(() => {
-    router.prefetch(PATH.done);
-  }, [router]);
-  // The round is over: Home's Get started ticks its practice step (F36), and Done shows the round (replaced, so Back
-  // from Done goes to the step before the round). Once per round, whatever re-renders until the page changes.
-  const done = view.result ? resultHref(view.result) : null;
-  const replaced = useRef<string | null>(null);
-  useEffect(() => {
-    if (done === null || replaced.current === done) return;
-    replaced.current = done;
-    markPracticeDone();
-    router.replace(done);
-  }, [done, router]);
+    if (ended) markPracticeDone();
+  }, [ended]);
+  // One layout throughout, so the switch to Done keeps the desktop chunk's boundary (no skeleton between them).
+  const done: DoneModel | null = view.result ? { terms, result: view.result } : null;
   return (
     <>
-      <RoomLayout model={model} />
+      <PracticeLayout
+        view={done ? { kind: "done", model: done, onAgain: view.again } : { kind: "room", model }}
+        skeleton={done ? "done" : "live"}
+        phone={(hidden) =>
+          done ? (
+            <PhoneDone model={done} hidden={hidden} onAgain={view.again} />
+          ) : (
+            <PracticeLive model={model} hidden={hidden} />
+          )
+        }
+      />
       <Intro view={view} />
-    </>
-  );
-}
-
-/** The free round at its width (the lessons' rule, tour-screen.tsx): the desktop page from 1024 px, else the phone's. */
-function RoomLayout({ model }: { model: RoomModel }) {
-  const desktop = useDesktopLayout();
-  const failed = useDesktopFailed();
-  const loading = useDesktopLoading();
-  if (desktop) {
-    return (
-      <LazyBoundary
-        fallback={<PracticeLive model={model} hidden={false} />}
-        holding={<PracticeSkeleton step="live" />}
-        onFail={reportDesktopFailure}
-      >
-        <LazyDesktopPractice view={{ kind: "room", model }} />
-      </LazyBoundary>
-    );
-  }
-  return (
-    <>
-      <PracticeLive model={model} hidden={!failed} />
-      {loading ? (
-        <div className="hidden lg:block">
-          <PracticeSkeleton step="live" />
-        </div>
-      ) : null}
     </>
   );
 }
@@ -159,7 +131,10 @@ function RoomHeader({ model }: { model: RoomModel }) {
         <b className="text-body-s">{t("pName")}</b>
         <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-micro text-text-3">
           <PracticeChip className="min-h-5 rounded-[10px] px-[7px] text-micro" />
-          <span>{t("pWho", { bots: model.view.botCount })}</span>
+          {/* Who's in it once the round starts (the intro's round is redrawn at Start, with its own bots). */}
+          {model.view.state.status === "intro" ? null : (
+            <span>{t("pWho", { bots: model.view.botCount })}</span>
+          )}
         </span>
       </span>
     </header>

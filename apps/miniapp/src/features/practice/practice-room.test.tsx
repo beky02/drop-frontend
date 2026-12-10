@@ -1,9 +1,9 @@
 // F110 (F35 AC 2 and AC 4): the free round on the owner's row 13, played on a fake clock with fixed seeds (seed 2:
 // nobody answers your first bid, you win; seed 3: a bot outbids you after about 5 s and wins). The round's header and
 // band, who leads, the last bids (the user's own row "{handle} (you)" with their own mask when signed in, "You" with no
-// line for a guest: rule 9, plan D7), the bottom bar's lines and the free button; the round's end replaces the page
-// with Done and its figures, once (plan D3). No money anywhere, no request, no socket (rule 6). Every state on screen in
-// e2e/practice.spec.ts.
+// line for a guest: rule 9, plan D7), the bottom bar's lines and the free button; at the round's end the page draws
+// Done in place with its figures, no page change (plan D3: it plays offline to its end), and Practice again starts
+// over there. No money in the round, no request, no socket (rule 6). Every state on screen in e2e/practice.spec.ts.
 import { configQuery, type AppConfig } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, within } from "@testing-library/react";
@@ -68,7 +68,19 @@ const start = async () => {
   await wait(1000);
 };
 const lastBids = () => screen.getByRole("region", { name: "Last bids" });
-const DONE = /^\/practice\/done\/\?r=(won|lost)&bids=(\d+)&s=(\d+)$/;
+
+/** Done, drawn in place: its heading (focused: the round's end is read out), its chips, and no page change. */
+function expectDone(title: string, bids: string) {
+  const heading = screen.getByRole("heading", { level: 1, name: title });
+  expect(heading).toHaveFocus();
+  const chips = screen.getAllByRole("listitem").map((chip) => chip.textContent);
+  expect(chips.slice(0, 2)).toEqual([bids, "ETB 0"]);
+  expect(chips[2]).toMatch(/^\d+ seconds$/);
+  expect(screen.queryByRole("button", { name: /Bid · practice|You're leading/ })).toBeNull();
+  expect(navigation.replace).not.toHaveBeenCalled();
+  expect(navigation.push).not.toHaveBeenCalled();
+  return chips;
+}
 
 /** AC 4: nothing about money is on screen, ever, and the band always is. */
 function expectNoMoney() {
@@ -92,7 +104,7 @@ describe("the free round (F35 B3b, F110 row 13)", () => {
     expectNoMoney();
   });
 
-  it("a guest: the bar's lines, your bid leads at once (You, no line), the clock runs out and Done replaces the page once (seed 2)", async () => {
+  it("a guest: the bar's lines, your bid leads at once (You, no line), the clock runs out and Done shows in place (seed 2); Practice again starts over", async () => {
     writeJson(PRACTICE_DONE_KEY, false);
     await open(2);
     await start();
@@ -116,18 +128,22 @@ describe("the free round (F35 B3b, F110 row 13)", () => {
     expect(own).toHaveClass("bg-indigo-tint");
     expect(document.querySelector("[data-leader]")).toHaveAttribute("data-leader", "you");
     expectNoMoney();
-    expect(navigation.replace).not.toHaveBeenCalled();
     await wait(31_000);
-    expect(navigation.replace).toHaveBeenCalledTimes(1);
-    const [href] = navigation.replace.mock.calls[0]!;
-    const [, outcome, bids, seconds] = DONE.exec(href as string)!;
-    expect([outcome, bids]).toEqual(["won", "1"]);
-    expect(Number(seconds)).toBeGreaterThanOrEqual(30);
-    expect(Number(seconds)).toBeLessThanOrEqual(33);
+    const chips = expectDone("You've got it!", "1 bid");
+    expect(Number(chips[2]!.split(" ")[0])).toBeGreaterThanOrEqual(30);
+    expect(Number(chips[2]!.split(" ")[0])).toBeLessThanOrEqual(33);
     // A round finished on this phone: Home's Get started ticks its practice step (the owner, 29 Nov 2026; F36).
     expect(readJson(PRACTICE_DONE_KEY, (value) => value, null)).toBe(true);
     await wait(5_000);
-    expect(navigation.replace).toHaveBeenCalledTimes(1); // once, whatever the ticks after
+    expect(screen.getByRole("heading", { level: 1, name: "You've got it!" })).toBeInTheDocument();
+    // Practice again: a new round with its intro, here (no page change, so Back still leaves the rounds).
+    const again = screen.getByRole("link", { name: "Practice again" });
+    expect(again).toHaveAttribute("href", "/practice/live/");
+    fireEvent.click(again);
+    expect(screen.getByRole("dialog", { name: "Practice drop" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "You've got it!" })).toBeNull();
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it("signed in: your own row and the leader are '{handle} (you)' with your own mask, never a full number (rule 9)", async () => {
@@ -144,7 +160,7 @@ describe("the free round (F35 B3b, F110 row 13)", () => {
     expect(document.body.textContent).not.toMatch(/\+?251\s?9\d{8}|09\d{8}/);
   });
 
-  it("outbid by a bot (seed 3): the bot leads, labelled; read out at once; the free button again; the bot's win replaces to Done lost", async () => {
+  it("outbid by a bot (seed 3): the bot leads, labelled; read out at once; the free button again; the bot's win shows Done lost in place", async () => {
     await open(3);
     await start();
     fireEvent.click(bidButton());
@@ -163,8 +179,7 @@ describe("the free round (F35 B3b, F110 row 13)", () => {
     expect(screen.queryByText(/number hidden/i)).toBeNull();
     expectNoMoney();
     await wait(60_000);
-    expect(navigation.replace).toHaveBeenCalledTimes(1);
-    expect(DONE.exec(navigation.replace.mock.calls[0]![0] as string)![1]).toBe("lost");
+    expectDone("A bot won this one", "1 bid");
   });
 
   it("the clock: Final's 0:30 at once after Start and after a tap between two ticks; pink with red digits (§2.5)", async () => {
@@ -213,7 +228,9 @@ describe("the free round (F35 B3b, F110 row 13)", () => {
     await wait(6_000);
     fireEvent.click(bidButton());
     await wait(90_000);
-    expect(navigation.replace).toHaveBeenCalledTimes(1);
+    // Done in place, its "In a real drop" from what the app holds: still nothing sent.
+    expect(screen.getByRole("heading", { name: "In a real drop" })).toBeInTheDocument();
+    expect(navigation.replace).not.toHaveBeenCalled();
     expect(sent.slice(before)).toEqual([]);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(sockets).not.toHaveBeenCalled();

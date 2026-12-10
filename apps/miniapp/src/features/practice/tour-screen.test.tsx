@@ -1,8 +1,9 @@
 // F110 (F35 B3): the steps around the free round on the owner's row 13. The step bar (Back, the bars, Skip → the free
 // round); the watched round's outcomes in the room's tones; the clock note from `/config`'s phases, the line without
 // numbers when there is no answer (plan D1), the samples' reset the free round's own (D2); the quiz's two answers; Done
-// after the round with its figures from the URL (D3), a bot's win (D4), opened bare (the title alone), no starter card
-// (D5), and "In a real drop". On the app's real wiring and the mock API; every state on screen in e2e/practice.spec.ts.
+// with a round's figures (the free round draws it in place: practice-room.test.tsx, D3), a bot's win (D4), opened bare
+// (the title alone), no starter card (D5), and "In a real drop". On the app's real wiring and the mock API; every state
+// on screen in e2e/practice.spec.ts.
 import { configQuery, type AppConfig } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -10,6 +11,9 @@ import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
+import { PhoneDone } from "./done-parts";
+import { lessonTermsOf } from "./lesson-data";
+import type { RoundResult } from "./practice-result";
 import { PracticeTour, type TourStep } from "./tour-screen";
 
 let search = new URLSearchParams();
@@ -56,6 +60,12 @@ const open = (step: TourStep, options: Options = {}) =>
     insideTelebirr: false,
     copy: PAGE_MESSAGES.practice,
     ...options,
+  });
+/** Done with a round, as the free round draws it at its end (no `onAgain`: Practice again is the round's page). */
+const openDone = (result: RoundResult) =>
+  openScreen(() => <PhoneDone model={{ terms: lessonTermsOf(null), result }} hidden={false} />, {
+    insideTelebirr: false,
+    copy: PAGE_MESSAGES.practice,
   });
 /** `/config` never answers: the steps have no default drop (offline, or before it answers). */
 const noConfig: Options = {
@@ -184,8 +194,7 @@ describe("step 2: the quiz", () => {
 
 describe("Done: after the free round", () => {
   it("a win: You've got it!, the bid it won with, the round's chips; See real drops and Practice again; no starter card", async () => {
-    search = new URLSearchParams("r=won&bids=6&s=72");
-    await open("done");
+    await openDone({ won: true, bids: 6, seconds: 72 });
     expect(screen.getByRole("heading", { level: 1, name: "You've got it!" })).toBeInTheDocument();
     expect(screen.getByText("You won the practice round with your 6th bid.")).toBeInTheDocument();
     const chips = screen.getAllByRole("listitem").map((chip) => chip.textContent);
@@ -200,8 +209,7 @@ describe("Done: after the free round", () => {
   });
 
   it("a bot's win: F35's lines, the clock in place of the check; under a minute in seconds", async () => {
-    search = new URLSearchParams("r=lost&bids=3&s=40");
-    await open("done");
+    await openDone({ won: false, bids: 3, seconds: 40 });
     expect(
       screen.getByRole("heading", { level: 1, name: "A bot won this one" }),
     ).toBeInTheDocument();
@@ -215,15 +223,12 @@ describe("Done: after the free round", () => {
     expect(chips.slice(0, 3)).toEqual(["3 bids", "ETB 0", "40 seconds"]);
   });
 
-  it("opened bare, or with figures it can't trust: the title alone, no chips, no amount", async () => {
-    const bare = await open("done");
-    expect(screen.getByRole("heading", { level: 1, name: "You've got it!" })).toBeInTheDocument();
-    expect(screen.queryByText(/You won the practice round/)).toBeNull();
-    expect(document.body.textContent).not.toMatch(/ETB/);
-    bare.view.unmount();
-    search = new URLSearchParams("r=won&bids=0&s=30"); // a win needs a bid
+  it("/practice/done opened bare: the title alone, no chips, no amount; figures in its URL are never read", async () => {
+    search = new URLSearchParams("r=lost&bids=6&s=72"); // a hand-made URL: Done's figures come only from the round
     await open("done");
-    expect(document.body.textContent).not.toMatch(/ETB|You won the practice round/);
+    expect(screen.getByRole("heading", { level: 1, name: "You've got it!" })).toBeInTheDocument();
+    expect(screen.queryByText(/You won the practice round|A bot won/)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/ETB/);
   });
 
   it("In a real drop: How it works' facts, the clock's from /config's first reset; the line without it when there's no answer", async () => {

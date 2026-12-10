@@ -9,8 +9,8 @@
 //   plan D5) beside "In a real drop";
 // - the free round: the stage card (Leave, the round's thumbnail, its name, PRACTICE, who's in it; the band; the clock,
 //   the phase line, who leads) beside the bid card and Last bids.
-// The step state, the round and the copy are the phone pages' (tour-screen.tsx, round-parts.tsx), handed in: this chunk
-// lays them out. Nothing is charged and nothing is sent (rule 6).
+// The step state, the round and the copy are the phone pages' (lesson-parts.tsx, done-parts.tsx, round-parts.tsx),
+// handed in: this chunk lays them out. Nothing is charged and nothing is sent (rule 6).
 import { useT } from "@drop/i18n";
 import { CheckIcon, ClockIcon, InfoIcon } from "@drop/ui";
 import { Button, type KitLinkProps } from "@drop/ui/kit";
@@ -29,9 +29,26 @@ import {
   PEOPLE,
   WATCH_WINNER,
   type LessonTerms,
+  type ScriptedName,
   type TourStep,
 } from "../lesson-data";
 import { ArrowLeftIcon, PeopleIcon } from "../practice-icons";
+import {
+  AgainLink,
+  useDoneChips,
+  useDoneHeading,
+  useRealFacts,
+  type DoneModel,
+} from "../done-parts";
+import {
+  Answer,
+  Face,
+  OUTCOME_TONES,
+  choiceLook,
+  useClockNote,
+  type LessonModel,
+  type PickGroup,
+} from "../lesson-parts";
 import type { RoundResult } from "../practice-result";
 import {
   ClockFace,
@@ -43,18 +60,7 @@ import {
   Thumb,
   type RoomModel,
 } from "../round-parts";
-import {
-  Answer,
-  Face,
-  OUTCOME_TONES,
-  useClockNote,
-  useDoneChips,
-  useDoneHeading,
-  useRealFacts,
-  type PickGroup,
-  type TourModel,
-} from "../tour-screen";
-import type { Pick } from "../use-pick";
+import type { QuizPick } from "../use-pick";
 import type { DesktopPracticeProps } from "./desktop-practice-lazy";
 import { PRACTICE_BOX } from "./practice-skeleton";
 import styles from "./desktop.module.css";
@@ -64,15 +70,13 @@ function AppLink({ href, ...props }: KitLinkProps) {
 }
 
 export function DesktopPractice({ view, group }: DesktopPracticeProps) {
-  return view.kind === "room" ? (
-    <RoomPage model={view.model} />
-  ) : (
-    <TourPage model={view.model} group={group} />
-  );
+  if (view.kind === "room") return <RoomPage model={view.model} />;
+  if (view.kind === "done") return <DoneView model={view.model} onAgain={view.onAgain} />;
+  return <LessonView model={view.model} group={group} />;
 }
 
-/** A step around the round: the step row, then the lesson or Done; the heading focused as each step opens (as the phone's). */
-function TourPage({ model, group }: { model: TourModel; group: PickGroup | undefined }) {
+/** A lesson: the step row, then its two columns; the heading focused as each step opens (as the phone's). */
+function LessonView({ model, group }: { model: LessonModel; group: PickGroup | undefined }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -81,15 +85,23 @@ function TourPage({ model, group }: { model: TourModel; group: PickGroup | undef
     <main data-desktop-practice="" className={PRACTICE_BOX.page}>
       <div className={WRAP}>
         <StepRow step={model.step} />
-        {model.step === "done" ? (
-          <DonePage model={model} heading={heading} />
-        ) : (
-          <LessonPage
-            model={model as TourModel & { step: "watch" | "quiz" }}
-            heading={heading}
-            group={group}
-          />
-        )}
+        <LessonPage model={model} heading={heading} group={group} />
+      </div>
+    </main>
+  );
+}
+
+/** Done: the step row, then Done's columns; the heading focused as it opens (the round's end, read out). */
+function DoneView({ model, onAgain }: { model: DoneModel; onAgain: (() => void) | undefined }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  return (
+    <main data-desktop-practice="" className={PRACTICE_BOX.page}>
+      <div className={WRAP}>
+        <StepRow step="done" />
+        <DonePage model={model} heading={heading} onAgain={onAgain} />
       </div>
     </main>
   );
@@ -130,7 +142,7 @@ function BeatRow({
   children,
 }: {
   time: string;
-  who: string | null;
+  who: ScriptedName | null;
   to?: string;
   children: ReactNode;
 }) {
@@ -195,7 +207,7 @@ function Outcomes() {
 }
 
 /** The quiz's three people, side by side: pressed when picked; a wrong pick shakes them (usePick). */
-function Choices({ pick, group }: { pick: Pick; group: PickGroup | undefined }) {
+function Choices({ pick, group }: { pick: QuizPick; group: PickGroup | undefined }) {
   const t = useT("practice");
   return (
     <div ref={group} role="group" aria-label={t("qSub")} className={styles.choices}>
@@ -207,13 +219,7 @@ function Choices({ pick, group }: { pick: Pick; group: PickGroup | undefined }) 
             type="button"
             aria-pressed={picked}
             onClick={() => pick.choose(name)}
-            className={`${styles.choice} focus-ring ${
-              picked && pick.right
-                ? "bg-mint-soft shadow-[inset_0_0_0_2px_var(--c-green-text)]"
-                : picked
-                  ? "bg-amber-tint shadow-[inset_0_0_0_2px_var(--c-amber-text)]"
-                  : "bg-white inset-shadow-ring-1"
-            }`}
+            className={`${styles.choice} focus-ring ${choiceLook(picked, pick.right)}`}
           >
             <Face name={name} className={styles.choiceFace!} />
             <span className={styles.choiceName}>{name}</span>
@@ -229,7 +235,7 @@ function LessonPage({
   heading,
   group,
 }: {
-  model: TourModel & { step: "watch" | "quiz" };
+  model: LessonModel;
   heading: RefObject<HTMLHeadingElement | null>;
   group: PickGroup | undefined;
 }) {
@@ -282,9 +288,11 @@ function DoneChips({ result }: { result: RoundResult }) {
 function DonePage({
   model,
   heading,
+  onAgain,
 }: {
-  model: TourModel;
+  model: DoneModel;
   heading: RefObject<HTMLHeadingElement | null>;
+  onAgain: (() => void) | undefined;
 }) {
   const t = useT("practice");
   const { result, terms } = model;
@@ -314,9 +322,13 @@ function DonePage({
           <Button href="/drops/" Link={ShellLink} className={styles.seeDrops}>
             {t("seeDrops")}
           </Button>
-          <ShellLink href={PATH.live} className={`${styles.again} focus-ring`}>
+          {/* The ring as a utility, so focus-ring's halo joins it (a module's shadow would replace it). */}
+          <AgainLink
+            onAgain={onAgain}
+            className={`${styles.again} shadow-[inset_0_0_0_1.5px_var(--c-line)] focus-ring`}
+          >
             {t("again")}
-          </ShellLink>
+          </AgainLink>
         </div>
       </div>
       <section aria-labelledby="practice-real" className={`${styles.card} ${PRACTICE_BOX.real}`}>
@@ -360,7 +372,8 @@ function RoomPage({ model }: { model: RoomModel }) {
               <b className={styles.pName}>{t("pName")}</b>
               <span className={styles.pWho}>
                 <PracticeChip className={styles.pChip!} />
-                <span>{t("pWho", { bots: botCount })}</span>
+                {/* Who's in it once the round starts (the intro's round is redrawn at Start). */}
+                {state.status === "intro" ? null : <span>{t("pWho", { bots: botCount })}</span>}
               </span>
             </span>
           </div>

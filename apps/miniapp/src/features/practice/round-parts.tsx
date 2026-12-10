@@ -10,7 +10,13 @@ import { formatCountdown, remainingMs } from "@drop/core-ts";
 import { useT } from "@drop/i18n";
 import { YOU, type PracticeState } from "@drop/practice";
 import { NO_TIME } from "@drop/ui";
-import { avatarColour, avatarInitial, isFinalPhase, type PhaseKind } from "@drop/ui/kit";
+import {
+  AVATAR_PALETTE,
+  avatarColour,
+  avatarInitial,
+  isFinalPhase,
+  type PhaseKind,
+} from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
@@ -51,6 +57,8 @@ export function playerOf(
   // fail on any "ETB" in a round.
   if (state.status === "intro")
     return { button: { state: "ready", feeSantim: 0, bidNumber: 1 }, tone: null };
+  // The clock has run out: the button is off (the real room's), whatever the room draws next (Done, in place).
+  if (state.status === "ended") return { button: { state: "ended" }, tone: null };
   const leading = state.leader?.by === YOU;
   const bidSoFar = state.bids.some((bid) => bid.by === YOU);
   if (leading) return { button: { state: "leading" }, tone: { kind: "leading" } };
@@ -133,13 +141,20 @@ export function useRoomModel(view: PracticeView, me: PracticeMe | null): RoomMod
   };
 }
 
-/** A player's round mark: a bot's grey "B", the user's initial on their palette colour (the boards' sizes, by class). */
+/**
+ * A player's round mark: a bot's grey "B"; the user's initial on their handle's colour (the top bar's avatar), or a
+ * guest's "You" on the boards' mint (the boards' sizes, by class).
+ */
 export function Mark({ player, className }: { player: Player; className: string }) {
   return (
     <span
       aria-hidden="true"
       className={`flex flex-none items-center justify-center rounded-pill font-extrabold ${
-        player.bot ? "bg-line-strong text-text" : avatarColour(player.name)
+        player.bot
+          ? "bg-line-strong text-text"
+          : player.withYou
+            ? avatarColour(player.name)
+            : AVATAR_PALETTE[2]
       } ${className}`}
     >
       {player.bot ? "B" : avatarInitial(player.name)}

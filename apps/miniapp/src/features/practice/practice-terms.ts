@@ -23,11 +23,15 @@ export const FALLBACK_TERMS: PracticeTerms = {
   maxBids: 10,
 };
 
-/** `/config`'s default drop if the app already has it (read from the cache: never a request), else the bundled one. */
-export function practiceTerms(client: QueryClient): PracticeTerms {
-  const drop = client.getQueryData<AppConfig>(configQuery(api).queryKey)?.defaultDrop;
+/** A round's terms from a default drop: its own when whole (phases and a ladder), else the bundled ones. */
+export function roundTerms(drop: AppConfig["defaultDrop"] | null | undefined): PracticeTerms {
   if (!drop || drop.phases.length === 0 || drop.ladderSantim.length === 0) return FALLBACK_TERMS;
   return { phases: drop.phases, maxBids: drop.ladderSantim.length };
+}
+
+/** `/config`'s default drop if the app already has it (read from the cache: never a request), else the bundled one. */
+export function practiceTerms(client: QueryClient): PracticeTerms {
+  return roundTerms(client.getQueryData<AppConfig>(configQuery(api).queryKey)?.defaultDrop);
 }
 
 /**

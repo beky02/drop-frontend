@@ -5,11 +5,10 @@ import { screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 
 // F110 (F35 AC 3 and 5): the owner's row 13 — the watched round, the quiz right and wrong, the free round (the intro,
-// leading, outbid by a bot) and Done after it (won, lost: the round's end replaces the page) or opened bare — and B2's
+// leading, outbid by a bot) and Done after it (won, lost: drawn in place at the round's end) or opened bare — and B2's
 // "how" story, each in en and am at 360×800 ending in checkScreen() (am with reduced motion), signed out, with the
-// network off once the page is in: the round plays offline from Start (it sends nothing: rule 6), and comes back online
-// only for its last stretch, since Done is a page change like any link (its code isn't on the round's page). The round
-// runs on Playwright's clock with a fixed seed drawn at Start (seed 2: nobody answers your first bid, you win; seed 3: a
+// network off once the page is in: the round plays offline from Start to Done (it sends nothing, and Done is no page
+// change: rule 6, plan D3). The round runs on Playwright's clock with a fixed seed drawn at Start (seed 2: nobody answers your first bid, you win; seed 3: a
 // bot outbids you after about 5 s and wins when you stop).
 
 const TOUR = ["watch", "quiz-right", "quiz-wrong", "done"] as const;
@@ -96,14 +95,9 @@ async function reachRoom(page: Page, locale: Locale, state: RoomState) {
     return;
   }
   const won = state === "done-won";
-  // 20 s offline: no round ends sooner (30 s after the last bid). Then back online for Done's page.
-  await page.clock.runFor(20_000);
-  await expect(page.getByRole("timer")).toBeVisible();
-  await page.context().setOffline(false);
-  await page.clock.runFor(won ? 11_000 : 40_000);
-  await expect(page).toHaveURL(
-    new RegExp(`/practice/done/\\?r=${won ? "won" : "lost"}&bids=\\d+&s=\\d+$`),
-  );
+  // Still offline: the round's end draws Done in place, no page change.
+  await page.clock.runFor(won ? 31_000 : 60_000);
+  await expect(page).toHaveURL(/\/practice\/live\/$/);
   const title = won ? copy.practice.dTitle : copy.practice.lostTitle;
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   await expect(page.getByRole("link", { name: copy.practice.seeDrops })).toBeVisible();

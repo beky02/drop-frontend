@@ -60,6 +60,8 @@ export interface PracticeView {
   /** A new round on a new seed, started at once. */
   start: () => void;
   bid: () => void;
+  /** Done's Practice again, in the round's page: a new round not yet started, so the intro opens again. */
+  again: () => void;
 }
 
 export function usePracticeRound(seed: () => number = randomSeed): PracticeView {
@@ -76,7 +78,7 @@ export function usePracticeRound(seed: () => number = randomSeed): PracticeView 
   const at = round.state.atMs;
   const now = tick === null ? null : at === null ? tick : Math.max(tick, at);
 
-  /** A new round on a new seed, started at once (Start practice; Done's Practice again opens a new page's intro). */
+  /** A new round on a new seed, started at once (Start practice). */
   const start = useCallback(() => {
     const fresh = newRound(client, seed());
     const now = Date.now();
@@ -87,6 +89,7 @@ export function usePracticeRound(seed: () => number = randomSeed): PracticeView 
     round.bid(Date.now());
     changed();
   }, [round]);
+  const again = useCallback(() => setCurrent(newRound(client, 0)), [client]);
 
   return {
     state: round.state,
@@ -96,5 +99,6 @@ export function usePracticeRound(seed: () => number = randomSeed): PracticeView 
     result: resultOf(current),
     start,
     bid,
+    again,
   };
 }

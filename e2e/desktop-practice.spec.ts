@@ -9,7 +9,7 @@ import { clippedIn, settle } from "./winner-states";
 // in en and am, each ending in checkScreen() at its width: step 1 (the step row, the title column with the clock note,
 // the round and its outcomes), step 2 with the right pick (the three people side by side), the free round outbid by a
 // bot, signed in (the stage card beside the bid card and Last bids, the user's own row with their own mask: rule 9),
-// and Done after a won round (its chips and buttons beside "In a real drop"; no starter card). Nothing overflows the
+// and Done after a won round, drawn in place (its chips and buttons beside "In a real drop"; no starter card). Nothing overflows the
 // window and no text is cut off at any width. The phone pages at 360: e2e/practice.spec.ts.
 
 type Screen = { width: number; height: number };
@@ -30,19 +30,26 @@ const desktopAt = (screen: Screen) =>
 const STATES = ["watch", "quiz-right", "live-outbid", "done-won"] as const;
 type State = (typeof STATES)[number];
 
-/** Starts the round on `seed`: the next Math.random() (the one Start draws) returns it (e2e/practice.spec.ts's). */
+type Seeded = Window & { realRandom?: () => number };
+
+/**
+ * Starts the round on `seed`: Math.random() returns it until Start has been tapped (the desktop page draws other
+ * random numbers meanwhile, so a one-shot override, as e2e/practice.spec.ts's, can go to them), then the real one.
+ */
 async function startOn(page: Page, locale: Locale, seed: number) {
   await page.evaluate(
     (value) => {
-      const real = Math.random;
-      Math.random = () => {
-        Math.random = real;
-        return value;
-      };
+      const seeded = window as Seeded;
+      seeded.realRandom = Math.random;
+      Math.random = () => value;
     },
     seed / 2 ** 31,
   );
   await page.getByRole("button", { name: MESSAGES[locale].practice.introGo }).click();
+  await page.evaluate(() => {
+    const seeded = window as Seeded;
+    if (seeded.realRandom) Math.random = seeded.realRandom;
+  });
   await page.clock.runFor(1000);
 }
 
@@ -77,8 +84,15 @@ async function reach(page: Page, locale: Locale, state: State) {
     await desk.getByRole("button", { name: "Meron" }).click();
     await expect(desk.getByRole("status").filter({ hasText: p.qRight })).toBeVisible();
   } else {
-    await page.goto("/practice/done/?r=won&bids=6&s=72");
+    // A won round (seed 2: nobody answers your bid), Done drawn in place at its end.
+    await page.clock.install();
+    await page.goto("/practice/live/");
+    await expect(page.getByRole("dialog", { name: p.introTitle })).toBeVisible();
+    await startOn(page, locale, 2);
+    await page.getByRole("button", { name: p.bid }).click();
+    await page.clock.runFor(31_000);
     await expect(desk.getByRole("heading", { level: 1, name: p.dTitle })).toBeVisible();
+    await expect(page).toHaveURL(/\/practice\/live\/$/);
     await expect(desk.getByText("ETB 0", { exact: true })).toBeVisible();
     await expect(desk.getByRole("heading", { name: p.dReal })).toBeVisible();
     await expect(desk.getByText(/5:00/)).toBeVisible(); // "In a real drop"'s clock fact from `/config`

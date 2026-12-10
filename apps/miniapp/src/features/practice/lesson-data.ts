@@ -3,12 +3,12 @@
 // The practice steps' shared facts (F110; the owner's row 13 and Desktop row 7): the order of the steps, their pages,
 // the two scripted rounds, the quiz's people, and the words a step reads from the drop's terms. Both layouts (the
 // phone page and the desktop chunk) draw from here, so they always say the same.
-import type { ApiClient } from "@drop/api";
-import { formatCountdown } from "@drop/core-ts";
+import type { ApiClient, AppConfig } from "@drop/api";
+import { formatCountdown, resetSeconds } from "@drop/core-ts";
 import { AVATAR_PALETTE } from "@drop/ui/kit";
 import { useDefaultDrop } from "../../config/use-default-drop";
 import { clockSteps, firstReset } from "./clock-steps";
-import { FALLBACK_TERMS, startOf } from "./practice-terms";
+import { roundTerms, startOf } from "./practice-terms";
 
 export type TourStep = "watch" | "quiz" | "done";
 
@@ -30,10 +30,13 @@ export const BACK: Record<TourStep, `/${string}`> = {
 /** The step bar: how many of its three bars are filled (Done fills all three, as the free round's step). */
 export const FILLED: Record<TourStep, number> = { watch: 1, quiz: 2, done: 3 };
 
+/** The scripted rounds' six people (each with their own colour: FACE_COLOUR). */
+export type ScriptedName = "Abebe" | "Sara" | "Dawit" | "Hana" | "Yonas" | "Meron";
+
 /** One beat of a scripted round: the clock when it happened, who, and the line's key. */
 export interface Beat {
   time: string;
-  who: string;
+  who: ScriptedName;
   line: "w1" | "w2" | "w3" | "q1" | "q2" | "q3";
 }
 
@@ -55,20 +58,20 @@ export const BEATS: Record<"watch" | "quiz", readonly Beat[]> = {
  * The scripted people's colours, from the avatar palette: the boards' (blue, mint, purple; blue, mint, orange), so the
  * three in a round never share one (a nickname's hash can: the quiz's three all hashed to mint).
  */
-export const FACE_COLOUR: Readonly<Record<string, (typeof AVATAR_PALETTE)[number]>> = {
+export const FACE_COLOUR = {
   Abebe: AVATAR_PALETTE[1],
   Sara: AVATAR_PALETTE[2],
   Dawit: AVATAR_PALETTE[3],
   Hana: AVATAR_PALETTE[1],
   Yonas: AVATAR_PALETTE[2],
   Meron: AVATAR_PALETTE[0],
-};
+} as const satisfies Record<ScriptedName, (typeof AVATAR_PALETTE)[number]>;
 
 /** The watch step's winner, shown on its 0:00 line. */
-export const WATCH_WINNER = "Dawit";
+export const WATCH_WINNER: ScriptedName = "Dawit";
 
 /** The quiz: three people, the last of them won. */
-export const PEOPLE = ["Hana", "Yonas", "Meron"] as const;
+export const PEOPLE = ["Hana", "Yonas", "Meron"] as const satisfies readonly ScriptedName[];
 export const WINNER: (typeof PEOPLE)[number] = "Meron";
 
 /** The watch step's three lines, in the room's own tones: outbid red, the last bid green, the win amber and bold. */
@@ -90,19 +93,22 @@ export interface LessonTerms {
 }
 
 /**
- * The words the steps read from the drop's terms (F110 plan D1, D2): `/config`'s default drop (the query the app
- * already holds; How it works' and Home's) for what a real drop does, and the free round's own reset for the samples:
- * the phase the round starts in, from the same terms the round is made with (else the contract's default drop).
+ * The words the steps read from the drop's terms (F110 plan D1, D2): the default drop for what a real drop does, and
+ * the free round's own reset for the samples: the phase the round starts in, from the same terms the round is made with
+ * (`roundTerms`, else the contract's default drop), through core-ts.
  */
-export function useLessonTerms(api?: ApiClient): LessonTerms {
-  const { data: drop } = useDefaultDrop(api);
-  const phases = drop && drop.phases.length > 0 ? drop.phases : FALLBACK_TERMS.phases;
-  const start = startOf(phases);
-  const seconds = (phases.find((phase) => phase.fromS === start) ?? phases.at(-1)!).resetS;
+export function lessonTermsOf(drop: AppConfig["defaultDrop"] | null | undefined): LessonTerms {
+  const { phases } = roundTerms(drop);
+  const seconds = resetSeconds(startOf(phases) * 1000, phases);
   return {
     reset: formatCountdown(seconds * 1000),
     seconds,
     steps: clockSteps(drop?.phases),
     first: firstReset(drop?.phases),
   };
+}
+
+/** The steps' terms from `/config`'s default drop (the query the app already holds; How it works' and Home's). */
+export function useLessonTerms(api?: ApiClient): LessonTerms {
+  return lessonTermsOf(useDefaultDrop(api).data);
 }
