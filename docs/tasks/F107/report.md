@@ -43,6 +43,12 @@ Size-limit (kB gzipped; F104/F105's on main in brackets where known): `/` 297.21
 `/me/notifications` 278.45 · `/claim/called` 278.35 · `/me/limits` 277.02 · `/fairness` 276.94 · `/practice` 275.94 ·
 `/practice/quiz` 275.92 · `/practice/done` 275.61 · `/story` 273.89 · `/welcome` 273.15 · `/drop/joining` 270.32 ·
 `/login/code` 267.56 · `/login` 267.54 · `/signup` 267.54.
+- **After `git merge main` with F106 in** (`70db8804`, conflicts in desktop-pages.ts + test, top-bar.tsx and
+  desktop-off-phone.spec.ts, both sides kept): Vitest wait + result + shell 234/234, check-changed 0 errors, e2e
+  desktop-wait, desktop-result, wait-room, result green (108 passed); desktop-off-phone 17/17 after fixing my merge's one
+  missed line (`live` → `visit.live` in `phoneLoad`, outside the conflict hunk; e2e isn't in check-changed's typecheck). Size on the merged live build, every
+  route < 300 kB: `/` 297.55 · `/drops` 295.87 · `/drop` 295.78 · `/drop/live` 295.28 · `/me` 293.73 · **`/drop/wait`
+  293.69** · **`/drop/result` 291.17** · `/me/drops` 287.96 · `/winner` 287.61 · the rest ≤ 286.99.
 - `/drop/wait` +1.4 and `/drop/result` +1.5 (290.65 before the review fixes' `Announce`): each page's skeleton (its shapes and CSS module) and the switch; the boards
   are lazy chunks. Every other route about −1 kB: Turbopack regrouped the shared shell chunks (no F107 code in `/`).
   Lane A's F106 adds `/drop/live`'s desktop on top: the PM's run on main after both merges is the one to watch.
@@ -193,3 +199,5 @@ For the PM (non-blocking):
 - Code: a unit test for the socket going quiet while online on the desktop clock (review L3); the lost balance line's
   edge case (another device's spend with an unmarked cache, review M2).
 - The mock's cancelled drop shows the literal "[CANCEL REASON]" (fixture data, not UI copy).
+- With F106 on main, leaving the waiting room for the live room at desktop width could show F106's `RoomSkeleton`
+  instead of this page's skeleton with the room's heading (plan D16 predates it): a smoother hand-off, small.
