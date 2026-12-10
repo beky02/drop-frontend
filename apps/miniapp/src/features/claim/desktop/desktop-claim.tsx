@@ -17,7 +17,7 @@
 import type { Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
 import { Button, PhoneField, Photo, TextField, TrophyIcon, safePhoto } from "@drop/ui/kit";
-import { useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { useConfig } from "../../../config/use-config";
 import { WRAP } from "../../../shell/desktop/skeleton-shapes";
 import { ShellLink } from "../../../shell/shell-link";
@@ -220,9 +220,10 @@ function PrizeCard({ drop, line }: { drop: Schemas["DropDetail"]; line: string |
 function StepsList() {
   const t = useT("claimConfirm");
   const steps = useClaimSteps();
+  const heading = useId();
   return (
-    <section aria-labelledby="claim-next" className={`${styles.card} ${styles.steps}`}>
-      <h2 id="claim-next" className={styles.stepsTitle}>
+    <section aria-labelledby={heading} className={`${styles.card} ${styles.steps}`}>
+      <h2 id={heading} className={styles.stepsTitle}>
         {t("nextH")}
       </h2>
       <ol className={styles.stepList}>

@@ -495,7 +495,7 @@
   height: 24px;
   border-radius: 12px;
   background: var(--c-white);
-  box-shadow: 0 1px 3px rgba(16, 17, 42, 0.2);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--c-indigo) 20%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
   .track {

@@ -99,7 +99,7 @@ copy change, plus one read: the won line ("Won on … · N bids · spent ETB X")
 - `.../claim/claim.module.css` (new): the phone boards' styles.
 - `.../claim/desktop/{desktop-claim-lazy,desktop-claim,claim-skeleton}.tsx`, `desktop.module.css`, `skeleton.module.css`,
   `desktop-claim.test.tsx` (new): Desktop row 6.
-- `.../claim/claim.test.tsx`, `claim-view.test.ts`: updated for the copy; new tests (won line, Not now, c2 line, D6).
+- `.../claim/claim.test.tsx`: updated for the copy; new tests (won line, Not now, c2 line, D6).
 - `packages/i18n/src/messages/{claimConfirm,claimCallBack,claimStatus}/{en,am}.json`: the boards' strings.
 - `apps/miniapp/src/shell/desktop-pages.ts` (+ `desktop-pages.test.ts`): the three entries (appended).
 - `e2e/claim.ts`, `e2e/claim.spec.ts`: unchanged (the states read their headings from the copy); `e2e/desktop-claim.spec.ts` (new).

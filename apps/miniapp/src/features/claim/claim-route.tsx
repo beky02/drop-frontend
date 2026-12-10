@@ -2,7 +2,7 @@
 
 // The claim's three pages (F32b; routes.md H4–H6): `/claim`, `/claim/called`, `/claim/status`, each with `?code=` (an
 // old `?id=` link is sent on to it, F41), read with `useDropId()` inside `<Suspense>` (static export). Each reads the winner's claim
-// (`GET /awards/{dropId}`, every 30 s while it can still change) and the drop (its product), then shows its screen, or
+// (`GET /awards/{dropId}`, when the page opens, never on an interval: F57b) and the drop (its product), then shows its screen, or
 // replaces the URL with the page the claim belongs on (plan D1). Only the winner gets an answer: signed out, a 403 or a
 // link that isn't a drop all read "Only the winner can see this prize".
 // From 1024 px (F109; the owner's Desktop row 6) every state is drawn by the desktop page, its own lazy chunk

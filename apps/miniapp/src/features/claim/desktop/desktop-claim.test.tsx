@@ -132,7 +132,7 @@ describe("/claim on desktop (Desktop · Claim)", () => {
       within(desk).getByRole("heading", { name: "Check your name and phone" }),
     ).toBeInTheDocument();
     expect(within(desk).getByText("YOU WON")).toBeInTheDocument();
-    expect(within(desk).getByText(/^Won on .+ · 2 bids · spent ETB\s[\d,]+$/)).toBeInTheDocument();
+    expect(within(desk).getByText(/^Won on .+ · 2 bids · spent ETB 15$/)).toBeInTheDocument();
     expect(within(desk).getByRole("heading", { name: "What happens next" })).toBeInTheDocument();
     expect(within(desk).getByRole("link", { name: "Not now" })).toHaveAttribute(
       "href",
@@ -232,10 +232,13 @@ describe("/claim/status on desktop (Desktop · Claim · prize status)", () => {
     expect(card).toHaveTextContent("Questions about your prize?");
   });
 
-  it("no Telegram card without a chat link, or with another site's", async () => {
+  it.each([
+    ["without a chat link", null],
+    ["with another site's", "https://example.com/chat"],
+  ])("no Telegram card %s", async (_, url) => {
     await open("/claim/status", (mock) => {
       confirmed("CALLING")(mock);
-      withChat("https://example.com/chat")(mock);
+      withChat(url)(mock);
     });
     await run(300);
     expect(page()!.querySelector("[data-telegram]")).toBeNull();

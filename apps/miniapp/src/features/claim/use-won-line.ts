@@ -7,22 +7,15 @@
 // polled. Pending, failed or without `mine`: no line, and the claim goes on without it.
 import { resultQuery, type ApiClient } from "@drop/api";
 import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
+import { noBreak } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
 
-export function useWonLine({
-  api,
-  dropId,
-  enabled = true,
-}: {
-  api: ApiClient;
-  dropId: string;
-  enabled?: boolean;
-}): string | null {
+export function useWonLine({ api, dropId }: { api: ApiClient; dropId: string }): string | null {
   const t = useT("claimConfirm");
   const formatDate = useFormatDate();
   const etb = useFormatEtb();
   // The signed-in answer (`mine`): the claim pages are the winner's only (the gate has checked the session).
-  const result = useQuery({ ...resultQuery(api, dropId, true), enabled });
+  const result = useQuery(resultQuery(api, dropId, true));
   const data = result.data;
   const mine = data?.mine;
   const at = data?.closedAt ?? data?.endedAt ?? null;
@@ -30,6 +23,6 @@ export function useWonLine({
   return t("wonLine", {
     date: formatDate(at, "day"),
     bids: mine.bidsUsed,
-    spent: etb(mine.spentSantim),
+    spent: noBreak(etb(mine.spentSantim)), // "ETB 15" on one line (design review D2)
   });
 }

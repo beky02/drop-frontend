@@ -178,7 +178,7 @@ function Timeline({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
         className={`${styles.statusActions} ${claim.detailsEditable ? "" : styles.statusActionsOne}`}
       >
         {claim.detailsEditable ? (
-          <Button variant="secondary" href={linkTo("/claim") as `/${string}`} Link={ShellLink}>
+          <Button variant="quiet" href={linkTo("/claim") as `/${string}`} Link={ShellLink}>
             {t("edit")}
           </Button>
         ) : null}

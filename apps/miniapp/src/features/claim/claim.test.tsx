@@ -6,7 +6,6 @@
 import { AWARD_STALE_MS, queryKeys, type ApiClient, type Schemas } from "@drop/api";
 import { focusManager } from "@tanstack/react-query";
 import { createMockApi, FIXTURE_IDS, OWN_PHONE } from "@drop/api/mocks";
-import { formatEtb } from "@drop/core-ts";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -754,15 +753,18 @@ describe("F109: the owner's final boards (row 12)", () => {
     }).format(new Date(iso));
 
   it("H4's prize card: YOU WON and the won line from the drop's result (its close, the bids and the server's spend)", async () => {
-    const page = await open("/claim");
+    // The user's own spend and bids, set apart from the winner's line (ETB 15): the line reads `mine`, nothing else.
+    const page = await open("/claim", (mock) => {
+      Object.assign(mock.db.results[won]!.mine!, { bidsUsed: 4, spentSantim: 2_800 });
+    });
     const result = page.mock.db.results[won]!;
-    const mine = result.mine!;
+    expect(result.winnerSpentSantim).not.toBe(2_800);
     expect(screen.getByText("YOU WON")).toBeInTheDocument();
     expect(
-      screen.getByText(
-        `Won on ${addisDay(result.closedAt!)} · ${mine.bidsUsed} bids · spent ${formatEtb(mine.spentSantim, "en")}`,
-      ),
+      screen.getByText(`Won on ${addisDay(result.closedAt!)} · 4 bids · spent ETB 28`),
     ).toBeInTheDocument();
+    // The amount on one line: a no-break space inside it (design review D2).
+    expect(screen.getByText(/^Won on /).textContent).toContain("ETB\u00a028");
     // One read of the result, never polled with the claim.
     const reads = () => page.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/result");
     expect(reads()).toHaveLength(1);
