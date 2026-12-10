@@ -1,0 +1,140 @@
+/*
+ * H1 Wallet at phone width (F105; the owner's row-11 board V3Wallet, phase 1: the balance card and Recent; no top-up
+ * card while `flags.topup` is off). A CSS module (plan D11). Colours are the tokens; sizes the board's. Amharic at 13 px
+ * or more, line-height 1.5 (rule 8).
+ */
+
+/* ——— The balance card ——— */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.figure {
+  min-width: 0;
+  flex: 1;
+}
+.label {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.label:lang(am) {
+  line-height: 20px;
+}
+.demo {
+  margin-inline-start: 6px;
+  font-weight: 700;
+  color: var(--c-amber-text);
+}
+.amountRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.amount {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+/* The eye: a 48 px target around the board's 20 px icon. */
+.eye {
+  display: flex;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--c-text-3);
+}
+/* History: a 48 px target around the board's 40 px pill. */
+.history {
+  display: flex;
+  flex: none;
+  min-height: 48px;
+  align-items: center;
+  border-radius: 999px;
+  text-decoration: none;
+}
+.historyPill {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background: var(--c-paper);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-3);
+}
+.note:lang(am) {
+  line-height: 20px;
+}
+.low {
+  font-weight: 700;
+  color: var(--c-amber-text);
+}
+
+/* ——— Recent ——— */
+
+.recentHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.recentTitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text-3);
+}
+.recentTitle:lang(am) {
+  line-height: 21px;
+}
+.seeAll {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-link);
+  text-decoration: none;
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border-radius: 22px;
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.rows > li + li {
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}

@@ -17,7 +17,7 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99) and Winners (F100), each for everyone", () => {
+  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103) and Wallet (F105), each for everyone", () => {
     expect(DESKTOP_PAGES).toEqual({
       "/": "everyone",
       "/drops": "everyone",
@@ -27,7 +27,17 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/help": "everyone",
       "/winners": "everyone",
       "/winner": "everyone",
+      "/me/wallet": "everyone",
+      "/me/transactions": "everyone",
     });
+  });
+
+  it("Wallet on both of its routes (F105), with or without the slash; not Me's other pages", () => {
+    for (const path of ["/me/wallet", "/me/wallet/", "/me/transactions", "/me/transactions/"]) {
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
+    expect(hasDesktopChrome("/me/limits/", signedIn)).toBe(false);
   });
 
   it("Winners for everyone (F100), with or without the slash, settled or not", () => {

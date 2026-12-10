@@ -1,6 +1,7 @@
-// F34a AC 2: the history's folds and days (plan D6, D7). Two adjacent bids of one drop fold to "Bids #1–2" with their
-// sum; a bid of another drop between them breaks the fold; a cancelled drop's refunds fold to entry + N bids; days split
-// in Addis time, never the phone's.
+// F34a AC 2, F105 AC 3–4: the history's folds and days (F34a plan D6, D7; F105 plan D1). Adjacent bids of one drop in
+// the same minute fold to "Bids #1–2" with their sum (the owner's row-11 board); a minute apart, or a bid of another drop
+// between them, they stay single rows; a cancelled drop's refunds fold to entry + N bids; days split in Addis time,
+// never the phone's.
 import type { Schemas } from "@drop/api";
 import { describe, expect, it } from "vitest";
 import { addisDayKey, groupLedger, type LedgerItem } from "./ledger-groups";
@@ -48,14 +49,15 @@ function row(
 }
 const A = "DR-7K2Q9";
 const B = "DR-4P7ZK";
-// Addis is UTC+3: 16:53Z is 7:53 PM there.
-const at = (hhmm: string, day = "2026-11-28") => `${day}T${hhmm}:00.000Z`;
+// Addis is UTC+3: 16:53Z is 7:53 PM there. `hhmm` may carry seconds ("16:53:40").
+const at = (hhmm: string, day = "2026-11-28") =>
+  `${day}T${hhmm.length === 5 ? `${hhmm}:00` : hhmm}.000Z`;
 
 describe("the history's folds (F34a AC 2)", () => {
-  it("two adjacent bids of one drop fold to Bids #1–2, with their sum, the newest time and both references", () => {
+  it("two adjacent bids of one drop in the same minute fold to Bids #1–2, with their sum, the newest time and both references", () => {
     const [day] = groupLedger([
-      row("BID_DEBIT", -300, at("16:53"), A, 2),
-      row("BID_DEBIT", -200, at("16:52"), A, 1),
+      row("BID_DEBIT", -300, at("16:53:40"), A, 2),
+      row("BID_DEBIT", -200, at("16:53:05"), A, 1),
       row("ENTRY_FEE_DEBIT", -1000, at("16:49"), A),
     ]);
     expect(day!.rows).toHaveLength(2);
@@ -65,18 +67,43 @@ describe("the history's folds (F34a AC 2)", () => {
       from: 1,
       to: 2,
       totalSantim: -500,
-      createdAt: at("16:53"),
+      createdAt: at("16:53:40"),
       references: "DRP-7K2Q9-B01, B02",
       product: "Galaxy A17",
     });
     expect(day!.rows[1]).toMatchObject({ kind: "single" });
   });
 
-  it("three or more read from…to, the references first…last", () => {
+  it("the board's story: bids a few minutes apart stay single rows, the two in one minute fold (F105 plan D1)", () => {
     const [day] = groupLedger([
-      row("BID_DEBIT", -500, at("18:13"), B, 3),
-      row("BID_DEBIT", -300, at("18:10"), B, 2),
-      row("BID_DEBIT", -200, at("18:05"), B, 1),
+      row("BID_DEBIT", -800, at("16:58:12"), A, 4),
+      row("BID_DEBIT", -500, at("16:56:30"), A, 3),
+      row("BID_DEBIT", -300, at("16:53:41"), A, 2),
+      row("BID_DEBIT", -200, at("16:53:02"), A, 1),
+      row("ENTRY_FEE_DEBIT", -1000, at("16:49"), A),
+    ]);
+    expect(day!.rows.map((r) => (r.kind === "bids" ? `bids ${r.from}–${r.to}` : r.kind))).toEqual([
+      "single",
+      "single",
+      "bids 1–2",
+      "single",
+    ]);
+    expect(day!.rows[2]).toMatchObject({ totalSantim: -500, references: "DRP-7K2Q9-B01, B02" });
+  });
+
+  it("the same minute is the clock's: 16:52:59 and 16:53:01 are two seconds apart but two minutes, so no fold", () => {
+    const [day] = groupLedger([
+      row("BID_DEBIT", -300, at("16:53:01"), A, 2),
+      row("BID_DEBIT", -200, at("16:52:59"), A, 1),
+    ]);
+    expect(day!.rows.map((r) => r.kind)).toEqual(["single", "single"]);
+  });
+
+  it("three or more in one minute read from…to, the references first…last", () => {
+    const [day] = groupLedger([
+      row("BID_DEBIT", -500, at("18:13:50"), B, 3),
+      row("BID_DEBIT", -300, at("18:13:20"), B, 2),
+      row("BID_DEBIT", -200, at("18:13:01"), B, 1),
     ]);
     expect(day!.rows[0]).toMatchObject({
       kind: "bids",
