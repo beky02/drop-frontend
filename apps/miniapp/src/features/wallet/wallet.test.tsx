@@ -215,7 +215,7 @@ describe("H1 Wallet (F34a AC 1)", () => {
     const rows = within(recent).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     // The live Galaxy A17's bids #4 and #3 a few minutes apart, then #1 and #2 in one minute, folded (the board's story).
-    expect(rows.map((row) => row.querySelector("span > span")?.textContent)).toEqual([
+    expect(rows.map((row) => row.querySelector("[data-row-title]")?.textContent)).toEqual([
       "Bid #4 · Galaxy A17",
       "Bid #3 · Galaxy A17",
       "Bids #1–2 · Galaxy A17",

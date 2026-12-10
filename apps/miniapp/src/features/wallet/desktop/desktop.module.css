@@ -99,7 +99,12 @@
   line-height: 20px;
   color: var(--c-text-3);
 }
-/* A G-state (offline, error) in the page or the panel. */
+/* A G-state (offline, error) in the panel. */
 .state {
   margin-top: 24px;
+}
+/* The page's own G-state (the balance can't be read): a readable column, not the full 1200 px (F105 review D1). */
+.pageState {
+  max-width: 480px;
+  margin: 24px auto 0;
 }

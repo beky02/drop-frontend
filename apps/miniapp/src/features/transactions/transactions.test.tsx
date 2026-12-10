@@ -9,12 +9,13 @@ import { FIXTURE_IDS, createMockApi, dropCode } from "@drop/api/mocks";
 import type { Locale } from "@drop/i18n";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { DEVICE_PREFS_KEY, useDevicePrefs } from "../../state/device-prefs";
 import { writeJson } from "../../state/storage";
 import { renderLiveRoom } from "../../test/live-room";
+import { SearchBox } from "./ledger-parts";
 import { TransactionsRoute } from "./transactions-screen";
 
 let search = new URLSearchParams();
@@ -219,13 +220,18 @@ describe("H2 filters and search (F34a AC 3)", () => {
 
 describe("H2 pages (F34a AC 3)", () => {
   it("Show more reads the next page from its cursor, with the filters, and adds its rows", async () => {
-    const page = await open("", (mock) => addRows(mock, oldTopups(60)));
+    // A filtered view (Top-ups, phase 2), so page 2 must carry the chip as well as the cursor (F105 review S2).
+    const page = await open("group=TOPUP", (mock) => {
+      mock.db.config.flags.topup = true;
+      addRows(mock, oldTopups(60));
+    });
     const before = screen.getAllByRole("listitem").length;
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     await run(300);
-    const reads = ledgerReads(page.mock);
+    // (Before /config lands, the Top-ups view reads as All: phase 1's rule until the flag is known.)
+    const reads = ledgerReads(page.mock).filter((read) => read.query.group === "TOPUP");
     expect(reads).toHaveLength(2);
-    expect(reads[1]!.query).toEqual({ cursor: expect.any(String) });
+    expect(reads[1]!.query).toEqual({ group: "TOPUP", cursor: expect.any(String) });
     expect(screen.getAllByRole("listitem").length).toBeGreaterThan(before);
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
@@ -263,7 +269,7 @@ describe("H2 rows (F34a AC 2, 3)", () => {
     expect(fold).toHaveAttribute("aria-expanded", "true");
     const opened = document.getElementById(fold.getAttribute("aria-controls")!)!;
     expect(
-      Array.from(opened.children).map((row) => row.querySelector("span > span")?.textContent),
+      Array.from(opened.children).map((row) => row.querySelector("[data-row-title]")?.textContent),
     ).toEqual(["Bid #2 · Galaxy A17", "Bid #1 · Galaxy A17"]);
   });
 
@@ -405,5 +411,46 @@ describe("H2 rows (F34a AC 2, 3)", () => {
     }
     expect(rows[0]).toHaveTextContent("+ETB 500");
     expect(rows[1]).toHaveTextContent("+ETB 1,000");
+  });
+});
+
+describe("the search field and a query from outside (F105 review Q1)", () => {
+  it("a new ?q= from outside (a link to the same route, Back) replaces what was typed; the old text is never sent back", async () => {
+    // The page keeps the field across a change of the query alone; `q` stands for the URL's.
+    let setQ: (q: string) => void = () => {};
+    function Field() {
+      const [q, set] = useState("DRP-0");
+      setQ = set;
+      return <SearchBox base="/me/transactions/" group={null} q={q} />;
+    }
+    await renderLiveRoom(fake, {
+      mock: createMockApi({ liveUrl: FAKE_LIVE_URL }),
+      mocked: true,
+      copy: PAGE_MESSAGES.transactions,
+      route: () => <Field />,
+    });
+    const field = screen.getByRole("searchbox", { name: "Search by reference" });
+    expect(field).toHaveValue("DRP-0");
+    // The top bar's balance (a link to /me/wallet/ itself) clears the query: the field follows, nothing is re-sent.
+    act(() => setQ(""));
+    expect(field).toHaveValue("");
+    await run(1000);
+    expect(replace).not.toHaveBeenCalled();
+    // The field's own text arriving leaves it alone, keys typed since included.
+    fireEvent.change(field, { target: { value: "DRP-0M" } });
+    await run(400);
+    expect(replace).toHaveBeenLastCalledWith("/me/transactions/?q=DRP-0M", { scroll: false });
+    fireEvent.change(field, { target: { value: "DRP-0M5" } });
+    act(() => setQ("DRP-0M"));
+    expect(field).toHaveValue("DRP-0M5");
+    await run(400);
+    expect(replace).toHaveBeenLastCalledWith("/me/transactions/?q=DRP-0M5", { scroll: false });
+    act(() => setQ("DRP-0M5"));
+    // Back to an older query: the field shows it.
+    act(() => setQ("DRP-7K"));
+    expect(field).toHaveValue("DRP-7K");
+    replace.mockClear();
+    await run(1000);
+    expect(replace).not.toHaveBeenCalled();
   });
 });

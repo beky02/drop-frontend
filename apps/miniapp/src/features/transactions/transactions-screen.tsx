@@ -25,11 +25,9 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useBalanceText } from "../wallet/balance-text";
 import { DesktopFirstPaint, WalletLayout } from "../wallet/wallet-layout";
-import { Days, EmptyLedger, NoResults, SearchBox, ShowMore } from "./ledger-parts";
+import { Days, EmptyLedger, NoResults, SearchBox, ShowMore, useLedgerChips } from "./ledger-parts";
 import styles from "./transactions.module.css";
 import { groupOf, useLedger, viewHref } from "./use-ledger";
-
-export { SEARCH_DEBOUNCE_MS } from "./ledger-parts";
 
 export interface TransactionsDeps {
   api?: ApiClient;
@@ -102,13 +100,7 @@ function TransactionsScreen({
   const ledger = useLedger({ api, signedIn, settled, asked, q, topup: flags.topup });
   const { pages, group, days, status } = ledger;
 
-  const chips = [
-    { value: "ALL", label: t("chipAll") },
-    ...(flags.topup ? [{ value: "TOPUP", label: t("chipTopup") }] : []),
-    { value: "ENTRY", label: t("chipEntry") },
-    { value: "BID", label: t("chipBid") },
-    { value: "REFUND", label: t("chipRefund") },
-  ];
+  const chips = useLedgerChips(flags.topup);
 
   let body: ReactNode;
   if (status === "noResults") body = <NoResults />;

@@ -187,6 +187,24 @@ async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
     return;
   }
   await expect(page.getByRole("main").getByRole("listitem").first()).toBeVisible();
+  if (state === "all") {
+    // Money in green with its plus, money out in ink with its minus (AC 4; review S1): the colours the tokens give.
+    const tone = (value: string) =>
+      page.evaluate((value) => {
+        const probe = document.createElement("span");
+        probe.style.color = value;
+        document.body.append(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      }, value);
+    const rows = page.getByRole("main").getByRole("listitem");
+    await expect(rows.getByText(/^\+ETB /).first()).toHaveCSS(
+      "color",
+      await tone("var(--c-green-text)"),
+    );
+    await expect(rows.getByText(/^−ETB /).first()).toHaveCSS("color", await tone("var(--c-text)"));
+  }
   if (state === "open") {
     const fold = page.getByRole("button", { expanded: false }).filter({ hasText: "#1–2" }).first();
     await fold.click();

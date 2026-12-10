@@ -18,7 +18,7 @@ import { useT } from "@drop/i18n";
 import { States } from "@drop/ui";
 import { FilterChips } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { GenericError } from "../../../components/generic-error";
 import { useConfig } from "../../../config/use-config";
@@ -26,7 +26,14 @@ import type { Session } from "../../../lib/session";
 import { useSettledSession } from "../../../lib/use-settled-session";
 import { WRAP } from "../../../shell/desktop/skeleton-shapes";
 import { useDevicePrefs } from "../../../state/device-prefs";
-import { Days, EmptyLedger, NoResults, SearchBox, ShowMore } from "../../transactions/ledger-parts";
+import {
+  Days,
+  EmptyLedger,
+  NoResults,
+  SearchBox,
+  ShowMore,
+  useLedgerChips,
+} from "../../transactions/ledger-parts";
 import { groupOf, useLedger, viewHref } from "../../transactions/use-ledger";
 import { useBalanceText } from "../balance-text";
 import { useDemoLow } from "../use-demo-low";
@@ -55,7 +62,7 @@ export function DesktopWallet({
   else if (wallet.isError && !wallet.data) {
     const retry = () => void wallet.refetch();
     content = (
-      <div className={styles.state}>
+      <div className={styles.pageState}>
         {toProblem(wallet.error).code === "NETWORK" ? (
           <States state="offline" onRetry={retry} retryBusy={wallet.isFetching} />
         ) : (
@@ -122,11 +129,13 @@ function BalanceCard({
   );
 }
 
-/** The chip and the search from the URL of the route the page is on (`/me/wallet/` or `/me/transactions/`). */
-function useView(): { base: string; asked: LedgerGroup | null; q: string } {
+/**
+ * The chip and the search from the URL; `base` is the route the page is on, a fixed path (never the browser's, which a
+ * host's rewrite could make another site's: F105 review SEC1), as the phone page's.
+ */
+function useView(transactions: boolean): { base: string; asked: LedgerGroup | null; q: string } {
   const params = useSearchParams();
-  const pathname = usePathname();
-  const base = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  const base = transactions ? "/me/transactions/" : "/me/wallet/";
   return { base, asked: groupOf(params.get("group")), q: (params.get("q") ?? "").trim() };
 }
 
@@ -144,17 +153,11 @@ function Panel({
   const router = useRouter();
   const { flags } = useConfig(api);
   const { settled, signedIn } = useSettledSession(session);
-  const { base, asked, q } = useView();
+  const { base, asked, q } = useView(focusSearch);
   const ledger = useLedger({ api, signedIn, settled, asked, q, topup: flags.topup });
   const { pages, group, days, status } = ledger;
 
-  const chips = [
-    { value: "ALL", label: t("chipAll") },
-    ...(flags.topup ? [{ value: "TOPUP", label: t("chipTopup") }] : []),
-    { value: "ENTRY", label: t("chipEntry") },
-    { value: "BID", label: t("chipBid") },
-    { value: "REFUND", label: t("chipRefund") },
-  ];
+  const chips = useLedgerChips(flags.topup);
 
   let body: ReactNode;
   if (status === "noResults") body = <NoResults layout="desk" />;

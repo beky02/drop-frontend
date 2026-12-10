@@ -138,8 +138,12 @@ describe("Wallet on desktop (F105)", () => {
       "Refunds",
     ]);
     // Day groups (Today first) with full names on the rows.
-    expect(within(panel()).getAllByRole("heading", { level: 2 })[1]).toHaveTextContent("Today");
-    expect(within(panel()).getAllByText("Entry fee · Galaxy A17").length).toBeGreaterThan(0);
+    const headings = within(panel()).getAllByRole("heading", { level: 2 });
+    expect(headings.slice(0, 2).map((heading) => heading.textContent)).toEqual([
+      "Transactions",
+      "Today",
+    ]);
+    expect(within(panel()).getAllByText("Entry fee · Galaxy A17")).toHaveLength(2);
     expect(panel()).toHaveTextContent("Cancelled drops are refunded here, every birr.");
     // No phone page beside it: no History pill, no Recent, no Back.
     expect(screen.queryByRole("link", { name: /History/ })).toBeNull();
@@ -182,10 +186,22 @@ describe("Wallet on desktop (F105)", () => {
   });
 
   it("a chip stays on the route's own URL (replaced): /me/wallet/?group=BID; the read carries it", async () => {
+    nav.params = new URLSearchParams("group=BID");
+    await openWallet();
+    await rowsLanded();
+    expect(screen.getByRole("button", { name: "Bids" })).toHaveAttribute("aria-pressed", "true");
+    expect(ledgerReads().at(-1)!.query).toEqual({ group: "BID" });
+    fireEvent.click(screen.getByRole("button", { name: "Entry fees" }));
+    expect(nav.replace).toHaveBeenCalledWith("/me/wallet/?group=ENTRY", { scroll: false });
+  });
+
+  it("the chip and the search build on the route's fixed path, never the browser's (review SEC1)", async () => {
+    // A host's rewrite could serve the page at a path that reads as another site's.
+    nav.pathname = "//evil.example/";
     await openWallet();
     await rowsLanded();
     fireEvent.click(screen.getByRole("button", { name: "Bids" }));
-    expect(nav.replace).toHaveBeenCalledWith("/me/wallet/?group=BID", { scroll: false });
+    expect(nav.replace).toHaveBeenLastCalledWith("/me/wallet/?group=BID", { scroll: false });
   });
 
   it("with ?group= on /me/transactions the chip is on, the read carries it, a new chip keeps the route", async () => {
@@ -251,10 +267,17 @@ describe("Wallet on desktop (F105)", () => {
 
   it("the demo-low line (Me's rule) in the card when the balance can't cover the cheapest open drop", async () => {
     mock.db.wallet.balanceSantim = 500;
-    await openWallet();
+    const low = await openWallet();
     expect(
       await screen.findByText("Your demo balance is used up. Ask the DROP team for more."),
     ).toBeInTheDocument();
+    low.view.unmount();
+    // With top-ups on, the same balance gets no such line (a top-up is the way out: review M2).
+    mock.db.config.flags.topup = true;
+    await openWallet();
+    expect(await screen.findByText("ETB 5")).toBeInTheDocument();
+    await rowsLanded();
+    expect(screen.queryByText(/demo balance is used up/)).toBeNull();
   });
 
   it("loading: the title and the skeleton's shapes in place; the page once the wallet lands", async () => {
@@ -311,8 +334,10 @@ describe("Wallet on desktop (F105)", () => {
 
   it("signed out: no balance the server didn't send, and no wallet read", async () => {
     // SessionGate keeps a signed-in route blank meanwhile (it sends the user to A1); nothing of the wallet is drawn.
-    await openWallet({ insideTelebirr: false });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    const app = await openWallet({ insideTelebirr: false });
+    // Settled with no one signed in: the render that decides the page's reads has run (no timed wait: review Q5).
+    await waitFor(() => expect(app.session.getSnapshot().status).toBe("anonymous"));
+    await act(async () => {});
     expect(screen.queryByText(/ETB/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Hide balance" })).toBeNull();
     expect(mock.log.some((entry) => entry.op === "GET /wallet")).toBe(false);

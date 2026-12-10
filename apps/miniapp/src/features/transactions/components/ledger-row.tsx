@@ -106,7 +106,7 @@ export function useSignedEtb() {
 }
 
 /** A marker the sub-line's message carries in place of the reference, so the reference can be drawn unbroken. */
-const REF = "";
+const REF = "\uE000";
 
 /** "11:06 PM · DRP-0M5R0-B01…B04": the message's order, with the reference in one unbreakable piece. */
 function SubLine({ time, reference }: { time: string; reference: string }) {
@@ -137,7 +137,9 @@ function Line({
     <>
       <Tile icon={icon} />
       <span className={styles.words}>
-        <span className={styles.title}>{title}</span>
+        <span data-row-title="" className={styles.title}>
+          {title}
+        </span>
         <span className={styles.sub}>{sub}</span>
       </span>
       <span className={santim > 0 ? `${styles.amount} ${styles.credit}` : styles.amount}>

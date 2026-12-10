@@ -19,7 +19,7 @@ export const WALLET_BOX = {
 } as const;
 
 /** The dark balance card's place. */
-export function BalanceShape() {
+function BalanceShape() {
   return <span aria-hidden="true" className={`${WELL} ${styles.balanceShape}`} />;
 }
 

@@ -29,7 +29,8 @@ read: `/wallet`, `/wallet/ledger` (`group`, `q`), `/config`, and the drop lists 
 - **D5 the "e.g. a phone drop: the entry + 7 bids" line isn't built**: its figures are worked out from an example drop
   (F04g's money copy, owner approval then); hidden in phase 1 either way.
 - **D6 + Top up** (the phone strip's ink button) is built behind `flags.topup` and opens `/me/wallet/` (the board).
-- **D7 desktop aside 440 px** (the board's code and render) over the handover's "~364 px"; the panel takes the rest.
+- **D7 desktop aside 440 px from 1280 px** (the board's code and render), **364 px below** (the handover's figure, so the
+  panel keeps its room at 1024–1279); the panel takes the rest (review S3).
 - **D8 one desktop page on both routes.** Chips and search live in the URL of the route it's on (`usePathname`, replaced,
   never pushed, no scroll). `/me/transactions` focuses the search box once on desktop; the phone never autofocuses.
 - **D9 titles:** the phone truncates the title and the sub line with "…" (the board); desktop wraps (full names).

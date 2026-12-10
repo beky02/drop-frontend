@@ -18,7 +18,19 @@ import styles from "./ledger-parts.module.css";
 import { viewHref, type useLedger } from "./use-ledger";
 
 /** The search waits this long after the last key before it reaches the URL and the request. */
-export const SEARCH_DEBOUNCE_MS = 400;
+const SEARCH_DEBOUNCE_MS = 400;
+
+/** The chips, phone and desktop alike: Top-ups only with `flags.topup` (phase 1 has none: `useLedger` reads it as All). */
+export function useLedgerChips(topup: boolean) {
+  const t = useT("transactions");
+  return [
+    { value: "ALL", label: t("chipAll") },
+    ...(topup ? [{ value: "TOPUP", label: t("chipTopup") }] : []),
+    { value: "ENTRY", label: t("chipEntry") },
+    { value: "BID", label: t("chipBid") },
+    { value: "REFUND", label: t("chipRefund") },
+  ];
+}
 
 /**
  * The search field as typed; the URL (and the request) follow it 400 ms after the last key, trimmed, on `base` (the
@@ -39,6 +51,16 @@ export function SearchBox({
   const t = useT("transactions");
   const router = useRouter();
   const [typed, setTyped] = useState(q);
+  // The page keeps this field across a change of the query alone (Next keys a page without its search params): a new
+  // `q` from outside (a link to the same route, such as the top bar's balance; Back) replaces what was typed, or the
+  // debounce below would send the old text back. The field's own text arriving (`sent`) leaves it alone, keys typed
+  // since included (F105 review Q1).
+  const [seen, setSeen] = useState(q);
+  const [sent, setSent] = useState<string | null>(null);
+  if (q !== seen) {
+    setSeen(q);
+    if (q !== sent && q !== typed.trim()) setTyped(q);
+  }
   const box = useRef<HTMLDivElement>(null);
   // Once, when the page opens: a later render never takes the focus back.
   const focusOnOpen = useRef(autoFocus);
@@ -48,10 +70,10 @@ export function SearchBox({
   useEffect(() => {
     const trimmed = typed.trim();
     if (trimmed === q) return;
-    const timer = setTimeout(
-      () => router.replace(viewHref(base, group, trimmed), { scroll: false }),
-      SEARCH_DEBOUNCE_MS,
-    );
+    const timer = setTimeout(() => {
+      setSent(trimmed);
+      router.replace(viewHref(base, group, trimmed), { scroll: false });
+    }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [typed, q, group, base, router]);
   return (
@@ -99,7 +121,7 @@ function DayHeading({ dayKey }: { dayKey: string }) {
  * A day's heading from its Addis key: Today and Yesterday by the shared ticker's now, else "Mon, 23 Nov" in en and the
  * weekday with the Ethiopian month and day in am (the board's "ሰኞ፣ ኅዳር 28").
  */
-export function useDayHeading() {
+function useDayHeading() {
   const t = useT("transactions");
   const common = useT("common");
   const formatDate = useFormatDate();
