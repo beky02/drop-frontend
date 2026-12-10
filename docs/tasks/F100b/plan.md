@@ -28,11 +28,14 @@ the new members. Old servers (staging at 0.13.44) may omit them: nothing breaks,
   sends none; a sum would be a client total, F100's rule).
 - **D5 The chip in the URL is always shown** (the changelog: filters may lag 10 s), without a count when `filters`
   doesn't list it, at the end of the row (built: the list is the server's order, most first; the URL's chip that it
-  lacks is appended, so the other chips never move under the pointer). `filters` null or absent
-  hides the row (spec 3), unless the URL names a chip: then All and that chip show, so the filter in force stays visible
-  and undoable. A row that would hold All alone is hidden.
+  lacks is appended, so the other chips never move under the pointer). `filters` null hides the row (spec 3; the
+  contract's text says "show the All chip only", but All alone is no choice), unless the URL names a chip: then All and
+  that chip show, so the filter in force stays visible and undoable. `filters` absent (a server before 0.13.46, which
+  ignores `category` too) hides the row whatever the URL, so no chip claims a filter the cards don't have (review S2).
+  A row that would hold All alone is hidden.
 - **D6 Unknown categories** (a later patch's value) are left out of the chips: the URL can't name them and two "Other"
-  chips would read the same. Their winners stay under All.
+  chips would read the same. Their winners stay under All. The contract suggests OTHER's label for them; until a sync
+  adds a value this never happens (`PRODUCT_CATEGORIES` is exhaustive, so the sync's typecheck names it; review C2).
 - **D7 Labels** are app copy (spec 3): the board's en and am for All, Phones, TVs, Home (APPLIANCE) and Kits; new en +
   am for the rare ones (AIRTIME, OTHER, GAMING, BARBER, CAFE, JUICE, TAILORING), am to the native review (an ask).
 - **D8 The stats total uses `formatEtb()`** (spec 2): "ETB 4,100,000", not the board's compact "ETB 4.1M" (a deviation
@@ -52,8 +55,8 @@ the new members. Old servers (staging at 0.13.44) may omit them: nothing breaks,
 
 ## Design
 - **API (`packages/api/src/queries/winners.ts`):** `WinnersChip = ProductCategory | "kit"`; `winnersPagesQuery(api, q,
-  chip?)` sends `category=` or `kind=kit` on every page (first and later), key `["winnersPages", q, chip ?? "all",
-  false]`; the cursor is the chip's own query's page param, so it is never sent with another chip. `chipOf(filter)`
+  chip?)` sends `category=` or `kind=kit` on every page (first and later), key `["winnersPages", q, false,
+  chip ?? "all"]` (the chip after the spectator mark `isUserScopedKey` reads at index 2); the cursor is the chip's own query's page param, so it is never sent with another chip. `chipOf(filter)`
   maps a `filters` entry to its chip (null for an entry with neither member).
 - **Mocks:** `GET /winners` validates `category` / `kind` (both → 422 `loc: kind`; unknown → 422), narrows (a kit
   under `kit` only), answers `stats` (AWARDED + FULFILLED, null below 10, total without null prices, mean spend half up)
@@ -87,12 +90,16 @@ the new members. Old servers (staging at 0.13.44) may omit them: nothing breaks,
 - `packages/api/src/queries/winners.ts` (+ test): the chip parameter and key; `chipOf`.
 - `packages/api/src/index.ts`: not needed (`export *` from the winners queries).
 - `packages/api/src/mocks/areas/winners/handlers.ts` (+ test): filters, stats, the chip's cursor, 422s.
-- `packages/api/src/mocks/chain.ts`, `areas/bids/fixtures.ts`, `areas/bids/handlers.ts` (+ `store.test.ts`): bid clocks.
+- `packages/api/src/mocks/chain.ts`, `areas/bids/fixtures.ts`, `areas/bids/handlers.ts` (+ `store.test.ts`,
+  `mocks/fixtures.test.ts`): bid clocks; `areas/drops/fixtures.ts` exports `PHASES` for the fixtures' deadlines.
 - `packages/api/src/queries.test.ts`: checked, unchanged (the chip sits after the spectator mark).
 - `apps/miniapp/src/features/winners/desktop/chips.ts` (+ test): URL ↔ chip, the chip list.
 - `apps/miniapp/src/features/winners/desktop/desktop-winners.tsx`, `desktop.module.css` (+ test): stats, chips, chip pages.
-- `apps/miniapp/src/features/winners/winners-screen.tsx`: hands `api` to the desktop chunk (still observes All).
-- `apps/miniapp/src/features/winner/bid-clock.ts` (+ test); `winner-screen.tsx`, `winner.module.css`,
+- `apps/miniapp/src/features/winners/winners-screen.tsx` (+ `winners.test.tsx`: the cursor `all-20`): hands `api` to
+  the desktop chunk (still observes All).
+- `apps/miniapp/src/features/winners/desktop/winners-skeleton.tsx`, `skeleton.module.css`: the chip row in the first
+  paint (`ChipsSkeleton`); the header wraps the stats under the title when they don't fit.
+- `apps/miniapp/src/features/winner/bid-clock.ts` (+ test); `parts.tsx` (`BidClock`); `winner-screen.tsx`, `winner.module.css`,
   `desktop/desktop-winner.tsx`, `desktop/desktop.module.css`, `winner.test.tsx`: the Clock column.
 - `packages/i18n/src/messages/winners/{en,am}.json`, `winner/{en,am}.json`; `docs/v2/money-copy.md` §18.
 - `e2e/desktop-winners.spec.ts`, `e2e/winner-states.ts`, `e2e/winner.spec.ts`, `e2e/desktop-winner.spec.ts`.

@@ -28,13 +28,34 @@ vi.mock("./desktop-winners", async (importOriginal) => {
   return { ...real, DesktopWinners };
 });
 
-/** The URL's query (`?type=` for a chip, F100b) and the router's replace, which a chip tap calls. */
-const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/winners/",
-  useRouter: () => ({ push: vi.fn(), replace: nav.replace, prefetch: vi.fn() }),
-  useSearchParams: () => nav.params,
-}));
+/**
+ * The URL's query (`?type=` for a chip, F100b) and the router's replace, which a chip tap calls. `go` changes the query
+ * and re-renders its readers, as the router would (a test that switches chips makes `replace` call it).
+ */
+const nav = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const nav = {
+    params: new URLSearchParams(),
+    replace: vi.fn(),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    go: (url: string) => {
+      nav.params = new URLSearchParams(url.split("?")[1] ?? "");
+      listeners.forEach((listener) => listener());
+    },
+  };
+  return nav;
+});
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    usePathname: () => "/winners/",
+    useRouter: () => ({ push: vi.fn(), replace: nav.replace, prefetch: vi.fn() }),
+    useSearchParams: () => useSyncExternalStore(nav.subscribe, () => nav.params),
+  };
+});
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
     const attributes: Record<string, unknown> = { ...rest };
@@ -463,6 +484,48 @@ describe("Winners' stats and chips on desktop (F100b, contract 0.13.46)", () => 
       "Kits",
     ]);
     expect(chips.getByRole("button", { pressed: true })).toHaveTextContent("Kits");
+  });
+
+  it("from a chip with no winners to one not answered yet: the skeleton, never the page's empty state (review Q1)", async () => {
+    const gate = holdRequests();
+    nav.params = new URLSearchParams("type=kit");
+    nav.replace.mockImplementation((url: string) => act(() => nav.go(url)));
+    await open({ delay: gate.delay });
+    expect(await screen.findByText("No winners in this category yet")).toBeInTheDocument();
+    gate.hold("/winners");
+    fireEvent.click(within(chipGroup()!).getByRole("button", { name: "Phones · 1" }));
+    // Phones' read held: Kits' empty answer is the placeholder; no "No winners yet", no way out to Drops.
+    await waitFor(() => expect(document.querySelector("[data-cards-skeleton]")).not.toBeNull());
+    expect(within(chipGroup()!).getByRole("button", { pressed: true })).toHaveTextContent("Phones");
+    expect(screen.queryByText("No winners yet. The first one will show here.")).toBeNull();
+    expect(screen.queryByText("No winners in this category yet")).toBeNull();
+    expect(screen.queryByRole("link", { name: /See all drops/ })).toBeNull();
+    gate.unhold("/winners");
+    gate.release();
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    expect(cards()[0]).toHaveTextContent("Selam_42");
+  });
+
+  it("from All to a chip not answered yet: All's cards dimmed and busy, no Show more, then the chip's (review Q2)", async () => {
+    manyWinners(23);
+    const gate = holdRequests();
+    nav.replace.mockImplementation((url: string) => act(() => nav.go(url)));
+    await open({ delay: gate.delay });
+    await waitFor(() => expect(cards()).toHaveLength(20));
+    expect(screen.getByRole("button", { name: "Show more winners" })).toBeInTheDocument();
+    gate.hold("/winners");
+    fireEvent.click(within(chipGroup()!).getByRole("button", { name: "Phones · 1" }));
+    const grid = document.querySelector("[data-winners-grid]")!;
+    await waitFor(() => expect(grid).toHaveAttribute("aria-busy", "true"));
+    expect(grid.className).toMatch(/dim/);
+    expect(cards()).toHaveLength(20);
+    // The old chip's next page is no button to press while the new chip has no page.
+    expect(screen.queryByRole("button", { name: "Show more winners" })).toBeNull();
+    gate.unhold("/winners");
+    gate.release();
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    expect(document.querySelector("[data-winners-grid]")).toHaveAttribute("aria-busy", "false");
+    expect(cards()[0]).toHaveTextContent("Selam_42");
   });
 
   it("AC3: Show more within a chip sends that chip's own cursor with its filter, never another's", async () => {

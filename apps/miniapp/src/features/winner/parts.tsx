@@ -358,14 +358,14 @@ export function BidClock({
   redClassName,
 }: {
   bid: Schemas["PublicBid"];
-  className?: string;
-  redClassName?: string;
+  className: string | undefined;
+  redClassName: string | undefined;
 }) {
   const clock = bidClock(bid);
   return (
     <span
       data-clock={clock ? (clock.red ? "red" : "") : "none"}
-      className={clock?.red ? `${className} ${redClassName}` : className}
+      className={[className, clock?.red ? redClassName : undefined].filter(Boolean).join(" ")}
     >
       {clock ? noBreak(`${clock.left} → ${clock.after}`) : "—"}
     </span>

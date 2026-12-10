@@ -16,7 +16,7 @@ export const mockTagHash = (tag: string) => tag.padStart(64, "0");
  * time (null when not known: the first bid of a drop the engine didn't start, as the seed's), and `resetS`, the clock
  * right after it in whole seconds rounded up (the deadline it left minus its time). Times in ms.
  */
-export function bidClock({
+export function bidClockMembers({
   deadlineBeforeMs,
   acceptedMs,
   deadlineAfterMs,

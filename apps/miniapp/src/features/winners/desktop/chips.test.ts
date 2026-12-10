@@ -62,11 +62,15 @@ describe("chipRow", () => {
     expect(chipRow(filters, "TV")).toHaveLength(4);
   });
 
-  it("null or absent filters: no row; but a chip in the URL keeps All and itself, so the filter can be undone", () => {
+  it("null filters: no row; but a chip in the URL keeps All and itself, so the filter can be undone", () => {
     expect(chipRow(null, null)).toBeNull();
-    expect(chipRow(undefined, null)).toBeNull();
     expect(chipRow(null, "TV")).toEqual([{ chip: null }, { chip: "TV" }]);
-    expect(chipRow(undefined, "kit")).toEqual([{ chip: null }, { chip: "kit" }]);
+  });
+
+  it("absent filters (a server before 0.13.46, which ignores the chip too): no row, whatever the URL (review S2)", () => {
+    expect(chipRow(undefined, null)).toBeNull();
+    expect(chipRow(undefined, "kit")).toBeNull();
+    expect(chipRow(undefined, "TV")).toBeNull();
   });
 
   it("no winners ([]): no row (All alone is no choice); an entry with neither member or an unknown category is left out", () => {

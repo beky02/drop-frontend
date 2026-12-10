@@ -408,6 +408,9 @@ for (const locale of LOCALES) {
 test.describe("Winners on desktop, behaviour at 1440 (F100 AC3, AC4)", () => {
   test.use({ ...desktopAt(WIDE), ...screenUse("en") });
   const copy = MESSAGES.en;
+  /** The chip's own answer is in (not the last chip's, dimmed, while it loads; review Q3, Q4). */
+  const answered = (page: Page) =>
+    expect(page.locator("[data-winners-grid]")).toHaveAttribute("aria-busy", "false");
 
   test("AC3: Show more winners loads the next page by its cursor, then disappears on the last", async ({
     page,
@@ -443,7 +446,12 @@ test.describe("Winners on desktop, behaviour at 1440 (F100 AC3, AC4)", () => {
     // TVs, then All again: the URL follows, no ?type= on All.
     await page.getByRole("button", { name: "TVs · 3" }).click();
     await expect(page).toHaveURL(/\/winners\/\?type=tv$/);
-    await expect(page.locator("[data-winner-card]")).toHaveCount(3);
+    await answered(page);
+    await expect(page.locator("[data-winner-card]")).toContainText([
+      'LG 55" TV',
+      'LG 55" TV',
+      'LG 55" TV',
+    ]);
     await page.getByRole("button", { name: copy.winners.desk.chip.all }).click();
     await expect(page).toHaveURL(/\/winners\/$/);
     await expect(page.locator("[data-winner-card]")).toHaveCount(6);
@@ -478,16 +486,20 @@ test.describe("Winners on desktop, behaviour at 1440 (F100 AC3, AC4)", () => {
     const more = page.getByRole("button", { name: copy.winners.desk.more });
     // Phones: 20, then Show more by Phones' own cursor, 25, no more.
     await page.locator('[data-chip="PHONE"]').click();
+    await answered(page);
     await expect(page.locator("[data-winner-card]")).toHaveCount(20);
+    await expect(page.locator("[data-winner-card]").filter({ hasText: "LG" })).toHaveCount(0);
     await more.click();
     await expect(page.locator("[data-winner-card]")).toHaveCount(25);
     await expect(more).toHaveCount(0);
     // TVs: its three, one page.
     await page.locator('[data-chip="TV"]').click();
+    await answered(page);
     await expect(page.locator("[data-winner-card]")).toHaveCount(3);
     await expect(more).toHaveCount(0);
     // All again: its first page kept, Show more by All's cursor, 28.
     await page.locator('[data-chip="all"]').click();
+    await answered(page);
     await expect(page.locator("[data-winner-card]")).toHaveCount(20);
     await more.click();
     await expect(page.locator("[data-winner-card]")).toHaveCount(28);

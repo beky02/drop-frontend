@@ -111,13 +111,15 @@ export function winnersStats(db: MockDb): WinnersPage["stats"] {
     .map(({ row }) => row);
   if (counted.length < STATS_FROM) return null;
   const spent = counted.reduce((total, row) => total + row.winnerSpentSantim, 0);
+  // Integer maths, half up: the quotient, plus one when the remainder is at least half (review M3).
+  const left = spent % counted.length;
   return {
     prizesWon: counted.length,
     totalPrizeValueSantim: counted.reduce(
       (total, row) => total + (row.referencePriceSantim ?? 0),
       0,
     ),
-    averageSpentSantim: Math.floor(spent / counted.length + 0.5),
+    averageSpentSantim: (spent - left) / counted.length + (2 * left >= counted.length ? 1 : 0),
   };
 }
 

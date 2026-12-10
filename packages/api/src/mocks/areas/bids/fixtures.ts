@@ -1,7 +1,7 @@
 // The sample bid logs (the live drop's last 12 bids, the ended drops' whole logs) and who leads each drop.
 import { resetSeconds } from "@drop/core-ts";
 import type { components } from "../../../schema";
-import { bidClock, publicBid } from "../../chain";
+import { bidClockMembers, publicBid } from "../../chain";
 import { PHASES } from "../drops/fixtures";
 import { DAY, FIXTURE_IDS, LIVE_FEED, MIN, SEC, type Sample } from "../sample";
 
@@ -87,7 +87,7 @@ export function createFixtures({ at, bidTime }: Sample) {
           handle,
           phoneMask: masks[handle] ?? null,
           acceptedAt: at(timeOf(i)),
-          ...bidClock({
+          ...bidClockMembers({
             deadlineBeforeMs: i === 0 ? null : deadlineAfter(i - 1),
             acceptedMs: timeOf(i),
             deadlineAfterMs: deadlineAfter(i),
@@ -131,7 +131,7 @@ export function createFixtures({ at, bidTime }: Sample) {
           handle,
           phoneMask: masks[handle] ?? null,
           acceptedAt: at(bidTime(i)),
-          ...bidClock({
+          ...bidClockMembers({
             deadlineBeforeMs: bidTime(i - 1) + MIN,
             acceptedMs: bidTime(i),
             deadlineAfterMs: bidTime(i) + MIN,

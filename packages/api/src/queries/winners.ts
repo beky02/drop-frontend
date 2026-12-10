@@ -27,12 +27,13 @@ export const PRODUCT_CATEGORIES = [
   "JUICE",
   "TAILORING",
 ] as const satisfies readonly components["schemas"]["ProductCategory"][];
-// Every contract value is listed (a new one after a sync fails the typecheck here).
-const everyCategory: Record<
-  Exclude<components["schemas"]["ProductCategory"], (typeof PRODUCT_CATEGORIES)[number]>,
-  never
-> = {};
-void everyCategory;
+// Every contract value is listed (a new one after a sync fails the typecheck here); types only, nothing shipped.
+type Unlisted = Exclude<
+  components["schemas"]["ProductCategory"],
+  (typeof PRODUCT_CATEGORIES)[number]
+>;
+export type EveryCategoryListed = [Unlisted] extends [never] ? true : never;
+true satisfies EveryCategoryListed;
 
 /** A page of `GET /winners` (its 200). */
 export type WinnersPage = paths["/winners"]["get"]["responses"][200]["content"]["application/json"];

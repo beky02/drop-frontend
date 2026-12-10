@@ -153,9 +153,11 @@ describe("the Winner page on the phone (F103)", () => {
       "408",
       "407",
     ]);
-    // The fee, then the bid's clock under it (F100b).
-    expect(text(phoneRows()[0])).toMatch(/ETB 150:20 → 0:30$/);
-    expect(text(phoneRows()[1])).toMatch(/ETB 20:20 → 0:30$/);
+    // The fee, then the bid's clock under it, each its own text (F100b; review M2).
+    const feeOf = (row: Element) => text([...row.querySelectorAll("b")].at(-1));
+    const clockIn = (row: Element) => text(row.querySelector("[data-clock]"));
+    expect(phoneRows().slice(0, 2).map(feeOf)).toEqual(["ETB 15", "ETB 2"]);
+    expect(phoneRows().slice(0, 2).map(clockIn)).toEqual(["0:20 → 0:30", "0:20 → 0:30"]);
     expect(firstOfLog()).toHaveAttribute("data-end-row");
     expect(phoneRows()[0]).toHaveAttribute("data-winner-row");
     fireEvent.click(screen.getByRole("button", { name: "Show all 412 bids" }));
@@ -186,6 +188,7 @@ describe("the Winner page on the phone (F103)", () => {
   });
 
   it("F100b: an older server (no clock members on its rows): the rows as before, no clock line", async () => {
+    bidNumberOf(LOST, 412, 6); // Abel_77's 6th bid: ETB 15
     for (const bid of mock.db.bids[LOST]!) {
       Reflect.deleteProperty(bid, "clockLeftMs");
       Reflect.deleteProperty(bid, "resetS");
@@ -193,7 +196,7 @@ describe("the Winner page on the phone (F103)", () => {
     await open(codeOf(LOST));
     await waitFor(() => expect(phoneRows()).toHaveLength(6));
     expect(document.querySelector("[data-clock]")).toBeNull();
-    expect(text(phoneRows()[0])).toMatch(/ETB \d+$/);
+    expect(text([...phoneRows()[0]!.querySelectorAll("b")].at(-1))).toBe("ETB 15");
   });
 
   it("AC4: Getting the prize is Won ✓ and On its way, no dates and no We called; delivered: ✓ and the chip", async () => {
@@ -401,7 +404,13 @@ describe("the Winner page on desktop (F103)", () => {
       "0:00 · no new bid in 10 seconds · Abel_77 wins",
     );
     const first = table.querySelector('tr[data-seq="412"]')!;
-    expect(text(first)).toMatch(/^412\d{1,2}:\d{2}:\d{2}\.\d{3} [AP]MAAbel_77ETB 150:20 → 0:30$/);
+    expect([...first.querySelectorAll("td")].map(text)).toEqual([
+      "412",
+      expect.stringMatching(/^\d{1,2}:\d{2}:\d{2}\.\d{3} [AP]M$/),
+      "AAbel_77",
+      "ETB 15",
+      "0:20 → 0:30",
+    ]);
     expect(document.querySelector("[data-desktop-winner]")).not.toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Winner");
   });

@@ -443,6 +443,30 @@
   color: var(--c-red-text);
   font-weight: 700;
 }
+/*
+ * Under 1280 px the log card is ~540 px wide and the Clock column (F100b) left the player ~40 px, breaking nicknames
+ * mid-word: tighter columns and 10 px cell sides, measured at 1024 (# 28, Amharic time 136, fee 49, clock 85 px), give
+ * the player ~130 px. From 1280 the board's widths.
+ */
+@media (width < 80rem) {
+  .colSeq {
+    width: 48px;
+  }
+  .colTime {
+    width: 160px;
+  }
+  .colBid {
+    width: 72px;
+  }
+  .colClock {
+    width: 108px;
+  }
+  .table th,
+  .table td,
+  .endRow td {
+    padding-inline: 10px;
+  }
+}
 .rowSkeleton td {
   height: 48px;
   background: var(--c-paper);

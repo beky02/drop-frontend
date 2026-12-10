@@ -39,15 +39,16 @@ export type ChipCell = { chip: WinnersChip | null; count?: number };
 /**
  * The row: All first (no count: the server sends none, and a sum would be ours), then the server's entries in its order
  * (most first) with their counts, leaving out an entry with neither member or an unknown category; the URL's chip at
- * the end when `filters` doesn't list it yet (the changelog: up to 10 s behind). Null, no row, when `filters` is null
- * or absent (a later page, a count that didn't finish, a server before 0.13.46) unless the URL names a chip, or when
- * the row would hold All alone.
+ * the end when `filters` doesn't list it yet (the changelog: up to 10 s behind). Null, no row: when `filters` is absent
+ * (a server before 0.13.46, which ignores the chip too, so a chip shown would lie; review S2); when it is null (a count
+ * that didn't finish) unless the URL names a chip, kept so the filter in force can be undone (plan D5); or when the
+ * row would hold All alone.
  */
 export function chipRow(
   filters: readonly WinnersFilter[] | null | undefined,
   chosen: WinnersChip | null,
 ): ChipCell[] | null {
-  if (filters == null && chosen === null) return null;
+  if (filters === undefined || (filters === null && chosen === null)) return null;
   const listed = (filters ?? []).flatMap((filter): ChipCell[] => {
     const chip = chipOf(filter);
     return chip !== null && known(chip) ? [{ chip, count: filter.count }] : [];

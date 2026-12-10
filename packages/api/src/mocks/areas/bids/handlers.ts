@@ -1,6 +1,6 @@
 import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
-import { bidClock, publicBid } from "../../chain";
+import { bidClockMembers, publicBid } from "../../chain";
 import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
 import { unknownDrop, type HandlerKit } from "../kit";
 import { receiptIdOf } from "../join/store";
@@ -60,7 +60,7 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
             bidNumber,
             phoneMask: state.me.preferences.showMaskedPhone ? state.me.phoneMasked : null,
             acceptedAt,
-            ...bidClock({
+            ...bidClockMembers({
               deadlineBeforeMs: deadlineBefore,
               acceptedMs: now().getTime(),
               deadlineAfterMs: Date.parse(deadlineAt),

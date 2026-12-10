@@ -236,6 +236,13 @@ describe("GET /winners (mock)", () => {
       expect((await unwrap(first())).stats).toBeNull(); // 9 counted
     });
 
+    it("stats: the mean on an exact half rounds up (1580.5 → 1581, not half-even's 1580; review M1)", async () => {
+      addWinners(7, { status: "FULFILLED", price: 100_000, spent: 1001 });
+      addWinners(1, { from: 7, spent: 998 });
+      // 10 counted: 6300 + 1500 + 7 × 1001 + 998 = 15805.
+      expect((await unwrap(first())).stats?.averageSpentSantim).toBe(1581);
+    });
+
     it("filters: most first, ties in ProductCategory's order then kits; a kit counts under kit only, whatever its category", async () => {
       addWinners(1, { kit: true });
       const page = await unwrap(first());

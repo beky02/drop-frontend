@@ -144,7 +144,8 @@ function Chips({
             type="button"
             aria-pressed={chosen}
             data-chip={cell.chip ?? "all"}
-            onClick={() => onChoose(cell.chip)}
+            // The chosen chip again: nothing to change (no same-URL navigation; review Q5).
+            onClick={chosen ? undefined : () => onChoose(cell.chip)}
             className={`${styles.chipButton} focus-ring`}
           >
             {/* One text, so the name reads as shown ("Phones · 58"). */}
@@ -176,7 +177,9 @@ function Body({ list, chip }: { list: List; chip: WinnersChip | null }) {
   }
   if (list.data === undefined) return <CardsSkeleton />;
   const winners = list.data.pages.flatMap((page) => page.items);
-  if (winners.length === 0 && chip !== null && !list.isPlaceholderData) {
+  // The last chip had none and the next one's answer isn't in: the skeleton, never an empty state (review Q1).
+  if (winners.length === 0 && list.isPlaceholderData) return <CardsSkeleton />;
+  if (winners.length === 0 && chip !== null) {
     // A chip with no winners (a link's, or one the counts haven't caught up with): its line; All is in the row.
     return (
       <div data-empty-chip="" className={styles.empty}>
