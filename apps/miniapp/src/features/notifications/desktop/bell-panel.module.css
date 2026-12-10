@@ -35,8 +35,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px 10px 20px;
-  min-height: 64px;
+  /* The board's 56 px header: Mark all as read's 48 px target, its text 20 px from the edge (8 px its own). */
+  padding: 4px 12px 4px 20px;
+  min-height: 56px;
   box-shadow: inset 0 -1px 0 var(--c-line-soft);
 }
 .title {

@@ -4,7 +4,7 @@
 // known wait. A journey fails when an endpoint is called more often than its budget, or the total is over. The counts
 // before F57 (main) and after are in docs/tasks/F57/report.md. The browser mock logs every request (`__dropMocks.log`,
 // one row each, by operation); the socket is the fake live server.
-import type { Page } from "@playwright/test";
+import { devices, type Page } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { liveStory } from "../packages/live/src/testing/index";
 import { bridgeIs } from "./auth";
@@ -163,6 +163,10 @@ const BUDGETS: Record<string, { total: number; ops: Counts; due?: Due[] }> = {
       "POST /live/ticket": 1,
     },
   },
+  // F108 AC3: the desktop bell's panel reads the inbox when it opens (once), never `/me` (the count is the bar's); opened
+  // again within the inbox's 2 min, nothing.
+  "p-bell-panel-open": { total: 1, ops: { "GET /me/notifications": 1 } },
+  "p-bell-panel-reopen": { total: 0, ops: {} },
 };
 
 /** Where the log is now: a journey counts from here. */
@@ -811,5 +815,45 @@ test.describe("the call budget around the drop (F75b)", () => {
       PRIVATE_OPS.filter((op) => (counts[op] ?? 0) > 0),
       "a private read without an action or a return",
     ).toEqual([]);
+  });
+});
+
+test.describe("the desktop bell's panel (F108 AC3)", () => {
+  test.use({
+    userAgent: devices["Desktop Chrome"].userAgent,
+    viewport: { width: 1440, height: 900 },
+    screen: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+    isMobile: false,
+    hasTouch: false,
+  });
+
+  test("(p) no inbox read before the panel opens; one on opening; none on opening again within its lifetime", async ({
+    page,
+    request,
+  }, testInfo) => {
+    await asUser(page, testInfo);
+    await fakeLive(request, scopeFor(testInfo)).reset();
+    await page.goto("/");
+    const bell = page
+      .locator("header[data-desktop-bar]")
+      .getByRole("link", { name: new RegExp(`^${copy.notifications.title}`) });
+    await expect(bell).toBeVisible();
+    await settle(page);
+    // A cold signed-in Home on desktop: the bell's count from `/me`, no inbox read.
+    expect(await countsSince(page, 0)).not.toHaveProperty(["GET /me/notifications"]);
+    const panel = page.getByRole("dialog", { name: copy.notifications.title });
+    let from = await mark(page);
+    await bell.click();
+    await expect(panel.getByRole("listitem").first()).toBeVisible();
+    await settle(page);
+    withinBudget("p-bell-panel-open", await countsSince(page, from));
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    from = await mark(page);
+    await bell.click();
+    await expect(panel.getByRole("listitem").first()).toBeVisible();
+    await settle(page);
+    withinBudget("p-bell-panel-reopen", await countsSince(page, from));
   });
 });
