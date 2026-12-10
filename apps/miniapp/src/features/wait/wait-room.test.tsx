@@ -395,6 +395,31 @@ describe("C5 — the waiting room from the server's state", () => {
     expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
   });
 
+  it("before the first pong: a quiet Connecting… in the boxes' place, then the digits on the server's clock (F107b, Answered 5)", async () => {
+    world(-90_000); // the server's clock is 90 s behind this phone's
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    fake.refuse(60_000);
+    await open();
+    const boxes = () => document.querySelector("[data-start-boxes]");
+    expect(digits()).toBe("placeholder");
+    expect(boxes()).toHaveTextContent(/^Connecting…$/);
+    expect(boxes()).toHaveAttribute("role", "status");
+    expect(document.querySelector("[data-box]")).toBeNull(); // no empty boxes, no "––"
+    // The socket comes in: its first pong gives the server's clock.
+    await run(70_000);
+    expect(digits()).toBe(
+      formatCountdown(
+        remainingMs({
+          deadlineMs: story.startedAtMs,
+          clientNowMs: Date.now(),
+          serverOffsetMs: -90_000,
+        }),
+      ),
+    );
+    expect(boxes()).not.toHaveTextContent("Connecting…");
+    expect(boxes()).toHaveAttribute("role", "timer");
+  });
+
   it("the start has come and the server hasn't said started: 0:00, no leaving", async () => {
     world();
     serve(fake, TV, [story.scheduled(-2), youBefore()]);

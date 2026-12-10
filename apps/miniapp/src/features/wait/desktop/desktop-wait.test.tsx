@@ -299,6 +299,30 @@ describe("F107 — the waiting room on desktop", () => {
     expect(text(board()!.querySelector("[data-counts]"))).toMatch(/^12 players are in/);
   });
 
+  it("before the first pong: a quiet Connecting… in the clock's line, never the computer's own time (F107b, Answered 5)", async () => {
+    world(-90_000);
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    fake.refuse(60_000);
+    await open();
+    const box = () => board()!.querySelector("[data-clock]");
+    expect(clock()).toBe("placeholder");
+    expect(box()).toHaveTextContent(/^Connecting…$/);
+    expect(box()).toHaveAttribute("role", "status");
+    expect(text(box())).not.toMatch(/[–\d]/); // no "–:––", no digits from this computer's clock
+    // The socket comes in: the first pong's offset, the server's time to the start.
+    await run(70_000);
+    expect(clock()).toBe(
+      formatCountdown(
+        remainingMs({
+          deadlineMs: story.startedAtMs,
+          clientNowMs: Date.now(),
+          serverOffsetMs: -90_000,
+        }),
+      ),
+    );
+    expect(box()).toHaveAttribute("role", "timer");
+  });
+
   it("two days out: the days line above the clock, and in the timer's name", async () => {
     world(0, 2 * 86_400_000 + 5 * 3_600_000);
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);

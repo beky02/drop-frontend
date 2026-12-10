@@ -76,5 +76,11 @@
     "other": "ሌሎች ጨረታዎች",
     "invite": "ጓደኛ ይጋብዙ",
     "entryFreeL": "መግቢያ"
+  },
+  "desk": {
+    "toWaiting": "ወደ መጠባበቂያ ክፍሉ ይሂዱ",
+    "back": "ወደ ጨረታዎች ይመለሱ",
+    "paid": "{entry} ተከፍሏል",
+    "balance": "ሂሳብ {balance}"
   }
 }

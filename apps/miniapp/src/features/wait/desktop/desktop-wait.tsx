@@ -110,6 +110,8 @@ function SoundToggle() {
 /**
  * The big countdown: core-ts's time to the start on the server's offset (`useToStart`, the shared 250 ms ticker), "4:12"
  * under an hour, "h:mm:ss" from an hour, the days above from one day. Its own component, so the tick re-renders only it.
+ * Before the socket's first pong: a quiet "Connecting…" in the clock's line, never device time and never a giant "–:––"
+ * (F107b, Answered 5).
  */
 function BigClock({
   startAt,
@@ -125,25 +127,29 @@ function BigClock({
   const left = useToStart(startAt, serverOffsetMs);
   const clock = left?.clock ?? null;
   const [sec, min, hrs] = clock?.split(":").reverse() ?? [];
+  if (clock === null) {
+    return (
+      <div role="status" data-clock="placeholder" className={styles.clockBox}>
+        <span className={styles.connecting}>{wait("connecting")}</span>
+      </div>
+    );
+  }
   const parts: [`unit${"Days" | "Hrs" | "Min" | "Sec"}`, string | undefined][] = [
     ["unitDays", left && left.days > 0 ? String(left.days) : undefined],
     ["unitHrs", hrs],
     ["unitMin", min],
     ["unitSec", sec],
   ];
-  const label =
-    clock === null
-      ? undefined
-      : parts
-          .filter(([, value]) => value !== undefined)
-          .map(([unit, value]) => `${Number(value)} ${common(unit)}`)
-          .join(" ");
+  const label = parts
+    .filter(([, value]) => value !== undefined)
+    .map(([unit, value]) => `${Number(value)} ${common(unit)}`)
+    .join(" ");
   return (
     <div
       role="timer"
       aria-live="off"
       aria-label={label}
-      data-clock={clock ?? "placeholder"}
+      data-clock={clock}
       data-stale={stale ? "" : undefined}
       className={styles.clockBox}
     >
@@ -154,9 +160,9 @@ function BigClock({
       ) : null}
       <span
         aria-hidden="true"
-        className={`${styles.clock} ${clock !== null && clock.length > 5 ? styles.clockLong : ""} ${stale ? styles.stale : ""}`}
+        className={`${styles.clock} ${clock.length > 5 ? styles.clockLong : ""} ${stale ? styles.stale : ""}`}
       >
-        {clock ?? "–:––"}
+        {clock}
       </span>
     </div>
   );

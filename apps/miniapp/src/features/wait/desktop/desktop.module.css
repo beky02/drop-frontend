@@ -127,6 +127,13 @@
   color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
+/* Before the first pong (F107b): quiet, in the clock's own line height, so nothing jumps when the digits come. */
+.connecting {
+  font-size: 20px;
+  line-height: 100px;
+  font-weight: 700;
+  color: var(--c-text-3);
+}
 /* h:mm:ss: smaller, so the hours fit the stage at 1024. */
 .clockLong {
   font-size: 72px;

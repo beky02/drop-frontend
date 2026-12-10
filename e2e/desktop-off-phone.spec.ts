@@ -113,6 +113,8 @@ const DESKTOP_VISITS: readonly Visit[] = [
   { path: `/claim/?code=${WON}`, guest: false, mark: "data-desktop-claim" },
   { path: `/claim/called/?code=${WON}`, guest: false, mark: "data-desktop-claim" },
   { path: `/claim/status/?code=${WON}`, guest: false, mark: "data-desktop-claim" },
+  // F107b: You're in hands over to the drop page's pop-up at 1440 px (the drop page's desktop part); the phone page at 360.
+  { path: `/drop/joined/?code=${LGTV}`, guest: false, mark: "data-desktop-detail" },
 ];
 
 /** The live room's socket in `scope`: every `sub` of the drop gets a leading user's room (no demo panel). */

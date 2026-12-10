@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 /**
  * A double tap's window (F66a, QA2; the PM, 3 Dec 2026: at most ~400 ms): a second touch this soon after "Pay & join" is
  * the same tap, wherever it lands. You're in's way on stays disabled for what is left of it, so a double tap never skips
@@ -23,4 +25,19 @@ export function doubleTapLeft(): number {
 /** Tests only: no Pay tap behind the next screen. */
 export function forgetPayTap(): void {
   payTappedAt = null;
+}
+
+/**
+ * Whether You're in's way on waits out a double tap's window after Pay (F66a, QA2): its second touch lands where Pay
+ * was, so for what is left of that window (at most `DOUBLE_TAP_MS`) the button shows disabled, never a silent dead tap.
+ * The phone page and the desktop pop-up's done step (F107b) both hold it.
+ */
+export function useDoubleTapHeld(): boolean {
+  const [held, setHeld] = useState(() => doubleTapLeft() > 0);
+  useEffect(() => {
+    if (!held) return;
+    const id = window.setTimeout(() => setHeld(false), doubleTapLeft());
+    return () => window.clearTimeout(id);
+  }, [held]);
+  return held;
 }

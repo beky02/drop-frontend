@@ -209,6 +209,23 @@ for (const locale of LOCALES) {
       await checkScreen(page, testInfo, { name: "desk-wait-offline-1440", locale, screen: WIDE });
     });
 
+    test(`desk-wait-connecting-1440-${locale}`, async ({ page, request }, testInfo) => {
+      // No socket yet (its ticket never answers), so no pong: a quiet Connecting… in the clock's line, never the
+      // computer's own time and never a giant "–:––" (F107b, Answered 5).
+      await openWait(page, request, testInfo, locale, { stall: "/live/ticket" });
+      await expect(board(page)).toBeVisible();
+      const clock = board(page).locator("[data-clock]");
+      await expect(clock).toHaveAttribute("data-clock", "placeholder");
+      await expect(clock).toHaveText(copy.wait.connecting);
+      await expect(clock).toHaveAttribute("role", "status");
+      await page.mouse.move(2, 2);
+      await checkScreen(page, testInfo, {
+        name: "desk-wait-connecting-1440",
+        locale,
+        screen: WIDE,
+      });
+    });
+
     test(`desk-wait-loading-1440-${locale}`, async ({ page, request }, testInfo) => {
       // The drop's own read never answers: the desktop skeleton, never the phone's.
       await openWait(page, request, testInfo, locale, {

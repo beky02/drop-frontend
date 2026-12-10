@@ -6,17 +6,14 @@
 // so the cache may still hold the reads from before the 201. The sub promises an SMS only when the player's drop
 // alerts are on (`Preferences.smsReminders`, the owner, 27 Nov 2026; O21: no reminder chips). The countdown runs on
 // the server's clock (core-ts and the pong offset, rule 4). A player the server doesn't list as joined goes back to
-// Detail; a drop that started goes to the room (plan D3).
+// Detail; a drop that started goes to the room (plan D3). The money rules live in joined-facts.ts, shared with the
+// desktop pop-up's done step: from 1024 px this page hands over to the drop page with it (F107b, Answered 4).
 import {
-  DROP_ME_STALE_MS,
   DROP_STALE_MS,
-  WALLET_STALE_MS,
-  dropMeQuery,
   dropQuery,
   meQuery,
   queryKeys,
   toProblem,
-  walletQuery,
   type ApiClient,
   type Schemas,
 } from "@drop/api";
@@ -34,27 +31,28 @@ import {
   safePhoto,
   type KitLinkProps,
 } from "@drop/ui/kit";
-import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
-import { readOnMountPastLifetime, useStaleUntilReadHere } from "../../lib/use-read-here";
+import { readOnMountPastLifetime } from "../../lib/use-read-here";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { shareLinkFor } from "../share/share-link";
 import { ShareSheet } from "../share/share-sheet";
 import { remindsBeforeStart } from "./sms-reminder";
 import { isFreeEntry } from "./entry-label";
-import { doubleTapLeft } from "./pay-tap";
+import { useDoubleTapHeld } from "./pay-tap";
 import { DropLookupError } from "../../components/drop-lookup-error";
-import type { Acting } from "../../lib/acting-as";
-import { joinMutationKey, type JoinAnswer, type JoinVariables } from "./use-join";
 import { isEndedStatus } from "../drops/ended-statuses";
+import { DetailSkeleton } from "../drop/desktop/detail-skeleton";
+import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
+import { useJoinedFacts } from "./joined-facts";
 
 export interface JoinedDeps {
   api?: ApiClient;
@@ -73,20 +71,6 @@ function HandOverLink(props: KitLinkProps) {
   return <Link replace {...props} />;
 }
 
-/**
- * Whether You're in's way on waits out a double tap's window after Pay (F66a, QA2): its second touch lands where Pay
- * was, so for what is left of that window (at most `DOUBLE_TAP_MS`) the button shows disabled, never a silent dead tap.
- */
-function useDoubleTapHeld(): boolean {
-  const [held, setHeld] = useState(() => doubleTapLeft() > 0);
-  useEffect(() => {
-    if (!held) return;
-    const id = window.setTimeout(() => setHeld(false), doubleTapLeft());
-    return () => window.clearTimeout(id);
-  }, [held]);
-  return held;
-}
-
 /** The route: the drop from the URL (`?code=`; an old `?id=` link is sent on to it, F41), read inside `<Suspense>` (static export). */
 export function JoinedRoute(deps: JoinedDeps) {
   return (
@@ -98,11 +82,20 @@ export function JoinedRoute(deps: JoinedDeps) {
 
 function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
   const drop = useDropId(api);
+  // From 1024 px You're in is the drop page's pop-up (F107b, Answered 4): this page hands over to it and never draws its
+  // phone markup there. Before the width is known (the exported HTML, the hydration render): the loading view.
+  const desktop = useDesktopLayout();
+  const widthUnknown = useDesktopLoading() && !desktop;
   switch (drop.kind) {
-    case "id":
+    case "id": {
+      // No code to link with (F41: no `?id=` links): this page stays, in the phone column centred at 480 px.
+      const handOver = desktop ? dropHref("/drop", { code: drop.code }, { sheet: "joined" }) : null;
+      if (handOver !== null) return <ToDropPage target={handOver} />;
+      if (widthUnknown) return <JoinedLoading />;
       return (
         <JoinedScreen key={drop.id} id={drop.id} code={drop.code} api={api} session={session} />
       );
+    }
     case "resolving":
       return <JoinedLoading />;
     case "error":
@@ -118,53 +111,16 @@ function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
 }
 
 /**
- * A read's answer once one landed after this page opened (plan D2): the cache's `dataUpdateCount` grew since the
- * first render (the waiting room's rule). What the cache held before doesn't count. A fetch in flight at mount counts
- * once it lands: the join's invalidation cancels and restarts every fetch in flight after the 201, so it is the join's
- * own read. Latched: a later refetch that fails (focus, the socket's re-read) keeps the answer on screen (TanStack keeps
- * the data), review Q1/L3. The observer's fields are read on every render, so each landing re-renders (TanStack tracks
- * the fields a render reads).
+ * At desktop width (F107b, Answered 4): the drop page in its joined state with the "You're in!" pop-up over it
+ * (`?sheet=joined`), in this page's place. The drop page's pop-up reads what this page would (the join's answer, else
+ * `GET /drops/{id}/me` and `GET /wallet` answered there), never a guessed number.
  */
-function useAnsweredHere<T>(
-  result: { data: T | undefined; isFetching: boolean; isFetchedAfterMount: boolean },
-  queryKey: QueryKey,
-): T | null {
-  const cache = useQueryClient().getQueryCache();
-  const find = () => cache.find({ queryKey, exact: true });
-  const [atMount] = useState(() => {
-    const query = find();
-    return { query, count: query?.state.dataUpdateCount ?? 0 };
-  });
-  const { data, isFetching, isFetchedAfterMount } = result;
-  void isFetching;
-  void isFetchedAfterMount;
-  const query = find();
-  // A query the cache built after this page opened (a hand-over removes the user's queries) holds only later reads.
-  const since = query === atMount.query ? atMount.count : 0;
-  return (query?.state.dataUpdateCount ?? 0) > since ? (data ?? null) : null;
-}
-
-/**
- * This page load's join of the drop (F57c D2): the newest 200/201 in the mutation cache, latched at the first render (a
- * later join elsewhere, or the mutation's removal after its 5 min, doesn't change what the page quotes), and only while
- * the identity that tapped is still the one on screen. Null opened any other way (a reload, a link): the page reads as
- * before (D2).
- */
-function useJoinAnswer(id: string): JoinAnswer | null {
-  const queryClient = useQueryClient();
-  const [latched] = useState<{ answer: JoinAnswer; as: Acting } | null>(() => {
-    const done = queryClient
-      .getMutationCache()
-      .findAll({ mutationKey: joinMutationKey(id), status: "success" })
-      .sort((a, b) => b.state.submittedAt - a.state.submittedAt);
-    for (const mutation of done) {
-      const answer = mutation.state.data as JoinAnswer | undefined;
-      const as = (mutation.state.variables as JoinVariables | undefined)?.as;
-      if (answer && as?.current()) return { answer, as };
-    }
-    return null;
-  });
-  return latched && latched.as.current() ? latched.answer : null;
+function ToDropPage({ target }: { target: string }) {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(target);
+  }, [router, target]);
+  return <JoinedLoading />;
 }
 
 function JoinedScreen({
@@ -181,8 +137,11 @@ function JoinedScreen({
   const router = useRouter();
   const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
-  // The join this page load made, whose answer stands in for the reads below (F57c D2).
-  const answer = useJoinAnswer(id);
+  // The join's answer, else the reads made here: in, the entry and the balance (joined-facts.ts).
+  const { joined, balanceSantim, balanceFailed, retryBalance, mine } = useJoinedFacts(id, {
+    api,
+    signedIn,
+  });
   // Read on mount only without one or past its lifetime (F57c D3): the socket holds its live fields here, and the
   // effect below reads it again when the socket disagrees. A join marks it stale for Detail, not for this page.
   const drop = useQuery({
@@ -190,45 +149,10 @@ function JoinedScreen({
     enabled: settled,
     refetchOnMount: readOnMountPastLifetime(DROP_STALE_MS),
   });
-  // Without this page load's join, read again on every open (plan D2): the cache's copy may be from before the join.
-  // Their lifetimes count only from an answer read here (F57), so a session that settles after the page opened still
-  // reads them.
-  const mineStale = useStaleUntilReadHere(DROP_ME_STALE_MS);
-  const walletStale = useStaleUntilReadHere(WALLET_STALE_MS);
-  const mine = useQuery({
-    ...dropMeQuery(api, id),
-    enabled: signedIn && answer === null,
-    staleTime: mineStale,
-  });
-  // The balance is read too after an answer that may be the server's stored one (a resend's, a kept key's): its
-  // balance is from then (review M1).
-  const balanceFromAnswer = answer !== null && !answer.mayBeReplay;
-  const wallet = useQuery({
-    ...walletQuery(api),
-    enabled: signedIn && !balanceFromAnswer,
-    staleTime: walletStale,
-  });
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
   // The drop's lifecycle for the server's now (the pong) and its start, pause, end or move.
   const live = useLiveDrop(signedIn ? id : null, { lifecycleOnly: true });
 
-  const joinedHere = useAnsweredHere(mine, queryKeys.dropMe(id));
-  // The balance waits for its own read; a failed one offers Try again, never the cached balance (review M1, Q2).
-  const balanceHere = useAnsweredHere(wallet, queryKeys.wallet);
-  // After this page load's join: in, with its entry (for ALREADY_JOINED, the existing registration's; the same in a
-  // stored answer), and the balance after it, or a newer one (the join's own write into the wallet, a later read or
-  // write: F57c D2); after a possible replay, the balance read here (review M1).
-  const joined = answer
-    ? { isRegistered: true, entryPaidSantim: answer.entryFeeSantim }
-    : joinedHere;
-  const balanceSantim =
-    answer !== null && balanceFromAnswer
-      ? wallet.data && wallet.dataUpdatedAt >= answer.answeredAt
-        ? wallet.data.balanceSantim
-        : answer.balanceAfterSantim
-      : (balanceHere?.balanceSantim ?? null);
-  const balanceFailed =
-    !balanceFromAnswer && balanceHere === null && wallet.isError && !wallet.isFetching;
   // The socket's word first (the server's own, as the waiting room reads it): a start the drop's re-read hasn't caught
   // up with still goes to the room (review L2).
   const status = live.status ?? drop.data?.status ?? null;
@@ -299,7 +223,7 @@ function JoinedScreen({
       entryPaidSantim={joined.entryPaidSantim}
       balanceSantim={balanceSantim}
       balanceFailed={balanceFailed}
-      onRetryBalance={() => void wallet.refetch()}
+      onRetryBalance={retryBalance}
       smsReminders={me.data ? me.data.preferences.smsReminders : me.isError ? false : null}
       sharer={me.data?.handle ?? null}
       live={live}
@@ -540,7 +464,8 @@ function Page({ children, back = true }: { children: ReactNode; back?: boolean }
   const detail = useT("detail");
   const common = useT("common");
   return (
-    <div className="flex min-h-dvh flex-col bg-white">
+    // From 1024 px (the desktop chrome around it while a phone-only state shows, F107b): centred at 480 px.
+    <div className="flex min-h-dvh flex-col bg-white lg:mx-auto lg:w-full lg:max-w-[480px]">
       <div className="flex h-13 items-center justify-end px-s-2">
         {back ? (
           <Link
@@ -560,14 +485,28 @@ function Page({ children, back = true }: { children: ReactNode; back?: boolean }
   );
 }
 
+/**
+ * While the drop is read (and the exported HTML): the phone's loading, and from 1024 px the drop page's desktop skeleton
+ * by CSS (the page it hands over to, F107b; Detail's loading rule, F98 plan D2), never the phone's there.
+ */
 function JoinedLoading() {
+  const desktopLoading = useDesktopLoading();
   return (
-    <Page back={false}>
-      <div aria-busy="true">
-        <Skeleton variant="card" />
-        <Skeleton variant="line" count={3} className="mt-s-6" />
+    <>
+      <div className={desktopLoading ? "lg:hidden" : undefined}>
+        <Page back={false}>
+          <div aria-busy="true">
+            <Skeleton variant="card" />
+            <Skeleton variant="line" count={3} className="mt-s-6" />
+          </div>
+        </Page>
       </div>
-    </Page>
+      {desktopLoading ? (
+        <div className="hidden lg:block">
+          <DetailSkeleton />
+        </div>
+      ) : null}
+    </>
   );
 }
 

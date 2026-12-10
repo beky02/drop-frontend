@@ -4,7 +4,8 @@
 // F99 the three help pages, How it works, Fairness and Help & support, with their side menu; F100 Winners; F103 a
 // drop's Winner page; F104 My drops and Me, signed-in pages: the session gate keeps guests out; F105 Wallet, one page
 // on both of its routes; F106 the live room, paid players only: the room sends anyone else away; F107 the waiting
-// room and the result; F109 the three claim pages, the winner's only: the gate tells anyone else "only the winner").
+// room and the result; F109 the three claim pages, the winner's only: the gate tells anyone else "only the
+// winner"; F107b `/drop/joined`, which hands over to the drop page's "You're in!" pop-up there).
 import { useSyncExternalStore } from "react";
 
 /** Who gets a page's desktop chrome: everyone, or guests only (none since F97; kept for a page designed for guests). */
@@ -29,6 +30,7 @@ export const DESKTOP_PAGES: Readonly<Record<string, Who>> = {
   "/claim": "everyone",
   "/claim/called": "everyone",
   "/claim/status": "everyone",
+  "/drop/joined": "everyone",
 };
 
 /** A path as the list keys it: the static export writes `/drops/`, so a trailing slash doesn't count (as `tabFor`). */

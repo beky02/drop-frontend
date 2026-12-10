@@ -571,7 +571,8 @@ test.describe("The drop page on desktop: the panel, menus and the join (F95, en,
     await join.click();
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: /^Pay/ }).click();
-    await expect(page).toHaveURL(/\/drop\/joined\//);
+    // From 1024 px You're in is the pop-up's last step over the drop page (F107b).
+    await expect(page).toHaveURL(/\/drop\/\?code=[^&]+&sheet=joined$/);
     expect(keys).toHaveLength(1);
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
   });

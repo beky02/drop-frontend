@@ -21,5 +21,6 @@
     "phaseLast": "at the end, back to {time}",
     "practice": "Practice while you wait",
     "leave": "Leave the waiting room"
-  }
+  },
+  "connecting": "Connecting…"
 }
