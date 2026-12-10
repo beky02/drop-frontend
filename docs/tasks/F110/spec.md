@@ -1,7 +1,7 @@
 ---
 id: F110
 title: "The practice drop, phone and desktop (the owner's final design, 10 Dec 2026): phone row 13 and Desktop row 7"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A # after F106 and F108
 depends_on: [F108]
 frames: ["Final · Practice · 1 watch a round", "Final · Practice · 2 who wins?", "Final · Practice · 3 free round", "Final · Practice · done", "Desktop · Practice ×4"]
