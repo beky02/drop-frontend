@@ -443,7 +443,7 @@
 }
 .headChange {
   flex: none;
-  min-height: 46px;
+  min-height: 48px; /* the board's 46, raised to the 48 px touch target (rule 10) */
   padding: 0 20px;
   border-radius: 14px;
   font-size: 15px;
@@ -603,6 +603,9 @@
   font-size: 15px;
   font-weight: 700;
   line-height: 20px;
+}
+.tgTitle:lang(am) {
+  line-height: 23px;
 }
 .tgBody {
   color: var(--c-text-2);

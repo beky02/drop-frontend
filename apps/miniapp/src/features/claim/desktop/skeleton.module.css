@@ -3,7 +3,7 @@
  * pattern). In the first load of the claim routes (the exported HTML draws the shapes from 1024 px before any JS runs);
  * the desktop chunk lays its pages out in the same boxes, so nothing moves between the moments. Sizes are the boards':
  * 32 px above the breadcrumb, the 40 px title, a 380 px aside (340 px under 1280, so the main card keeps its room at
- * 1024), the centred 760 px card of "We'll call you".
+ * 1024), the centred 856 px card of "We'll call you".
  */
 
 /* The page under the top bar: the boards' 32 px above the breadcrumb (48 px above the centred card). */
@@ -66,7 +66,7 @@
   justify-content: center;
 }
 .centredCard {
-  width: 760px;
+  width: 856px;
   max-width: 100%;
 }
 

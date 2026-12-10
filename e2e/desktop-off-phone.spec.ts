@@ -109,6 +109,10 @@ const DESKTOP_VISITS: readonly Visit[] = [
   // F107: the waiting room (joined, before the start) and a result (won).
   { path: `/drop/wait/?code=${LGTV}`, guest: false, mark: "data-desktop-wait", wait: true },
   { path: `/drop/result/?code=${WON}`, guest: false, mark: "data-desktop-result" },
+  // F109: the three claim pages. The mock user's won drop has an UNCLAIMED claim, so called and status land on /claim.
+  { path: `/claim/?code=${WON}`, guest: false, mark: "data-desktop-claim" },
+  { path: `/claim/called/?code=${WON}`, guest: false, mark: "data-desktop-claim" },
+  { path: `/claim/status/?code=${WON}`, guest: false, mark: "data-desktop-claim" },
 ];
 
 /** The live room's socket in `scope`: every `sub` of the drop gets a leading user's room (no demo panel). */

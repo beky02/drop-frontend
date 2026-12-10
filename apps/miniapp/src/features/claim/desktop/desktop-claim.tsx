@@ -179,7 +179,7 @@ function ConfirmPage(props: ClaimScreenProps) {
             </div>
           </div>
         </form>
-        <div className={CLAIM_BOX.aside}>
+        <div data-aside="" className={CLAIM_BOX.aside}>
           <PrizeCard drop={drop} line={wonLine} />
           <StepsList />
         </div>
@@ -327,7 +327,7 @@ function StatusPage({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
           </div>
           <TimelineSteps rows={rows} look={styles as TimelineLook} className={styles.timeline!} />
         </div>
-        <div className={CLAIM_BOX.aside}>
+        <div data-aside="" className={CLAIM_BOX.aside}>
           <PhotoSwitch
             claim={claim}
             api={api}
