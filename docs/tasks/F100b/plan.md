@@ -47,8 +47,8 @@ the new members. Old servers (staging at 0.13.44) may omit them: nothing breaks,
 - **D11 The bid log page (G5)** shows no per-bid clock, so it gets no column (spec 5: "if it shows a clock").
 - **Files outside `owns`:** `packages/i18n/src/messages/winner/{en,am}.json` (the Clock column's header, the boards'
   "Clock" / "ሰዓት"); `docs/v2/money-copy.md` §18 (the stats row's money labels, as F103's §17);
-  `packages/api/src/mocks/store.test.ts` (the bid row's new members); `packages/api/src/queries.test.ts` (the winners
-  key gains the chip); e2e `winner-states.ts` (the board's red row) and `desktop-winner.spec.ts` (column assertions).
+  `packages/api/src/mocks/store.test.ts` (the bid row's new members); `packages/api/src/queries.test.ts` (checked: its
+  winners key row passes unchanged); e2e `winner-states.ts` (the board's red row) and `desktop-winner.spec.ts` (column assertions).
 
 ## Design
 - **API (`packages/api/src/queries/winners.ts`):** `WinnersChip = ProductCategory | "kit"`; `winnersPagesQuery(api, q,
@@ -85,10 +85,10 @@ the new members. Old servers (staging at 0.13.44) may omit them: nothing breaks,
 
 ## Files
 - `packages/api/src/queries/winners.ts` (+ test): the chip parameter and key; `chipOf`.
-- `packages/api/src/index.ts` (if needed): export `WinnersChip`, `chipOf`.
+- `packages/api/src/index.ts`: not needed (`export *` from the winners queries).
 - `packages/api/src/mocks/areas/winners/handlers.ts` (+ test): filters, stats, the chip's cursor, 422s.
 - `packages/api/src/mocks/chain.ts`, `areas/bids/fixtures.ts`, `areas/bids/handlers.ts` (+ `store.test.ts`): bid clocks.
-- `packages/api/src/queries.test.ts`: the key's new member.
+- `packages/api/src/queries.test.ts`: checked, unchanged (the chip sits after the spectator mark).
 - `apps/miniapp/src/features/winners/desktop/chips.ts` (+ test): URL ↔ chip, the chip list.
 - `apps/miniapp/src/features/winners/desktop/desktop-winners.tsx`, `desktop.module.css` (+ test): stats, chips, chip pages.
 - `apps/miniapp/src/features/winners/winners-screen.tsx`: hands `api` to the desktop chunk (still observes All).
