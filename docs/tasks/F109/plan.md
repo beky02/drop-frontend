@@ -82,10 +82,10 @@ copy change, plus one read: the won line ("Won on … · N bids · spent ETB X")
 | FinClaimStatus | /claim/status | confirmed, calling, agreed, out, delivered, photo on/off, refused | claim states | claim-status-* |
 | (States G7) | /claim/status | unreachable, forfeited | claim states | claim-unreachable/forfeited-* |
 | — | /claim | not yours, loading, error, offline | claim states | claim-not-yours/loading/error/offline-* |
-| DeskClaim | /claim | filled at 1440, 1280, 1024; empty + KYC at 1440 | `e2e/desktop-claim.spec.ts` | desktop-claim-confirm-{w}-* |
-| DeskClaimCalled | /claim/called | 1440, 1024 | same | desktop-claim-called-{w}-* |
-| DeskClaimStatus | /claim/status | calling at 1440, 1280, 1024; delivered + photo on | same | desktop-claim-status-{w}-* |
-| — | desktop | unreachable, forfeited, offline, loading skeleton | same | desktop-claim-{state}-* |
+| DeskClaim | /claim | filled at 1440, 1280, 1024; empty + KYC at 1440 | `e2e/desktop-claim.spec.ts` | desk-claim-confirm-{w}-* |
+| DeskClaimCalled | /claim/called | 1440, 1024 | same | desk-claim-called-{w}-* |
+| DeskClaimStatus | /claim/status | calling at 1440, 1280, 1024; delivered + photo on | same | desk-claim-status-{w}-* |
+| — | desktop | unreachable, forfeited, offline, loading skeleton | same | desk-claim-{state}-* |
 
 ## Files
 - `apps/miniapp/src/features/claim/claim-route.tsx`: the phone/desktop switch, first-paint skeleton, back targets.
@@ -102,7 +102,7 @@ copy change, plus one read: the won line ("Won on … · N bids · spent ETB X")
 - `.../claim/claim.test.tsx`, `claim-view.test.ts`: updated for the copy; new tests (won line, Not now, c2 line, D6).
 - `packages/i18n/src/messages/{claimConfirm,claimCallBack,claimStatus}/{en,am}.json`: the boards' strings.
 - `apps/miniapp/src/shell/desktop-pages.ts` (+ `desktop-pages.test.ts`): the three entries (appended).
-- `e2e/claim.ts`, `e2e/claim.spec.ts`: the states with the new copy; `e2e/desktop-claim.spec.ts` (new).
+- `e2e/claim.ts`, `e2e/claim.spec.ts`: unchanged (the states read their headings from the copy); `e2e/desktop-claim.spec.ts` (new).
 - Outside owns: `e2e/desktop-off-phone.spec.ts` (+3 visits: its own check fails on any DESKTOP_PAGES key it doesn't
   open, as F106/F107 added theirs); `docs/tasks/F109/spec.md` frontmatter (touches_money).
 

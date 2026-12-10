@@ -26,18 +26,27 @@ The task gate (the owner, 9 Dec 2026: small tests per task).
 | the touched Vitest files | PASS 76/76 (claim, claim/desktop, shell/desktop-pages) | `pnpm vitest run src/features/claim src/shell/desktop-pages.test.ts` (in apps/miniapp) |
 | i18n key check | PASS (48 namespaces) | `node scripts/check-i18n.mjs` |
 | mock build | PASS | `pnpm build:mock` |
-| e2e | see below | `pnpm exec playwright test e2e/claim.spec.ts e2e/desktop-claim.spec.ts e2e/desktop-off-phone.spec.ts --project=static --workers=2` |
-| live build | see below | `pnpm build` |
-| size-limit | see below | `pnpm size` |
+| e2e | PASS: claim 38/38, desktop-off-phone 20/20 (first run, with desktop-claim 23/36); desktop-claim 36/36 after the fixes (the exact YOU WON match, the aside's mark, the 48 px Change, the am Telegram title, the 856 px card) | `pnpm exec playwright test e2e/claim.spec.ts e2e/desktop-claim.spec.ts e2e/desktop-off-phone.spec.ts --project=static --workers=2` |
+| live build | PASS | `pnpm build -- --concurrency=2` |
+| size-limit | PASS, every route < 300 kB | `pnpm size` |
+
+Size-limit (kB gzipped; F107's figures in brackets): `/` 297.49 (297.55) · `/drops` 295.80 · `/drop` 295.72 · `/drop/live`
+295.21 · `/me` 293.79 · `/drop/wait` 293.63 · `/drop/result` 291.11 · `/me/drops` 287.89 · `/winner` 287.56 ·
+`/practice/live` 286.93 · **`/claim` 286.48 (281.05)** · **`/claim/status` 286.44 (281.16)** · `/drop/joined` 286.40 ·
+`/drop/bids` 285.16 · `/me/wallet` 284.84 · `/me/transactions` 284.18 · `/winners` 283.83 · **`/claim/called` 283.52
+(278.35)** · the rest ≤ 282.84.
+- The three claim routes +5.2 to +5.4 kB: the first-paint desktop skeleton (its shapes and CSS module, F98's way) and the
+  phone restyle's CSS module (`claim.module.css`), on the claim routes only. The desktop bodies are a lazy chunk. Nothing
+  reaches `/` (−0.06). perf-budget isn't on the panel: size-limit replaces it (the owner, 26 Nov 2026).
 
 ## Acceptance criteria
 | AC | Status | Evidence |
 |---|---|---|
-| 1 Boards matched at 360 and at 1440/1280/1024, en + am, `checkScreen()` | see the e2e | `e2e/claim.spec.ts` claim-* (19 states × en/am at 360); `e2e/desktop-claim.spec.ts` desk-claim-{confirm,called,status}-{1440,1280,1024}-{en,am} + 9 states at 1440; desktop-claim.test (9) |
+| 1 Boards matched at 360 and at 1440/1280/1024, en + am, `checkScreen()` | PASS (deviations below) | `e2e/claim.spec.ts` claim-* (19 states × en/am at 360); `e2e/desktop-claim.spec.ts` desk-claim-{confirm,called,status}-{1440,1280,1024}-{en,am} + 9 states at 1440; desktop-claim.test (9) |
 | 2 Rule 9: full own number only on /claim and /claim/called; status masked | PASS | claim.test "Claim received… the called number masked, never in full", "G7: the called number masked…"; desktop-claim.test "the timeline beside the photo switch; the masked number only", "G7 in the desktop frame… the number masked"; e2e checkScreen passes `ownPhone` only on confirm-* and called |
 | 3 One idempotency key per action, retries reuse it | PASS | claim.test's key tests (confirm, retry reuses the key, call again, photo) unchanged and green; desktop-claim.test "the form is the phone's: checked before sending, then one key for the tap, and H5 replaces the page" |
-| 4 Every route under 300 kB | see size | `pnpm size` |
-| 5 The gate | see above | |
+| 4 Every route under 300 kB | PASS | `pnpm size`: `/` 297.49, the claim routes 286.48 / 286.44 / 283.52 |
+| 5 The gate | PASS | the table above |
 
 ## Tests proven
 Each new test, then what was broken to see it fail (restored after):
