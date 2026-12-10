@@ -45,7 +45,8 @@ starter drop stays parked: its card isn't drawn; today's next step ("See real dr
   belongs to the real room).
 - **D9 Colours without tokens.** The note and banner's #EEF0FF/#2E2F7A use `indigo-tint`/`indigo` (the kit Banner's
   info tone, F101 D5's near-identical rule); bots' grey avatars use `line-strong` with indigo letters (contrast); the
-  people in the lessons keep the kit Avatar's colours. The board's radii 22/18 px are written as arbitrary values.
+  people in the lessons take fixed colours from the avatar palette, the boards' (`FACE_COLOUR`; changed while building:
+  the kit's nickname hash gave the quiz's three one colour). The board's radii 22/18 px are written as arbitrary values.
 - **D10 "Practice round · Samsung Galaxy A17"** is the board's copy (the PM: new strings from the boards); the room's
   header draws the board's phone illustration as its thumbnail. The page's h1 stays the hidden "Practice drop"
   (routes.ts' heading key).
@@ -109,13 +110,24 @@ starter drop stays parked: its card isn't drawn; today's next step ("See real dr
 - `apps/miniapp/src/features/practice/lesson-data.ts` — the scripted beats and steps, shared by both layouts.
 - `apps/miniapp/src/features/practice/round-parts.tsx` — the room's pieces shared by both layouts (header thumbnail,
   clock face, bid button, own/bot rows).
+- `apps/miniapp/src/features/practice/use-pick.ts` — the quiz's pick and its shake, shared by both layouts (the group's
+  ref is created in `Tour` and passed to both, not returned inside the hook's object: the React Compiler's refs rule).
+- `apps/miniapp/src/features/practice/practice-icons.tsx` — the boards' small line icons (people, clock, info, check).
+- `apps/miniapp/src/features/practice/practice-terms.ts` — a comment only (`useHeldDefaultDrop` stays for the story).
 - `apps/miniapp/src/features/practice/desktop/*` — the desktop chunk, its CSS, the first-paint skeleton (+ test).
 - `apps/miniapp/src/features/practice/{tour-screen,practice-room}.test.tsx` — updated to the new flow and copy.
 - `apps/miniapp/src/shell/desktop-pages.ts` — the four routes (owns: appending only).
 - **Outside owns:** `apps/miniapp/src/shell/desktop-pages.test.ts` and `apps/miniapp/src/shell/app-shell.test.tsx`
   (their "phone column" example was `/practice/`; swapped as 44ce2f15 did); `apps/miniapp/src/routes.ts` (the four
   routes' `frames` named after the final boards: documentation only); `e2e/desktop-off-phone.spec.ts` (the four
-  practice visits: its "every desktop page is opened here" test requires them; F111 appends to the same list).
+  practice visits: its "every desktop page is opened here" test requires them; F111 appends to the same list: merged,
+  both kept); `packages/i18n/src/messages/howItWorks/{en,am}.json` (`costMax` removed: only the old practice Done read
+  it, and the i18n check fails on an unused key).
+- **Added while building:** the room's end prefetches Done's page data as the round opens (`router.prefetch`), so the
+  end lands a round trip sooner; Done's code still loads at the end, like any link, so the e2e plays the round offline
+  and comes back online for its last stretch. The six scripted people take fixed avatar-palette colours
+  (`FACE_COLOUR`, the boards' blue/mint/purple and blue/mint/orange): a nickname's hash gave the quiz's three one colour.
+  `OUTCOME_TONES`, `Face`, `Answer` and `PickGroup` are exported from `tour-screen.tsx` for the desktop chunk.
 - `e2e/practice.spec.ts` — the phone states above; `e2e/desktop-practice.spec.ts` — the desktop states.
 
 ## Acceptance criteria → tests
