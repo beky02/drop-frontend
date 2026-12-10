@@ -2986,14 +2986,17 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   // H1: the server's balance, labelled demo money; the own mask, the SMS line only if /me says SMS (B22).
   await page.goto("/me/wallet/");
   await expect(page.getByText(etbText(wallet.balanceSantim)).first()).toBeVisible();
-  // The balance's own label (a TEST_CREDIT row reads "Demo money" too since F34b).
+  // The balance's own label (a TEST_CREDIT row reads "Demo money" too since F34b): inside "Balance" since F105.
   await expect(
-    page.locator("p").filter({ hasText: copy.wallet.balance }).getByText(copy.wallet.demo),
+    page
+      .locator("span")
+      .filter({ hasText: copy.wallet.balance })
+      .getByText(copy.wallet.demo, { exact: true })
+      .first(),
   ).toBeVisible();
-  // The own number's mask (0.13.26), as the wallet shows it; the sign-up account is SMS-proved (review S2).
-  await expect(page.getByText(me.phoneMaskedOwn)).toBeVisible();
+  // No own-number row since F105 (plan D2: the board shows it only in the top-up card, hidden in phase 1).
   expect(me.verification).toBe("SMS");
-  await expect(page.getByText(copy.wallet.verification)).toHaveCount(1);
+  await expect(page.getByText(me.phoneMaskedOwn)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: copy.wallet.recent })).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain(PHONE.slice(4));
 
@@ -3014,14 +3017,17 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   expect(found.status(), await found.text()).toBe(200);
   const items = ((await found.json()) as { items: { reference: string }[] }).items;
   expect(items.map((item) => item.reference)).toEqual([bid!.reference]);
-  await expect(page.getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByRole("listitem")).toContainText(bid!.reference);
+  // The page's own rows: the bottom bar's links are list items too since F105.
+  const rows = page.getByRole("main").getByRole("listitem");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(bid!.reference);
 
   // The Bids chip: the group reaches the request, with the search.
   const grouped = page.waitForResponse(
     (r) => r.url().startsWith(`${API}/wallet/ledger?`) && r.url().includes("group=BID"),
   );
-  await page.getByRole("button", { name: copy.transactions.chipBid }).click();
+  // Exact: a folded row ("Bids #2–3 · …") is a button too since F105.
+  await page.getByRole("button", { name: copy.transactions.chipBid, exact: true }).click();
   expect((await grouped).status()).toBe(200);
   await expect(page).toHaveURL(/group=BID/);
   console.log(
