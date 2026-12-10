@@ -45,9 +45,9 @@ Updated 10 Dec 2026, main `f424f33c` = origin (F104, F105 and the smoke's update
   phase 2). The pages already built changed only in where their links go.
 - **Then:** the next desktop page once its board comes; F82 after B35; [F53](F53/spec.md) after the winner design.
 - **Alongside, own session:** none; [F12b](F12b/spec.md) needs your devices and a time.
-- **Your asks:** the final boards' delivery wording ("We call you within 24 hours", "Delivery is free") for the result and claim (F99's question); the board's Terms and Privacy text (with legal); a Welcome/Story board or the polish go; F105's two
+- **Your asks:** the board's Terms and Privacy text (with legal); a Welcome/Story board or the polish go; F105's two
   top-up copy questions for F04g ("within 2 minutes" against the contract's no time bound; the limit line's wording); F103's copy ("everyone refunded", the Amharic endings, "On its
-  way"); F99's copy (free delivery wording, support hours, "final phase"); the One tap tile (BACKLOG §2); a time for
+  way"); F99's copy ("final phase"; the delivery wording and the 24-hour call are answered: the final boards' lines, the owner's "Yes, use it", 10 Dec); the One tap tile (BACKLOG §2); a time for
   F12b; the go for B35; staging's redeploy to 0.13.47.
 - **Waiting on others:** B35 (your go) and your Telegram bot → F82; your winner design → F53; Ethio Telecom's telebirr
   bridge names → F12b part B; request 014 → F04g; 015 → F06i.

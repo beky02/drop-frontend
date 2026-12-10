@@ -51,8 +51,9 @@ photo consent and the Telegram card) on the right.
 
 ## Decided (the PM, 10 Dec 2026)
 - No contract change: the claim, its status and `showDeliveryPhoto` are served today.
-- **Delivery and call wording:** the boards say "We call you within 24 hours" and "Delivery is free". This is the
-  owner's open F99 question; use the board's wording only once the owner confirms it, else keep today's approved lines.
+- **Delivery and call wording:** use the boards' lines ("We call you within 24 hours", "Delivery is free", and the
+  rest as drawn), in en and am. The owner's answer to F99's question, 10 Dec 2026: the PM asked "Use the final boards'
+  delivery wording on the result and claim pages?", the owner said "Yes, use it".
 - New strings from the boards in en and am, the am copied literally.
 
 ## Notes
