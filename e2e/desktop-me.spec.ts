@@ -1,7 +1,7 @@
 import { devices, type Page } from "@playwright/test";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
-import { reach, type State } from "./me-states";
+import { expectMeLinks, reach, type State } from "./me-states";
 import { LOCALES, MESSAGES, type Locale } from "./routes";
 import { clippedIn, settle } from "./winner-states";
 
@@ -89,6 +89,7 @@ for (const locale of LOCALES) {
           page.getByRole("link", { name: new RegExp(`^${copy.me.prize}`) }),
         ).toBeVisible();
         await expect(page.getByRole("button", { name: copy.me.logout })).toBeVisible();
+        await expectMeLinks(page, locale, page.locator("[data-desktop-me]"));
         await fits(page, screen);
         await settle(page);
         await checkScreen(page, testInfo, {

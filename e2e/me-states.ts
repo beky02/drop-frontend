@@ -154,3 +154,32 @@ export async function reach(
     });
   }
 }
+
+/** Every row link on Me goes where the spec's Decided list says (F104 AC6), in either layout under `root`. */
+export async function expectMeLinks(
+  page: Page,
+  locale: Locale,
+  root = page.locator("main").first(),
+) {
+  const copy = MESSAGES[locale];
+  const rows: [string, string | RegExp][] = [
+    [copy.me.myDrops, "/me/drops/"],
+    [copy.me.myWins, "/me/drops/?tab=finished"],
+    [copy.me.notif, "/me/notifications/"],
+    [copy.me.tx, "/me/transactions/"],
+    [copy.me.lang, "/me/?sheet=language"],
+    [copy.me.prize, /^\/claim\/\?/],
+    [copy.me.how, "/how-it-works/"],
+    [copy.me.practice, "/practice/"],
+    [copy.me.fair, "/fairness/"],
+    [copy.me.help, "/help/"],
+  ];
+  for (const [name, href] of rows) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(
+      root.getByRole("link", { name: new RegExp(`^${escaped}`) }).first(),
+    ).toHaveAttribute("href", href);
+  }
+  await expect(root.locator('a[href="/me/wallet/"]')).toHaveCount(1);
+  await expect(root.locator("[data-smart]")).toHaveAttribute("href", /^\/claim\/\?/);
+}

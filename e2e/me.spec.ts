@@ -3,7 +3,7 @@ import type {} from "../packages/api/src/mocks/browser";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
-import { liveLobby, reach, STATES } from "./me-states";
+import { expectMeLinks, liveLobby, reach, STATES } from "./me-states";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
@@ -24,6 +24,17 @@ for (const locale of LOCALES) {
     }
   });
 }
+
+test.describe("Me's links (F104 AC6)", () => {
+  test.use(screenUse("en"));
+  test("every row and the smart button go where Decided says", async ({
+    page,
+    request,
+  }, testInfo) => {
+    await reach(page, request, testInfo, "en", "claim");
+    await expectMeLinks(page, "en", page.locator("[data-me-phone]"));
+  });
+});
 
 // F47 (0.13.29, B22e): the tiles are the server's `Me.stats`, counts the sample wouldn't give (7 joined, 3 wins).
 for (const locale of LOCALES) {

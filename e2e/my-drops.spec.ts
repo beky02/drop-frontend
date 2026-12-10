@@ -1,6 +1,6 @@
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
-import { MY_DROPS_STATES, reachMyDropsState } from "./my-drops";
+import { expectMyDropsLinks, MY_DROPS_STATES, reachMyDropsState } from "./my-drops";
 import { LOCALES, MESSAGES } from "./routes";
 
 // G2 My drops (F30b AC 1, 2; F104 the owner's row 11): every state in en and am at 360×800, each ending in checkScreen();
@@ -43,4 +43,14 @@ test.describe("My drops on one scroll (F104)", () => {
     const bar = (await nav.boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
   });
+
+  for (const state of ["active", "finished"] as const) {
+    test(`every card's link goes where Decided says, ${state}; Claim is the dark button (AC4, AC6)`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      await reachMyDropsState(page, "en", state, { request, testInfo });
+      await expectMyDropsLinks(page, "en", state, page.locator("[data-my-drops-phone]"));
+    });
+  }
 });

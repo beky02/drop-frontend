@@ -1,7 +1,7 @@
 import { devices, type Page } from "@playwright/test";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
-import { reachMyDropsState, type MyDropsState } from "./my-drops";
+import { expectMyDropsLinks, reachMyDropsState, type MyDropsState } from "./my-drops";
 import { LOCALES, MESSAGES, type Locale } from "./routes";
 import { clippedIn, settle } from "./winner-states";
 
@@ -63,6 +63,7 @@ for (const locale of LOCALES) {
         await reachMyDropsState(page, locale, "active", { request, testInfo });
         await landed(page, locale);
         const desk = page.locator("[data-desktop-my-drops]");
+        await expectMyDropsLinks(page, locale, "active", desk);
         await expect(desk.getByRole("heading", { level: 2 })).toHaveText([
           copy.myDrops.liveH,
           copy.myDrops.soonH,
@@ -124,6 +125,12 @@ for (const locale of LOCALES) {
               page.getByRole("heading", { level: 2, name: copy.myDrops.doneH }),
             ).toBeInViewport();
             await expect(page.locator("[data-claim]")).toBeVisible();
+            await expectMyDropsLinks(
+              page,
+              locale,
+              "finished",
+              page.locator("[data-desktop-my-drops]"),
+            );
           }
           if (name === "limit") {
             const limit = page.locator("[data-daily-limit]");

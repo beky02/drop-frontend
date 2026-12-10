@@ -196,3 +196,44 @@ async function expectJoinRowFits(page: Page, joinPrefix: string) {
   const cut = await name.evaluate((node) => node.scrollWidth > node.clientWidth);
   expect(cut, "the product name is cut short").toBe(false);
 }
+
+/**
+ * Every link on My drops goes where the spec's Decided list says (F104 AC6), in either layout under `root`: the live
+ * card's Bid back to the live room, an upcoming row to the waiting room ("active"); Claim to the claim flow, See the
+ * result to the Winner page, a cancelled drop to its transactions ("finished"). Claim is the dark ink button (AC4).
+ */
+export async function expectMyDropsLinks(
+  page: Page,
+  locale: Locale,
+  state: "active" | "finished",
+  root = page.locator("main").first(),
+) {
+  const copy = MESSAGES[locale].myDrops;
+  if (state === "active") {
+    const bid = root.locator("[data-live-card]").getByRole("link", {
+      name: new RegExp(`^${copy.bidBack.split(" · ")[0]}`),
+    });
+    await expect(bid).toHaveAttribute("href", /^\/drop\/live\/\?/);
+    await expect(root.locator("[data-upcoming]").first()).toHaveAttribute(
+      "href",
+      /^\/drop\/wait\/\?/,
+    );
+    return;
+  }
+  const claim = root.getByRole("link", { name: copy.claim });
+  await expect(claim).toHaveAttribute("href", /^\/claim\/\?/);
+  // Dark ink with white text: never the mint of a bid (one strong button per screen).
+  const [r, g, b] = (
+    await claim.evaluate((el) => getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number))
+  ).slice(0, 3) as [number, number, number];
+  expect(r + g + b).toBeLessThan(200);
+  await expect(claim).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(root.getByRole("link", { name: copy.seeResult }).first()).toHaveAttribute(
+    "href",
+    /^\/winner\/\?code=/,
+  );
+  await expect(root.getByRole("link", { name: copy.seeTx }).first()).toHaveAttribute(
+    "href",
+    /^\/me\/transactions\/\?q=/,
+  );
+}
