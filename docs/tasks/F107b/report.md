@@ -185,7 +185,9 @@ None.
   free entry reads "Entry · Free · balance ETB 85" (two dots; D5 suggests "Free entry · balance ETB 85").
 - Native review: `wait.connecting` am "በመገናኘት ላይ…".
 - README: the F107b row (lane mode: I didn't edit it).
-- Files outside the original owns (all in the plan): `lib/page-messages.ts`, `shell/desktop-pages.test.ts`,
-  `e2e/desktop-detail.spec.ts`; `features/auth/components/sign-in-dialog.tsx` imported, not changed.
-- Expect a one-line conflict in `shell/desktop-pages.ts` (+ test) with F109: keep both lines.
+- Files outside the original owns: `lib/page-messages.ts`, `shell/desktop-pages.test.ts`, `e2e/desktop-detail.spec.ts`
+  (in the plan), and `e2e/desktop-off-phone.spec.ts` (one visit: `/drop/joined` is a desktop page; F109 adds claim visits
+  to the same list, so expect a conflict there too: keep both); `features/auth/components/sign-in-dialog.tsx` imported,
+  not changed.
+- Expect one-line conflicts with F109 in `shell/desktop-pages.ts` (+ test) and `e2e/desktop-off-phone.spec.ts`: keep both sides.
 - F12f's refused-lookup backlog row left (not specific enough here).
