@@ -1,0 +1,295 @@
+/*
+ * The desktop practice pages' boxes and their loading shapes (F110; the owner's Desktop row 7 boards, 1440 px; F98's
+ * pattern). In the first load of the practice routes (the exported HTML draws the shapes from 1024 px before any JS
+ * runs); the desktop chunk lays its pages out in the same boxes, so nothing moves between the moments. Sizes are the
+ * boards': the step row 48 px tall (its links' targets) where the board's text sits, about 40 px from its text to a
+ * lesson or Done; a lesson's 440 px title column 56 px from the round (380 px and 40 px under 1280, so the round keeps
+ * its room at 1024), Done's 400 px aside 96 px down (340 px under 1280), the free round's 420 px aside (360 px).
+ */
+
+/* ——— Boxes ——— */
+
+.page {
+  padding: 16px 0 8px;
+}
+.roomPage {
+  padding-top: 28px;
+}
+
+/* ← Back · the three bars · Skip. */
+.stepRow {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 48px;
+}
+.bars {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.lesson {
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+  padding-top: 28px;
+}
+.lessonLeft {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 380px;
+}
+.lessonRight {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (width >= 80rem) {
+  .lesson {
+    gap: 56px;
+  }
+  .lessonLeft {
+    width: 440px;
+  }
+}
+
+.done {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+  padding-top: 28px;
+}
+.doneMain {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+}
+/* "In a real drop": level with the chips (the heading's 76 px and the 20 px gap). */
+.real {
+  flex: none;
+  width: 340px;
+  margin-top: 96px;
+  padding: 24px;
+}
+@media (width >= 80rem) {
+  .real {
+    /* The board's 400 px of content and its 24 px sides (its boxes are content-box). */
+    width: 448px;
+  }
+}
+
+.roomColumns {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+}
+.stageCard {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.roomAside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 16px;
+  width: 360px;
+}
+@media (width >= 80rem) {
+  .roomAside {
+    width: 420px;
+  }
+}
+
+/* ——— Shapes ——— */
+
+.backShape {
+  width: 72px;
+  height: 16px;
+}
+.barShape {
+  display: block;
+  flex: 1;
+  height: 6px;
+}
+.kicker {
+  width: 180px;
+  height: 13px;
+}
+.title {
+  width: 85%;
+  height: 40px;
+  margin-top: 12px;
+}
+.lineL {
+  width: 75%;
+  height: 16px;
+}
+.lineM {
+  width: 45%;
+  height: 16px;
+}
+.lineS {
+  width: 30%;
+  height: 14px;
+}
+.lessonLeft > .lineL {
+  margin-top: 16px;
+}
+.note {
+  height: 92px;
+  margin-top: 28px;
+  border-radius: 18px;
+}
+.button {
+  width: 100%;
+  height: 56px;
+  margin-top: 24px;
+  border-radius: 18px;
+}
+.listCard {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.rowClock {
+  flex: none;
+  width: 60px;
+  height: 38px;
+  border-radius: 16px;
+}
+.rowFace {
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.choice {
+  height: 140px;
+  border-radius: 18px;
+}
+.doneHead {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.doneMark {
+  flex: none;
+  width: 76px;
+  height: 76px;
+}
+.doneText {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+.doneText > .title {
+  margin-top: 0;
+}
+.chipsShape {
+  width: 260px;
+  height: 34px;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.buttons > .button {
+  width: 320px;
+  margin-top: 0;
+}
+.buttonSmall {
+  width: 220px;
+  height: 52px;
+  border-radius: 16px;
+}
+.realShapes {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.stageShapes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 32px;
+}
+.headShapes {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  align-self: stretch;
+  padding: 18px 24px;
+}
+.thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+.headText {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+.clock {
+  width: 340px;
+  max-width: 80%;
+  height: 150px;
+  margin-top: 48px;
+}
+.phase {
+  width: 320px;
+  max-width: 70%;
+  height: 17px;
+  margin-top: 18px;
+}
+.leader {
+  width: 556px;
+  max-width: calc(100% - 48px);
+  height: 76px;
+  margin-top: 24px;
+  border-radius: 18px;
+}
+.bidShapes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+}
+.bid {
+  align-self: stretch;
+  height: 84px;
+  margin-bottom: 4px;
+  border-radius: 22px;
+}
+.lastShapes {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 24px;
+}

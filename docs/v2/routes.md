@@ -14,8 +14,8 @@ from contract 0.13.0). Pages still accept `?id=<uuid>` until B19 makes `code` re
 | A4 New account | V2AuthProfile | `/signup` | F33 |
 | B1 Home | V2Home, V2HomeFirst | `/` | F26 |
 | B2 Story | V2Story | `/story?id=how\|prices\|claim` | F35 |
-| B3 Practice | V2Practice, V2PracticeQuiz, V2PracticeDone | `/practice`, `/practice/quiz`, `/practice/done` | F35 |
-| B3b Practice live | A5Intro, A5Practice, A5Result | `/practice/live` | F35 |
+| B3 Practice | Final · Practice · 1 watch a round, · 2 who wins?, · done; Desktop · Practice ×4 (`docs/tasks/F110/design/`) | `/practice`, `/practice/quiz`, `/practice/done` (opened on its own: the title alone) | F35, F110 |
+| B3b Practice live | A5Intro, Final · Practice · 3 free round, Desktop · Practice · 3 free round; at its end Done in place (the URL stays) | `/practice/live` | F35, F110 |
 | B4 Starter | V2Starter, V2StarterJoin | — parked (O2) | — |
 | C1 Drop detail | V2Detail, V2DetailLow, V2DetailJoined, A3cLive | `/drop?code=` | F27 |
 | C1b Bid prices | A3bPrices | `/drop?code=&sheet=prices` | F27 |

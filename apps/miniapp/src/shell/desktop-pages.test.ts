@@ -17,7 +17,7 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103), My drops and Me (F104), Wallet (F105), the live room (F106), the waiting room and the result (F107), You're in (F107b), Terms and Privacy (F111), each for everyone", () => {
+  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103), My drops and Me (F104), Wallet (F105), the live room (F106), the waiting room and the result (F107), You're in (F107b), the four practice pages (F110), Terms and Privacy (F111), each for everyone", () => {
     expect(DESKTOP_PAGES).toEqual({
       "/": "everyone",
       "/drops": "everyone",
@@ -38,6 +38,10 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/claim/called": "everyone",
       "/claim/status": "everyone",
       "/drop/joined": "everyone",
+      "/practice": "everyone",
+      "/practice/quiz": "everyone",
+      "/practice/live": "everyone",
+      "/practice/done": "everyone",
       "/legal/terms": "everyone",
       "/legal/privacy": "everyone",
     });
@@ -134,7 +138,7 @@ describe("the desktop pages (F94 scope 2)", () => {
   });
 
   it("every other page keeps the phone column", () => {
-    for (const path of ["/me/notifications/", "/me/limits/", "/practice/"]) {
+    for (const path of ["/me/notifications/", "/me/limits/", "/story/"]) {
       expect(hasDesktopChrome(path, guest)).toBe(false);
       expect(hasDesktopChrome(path, signedIn)).toBe(false);
     }

@@ -16,7 +16,6 @@
   "entryL": "መግቢያ",
   "costEntry": "የመግቢያ ክፍያ",
   "costBids": "{maxBids}ሩም ቢዶች",
-  "costMax": "አንድ ጨረታ ቢበዛ የሚያስወጣዎት",
   "costMaxThis": "ይህ ጨረታ ቢበዛ የሚያስወጣዎት",
   "refund": "ክፍያዎች አይመለሱም፤ ጨረታ ከተሰረዘ ግን ሙሉ ገንዘብዎ ይመለሳል።",
   "srEntry": "መግቢያ፦ {total}",

@@ -23,11 +23,15 @@ export const FALLBACK_TERMS: PracticeTerms = {
   maxBids: 10,
 };
 
-/** `/config`'s default drop if the app already has it (read from the cache: never a request), else the bundled one. */
-export function practiceTerms(client: QueryClient): PracticeTerms {
-  const drop = client.getQueryData<AppConfig>(configQuery(api).queryKey)?.defaultDrop;
+/** A round's terms from a default drop: its own when whole (phases and a ladder), else the bundled ones. */
+export function roundTerms(drop: AppConfig["defaultDrop"] | null | undefined): PracticeTerms {
   if (!drop || drop.phases.length === 0 || drop.ladderSantim.length === 0) return FALLBACK_TERMS;
   return { phases: drop.phases, maxBids: drop.ladderSantim.length };
+}
+
+/** `/config`'s default drop if the app already has it (read from the cache: never a request), else the bundled one. */
+export function practiceTerms(client: QueryClient): PracticeTerms {
+  return roundTerms(client.getQueryData<AppConfig>(configQuery(api).queryKey)?.defaultDrop);
 }
 
 /**
@@ -39,8 +43,8 @@ export function startOf(phases: readonly Phase[]): number {
 }
 
 /**
- * `/config`'s default drop for the practice result's real-drop rows (the owner, 29 Nov 2026): only an answer the app
- * already holds — the observer is disabled, so it never asks — else null and no rows. Amounts never come from the
+ * `/config`'s default drop as the app already holds it (the owner, 29 Nov 2026; the story's phases since F110 dropped
+ * the practice result's rows): the observer is disabled, so it never asks; else null. Amounts never come from the
  * bundled terms above.
  */
 export function useHeldDefaultDrop(): AppConfig["defaultDrop"] | null {
