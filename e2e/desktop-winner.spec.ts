@@ -75,9 +75,15 @@ for (const locale of LOCALES) {
           await expect(table.locator('[data-clock="red"]')).toHaveCount(state === "won" ? 1 : 0);
           // Each bidder's nickname on one line at every width (the Clock column once broke them at 1024; review D1).
           expect(
-            await table
-              .locator("tr[data-seq] td:nth-child(3) b")
-              .evaluateAll((nodes) => nodes.map((node) => node.getClientRects().length)),
+            await table.locator("tr[data-seq] td:nth-child(3) b").evaluateAll((nodes) =>
+              // A flex item (the name beside its mask): its lines are its height over its line height.
+              nodes.map((node) =>
+                Math.round(
+                  node.getBoundingClientRect().height /
+                    Number.parseFloat(getComputedStyle(node).lineHeight),
+                ),
+              ),
+            ),
           ).toEqual([1, 1, 1, 1, 1, 1]);
           if (state === "won") {
             await expect(table.locator('tr[data-seq="410"] [data-clock]')).toHaveText(
