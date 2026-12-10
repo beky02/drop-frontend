@@ -203,23 +203,13 @@
   box-shadow: none;
   color: var(--c-white);
 }
-/* A person's face: their palette colour from the utilities (avatarColour), or the dash on grey. */
-.face {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-pill);
-  font-weight: 800;
-}
-.faceNobody {
-  background: var(--c-line-strong);
-  color: var(--c-text);
-}
+/* A person's face (tour-screen's Face: its colour and shape are the utilities); the boards' sizes. */
 .beatFace {
   width: 38px;
   height: 38px;
   font-size: 16px;
+  font-weight: 800;
+  line-height: 24px;
 }
 .beatText {
   min-width: 0;
@@ -288,6 +278,8 @@
   width: 52px;
   height: 52px;
   font-size: 22px;
+  font-weight: 800;
+  line-height: 33px;
 }
 .choiceName {
   font-size: 18px;
@@ -529,6 +521,7 @@
   width: 48px;
   height: 48px;
   font-size: 18px;
+  line-height: 27px;
 }
 .leaderText {
   display: flex;
@@ -643,6 +636,7 @@
   width: 36px;
   height: 36px;
   font-size: 15px;
+  line-height: 23px;
 }
 .lastWho {
   display: flex;

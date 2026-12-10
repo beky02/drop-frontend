@@ -115,6 +115,11 @@ const DESKTOP_VISITS: readonly Visit[] = [
   { path: `/claim/status/?code=${WON}`, guest: false, mark: "data-desktop-claim" },
   // F107b: You're in hands over to the drop page's pop-up at 1440 px (the drop page's desktop part); the phone page at 360.
   { path: `/drop/joined/?code=${LGTV}`, guest: false, mark: "data-desktop-detail" },
+  // F110: the four practice pages (the lessons, the free round, Done).
+  { path: "/practice/", guest: true, mark: "data-desktop-practice" },
+  { path: "/practice/quiz/", guest: true, mark: "data-desktop-practice" },
+  { path: "/practice/live/", guest: false, mark: "data-desktop-practice" },
+  { path: "/practice/done/", guest: true, mark: "data-desktop-practice" },
 ];
 
 /** The live room's socket in `scope`: every `sub` of the drop gets a leading user's room (no demo panel). */

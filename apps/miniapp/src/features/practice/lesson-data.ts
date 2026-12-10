@@ -5,6 +5,7 @@
 // phone page and the desktop chunk) draw from here, so they always say the same.
 import type { ApiClient } from "@drop/api";
 import { formatCountdown } from "@drop/core-ts";
+import { AVATAR_PALETTE } from "@drop/ui/kit";
 import { useDefaultDrop } from "../../config/use-default-drop";
 import { clockSteps, firstReset } from "./clock-steps";
 import { FALLBACK_TERMS, startOf } from "./practice-terms";
@@ -48,6 +49,19 @@ export const BEATS: Record<"watch" | "quiz", readonly Beat[]> = {
     { time: "0:05", who: "Yonas", line: "q2" },
     { time: "0:02", who: "Meron", line: "q3" },
   ],
+};
+
+/**
+ * The scripted people's colours, from the avatar palette: the boards' (blue, mint, purple; blue, mint, orange), so the
+ * three in a round never share one (a nickname's hash can: the quiz's three all hashed to mint).
+ */
+export const FACE_COLOUR: Readonly<Record<string, (typeof AVATAR_PALETTE)[number]>> = {
+  Abebe: AVATAR_PALETTE[1],
+  Sara: AVATAR_PALETTE[2],
+  Dawit: AVATAR_PALETTE[3],
+  Hana: AVATAR_PALETTE[1],
+  Yonas: AVATAR_PALETTE[2],
+  Meron: AVATAR_PALETTE[0],
 };
 
 /** The watch step's winner, shown on its 0:00 line. */

@@ -4,14 +4,16 @@ import { checkScreen } from "./check-screen";
 import { screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 
-// F35 AC 3 and 5: B3 (watch, the quiz right and wrong, done), B3b (the intro, leading, outbid by a bot, the result won
-// and not won) and B2's "how" story, each in en and am at 360×800 ending in checkScreen() (am with reduced motion),
-// signed out, with the network off once the page is in. The practice round runs on Playwright's clock with a fixed
-// seed drawn at Start (seed 2: nobody answers your first bid, you win; seed 3: a bot outbids you after about 5 s and
-// wins when you stop).
+// F110 (F35 AC 3 and 5): the owner's row 13 — the watched round, the quiz right and wrong, the free round (the intro,
+// leading, outbid by a bot) and Done after it (won, lost: the round's end replaces the page) or opened bare — and B2's
+// "how" story, each in en and am at 360×800 ending in checkScreen() (am with reduced motion), signed out, with the
+// network off once the page is in: the round plays offline from Start (it sends nothing: rule 6), and comes back online
+// only for its last stretch, since Done is a page change like any link (its code isn't on the round's page). The round
+// runs on Playwright's clock with a fixed seed drawn at Start (seed 2: nobody answers your first bid, you win; seed 3: a
+// bot outbids you after about 5 s and wins when you stop).
 
 const TOUR = ["watch", "quiz-right", "quiz-wrong", "done"] as const;
-const ROOM = ["live-intro", "live-leading", "live-outbid", "result-won", "result-lost"] as const;
+const ROOM = ["live-intro", "live-leading", "live-outbid", "done-won", "done-lost"] as const;
 type TourState = (typeof TOUR)[number];
 type RoomState = (typeof ROOM)[number];
 
@@ -33,8 +35,12 @@ async function reachTour(page: Page, locale: Locale, state: TourState) {
   await page.goto(path);
   const title = state === "watch" ? copy.wTitle : state === "done" ? copy.dTitle : copy.qTitle;
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  // Done's "In a real drop" rows come from `/config` (How it works' lines): in before the network goes.
-  if (state === "done") await expect(page.getByRole("heading", { name: copy.dReal })).toBeVisible();
+  // The clock lines come from `/config`'s phases (plan D1): in before the network goes.
+  if (state === "watch") await expect(page.getByText(/3:00/)).toBeVisible();
+  if (state === "done") {
+    await expect(page.getByRole("heading", { name: copy.dReal })).toBeVisible();
+    await expect(page.getByText(/5:00/)).toBeVisible();
+  }
   await goOffline(page);
   if (state === "quiz-right") {
     await page.getByRole("button", { name: "Meron" }).click();
@@ -74,26 +80,35 @@ async function reachRoom(page: Page, locale: Locale, state: RoomState) {
   await goOffline(page);
   if (state === "live-intro") return;
   const bid = page.getByRole("button", { name: copy.practice.bid });
-  await startOn(page, locale, state === "live-leading" || state === "result-won" ? 2 : 3);
+  await startOn(page, locale, state === "live-leading" || state === "done-won" ? 2 : 3);
   await expect(intro).toBeHidden();
   await bid.click();
   if (state === "live-leading") {
     await expect(page.getByRole("button", { name: copy.live.leading })).toBeVisible();
+    await expect(page.locator("[data-leader=you]")).toBeVisible();
     return;
   }
   if (state === "live-outbid") {
     await page.clock.runFor(6000);
-    await expect(page.getByText(copy.liveRoom.lOut)).toBeVisible();
+    await expect(page.locator("[data-leader=bot]")).toBeVisible();
     await expect(page.getByText(copy.practice.bot).first()).toBeVisible();
+    await expect(bid).toBeEnabled();
     return;
   }
-  await page.clock.runFor(state === "result-won" ? 31_000 : 60_000);
-  await expect(page.getByRole("link", { name: copy.practice.seeDrops })).toBeVisible();
-  const won = state === "result-won";
-  const title = won ? copy.practice.wonTitle : copy.practice.lostTitle;
+  const won = state === "done-won";
+  // 20 s offline: no round ends sooner (30 s after the last bid). Then back online for Done's page.
+  await page.clock.runFor(20_000);
+  await expect(page.getByRole("timer")).toBeVisible();
+  await page.context().setOffline(false);
+  await page.clock.runFor(won ? 11_000 : 40_000);
+  await expect(page).toHaveURL(
+    new RegExp(`/practice/done/\\?r=${won ? "won" : "lost"}&bids=\\d+&s=\\d+$`),
+  );
+  const title = won ? copy.practice.dTitle : copy.practice.lostTitle;
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  // The real-drop rows: `/config`'s default drop, held since the shell read it before the network went.
-  await expect(page.getByText(copy.practice.realMax)).toBeVisible();
+  await expect(page.getByRole("link", { name: copy.practice.seeDrops })).toBeVisible();
+  // The round's chips: no money but ETB 0 (nothing was spent).
+  await expect(page.getByText("ETB 0", { exact: true })).toBeVisible();
 }
 
 for (const locale of LOCALES) {

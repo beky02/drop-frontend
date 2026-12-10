@@ -55,6 +55,11 @@ export function PracticeRoom({
   const me = usePracticeMe({ ...(api ? { api } : {}), ...(session ? { session } : {}) });
   const model = useRoomModel(view, me);
   const router = useRouter();
+  // Done's page data, fetched as the round opens (the round itself sends nothing: rule 6), so its end lands on Done a
+  // round trip sooner on a slow network. Its code still loads at the end: Done is a page change, like any link.
+  useEffect(() => {
+    router.prefetch(PATH.done);
+  }, [router]);
   // The round is over: Home's Get started ticks its practice step (F36), and Done shows the round (replaced, so Back
   // from Done goes to the step before the round). Once per round, whatever re-renders until the page changes.
   const done = view.result ? resultHref(view.result) : null;
@@ -140,7 +145,7 @@ function Intro({ view }: { view: PracticeView }) {
 function RoomHeader({ model }: { model: RoomModel }) {
   const t = useT("practice");
   return (
-    <header className="flex h-16 shrink-0 items-center gap-s-2 bg-white pr-s-5 pl-s-1 shadow-[inset_0_-1px_0_var(--c-line-soft)]">
+    <header className="flex min-h-16 shrink-0 items-center gap-s-2 bg-white py-s-2 pr-s-5 pl-s-1 shadow-[inset_0_-1px_0_var(--c-line-soft)]">
       <BackLink
         href={PATH.quiz}
         aria-label={t("leave")}
@@ -149,11 +154,12 @@ function RoomHeader({ model }: { model: RoomModel }) {
         <ArrowLeftIcon className="size-5.5" />
       </BackLink>
       <Thumb className="size-11 rounded-md" />
+      {/* The name wraps rather than cut off (the board's ellipsis hides a word at 360 px). */}
       <span className="flex min-w-0 flex-1 flex-col">
-        <b className="truncate text-body-s">{t("pName")}</b>
-        <span className="flex min-w-0 items-center gap-1.5 text-micro text-text-3">
-          <PracticeChip className="h-5 rounded-[10px] px-[7px] text-[11px]" />
-          <span className="truncate">{t("pWho", { bots: model.view.botCount })}</span>
+        <b className="text-body-s">{t("pName")}</b>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-micro text-text-3">
+          <PracticeChip className="min-h-5 rounded-[10px] px-[7px] text-micro" />
+          <span>{t("pWho", { bots: model.view.botCount })}</span>
         </span>
       </span>
     </header>
@@ -171,10 +177,10 @@ function LeaderBand({ model }: { model: RoomModel }) {
       data-leader={leader.bot ? "bot" : "you"}
       className="flex items-center gap-s-4 bg-white px-page-x py-3"
     >
-      <Mark player={leader} className="size-11 text-[17px]" />
+      <Mark player={leader} className="size-11 text-[17px] leading-[26px]" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-micro text-text-3">{t("leadL")}</span>
-        <PlayerName player={leader} className="text-[17px] leading-[22px] text-text" />
+        <PlayerName player={leader} className="text-title text-text" />
         {leader.bot ? <span className="text-micro text-text-3">{leader.line}</span> : null}
       </span>
       <span className="flex flex-none flex-col items-end">
@@ -202,7 +208,7 @@ function LastBids({ model }: { model: RoomModel }) {
             data-you={!row.bot || undefined}
             className={`flex items-center gap-s-3 rounded-[14px] px-s-2 py-[9px] ${row.bot ? "" : "bg-indigo-tint"}`}
           >
-            <Mark player={row} className="size-9 text-[15px]" />
+            <Mark player={row} className="size-9 text-[15px] leading-[23px]" />
             <span className="flex min-w-0 flex-1 flex-col">
               <PlayerName player={row} className="text-body-s text-text" />
               {row.line ? (
@@ -237,7 +243,7 @@ function BottomBar({ model }: { model: RoomModel }) {
       </p>
       <PracticeBidButton
         model={model}
-        className="mt-3 min-h-15 rounded-v2-card px-s-6 text-[18px]"
+        className="mt-3 min-h-15 rounded-v2-card px-s-6 text-[18px] leading-[27px]"
       />
       <p className="mt-2 text-micro text-text-3">{t("hint")}</p>
     </section>

@@ -13,7 +13,7 @@
 // lays them out. Nothing is charged and nothing is sent (rule 6).
 import { useT } from "@drop/i18n";
 import { CheckIcon, ClockIcon, InfoIcon } from "@drop/ui";
-import { Button, avatarColour, avatarInitial, type KitLinkProps } from "@drop/ui/kit";
+import { Button, type KitLinkProps } from "@drop/ui/kit";
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { BackLink } from "../../../lib/back";
@@ -45,6 +45,7 @@ import {
 } from "../round-parts";
 import {
   Answer,
+  Face,
   OUTCOME_TONES,
   useClockNote,
   useDoneChips,
@@ -119,18 +120,6 @@ function StepRow({ step }: { step: TourStep }) {
         </span>
       )}
     </div>
-  );
-}
-
-/** A face in the scripted rounds: the person's initial on their palette colour, or the dash when nobody bids. */
-function Face({ name, className }: { name: string | null; className: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`${styles.face} ${name ? avatarColour(name) : styles.faceNobody} ${className}`}
-    >
-      {name ? avatarInitial(name) : "–"}
-    </span>
   );
 }
 

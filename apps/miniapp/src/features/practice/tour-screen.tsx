@@ -9,7 +9,7 @@
 import type { ApiClient } from "@drop/api";
 import { useFormatEtb, useLocale, useT } from "@drop/i18n";
 import { AlertIcon, CheckIcon, ClockIcon } from "@drop/ui";
-import { Avatar, Button, CloseIcon, type KitLinkProps } from "@drop/ui/kit";
+import { Button, CloseIcon, avatarColour, avatarInitial, type KitLinkProps } from "@drop/ui/kit";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, type ReactNode, type RefObject } from "react";
@@ -24,6 +24,7 @@ import { PracticeSkeleton } from "./desktop/practice-skeleton";
 import {
   BACK,
   BEATS,
+  FACE_COLOUR,
   FILLED,
   OUTCOMES,
   PATH,
@@ -91,6 +92,20 @@ function StepBar({ step }: { step: TourStep }) {
   );
 }
 
+/** A scripted person's face: their initial on their own colour, or the dash when nobody bids (sizes by class). */
+export function Face({ name, className }: { name: string | null; className: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex flex-none items-center justify-center rounded-pill font-bold ${
+        name ? (FACE_COLOUR[name] ?? avatarColour(name)) : "bg-line-strong text-text"
+      } ${className}`}
+    >
+      {name ? avatarInitial(name) : "–"}
+    </span>
+  );
+}
+
 /** One beat: the clock when it happened (0:00 in the red capsule), who, what, where the clock went. */
 function BeatRow({
   time,
@@ -112,16 +127,7 @@ function BeatRow({
       >
         {time}
       </span>
-      {who ? (
-        <Avatar nickname={who} size="sm" />
-      ) : (
-        <span
-          aria-hidden="true"
-          className="flex size-7 flex-none items-center justify-center rounded-pill bg-line-strong text-caption font-bold text-text"
-        >
-          –
-        </span>
-      )}
+      <Face name={who} className="size-7 text-caption" />
       <span className="min-w-0 flex-1 text-v2-body font-semibold">{children}</span>
       {to ? (
         <span className="flex-none text-caption text-text-3">
@@ -238,7 +244,7 @@ function Choices({ pick, group }: { pick: Pick; group: PickGroup }) {
                   : "bg-white inset-shadow-ring-1"
             }`}
           >
-            <Avatar nickname={name} size="lg" />
+            <Face name={name} className="size-10 text-v2-body" />
             <span className="text-v2-body font-bold">{name}</span>
           </button>
         );
