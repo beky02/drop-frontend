@@ -173,6 +173,15 @@
 .me:hover .mePill {
   box-shadow: inset 0 0 0 1px var(--c-line-strong);
 }
+/* The bell and its notifications panel (F108): the panel is placed from this box, the bell circle's 42 px. */
+.bellWrap {
+  position: relative;
+  display: inline-flex;
+}
+/* While the panel is open: the board's mint-soft circle. */
+.bell[aria-expanded="true"] .bellCircle {
+  background: var(--c-mint-soft);
+}
 .unread {
   position: absolute;
   top: 9px;
