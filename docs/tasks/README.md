@@ -35,8 +35,9 @@ Updated 10 Dec 2026, main `f424f33c` = origin (F104, F105 and the smoke's update
   - **smoke:** 43 passed, 3 data skips (no B36 kit, no open poll, no DELIVERED in dev). F34a's step needed F105's layout
     (no own-number row on Wallet, "Demo money" inside the Balance label, the folded "Bids #…" row a button, the bottom
     bar's list items): the PM's smoke commit.
-- **In flight:** [F110](F110/spec.md) the practice drop, phone + desktop (lane A) and [F111](F111/spec.md) Terms and
-  Privacy, phone + desktop (lane B). Merged, not pushed since the owner's push of `58ad8408`: [F108](F108/spec.md) the
+- **In flight:** [F110](F110/spec.md) the practice drop, phone + desktop (lane A, verifying). Lane B is free. Merged, not
+  pushed since the owner's push of `58ad8408`: [F111](F111/spec.md) Terms and Privacy (`4107c92c`, today's legal text in
+  the final layout), [F108](F108/spec.md) the
   bell's panel (`c03e557c`), [F109](F109/spec.md) Claim your prize (`79ab36e7`) and [F107b](F107b/spec.md) the desktop
   You're in pop-up + the waiting room's "Connecting…" clock (`34c69e24`; F109 and F107b by the PM on the owner's "Yes,
   merge both", both sides kept in the desktop page list). Earlier: [F106](F106/spec.md) (`81127f4d`; owner ask not
@@ -558,7 +559,7 @@ Owner's notes:
 | [F108](F108/spec.md) | The notifications panel under the desktop bell (the first lane free after F106/F107) | Desktop · Notifications panel | F106 | done |
 | [F109](F109/spec.md) | Claim your prize, phone + desktop (the owner's final design, 10 Dec): row 12 / Desktop row 6 (lane B after F107) | Final/Desktop · Claim ×3 | F107 | done |
 | [F110](F110/spec.md) | The practice drop, phone + desktop: row 13 / Desktop row 7; the starter drop stays parked (lane A after F108) | Final/Desktop · Practice ×4 | F108 | in_progress |
-| [F111](F111/spec.md) | Terms and Privacy, phone + desktop: one layout, today's text until legal approves the board's (lane B after F109) | Final/Desktop · Terms, Privacy | F109 | in_progress |
+| [F111](F111/spec.md) | Terms and Privacy, phone + desktop: one layout, today's text until legal approves the board's (lane B after F109) | Final/Desktop · Terms, Privacy | F109 | done |
 | [F107b](F107b/spec.md) | The desktop You're in pop-up (split from F107; the owner saw the phone page after a join on staging) + the waiting room's clock before the first pong (lane A after F108) | Desktop · Join done, Join done (kit) | F108 | done |
 | [F12h](F12h/spec.md) | The fourth combined re-review: BACKLOG §1 after F12g (F55, F56, F54, F58, F57, F59, F57b, F63, F64, F57c, F66a, F68, F61, F70, F66b), before real users (lane B, after F66b; once F63, F64 and F66 have merged) | — | F64, F63, F66b, F68, F61, F70 | done |
 | [F53](F53/spec.md) | The winner moment when a live drop ends: the room, Home's and Drops' cards, Detail (**waits for the owner's design**) | — | F51 | blocked |
