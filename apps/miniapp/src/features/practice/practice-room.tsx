@@ -11,7 +11,7 @@ import { useT } from "@drop/i18n";
 import { CheckIcon } from "@drop/ui";
 import { Banner, Button, Sheet } from "@drop/ui/kit";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { LazyBoundary } from "../../components/lazy-boundary";
 import { BackLink } from "../../lib/back";
 import type { Session } from "../../lib/session";
@@ -56,10 +56,12 @@ export function PracticeRoom({
   const model = useRoomModel(view, me);
   const router = useRouter();
   // The round is over: Home's Get started ticks its practice step (F36), and Done shows the round (replaced, so Back
-  // from Done goes to the step before the round).
+  // from Done goes to the step before the round). Once per round, whatever re-renders until the page changes.
   const done = view.result ? resultHref(view.result) : null;
+  const replaced = useRef<string | null>(null);
   useEffect(() => {
-    if (done === null) return;
+    if (done === null || replaced.current === done) return;
+    replaced.current = done;
     markPracticeDone();
     router.replace(done);
   }, [done, router]);
