@@ -17,7 +17,7 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103), My drops and Me (F104), Wallet (F105), the live room (F106), the waiting room and the result (F107), each for everyone", () => {
+  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), a Winner (F103), My drops and Me (F104), Wallet (F105), the live room (F106), the waiting room and the result (F107), You're in (F107b), each for everyone", () => {
     expect(DESKTOP_PAGES).toEqual({
       "/": "everyone",
       "/drops": "everyone",
@@ -34,6 +34,7 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/drop/live": "everyone",
       "/drop/wait": "everyone",
       "/drop/result": "everyone",
+      "/drop/joined": "everyone",
     });
   });
 
@@ -69,13 +70,19 @@ describe("the desktop pages (F94 scope 2)", () => {
     expect(hasDesktopChrome("/settings/help/", signedIn)).toBe(false);
   });
 
-  it("/drop for everyone (F95); of its sub-pages the live room (F106), the waiting room and the result (F107), not You're in", () => {
+  it("/drop for everyone (F95); of its sub-pages the live room (F106), the waiting room and the result (F107)", () => {
     for (const path of ["/drop", "/drop/"]) {
       expect(hasDesktopChrome(path, guest)).toBe(true);
       expect(hasDesktopChrome(path, signedIn)).toBe(true);
       expect(hasDesktopChrome(path, starting)).toBe(true);
     }
-    expect(hasDesktopChrome("/drop/joined/", signedIn)).toBe(false);
+  });
+
+  it("You're in for everyone (F107b: from 1024 px it hands over to the drop page's pop-up), with or without the slash", () => {
+    for (const path of ["/drop/joined", "/drop/joined/"]) {
+      expect(hasDesktopChrome(path, signedIn)).toBe(true);
+      expect(hasDesktopChrome(path, starting)).toBe(true);
+    }
   });
 
   it("the live room (F106; a signed-in page: the room's gate keeps guests out), with or without the slash", () => {
@@ -107,7 +114,7 @@ describe("the desktop pages (F94 scope 2)", () => {
   });
 
   it("every other page keeps the phone column", () => {
-    for (const path of ["/me/notifications/", "/me/limits/", "/drop/joined/", "/practice/"]) {
+    for (const path of ["/me/notifications/", "/me/limits/", "/practice/"]) {
       expect(hasDesktopChrome(path, guest)).toBe(false);
       expect(hasDesktopChrome(path, signedIn)).toBe(false);
     }
