@@ -342,6 +342,24 @@
   text-align: right;
   white-space: nowrap;
 }
+/* The fee and, under it, the bid's clock (F100b, request 029; the board's 11 px, text-3, red and bold at 0:01 or less). */
+.rowEnd {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.rowClock {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--c-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.clockRed {
+  color: var(--c-red-text);
+  font-weight: 700;
+}
 .rowSkeleton {
   height: 56px;
   box-shadow: inset 0 -1px 0 var(--c-line-soft);
@@ -527,6 +545,7 @@ li:last-child > .moreRow {
 :lang(am) .stepValue,
 :lang(am) .logSub,
 :lang(am) .rowMeta,
+:lang(am) .rowClock,
 :lang(am) .moreHandle,
 :lang(am) .spentChip,
 :lang(am) .moreAll {

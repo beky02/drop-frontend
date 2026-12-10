@@ -1,5 +1,5 @@
 ---
-status: in-contract # proposed → accepted → in-contract → synced; shape from drop-backend's PM (9 Dec 2026); the owner's go for B38 9 Dec 2026 ("Go"); B38 merged in drop-backend local main 408b894 as 0.13.47 (10 Dec)
+status: synced # synced in drop-frontend by F100b (contracts 0.13.47, commit 21db8d1d, 10 Dec 2026); proposed → accepted → in-contract → synced; shape from drop-backend's PM (9 Dec 2026); the owner's go for B38 9 Dec 2026 ("Go"); B38 merged in drop-backend local main 408b894 as 0.13.47 (10 Dec)
 requested_by: F103
 contract_version: 0.13.45
 ---

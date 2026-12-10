@@ -180,6 +180,78 @@
   color: var(--c-red-text);
 }
 
+/*
+ * ——— The stats (F100b): 3 white cards in the header's slot, the value 26/32 over its 13 px label (the board's). Each
+ * card as wide as its whole amount ("ETB 1,098,000", not the board's "4.1M": plan D8), from 150 px ———
+ */
+
+.stats {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+}
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  min-width: 150px;
+  padding: 16px 20px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.statValue {
+  margin: 0;
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.statLabel {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+
+/* ——— The chips (F100b): the board's 40 px pills, 16 px across, 14 px; the chosen one dark, the others ringed ——— */
+
+.chipButton {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chipButton:hover .pill {
+  box-shadow: inset 0 0 0 1px var(--c-line-strong);
+}
+.pillOn,
+.chipButton:hover .pillOn {
+  background: var(--c-text);
+  box-shadow: none;
+  color: var(--c-white);
+  font-weight: 800;
+}
+/* A chip's next answer loading: the last one dimmed (the phone search's way). */
+.dim {
+  opacity: 0.6;
+}
+
 /* ——— The dark "Check any win" band, 40 px under the cards ——— */
 
 .band {
@@ -303,6 +375,10 @@
 }
 .bandBody:lang(am) {
   line-height: 23px;
+}
+.pill:lang(am),
+.statLabel:lang(am) {
+  line-height: 1.5;
 }
 .moreButton:lang(am) {
   line-height: 24px;

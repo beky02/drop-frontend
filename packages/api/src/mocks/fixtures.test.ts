@@ -130,6 +130,32 @@ describe("design sample data", () => {
     expect(db.claims[FIXTURE_IDS.won]).toMatchObject({ status: "UNCLAIMED", attempts: 0 });
   });
 
+  it("each bid's clock (0.13.47): bid 1 unknown; then the deadline the bid before left, and the phase's reset after it", () => {
+    const log = db.bids[FIXTURE_IDS.lost]!;
+    expect([log[0]!.clockLeftMs, log[0]!.resetS]).toEqual([null, 300]); // WARMUP, the engine didn't start it
+    for (const [before, bid] of log.slice(0, -1).map((row, i) => [row, log[i + 1]!] as const)) {
+      // The deadline the bid before left (its clock after it, rounded up to the second) less the time between them.
+      const left =
+        Date.parse(before.acceptedAt) + before.resetS! * 1000 - Date.parse(bid.acceptedAt);
+      expect([bid.seq, left - bid.clockLeftMs! >= 0 && left - bid.clockLeftMs! < 1000]).toEqual([
+        bid.seq,
+        true,
+      ]);
+      // A bid never shortens the clock.
+      expect(bid.resetS! * 1000).toBeGreaterThanOrEqual(bid.clockLeftMs!);
+    }
+    // After the step down from WARMUP (5:00) to HEATING (3:00), a bid doesn't move the deadline: its clock as it stood.
+    const stepped = log.find((bid) => bid.resetS! > 180 && bid.resetS! < 300)!;
+    expect(stepped.resetS! * 1000).toBeGreaterThanOrEqual(stepped.clockLeftMs!);
+    // The winning bid is in FINAL: 0:30 after it (the Winner page's "30 seconds after").
+    expect(log.at(-1)!.resetS).toBe(30);
+    // The live drop's feed, in HOT: 0:54 → 1:00 each.
+    const live = db.bids[FIXTURE_IDS.galaxy]!;
+    expect(new Set(live.map((bid) => `${bid.clockLeftMs}/${bid.resetS}`))).toEqual(
+      new Set(["54000/60"]),
+    );
+  });
+
   it("the claim deadline is 14 days after the close (TDD: claim_deadline = closed_at + 14 days)", () => {
     const closedAt = Date.parse(db.results[FIXTURE_IDS.won]?.closedAt ?? "");
     expect(Date.parse(db.claims[FIXTURE_IDS.won]?.claimDeadline ?? "") - closedAt).toBe(

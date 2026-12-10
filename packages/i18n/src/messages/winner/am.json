@@ -23,6 +23,7 @@
   "colTime": "የአገልጋይ ሰዓት",
   "colPlayer": "ተጫዋች",
   "colBid": "ቢድ",
+  "colClock": "ሰዓት",
   "checksT": "የፍትሃዊነት ማረጋገጫዎች",
   "checkStamped": "እያንዳንዱ ቢድ በአገልጋያችን ሰዓት ታትሟል",
   "checkLocked": "የቢድ መዝገቡ {time} ላይ ተቆልፏል",

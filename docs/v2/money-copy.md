@@ -403,3 +403,14 @@ message files by script. `TODO(am-review)` applies as to every new line. The til
 | `winner.spentTile` | {handle} spent | {handle} ያወጣው | the owner's board (Winner detail, 9 Dec 2026; am with the generic ending, plan D3) | the gold tile's label over the server's `winnerSpentSantim` |
 | `winner.spentNote` | {entry} entry + {bids, plural, one {# bid} other {# bids}} ({fees}) | {entry} መግቢያ + {bids, plural, one {# ቢድ} other {# ቢዶች}} ({fees}) | the owner's board (Winner detail, 9 Dec 2026; copied by script) | shown only when `entryFeeSantim` + the first `winnerBidsUsed` ladder fees equal the server's spend (plan D5); `{fees}` joined with `winner.feeSep` |
 | `winner.cancelled` | Cancelled · all refunded | ተሰርዟል · ሁሉም ተመልሷል | approved: `fairness.logCancelled` capitalised (the owner's board, 9 Dec 2026) | a cancelled drop's card instead of the winner; the spec's "everyone refunded" is an ask (plan D3) |
+
+## 18. Winners on desktop: the stats row (F100b)
+
+The owner's desktop Winners board (8 Dec 2026; "From 10 winners", "Awarded + delivered only"): the two money labels of
+the stats row, en and am copied from the board by script. Each label sits under its amount (`formatEtb`, the server's
+figure, contract 0.13.46); the row shows only when the first page's `stats` isn't null. `TODO(am-review)` applies.
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `winners.desk.stats.value` | in prizes | የሽልማት ዋጋ | the owner's board (Desktop · Winners, 8 Dec 2026; copied by script) | the server's `stats.totalPrizeValueSantim` (AWARDED + FULFILLED, null prices left out) |
+| `winners.desk.stats.avg` | average spent by a winner | አንድ አሸናፊ በአማካይ ያወጣው | the owner's board (Desktop · Winners, 8 Dec 2026; copied by script) | the server's `stats.averageSpentSantim` (the mean `winnerSpentSantim`, entry included) |

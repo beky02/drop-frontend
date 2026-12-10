@@ -43,6 +43,22 @@ for (const locale of LOCALES) {
             "data-end-row",
             "",
           );
+          // Each row's clock under its fee (request 029): before → after; the board's red row in `won` (seq 410, 0.8 s).
+          const clocks = page.locator("[data-rows] > li[data-seq] [data-clock]");
+          await expect(clocks).toHaveCount(6);
+          for (const clock of await clocks.all()) {
+            await expect(clock).toHaveText(/^\d+:\d\d\u00a0→\u00a0\d+:\d\d$/);
+          }
+          await expect(page.locator('[data-clock="red"]')).toHaveCount(state === "won" ? 1 : 0);
+          if (state === "won") {
+            await expect(page.locator('li[data-seq="410"] [data-clock]')).toHaveAttribute(
+              "data-clock",
+              "red",
+            );
+            await expect(page.locator('li[data-seq="410"] [data-clock]')).toHaveText(
+              /^0:01\u00a0→\u00a00:\d\d$/,
+            );
+          }
           await expect(page.locator("[data-steps]")).not.toContainText(/We called/);
           await expect(page.locator("[data-prize] [data-delivered]")).toHaveCount(
             state === "delivered" ? 1 : 0,

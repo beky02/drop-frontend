@@ -153,8 +153,11 @@ describe("the Winner page on the phone (F103)", () => {
       "408",
       "407",
     ]);
-    expect(text(phoneRows()[0])).toMatch(/ETB 15$/);
-    expect(text(phoneRows()[1])).toMatch(/ETB 2$/);
+    // The fee, then the bid's clock under it, each its own text (F100b; review M2).
+    const feeOf = (row: Element) => text([...row.querySelectorAll("b")].at(-1));
+    const clockIn = (row: Element) => text(row.querySelector("[data-clock]"));
+    expect(phoneRows().slice(0, 2).map(feeOf)).toEqual(["ETB 15", "ETB 2"]);
+    expect(phoneRows().slice(0, 2).map(clockIn)).toEqual(["0:20 → 0:30", "0:20 → 0:30"]);
     expect(firstOfLog()).toHaveAttribute("data-end-row");
     expect(phoneRows()[0]).toHaveAttribute("data-winner-row");
     fireEvent.click(screen.getByRole("button", { name: "Show all 412 bids" }));
@@ -166,6 +169,34 @@ describe("the Winner page on the phone (F103)", () => {
     expect(seqs).toEqual([...seqs].sort((a, b) => b - a));
     expect(firstOfLog()).toHaveAttribute("data-end-row");
     expect(logReads().every((entry) => !entry.authenticated)).toBe(true);
+  });
+
+  it("F100b: each row's clock under its fee: 0:20 → 0:30, red at 0:01 or less, — when the server can't say", async () => {
+    const bids = mock.db.bids[LOST]!;
+    bids.find((bid) => bid.seq === 410)!.clockLeftMs = 800; // the board's red row
+    bids.find((bid) => bid.seq === 409)!.clockLeftMs = null; // a drop paused before 29 Nov
+    bids.find((bid) => bid.seq === 408)!.resetS = null;
+    await open(codeOf(LOST));
+    await waitFor(() => expect(phoneRows()).toHaveLength(6));
+    const clockOf = (seq: number) =>
+      document.querySelector(`li[data-seq="${seq}"] [data-clock]`) as HTMLElement;
+    expect(text(clockOf(412))).toBe("0:20 → 0:30");
+    expect(clockOf(412)).toHaveAttribute("data-clock", "");
+    expect(text(clockOf(410))).toBe("0:01 → 0:30");
+    expect(clockOf(410)).toHaveAttribute("data-clock", "red");
+    expect([text(clockOf(409)), text(clockOf(408))]).toEqual(["—", "—"]);
+  });
+
+  it("F100b: an older server (no clock members on its rows): the rows as before, no clock line", async () => {
+    bidNumberOf(LOST, 412, 6); // Abel_77's 6th bid: ETB 15
+    for (const bid of mock.db.bids[LOST]!) {
+      Reflect.deleteProperty(bid, "clockLeftMs");
+      Reflect.deleteProperty(bid, "resetS");
+    }
+    await open(codeOf(LOST));
+    await waitFor(() => expect(phoneRows()).toHaveLength(6));
+    expect(document.querySelector("[data-clock]")).toBeNull();
+    expect(text([...phoneRows()[0]!.querySelectorAll("b")].at(-1))).toBe("ETB 15");
   });
 
   it("AC4: Getting the prize is Won ✓ and On its way, no dates and no We called; delivered: ✓ and the chip", async () => {
@@ -354,7 +385,7 @@ describe("the Winner page on desktop (F103)", () => {
     wide = true;
   });
 
-  it("the table: # · Server time to the ms · Player · Bid, the wide end row on top, no Clock column", async () => {
+  it("the table: # · Server time to the ms · Player · Bid · Clock, the wide end row on top", async () => {
     bidNumberOf(LOST, 412, 6); // the ladder's 6th fee, ETB 15
     const result = mock.db.results[LOST]!;
     // 10.9 s of silence: 10, never 11 (AC2 on desktop too).
@@ -366,15 +397,55 @@ describe("the Winner page on desktop (F103)", () => {
       "Server time",
       "Player",
       "Bid",
+      "Clock",
     ]);
     await waitFor(() => expect(table.querySelectorAll("tr[data-seq]")).toHaveLength(6));
     expect(text(table.querySelector("tbody tr"))).toBe(
       "0:00 · no new bid in 10 seconds · Abel_77 wins",
     );
     const first = table.querySelector('tr[data-seq="412"]')!;
-    expect(text(first)).toMatch(/^412\d{1,2}:\d{2}:\d{2}\.\d{3} [AP]MAAbel_77ETB 15$/);
+    expect([...first.querySelectorAll("td")].map(text)).toEqual([
+      "412",
+      expect.stringMatching(/^\d{1,2}:\d{2}:\d{2}\.\d{3} [AP]M$/),
+      "AAbel_77",
+      "ETB 15",
+      "0:20 → 0:30",
+    ]);
     expect(document.querySelector("[data-desktop-winner]")).not.toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Winner");
+  });
+
+  it("F100b: the Clock cell, red at 0:01 or less, — for a null; an older server's log has no Clock column", async () => {
+    const bids = mock.db.bids[LOST]!;
+    bids.find((bid) => bid.seq === 410)!.clockLeftMs = 1000;
+    bids.find((bid) => bid.seq === 411)!.clockLeftMs = null;
+    const { view } = await open(codeOf(LOST));
+    const table = await screen.findByRole("table");
+    await waitFor(() => expect(table.querySelectorAll("tr[data-seq]")).toHaveLength(6));
+    const cell = (seq: number) => table.querySelector(`tr[data-seq="${seq}"] [data-clock]`)!;
+    expect([text(cell(412)), text(cell(411)), text(cell(410))]).toEqual([
+      "0:20 → 0:30",
+      "—",
+      "0:01 → 0:30",
+    ]);
+    expect(cell(410)).toHaveAttribute("data-clock", "red");
+    expect(cell(412)).toHaveAttribute("data-clock", "");
+    view.unmount();
+    for (const bid of bids) {
+      Reflect.deleteProperty(bid, "clockLeftMs");
+      Reflect.deleteProperty(bid, "resetS");
+    }
+    await open(codeOf(LOST));
+    const old = await screen.findByRole("table");
+    await waitFor(() => expect(old.querySelectorAll("tr[data-seq]")).toHaveLength(6));
+    expect(within(old).getAllByRole("columnheader").map(text)).toEqual([
+      "#",
+      "Server time",
+      "Player",
+      "Bid",
+    ]);
+    expect(old.querySelector("[data-clock]")).toBeNull();
+    expect(old.querySelector("[data-end-row] td")).toHaveAttribute("colspan", "4");
   });
 
   it("Download CSV reads the public log.csv without a token and saves it as <code>-bid-log.csv", async () => {

@@ -35,6 +35,7 @@ describe("winnersPagesQuery (F31a: G3's search and paging)", () => {
       "winnersPages",
       "Galaxy",
       false,
+      "all",
     ]);
   });
 
@@ -65,12 +66,46 @@ describe("winnersPagesQuery (F31a: G3's search and paging)", () => {
 
   it("the next page by nextCursor with the same q; null ends the list", async () => {
     const options = winners.winnersPagesQuery(api, "TV");
-    const more = { items: [], nextCursor: "20" } as never;
+    const more = { items: [], nextCursor: "all-20" } as never;
     const last = { items: [], nextCursor: null } as never;
-    expect(options.getNextPageParam(more, [more], undefined, [undefined])).toBe("20");
+    expect(options.getNextPageParam(more, [more], undefined, [undefined])).toBe("all-20");
     expect(options.getNextPageParam(last, [last], undefined, [undefined])).toBeUndefined();
-    await options.queryFn!({ pageParam: "20", signal: new AbortController().signal } as never);
+    await options.queryFn!({ pageParam: "all-20", signal: new AbortController().signal } as never);
     const read = mock.log.find((entry) => entry.op === "GET /winners")!;
-    expect([read.query.q, read.query.cursor]).toEqual(["TV", "20"]);
+    expect([read.query.q, read.query.cursor]).toEqual(["TV", "all-20"]);
+  });
+
+  it("F100b: a chip goes on every page (category=, or kind=kit), with its own key; All sends neither", async () => {
+    const read = async (chip: winners.WinnersChip | null, pageParam?: string) => {
+      const from = mock.log.length;
+      await winners.winnersPagesQuery(api, "", chip).queryFn!({
+        pageParam,
+        signal: new AbortController().signal,
+      } as never);
+      const entry = mock.log.slice(from).find((logged) => logged.op === "GET /winners")!;
+      return [entry.query.category, entry.query.kind, entry.query.cursor];
+    };
+    expect(await read("PHONE")).toEqual(["PHONE", undefined, undefined]);
+    expect(await read("PHONE", "PHONE-20")).toEqual(["PHONE", undefined, "PHONE-20"]);
+    expect(await read("kit")).toEqual([undefined, "kit", undefined]);
+    expect(await read("kit", "kit-20")).toEqual([undefined, "kit", "kit-20"]);
+    expect(await read(null)).toEqual([undefined, undefined, undefined]);
+    // Each chip pages in its own query, so a cursor never travels to another chip (the contract's 422).
+    const keys = (["PHONE", "TV", "kit", null] as const).map(
+      (chip) => winners.winnersPagesQuery(api, "", chip).queryKey,
+    );
+    expect(keys).toEqual([
+      ["winnersPages", "", false, "PHONE"],
+      ["winnersPages", "", false, "TV"],
+      ["winnersPages", "", false, "kit"],
+      ["winnersPages", "", false, "all"],
+    ]);
+    expect(winners.winnersPagesQuery(api, "").queryKey).toEqual(keys[3]);
+  });
+
+  it("chipOf: a filters entry's chip, the Kits chip for kind kit, null for an entry with neither", () => {
+    expect(winners.chipOf({ category: "TV", count: 3 })).toBe("TV");
+    expect(winners.chipOf({ kind: "kit", count: 2 })).toBe("kit");
+    expect(winners.chipOf({ count: 1 } as never)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.45) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.47) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -1737,7 +1737,7 @@ export interface paths {
         };
         /**
          * The bid log (paged by sequence); players only while the drop runs (LIVE or PAUSED)
-         * @description **While the drop is LIVE or PAUSED only its players read it** (B21b, ADR-019 §4): without an Authorization header 401 `UNAUTHENTICATED`; a header that doesn't verify (or a session that ended) 401; a suspended or closed account 403 `FORBIDDEN`; signed in without an ACTIVE registration in the drop 403 `NOT_REGISTERED`. At every other status (SCHEDULED, and once it ends: AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED) it is public: no session needed, and an Authorization header is verified but its answer discarded (even one that doesn't verify reads the log). The status that decides is the one the page is read with. The order: 422, 404, then 401, then 403 `FORBIDDEN`, then 403 `NOT_REGISTERED`. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first:** `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), in descending `seq` order, paged on with the last item's `seq` as the next `beforeSeq`. Don't mix them: any `afterSeq` with `order=desc` (even 0), or `beforeSeq` without `order=desc`, is 422. Fewer than `limit` items means the log ends there for now (oldest first: a LIVE drop gets more; newest first: the first bid was reached). A LIVE drop's newest-first pages have no gaps (a later bid only adds a newer seq). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
+         * @description **While the drop is LIVE or PAUSED only its players read it** (B21b, ADR-019 §4): without an Authorization header 401 `UNAUTHENTICATED`; a header that doesn't verify (or a session that ended) 401; a suspended or closed account 403 `FORBIDDEN`; signed in without an ACTIVE registration in the drop 403 `NOT_REGISTERED`. At every other status (SCHEDULED, and once it ends: AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED) it is public: no session needed, and an Authorization header is verified but its answer discarded (even one that doesn't verify reads the log). The status that decides is the one the page is read with. The order: 422, 404, then 401, then 403 `FORBIDDEN`, then 403 `NOT_REGISTERED`. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first:** `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), in descending `seq` order, paged on with the last item's `seq` as the next `beforeSeq`. Don't mix them: any `afterSeq` with `order=desc` (even 0), or `beforeSeq` without `order=desc`, is 422. Fewer than `limit` items means the log ends there for now (oldest first: a LIVE drop gets more; newest first: the first bid was reached). A LIVE drop's newest-first pages have no gaps (a later bid only adds a newer seq). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in). Each bid also carries its clock (0.13.47, not hashed, not in `log.csv`): `clockLeftMs`, the time left when it was accepted, and `resetS`, the clock right after it.
          */
         get: {
             parameters: {
@@ -2596,13 +2596,17 @@ export interface paths {
         };
         /**
          * Recent winners (the Winners tab), newest first
-         * @description Public (an Authorization header is ignored, even one that doesn't verify). Drops won (AWARDED, FULFILLED, and FORFEITED: forfeited wins are listed, without a photo), newest `closedAt` first, ties by `dropId` descending, pages of 20: pass `nextCursor` back as `cursor` with the same `q` (null: the last page). `q` (trimmed) matches the product name (case-insensitive, any part of it; `%` and `_` match themselves) or the drop's code exactly, read as `GET /drops/by-code/{code}` reads it (`dr-7k2q9` and `7K2Q9` find `DR-7K2Q9`); it never searches a phone number or anything else about the winner (don't send one: it finds nothing). Omit an empty `q` (`?q=` is 422). `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while the winner consents (`PUT /awards/{dropId}/photo-consent`; null until B23f publishes photos), `deliveryStatus` DELIVERED once the prize was handed over. A per-process cap of reads in flight and a time limit on the read: over either, 503 at once, nothing changed. A page without an Authorization header is shared and may be up to 10 s old (see the `Cache-Control` rule: a new winner, a delivery), except one that shows a `winnerPhoneMask` or a `deliveryPhotoUrl`, which is never shared: an opt-out hides them at once. With an Authorization header the page is the same, never shared.
+         * @description Public (an Authorization header is ignored, even one that doesn't verify). Drops won (AWARDED, FULFILLED, and FORFEITED: forfeited wins are listed, without a photo), newest `closedAt` first, ties by `dropId` descending, pages of 20: pass `nextCursor` back as `cursor` with the same `q`, `category` and `kind` (null: the last page). `q` (trimmed) matches the product name (case-insensitive, any part of it; `%` and `_` match themselves) or the drop's code exactly, read as `GET /drops/by-code/{code}` reads it (`dr-7k2q9` and `7K2Q9` find `DR-7K2Q9`); it never searches a phone number or anything else about the winner (don't send one: it finds nothing). Omit an empty `q` (`?q=` is 422). `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while the winner consents (`PUT /awards/{dropId}/photo-consent`; null until B23f publishes photos), `deliveryStatus` DELIVERED once the prize was handed over. A per-process cap of reads in flight and a time limit on the read: over either, 503 at once, nothing changed. A page without an Authorization header is shared and may be up to 10 s old (see the `Cache-Control` rule: a new winner, a delivery), except one that shows a `winnerPhoneMask` or a `deliveryPhotoUrl`, which is never shared: an opt-out hides them at once. With an Authorization header the page is the same, never shared. **B37 (0.13.46):** the chips `category` or `kind` (one at a time) narrow the list and combine with `q`; a cursor belongs to its chip (another chip's, or none's, is 422), as `GET /drops`' `kind`. The first page (no `cursor`) carries `stats` and `filters` over the whole history, whatever the `q` or the chip; later pages carry them as null. They are counts and sums only (no handle, mask or photo), on the shared answer, and may be up to 10 s behind the items (the server keeps its own copy that long), so a shared page's figures may be up to 20 s old in all. Rarely, when the server can't count them within the read's time limit, a first page still answers 200 with its items and both null: show the All chip only and hide the stats row.
          */
         get: {
             parameters: {
                 query?: {
                     cursor?: string;
                     q?: string;
+                    /** @description B37: only winners of drops whose product is a PRODUCT of this category. A business kit is under `kind=kit` only, whatever its category (a game-zone kit, GAMING, is a Kits win), so no winner is under two chips. Not with `kind` (422). */
+                    category?: components["schemas"]["ProductCategory"];
+                    /** @description B37, the Kits chip. Only winners of drops whose product is a KIT. Not with `category` (422). `product` is not a chip here (422): for every prize send no chip, for one kind of product send its `category`. */
+                    kind?: "kit";
                 };
                 header?: never;
                 path?: never;
@@ -2619,10 +2623,32 @@ export interface paths {
                         "application/json": {
                             items: components["schemas"]["Winner"][];
                             nextCursor: string | null;
+                            /** @description B37, the stats row. Over every winner the list shows, ignoring `q`, `category` and `kind` (every first page carries the same figures), counting AWARDED and FULFILLED drops only (a FORFEITED prize reached nobody: it stays in `items` and in `filters`). Null below 10 such winners (the server's own threshold: hide the row), on every page after the first, and on a first page the server couldn't count in time (rare: hide the row). */
+                            stats: {
+                                /** @example 126 */
+                                prizesWon: number;
+                                /**
+                                 * @description The sum of their `referencePriceSantim`; a null one is left out (still counted in `prizesWon`).
+                                 * @example 410000000
+                                 */
+                                totalPrizeValueSantim: number;
+                                /**
+                                 * @description The mean `winnerSpentSantim` (entry included) over the same drops, rounded to the nearest santim, half up.
+                                 * @example 4100
+                                 */
+                                averageSpentSantim: number;
+                            } | null;
+                            /** @description B37, the chips with their counts. Each counts the rows the list shows under it (AWARDED, FULFILLED and FORFEITED), ignoring `q` and the active chip; a kit counts under `kind: kit` only. Most first, ties in `ProductCategory`'s order then `kit`; chips with no winner are left out (`[]` with none). Labels are the app's copy (show an unknown category as OTHER's). On the first page; null on later pages and on a first page the server couldn't count in time (rare: show All only). Up to 10 s behind the items: keep showing the chip the URL names even when it isn't listed yet (its first winner's chip comes with the next count). */
+                            filters: ({
+                                category?: components["schemas"]["ProductCategory"];
+                                /** @enum {string} */
+                                kind?: "kit";
+                                count: number;
+                            } & (unknown | unknown))[] | null;
                         };
                     };
                 };
-                /** @description VALIDATION (a malformed cursor; a `q` longer than 60 characters, empty after trimming, or with a control character: `errors[].loc` names the parameter) */
+                /** @description VALIDATION (a malformed cursor, or one from another `category` or `kind`, or from none; a `q` longer than 60 characters, empty after trimming, or with a control character; an unknown `category` or `kind`; both `category` and `kind`, named as `kind`. `errors[].loc` names the parameter) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -5184,6 +5210,16 @@ export interface components {
             bidNumber: number;
             /** Format: date-time */
             acceptedAt: string;
+            /**
+             * @description (0.13.47) The clock right after this bid, in whole seconds rounded up: ceil((the deadline after the bid − `acceptedAt`) / 1000), as the bid's own transaction set it. It is the phase's reset (`Phase.resetS`) whenever the reset set the deadline, which is almost every bid. A bid never shortens the clock: when the deadline in force was later than `acceptedAt` + the reset (a bid soon after a step down to a shorter reset, or soon after a resume that left more time), the bid didn't move it, and `resetS` is the clock as it stood, rounded up. Not hashed: `log.csv` and the chain don't carry it. Null only for a row whose deadline isn't after its time, which the bid path never writes.
+             * @example 10
+             */
+            resetS: number | null;
+            /**
+             * @description (0.13.47) The time left on the deadline in force when the bid was accepted, in ms: that deadline − `acceptedAt`. The deadline in force is the one a resume set, when the drop was paused and resumed since the previous bid; else the previous bid's deadline; for the first bid, the drop's first deadline (its actual start + the first phase's reset). A pause uses none of it. The clock right after the bid is max(`clockLeftMs`, `resetS` × 1000) to the second. Not hashed. Null where the server's records can't give it exactly, never a guess: every bid of a drop paused and resumed before 29 Nov 2026 (its resume records don't say which bid came before them), the first bid of a drop that wasn't started by the engine (test and dev data: `make seed`, `make seed-drop`) unless a resume came before it, and a broken record.
+             * @example 3412
+             */
+            clockLeftMs: number | null;
             /** @description The genesis hash for seq 1 */
             prevHash: string;
             hash: string;

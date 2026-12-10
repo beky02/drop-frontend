@@ -354,13 +354,17 @@
   line-height: 20px;
 }
 .colSeq {
-  width: 70px;
+  width: 64px;
 }
 .colTime {
   width: 170px;
 }
 .colBid {
-  width: 100px;
+  width: 92px;
+}
+/* "0:03 → 0:10" (F100b), on one line. */
+.colClock {
+  width: 116px;
 }
 .table th {
   padding: 10px 14px;
@@ -428,6 +432,40 @@
 .fee {
   font-weight: 700;
   white-space: nowrap;
+}
+/* A bid's clock (request 029): text-2, red and bold at 0:01 or less (the board's). */
+.clock {
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.clockRed {
+  color: var(--c-red-text);
+  font-weight: 700;
+}
+/*
+ * Under 1280 px the log card is ~540 px wide and the Clock column (F100b) left the player ~40 px, breaking nicknames
+ * mid-word: tighter columns and 10 px cell sides, measured at 1024 (# 28, Amharic time 136, fee 49, clock 85 px), give
+ * the player ~130 px. From 1280 the board's widths.
+ */
+@media (width < 80rem) {
+  .colSeq {
+    width: 48px;
+  }
+  .colTime {
+    width: 160px;
+  }
+  .colBid {
+    width: 72px;
+  }
+  .colClock {
+    width: 108px;
+  }
+  .table th,
+  .table td,
+  .endRow td {
+    padding-inline: 10px;
+  }
 }
 .rowSkeleton td {
   height: 48px;

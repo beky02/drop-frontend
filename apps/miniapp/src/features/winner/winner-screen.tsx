@@ -33,9 +33,11 @@ import { useDropId } from "../../lib/use-drop-id";
 import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
 import { ShellLink } from "../../shell/shell-link";
 import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
+import { logHasClocks } from "./bid-clock";
 import { LazyDesktopWinner } from "./desktop/desktop-winner-lazy";
 import { WinnerSkeleton } from "./desktop/winner-skeleton";
 import {
+  BidClock,
   CrownGlyph,
   LogError,
   LogMore,
@@ -433,6 +435,9 @@ function LogCard({
   const won = view.kind === "won" && result.winningBid !== null;
   const handle = result.winnerHandle ?? "";
   const seconds = silenceSeconds(result.closedAt, result.winningBid?.acceptedAt);
+  // Each row's clock under its fee (F100b), unless the server is older than 0.13.47 (no members: plan D3).
+  // While the first page loads the column is drawn (no shift when 0.13.47's rows land).
+  const clocks = !page.log.data || logHasClocks(rows);
   return (
     <section aria-labelledby="winner-log" data-log="" className={`${styles.card} ${styles.log}`}>
       <h2 id="winner-log" className={styles.logTitle}>
@@ -463,6 +468,7 @@ function LogCard({
                   bid={bid}
                   fee={rowFee(bid.bidNumber, drop.ladderSantim)}
                   winner={won && bid.handle === handle}
+                  clocks={clocks}
                 />
               ))
             : [0, 1, 2].map((n) => (
@@ -481,15 +487,20 @@ function LogCard({
   );
 }
 
-/** A bid (the boards' row, no clock until request 029): the avatar, the handle, the time and the mask if sent; the fee. */
+/**
+ * A bid (the boards' row): the avatar, the handle, the time and the mask if sent; the fee, and under it the bid's clock
+ * (request 029: "0:03 → 0:10", red at 0:01 or less, "—" when the server can't say) when the log carries clocks.
+ */
 const PhoneRow = memo(function PhoneRow({
   bid,
   fee,
   winner,
+  clocks,
 }: {
   bid: Schemas["PublicBid"];
   fee: number | undefined;
   winner: boolean;
+  clocks: boolean;
 }) {
   const etb = useFormatEtb();
   const formatDate = useFormatDate();
@@ -512,7 +523,14 @@ const PhoneRow = memo(function PhoneRow({
           ) : null}
         </span>
       </span>
-      <b className={styles.rowFee}>{fee === undefined ? "—" : noBreak(etb(fee))}</b>
+      {clocks ? (
+        <span className={styles.rowEnd}>
+          <b className={styles.rowFee}>{fee === undefined ? "—" : noBreak(etb(fee))}</b>
+          <BidClock bid={bid} className={styles.rowClock} redClassName={styles.clockRed} />
+        </span>
+      ) : (
+        <b className={styles.rowFee}>{fee === undefined ? "—" : noBreak(etb(fee))}</b>
+      )}
     </li>
   );
 });

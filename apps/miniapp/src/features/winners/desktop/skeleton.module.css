@@ -14,13 +14,16 @@
 
 /* ——— The header: the title and line (up to 620 px), and the slot at its right (F100b: the 3 number cards) ——— */
 
+/* The stats move under the title when the two don't fit side by side (1024 px; long amounts or Amharic, F100b). */
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 40px;
+  gap: 24px 40px;
 }
 .intro {
+  flex: 1 1 360px;
   min-width: 0;
   max-width: 620px;
 }
@@ -42,6 +45,39 @@
   display: flex;
   align-items: flex-end;
   gap: 12px;
+}
+
+/*
+ * ——— The chips (F100b): 48 px targets with the board's 40 px pills, so a pill's top is the board's 28 px under the
+ * header and the cards the board's 20 px under it. The first paint draws the row's shapes, so the cards don't move when
+ * the first page's chips land. ———
+ */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 24px;
+}
+.chips + .grid {
+  margin-top: 16px;
+}
+.chipShape {
+  height: 40px;
+  margin-block: 4px;
+  border-radius: var(--r-pill);
+}
+.w56 {
+  width: 56px;
+}
+.w64 {
+  width: 64px;
+}
+.w76 {
+  width: 76px;
+}
+.w92 {
+  width: 92px;
 }
 
 /* ——— The cards: three across, 24 px apart, 28 px under the header (the board's gap to the next block) ——— */
