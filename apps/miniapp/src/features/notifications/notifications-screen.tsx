@@ -6,24 +6,24 @@
 // reads `preferences.newDropAlerts` (Manage → Me). Nothing is optimistic: the dots, the counts and the bell come from
 // the server after each read call (rule 2). drop-backend serves the inbox since 0.13.19 (B22a; "Coming soon" went with
 // F31b).
-import {
-  meQuery,
-  notificationsPagesQuery,
-  toProblem,
-  type ApiClient,
-  type NotificationsTab,
-} from "@drop/api";
+import { meQuery, notificationsPagesQuery, type ApiClient, type NotificationsTab } from "@drop/api";
 import { useT } from "@drop/i18n";
-import { States, useNow } from "@drop/ui";
-import { BackBar, Button, EmptyState, Skeleton } from "@drop/ui/kit";
+import { useNow } from "@drop/ui";
+import { BackBar, Button } from "@drop/ui/kit";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
+import {
+  BellLine,
+  InboxEmpty,
+  InboxError,
+  InboxLoading,
+  InboxUnreadEmpty,
+} from "./components/inbox-states";
 import { NotificationRow, type Notice } from "./components/notification-row";
 import { NotificationsTabs } from "./components/notifications-tabs";
 import { useMarkRead } from "./use-mark-read";
@@ -40,7 +40,9 @@ export const tabOf = (unread: string | null): NotificationsTab =>
 /** The route: the tab from the URL (`?unread=true`), read inside `<Suspense>` (static export). */
 export function NotificationsRoute(deps: NotificationsDeps) {
   return (
-    <Suspense fallback={<Frame tab="all" unreadCount={null} right={null} body={<Loading />} />}>
+    <Suspense
+      fallback={<Frame tab="all" unreadCount={null} right={null} body={<InboxLoading />} />}
+    >
       <FromUrl {...deps} />
     </Suspense>
   );
@@ -126,18 +128,21 @@ function NotificationsScreen({
 
   let body: ReactNode;
   if (!settled || (signedIn && pages.isPending)) {
-    body = <Loading />;
+    body = <InboxLoading />;
   } else if (signedIn && pages.isError && pages.data === undefined) {
-    const code = toProblem(pages.error).code;
-    const retry = () => void pages.refetch();
-    body =
-      code === "NETWORK" ? (
-        <States state="offline" onRetry={retry} retryBusy={pages.isFetching} />
-      ) : (
-        <GenericError onRetry={retry} busy={pages.isFetching} />
-      );
+    body = (
+      <InboxError
+        error={pages.error}
+        onRetry={() => void pages.refetch()}
+        busy={pages.isFetching}
+      />
+    );
   } else if (items.length === 0) {
-    body = tab === "unread" ? <UnreadEmpty /> : <Empty />;
+    body = (
+      <div className="rounded-v2-card bg-white">
+        {tab === "unread" ? <InboxUnreadEmpty /> : <InboxEmpty />}
+      </div>
+    );
   } else {
     body = (
       <List
@@ -227,62 +232,5 @@ function AlertsLine({ on }: { on: boolean }) {
       </span>
       <b className="shrink-0 text-link">{t("manage")} ›</b>
     </ShellLink>
-  );
-}
-
-function BellLine() {
-  return (
-    <svg
-      aria-hidden="true"
-      width={16}
-      height={16}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0 text-text-3"
-    >
-      <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" />
-      <path d="M10 20a2 2 0 0 0 4 0" />
-    </svg>
-  );
-}
-
-function Empty() {
-  const t = useT("notifications");
-  return (
-    <div className="rounded-v2-card bg-white">
-      <EmptyState
-        icon={<BellLine />}
-        title={t("emptyTitle")}
-        body={t("emptyBody")}
-        cta={
-          <Button href="/drops/" Link={ShellLink}>
-            {t("findDrop")}
-          </Button>
-        }
-      />
-    </div>
-  );
-}
-
-function UnreadEmpty() {
-  const t = useT("notifications");
-  return (
-    <div className="rounded-v2-card bg-white">
-      <EmptyState title={t("unreadEmpty")} />
-    </div>
-  );
-}
-
-function Loading() {
-  return (
-    <div aria-busy="true" className="flex flex-col gap-s-3">
-      <Skeleton variant="row" />
-      <Skeleton variant="row" />
-      <Skeleton variant="row" />
-    </div>
   );
 }
