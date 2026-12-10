@@ -27,7 +27,7 @@ import { messages as winner } from "@drop/i18n/messages/winner";
 import { ShareIcon, noBreak } from "@drop/ui";
 import { Button, Photo, TrophyIcon, safePhoto } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
-import { memo, type ReactNode } from "react";
+import { memo, useEffect, useRef, type ReactNode } from "react";
 import { useConfig } from "../../../config/use-config";
 import { dropHref } from "../../../lib/links";
 import { resultHref } from "../../../lib/result-href";
@@ -105,9 +105,7 @@ function Page({
     <main data-desktop-result={view.kind} className={RESULT_BOX.page}>
       <div className={WRAP}>
         <h1 className="sr-only">{t("title")}</h1>
-        <p data-outcome="" aria-live="polite" className="sr-only">
-          {announce ?? ""}
-        </p>
+        <Announce text={announce ?? ""} />
         {body}
       </div>
     </main>
@@ -219,6 +217,19 @@ function Won({
       </div>
     </div>
   );
+}
+
+/**
+ * The page's polite region. It mounts empty and the outcome is written into it after: a live region that arrives with
+ * its text already in it isn't read out, and at this width the region is new when the outcome is known (the phone keeps
+ * one region from loading to decided, F08a; its copy here is hidden from 1024 px).
+ */
+function Announce({ text }: { text: string }) {
+  const region = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (region.current) region.current.textContent = text;
+  }, [text]);
+  return <p ref={region} data-outcome="" aria-live="polite" className="sr-only" />;
 }
 
 /**

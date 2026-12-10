@@ -243,10 +243,12 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
   const result = useQuery({ ...resultOptions, enabled: settled, refetchInterval: askAgainIn });
   const view =
     result.data !== undefined && drop.data ? resultView(result.data, drop.data.status) : null;
-  // The last beats (public): only the lost view tells them, and only with a winning bid (review Q4).
+  // The last beats (public): only the phone's lost view tells them, and only with a winning bid (review Q4). The desktop
+  // board doesn't show them, so it doesn't read them (F107 review Q1: no read at the shared end moment it won't use);
+  // after a failed desktop chunk `desktop` is false and the phone page reads them.
   const latest = useQuery({
     ...latestBidsQuery(api, dropId),
-    enabled: settled && view?.kind === "lost" && Boolean(result.data?.winningBid),
+    enabled: settled && !desktop && view?.kind === "lost" && Boolean(result.data?.winningBid),
   });
 
   const failed = result.isError ? result.error : drop.isError ? drop.error : null;
@@ -313,7 +315,7 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
           api={api}
           session={session}
           announce={announce}
-          support={<ResultSupport code={drop.data.code ?? null} />}
+          support={drop.data.code ? <ResultSupport code={drop.data.code} /> : null}
           phoneBody={
             view.kind === "won" || view.kind === "lost" ? null : (
               <Outcome

@@ -19,13 +19,15 @@
   overflow: hidden;
   background: radial-gradient(circle at 50% 40%, var(--c-white) 0%, var(--c-stage) 72%);
 }
+/* The board's art box: 168 px tall from 26 px (clear of the clock block, the days line too), at most 240 px wide (clear
+   of the two pills at 1024). */
 .photo {
   position: absolute;
   top: 26px;
   left: 50%;
   width: auto;
-  max-width: 60%;
-  height: 190px;
+  max-width: min(60%, 240px);
+  height: 168px;
   object-fit: contain;
   transform: translateX(-50%);
 }
@@ -54,7 +56,7 @@
 .sound {
   position: absolute;
   top: 9px;
-  right: 5px;
+  right: 16px;
   z-index: 1;
   display: inline-flex;
   align-items: center;
@@ -310,9 +312,6 @@
 }
 .amber {
   background: var(--c-amber);
-}
-.orange {
-  background: var(--c-orange);
 }
 .red {
   background: var(--c-red);

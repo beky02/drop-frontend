@@ -174,7 +174,10 @@ for (const locale of LOCALES) {
         "data-clock",
         /^\d{1,2}:\d\d:\d\d$/,
       );
-      await expect(board(page).getByText(/2/).first()).toBeVisible();
+      // The days line itself (wait.days for 2, "# days"), and the timer's name starts with it.
+      const days = copy.wait.days.replace(/^.*other \{(.*)\}\}$/, "$1").replace("#", "2");
+      await expect(board(page).locator("[data-days]")).toHaveText(days);
+      await expect(board(page).getByRole("timer")).toHaveAccessibleName(new RegExp(`^${days} `));
       await fits(page, WIDE);
       await settle(page);
       await checkScreen(page, testInfo, { name: "desk-wait-days-1440", locale, screen: WIDE });

@@ -23,21 +23,26 @@ import { useDevicePrefs } from "../../../state/device-prefs";
 import { renderLiveRoom, serve } from "../../../test/live-room";
 import { WaitRoute } from "../wait-screen";
 
-/** While `on`, the desktop chunk throws as it renders: a chunk that failed (F94 D19). */
-const boom = vi.hoisted(() => ({ on: false }));
+/**
+ * While `on`, the desktop chunk throws as it renders: a chunk that failed (F94 D19). While `hold`, it never arrives: a
+ * chunk still on its way (the boundary's holding skeleton stays).
+ */
+const boom = vi.hoisted(() => ({ on: false, hold: false }));
 vi.mock("./desktop-wait", async (importOriginal) => {
   const real = await importOriginal<typeof import("./desktop-wait")>();
   function DesktopWait(props: Parameters<typeof real.DesktopWait>[0]) {
     if (boom.on) throw new Error("the desktop chunk failed");
+    if (boom.hold) throw new Promise(() => {});
     return <real.DesktopWait {...props} />;
   }
   return { ...real, DesktopWait };
 });
 
 let search = new URLSearchParams();
+const navigation = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/drop/wait/",
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: navigation.replace, prefetch: vi.fn() }),
   useSearchParams: () => search,
 }));
 vi.mock("next/link", () => ({
@@ -52,9 +57,11 @@ vi.mock("next/link", () => ({
   },
 }));
 
-// The desktop chunk, loaded up front: its first import is real time, which the fake clock can't wait for.
+// The desktop chunk and the top-up sheet, loaded up front: their first import is real time, which the fake clock can't
+// wait for.
 beforeAll(async () => {
   await import("./desktop-wait");
+  await import("../../topup/topup-sheet");
 });
 
 const TV = FIXTURE_IDS.lgTv;
@@ -70,6 +77,8 @@ beforeEach(() => {
   vi.setSystemTime(Date.UTC(2026, 10, 23, 17, 36, 40));
   search = new URLSearchParams({ code: dropCode(TV) });
   boom.on = false;
+  boom.hold = false;
+  navigation.replace.mockReset();
   wide = true;
   window.matchMedia = ((media: string) => ({
     get matches() {
@@ -86,9 +95,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function world(serverOffsetMs = 0) {
+function world(serverOffsetMs = 0, toStartMs = TO_START_MS) {
   fake = createFakeLive({ serverOffsetMs });
-  story = liveStory({ dropId: TV, startedAtMs: Date.now() + TO_START_MS });
+  story = liveStory({ dropId: TV, startedAtMs: Date.now() + toStartMs });
 }
 const nowS = () => Math.round((fake.serverNow() - story.startedAtMs) / 1000);
 /** The user's private state before the start: entry paid, no bids, ETB 75 (wait-room.test's). */
@@ -205,6 +214,7 @@ describe("F107 — the waiting room on desktop", () => {
       "Your demo balance is used up. Ask the DROP team for more.",
     );
     expect(screen.queryByRole("button", { name: /ETB/ })).toBeNull();
+    expect(board()!.textContent).not.toMatch(/telebirr/i);
   });
 
   it("phase 2 (top-ups on): Top up under the cover line while it is short", async () => {
@@ -214,22 +224,34 @@ describe("F107 — the waiting room on desktop", () => {
     mock.db.config.flags.topup = true;
     await open({ mock });
     const before = board()!.querySelector<HTMLElement>("[data-before]")!;
-    expect(within(before).getByRole("button", { name: "Top up" })).toBeInTheDocument();
     expect(board()!.querySelector("[data-demo-low]")).toBeNull();
+    // It opens the sheet on the shortfall's preset: ETB 158 of bids − ETB 75 = ETB 83 short → ETB 100 (the phone's rule).
+    fireEvent.click(within(before).getByRole("button", { name: "Top up" }));
+    await run(50);
+    const sheet = screen.getByRole("dialog", { name: "Top up with telebirr" });
+    const pressed = within(sheet)
+      .getAllByRole("button", { pressed: true })
+      .map((chip) => text(chip));
+    expect(pressed).toEqual(["ETB 100"]);
   });
 
   it("How the clock works: the drop's own phases, their resets and colours", async () => {
     world();
-    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    const scheduled = story.scheduled(nowS());
+    serve(fake, TV, [scheduled, youBefore()]);
     await open();
+    // The snapshot's own resets (not the board's sample 1:00 · 0:45 · 0:30 · 0:20 · 0:10).
+    expect(scheduled.phases.map((phase) => phase.resetS)).toEqual([300, 180, 60, 30, 10]);
     const steps = [...board()!.querySelectorAll("[data-clock-steps] li")];
-    expect(steps.length).toBeGreaterThan(1);
     // The time in bold, then the sentence (which says it again: the bold one is hidden from screen readers).
-    expect(text(steps[0])).toMatch(
-      /^\d+:\d\d at the start, each bid puts the clock back to \d+:\d\d$/,
-    );
+    expect(steps.map((step) => text(step))).toEqual([
+      "5:00 at the start, each bid puts the clock back to 5:00",
+      "3:00 later, back to 3:00",
+      "1:00 then back to 1:00",
+      "0:30 then back to 0:30",
+      "0:10 at the end, back to 0:10",
+    ]);
     expect(steps[0]!.querySelector("b")).toHaveAttribute("aria-hidden", "true");
-    expect(text(steps.at(-1))).toMatch(/at the end, back to/);
   });
 
   it("Sound on/off writes the device's preference the live room follows", async () => {
@@ -265,6 +287,44 @@ describe("F107 — the waiting room on desktop", () => {
     mock.db.config.display = { ...mock.db.config.display, launchMode: true, minPlayersToShow: 50 };
     await open({ mock });
     expect(board()!.querySelector("[data-counts]")).toBeNull();
+  });
+
+  it("with launch mode off (the server's /config), a small count shows", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS(), { registeredCount: 12 }), youBefore()]);
+    const mock = joinedMock();
+    mock.db.drops[TV]!.registeredCount = 12;
+    mock.db.config.display = { ...mock.db.config.display, launchMode: false, minPlayersToShow: 50 };
+    await open({ mock });
+    expect(text(board()!.querySelector("[data-counts]"))).toMatch(/^12 players are in/);
+  });
+
+  it("two days out: the days line above the clock, and in the timer's name", async () => {
+    world(0, 2 * 86_400_000 + 5 * 3_600_000);
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    await open();
+    expect(text(board()!.querySelector("[data-days]"))).toBe("2 days");
+    expect(within(board()!).getByRole("timer")).toHaveAccessibleName(/^2 days 5 hrs 0 min 0 sec$/);
+  });
+
+  it("started while the desktop chunk is still on its way: the page leaves for the live room once, on its own skeleton", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(-10), youBefore()]);
+    vi.setSystemTime(story.startedAtMs - 10_000);
+    boom.hold = true;
+    await open();
+    expect(board()).toBeNull();
+    expect(document.querySelector('[data-desktop-skeleton="wait"]')).not.toBeNull();
+    fake.push(story.started());
+    await run(10);
+    fake.push(story.started());
+    await run(5000);
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+    expect(navigation.replace).toHaveBeenCalledWith(`/drop/live/?code=${dropCode(TV)}`);
+    // This page's desktop shape with the live room's heading (plan D16), never the phone's waiting room.
+    const skeleton = document.querySelector('[data-desktop-skeleton="wait"]');
+    expect(skeleton?.querySelector("h1")).toHaveTextContent("Live drop");
+    expect(document.querySelector("[data-waiting]")).toBeNull();
   });
 
   it("narrower than 1024 px: the phone body, no board", async () => {

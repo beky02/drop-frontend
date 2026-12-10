@@ -261,11 +261,28 @@ describe("F107 — the result on desktop: the other states and the switch", () =
     ).toBeInTheDocument();
   });
 
-  it("the outcome is announced in the page's polite region", async () => {
+  it("the outcome is announced: the polite region is on the page before the outcome is written into it", async () => {
+    // A live region inserted with its text already in it isn't read out: the text has to arrive in the region.
+    const written: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        const node = record.target instanceof Element ? record.target : record.target.parentElement;
+        if (node?.matches("[data-outcome]")) written.push(node.textContent ?? "");
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     await open(LOST);
+    observer.disconnect();
     expect(page()!.querySelector('[aria-live="polite"][data-outcome]')).toHaveTextContent(
       "Abel_77 won",
     );
+    expect(written.at(-1)).toMatch(/Abel_77 won/);
+  });
+
+  it("the didn't-win board reads no bids (it doesn't show them: no read at the shared end moment)", async () => {
+    const { mock } = await open(LOST);
+    expect(page()).toHaveAttribute("data-desktop-result", "lost");
+    expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/bids")).toBe(false);
   });
 
   it("narrower than 1024 px: the phone page, no desktop board", async () => {

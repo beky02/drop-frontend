@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clockSteps } from "./clock-steps";
 
 describe("clockSteps (F107 AC2: the reset steps from the drop's own phases)", () => {
-  it("draws the board's five rows from the default phases: m:ss, the word by position, the dot by kind", () => {
+  it("draws the board's five rows from the default phases: m:ss, the word by position, the dot by kind (FINAL red, as the room's clock)", () => {
     expect(
       clockSteps([
         { fromS: 0, resetS: 60, kind: "WARMUP" },
@@ -15,7 +15,7 @@ describe("clockSteps (F107 AC2: the reset steps from the drop's own phases)", ()
       { time: "1:00", word: "phaseFirst", tone: "grey" },
       { time: "0:45", word: "phaseSecond", tone: "grey" },
       { time: "0:30", word: "phaseThen", tone: "amber" },
-      { time: "0:20", word: "phaseThen", tone: "orange" },
+      { time: "0:20", word: "phaseThen", tone: "red" },
       { time: "0:10", word: "phaseLast", tone: "red" },
     ]);
   });
@@ -30,13 +30,13 @@ describe("clockSteps (F107 AC2: the reset steps from the drop's own phases)", ()
     ).toEqual([
       { time: "5:00", word: "phaseFirst", tone: "grey" },
       { time: "1:30", word: "phaseSecond", tone: "amber" },
-      { time: "0:15", word: "phaseLast", tone: "orange" },
+      { time: "0:15", word: "phaseLast", tone: "red" },
     ]);
   });
 
   it("one phase is the first; a null kind (an old drop of 6–8 phases) is grey; none draws nothing", () => {
     expect(clockSteps([{ resetS: 30, kind: "FINAL" }])).toEqual([
-      { time: "0:30", word: "phaseFirst", tone: "orange" },
+      { time: "0:30", word: "phaseFirst", tone: "red" },
     ]);
     expect(
       clockSteps([

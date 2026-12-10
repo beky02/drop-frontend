@@ -6,8 +6,11 @@ import { formatCountdown, type PhaseKind } from "@drop/core-ts";
 
 /** The board's words for a row: the first phase, the second, one in between, the last. */
 export type StepWord = "phaseFirst" | "phaseSecond" | "phaseThen" | "phaseLast";
-/** The dot's colour: HOT amber, FINAL orange, LAST red, the rest (and a null kind) grey. */
-export type StepTone = "grey" | "amber" | "orange" | "red";
+/**
+ * The dot's colour: HOT amber, FINAL and LAST red (the room's clock is red in both: design-spec §2.5, over the board's
+ * orange FINAL dot), the rest (and a null kind) grey.
+ */
+export type StepTone = "grey" | "amber" | "red";
 
 export interface ClockStep {
   readonly time: string;
@@ -15,7 +18,7 @@ export interface ClockStep {
   readonly tone: StepTone;
 }
 
-const TONES: Partial<Record<PhaseKind, StepTone>> = { HOT: "amber", FINAL: "orange", LAST: "red" };
+const TONES: Partial<Record<PhaseKind, StepTone>> = { HOT: "amber", FINAL: "red", LAST: "red" };
 
 /**
  * The rows for `phases` (the snapshot's, else the drop's read), in order. The first phase says the whole rule ("at the

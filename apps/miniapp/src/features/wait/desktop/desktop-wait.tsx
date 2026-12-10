@@ -148,7 +148,7 @@ function BigClock({
       className={styles.clockBox}
     >
       {left && left.days > 0 ? (
-        <span aria-hidden="true" className={styles.days}>
+        <span aria-hidden="true" data-days="" className={styles.days}>
           {wait("days", { days: left.days })}
         </span>
       ) : null}
@@ -397,7 +397,6 @@ const Costs = memo(function Costs({
 const TONE_CLASS: Record<StepTone, string | undefined> = {
   grey: styles.grey,
   amber: styles.amber,
-  orange: styles.orange,
   red: styles.red,
 };
 
