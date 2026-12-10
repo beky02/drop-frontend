@@ -308,7 +308,7 @@ test.describe("Winners on desktop, behaviour at 1440 (F100 AC3, AC4)", () => {
     await open(page, "en", { rows: MANY });
     await landed(page, "en", false, 20);
     const next = page.waitForRequest(
-      (request) => request.url().includes("/winners") && request.url().includes("cursor=20"),
+      (request) => request.url().includes("/winners") && request.url().includes("cursor=all-20"),
     );
     await page.getByRole("button", { name: copy.winners.desk.more }).click();
     await next;

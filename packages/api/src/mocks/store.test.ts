@@ -123,6 +123,7 @@ describe("join", () => {
 
 describe("bid", () => {
   it("charges the ladder fee for the bid number and makes Selam_42 the leader", async () => {
+    const deadlineBefore = Date.parse(mock.db.drops[galaxy]!.deadlineAt!);
     const result = await bid(galaxy, key(), 5);
     expect(result.response.status).toBe(201);
     expect(result.data).toMatchObject({
@@ -154,8 +155,9 @@ describe("bid", () => {
         handle: "Selam_42",
         bidNumber: 5,
         acceptedAt: NOW.toISOString(),
-        resetS: null,
-        clockLeftMs: null,
+        // 0.13.47: the Hot phase's minute after it; the time left on the deadline it found.
+        resetS: 60,
+        clockLeftMs: deadlineBefore - NOW.getTime(),
         prevHash: mockHash(312),
         hash: mockHash(313),
         phoneMask: null,

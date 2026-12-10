@@ -11,7 +11,7 @@ const PRODUCT_IDS = {
 } as const;
 
 /** The four phases of the drops made before B26, named (0.13.0 `Phase.kind`). */
-const PHASES: S["Phase"][] = [
+export const PHASES: S["Phase"][] = [
   { fromS: 0, resetS: 300, kind: "WARMUP" },
   { fromS: 1200, resetS: 180, kind: "HEATING" },
   { fromS: 2100, resetS: 60, kind: "HOT" },

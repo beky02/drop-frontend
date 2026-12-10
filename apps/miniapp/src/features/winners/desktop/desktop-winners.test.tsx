@@ -220,7 +220,7 @@ describe("Winners on desktop (F100)", () => {
     await pastLatch();
     fireEvent.click(screen.getByRole("button", { name: "Show more winners" }));
     await waitFor(() => expect(cards()).toHaveLength(25));
-    expect(winnerReads().at(-1)!.query.cursor).toBe("20");
+    expect(winnerReads().at(-1)!.query.cursor).toBe("all-20");
     expect(screen.queryByRole("button", { name: "Show more winners" })).toBeNull();
   });
 

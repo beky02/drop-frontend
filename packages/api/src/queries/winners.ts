@@ -3,13 +3,51 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "../client";
 import { unwrap } from "../problem";
+import type { components, paths } from "../schema";
 import type { QueryPart } from "./keys";
+
+/**
+ * A Winners chip (0.13.46, B37): a product category, or the Kits chip (`kind=kit`: a business kit is under Kits only,
+ * whatever its category). No chip (null) is All.
+ */
+export type WinnersChip = components["schemas"]["ProductCategory"] | "kit";
+/**
+ * Every `ProductCategory`, in the contract's order (the order `filters` breaks ties in). A value the contract adds in a
+ * later patch is not here until the next sync: the app leaves its chip out (F100b plan D6).
+ */
+export const PRODUCT_CATEGORIES = [
+  "PHONE",
+  "TV",
+  "APPLIANCE",
+  "AIRTIME",
+  "OTHER",
+  "GAMING",
+  "BARBER",
+  "CAFE",
+  "JUICE",
+  "TAILORING",
+] as const satisfies readonly components["schemas"]["ProductCategory"][];
+// Every contract value is listed (a new one after a sync fails the typecheck here).
+const everyCategory: Record<
+  Exclude<components["schemas"]["ProductCategory"], (typeof PRODUCT_CATEGORIES)[number]>,
+  never
+> = {};
+void everyCategory;
+
+/** A page of `GET /winners` (its 200). */
+export type WinnersPage = paths["/winners"]["get"]["responses"][200]["content"]["application/json"];
+/** One chip's count in a first page's `filters`. */
+export type WinnersFilter = NonNullable<WinnersPage["filters"]>[number];
 
 const keys = {
   /** `GET /winners?q=`: public, read without a token, so `false` like a spectator's. `""` is no search. */
   winners: (q = "") => ["winners", q, false] as const,
-  /** G3's paged list (F31a): its own root, so Home's plain first page and these pages never share a key. */
-  winnersPages: (q: string) => ["winnersPages", q, false] as const,
+  /**
+   * G3's paged list (F31a): its own root, so Home's plain first page and these pages never share a key. One key per chip
+   * (F100b): each chip pages with its own cursors. The chip after the third member, the spectator mark `isUserScopedKey` reads.
+   */
+  winnersPages: (q: string, chip: WinnersChip | null = null) =>
+    ["winnersPages", q, false, chip ?? "all"] as const,
 };
 
 /** The winners' lifetime (F57b: 10 min): a new winner comes when a drop is won; nothing the app writes changes it. */
@@ -60,15 +98,22 @@ export function isPhoneLikeSearch(q: string): boolean {
   return text.includes("+") || (text.match(/\d/gu) ?? []).length >= 6;
 }
 
+/** A `filters` entry's chip (exactly one of `category` or `kind`, the contract's `oneOf`); null for one with neither. */
+export function chipOf(filter: WinnersFilter): WinnersChip | null {
+  if (filter.kind === "kit") return "kit";
+  return filter.category ?? null;
+}
+
 /**
  * G3's winners (F31a): `GET /winners`, pages of 20 newest first, the next by `nextCursor` (null: the last) with the same
  * `q` (`winnersSearchText`). `q` matches a product or a code, never a phone (the server's rule; G3 doesn't send one:
- * `isPhoneLikeSearch`). Public: no token.
+ * `isPhoneLikeSearch`). Public: no token. `chip` (F100b, desktop Winners): `category=` or `kind=kit` on the first page
+ * and every later one; a cursor belongs to its chip (another chip's, or none's, is 422), which one query per chip keeps.
  */
-export function winnersPagesQuery(api: ApiClient, q: string) {
+export function winnersPagesQuery(api: ApiClient, q: string, chip: WinnersChip | null = null) {
   const query = winnersSearchText(q);
   return infiniteQueryOptions({
-    queryKey: keys.winnersPages(query),
+    queryKey: keys.winnersPages(query, chip),
     staleTime: WINNERS_STALE_MS,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) =>
@@ -77,6 +122,7 @@ export function winnersPagesQuery(api: ApiClient, q: string) {
           params: {
             query: {
               ...(query === "" ? {} : { q: query }),
+              ...(chip === null ? {} : chip === "kit" ? { kind: chip } : { category: chip }),
               ...(pageParam === undefined ? {} : { cursor: pageParam }),
             },
           },

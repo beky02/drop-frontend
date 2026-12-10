@@ -1,6 +1,8 @@
 // The sample bid logs (the live drop's last 12 bids, the ended drops' whole logs) and who leads each drop.
+import { resetSeconds } from "@drop/core-ts";
 import type { components } from "../../../schema";
-import { publicBid } from "../../chain";
+import { bidClock, publicBid } from "../../chain";
+import { PHASES } from "../drops/fixtures";
 import { DAY, FIXTURE_IDS, LIVE_FEED, MIN, SEC, type Sample } from "../sample";
 
 type S = components["schemas"];
@@ -68,6 +70,15 @@ export function createFixtures({ at, bidTime }: Sample) {
     );
     if (winner) fixed.set(total - 1, winner);
     let n = 0;
+    // Each bid's clock (0.13.47): the deadline in force when it came (the one the bid before left; none known for bid 1:
+    // the engine didn't start the sample's drops), and the one it leaves, max(that, its time + the reset of its phase:
+    // core-ts, the drops' four phases): a bid soon after a step down to a shorter reset doesn't move the deadline.
+    const deadlines: number[] = [];
+    const deadlineAfter = (i: number): number =>
+      (deadlines[i] ??= Math.max(
+        i === 0 ? -Infinity : deadlineAfter(i - 1),
+        timeOf(i) + resetSeconds(timeOf(i) - startMs, PHASES) * 1000,
+      ));
     return Array.from({ length: total }).reduce<S["PublicBid"][]>((rows, _, i) => {
       const handle = fixed.get(i) ?? POOL[n++ % POOL.length]!;
       rows.push(
@@ -76,6 +87,11 @@ export function createFixtures({ at, bidTime }: Sample) {
           handle,
           phoneMask: masks[handle] ?? null,
           acceptedAt: at(timeOf(i)),
+          ...bidClock({
+            deadlineBeforeMs: i === 0 ? null : deadlineAfter(i - 1),
+            acceptedMs: timeOf(i),
+            deadlineAfterMs: deadlineAfter(i),
+          }),
         }),
       );
       return rows;
@@ -108,12 +124,18 @@ export function createFixtures({ at, bidTime }: Sample) {
     [FIXTURE_IDS.galaxy]: LIVE_FEED.reduce<S["PublicBid"][]>((rows, handle, i) => {
       // Selam_42's bid here is her #4 (her first three were before seq 301).
       const known = handle === "Selam_42" ? { bidNumber: 4 } : {};
+      // In its HOT phase (1:00): the bid 6 s before each one left a minute, so 0:54 → 1:00 (bid 300 included).
       rows.push(
         publicBid(rows, {
           seq: 301 + i,
           handle,
           phoneMask: masks[handle] ?? null,
           acceptedAt: at(bidTime(i)),
+          ...bidClock({
+            deadlineBeforeMs: bidTime(i - 1) + MIN,
+            acceptedMs: bidTime(i),
+            deadlineAfterMs: bidTime(i) + MIN,
+          }),
           ...known,
         }),
       );

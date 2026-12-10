@@ -191,7 +191,7 @@ describe("G3 Winners (F31a AC4)", () => {
     await pastLatch();
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(document.querySelectorAll("[data-winner-row]")).toHaveLength(24));
-    expect(winnerReads().at(-1)!.query.cursor).toBe("20");
+    expect(winnerReads().at(-1)!.query.cursor).toBe("all-20");
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 

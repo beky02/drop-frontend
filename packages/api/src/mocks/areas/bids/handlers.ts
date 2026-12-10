@@ -1,6 +1,6 @@
 import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
-import { publicBid } from "../../chain";
+import { bidClock, publicBid } from "../../chain";
 import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
 import { unknownDrop, type HandlerKit } from "../kit";
 import { receiptIdOf } from "../join/store";
@@ -50,6 +50,9 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         const feed = (state.bids[dropId] ??= []);
         const seq = (feed.at(-1)?.seq ?? drop.bidCount ?? 0) + 1;
         const acceptedAt = now().toISOString();
+        // The deadline in force and the one this bid leaves: the row's clock (0.13.47).
+        const deadlineBefore = drop.deadlineAt ? Date.parse(drop.deadlineAt) : null;
+        const deadlineAt = deadlineAfterBid(drop, now());
         feed.push(
           publicBid(feed, {
             seq,
@@ -57,10 +60,15 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
             bidNumber,
             phoneMask: state.me.preferences.showMaskedPhone ? state.me.phoneMasked : null,
             acceptedAt,
+            ...bidClock({
+              deadlineBeforeMs: deadlineBefore,
+              acceptedMs: now().getTime(),
+              deadlineAfterMs: Date.parse(deadlineAt),
+            }),
           }),
         );
         drop.bidCount = seq;
-        drop.deadlineAt = deadlineAfterBid(drop, now());
+        drop.deadlineAt = deadlineAt;
         state.leaders[dropId] = state.me.handle;
         return info.response(201).json({
           bidId: receiptIdOf(dropId, seq), // the same receipt `GET /drops/{id}/me` lists (F51)
