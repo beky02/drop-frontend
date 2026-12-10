@@ -3991,14 +3991,11 @@ test("F52: My drops' Finished tab on drop-backend — the won drop and the cance
   }
   await signedIn(page);
   await page.goto("/me/drops/?tab=finished");
-  await expect(page.getByRole("tab", { name: MESSAGES.en.myDrops.tabDone })).toHaveAttribute(
-    "aria-selected",
-    "true",
-    { timeout: 15_000 },
-  );
+  // One scroll since F104 (no tabs): the Finished section, which `?tab=finished` scrolls to.
+  const panel = page.getByRole("region", { name: MESSAGES.en.myDrops.doneH });
+  await expect(panel).toBeVisible({ timeout: 15_000 });
   // Each card by what only it has (every seeded drop is a "Seed phone", so never by name): the won drop's claim link
   // carries its code; the cancelled one (a fresh account has no other) shows its chip and the refund the server gave.
-  const panel = page.getByRole("tabpanel");
   const copy = MESSAGES.en;
   if (run.claimed) {
     const won = rows.find((row) => row.dropId === run.liveDropId)!;

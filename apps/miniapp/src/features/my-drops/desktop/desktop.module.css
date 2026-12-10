@@ -1,0 +1,372 @@
+/*
+ * My drops on desktop (F104; the owner's board "Desktop · My drops", 1440 px, from 1024 px): the sections' rows, their
+ * buttons and the side column's cards. Imported by the desktop chunk only. The page box, the header and the columns are
+ * skeleton.module.css's (the first paint draws them too). Colours, radii and shadows are the tokens; sizes the board's.
+ */
+
+/* ——— Sections ——— */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+.h2 {
+  margin: 8px 0 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.more {
+  margin-top: 4px;
+  max-width: 360px;
+  align-self: center;
+  width: 100%;
+}
+.state,
+.empty {
+  margin-top: 20px;
+  max-width: 560px;
+}
+.state {
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  padding: 24px;
+}
+
+/* ——— A card: the white V3 card, its photo, its text ——— */
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  color: var(--c-text);
+  text-decoration: none;
+}
+.row {
+  padding: 14px 20px 14px 14px;
+}
+/* Hover lifts a linked row (the board's `dk-lift`). */
+.lift {
+  transition:
+    box-shadow var(--m-base) var(--m-ease),
+    translate var(--m-base) var(--m-ease);
+}
+.lift:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--c-line),
+    0 12px 30px color-mix(in srgb, var(--c-text) 12%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lift:hover {
+    translate: 0 -2px;
+  }
+}
+
+.photo {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 80px;
+  height: 80px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, var(--c-stage) 72%);
+}
+.photoLive {
+  width: 96px;
+  height: 96px;
+}
+.img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.name {
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.chips + .name {
+  margin-top: 6px;
+}
+.line {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-3);
+}
+.moved {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--c-amber-text);
+}
+.line:lang(am),
+.moved:lang(am) {
+  line-height: 21px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.when {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+.paid {
+  flex: none;
+  height: 28px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+.chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--c-muted);
+}
+
+/* ——— Live now: the 96 px photo, the chips, the numbers, Bid back on the right ——— */
+
+.liveCard {
+  gap: 18px;
+  padding: 16px 20px 16px 16px;
+}
+.liveChip {
+  height: 26px;
+}
+.clock {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.liveName {
+  margin-top: 6px;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.outbid {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-amber-text);
+}
+.stateLine {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--c-text-2);
+}
+.upIcon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ——— Buttons: mint Bid back (the page's one strong button), dark Claim, outlined soft links ——— */
+
+.bidBack,
+.claim,
+.soft {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bidBack {
+  width: 230px;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: var(--c-mint);
+  color: var(--c-indigo);
+  font-size: 17px;
+  font-weight: 800;
+}
+.bidBack:active {
+  background: var(--c-mint-pressed);
+}
+.claim {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 14px;
+  background: var(--c-indigo);
+  color: var(--c-white);
+  font-size: 15px;
+}
+.soft {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  background: var(--c-white);
+  color: var(--c-text);
+  box-shadow: inset 0 0 0 1.5px var(--c-line);
+  font-size: 15px;
+}
+.soft:hover {
+  background: var(--c-paper);
+}
+
+/* A narrow list (1024 px, long Amharic): the button goes under the text, full width; nothing is squeezed or cut. */
+@container (width < 760px) {
+  .liveCard {
+    flex-wrap: wrap;
+  }
+  .liveCard .bidBack,
+  .liveCard .soft {
+    width: 100%;
+  }
+}
+@container (width < 620px) {
+  article.row {
+    flex-wrap: wrap;
+  }
+  article.row .claim,
+  article.row .soft {
+    width: 100%;
+  }
+}
+
+/* ——— The side column ——— */
+
+.limit {
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+  padding: 22px;
+}
+.limitTitle {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.bar {
+  display: block;
+  margin-top: 10px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--c-line-soft);
+}
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--c-mint);
+}
+.limitLine {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--c-text-2);
+}
+.limitLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-bottom: -12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-link);
+  text-decoration: none;
+}
+
+.telegram {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-telegram-soft);
+  padding: 18px;
+  color: var(--c-text);
+  text-decoration: none;
+}
+.tgCircle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-pill);
+  background: var(--c-telegram);
+}
+.tgIcon {
+  width: 20px;
+  height: 20px;
+}
+.tgText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tgTitle {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.tgBody {
+  font-size: 13px;
+  line-height: 19.5px;
+  color: var(--c-telegram-ink);
+}

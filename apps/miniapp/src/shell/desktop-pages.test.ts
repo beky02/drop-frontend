@@ -17,7 +17,7 @@ const starting = { settled: false, signedIn: false };
 afterEach(() => resetDesktopFailure());
 
 describe("the desktop pages (F94 scope 2)", () => {
-  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99) and Winners (F100), each for everyone", () => {
+  it("is one list: Home (F97), /drops, the drop page (F95), the three help pages (F99), Winners (F100), the Winner page (F103), My drops and Me (F104), each for everyone", () => {
     expect(DESKTOP_PAGES).toEqual({
       "/": "everyone",
       "/drops": "everyone",
@@ -27,6 +27,8 @@ describe("the desktop pages (F94 scope 2)", () => {
       "/help": "everyone",
       "/winners": "everyone",
       "/winner": "everyone",
+      "/me/drops": "everyone",
+      "/me": "everyone",
     });
   });
 

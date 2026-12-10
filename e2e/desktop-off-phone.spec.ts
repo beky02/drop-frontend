@@ -72,6 +72,7 @@ const DESKTOP_VISITS = [
   { path: `/drop/?code=${LGTV}`, guest: false, mark: "data-desktop-detail" },
   { path: "/winners/", guest: false, mark: "data-desktop-winners" },
   { path: `/winner/?code=${LOST}`, guest: false, mark: "data-desktop-winner" },
+  { path: "/me/drops/", guest: false, mark: "data-desktop-my-drops" },
   { path: "/how-it-works/", guest: false, mark: "data-desktop-info" },
   { path: "/fairness/", guest: false, mark: "data-desktop-info" },
   { path: "/help/", guest: false, mark: "data-desktop-info" },

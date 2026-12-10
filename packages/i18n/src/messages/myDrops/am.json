@@ -1,14 +1,17 @@
 {
   "title": "የኔ ጨረታዎች",
-  "tabActive": "ንቁ",
-  "tabDone": "ያለቁ",
+  "sub": "የተቀላቀሉት ሁሉ፣ ቀጥታው መጀመሪያ።",
+  "doneH": "ያለቁ",
   "liveH": "አሁን ቀጥታ",
   "outbid": "በ{handle} ተበልጠዋል",
   "used": "ከ{max} ቢዶች {used} ተጠቅመዋል",
   "spent": "ወጪ {spent} ከ{maxSpend}",
   "bidBack": "መልሰው ይጫረቱ · {fee}",
   "enterLive": "ወደ ቀጥታ ጨረታው ይግቡ",
+  "backLive": "ወደ ቀጥታ ጨረታው ይመለሱ",
   "paid": "መግቢያ ተከፍሏል",
+  "startsIn": "በ{clock} ይጀምራል · {when}",
+  "startsOn": "{when} ይጀምራል",
   "moved": "ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም",
   "claim": "ሽልማትዎን ይቀበሉ",
   "prizeStatus": "የሽልማት ሁኔታ",
@@ -33,5 +36,10 @@
   "noWinnerChip": "አሸናፊ የለም",
   "forfeitLine": "{bids, plural, other {#}} ቢድ አድርገዋል · ወጪ {spent}",
   "more": "ተጨማሪ አሳይ",
-  "resultComing": "ጨረታው አልቋል · ውጤቱ በመምጣት ላይ ነው"
+  "resultComing": "ጨረታው አልቋል · ውጤቱ በመምጣት ላይ ነው",
+  "helpT": "ስለ ጨረታ ጥያቄ አለዎት?",
+  "helpB": "በTelegram እንገኛለን። የጨረታውን ኮድ ይላኩልን።",
+  "limitT": "የዕለት ገደብ",
+  "limitB": "ዛሬ ከ{limit} {used} ተጠቅመዋል",
+  "myLimits": "ገደቦቼ"
 }

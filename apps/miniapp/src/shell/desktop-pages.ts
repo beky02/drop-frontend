@@ -2,7 +2,7 @@
 // footer. Every other page keeps the phone layout in the 480 px column (F93). One list: a new desktop page is one entry
 // here (F95 added `/drop`, the drop and business-kit page; F97 made Home everyone's, with the signed-in Home's board;
 // F99 the three help pages, How it works, Fairness and Help & support, with their side menu; F100 Winners; F103 a
-// drop's Winner page).
+// drop's Winner page; F104 My drops and Me, signed-in pages: the session gate keeps guests out).
 import { useSyncExternalStore } from "react";
 
 /** Who gets a page's desktop chrome: everyone, or guests only (none since F97; kept for a page designed for guests). */
@@ -17,6 +17,8 @@ export const DESKTOP_PAGES: Readonly<Record<string, Who>> = {
   "/help": "everyone",
   "/winners": "everyone",
   "/winner": "everyone",
+  "/me/drops": "everyone",
+  "/me": "everyone",
 };
 
 /** A path as the list keys it: the static export writes `/drops/`, so a trailing slash doesn't count (as `tabFor`). */

@@ -6,7 +6,8 @@
 // - a guest: Home · Drops · Winners · How it works · Fairness, the language button (to the other language) and the dark
 //   Sign in, which opens the sign-in modal over this page (D4: `/drops?type=kit` stays where it is);
 // - signed in: Home · Drops · Winners · My drops, the bell (the red dot while there are unread notices), the wallet pill
-//   (the phone header's WalletChip and rules, `+` only with `flags.topup`) and the avatar with the nickname, to Me.
+//   (the phone header's WalletChip and rules, `+` only with `flags.topup`) and the avatar with the nickname, to Me
+//   (current on Me: F104).
 // Drops carries the red dot while the live list the app holds has a drop live (the BottomNav's source, never a read).
 // Before the session settles, the neutral bar (F98 plan D5: grey pills, neither a guest's links and Sign in nor a
 // player's). On the guest Home the bar is transparent until the page scrolls (F93);
@@ -159,6 +160,9 @@ function GuestActions({ deps }: { deps: ShellDeps }) {
 /** Signed in: the bell, the wallet pill and the account, from the shell's one account source (D20). */
 function Account({ deps }: { deps: ShellDeps }) {
   const common = useT("common");
+  const pathname = usePathname();
+  // Your account (`/me`) is the avatar pill's page: drawn current there (F104, the board's ring).
+  const onMe = pathname !== null && pathOf(pathname) === "/me";
   const { balanceSantim, unread, handle, hidden, low } = useAccountChrome(deps);
   // The cached `/config` only (a page every player opens needn't read it again): `+` while top-ups are on.
   const { flags } = useConfig(deps.api, { readOnMount: false });
@@ -183,7 +187,11 @@ function Account({ deps }: { deps: ShellDeps }) {
         topup={flags.topup}
         Link={ShellLink}
       />
-      <ShellLink href="/me/" className={`${styles.me} focus-ring`}>
+      <ShellLink
+        href="/me/"
+        aria-current={onMe ? "page" : undefined}
+        className={`${styles.me} focus-ring`}
+      >
         <span className={styles.mePill}>
           {handle ? (
             <Avatar nickname={handle} size="md" />

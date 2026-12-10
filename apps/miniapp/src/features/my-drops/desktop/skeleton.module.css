@@ -1,0 +1,91 @@
+/*
+ * My drops on desktop (F104; the owner's board "Desktop · My drops", 1440 px, from 1024 px): the parts the first paint and
+ * the page share, in the first load so the exported HTML draws them before any JS (F98's pattern): the page box, the
+ * header, the two columns and the skeleton's shapes. The page's own stylesheet (desktop.module.css) stays in its lazy
+ * chunk. Sizes are the board's; colours, radii and shadows the tokens.
+ */
+
+/* The page under the shell's top bar: 40 px above the title (the board's); the footer brings its own gap below. */
+.page {
+  padding: 40px 0 8px;
+  background: var(--c-paper);
+  color: var(--c-text);
+}
+
+/* The main list and the 340 px side column, 32 px apart (300 px under 1280, so the list keeps its room at 1024). */
+.cols {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  container-type: inline-size;
+}
+/* Sticky under the 76 px top bar; its top level with the first section's first card (the board's 104 px). */
+.aside {
+  position: sticky;
+  top: 100px;
+  flex: none;
+  width: 300px;
+  margin-top: 104px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (width >= 80rem) {
+  .aside {
+    width: 340px;
+  }
+}
+
+.title {
+  margin: 0;
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+.sub {
+  margin: 0;
+  font-size: 17px;
+  line-height: 26px;
+  color: var(--c-text-2);
+}
+/* Amharic at line-height 1.5 (rule 8). */
+.sub:lang(am) {
+  line-height: 26px;
+}
+
+/* ——— The skeleton's shapes ——— */
+.lineTitle {
+  width: 220px;
+  height: 40px;
+  margin: 4px 0;
+}
+.lineSub {
+  width: 300px;
+  height: 18px;
+  margin: 4px 0;
+}
+.lineH2 {
+  width: 160px;
+  height: 24px;
+  margin: 24px 0 4px;
+}
+.liveCard {
+  height: 132px;
+}
+.rowCard {
+  height: 108px;
+}
+.sideCard {
+  height: 134px;
+}
+.sideHelp {
+  height: 96px;
+}

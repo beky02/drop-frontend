@@ -48,7 +48,14 @@ async function scriptSocket(page: Page, ctx: Ctx, joined: boolean, overdue = fal
   ]);
 }
 
-export async function reachMyDropsState(page: Page, locale: Locale, state: MyDropsState, ctx: Ctx) {
+/** `saferPlay`: `/config`'s flag on (the desktop page's Daily limit card, F104; phase 1 has it off). */
+export async function reachMyDropsState(
+  page: Page,
+  locale: Locale,
+  state: MyDropsState,
+  ctx: Ctx,
+  { saferPlay = false }: { saferPlay?: boolean } = {},
+) {
   const copy = MESSAGES[locale].myDrops;
   const finished =
     state === "finished" ||
@@ -68,13 +75,15 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
   await page.goto(`/me/drops/?tab=${finished ? "finished" : "active"}`);
   await held.held();
   if (state === "loading") {
-    await expect(page.locator("[aria-busy=true]").first()).toBeVisible();
+    // The visible one: from 1024 px the phone's skeleton is hidden and the desktop's shows (F104).
+    await expect(page.locator("[aria-busy=true]:visible").first()).toBeVisible();
     return;
   }
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
   await page.evaluate(
-    ({ state, ids }) => {
+    ({ state, ids, saferPlay }) => {
       const db = window.__dropMocks!.db;
+      if (saferPlay) db.config.flags.saferPlay = true;
       const join = (id: string, bidsUsed = 0) => {
         const drop = db.drops[id]!;
         db.myDrops[id] = {
@@ -117,7 +126,7 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
       }
       if (state === "empty") db.drops[ids.galaxy]!.joinOpen = false;
     },
-    { state, ids: { galaxy, lgTv, won, cancelled, noWinner } },
+    { state, ids: { galaxy, lgTv, won, cancelled, noWinner }, saferPlay },
   );
   await held.release();
   if (state === "offline") {

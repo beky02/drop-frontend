@@ -1,6 +1,7 @@
 // F30b AC 3: My drops (G2) on the app's wiring and the mock. Every amount is the row's or the live drop's own (rules
 // 3 and 7): Bid back's fee, the spend of the max, the empty state's join price. No tab counts and no "Reminder on"
-// (the owner, 28 Nov 2026). Paging keeps the tab. A finished row reads the server's status before "won" (a FORFEITED
+// (the owner, 28 Nov 2026). F104: one scroll, no tabs: both tabs of GET /me/drops are read and shown at once (Live
+// now, Upcoming, Finished), so a card is found in its section and reads are counted per tab. Paging keeps the tab. A finished row reads the server's status before "won" (a FORFEITED
 // win has no Claim, plan D4). F30d (0.13.24): live mode lists the route's rows; the photo is `imageSmall ?? image`; a
 // LIVE row whose clock ran out says "result coming", never Bid back; the list reloads from the first page on focus.
 import { MY_DROPS_STALE_MS, queryKeys, type ApiClient } from "@drop/api";
@@ -14,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages as myDropsCopy } from "@drop/i18n/messages/myDrops";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom, serve } from "../../test/live-room";
-import { MyDropsRoute } from "./my-drops-screen";
+import { FINISHED_ID, MyDropsRoute } from "./my-drops-screen";
 
 let search = new URLSearchParams();
 const replace = vi.fn();
@@ -81,6 +82,19 @@ async function open(
 
 const card = (name: string) =>
   screen.getAllByRole("article").find((article) => within(article).queryByText(name) !== null)!;
+/** A finished card (F104: the won drop is a "Galaxy A17" too, under the live one on the same page; any language). */
+const done = (name: string) =>
+  within(document.getElementById(FINISHED_ID)!)
+    .getAllByRole("article")
+    .find((article) => within(article).queryByText(name) !== null)!;
+/** The live cards and upcoming rows that name a product (Active's part of the page). */
+const active = (name: string) =>
+  [...document.querySelectorAll("[data-live-card], [data-upcoming]")].filter((el) =>
+    el.textContent?.includes(name),
+  );
+/** One tab's reads of GET /me/drops in the mock's log (F104: both tabs are read at once). */
+const readsOf = (log: readonly { op: string; query: Record<string, string> }[], tab: string) =>
+  log.filter((entry) => entry.op === "GET /me/drops" && entry.query.tab === tab).length;
 
 describe("My drops, active (F30b AC 3)", () => {
   it("a live outbid card: the row's numbers — outbid by the leader, bids used, spent of max, Bid back at the next fee", async () => {
@@ -113,7 +127,7 @@ describe("My drops, active (F30b AC 3)", () => {
     );
     await run(100);
     // Nowhere on Active: not as a live card, nor as an upcoming row (where its status would put it).
-    expect(screen.queryByText("Galaxy A17")).toBeNull();
+    expect(active("Galaxy A17")).toEqual([]);
   });
 
   it("the fee is the row's own: a dearer next bid is on the button", async () => {
@@ -134,16 +148,19 @@ describe("My drops, active (F30b AC 3)", () => {
     expect(within(live).getByRole("link", { name: "Enter live drop" })).toBeInTheDocument();
   });
 
-  it("leading: Enter live drop and no outbid line (the server's isLeader)", async () => {
+  it("leading: Back to the live drop and no outbid line (the server's isLeader; F104 plan D3)", async () => {
     await open("tab=active", (mock) => {
       mock.db.leaders[galaxy] = mock.db.me.handle;
     });
     const live = card("Galaxy A17");
     expect(within(live).queryByText(/Outbid by/)).toBeNull();
-    expect(within(live).getByRole("link", { name: "Enter live drop" })).toBeInTheDocument();
+    expect(within(live).getByRole("link", { name: "Back to the live drop" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/drop\/live\/\?code=DR-/),
+    );
   });
 
-  it("an upcoming row: Entry paid, to the waiting room; no tab counts and no Reminder on (the owner)", async () => {
+  it("an upcoming row: Entry paid, to the waiting room; no tabs, no counts and no Reminder on (the owner; F104 one scroll)", async () => {
     await open("tab=active", (mock) => {
       mock.db.myDrops[lgTv] = {
         registeredAt: new Date().toISOString(),
@@ -157,8 +174,11 @@ describe("My drops, active (F30b AC 3)", () => {
     expect(within(row).getByText("Entry paid")).toBeInTheDocument();
     expect(screen.getByText("Upcoming · entry paid")).toBeInTheDocument(); // the owner, 28 Nov 2026
     expect(screen.queryByText("Reminder on")).toBeNull();
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Active",
+    // One scroll (F104): no tabs; the sections in the board's order.
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Live now",
+      "Upcoming · entry paid",
       "Finished",
     ]);
   });
@@ -182,14 +202,14 @@ describe("My drops, a followed live card (review Q1, M2, L1)", () => {
     expect(within(live).getByRole("link", { name: "Bid back · ETB 15" })).toBeInTheDocument();
   });
 
-  it("leading in the room while the row says outbid: Enter live drop, no outbid line (never stale, rule 2)", async () => {
+  it("leading in the room while the row says outbid: Back to the live drop, no outbid line (never stale, rule 2)", async () => {
     room({ isLeader: true });
     await open("tab=active");
     await run(1000);
     const live = card("Galaxy A17");
     expect(within(live).queryByText(/Outbid by/)).toBeNull();
     expect(within(live).queryByRole("link", { name: /Bid back/ })).toBeNull();
-    expect(within(live).getByRole("link", { name: "Enter live drop" })).toBeInTheDocument();
+    expect(within(live).getByRole("link", { name: "Back to the live drop" })).toBeInTheDocument();
   });
 
   it("the drop closes while the page is open: the card leaves Active at once, never a Bid back, and the list is read again (F75 writes the close's status into the row; F75b: Active shows no ended row)", async () => {
@@ -201,8 +221,7 @@ describe("My drops, a followed live card (review Q1, M2, L1)", () => {
     const before = reads();
     fake.push(story.closed(3411, 2210, "Meron_19")); // the close carries the last bid's seq
     await run(1000);
-    const cards = screen.queryAllByRole("article");
-    expect(cards.find((article) => within(article).queryByText("Galaxy A17"))).toBeUndefined(); // on Finished now
+    expect(active("Galaxy A17")).toEqual([]); // off Active (Finished's next read lists it)
     expect(screen.queryByRole("link", { name: /Bid back/ })).toBeNull();
     expect(screen.queryByText(/Outbid by/)).toBeNull();
     expect(reads()).toBeGreaterThan(before);
@@ -231,7 +250,7 @@ describe("My drops, a moved row (review D5)", () => {
 describe("My drops, empty (F30b AC 3)", () => {
   it("the open live drop with its own entry fee (rule 7), to its join sheet", async () => {
     await open("tab=active", (mock) => {
-      delete mock.db.myDrops[galaxy];
+      for (const id of Object.keys(mock.db.myDrops)) delete mock.db.myDrops[id];
       mock.db.drops[galaxy]!.entryFeeSantim = 2000;
     });
     expect(screen.getByRole("heading", { name: "No drops yet" })).toBeInTheDocument();
@@ -250,7 +269,7 @@ describe("My drops, empty (F30b AC 3)", () => {
     const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2_200_000 });
     serve(fake, galaxy, [story.lobby(3411, 2200)]);
     const page = await open("tab=active", (mock) => {
-      delete mock.db.myDrops[galaxy];
+      for (const id of Object.keys(mock.db.myDrops)) delete mock.db.myDrops[id];
     });
     expect(screen.getByText("Live now · you can still join")).toBeInTheDocument();
     const lists = () => page.mock.log.filter((entry) => entry.op === "GET /drops").length;
@@ -264,18 +283,20 @@ describe("My drops, empty (F30b AC 3)", () => {
 
   it("a free live drop says Free, never ETB 0 (review M1)", async () => {
     await open("tab=active", (mock) => {
-      delete mock.db.myDrops[galaxy];
+      for (const id of Object.keys(mock.db.myDrops)) delete mock.db.myDrops[id];
       mock.db.drops[galaxy]!.entryFeeSantim = 0;
     });
     expect(screen.getByRole("link", { name: "Join · Free" })).toBeInTheDocument();
     expect(screen.queryByText(/ETB 0/)).toBeNull();
   });
 
-  it("Finished empty while the user is in the open live drop: no Join row for it, by their own /me/drops (F64 review C1)", async () => {
+  it("nothing finished while the user is in the open live drop: its card, never empty nor a Join row for it, by their own /me/drops (F64 review C1; F104 one scroll)", async () => {
     await open("tab=finished", (mock) => {
       for (const id of Object.keys(mock.db.myDrops)) if (id !== galaxy) delete mock.db.myDrops[id];
     });
-    expect(screen.getByRole("heading", { name: "No drops yet" })).toBeInTheDocument();
+    expect(card("Galaxy A17")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No drops yet" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Finished" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Join live/ })).toBeNull();
   });
 
@@ -289,7 +310,7 @@ describe("My drops, empty (F30b AC 3)", () => {
 
   it("no live row when no live drop is open", async () => {
     await open("tab=active", (mock) => {
-      delete mock.db.myDrops[galaxy];
+      for (const id of Object.keys(mock.db.myDrops)) delete mock.db.myDrops[id];
       mock.db.drops[galaxy]!.joinOpen = false;
     });
     expect(screen.getByRole("heading", { name: "No drops yet" })).toBeInTheDocument();
@@ -300,17 +321,21 @@ describe("My drops, empty (F30b AC 3)", () => {
 describe("My drops, finished (F30b AC 3, plan D4)", () => {
   it("won and unclaimed: Claim your prize; lost: See the result; each line with the row's own numbers", async () => {
     await open("tab=finished");
-    expect(within(card("Galaxy A17")).getByText("You won!")).toBeInTheDocument();
+    expect(within(done("Galaxy A17")).getByText("You won!")).toBeInTheDocument();
     // The won row: 2 bids, ETB 15 spent (entry included), from the row.
     expect(
-      within(card("Galaxy A17")).getByText("Won with 2 bids · spent ETB 15"),
+      within(done("Galaxy A17")).getByText("Won with 2 bids · spent ETB 15"),
     ).toBeInTheDocument();
     expect(
-      within(card("Galaxy A17")).getByRole("link", { name: "Claim your prize" }),
+      within(done("Galaxy A17")).getByRole("link", { name: "Claim your prize" }),
     ).toHaveAttribute("href", expect.stringMatching(/^\/claim\/\?code=DR-/));
-    const lostCard = card('LG 55" TV');
+    const lostCard = done('LG 55" TV');
     expect(within(lostCard).getByText("Ended")).toBeInTheDocument();
-    expect(within(lostCard).getByRole("link", { name: "See the result ›" })).toBeInTheDocument();
+    // To the drop's result (its Winner page once it has one: resultHref, F104 plan D6).
+    expect(within(lostCard).getByRole("link", { name: "See the result ›" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/(winner|drop\/result)\/\?code=DR-/),
+    );
     // The lost row: the winner is the row's leader; 1 bid, ETB 22 spent.
     expect(
       within(lostCard).getByText("Abel_77 won · you made 1 bid · spent ETB 22"),
@@ -323,15 +348,15 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
       mock.db.myDrops[lost]!.bidsUsed = bidsUsed;
     };
     const first = await open("tab=finished", lostRow(1));
-    expect(within(card('LG 55" TV')).getByText(/you made 1 bid ·/)).toBeInTheDocument();
+    expect(within(done('LG 55" TV')).getByText(/you made 1 bid ·/)).toBeInTheDocument();
     first.view.unmount();
     const second = await open("tab=finished", lostRow(2));
-    expect(within(card('LG 55" TV')).getByText(/you made 2 bids ·/)).toBeInTheDocument();
+    expect(within(done('LG 55" TV')).getByText(/you made 2 bids ·/)).toBeInTheDocument();
     second.view.unmount();
     await open("tab=finished", lostRow(1), undefined, true, 0, "am");
     // The words after the count, as the approved am line writes them (read, never retyped).
     const after = /\{bids, plural, other \{#\}\} ([^·]+?) ·/.exec(myDropsCopy.am.lostLine)![1]!;
-    expect(card('LG 55" TV').textContent).toContain(`1 ${after}`);
+    expect(done('LG 55" TV').textContent).toContain(`1 ${after}`);
   });
 
   // F42 (spec S5, money M3): every line takes the singular, and Amharic's count reads the approved words at 2 and on a
@@ -340,13 +365,13 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     const won1 = await open("tab=finished", (mock) => {
       mock.db.myDrops[won]!.bidsUsed = 1;
     });
-    expect(within(card("Galaxy A17")).getByText(/^Won with 1 bid ·/)).toBeInTheDocument();
+    expect(within(done("Galaxy A17")).getByText(/^Won with 1 bid ·/)).toBeInTheDocument();
     won1.view.unmount();
     const forfeit1 = await open("tab=finished", (mock) => {
       mock.db.drops[won]!.status = "FORFEITED";
       mock.db.myDrops[won]!.bidsUsed = 1;
     });
-    expect(within(card("Galaxy A17")).getByText(/^You made 1 bid ·/)).toBeInTheDocument();
+    expect(within(done("Galaxy A17")).getByText(/^You made 1 bid ·/)).toBeInTheDocument();
     forfeit1.view.unmount();
     // The words after the count, as the approved am lines write them (read, never retyped).
     const lostWords = /\{bids, plural, other \{#\}\} ([^·]+?) ·/.exec(myDropsCopy.am.lostLine)![1]!;
@@ -363,7 +388,7 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
       0,
       "am",
     );
-    expect(card('LG 55" TV').textContent).toContain(`2 ${lostWords}`);
+    expect(done('LG 55" TV').textContent).toContain(`2 ${lostWords}`);
     lost2.view.unmount();
     await open(
       "tab=finished",
@@ -395,7 +420,7 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
       mock.db.myDrops[won]!.bidsUsed = 3;
     });
     expect(
-      within(card("Galaxy A17")).getByText("Won with 3 bids · spent ETB 41"),
+      within(done("Galaxy A17")).getByText("Won with 3 bids · spent ETB 41"),
     ).toBeInTheDocument();
   });
 
@@ -404,7 +429,7 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
       mock.db.claims[won]!.status = "DETAILS_CONFIRMED";
     });
     expect(
-      within(card("Galaxy A17")).getByRole("link", { name: "Prize status ›" }),
+      within(done("Galaxy A17")).getByRole("link", { name: "Prize status ›" }),
     ).toHaveAttribute("href", expect.stringMatching(/^\/claim\/status\/\?code=DR-/));
   });
 
@@ -412,7 +437,7 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     await open("tab=finished", (mock) => {
       mock.db.drops[won]!.status = "FORFEITED";
     });
-    const forfeited = card("Galaxy A17");
+    const forfeited = done("Galaxy A17");
     expect(within(forfeited).queryByText("You won!")).toBeNull();
     expect(within(forfeited).queryByRole("link", { name: "Claim your prize" })).toBeNull();
     expect(within(forfeited).getByText("Ended")).toBeInTheDocument();
@@ -421,7 +446,7 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
   });
 
   it("cancelled with bids: its chip, what came back (the row's refundedSantim), See it in transactions", async () => {
-    await open("tab=finished", (mock) => {
+    const page = await open("tab=finished", (mock) => {
       delete mock.db.myDrops[won];
       delete mock.db.myDrops[lost];
       const cancelled = FIXTURE_IDS.cancelled;
@@ -436,9 +461,11 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     });
     expect(screen.getByText("Cancelled · refunded")).toBeInTheDocument();
     expect(screen.getByText("Entry and 1 bid came back: ETB 15")).toBeInTheDocument();
+    // The ledger's search by the drop's code (F104 spec: `/me/transactions?q=<drop code>`).
+    const code = page.mock.db.drops[FIXTURE_IDS.cancelled]!.code;
     expect(screen.getByRole("link", { name: "See it in transactions ›" })).toHaveAttribute(
       "href",
-      "/me/transactions/?group=REFUND",
+      `/me/transactions/?q=${encodeURIComponent(code)}`,
     );
   });
 
@@ -477,7 +504,7 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
   });
 
   it("a drop the funding gate postponed (before 0.13.34): as a cancel, its chip and its refunds, never ended or lost (F59)", async () => {
-    await open("tab=finished", (mock) => {
+    const page = await open("tab=finished", (mock) => {
       delete mock.db.myDrops[won];
       delete mock.db.myDrops[lost];
       const gated = FIXTURE_IDS.cancelled;
@@ -493,10 +520,11 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     // A lost row's chip and link (review Q2, S1): never.
     expect(screen.queryByText("Ended")).toBeNull();
     expect(screen.queryByRole("link", { name: /See the result/ })).toBeNull();
-    // What came back is the refunds list (no bids: the pending line stays out, never an amount made up here).
+    // What came back is in the ledger, by the drop's code (no bids: the pending line stays out, never an amount made up).
+    const code = page.mock.db.drops[FIXTURE_IDS.cancelled]!.code;
     expect(screen.getByRole("link", { name: "See it in transactions ›" })).toHaveAttribute(
       "href",
-      "/me/transactions/?group=REFUND",
+      `/me/transactions/?q=${encodeURIComponent(code)}`,
     );
     expect(screen.queryByText(/came back/)).toBeNull();
   });
@@ -523,7 +551,7 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
 });
 
 describe("My drops, pages and live mode (F30b AC 3)", () => {
-  it("Show more fetches the next page with the same tab, and every row once", async () => {
+  it("Upcoming's Show more fetches Active's next page, and every row once", async () => {
     const page = await open("tab=active", (mock) => {
       const tv = mock.db.drops[lgTv]!;
       for (let i = 0; i < 23; i++) {
@@ -552,16 +580,18 @@ describe("My drops, pages and live mode (F30b AC 3)", () => {
     expect(screen.getByText("Drop 0")).toBeInTheDocument(); // page 1 kept, page 2 added (review Q8)
     expect(screen.getAllByRole("link", { name: /^Drop \d+/ })).toHaveLength(23);
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
-    const reads = page.mock.log.filter((entry) => entry.op === "GET /me/drops");
-    expect(reads).toHaveLength(2);
-    expect(page.sent.filter((s) => s.path === "/me/drops")).toHaveLength(2);
+    // Active's two pages, and Finished's first page (F104: both tabs on one scroll), each sent once.
+    expect(readsOf(page.mock.log, "active")).toBe(2);
+    expect(readsOf(page.mock.log, "finished")).toBe(1);
+    expect(page.sent.filter((s) => s.path === "/me/drops")).toHaveLength(3);
   });
 
   it("live mode (0.13.24 serves GET /me/drops): the route's rows, never Coming soon", async () => {
     const page = await open("tab=active", () => {}, undefined, false);
     expect(card("Galaxy A17")).toBeInTheDocument();
     expect(screen.queryByText(/Coming soon/)).toBeNull();
-    expect(page.mock.log.filter((entry) => entry.op === "GET /me/drops")).toHaveLength(1);
+    expect(readsOf(page.mock.log, "active")).toBe(1);
+    expect(readsOf(page.mock.log, "finished")).toBe(1);
   });
 
   it("back on the page (focus) past its 2 min lifetime: the tab is read again from its first page, then the next with the fresh cursor; within it, nothing (F57)", async () => {
@@ -588,8 +618,9 @@ describe("My drops, pages and live mode (F30b AC 3)", () => {
       },
       (real) => ({
         ...real,
-        GET: ((path: string, init: { params?: { query?: unknown } }) => {
-          if (path === "/me/drops") queries.push(init.params?.query);
+        GET: ((path: string, init: { params?: { query?: { tab?: string } } }) => {
+          if (path === "/me/drops" && init.params?.query?.tab === "active")
+            queries.push(init.params.query);
           return (real.GET as (p: string, i: unknown) => unknown)(path, init);
         }) as ApiClient["GET"],
       }),
@@ -715,7 +746,7 @@ describe("My drops on 0.13.24 (F30d)", () => {
     const page = await open("tab=active", (mock) => {
       mock.db.drops[galaxy]!.deadlineAt = new Date(Date.now() + 3_000).toISOString();
     });
-    const reads = () => page.mock.log.filter((entry) => entry.op === "GET /me/drops").length;
+    const reads = () => readsOf(page.mock.log, "active");
     expect(reads()).toBe(1);
     expect(
       within(card("Galaxy A17")).getByRole("link", { name: "Bid back · ETB 10" }),
@@ -744,8 +775,9 @@ describe("My drops on 0.13.24 (F30d)", () => {
       },
       (real) => ({
         ...real,
-        GET: (async (path: string, init: unknown) => {
-          if (path === "/me/drops" && ++reads === 2) await held; // the re-read on its way
+        GET: (async (path: string, init: { params?: { query?: { tab?: string } } }) => {
+          if (path === "/me/drops" && init.params?.query?.tab === "active" && ++reads === 2)
+            await held; // the re-read on its way
           return (real.GET as (p: string, i: unknown) => unknown)(path, init);
         }) as ApiClient["GET"],
       }),
@@ -792,7 +824,7 @@ describe("My drops on 0.13.24 (F30d)", () => {
     expect(
       within(card("Galaxy A17")).getByRole("link", { name: "Bid back · ETB 10" }),
     ).toBeInTheDocument();
-    expect(page.mock.log.filter((entry) => entry.op === "GET /me/drops")).toHaveLength(1);
+    expect(readsOf(page.mock.log, "active")).toBe(1);
   });
 
   it("PAUSED, read past its old deadline (a paused clock stands still): never result coming, Bid back stays", async () => {
@@ -874,5 +906,105 @@ describe("My drops, a failed Show more (review Q2)", () => {
     await run(300);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getAllByRole("link", { name: /^Drop \d+/ })).toHaveLength(23);
+  });
+});
+
+describe("My drops on one scroll (F104)", () => {
+  afterEach(() => {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it("?tab=finished (Home's and Me's links) scrolls to Finished once it is drawn; a plain visit doesn't scroll", async () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    const first = await open("");
+    expect(document.getElementById(FINISHED_ID)).not.toBeNull();
+    expect(scrolled).toEqual([]);
+    first.view.unmount();
+    await open("tab=finished");
+    expect(scrolled).toEqual([document.getElementById(FINISHED_ID)]);
+  });
+
+  it("an upcoming row's start: a countdown under a day (the server's clock), the date beyond it", async () => {
+    const entered = (mock: Mock) => {
+      mock.db.myDrops[lgTv] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 2000,
+        bidsUsed: 0,
+        spentSantim: 2000,
+      };
+    };
+    const soon = await open("", (mock) => {
+      entered(mock);
+      mock.db.drops[lgTv]!.startAt = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    });
+    const row = () => screen.getByRole("link", { name: /LG 55" TV/ });
+    expect(row().textContent).toMatch(/Starts in 2:00:00 · /);
+    await run(1_000);
+    expect(row().textContent).toMatch(/Starts in 1:59:59 · /); // the one shared second
+    soon.view.unmount();
+    await open("", (mock) => {
+      entered(mock);
+      mock.db.drops[lgTv]!.startAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    });
+    expect(row().textContent).toMatch(/Starts (?!in )/);
+    expect(row().textContent).not.toMatch(/\d+:\d\d:\d\d/);
+  });
+
+  it("one tab's first read fails: one error state for the page (no half list), and its Retry reads it again", async () => {
+    let failing = true;
+    await open(
+      "",
+      () => {},
+      (real) => ({
+        ...real,
+        GET: ((path: string, init: { params?: { query?: { tab?: string } } }) => {
+          if (path === "/me/drops" && init.params?.query?.tab === "finished" && failing)
+            return Promise.resolve({
+              error: { type: "about:blank", title: "Internal", status: 500, code: "INTERNAL" },
+              response: new Response(null, { status: 500 }),
+            });
+          return (real.GET as (p: string, i: unknown) => unknown)(path, init);
+        }) as ApiClient["GET"],
+      }),
+    );
+    await run(8_000); // the query's retries
+    expect(screen.queryAllByRole("article")).toEqual([]);
+    expect(screen.queryByRole("heading", { name: "No drops yet" })).toBeNull();
+    failing = false;
+    fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    await run(300);
+    expect(card("Galaxy A17")).toBeInTheDocument();
+    expect(done("Galaxy A17")).toBeInTheDocument();
+  });
+
+  it("Finished's Show more fetches Finished's next page (Active's isn't read again)", async () => {
+    const page = await open("", (mock) => {
+      const base = mock.db.drops[lost]!;
+      for (let i = 0; i < 23; i++) {
+        const id = `d0000000-0000-4000-8000-${String(700 + i).padStart(12, "0")}`;
+        mock.db.drops[id] = {
+          ...structuredClone(base),
+          id,
+          code: `DR-7${String(i).padStart(4, "0")}`,
+          product: { ...base.product, name: `Old ${i}` },
+        };
+        if (mock.db.results[lost]) mock.db.results[id] = structuredClone(mock.db.results[lost]!);
+        mock.db.myDrops[id] = structuredClone(mock.db.myDrops[lost]!);
+      }
+    });
+    const finished = () =>
+      within(document.getElementById(FINISHED_ID)!).getAllByRole("article").length;
+    const before = finished();
+    expect(readsOf(page.mock.log, "active")).toBe(1);
+    const buttons = screen.getAllByRole("button", { name: "Show more" });
+    expect(buttons).toHaveLength(1); // Active has one page: only Finished's
+    fireEvent.click(buttons[0]!);
+    await run(300);
+    expect(finished()).toBeGreaterThan(before);
+    expect(readsOf(page.mock.log, "finished")).toBe(2);
+    expect(readsOf(page.mock.log, "active")).toBe(1);
   });
 });

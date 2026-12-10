@@ -3,8 +3,8 @@ import { expect, screenUse, test } from "./fixtures";
 import { MY_DROPS_STATES, reachMyDropsState } from "./my-drops";
 import { LOCALES, MESSAGES } from "./routes";
 
-// G2 My drops (F30b AC 1, 2): every state in en and am at 360×800, each ending in checkScreen(); and the tabs in a real
-// browser: ←/→ move and wrap, Home and End, a roving tabindex, the selected tab in the URL (F20f's dropped check).
+// G2 My drops (F30b AC 1, 2; F104 the owner's row 11): every state in en and am at 360×800, each ending in checkScreen();
+// and the one scroll in a real browser (F104: no tabs, `?tab=finished` lands on Finished, the flat bar with Me current).
 for (const locale of LOCALES) {
   test.describe(`My drops in ${locale}`, () => {
     test.use(screenUse(locale));
@@ -17,32 +17,28 @@ for (const locale of LOCALES) {
   });
 }
 
-test.describe("My drops' tabs", () => {
+test.describe("My drops on one scroll (F104)", () => {
   test.use(screenUse("en"));
-  test("move with ←/→ (wrapping), Home and End; one tab in the tab order; the tab in the URL", async ({
+  test("no tabs; ?tab=finished (Home's and Me's links) lands on Finished; the flat bottom bar with Me current", async ({
     page,
     request,
   }, testInfo) => {
-    const copy = MESSAGES.en.myDrops;
-    await reachMyDropsState(page, "en", "active", { request, testInfo });
-    const active = page.getByRole("tab", { name: copy.tabActive });
-    const finished = page.getByRole("tab", { name: copy.tabDone });
-    await expect(active).toHaveAttribute("aria-selected", "true");
-    await expect(active).toHaveAttribute("tabindex", "0");
-    await expect(finished).toHaveAttribute("tabindex", "-1");
-    await active.focus();
-    const step = async (key: string, to: typeof active, tab: "active" | "finished") => {
-      await page.keyboard.press(key);
-      await expect(to).toBeFocused();
-      await expect(to).toHaveAttribute("aria-selected", "true");
-      await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
-    };
-    await step("ArrowRight", finished, "finished");
-    await step("ArrowRight", active, "active"); // wraps
-    await step("ArrowLeft", finished, "finished"); // wraps back
-    await step("Home", active, "active");
-    await step("End", finished, "finished");
-    // The panel follows the tab: the finished list's won card.
-    await expect(page.getByText(copy.wonChip)).toBeVisible();
+    const copy = MESSAGES.en;
+    await reachMyDropsState(page, "en", "finished", { request, testInfo });
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 2, name: copy.myDrops.doneH })).toBeInViewport();
+    await expect(page.getByText(copy.myDrops.wonChip)).toBeVisible();
+    // The phone row 11: the BottomNav under its own back bar, Me current (the shell's NAV_ONLY).
+    const nav = page.getByRole("navigation", { name: copy.common.navLabel });
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole("link", { name: copy.common.navMe, exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // The last card clears the bar (nothing hidden under it at the end of the scroll).
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const last = (await page.locator("[data-finished-card]").last().boundingBox())!;
+    const bar = (await nav.boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
   });
 });
