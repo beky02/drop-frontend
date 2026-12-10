@@ -15,7 +15,12 @@ import {
   type ApiClient,
   type Schemas,
 } from "@drop/api";
-import { useQuery, useQueryClient, type QueryKey, type UseQueryResult } from "@tanstack/react-query";
+import {
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import type { Acting } from "../../lib/acting-as";
 import { useStaleUntilReadHere } from "../../lib/use-read-here";

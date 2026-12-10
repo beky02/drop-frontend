@@ -219,7 +219,11 @@ for (const locale of LOCALES) {
       await expect(clock).toHaveText(copy.wait.connecting);
       await expect(clock).toHaveAttribute("role", "status");
       await page.mouse.move(2, 2);
-      await checkScreen(page, testInfo, { name: "desk-wait-connecting-1440", locale, screen: WIDE });
+      await checkScreen(page, testInfo, {
+        name: "desk-wait-connecting-1440",
+        locale,
+        screen: WIDE,
+      });
     });
 
     test(`desk-wait-loading-1440-${locale}`, async ({ page, request }, testInfo) => {

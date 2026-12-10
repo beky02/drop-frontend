@@ -204,7 +204,8 @@ function WhenLine({
 }) {
   const dateLine = useDateLine();
   const now = useNow(1000);
-  const server = now === null ? null : serverNowMs({ clientNowMs: now, serverOffsetMs: serverOffsetMs ?? 0 });
+  const server =
+    now === null ? null : serverNowMs({ clientNowMs: now, serverOffsetMs: serverOffsetMs ?? 0 });
   return (
     <p className={styles.when}>
       {drop.product.name} · {dateLine(drop.startAt, server ?? Date.parse(drop.startAt))}

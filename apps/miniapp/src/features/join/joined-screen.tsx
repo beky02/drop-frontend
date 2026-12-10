@@ -138,10 +138,10 @@ function JoinedScreen({
   const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
   // The join's answer, else the reads made here: in, the entry and the balance (joined-facts.ts).
-  const { joined, balanceSantim, balanceFailed, retryBalance, mine } = useJoinedFacts(
-    id,
-    { api, signedIn },
-  );
+  const { joined, balanceSantim, balanceFailed, retryBalance, mine } = useJoinedFacts(id, {
+    api,
+    signedIn,
+  });
   // Read on mount only without one or past its lifetime (F57c D3): the socket holds its live fields here, and the
   // effect below reads it again when the socket disagrees. A join marks it stale for Detail, not for this page.
   const drop = useQuery({

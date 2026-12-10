@@ -52,7 +52,8 @@ function setUp({ id, kit, walletSantim = 8500, entrySantim = 1000, joined, scena
   db.wallet.balanceSantim = walletSantim;
   drop.entryFeeSantim = entrySantim;
   db.me.preferences.smsReminders = true;
-  if (kit) drop.product = { ...drop.product, name: "Game zone kit", kind: "KIT", category: "GAMING" };
+  if (kit)
+    drop.product = { ...drop.product, name: "Game zone kit", kind: "KIT", category: "GAMING" };
   if (joined) {
     db.myDrops[id] = {
       registeredAt: new Date().toISOString(),
@@ -98,7 +99,10 @@ async function joinOnDesktop(
   const copy = MESSAGES[locale];
   await reach(page, request, testInfo, locale, `/drop/?code=${code}`, setup);
   await expect(page.locator("[data-desktop-detail]")).toBeVisible();
-  await page.getByTestId("panel").getByRole("button", { name: /ETB 10/ }).click();
+  await page
+    .getByTestId("panel")
+    .getByRole("button", { name: /ETB 10/ })
+    .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /ETB 10/ }).click();
   await expect(page).toHaveURL(new RegExp(`/drop/\\?code=${code}&sheet=joined$`));
@@ -190,15 +194,18 @@ test.describe("You're in on desktop: the pop-up's ways out (F107b, en, 1440)", (
     request,
   }, testInfo) => {
     // Whether the phone page's own lines ever reach the screen on the way.
-    await page.addInitScript((phoneOnly: string[]) => {
-      const w = window as unknown as { phoneSeen?: boolean };
-      new MutationObserver(() => {
-        // Only while on You're in's own route: the drop page it hands over to has its own "Starts in".
-        if (!location.pathname.startsWith("/drop/joined")) return;
-        const text = document.body?.innerText ?? "";
-        if (phoneOnly.some((line) => text.includes(line))) w.phoneSeen = true;
-      }).observe(document, { subtree: true, childList: true, characterData: true });
-    }, [copy.join.joined.paidL, copy.join.joined.startsIn, copy.join.joined.toWaiting]);
+    await page.addInitScript(
+      (phoneOnly: string[]) => {
+        const w = window as unknown as { phoneSeen?: boolean };
+        new MutationObserver(() => {
+          // Only while on You're in's own route: the drop page it hands over to has its own "Starts in".
+          if (!location.pathname.startsWith("/drop/joined")) return;
+          const text = document.body?.innerText ?? "";
+          if (phoneOnly.some((line) => text.includes(line))) w.phoneSeen = true;
+        }).observe(document, { subtree: true, childList: true, characterData: true });
+      },
+      [copy.join.joined.paidL, copy.join.joined.startsIn, copy.join.joined.toWaiting],
+    );
     await reach(page, request, testInfo, "en", `/drop/joined/?code=${code}`, {
       joined: true,
       walletSantim: 7300,
@@ -208,15 +215,24 @@ test.describe("You're in on desktop: the pop-up's ways out (F107b, en, 1440)", (
     await expect(dialog.getByRole("heading", { name: copy.join.joined.title })).toBeVisible();
     // The server's reads: the registration's entry and the balance read here.
     await expect(dialog.getByTestId("joined-chip")).toHaveText("Paid ETB 10·balance ETB 73");
-    expect(await page.evaluate(() => (window as { phoneSeen?: boolean }).phoneSeen ?? false)).toBe(false);
+    expect(await page.evaluate(() => (window as { phoneSeen?: boolean }).phoneSeen ?? false)).toBe(
+      false,
+    );
     await page.mouse.move(2, 2);
-    await checkScreen(page, testInfo, { name: "desktop-joined-reload-1440", locale: "en", screen: WIDE });
+    await checkScreen(page, testInfo, {
+      name: "desktop-joined-reload-1440",
+      locale: "en",
+      screen: WIDE,
+    });
     // ✕: the drop page under it (the entry the pop-up was stacked on).
     await dialog.getByRole("button", { name: copy.common.close }).click();
     await expect(page).toHaveURL(new RegExp(`/drop/\\?code=${code}$`));
   });
 
-  test("desktop-joined-free-1440-en: a free entry reads Entry · Free", async ({ page, request }, testInfo) => {
+  test("desktop-joined-free-1440-en: a free entry reads Entry · Free", async ({
+    page,
+    request,
+  }, testInfo) => {
     await reach(page, request, testInfo, "en", `/drop/?code=${code}&sheet=joined`, {
       joined: true,
       entrySantim: 0,
@@ -224,7 +240,11 @@ test.describe("You're in on desktop: the pop-up's ways out (F107b, en, 1440)", (
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByTestId("joined-chip")).toHaveText("Entry · Free·balance ETB 85");
     await page.mouse.move(2, 2);
-    await checkScreen(page, testInfo, { name: "desktop-joined-free-1440", locale: "en", screen: WIDE });
+    await checkScreen(page, testInfo, {
+      name: "desktop-joined-free-1440",
+      locale: "en",
+      screen: WIDE,
+    });
   });
 
   test("desktop-joined-balance-failed-1440-en: a balance read that failed offers Try again, never a guess", async ({

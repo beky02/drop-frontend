@@ -257,7 +257,9 @@ describe("F107b — You're in on desktop: the pop-up's last step over the drop p
     const panel = within(screen.getByTestId("panel"));
     expect(panel.queryByRole("button", { name: /^Join · ETB 10/ })).toBeNull();
     expect(
-      panel.getAllByRole("link").some((link) => link.getAttribute("href") === `/drop/wait/?code=${code}`),
+      panel
+        .getAllByRole("link")
+        .some((link) => link.getAttribute("href") === `/drop/wait/?code=${code}`),
     ).toBe(true);
   });
 
@@ -355,7 +357,9 @@ describe("F107b — You're in on desktop: the pop-up's last step over the drop p
         mock.db.me.preferences.smsReminders = true;
       },
     });
-    expect(within(dialog()!).getByText("We'll text you 15 minutes before it starts.")).toBeInTheDocument();
+    expect(
+      within(dialog()!).getByText("We'll text you 15 minutes before it starts."),
+    ).toBeInTheDocument();
   });
 
   it("with drop alerts off: no reminder line (the start is on the line above)", async () => {
