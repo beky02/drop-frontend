@@ -1,11 +1,14 @@
 {
   "title": "We'll call you",
-  "s1": "We call you",
+  "s1": "We call you within 24 hours",
   "s2": "We agree a delivery time and place",
   "status": "See prize status",
   "edit": "Change name or phone",
-  "body": "Our team will call {name} on this number to arrange delivery of your {product}.",
-  "s3": "You show an ID with this name and receive the prize",
+  "body": "Our team will call {name} on this number within 24 hours to arrange delivery of your {product}.",
+  "s3": "You show your ID and get the prize",
   "from": "Calls come from <b>{phone}</b>",
-  "never": "We'll never ask for your telebirr PIN."
+  "s1b": "From DROP support. We never ask for your telebirr PIN.",
+  "s2b": "Delivery is free.",
+  "s3b": "The name must match your telebirr account.",
+  "note": "Keep your phone close. We call from DROP support and never ask for your telebirr PIN."
 }

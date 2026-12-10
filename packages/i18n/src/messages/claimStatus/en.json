@@ -8,7 +8,7 @@
   "c4b": "Show your ID · a photo is taken at hand-over",
   "edit": "Change name or phone",
   "help": "Help",
-  "c2b": "Keep your phone close. We call {phone}.",
+  "c2b": "Within 24 hours. Keep your phone close.",
   "who": "{name} · {phone}",
   "share": "Show my delivery photo in “Recent winners”",
   "soon": "Coming soon",
@@ -17,5 +17,8 @@
   "forfeitedTitle": "This prize can't be claimed any more",
   "forfeitedBody": "The claim for your {product} has ended.",
   "helpLine": "Questions? Call <b>{phone}</b>",
-  "notYoursTitle": "Only the winner can see this prize"
+  "notYoursTitle": "Only the winner can see this prize",
+  "shareSub": "Only your nickname and the photo. You can change this later.",
+  "helpT": "Questions about your prize?",
+  "helpB": "We're on Telegram. Send us the drop code."
 }

@@ -5,23 +5,32 @@
 // (`GET /awards/{dropId}`, every 30 s while it can still change) and the drop (its product), then shows its screen, or
 // replaces the URL with the page the claim belongs on (plan D1). Only the winner gets an answer: signed out, a 403 or a
 // link that isn't a drop all read "Only the winner can see this prize".
+// From 1024 px (F109; the owner's Desktop row 6) every state is drawn by the desktop page, its own lazy chunk
+// (desktop/desktop-claim.tsx, the phone page in its place if it can't load); below, the phone pages (row 12). The
+// exported HTML and every loading state carry the desktop skeleton too, shown by CSS from 1024 px (F98's first paint).
 import { awardQuery, dropQuery, toProblem, type ApiClient, type Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
-import { States } from "@drop/ui";
+import { ChevronLeftIcon, States } from "@drop/ui";
 import { BackBar, Button, Skeleton } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, type ReactNode } from "react";
+import { DropLookupError } from "../../components/drop-lookup-error";
 import { GenericError } from "../../components/generic-error";
+import { LazyBoundary } from "../../components/lazy-boundary";
 import { api as appApi, session as appSession } from "../../lib/api";
+import { BackLink } from "../../lib/back";
 import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
+import { reportDesktopFailure, useDesktopFailed } from "../../shell/desktop-pages";
 import { ShellLink } from "../../shell/shell-link";
+import { useDesktopLayout, useDesktopLoading } from "../../shell/use-desktop";
 import { belongsOn, pathFor, type ClaimPath } from "./claim-view";
-import { BackLink } from "../../lib/back";
-import { DropLookupError } from "../../components/drop-lookup-error";
+import styles from "./claim.module.css";
+import { ClaimSkeleton } from "./desktop/claim-skeleton";
+import { LazyDesktopClaim, type DesktopClaimContent } from "./desktop/desktop-claim-lazy";
 
 export interface ClaimDeps {
   api?: ApiClient;
@@ -38,44 +47,106 @@ export interface ClaimScreenProps {
   session: Session;
 }
 
-/** Back from H4 and H6: the finished drops, where the won card is (never a link built from data). */
-const BACK = "/me/drops/?tab=finished";
+/** Back from H4 and H5, and Not now: the finished drops, where the won card is (never a link built from data). */
+export const BACK = "/me/drops/?tab=finished";
+/** Back from H6 (the board's V2Me), and the desktop breadcrumb's "Your account" (F109 plan D7). */
+export const ACCOUNT = "/me/";
 
 /**
- * The page around every state: H4's and H6's back bar (its h1). H5's board has no bar: its screen draws its own h1
- * under the illustration, so the frame draws the heading only around H5's other states (`titled`), the exported HTML's
- * loading state included.
+ * The phone page around every state: H4's and H6's back bar (its h1). H5's board has the back arrow alone: its screen
+ * draws its own h1 under the illustration, so the frame draws the heading only around H5's other states (`titled`), the
+ * exported HTML's loading state included. `hidden`: hidden from 1024 px, where the desktop page (or its skeleton) shows.
  */
 export function ClaimFrame({
   path,
   titled = true,
+  hidden = false,
   children,
 }: {
   path: ClaimPath;
   titled?: boolean;
+  hidden?: boolean;
   children: ReactNode;
 }) {
+  const common = useT("common");
   const confirm = useT("claimConfirm");
   const called = useT("claimCallBack");
   const status = useT("claimStatus");
   return (
-    // H4's and H5's boards sit on white (their cards and pill are the grey); H6 and G7 on paper (design D4).
-    <div
-      className={`flex min-h-dvh flex-col ${path === "/claim/status" ? "bg-paper" : "bg-white"}`}
-    >
+    // The three boards sit on paper (F109).
+    <div className={`flex min-h-dvh flex-col ${styles.page} ${hidden ? "lg:hidden" : ""}`}>
       {path === "/claim/called" ? (
-        titled ? (
-          <h1 className="px-page-x pt-s-10 text-center text-h1 text-text">{called("title")}</h1>
-        ) : null
+        <>
+          <div className={styles.bar}>
+            <BackLink href={BACK} aria-label={common("back")} className={`${styles.back} focus-ring`}>
+              <ChevronLeftIcon />
+            </BackLink>
+          </div>
+          {titled ? (
+            <h1 className="px-page-x text-center text-h1 text-text">{called("title")}</h1>
+          ) : null}
+        </>
       ) : (
         <BackBar
           title={path === "/claim" ? confirm("title") : status("title")}
-          backTo={BACK}
+          backTo={path === "/claim" ? BACK : ACCOUNT}
           Link={BackLink}
         />
       )}
       <main className="flex flex-1 flex-col">{children}</main>
     </div>
+  );
+}
+
+/**
+ * One state of a claim page at its width. From 1024 px the desktop page (`desk`: the screen's values, or the state's
+ * own node in the desktop frame), holding its skeleton while the chunk loads; a loading state is the skeleton alone.
+ * Below (and before the width is known) the phone page, hidden from 1024 px, with the skeleton beside it while loading
+ * (CSS shows it there: the exported HTML is desktop-shaped from the first paint). After a desktop chunk failed, the
+ * phone page at every width.
+ */
+function ClaimBody({
+  path,
+  phone,
+  desk,
+  titled = true,
+}: {
+  path: ClaimPath;
+  phone: ReactNode;
+  /** What the desktop page draws; null while loading. */
+  desk: DesktopClaimContent | null;
+  titled?: boolean;
+}) {
+  const desktop = useDesktopLayout();
+  const failed = useDesktopFailed();
+  const desktopLoading = useDesktopLoading();
+  if (desktop) {
+    if (desk === null) return <ClaimSkeleton path={path} />;
+    return (
+      <LazyBoundary
+        fallback={
+          <ClaimFrame path={path} titled={titled}>
+            {phone}
+          </ClaimFrame>
+        }
+        holding={<ClaimSkeleton path={path} />}
+        onFail={reportDesktopFailure}
+      >
+        <LazyDesktopClaim path={path} content={desk} />
+      </LazyBoundary>
+    );
+  }
+  return (
+    <>
+      <ClaimFrame path={path} titled={titled} hidden={!failed}>
+        {phone}
+      </ClaimFrame>
+      {desk === null && desktopLoading ? (
+        <div className="hidden lg:block">
+          <ClaimSkeleton path={path} />
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -90,13 +161,7 @@ export function ClaimPage({
   screen: (props: ClaimScreenProps) => ReactNode;
 } & ClaimDeps) {
   return (
-    <Suspense
-      fallback={
-        <ClaimFrame path={path}>
-          <Loading />
-        </ClaimFrame>
-      }
-    >
+    <Suspense fallback={<ClaimBody path={path} phone={<Loading />} desk={null} />}>
       <FromUrl path={path} screen={screen} api={api} session={session} />
     </Suspense>
   );
@@ -128,17 +193,9 @@ function FromUrl({
       />
     );
   }
-  return (
-    <ClaimFrame path={path}>
-      {drop.kind === "resolving" ? (
-        <Loading />
-      ) : drop.kind === "error" ? (
-        <DropLookupError drop={drop} />
-      ) : (
-        <NotYours />
-      )}
-    </ClaimFrame>
-  );
+  if (drop.kind === "resolving") return <ClaimBody path={path} phone={<Loading />} desk={null} />;
+  const state = drop.kind === "error" ? <DropLookupError drop={drop} /> : <NotYours />;
+  return <ClaimBody path={path} phone={state} desk={{ state }} />;
 }
 
 function ClaimGate({
@@ -179,12 +236,8 @@ function ClaimGate({
   const forbidden =
     (settled && !signedIn) ||
     (award.isError && ["FORBIDDEN", "VALIDATION"].includes(toProblem(award.error).code ?? ""));
-  const frame = (body: ReactNode, titled = true) => (
-    <ClaimFrame path={path} titled={titled}>
-      {body}
-    </ClaimFrame>
-  );
-  if (forbidden) return frame(<NotYours />);
+  const state = (node: ReactNode) => <ClaimBody path={path} phone={node} desk={{ state: node }} />;
+  if (forbidden) return state(<NotYours />);
   const failed = claim ? (drop.isError ? drop.error : null) : award.isError ? award.error : null;
   if (failed && !(claim && drop.data)) {
     const busy = award.isFetching || drop.isFetching;
@@ -192,7 +245,7 @@ function ClaimGate({
       if (award.isError) void award.refetch();
       if (drop.isError) void drop.refetch();
     };
-    return frame(
+    return state(
       toProblem(failed).code === "NETWORK" ? (
         <div className="flex flex-1 flex-col px-page-x">
           <States state="offline" onRetry={retry} retryBusy={busy} />
@@ -202,8 +255,11 @@ function ClaimGate({
       ),
     );
   }
-  if (!claim || !drop.data || elsewhere) return frame(<Loading />);
-  return frame(screen({ claim, drop: drop.data, linkTo, api, session }), false);
+  if (!claim || !drop.data || elsewhere) {
+    return <ClaimBody path={path} phone={<Loading />} desk={null} />;
+  }
+  const props: ClaimScreenProps = { claim, drop: drop.data, linkTo, api, session };
+  return <ClaimBody path={path} phone={screen(props)} desk={{ screen: props }} titled={false} />;
 }
 
 function Loading() {

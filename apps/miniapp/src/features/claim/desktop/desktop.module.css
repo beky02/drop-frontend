@@ -1,0 +1,614 @@
+/*
+ * The desktop claim pages (F109; the owner's boards "Desktop · Claim ×3", 1440 px; from 1024 px), in their lazy chunk.
+ * The page's boxes (heading, columns, aside, the centred card) are skeleton.module.css's (in the first load: nothing
+ * moves when the content replaces the shapes). Colours, radii and shadows are the tokens; sizes the boards'. Amharic body
+ * text stays ≥ 13 px at line-height ≥ 1.5 (CLAUDE.md rule 8).
+ */
+
+/* ——— Breadcrumb: "Your account › Claim your prize" ——— */
+
+/* Drawn as text, a 48 px target around it (F103's). */
+.crumbLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  margin: -14px -4px;
+  padding-inline: 4px;
+  border-radius: var(--r-sm);
+  color: var(--c-link);
+  font-weight: 700;
+  text-decoration: none;
+}
+.crumbLink:hover {
+  text-decoration: underline;
+}
+.crumbSep {
+  color: var(--c-line-strong);
+}
+
+/* ——— Cards ——— */
+
+.card {
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.formCard {
+  padding: 32px 36px;
+}
+.stateCard {
+  max-width: 760px;
+  margin-top: 24px;
+  padding: 24px;
+}
+
+/* ——— Check your name and phone ——— */
+
+.h2 {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 30px;
+}
+.h2:lang(am) {
+  line-height: 36px;
+}
+.sub {
+  margin: 6px 0 0;
+  color: var(--c-text-3);
+  font-size: 16px;
+  line-height: 23px;
+}
+.sub:lang(am) {
+  line-height: 24px;
+}
+/* One field a row up to 1280 px (the phone field's +251 and its clear button need the width), two from there. */
+.fields {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+  margin-top: 24px;
+}
+@media (width >= 80rem) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.phoneLabel {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.phoneField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pencil {
+  display: inline-flex;
+  padding-right: 6px;
+  color: var(--c-text-3);
+}
+.formFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 24px;
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+.cta {
+  width: 340px;
+  max-width: 100%;
+}
+.later {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 4px;
+  border-radius: var(--r-sm);
+  color: var(--c-text-3);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.formError {
+  margin: 0;
+  color: var(--c-red-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The prize card: the photo on its stage, then YOU WON, the name and the won line. */
+.prizeCard {
+  overflow: hidden;
+}
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, var(--c-stage) 72%);
+}
+.stagePhoto {
+  width: 70%;
+  height: 80%;
+  object-fit: contain;
+}
+.prizeText {
+  padding: 18px 22px 22px;
+}
+.won {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--c-yellow-strong);
+  color: var(--c-indigo);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wonIcon {
+  width: 14px;
+  height: 14px;
+}
+.prizeName {
+  display: block;
+  margin-top: 8px;
+  color: var(--c-text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+.prizeLine {
+  display: block;
+  color: var(--c-text-3);
+  font-size: 14px;
+  line-height: 20px;
+}
+.prizeLine:lang(am) {
+  line-height: 21px;
+}
+
+/* What happens next (the aside's list). */
+.steps {
+  padding: 8px 22px;
+}
+.stepsTitle {
+  margin: 0;
+  padding: 12px 0 0;
+  color: var(--c-text-3);
+  font-size: 14px;
+  font-weight: 700;
+}
+.stepList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
+}
+.step + .step {
+  box-shadow: inset 0 1px 0 var(--c-line-soft);
+}
+.num {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1.5px var(--c-handle);
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 800;
+}
+.numFirst {
+  background: var(--c-indigo);
+  box-shadow: none;
+  color: var(--c-white);
+}
+.stepText {
+  min-width: 0;
+  flex: 1;
+}
+.stepTitle {
+  display: block;
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.stepTitle:lang(am) {
+  line-height: 23px;
+}
+.stepLine {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 19px;
+}
+.stepLine:lang(am) {
+  line-height: 20px;
+}
+
+/* ——— We'll call you ——— */
+
+.calledCard {
+  padding: 44px 48px;
+  text-align: center;
+}
+.callIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto;
+  border-radius: 44px;
+  background: var(--c-green-tint);
+  color: var(--c-green-text);
+}
+.calledTitle {
+  margin: 20px 0 0;
+  color: var(--c-text);
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  line-height: 44px;
+}
+.calledTitle:lang(am) {
+  font-size: 32px;
+  letter-spacing: 0;
+  line-height: 48px;
+}
+.calledBody {
+  max-width: 560px;
+  margin: 10px auto 0;
+  color: var(--c-text-2);
+  font-size: 17px;
+  line-height: 25px;
+}
+.calledBody:lang(am) {
+  line-height: 26px;
+}
+.number {
+  display: inline-flex;
+  align-items: center;
+  height: 48px;
+  margin: 16px 0 0;
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-text);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.tile {
+  border-radius: 18px;
+  background: var(--c-paper);
+  padding: 16px;
+}
+.tileTitle {
+  display: block;
+  margin-top: 10px;
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.tileTitle:lang(am) {
+  line-height: 23px;
+}
+.tileLine {
+  display: block;
+  margin-top: 4px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 19px;
+}
+.tileLine:lang(am) {
+  line-height: 20px;
+}
+.note {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 0;
+  color: var(--c-text-3);
+  font-size: 14px;
+  line-height: 20px;
+}
+.note:lang(am) {
+  line-height: 21px;
+}
+.noteIcon {
+  flex: none;
+  margin-top: 2px;
+}
+.noteText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+.noteStrong {
+  color: var(--c-text);
+}
+.calledActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 26px;
+}
+.calledButton {
+  width: 280px;
+  max-width: 100%;
+}
+/* The boards' white button with the light ring (the kit's secondary has the dark one). */
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 1.5px var(--c-line);
+  color: var(--c-text);
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.ghost:hover {
+  background: var(--c-paper);
+}
+
+/* ——— Prize status ——— */
+
+.statusCard {
+  padding: 28px 32px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 22px;
+  box-shadow: inset 0 -1px 0 var(--c-line-soft);
+}
+.headTile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 58%, var(--c-white) 0%, var(--c-stage) 72%);
+}
+.headPhoto {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.headText {
+  min-width: 0;
+  flex: 1;
+}
+.headName {
+  display: block;
+  color: var(--c-text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+.headWho {
+  display: block;
+  color: var(--c-text-3);
+  font-size: 15px;
+  line-height: 22px;
+}
+.headChange {
+  flex: none;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 14px;
+  font-size: 15px;
+}
+.notice {
+  margin: 0 0 16px;
+  padding: 16px 20px;
+  border-radius: var(--r-card);
+  background: var(--c-amber-tint);
+  color: var(--c-amber-text);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+/* The timeline: the boards' 30 px marks, 16/22 titles. */
+.timeline {
+  margin: 0;
+  padding: 24px 0 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  gap: 16px;
+}
+.rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+}
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--c-white);
+  box-shadow: inset 0 0 0 2px var(--c-handle);
+}
+.markDone {
+  background: var(--c-green-text);
+  box-shadow: none;
+  color: var(--c-white);
+}
+.markNow {
+  box-shadow: inset 0 0 0 2px var(--c-indigo);
+}
+.dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 6px;
+  background: var(--c-indigo);
+}
+.line {
+  flex: 1;
+  width: 2px;
+  min-height: 38px;
+  margin: 4px 0;
+  background: var(--c-line);
+}
+.lineDone {
+  background: var(--c-green-text);
+}
+.rowText {
+  min-width: 0;
+  flex: 1;
+  padding: 4px 0 14px;
+}
+.rowTitle {
+  display: block;
+  color: var(--c-text);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+.rowTitle:lang(am) {
+  line-height: 24px;
+}
+.rowTitleNext {
+  color: var(--c-muted-strong);
+  font-weight: 600;
+}
+.rowLine {
+  display: block;
+  margin-top: 2px;
+  color: var(--c-text-3);
+  font-size: 14px;
+  line-height: 20px;
+}
+.rowLine:lang(am) {
+  line-height: 21px;
+}
+
+/* The aside: the photo switch's card and the Telegram card. */
+.photoCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 22px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-white);
+  box-shadow: var(--e-card);
+}
+.photoTitle {
+  display: block;
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.photoTitle:lang(am) {
+  line-height: 23px;
+}
+.photoSub {
+  display: block;
+  margin-top: 4px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 19px;
+}
+.photoSub:lang(am) {
+  line-height: 20px;
+}
+.telegram {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--r-card-v3);
+  background: var(--c-telegram-soft);
+  color: var(--c-text);
+  text-decoration: none;
+}
+.tgCircle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--c-telegram);
+}
+.tgIcon {
+  width: 20px;
+  height: 20px;
+  color: var(--c-white);
+}
+.tgText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.tgTitle {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.tgBody {
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 19px;
+}
+.tgBody:lang(am) {
+  line-height: 20px;
+}

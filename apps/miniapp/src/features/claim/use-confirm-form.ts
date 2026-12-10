@@ -1,0 +1,146 @@
+"use client";
+
+// H4's form, shared by the phone page and the desktop page (F109 plan D1; F32b's logic moved, not changed): the
+// recipient's **Full name** and the **Phone number** the call desk will call, checked before they are sent, then
+// **Confirm & request a call** (`POST /awards/{dropId}/claim`, one key per tap, the button locked until the answer:
+// rules 2, 5).
+// - A phone account types its name (`nameEditable`), checked against `config.claimName` before it is sent (plan D4).
+// - A telebirr KYC name is read-only and never sent (sending it is NAME_LOCKED).
+// - The number is the user's own, in full: H4 and H5 are the only screens allowed to show it (rule 9).
+// After the 200 the claim is read again and H5 replaces this page; a 409 replaces it with H6 and its notice (plan D1).
+import { toProblem } from "@drop/api";
+import { normalizeMsisdn } from "@drop/core-ts";
+import { useT } from "@drop/i18n";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useConfig } from "../../config/use-config";
+import { useActingAs } from "../../lib/acting-as";
+import { checkClaimName } from "./claim-name";
+import type { ClaimScreenProps } from "./claim-route";
+import { useClaimWrites } from "./use-claim-writes";
+
+/** Characters the name field takes beyond `claimName.maxLength` (the rule's line shows for them). */
+export const NAME_SLACK = 10;
+
+/**
+ * The user's own number for the field, grouped as E2 writes it ("+251912345142" → "912 345 142"; 02-rules §12, F66a
+ * QA3). The claim sends it normalised (normalizeMsisdn drops the spaces).
+ */
+const nationalOf = (e164: string | null) => {
+  const national = e164 ? e164.replace(/^\+251/, "") : "";
+  const parts = /^(\d{3})(\d{3})(\d{3})$/.exec(national);
+  return parts ? `${parts[1]} ${parts[2]} ${parts[3]}` : national;
+};
+
+/** The two fields' wrappers, the page's own refs: a check that fails moves focus into the field it names. */
+export type ConfirmFields = {
+  name: RefObject<HTMLDivElement | null>;
+  phone: RefObject<HTMLDivElement | null>;
+};
+
+export function useConfirmForm(
+  { claim, linkTo, api, session }: ClaimScreenProps,
+  fields: ConfirmFields,
+) {
+  const t = useT("claimConfirm");
+  const router = useRouter();
+  const { claimName } = useConfig(api);
+  const writes = useClaimWrites({ api, session, dropId: claim.dropId });
+  const acting = useActingAs(session);
+  // The answer may come after the user left (Back while the button spins) or another account took the session: then it
+  // moves nobody anywhere (review Q2; detail-screen's `here`).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // A read that shows the claim in another status settles an action whose answer never came: the next tap is a new
+  // action with a new key, even if the claim comes back to the status it was sent from (plan D6; F09 review Q1).
+  const { forgetOpen } = writes;
+  useEffect(() => forgetOpen(), [claim.status, forgetOpen]);
+  const editable = claim.nameEditable;
+  const [name, setName] = useState(claim.recipientName ?? "");
+  const [phone, setPhone] = useState(nationalOf(claim.contactPhone));
+  /** What the client found before sending; cleared by an edit. */
+  const [nameCheck, setNameCheck] = useState<"required" | "rule" | null>(null);
+  const [phoneBad, setPhoneBad] = useState(false);
+  /** Whether the last send carried a name (a 422 VALIDATION then points at it; plan D5). */
+  const [sentName, setSentName] = useState(false);
+
+  const code = writes.claimError ? toProblem(writes.claimError).code : null;
+  const nameError =
+    nameCheck === "required" || code === "NAME_REQUIRED"
+      ? t("nameRequired")
+      : nameCheck === "rule" || (code === "VALIDATION" && sentName)
+        ? t("nameRule", { min: String(claimName.minLength), max: String(claimName.maxLength) })
+        : code === "NAME_LOCKED"
+          ? t("nameLocked")
+          : undefined;
+  // VALIDATION points at the name when one was sent: the phone was checked first, the body has only the two fields,
+  // and a key is reused only for the same details, so the name is what the server can still refuse (contract C5).
+  const phoneError =
+    phoneBad || (code === "VALIDATION" && !sentName) ? t("phoneInvalid") : undefined;
+  // A write that may or may not have landed, or failed on the server's side: a line above the button. The codes the
+  // fields or the next page show are not repeated here.
+  const formError =
+    code === null ||
+    [
+      "VALIDATION",
+      "NAME_REQUIRED",
+      "NAME_LOCKED",
+      "INVALID_STATE",
+      "FORBIDDEN",
+      "CONSENT_REQUIRED",
+    ].includes(code)
+      ? null
+      : code === "NETWORK"
+        ? t("offline")
+        : t("saveFailed");
+
+  const focusField = (field: HTMLDivElement | null) => field?.querySelector("input")?.focus();
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (writes.claimPending) return;
+    const contactPhone = normalizeMsisdn(phone);
+    const check = editable ? checkClaimName(name, claimName) : "ok";
+    setNameCheck(check === "ok" ? null : check);
+    setPhoneBad(contactPhone === null);
+    if (check !== "ok") return focusField(fields.name.current);
+    if (contactPhone === null) return focusField(fields.phone.current);
+    setSentName(editable);
+    const outcome = await writes.confirm(
+      editable ? { contactPhone, recipientName: name.trim() } : { contactPhone },
+      claim.status,
+    );
+    if (!mounted.current || !acting.current()) return;
+    if (outcome === "done") router.replace(linkTo("/claim/called"));
+    else if (outcome === "invalidState") router.replace(linkTo("/claim/status", { refused: "1" }));
+  };
+
+  return {
+    editable,
+    /** What the name field shows: a KYC name is the server's, as it is now (it may change while UNCLAIMED, review Q5). */
+    nameValue: editable ? name : (claim.recipientName ?? ""),
+    onName: (value: string) => {
+      setName(value);
+      setNameCheck(null);
+      if (code === "NAME_REQUIRED" || code === "VALIDATION") writes.clear();
+    },
+    phone,
+    onPhone: (value: string) => {
+      setPhone(value);
+      setPhoneBad(false);
+      if (code === "VALIDATION") writes.clear();
+    },
+    nameError,
+    phoneError,
+    formError,
+    /** A little over the rule, so a name too long says so (the rule's line) rather than being cut short. */
+    nameMaxLength: claimName.maxLength + NAME_SLACK,
+    pending: writes.claimPending,
+    submit,
+  };
+}

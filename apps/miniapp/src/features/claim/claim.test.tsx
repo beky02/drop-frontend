@@ -6,6 +6,7 @@
 import { AWARD_STALE_MS, queryKeys, type ApiClient, type Schemas } from "@drop/api";
 import { focusManager } from "@tanstack/react-query";
 import { createMockApi, FIXTURE_IDS, OWN_PHONE } from "@drop/api/mocks";
+import { formatEtb } from "@drop/core-ts";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -140,7 +141,7 @@ describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
     expect(nameField()).toHaveValue("");
     expect(nameField()).not.toHaveAttribute("readonly");
     expect(nameField()).toHaveAccessibleDescription(
-      "Must match the ID you show when you receive the prize. We check it then.",
+      "Must match your ID and your telebirr account. We check it when you get the prize.",
     );
     fireEvent.click(confirm());
     await run(300);
@@ -392,9 +393,13 @@ describe("H5 and H6: Change name or phone only while the details can change (F32
     );
   });
 
-  it("H5: Close goes Home once the claim is sent (the owner, 3 Dec 2026)", async () => {
+  it("H5: the board's back arrow to the finished drops, in place of the Close (F109 plan D6)", async () => {
     await open("/claim/called", confirmed("DETAILS_CONFIRMED"));
-    expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
+      "href",
+      "/me/drops/?tab=finished",
+    );
+    expect(screen.queryByRole("link", { name: "Close" })).toBeNull();
   });
 
   it("H6 while a call is due: the link; once delivery is agreed: none", async () => {
@@ -413,7 +418,7 @@ describe("H6: the timeline and the number (rule 9; plan D8)", () => {
   it("Claim received at confirmedAt, the current step marked, and the called number masked, never in full", async () => {
     await open("/claim/status", confirmed("DELIVERY_AGREED"));
     const steps = screen.getAllByRole("listitem");
-    expect(steps.map((step) => step.querySelector("p")!.textContent)).toEqual([
+    expect(steps.map((step) => step.querySelector("b")!.textContent)).toEqual([
       "Claim received",
       "Our team will call you",
       "Delivery arranged",
@@ -421,8 +426,9 @@ describe("H6: the timeline and the number (rule 9; plan D8)", () => {
     ]);
     expect(steps[0]).toHaveTextContent("Yesterday, 8:15 PM");
     expect(steps[2]).toHaveAttribute("aria-current", "step");
-    // The user's own screen: their number the own way (F66a, QA3; rule 9, 02-rules §13).
-    expect(steps[1]).toHaveTextContent("Keep your phone close. We call +251 9•• ••• 142.");
+    // The call is behind: the board's "within 24 hours" line is gone (F109 plan D8).
+    expect(steps[1]).toHaveTextContent(/^Our team will call you$/);
+    // The user's own screen: their number the own way (F66a, QA3; rule 9, 02-rules §13), on the prize card only.
     expect(document.body.textContent).not.toMatch(/912\s?345\s?142/);
     expect(screen.getByText("Selam Tesfaye · +251 9•• ••• 142")).toBeInTheDocument();
   });
@@ -736,5 +742,79 @@ describe("G7, forfeited and not yours", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await run(600);
     expect(screen.getByRole("textbox", { name: "Full name" })).toBeInTheDocument();
+  });
+});
+
+describe("F109: the owner's final boards (row 12)", () => {
+  const addisDay = (iso: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "Africa/Addis_Ababa",
+    }).format(new Date(iso));
+
+  it("H4's prize card: YOU WON and the won line from the drop's result (its close, the bids and the server's spend)", async () => {
+    const page = await open("/claim");
+    const result = page.mock.db.results[won]!;
+    const mine = result.mine!;
+    expect(screen.getByText("YOU WON")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `Won on ${addisDay(result.closedAt!)} · ${mine.bidsUsed} bids · spent ${formatEtb(mine.spentSantim, "en")}`,
+      ),
+    ).toBeInTheDocument();
+    // One read of the result, never polled with the claim.
+    const reads = () => page.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/result");
+    expect(reads()).toHaveLength(1);
+    await run(5 * 60_000);
+    expect(reads()).toHaveLength(1);
+  });
+
+  it("H4 without the result (offline): the card without the line, the form as ever", async () => {
+    await open("/claim", (mock) => mock.handlers.unshift(mock.scenario("result:NETWORK")));
+    await run(10_000);
+    expect(screen.getByText("YOU WON")).toBeInTheDocument();
+    expect(screen.queryByText(/^Won on /)).toBeNull();
+    expect(nameField()).toBeInTheDocument();
+    expect(confirm()).toBeEnabled();
+  });
+
+  it("H4: Not now to the finished drops; What happens next's three steps with their lines", async () => {
+    await open("/claim");
+    expect(screen.getByRole("link", { name: "Not now" })).toHaveAttribute(
+      "href",
+      "/me/drops/?tab=finished",
+    );
+    expect(screen.getByRole("heading", { name: "What happens next" })).toBeInTheDocument();
+    expect(screen.getByText("We call you within 24 hours")).toBeInTheDocument();
+    expect(screen.getByText("Delivery is free.")).toBeInTheDocument();
+    expect(screen.getByText("The name must match your telebirr account.")).toBeInTheDocument();
+  });
+
+  it("H5: within 24 hours, the user's own number in full, the steps and the board's note", async () => {
+    const page = await open("/claim/called", confirmed("DETAILS_CONFIRMED"));
+    const product = page.mock.db.drops[won]!.product.name;
+    expect(
+      screen.getByText(
+        `Our team will call Selam Tesfaye on this number within 24 hours to arrange delivery of your ${product}.`,
+      ),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).toMatch(/\+251\s912\s345\s142/);
+    expect(
+      screen.getByText(
+        "Keep your phone close. We call from DROP support and never ask for your telebirr PIN.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("H6 while the call is due: the board's 'within 24 hours' line on its step; Back to Your account", async () => {
+    await open("/claim/status", confirmed("CALLING"));
+    const steps = screen.getAllByRole("listitem");
+    expect(steps[1]).toHaveAttribute("aria-current", "step");
+    expect(steps[1]).toHaveTextContent("Within 24 hours. Keep your phone close.");
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/me/");
+    expect(screen.getByRole("switch", { name: /Recent winners/ })).toHaveAccessibleDescription(
+      "Only your nickname and the photo. You can change this later.",
+    );
   });
 });
